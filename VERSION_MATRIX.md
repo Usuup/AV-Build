@@ -7,7 +7,7 @@
 | Fabric Loader | 0.20.1 |
 | Fabric API | 0.167.0+26.3 |
 | Fabric Loom | 1.19.7 |
-| Gradle | 9.8.1 |
+| Gradle | 9.9.3 |
 | ArcaneVault | 2.0.0 |
 | Optional Penchant integration | 0.6.2+mc26.3 |
 
