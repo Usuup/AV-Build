@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.usuup.arcanevault.mixin",
+  "mixins": [
+    "ExperienceOrbLeylineMixin",
+    "ServerPlayerLeylineExperienceMixin",
+    "EnchantmentSupportedItemMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

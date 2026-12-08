@@ -1,0 +1,16 @@
+{
+  "enchantment.arcanevault.thermal_glide": "Thermal Glide",
+  "enchantment.arcanevault.tailwind": "Tailwind",
+  "enchantment.arcanevault.quarry": "Quarry",
+  "enchantment.arcanevault.preservation": "Preservation",
+  "enchantment.arcanevault.leyline": "Leyline",
+  "message.arcanevault.leyline.item_already_full": "This item is already at full durability!",
+  "message.arcanevault.leyline.insufficient_xp": "Not enough Leyline XP, you need at least 1 XP.",
+  "message.arcanevault.leyline.flex.list": "Leyline server item list: %s",
+  "message.arcanevault.leyline.flex.added": "Added %s to the Leyline server item list.",
+  "message.arcanevault.leyline.flex.removed": "Removed %s from the Leyline server item list.",
+  "message.arcanevault.leyline.flex.reloaded": "Reloaded the Leyline server item list.",
+  "message.arcanevault.leyline.flex.invalid_item": "Hold any damageable non-block item in your main hand.",
+  "message.arcanevault.leyline.flex.already_added": "That item is already enabled for Leyline.",
+  "message.arcanevault.leyline.flex.not_present": "That item is not currently enabled for Leyline."
+}
