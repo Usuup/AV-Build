@@ -1,0 +1,18 @@
+{
+  "replace": false,
+  "values": [
+    "#minecraft:enchantable/armor",
+    "#minecraft:pickaxes",
+    "#minecraft:shovels",
+    "#minecraft:hoes",
+    "minecraft:elytra",
+    "minecraft:brush",
+    "minecraft:shears",
+    "minecraft:fishing_rod",
+    "minecraft:flint_and_steel",
+    "minecraft:carrot_on_a_stick",
+    "minecraft:warped_fungus_on_a_stick",
+    "#minecraft:axes",
+    "#minecraft:swords"
+  ]
+}
