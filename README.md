@@ -22,7 +22,7 @@ Penchant is an optional companion mod for the included data-driven progression a
 | Java | 25 |
 | Fabric Loader | 0.20.1 or newer |
 | Fabric API | 0.167.0+26.3 |
-| Gradle (build environment) | 9.8.1 |
+| Gradle (build environment) | 9.9.3 |
 | Optional Penchant | 0.6.2+mc26.3 |
 
 The optional Penchant integration is data-driven. Install Penchant separately and consult its own release page and license.
