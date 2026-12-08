@@ -1,0 +1,139 @@
+name: Build ArcaneVault
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arcanevault-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Validate and assemble
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Set up Java 25
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle 9.8.1
+        uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          gradle-version: '9.8.1'
+
+      - name: Verify toolchain
+        run: |
+          java -version
+          javac -version
+          gradle --version
+
+      - name: Validate source resources
+        run: python3 tools/validate_resources.py --root src/main/resources
+
+      - name: Build mod JAR
+        run: gradle --no-daemon clean assemble
+
+      - name: Verify packaged JAR and excluded prototype files
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import sys
+          import zipfile
+          from pathlib import Path
+          from tempfile import TemporaryDirectory
+          import subprocess
+
+          jar = Path("build/libs/arcane-vault-2.0.0.jar")
+          if not jar.is_file():
+              sys.exit(f"Expected JAR was not produced: {jar}")
+
+          required = {
+              "fabric.mod.json",
+              "arcanevault.mixins.json",
+              "com/usuup/arcanevault/ArcaneVault.class",
+              "com/usuup/arcanevault/ArcaneVaultClient.class",
+              "com/usuup/arcanevault/ElytraEnchantments.class",
+              "com/usuup/arcanevault/QuarryEnchantment.class",
+              "com/usuup/arcanevault/PreservationEnchantment.class",
+              "com/usuup/arcanevault/TailwindTraderTrades.class",
+              "com/usuup/arcanevault/LeylineEnchantment.class",
+              "com/usuup/arcanevault/LeylineRepairService.class",
+              "com/usuup/arcanevault/mixin/EnchantmentSupportedItemMixin.class",
+              "data/arcanevault/enchantment/tailwind.json",
+              "data/arcanevault/enchantment/thermal_glide.json",
+              "data/arcanevault/enchantment/quarry.json",
+              "data/arcanevault/enchantment/preservation.json",
+              "data/arcanevault/enchantment/leyline.json",
+              "data/arcanevault/penchant/loot_modification/tailwind.json",
+              "data/arcanevault/penchant/loot_modification/thermal_glide.json",
+              "data/arcanevault/tags/item/leyline_supported.json",
+              "data/penchant/tags/enchantment/common.json",
+              "data/penchant/tags/enchantment/unique.json",
+              "data/penchant/tags/enchantment/no_leveling.json",
+          }
+          forbidden = {
+              "com/usuup/arcanevault/ArcaneVaultBuildProfile.class",
+              "com/usuup/arcanevault/CustomAnvilTransaction.class",
+              "com/usuup/arcanevault/gui/ArcaneVaultDemoData.class",
+              "com/usuup/arcanevault/client/gui/ArcaneVaultInventoryButton.class",
+              "com/usuup/arcanevault/client/gui/ArcaneVaultScreen.class",
+              "com/usuup/arcanevault/client/gui/ArcaneVaultDetailScreen.class",
+              "com/usuup/arcanevault/mixin/AbstractContainerScreenAccessor.class",
+              "com/usuup/arcanevault/mixin/AnvilMenuMixin.class",
+              "assets/arcanevault/icon.png",
+              "arcanevault-build.properties",
+          }
+
+          with zipfile.ZipFile(jar) as archive:
+              names = set(archive.namelist())
+              missing = sorted(required - names)
+              present_forbidden = sorted(forbidden & names)
+              if missing:
+                  sys.exit("JAR is missing required entries: " + ", ".join(missing))
+              if present_forbidden:
+                  sys.exit("JAR contains excluded entries: " + ", ".join(present_forbidden))
+
+              metadata = json.loads(archive.read("fabric.mod.json"))
+              if metadata.get("id") != "arcanevault" or metadata.get("version") != "2.0.0":
+                  sys.exit("Packaged fabric.mod.json has an unexpected id or version")
+              if "icon" in metadata:
+                  sys.exit("Packaged fabric.mod.json unexpectedly declares an icon")
+
+              mixins = json.loads(archive.read("arcanevault.mixins.json"))
+              mixin_names = set(mixins.get("mixins", []))
+              if {"AnvilMenuMixin", "AbstractContainerScreenAccessor"} & mixin_names:
+                  sys.exit("Packaged mixin configuration references excluded prototype code")
+              if "client" in mixins:
+                  sys.exit("Packaged mixin configuration contains a removed client accessor")
+
+              with TemporaryDirectory() as temp:
+                  archive.extractall(temp)
+                  subprocess.run(
+                      [sys.executable, "tools/validate_resources.py", "--root", temp],
+                      check=True,
+                  )
+
+          print(f"Verified {jar} ({jar.stat().st_size} bytes)")
+          PY
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: ArcaneVault-2.0.0-minecraft-26.3
+          path: build/libs/arcane-vault-2.0.0.jar
+          if-no-files-found: error
+          retention-days: 14
