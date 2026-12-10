@@ -20,6 +20,10 @@ public final class ArcaneVaultUiFeedback {
         play(0.62F, 0.24F);
     }
 
+    public static void playClick() {
+        play(1.0F, 0.20F);
+    }
+
     private static void play(float pitch, float volume) {
         Minecraft.getInstance().getSoundManager().play(
                 SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), pitch, volume)
