@@ -86,7 +86,7 @@ public final class ArcaneVaultScreen extends Screen {
         panelHeight = Math.max(1, Math.min(380, height - 24));
         panelX = (width - panelWidth) / 2;
         panelY = (height - panelHeight) / 2;
-        wideLayout = panelWidth >= 540 && panelHeight >= 360;
+        wideLayout = panelWidth >= 540 && panelHeight >= 336;
         compactLayout = !wideLayout;
 
         contentX = compactLayout ? panelX + 14 : panelX + 104;
@@ -534,10 +534,14 @@ public final class ArcaneVaultScreen extends Screen {
             graphics.fill(sx, barY, sx + segmentWidth, barY + 6,
                     entry.progressPercent() >= filledTo ? activeTab.accentColor() : BAR_BG);
         }
-        graphics.text(font, entry.progressPercent() + "% toward next level", x, y + 138, MUTED);
+        String progressLabel = entry.level() >= entry.maxLevel()
+                ? "MAX LEVEL"
+                : entry.progressPercent() + "% toward next level";
+        graphics.text(font, progressLabel, x, y + 138, MUTED);
 
-        graphics.text(font, "UNLOCK CONDITION", x, y + 157, activeCategory.accentColor());
-        drawPreview(graphics, entry.unlockRequirement(), x, y + 171, maxWidth, MUTED, 3);
+        graphics.text(font, "UNLOCK CONDITION", x, y + 150, activeCategory.accentColor());
+        int requirementLines = previewHeight < 230 ? 2 : 3;
+        drawPreview(graphics, entry.unlockRequirement(), x, y + 164, maxWidth, MUTED, requirementLines);
     }
 
     private static void drawEntryIcon(GuiGraphicsExtractor graphics, Entry entry, int x, int y) {
