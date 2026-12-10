@@ -1,5 +1,7 @@
 package com.usuup.arcanevault;
 
+import com.usuup.arcanevault.client.gui.ArcaneVaultInventoryButton;
+
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.minecraft.ChatFormatting;
@@ -12,6 +14,7 @@ import java.util.Locale;
 public final class ArcaneVaultClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        ArcaneVaultInventoryButton.register();
         LeylineClientNetworking.register();
         LeylineClientInput.register();
         LeylineHud.register();
