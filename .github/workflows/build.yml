@@ -68,6 +68,7 @@ jobs:
               "com/usuup/arcanevault/client/gui/ArcaneVaultScreen.class",
               "com/usuup/arcanevault/client/gui/ArcaneVaultDetailScreen.class",
               "com/usuup/arcanevault/client/gui/ArcaneVaultUiFeedback.class",
+              "com/usuup/arcanevault/client/gui/ArcaneVaultHitbox.class",
               "com/usuup/arcanevault/gui/ArcaneVaultDemoData.class",
               "com/usuup/arcanevault/mixin/AbstractContainerScreenAccessor.class",
               "com/usuup/arcanevault/ElytraEnchantments.class",
