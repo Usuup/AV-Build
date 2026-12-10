@@ -44,7 +44,7 @@ jobs:
       - name: Build mod JAR
         run: gradle --no-daemon clean assemble
 
-      - name: Verify packaged JAR and excluded prototype files
+      - name: Verify packaged UI test JAR and excluded private files
         shell: bash
         run: |
           python3 - <<'PY'
