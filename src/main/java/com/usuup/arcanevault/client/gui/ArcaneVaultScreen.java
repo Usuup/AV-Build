@@ -6,7 +6,6 @@ import com.usuup.arcanevault.gui.ArcaneVaultDemoData.Entry;
 import com.usuup.arcanevault.gui.ArcaneVaultDemoData.MainTab;
 import com.usuup.arcanevault.gui.ArcaneVaultDemoData.UnlockProgress;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
@@ -141,55 +140,61 @@ public final class ArcaneVaultScreen extends Screen {
         for (int i = 0; i < MainTab.values().length; i++) {
             MainTab tab = MainTab.values()[i];
             int x = contentX + i * (tabWidth + tabGap);
-            addRenderableWidget(Button.builder(Component.empty(), button -> {
+            addRenderableWidget(new ArcaneVaultHitbox(x, tabsY, tabWidth, 26,
+                    Component.literal(tab.label()), () -> {
                 if (!inputReady()) {
                     return;
                 }
+                ArcaneVaultUiFeedback.playClick();
                 activeTab = tab;
                 selectedEntryIndex = 0;
                 pulse(x, tabsY, tabWidth, 26);
-            }).bounds(x, tabsY, tabWidth, 26).build());
+            }));
         }
 
         for (int i = 0; i < Category.values().length; i++) {
             final int categoryIndex = i;
             Category category = Category.values()[i];
-            addRenderableWidget(Button.builder(Component.empty(), button -> {
+            addRenderableWidget(new ArcaneVaultHitbox(categoryX[i], categoryY[i],
+                    categoryWidth[i], categoryButtonHeight, Component.literal(category.label()), () -> {
                 if (!inputReady()) {
                     return;
                 }
+                ArcaneVaultUiFeedback.playClick();
                 activeCategory = category;
                 selectedEntryIndex = 0;
                 pulse(categoryX[categoryIndex], categoryY[categoryIndex],
                         categoryWidth[categoryIndex], categoryButtonHeight);
-            }).bounds(categoryX[i], categoryY[i], categoryWidth[i], categoryButtonHeight).build());
+            }));
         }
 
         for (int i = 0; i < 3; i++) {
             final int entryIndex = i;
-            int x = wideLayout ? contentX + (i % 2) * (cardWidth + 8) : contentX + i * (cardWidth + 8);
+            int x = wideLayout ? contentX + (i == 2 ? (contentWidth - cardWidth) / 2 : i * (cardWidth + 8)) : contentX + i * (cardWidth + 8);
             int y = wideLayout ? cardsY + (i / 2) * (cardHeight + 8) : cardsY;
-            addRenderableWidget(Button.builder(Component.empty(), button -> {
+            addRenderableWidget(new ArcaneVaultHitbox(x, y, cardWidth, cardHeight,
+                    Component.literal("Talent card " + (i + 1)), () -> {
                 if (wideLayout) {
                     selectEntry(entryIndex);
                 } else {
                     openEntry(entryIndex);
                 }
-            }).bounds(x, y, cardWidth, cardHeight).build());
+            }));
         }
 
         if (wideLayout) {
-            addRenderableWidget(Button.builder(Component.literal("VIEW DETAILS"), button -> openSelectedEntry())
-                    .bounds(previewX + 12, previewY + previewHeight - 25,
-                            Math.max(1, previewWidth - 24), 18)
-                    .build());
+            addRenderableWidget(new ArcaneVaultHitbox(previewX + 12, previewY + previewHeight - 25,
+                    Math.max(1, previewWidth - 24), 18, Component.literal("View details"),
+                    this::openSelectedEntry));
         }
 
-        addRenderableWidget(Button.builder(Component.literal("CLOSE"), button -> {
+        addRenderableWidget(new ArcaneVaultHitbox(panelX + panelWidth - 78, closeY, 66, 18,
+                Component.literal("Close"), () -> {
             if (inputReady()) {
+                ArcaneVaultUiFeedback.playClick();
                 onClose();
             }
-        }).bounds(panelX + panelWidth - 78, closeY, 66, 18).build());
+        }));
     }
 
     private boolean inputReady() {
@@ -210,6 +215,7 @@ public final class ArcaneVaultScreen extends Screen {
             rejectLocked(index);
             return;
         }
+        ArcaneVaultUiFeedback.playOpen();
         minecraft.gui.setScreen(new ArcaneVaultDetailScreen(this, entry));
     }
 
@@ -226,6 +232,7 @@ public final class ArcaneVaultScreen extends Screen {
             rejectLocked(index);
             return;
         }
+        ArcaneVaultUiFeedback.playClick();
         selectedEntryIndex = index;
         pulse(previewX + 2, previewY + 2, previewWidth - 4, previewHeight - 4);
     }
@@ -240,6 +247,7 @@ public final class ArcaneVaultScreen extends Screen {
         }
         Entry entry = entries.get(selectedEntryIndex);
         if (entry.unlocked()) {
+            ArcaneVaultUiFeedback.playOpen();
             minecraft.gui.setScreen(new ArcaneVaultDetailScreen(this, entry));
         }
     }
@@ -333,7 +341,7 @@ public final class ArcaneVaultScreen extends Screen {
 
         List<Entry> entries = ArcaneVaultDemoData.entriesFor(activeTab, activeCategory);
         for (int i = 0; i < 3; i++) {
-            int x = wideLayout ? contentX + (i % 2) * (cardWidth + 8) : contentX + i * (cardWidth + 8);
+            int x = wideLayout ? contentX + (i == 2 ? (contentWidth - cardWidth) / 2 : i * (cardWidth + 8)) : contentX + i * (cardWidth + 8);
             int y = wideLayout ? cardsY + (i / 2) * (cardHeight + 8) : cardsY;
             int shake = cardShakeOffset(i);
             graphics.pose().pushMatrix();
@@ -360,7 +368,10 @@ public final class ArcaneVaultScreen extends Screen {
 
         if (wideLayout) {
             drawPreviewPanelBackground(graphics);
+            drawButtonSurface(graphics, mouseX, mouseY, previewX + 12,
+                    previewY + previewHeight - 25, Math.max(1, previewWidth - 24), 18, true);
         }
+        drawButtonSurface(graphics, mouseX, mouseY, panelX + panelWidth - 78, closeY, 66, 18, false);
         drawInteractionPulse(graphics);
         graphics.pose().popMatrix();
     }
@@ -435,7 +446,7 @@ public final class ArcaneVaultScreen extends Screen {
         List<Entry> entries = ArcaneVaultDemoData.entriesFor(activeTab, activeCategory);
         for (int i = 0; i < Math.min(3, entries.size()); i++) {
             Entry entry = entries.get(i);
-            int x = wideLayout ? contentX + (i % 2) * (cardWidth + 8) : contentX + i * (cardWidth + 8);
+            int x = wideLayout ? contentX + (i == 2 ? (contentWidth - cardWidth) / 2 : i * (cardWidth + 8)) : contentX + i * (cardWidth + 8);
             int y = wideLayout ? cardsY + (i / 2) * (cardHeight + 8) : cardsY;
             int shake = cardShakeOffset(i);
             graphics.pose().pushMatrix();
@@ -484,9 +495,41 @@ public final class ArcaneVaultScreen extends Screen {
             drawSelectedPreview(graphics, entries);
             graphics.text(font, "DISCIPLINES", panelX + 13, panelY + 88, MUTED);
             graphics.text(font, "TALENT CATALOGUE", contentX, panelY + 88, MUTED);
+            String detailsLabel = "VIEW DETAILS";
+            int detailsX = previewX + 12;
+            int detailsY = previewY + previewHeight - 25;
+            int detailsWidth = Math.max(1, previewWidth - 24);
+            graphics.text(font, detailsLabel,
+                    detailsX + (detailsWidth - font.width(detailsLabel)) / 2, detailsY + 5, TEXT);
         }
+        String closeLabel = "CLOSE";
+        int closeX = panelX + panelWidth - 78;
+        graphics.text(font, closeLabel, closeX + (66 - font.width(closeLabel)) / 2,
+                closeY + 5, MUTED);
 
         graphics.pose().popMatrix();
+    }
+
+    private void drawButtonSurface(
+            GuiGraphicsExtractor graphics,
+            int mouseX,
+            int mouseY,
+            int x,
+            int y,
+            int width,
+            int height,
+            boolean primary
+    ) {
+        boolean hovered = inside(mouseX, mouseY, x, y + animationOffsetInt(), width, height);
+        int fill = primary
+                ? (hovered ? 0xFF6A512F : 0xFF4B3B28)
+                : (hovered ? 0xFF51483D : PANEL_DARK);
+        graphics.fill(x + 2, y + 3, x + width + 2, y + height + 3, EDGE);
+        graphics.fill(x, y, x + width, y + height, fill);
+        graphics.outline(x, y, width, height,
+                hovered ? activeTab.accentColor() : 0xFF756B5D);
+        graphics.fill(x + 2, y + 1, x + width - 2, y + 2,
+                hovered ? 0xFFFFDFA8 : 0xFF9B8A70);
     }
 
     private void drawPreviewPanelBackground(GuiGraphicsExtractor graphics) {
@@ -494,8 +537,6 @@ public final class ArcaneVaultScreen extends Screen {
                 previewY + 25, 0xFF24211C);
         graphics.fill(previewX + 10, previewY + 26, previewX + previewWidth - 10,
                 previewY + 27, 0xFF625747);
-        graphics.fill(previewX + 8, previewY + previewHeight - 34,
-                previewX + previewWidth - 8, previewY + previewHeight - 33, 0xFF4C4338);
     }
 
     private void drawSelectedPreview(GuiGraphicsExtractor graphics, List<Entry> entries) {
