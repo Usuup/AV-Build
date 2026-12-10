@@ -2,7 +2,6 @@ package com.usuup.arcanevault.client.gui;
 
 import com.usuup.arcanevault.gui.ArcaneVaultDemoData.Entry;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
@@ -61,11 +60,13 @@ public final class ArcaneVaultDetailScreen extends Screen {
         viewportRight = panelX + panelWidth - 30;
         viewportBottom = panelY + panelHeight - 48;
 
-        addRenderableWidget(Button.builder(Component.literal("BACK"), button -> {
+        addRenderableWidget(new ArcaneVaultHitbox(panelX + panelWidth - 70,
+                panelY + panelHeight - 29, 58, 18, Component.literal("Back"), () -> {
             if (inputReady()) {
+                ArcaneVaultUiFeedback.playClick();
                 onClose();
             }
-        }).bounds(panelX + panelWidth - 70, panelY + panelHeight - 29, 58, 18).build());
+        }));
     }
 
     @Override
@@ -96,6 +97,19 @@ public final class ArcaneVaultDetailScreen extends Screen {
                 entry.category().accentColor());
         graphics.fill(panelX + 25, panelY + 69, panelX + 55, panelY + 99, PANEL_DARK);
         graphics.outline(panelX + 23, panelY + 67, 34, 34, 0xFF948674);
+
+        int backX = panelX + panelWidth - 70;
+        int backY = panelY + panelHeight - 29;
+        boolean backHovered = mouseX >= backX && mouseX <= backX + 58
+                && mouseY >= backY + Math.round(animationOffset())
+                && mouseY <= backY + 18 + Math.round(animationOffset());
+        graphics.fill(backX + 2, backY + 3, backX + 60, backY + 21, 0xFF100E0B);
+        graphics.fill(backX, backY, backX + 58, backY + 18,
+                backHovered ? 0xFF51483D : PANEL_DARK);
+        graphics.outline(backX, backY, 58, 18,
+                backHovered ? entry.tab().accentColor() : 0xFF756B5D);
+        graphics.fill(backX + 2, backY + 1, backX + 56, backY + 2,
+                backHovered ? 0xFFFFDFA8 : 0xFF9B8A70);
         graphics.pose().popMatrix();
     }
 
@@ -178,6 +192,11 @@ public final class ArcaneVaultDetailScreen extends Screen {
 
         drawScrollbar(graphics);
         graphics.disableScissor();
+        String backLabel = "BACK";
+        int backX = panelX + panelWidth - 70;
+        int backY = panelY + panelHeight - 29;
+        graphics.text(font, backLabel, backX + (58 - font.width(backLabel)) / 2,
+                backY + 5, MUTED);
         graphics.pose().popMatrix();
     }
 
