@@ -460,6 +460,25 @@ public final class ArcaneVaultScreen extends Screen {
                         entry.unlocked() ? UNLOCKED : LOCKED);
                 graphics.text(font, ellipsizePreviewLine(entry.title(), Math.max(18, cardWidth - 16)),
                         x + 8, y + 29, textColor);
+            } else if (cardHeight < 74) {
+                // Medium-height fallback keeps level and progress visible without crowding the title.
+                drawEntryIcon(graphics, entry, x + 8, y + 5);
+                graphics.text(font, entry.code(), x + 32, y + 9, activeTab.accentColor());
+                String cardState = entry.unlocked() ? "UNLOCKED" : "LOCKED";
+                graphics.text(font, cardState, x + 8, y + 27,
+                        entry.unlocked() ? UNLOCKED : LOCKED);
+                drawPreview(graphics, entry.title(), x + 8, y + 38,
+                        Math.max(20, cardWidth - 16), textColor, 1);
+                if (cardHeight >= 64) {
+                    graphics.text(font, "LV " + entry.level() + "/" + entry.maxLevel(),
+                            x + 8, y + cardHeight - 17, textColor);
+                    int barY = y + cardHeight - 7;
+                    int barWidth = Math.max(4, cardWidth - 16);
+                    graphics.fill(x + 8, barY, x + 8 + barWidth, barY + 4, BAR_BG);
+                    graphics.fill(x + 8, barY,
+                            x + 8 + barWidth * entry.progressPercent() / 100, barY + 4,
+                            entry.unlocked() ? activeTab.accentColor() : LOCKED);
+                }
             } else {
                 drawEntryIcon(graphics, entry, x + 9, y + 9);
                 graphics.text(font, entry.code(), x + 32, y + 13, activeTab.accentColor());
