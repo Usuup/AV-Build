@@ -65,6 +65,9 @@ def validate(root: Path) -> int:
     metadata = resource(root, "fabric.mod.json")
     require(metadata.get("schemaVersion") == 1, "fabric.mod.json: schemaVersion must be 1")
     require(metadata.get("id") == "arcanevault", "fabric.mod.json: unexpected mod id")
+    require(metadata.get("name") == "AV-test-uiux", "fabric.mod.json: unexpected test-build display name")
+    require(metadata.get("description") == "TEST BUILD — AV-test-uiux. UI/UX layout and interaction testing only.",
+            "fabric.mod.json: unexpected test-build description")
     require(metadata.get("license") == "All-Rights-Reserved", "fabric.mod.json: rights declaration changed")
     require("icon" not in metadata, "fabric.mod.json: custom icon must remain excluded from this build")
     require(metadata.get("authors") == ["Usuup"], "fabric.mod.json: author must be Usuup")
@@ -77,9 +80,11 @@ def validate(root: Path) -> int:
     mixins = resource(root, "arcanevault.mixins.json")
     mixin_names = mixins.get("mixins", [])
     require("EnchantmentSupportedItemMixin" in mixin_names, "mixin config: required enchantment mixin missing")
-    forbidden_mixins = {"AnvilMenuMixin", "AbstractContainerScreenAccessor"}
-    require(not (forbidden_mixins & set(mixin_names)), "mixin config: private prototype mixin was included")
-    require("client" not in mixins, "mixin config: removed GUI accessor is still referenced")
+    forbidden_mixins = {"AnvilMenuMixin"}
+    require(not (forbidden_mixins & set(mixin_names)), "mixin config: excluded private prototype mixin was included")
+    client_mixins = set(mixins.get("client", []))
+    require(client_mixins == {"AbstractContainerScreenAccessor"},
+            "mixin config: expected only the client-side Inventory panel accessor")
 
     validate_loot(root, "tailwind", "minecraft:chests/trial_chambers/reward_rare")
     validate_loot(root, "thermal_glide", "minecraft:chests/nether_bridge")
