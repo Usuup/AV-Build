@@ -150,8 +150,10 @@ public final class ArcaneVaultDetailScreen extends Screen {
                     entry.progressPercent() >= (i + 1) * 10 ? entry.tab().accentColor() : BAR_BG);
         }
         cursorY += 13;
-        graphics.text(font, entry.progressPercent() + "% current-level progress",
-                left, cursorY, MUTED);
+        String progressLabel = entry.level() >= entry.maxLevel()
+                ? "MAX LEVEL"
+                : entry.progressPercent() + "% current-level progress";
+        graphics.text(font, progressLabel, left, cursorY, MUTED);
         cursorY += 24;
 
         graphics.text(font, "UNLOCK REQUIREMENTS", left, cursorY, entry.category().accentColor());
