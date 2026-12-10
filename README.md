@@ -1,3 +1,5 @@
+> **UI/UX TEST BRANCH:** This public branch builds the client-side Talent interface prototype only. Its artifact is named and labeled `AV-test-uiux`; it is not the Stable Playable Release. The test JAR and its source are public because this branch is hosted in the public AV-Build repository.
+
 # ArcaneVault
 
 An enchantment-focused Fabric mod for Minecraft Java Edition 26.3.
@@ -29,7 +31,7 @@ The optional Penchant integration is data-driven. Install Penchant separately an
 
 ## Build from source
 
-Requirements: JDK 25 and Gradle 9.8.1.
+Requirements: JDK 25 and Gradle 9.9.3.
 
 ```bash
 gradle --version
@@ -40,7 +42,7 @@ gradle --no-daemon clean assemble
 The mod JAR is created at:
 
 ```
-build/libs/arcane-vault-2.0.0.jar
+build/libs/AV-test-uiux-2.0.0.jar
 ```
 
 GitHub Actions runs the same resource validation and build, checks the packaged JAR for required and excluded files, and uploads the resulting JAR as a build artifact.
