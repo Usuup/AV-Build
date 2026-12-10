@@ -12,6 +12,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 
 import java.time.Duration;
@@ -77,10 +78,26 @@ public final class ArcaneVaultInventoryButton {
             graphics.item(new ItemStack(Items.ENDER_CHEST), x + 2, y + 1);
         }
 
-        @Override
-        public void onClick(MouseButtonEvent event, boolean doubleClick) {
+        private void activate() {
             ArcaneVaultUiFeedback.playOpen();
             action.run();
+        }
+
+        @Override
+        public void onClick(MouseButtonEvent event, boolean doubleClick) {
+            activate();
+        }
+
+        @Override
+        public boolean keyPressed(KeyEvent event) {
+            if (!isActive()) {
+                return false;
+            }
+            if (event.isSelection()) {
+                activate();
+                return true;
+            }
+            return false;
         }
 
         @Override
