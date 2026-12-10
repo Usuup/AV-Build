@@ -2,9 +2,7 @@ name: Build ArcaneVault
 
 on:
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+    branches: [test/uiux-arcane-interface]
   workflow_dispatch:
 
 permissions:
@@ -57,7 +55,7 @@ jobs:
           from tempfile import TemporaryDirectory
           import subprocess
 
-          jar = Path("build/libs/arcane-vault-2.0.0.jar")
+          jar = Path("build/libs/AV-test-uiux-2.0.0.jar")
           if not jar.is_file():
               sys.exit(f"Expected JAR was not produced: {jar}")
 
@@ -66,6 +64,12 @@ jobs:
               "arcanevault.mixins.json",
               "com/usuup/arcanevault/ArcaneVault.class",
               "com/usuup/arcanevault/ArcaneVaultClient.class",
+              "com/usuup/arcanevault/client/gui/ArcaneVaultInventoryButton.class",
+              "com/usuup/arcanevault/client/gui/ArcaneVaultScreen.class",
+              "com/usuup/arcanevault/client/gui/ArcaneVaultDetailScreen.class",
+              "com/usuup/arcanevault/client/gui/ArcaneVaultUiFeedback.class",
+              "com/usuup/arcanevault/gui/ArcaneVaultDemoData.class",
+              "com/usuup/arcanevault/mixin/AbstractContainerScreenAccessor.class",
               "com/usuup/arcanevault/ElytraEnchantments.class",
               "com/usuup/arcanevault/QuarryEnchantment.class",
               "com/usuup/arcanevault/PreservationEnchantment.class",
@@ -88,11 +92,6 @@ jobs:
           forbidden = {
               "com/usuup/arcanevault/ArcaneVaultBuildProfile.class",
               "com/usuup/arcanevault/CustomAnvilTransaction.class",
-              "com/usuup/arcanevault/gui/ArcaneVaultDemoData.class",
-              "com/usuup/arcanevault/client/gui/ArcaneVaultInventoryButton.class",
-              "com/usuup/arcanevault/client/gui/ArcaneVaultScreen.class",
-              "com/usuup/arcanevault/client/gui/ArcaneVaultDetailScreen.class",
-              "com/usuup/arcanevault/mixin/AbstractContainerScreenAccessor.class",
               "com/usuup/arcanevault/mixin/AnvilMenuMixin.class",
               "assets/arcanevault/icon.png",
               "arcanevault-build.properties",
@@ -108,17 +107,21 @@ jobs:
                   sys.exit("JAR contains excluded entries: " + ", ".join(present_forbidden))
 
               metadata = json.loads(archive.read("fabric.mod.json"))
-              if metadata.get("id") != "arcanevault" or metadata.get("version") != "2.0.0":
-                  sys.exit("Packaged fabric.mod.json has an unexpected id or version")
+              if (metadata.get("id") != "arcanevault"
+                      or metadata.get("version") != "2.0.0"
+                      or metadata.get("name") != "AV-test-uiux"
+                      or metadata.get("description") != "TEST BUILD — AV-test-uiux. UI/UX layout and interaction testing only."):
+                  sys.exit("Packaged fabric.mod.json has an unexpected test-build identity")
               if "icon" in metadata:
                   sys.exit("Packaged fabric.mod.json unexpectedly declares an icon")
 
               mixins = json.loads(archive.read("arcanevault.mixins.json"))
               mixin_names = set(mixins.get("mixins", []))
-              if {"AnvilMenuMixin", "AbstractContainerScreenAccessor"} & mixin_names:
-                  sys.exit("Packaged mixin configuration references excluded prototype code")
-              if "client" in mixins:
-                  sys.exit("Packaged mixin configuration contains a removed client accessor")
+              if "AnvilMenuMixin" in mixin_names:
+                  sys.exit("Packaged mixin configuration references excluded private prototype code")
+              client_mixins = set(mixins.get("client", []))
+              if client_mixins != {"AbstractContainerScreenAccessor"}:
+                  sys.exit("Packaged mixin configuration has an unexpected client accessor set")
 
               with TemporaryDirectory() as temp:
                   archive.extractall(temp)
@@ -133,7 +136,7 @@ jobs:
       - name: Upload build artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: ArcaneVault-2.0.0-minecraft-26.3
-          path: build/libs/arcane-vault-2.0.0.jar
+          name: AV-test-uiux-2.0.0-minecraft-26.3
+          path: build/libs/AV-test-uiux-2.0.0.jar
           if-no-files-found: error
           retention-days: 14
