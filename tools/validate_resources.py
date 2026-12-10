@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate ArcaneVault's release resources and packaging metadata."""
+"""Validate ArcaneVault UI test resources and packaging metadata."""
 
 from __future__ import annotations
 
