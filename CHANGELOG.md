@@ -13,4 +13,11 @@
 - Add in-world chest loot simulation over 400 deterministic seeds for Trial Chambers and Nether Bridge, checking the 5% release rates.
 - Add structural resource validation and release-profile GameTests for enchantment trade tags and newly spawned Wandering Traders.
 
-**Verification status at this entry:** source-resource validation passed in the public build mirror; release JAR assembly and packaged-resource verification passed. The test-100 build was blocked by Maven Central HTTP 429 rate limiting. GameTest compilation identified a missing static `EntityType.WANDERING_TRADER` field in the new trader test; this is being corrected. Full GameTest success and manual in-world verification are not yet confirmed.
+**Verification status:** Public build mirror `Usuup/AV-Build`, synchronized from private source commit `12b5bd128b2969ab27496e76548ae04420524da3`.
+
+- Build workflow run **#29**: `release` and `test-100` both passed; resource validation, JAR content/profile checks, and artifact upload succeeded.
+- GameTest workflow run **#8**: **35/35 required GameTests passed** on Minecraft 26.3. This includes all five enchantment mechanics, Penchant acquisition categories, 400-seed chest loot simulations for Tailwind and Thermal Glide, and fresh Wandering Trader offer generation.
+- Release JAR SHA-256: `0a7e077debcc81f3ae21696d88fbfa9396a924314364be5e633faf040ba29ad1`.
+- Test-only JAR SHA-256: `b73f1f9797fe1b30cea3d638245804a5d98f54c2f7ca03f472fbf9ba2bcc1717`.
+- JAR inspection confirmed no Gacha Repair classes, no custom Talent GUI/demo classes, and no missing icon declaration. Release metadata embeds `profile=release` and a 7% Tailwind trader chance; test-only metadata embeds `profile=test-100` and 100%.
+- Manual Prism Launcher gameplay, dedicated-server startup, and multiplayer verification remain outstanding; CI success is not a substitute for those checks.
