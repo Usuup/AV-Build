@@ -1,0 +1,10 @@
+{
+  "replace": false,
+  "values": [
+    "arcanevault:quarry",
+    "arcanevault:thermal_glide",
+    "arcanevault:tailwind",
+    "arcanevault:preservation",
+    "arcanevault:leyline"
+  ]
+}

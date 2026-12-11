@@ -1,0 +1,47 @@
+name: ArcaneVault Fabric GameTests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gametest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - name: Check out audited mirror
+        uses: actions/checkout@v4
+      - name: Set up Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Set up Gradle 9.9.3
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.3'
+      - name: Verify upstream source commit
+        run: test "$(cat UPSTREAM_SOURCE_COMMIT)" = "fdefefacbf6dd318358741378024afe53e52421d"
+      - name: Configure release profile
+        run: python3 tools/configure_profile.py --profile release
+      - name: Validate release resources
+        run: python3 tools/validate_resources.py --root src/main/resources --loot-profile release
+      - name: Run Minecraft 26.3 Fabric GameTests
+        run: gradle --no-daemon clean build --info
+      - name: Upload GameTest reports and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArcaneVault-2.0.0-release-gametest-mirror
+          path: |
+            build/reports/
+            build/test-results/
+            build/run/
+          if-no-files-found: ignore
+          retention-days: 14

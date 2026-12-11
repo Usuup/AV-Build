@@ -29,12 +29,11 @@ public final class TailwindTraderTrades {
     );
 
     private static final String ROLL_MARKER = "arcanevault:tailwind_offer_rolled";
-    private static final float OFFER_CHANCE = 0.07F;
+    private static final float OFFER_CHANCE = ArcaneVaultBuildProfile.tailwindTraderOfferChance();
     private static final int OFFER_STOCK = 1;
 
-    // Temporary balance value. The player-approved scope currently fixes
-    // the 7% chance and one-stock offer, but not the final emerald price.
-    private static final int PROVISIONAL_EMERALD_PRICE = 24;
+    // Approved release balance: 24 emeralds, one use, 7% chance.
+    private static final int EMERALD_PRICE = 24;
 
     private TailwindTraderTrades() {
     }
@@ -61,9 +60,9 @@ public final class TailwindTraderTrades {
         addTailwindOffer(trader, level);
     }
 
-    static float getOfferChance() {
-        return OFFER_CHANCE;
-    }
+    static float getOfferChance() { return OFFER_CHANCE; }
+    static int getOfferPrice() { return EMERALD_PRICE; }
+    static int getOfferStock() { return OFFER_STOCK; }
 
     private static void addTailwindOffer(WanderingTrader trader, ServerLevel level) {
         Holder<Enchantment> tailwind = level.registryAccess()
@@ -76,7 +75,7 @@ public final class TailwindTraderTrades {
         enchantedBook.set(DataComponents.STORED_ENCHANTMENTS, storedEnchantments.toImmutable());
 
         MerchantOffer offer = new MerchantOffer(
-                new ItemCost(Items.EMERALD, PROVISIONAL_EMERALD_PRICE),
+                new ItemCost(Items.EMERALD, EMERALD_PRICE),
                 enchantedBook,
                 OFFER_STOCK,
                 0,

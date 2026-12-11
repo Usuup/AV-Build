@@ -3,7 +3,8 @@
   "id": "arcanevault",
   "version": "${version}",
   "name": "ArcaneVault",
-  "description": "A growing collection of custom enchantments and gameplay systems, with new mechanics and progression features planned for future updates.",
+  "description": "An enchantment-focused Fabric mod for Minecraft 26.3.",
+  "icon": "assets/arcanevault/icon.png",
   "authors": [
     "Usuup"
   ],

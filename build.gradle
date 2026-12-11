@@ -1,5 +1,6 @@
 plugins {
     id 'net.fabricmc.fabric-loom' version "${loom_version}"
+    id 'maven-publish'
 }
 
 group = project.maven_group
@@ -12,12 +13,28 @@ base {
 repositories {
     maven { url = 'https://maven.fabricmc.net/' }
     mavenCentral()
+    maven { url = 'https://api.modrinth.com/maven' }
+}
+
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "arcanevault-gametest"
+        enableGameTests = true
+        enableClientGameTests = false
+        eula = true
+    }
 }
 
 dependencies {
     minecraft "com.mojang:minecraft:${project.minecraft_version}"
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+
+    // Penchant is loaded only by the GameTest source set, never by the shipped mod.
+    gametestRuntimeOnly("maven.modrinth:penchant:0.6.2+mc26.3") {
+        transitive = false // Fabric API is already provided by ArcaneVault.
+    }
 }
 
 java {
@@ -36,5 +53,13 @@ processResources {
     inputs.property 'version', project.version
     filesMatching('fabric.mod.json') {
         expand 'version': project.version
+    }
+}
+
+publishing {
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+        }
     }
 }

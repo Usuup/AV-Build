@@ -1,13 +1,57 @@
 #!/usr/bin/env python3
-"""Validate ArcaneVault's release resources and packaging metadata."""
+"""Validate ArcaneVault's Minecraft 26.3 and Penchant 0.6.2 data resources.
+
+This is a project-specific structural validator. It complements (but does not
+replace) Minecraft's runtime registry codecs and an in-game startup test.
+"""
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
-from zipfile import BadZipFile
+from typing import Any
+
+
+ELYTRA_ENCHANTMENTS = {
+    "tailwind": "minecraft:chests/trial_chambers/reward_rare",
+    "thermal_glide": "minecraft:chests/nether_bridge",
+}
+QUARRY_ENCHANTMENT = "quarry"
+PRESERVATION_ENCHANTMENT = "preservation"
+LEYLINE_ENCHANTMENT = "leyline"
+ALL_ENCHANTMENTS = {*ELYTRA_ENCHANTMENTS, QUARRY_ENCHANTMENT, PRESERVATION_ENCHANTMENT, LEYLINE_ENCHANTMENT}
+EXPECTED_UNIQUE = {f"arcanevault:{name}" for name in ELYTRA_ENCHANTMENTS} | {
+    "arcanevault:leyline"
+}
+EXPECTED_NO_LEVELING = {f"arcanevault:{name}" for name in ELYTRA_ENCHANTMENTS} | {
+    "arcanevault:leyline"
+}
+EXPECTED_COMMON = {"arcanevault:quarry", "arcanevault:preservation"}
+DEFAULT_LEYLINE_ITEMS = {
+    "#minecraft:enchantable/armor",
+    "#minecraft:pickaxes",
+    "#minecraft:shovels",
+    "#minecraft:hoes",
+    "#minecraft:axes",
+    "#minecraft:swords",
+    "minecraft:elytra",
+    "minecraft:brush",
+    "minecraft:shears",
+    "minecraft:fishing_rod",
+    "minecraft:flint_and_steel",
+    "minecraft:carrot_on_a_stick",
+    "minecraft:warped_fungus_on_a_stick",
+}
+EXPECTED_THERMAL_SOURCES = {
+    "minecraft:lava",
+    "minecraft:fire",
+    "minecraft:soul_fire",
+    "minecraft:magma_block",
+}
+RESOURCE_ID = re.compile(r"^[a-z0-9_.-]+:[a-z0-9/._-]+$")
 
 
 class ValidationError(Exception):
@@ -19,118 +63,397 @@ def require(condition: bool, message: str) -> None:
         raise ValidationError(message)
 
 
-def load_json(path: Path):
+def load_json(path: Path) -> Any:
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError) as exc:
-        raise ValidationError(f"{path}: invalid or unreadable JSON: {exc}") from exc
+        with path.open("r", encoding="utf-8") as handle:
+            return json.load(handle)
+    except (OSError, json.JSONDecodeError) as error:
+        raise ValidationError(f"{path}: invalid or unreadable JSON: {error}") from error
 
 
-def resource(root: Path, relative: str):
-    path = root / relative
-    require(path.is_file(), f"required resource is missing: {relative}")
-    return load_json(path)
+def require_object(value: Any, where: str) -> dict[str, Any]:
+    require(isinstance(value, dict), f"{where}: expected JSON object")
+    return value
 
 
-def validate_loot(root: Path, name: str, target: str) -> None:
-    relative = f"data/arcanevault/penchant/loot_modification/{name}.json"
-    data = resource(root, relative)
-    require(data.get("targets") == [target], f"{relative}: unexpected loot target")
+def require_non_negative_int(value: Any, where: str) -> None:
+    require(
+        isinstance(value, int) and not isinstance(value, bool) and value >= 0,
+        f"{where}: expected a non-negative integer",
+    )
+
+
+def require_resource_id(value: Any, where: str) -> str:
+    require(
+        isinstance(value, str) and RESOURCE_ID.fullmatch(value) is not None,
+        f"{where}: expected a namespaced resource identifier, got {value!r}",
+    )
+    return value
+
+
+def validate_cost(value: Any, where: str) -> None:
+    cost = require_object(value, where)
+    expected = {"base", "per_level_above_first"}
+    require(
+        set(cost) == expected,
+        f"{where}: expected exactly {sorted(expected)}; found {sorted(cost)}",
+    )
+    require_non_negative_int(cost["base"], f"{where}.base")
+    require_non_negative_int(
+        cost["per_level_above_first"],
+        f"{where}.per_level_above_first",
+    )
+
+
+def validate_native_enchantment(root: Path, name: str) -> None:
+    path = root / "data" / "arcanevault" / "enchantment" / f"{name}.json"
+    data = require_object(load_json(path), str(path))
+
+    required = {
+        "description",
+        "supported_items",
+        "primary_items",
+        "weight",
+        "max_level",
+        "min_cost",
+        "max_cost",
+        "anvil_cost",
+        "slots",
+        "effects",
+    }
+    missing = required - set(data)
+    require(not missing, f"{path}: missing keys {sorted(missing)}")
+
+    description = require_object(data["description"], f"{path}.description")
+    require(
+        description.get("translate") == f"enchantment.arcanevault.{name}",
+        f"{path}: unexpected enchantment translation key",
+    )
+    require_resource_id(data["supported_items"], f"{path}.supported_items")
+    require_resource_id(data["primary_items"], f"{path}.primary_items")
+    require(data["supported_items"] == "minecraft:elytra", f"{path}: must support Elytra only")
+    require(data["primary_items"] == "minecraft:elytra", f"{path}: primary item must be Elytra")
+
+    for field in ("weight", "max_level", "anvil_cost"):
+        require_non_negative_int(data[field], f"{path}.{field}")
+    require(data["weight"] > 0, f"{path}.weight: must be greater than zero")
+    require(data["max_level"] == 1, f"{path}.max_level: prototype enchantment must remain Level I")
+
+    validate_cost(data["min_cost"], f"{path}.min_cost")
+    validate_cost(data["max_cost"], f"{path}.max_cost")
+    require(
+        data["max_cost"]["base"] >= data["min_cost"]["base"],
+        f"{path}: max_cost.base must not be less than min_cost.base",
+    )
+
+    require(
+        isinstance(data["slots"], list)
+        and data["slots"]
+        and all(isinstance(slot, str) for slot in data["slots"]),
+        f"{path}.slots: expected a non-empty string array",
+    )
+    require("chest" in data["slots"], f"{path}.slots: Elytra enchantment must include chest")
+    require_object(data["effects"], f"{path}.effects")
+
+
+def validate_penchant_definition(root: Path, name: str) -> None:
+    path = root / "data" / "arcanevault" / "penchant" / "definition" / f"{name}.json"
+    data = require_object(load_json(path), str(path))
+
+    expected = {"experience_cost", "book_requirement", "progress_cost_factor"}
+    require(
+        set(data) == expected,
+        f"{path}: expected exactly {sorted(expected)}; found {sorted(data)}",
+    )
+    require_non_negative_int(data["experience_cost"], f"{path}.experience_cost")
+    require_non_negative_int(data["book_requirement"], f"{path}.book_requirement")
+    validate_cost(data["progress_cost_factor"], f"{path}.progress_cost_factor")
+
+
+def validate_loot_modification(
+    root: Path, name: str, expected_target: str, profile: str
+) -> None:
+    path = root / "data" / "arcanevault" / "penchant" / "loot_modification" / f"{name}.json"
+    data = require_object(load_json(path), str(path))
+
+    targets = data.get("targets")
+    require(isinstance(targets, list) and targets, f"{path}.targets: expected a non-empty array")
+    for index, target in enumerate(targets):
+        require_resource_id(target, f"{path}.targets[{index}]")
+    require(targets == [expected_target], f"{path}.targets: expected {[expected_target]}")
+
     pools = data.get("pools")
-    require(isinstance(pools, list) and len(pools) == 1, f"{relative}: expected one pool")
-    pool = pools[0]
-    require(pool.get("rolls") == 1, f"{relative}: expected one roll")
+    require(isinstance(pools, list) and len(pools) == 1, f"{path}.pools: expected one appended pool")
+    pool = require_object(pools[0], f"{path}.pools[0]")
+    require(pool.get("rolls") == 1, f"{path}: expected exactly one loot roll")
     entries = pool.get("entries")
-    require(isinstance(entries, list) and len(entries) == 2, f"{relative}: expected empty + book entries")
-    empty, book = entries
-    require(empty.get("type") == "minecraft:empty" and empty.get("weight") == 19,
-            f"{relative}: empty entry must have weight 19")
-    require(book.get("type") == "minecraft:item", f"{relative}: book entry must be an item")
+    require(isinstance(entries, list), f"{path}: entries must be an array")
+
+    if profile in ("release", "approved"):
+        require(len(entries) == 2, f"{path}: expected empty + enchanted book entries")
+        empty = require_object(entries[0], f"{path}.entries[0]")
+        require(empty.get("type") == "minecraft:empty" and empty.get("weight") == 19,
+                f"{path}: approved empty entry must retain weight 19")
+        book = require_object(entries[1], f"{path}.entries[1]")
+    elif profile == "test-100":
+        require(len(entries) == 1, f"{path}: test profile must have only a guaranteed book entry")
+        book = require_object(entries[0], f"{path}.entries[0]")
+    else:
+        raise ValidationError(f"Unsupported loot profile: {profile}")
+
+    require(book.get("type") == "minecraft:item", f"{path}: book entry must be an item")
     require(book.get("name") == "minecraft:book" and book.get("weight") == 1,
-            f"{relative}: book entry must have weight 1")
-    modifier = book.get("modifier")
-    require(isinstance(modifier, dict) and modifier.get("type") == "minecraft:set_enchantments",
-            f"{relative}: missing enchantment modifier")
-    require(modifier.get("enchantments") == {f"arcanevault:{name}": 1},
-            f"{relative}: expected only {name} level I")
+            f"{path}: enchanted-book entry must be minecraft:book with weight 1")
+
+    modifier = require_object(book.get("modifier"), f"{path}.entries[0].modifier")
+    require(modifier.get("type") == "minecraft:set_enchantments",
+            f"{path}: book entry must use minecraft:set_enchantments")
+    enchantments = require_object(modifier.get("enchantments"), f"{path}.entries[0].modifier.enchantments")
+    require(enchantments == {f"arcanevault:{name}": 1},
+            f"{path}: expected only arcanevault:{name} at level I")
 
 
-def validate(root: Path) -> int:
-    require(root.is_dir(), f"resource root does not exist: {root}")
-    json_files = sorted(root.rglob("*.json"))
-    require(bool(json_files), f"no JSON resources found under {root}")
-    for path in json_files:
-        load_json(path)
+def tag_values(path: Path) -> set[str]:
+    data = require_object(load_json(path), str(path))
+    values = data.get("values")
+    require(isinstance(values, list), f"{path}.values: expected an array")
+    identifiers: set[str] = set()
+    for index, value in enumerate(values):
+        if isinstance(value, str):
+            identifier = require_resource_id(value, f"{path}.values[{index}]")
+        else:
+            entry = require_object(value, f"{path}.values[{index}]")
+            identifier = require_resource_id(entry.get("id"), f"{path}.values[{index}].id")
+            if "required" in entry:
+                require(isinstance(entry["required"], bool),
+                        f"{path}.values[{index}].required: expected boolean")
+        identifiers.add(identifier)
+    return identifiers
 
-    metadata = resource(root, "fabric.mod.json")
-    require(metadata.get("schemaVersion") == 1, "fabric.mod.json: schemaVersion must be 1")
-    require(metadata.get("id") == "arcanevault", "fabric.mod.json: unexpected mod id")
-    require(metadata.get("license") == "All-Rights-Reserved", "fabric.mod.json: rights declaration changed")
-    require("icon" not in metadata, "fabric.mod.json: custom icon must remain excluded from this build")
-    require(metadata.get("authors") == ["Usuup"], "fabric.mod.json: author must be Usuup")
-    depends = metadata.get("depends", {})
-    require(depends.get("minecraft") == "26.3", "fabric.mod.json: Minecraft version mismatch")
-    require(depends.get("java") == ">=25", "fabric.mod.json: Java requirement mismatch")
-    require(depends.get("fabricloader") == ">=0.20.1", "fabric.mod.json: Fabric Loader requirement mismatch")
-    require(depends.get("fabric-api") == "=0.167.0+26.3", "fabric.mod.json: Fabric API version mismatch")
 
-    mixins = resource(root, "arcanevault.mixins.json")
-    mixin_names = mixins.get("mixins", [])
-    require("EnchantmentSupportedItemMixin" in mixin_names, "mixin config: required enchantment mixin missing")
-    forbidden_mixins = {"AnvilMenuMixin", "AbstractContainerScreenAccessor"}
-    require(not (forbidden_mixins & set(mixin_names)), "mixin config: private prototype mixin was included")
-    require("client" not in mixins, "mixin config: removed GUI accessor is still referenced")
+def validate_quarry_enchantment(root: Path) -> None:
+    path = root / "data" / "arcanevault" / "enchantment" / "quarry.json"
+    data = require_object(load_json(path), str(path))
 
-    validate_loot(root, "tailwind", "minecraft:chests/trial_chambers/reward_rare")
-    validate_loot(root, "thermal_glide", "minecraft:chests/nether_bridge")
+    required = {
+        "description", "supported_items", "primary_items", "weight",
+        "max_level", "min_cost", "max_cost", "anvil_cost", "slots", "effects",
+    }
+    missing = required - set(data)
+    require(not missing, f"{path}: missing keys {sorted(missing)}")
 
-    for name in ("leyline", "preservation", "quarry", "tailwind", "thermal_glide"):
-        resource(root, f"data/arcanevault/enchantment/{name}.json")
-    for name in ("quarry", "tailwind", "thermal_glide"):
-        resource(root, f"data/arcanevault/penchant/definition/{name}.json")
+    description = require_object(data["description"], f"{path}.description")
+    require(description.get("translate") == "enchantment.arcanevault.quarry",
+            f"{path}: unexpected enchantment translation key")
+    require(data["supported_items"] == "#minecraft:enchantable/mining",
+            f"{path}: must support the vanilla mining-enchantable item tag")
+    require(data["primary_items"] == "#minecraft:enchantable/mining",
+            f"{path}: primary item tag must match supported mining items")
 
-    supported = resource(root, "data/arcanevault/tags/item/leyline_supported.json")
-    values = supported.get("values", [])
-    require("#minecraft:axes" in values and "#minecraft:swords" in values,
-            "Leyline supported-item tag must include axes and swords")
-    thermal = resource(root, "data/arcanevault/tags/block/thermal_sources.json")
-    require(isinstance(thermal.get("values"), list) and thermal["values"],
-            "thermal source tag must not be empty")
+    for field in ("weight", "max_level", "anvil_cost"):
+        require_non_negative_int(data[field], f"{path}.{field}")
+    require(data["weight"] > 0, f"{path}.weight: must be greater than zero")
+    require(data["max_level"] == 3, f"{path}.max_level: Quarry must remain Level III")
+    validate_cost(data["min_cost"], f"{path}.min_cost")
+    validate_cost(data["max_cost"], f"{path}.max_cost")
+    require(data["max_cost"]["base"] >= data["min_cost"]["base"],
+            f"{path}: max_cost.base must not be less than min_cost.base")
+    require(isinstance(data["slots"], list) and "mainhand" in data["slots"],
+            f"{path}.slots: Quarry must include mainhand")
+    require_object(data["effects"], f"{path}.effects")
 
-    language = resource(root, "assets/arcanevault/lang/en_us.json")
-    for name in ("leyline", "preservation", "quarry", "tailwind", "thermal_glide"):
+
+def validate_preservation_enchantment(root: Path) -> None:
+    """Validate the Level III Shield-only Preservation definition."""
+    path = root / "data" / "arcanevault" / "enchantment" / f"{PRESERVATION_ENCHANTMENT}.json"
+    data = require_object(load_json(path), str(path))
+
+    required = {
+        "description", "supported_items", "primary_items", "weight",
+        "max_level", "min_cost", "max_cost", "anvil_cost", "slots", "effects",
+    }
+    missing = required - set(data)
+    require(not missing, f"{path}: missing keys {sorted(missing)}")
+
+    description = require_object(data["description"], f"{path}.description")
+    require(description.get("translate") == "enchantment.arcanevault.preservation",
+            f"{path}: unexpected enchantment translation key")
+    require(data["supported_items"] == "minecraft:shield",
+            f"{path}: Preservation must support Shield only")
+    require(data["primary_items"] == [],
+            f"{path}: Preservation must be exposed through Penchant, not vanilla enchanting")
+
+    for field in ("weight", "max_level", "anvil_cost"):
+        require_non_negative_int(data[field], f"{path}.{field}")
+    require(data["weight"] > 0, f"{path}.weight: must be greater than zero")
+    require(data["max_level"] == 3, f"{path}.max_level: Preservation must remain Level III")
+
+    validate_cost(data["min_cost"], f"{path}.min_cost")
+    validate_cost(data["max_cost"], f"{path}.max_cost")
+    require(data["max_cost"]["base"] >= data["min_cost"]["base"],
+            f"{path}: max_cost.base must not be less than min_cost.base")
+    require(isinstance(data["slots"], list) and "offhand" in data["slots"],
+            f"{path}.slots: Shield placeholder must include offhand")
+    effects = require_object(data["effects"], f"{path}.effects")
+    require(not effects, f"{path}.effects: runtime effects are handled by the server-side block event")
+
+
+
+
+def validate_leyline_enchantment(root: Path) -> None:
+    path = root / "data" / "arcanevault" / "enchantment" / "leyline.json"
+    data = require_object(load_json(path), str(path))
+    description = require_object(data.get("description"), f"{path}.description")
+    require(description.get("translate") == "enchantment.arcanevault.leyline",
+            f"{path}: unexpected Leyline translation key")
+    require(data.get("supported_items") == "#arcanevault:leyline_supported",
+            f"{path}: Leyline must use the explicit supported-item tag")
+    require(data.get("primary_items") == [],
+            f"{path}: Leyline must not enter vanilla enchanting as a default option")
+    require(data.get("max_level") == 1, f"{path}: Leyline must remain Level I")
+    for field in ("weight", "max_level", "anvil_cost"):
+        require_non_negative_int(data[field], f"{path}.{field}")
+    require(data["weight"] > 0, f"{path}.weight: must be greater than zero")
+    validate_cost(data["min_cost"], f"{path}.min_cost")
+    validate_cost(data["max_cost"], f"{path}.max_cost")
+    require(data["max_cost"]["base"] >= data["min_cost"]["base"],
+            f"{path}: max_cost.base must not be less than min_cost.base")
+    require(data.get("slots") == ["any"], f"{path}.slots: expected any equipment slot")
+    require_object(data.get("effects"), f"{path}.effects")
+
+    tag_path = root / "data" / "arcanevault" / "tags" / "item" / "leyline_supported.json"
+    tag = require_object(load_json(tag_path), str(tag_path))
+    values = tag.get("values")
+    require(isinstance(values, list) and set(values) == DEFAULT_LEYLINE_ITEMS,
+            f"{tag_path}: default starter items must match the configured bootstrap set")
+    require(len(values) == len(DEFAULT_LEYLINE_ITEMS),
+            f"{tag_path}: duplicate supported-item entries are not allowed")
+
+
+def validate_tags(root: Path) -> None:
+    common_path = root / "data" / "penchant" / "tags" / "enchantment" / "common.json"
+    unique_path = root / "data" / "penchant" / "tags" / "enchantment" / "unique.json"
+    no_leveling_path = root / "data" / "penchant" / "tags" / "enchantment" / "no_leveling.json"
+    loot_books_path = root / "data" / "penchant" / "tags" / "enchantment" / "on_random_loot_books.json"
+    treasure_path = root / "data" / "minecraft" / "tags" / "enchantment" / "treasure.json"
+    thermal_path = root / "data" / "arcanevault" / "tags" / "block" / "thermal_sources.json"
+
+    require(tag_values(common_path) == EXPECTED_COMMON,
+            f"{common_path}: Quarry and Preservation must be the ArcaneVault Common Penchant entries")
+    require(tag_values(unique_path) == EXPECTED_UNIQUE,
+            f"{unique_path}: Unique Penchant entries do not match the approved set")
+    require(tag_values(no_leveling_path) == EXPECTED_NO_LEVELING,
+            f"{no_leveling_path}: Level-I enchantments must match the no-leveling set")
+    require(tag_values(loot_books_path) == {
+                "arcanevault:thermal_glide", "arcanevault:tailwind", "arcanevault:leyline"
+            },
+            f"{loot_books_path}: bookshelf keys must include Thermal Glide, Tailwind and Leyline")
+    require(tag_values(treasure_path) == EXPECTED_UNIQUE,
+            f"{treasure_path}: treasure enchantments must match the approved Unique set")
+    require(tag_values(thermal_path) == EXPECTED_THERMAL_SOURCES,
+            f"{thermal_path}: thermal source block list changed unexpectedly")
+
+
+def validate_language(root: Path) -> None:
+    path = root / "assets" / "arcanevault" / "lang" / "en_us.json"
+    data = require_object(load_json(path), str(path))
+    for name in ALL_ENCHANTMENTS:
         key = f"enchantment.arcanevault.{name}"
-        require(isinstance(language.get(key), str) and language[key].strip(),
-                f"language file is missing {key}")
+        require(isinstance(data.get(key), str) and data[key].strip(),
+                f"{path}: missing non-empty translation for {key}")
+    required_leyline_flex_messages = {
+        "message.arcanevault.leyline.flex.list",
+        "message.arcanevault.leyline.flex.added",
+        "message.arcanevault.leyline.flex.removed",
+        "message.arcanevault.leyline.flex.reloaded",
+        "message.arcanevault.leyline.flex.invalid_item",
+        "message.arcanevault.leyline.flex.already_added",
+        "message.arcanevault.leyline.flex.not_present",
+    }
+    require(
+        all(isinstance(data.get(key), str) and data[key].strip()
+            for key in required_leyline_flex_messages),
+        f"{path}: missing Leyline item-flex command translations",
+    )
+    require(all(isinstance(key, str) and isinstance(value, str) for key, value in data.items()),
+            f"{path}: language file must map string keys to string values")
 
-    for path in json_files:
-        content = path.read_text(encoding="utf-8").lower()
-        require("arcanevault:gambler" not in content, f"{path}: retired Gambler reference found")
-        require("enchantment.arcanevault.gambler" not in content, f"{path}: retired Gambler translation found")
 
-    # When run against the source tree, also check the Java-side trader chance.
-    project_root = root.parents[2] if len(root.parents) >= 3 else root
-    trader_source = project_root / "src/main/java/com/usuup/arcanevault/TailwindTraderTrades.java"
-    if trader_source.is_file():
-        source = trader_source.read_text(encoding="utf-8")
-        require("OFFER_CHANCE = 0.07F" in source, "Tailwind trader offer chance must remain 7%")
-        require("ArcaneVaultBuildProfile" not in source, "private build-profile dependency remains")
+def validate_build_profile(root: Path, profile: str) -> None:
+    path = root / "arcanevault-build.properties"
+    require(path.is_file(), f"{path}: missing embedded build-profile metadata")
+    properties: dict[str, str] = {}
+    try:
+        for raw in path.read_text(encoding="utf-8").splitlines():
+            line = raw.strip()
+            if not line or line.startswith("#") or line.startswith("!"):
+                continue
+            separator = "=" if "=" in line else ":"
+            require(separator in line, f"{path}: malformed property {raw!r}")
+            key, value = line.split(separator, 1)
+            properties[key.strip()] = value.strip()
+    except OSError as error:
+        raise ValidationError(f"{path}: could not read profile metadata: {error}") from error
 
-    return len(json_files)
+    expected = 1.0 if profile == "test-100" else 0.07
+    require(properties.get("profile") == profile,
+            f"{path}: expected profile={profile}, found {properties.get('profile')!r}")
+    try:
+        chance = float(properties.get("tailwind_trader_offer_chance", "nan"))
+    except ValueError as error:
+        raise ValidationError(f"{path}: invalid Tailwind trader offer chance") from error
+    require(abs(chance - expected) < 1.0e-6,
+            f"{path}: expected Tailwind trader chance {expected}, found {chance}")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--root", type=Path, default=Path("src/main/resources"))
+    parser.add_argument("--root", type=Path, default=Path("src/main/resources"),
+                        help="resource root; source resources or an extracted JAR")
+    parser.add_argument("--loot-profile", choices=("release", "approved", "test-100"), default="test-100",
+                        help="validate release/approved loot odds or the testing-only guaranteed profile")
     args = parser.parse_args()
-    try:
-        count = validate(args.root.resolve())
-        print(f"Validated {count} JSON resources, release loot weights, enchantment metadata, tags, and translations.")
-        return 0
-    except ValidationError as exc:
-        print(f"RESOURCE VALIDATION FAILED: {exc}", file=sys.stderr)
-        return 1
+    root = args.root.resolve()
+    require(root.is_dir(), f"resource root does not exist: {root}")
+
+    json_files = sorted(root.rglob("*.json"))
+    require(bool(json_files), f"no JSON resources found under {root}")
+    require(
+        not any("gambler" in path.name.lower() for path in json_files),
+        f"{root}: retired Gambler JSON resources must be removed",
+    )
+    for path in json_files:
+        content = path.read_text(encoding="utf-8")
+        require(
+            "arcanevault:gambler" not in content
+            and "enchantment.arcanevault.gambler" not in content,
+            f"{path}: retired Gambler registry or translation reference remains",
+        )
+    for path in json_files:
+        load_json(path)
+
+    profile = "release" if args.loot_profile == "approved" else args.loot_profile
+    for name, target in ELYTRA_ENCHANTMENTS.items():
+        validate_native_enchantment(root, name)
+        validate_penchant_definition(root, name)
+        validate_loot_modification(root, name, target, profile)
+
+    validate_build_profile(root, profile)
+    validate_quarry_enchantment(root)
+    validate_penchant_definition(root, QUARRY_ENCHANTMENT)
+    validate_preservation_enchantment(root)
+    validate_leyline_enchantment(root)
+    validate_tags(root)
+    validate_language(root)
+
+    print(f"Validated JSON syntax for {len(json_files)} resource files.")
+    print(f"Validated Minecraft enchantment structure (and active enchantments), Penchant definitions, loot profile={profile}, embedded build profile, tags, and en_us translations.")
+    return 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    try:
+        raise SystemExit(main())
+    except ValidationError as error:
+        print(f"RESOURCE VALIDATION FAILED: {error}", file=sys.stderr)
+        raise SystemExit(1)
