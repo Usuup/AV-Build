@@ -9,7 +9,7 @@
     "description": {
       "text": "Sabar masih progress yah"
     },
-    "background": "minecraft:textures/gui/advancements/backgrounds/nether.png",
+    "background": "arcanevault:textures/gui/advancements/talent_tree.png",
     "frame": "task",
     "show_toast": false,
     "announce_to_chat": false,
