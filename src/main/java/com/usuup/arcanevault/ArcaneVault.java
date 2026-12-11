@@ -1,10 +1,14 @@
 package com.usuup.arcanevault;
 
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
+import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -17,6 +21,16 @@ public final class ArcaneVault implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        // Register the Talent Tree as a real built-in data pack, following Penchant's
+        // ResourceLoader registration pattern. Keeping it in a dedicated resourcepacks/
+        // folder makes its advancements visible to the server's data-pack loader.
+        ResourceLoader.registerBuiltinPack(
+                Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree"),
+                FabricLoader.getInstance().getModContainer(MOD_ID).orElseThrow(),
+                Component.literal("ArcaneVault Talent Tree"),
+                PackActivationType.DEFAULT_ENABLED
+        );
+
         ElytraEnchantments.register();
         TailwindTraderTrades.register();
         QuarryEnchantment.register();

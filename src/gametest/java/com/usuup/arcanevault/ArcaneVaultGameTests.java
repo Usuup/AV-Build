@@ -1152,6 +1152,10 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
                 "ability/resource"
         );
 
+        Identifier rootId = Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/root");
+        helper.assertTrue(server.getAdvancements().get(rootId) != null,
+                "Minecraft 26.3 must load the ArcaneVault built-in Talent Tree datapack and register its root advancement");
+
         for (String path : advancementPaths) {
             Identifier id = Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/" + path);
             helper.assertTrue(server.getAdvancements().get(id) != null,
