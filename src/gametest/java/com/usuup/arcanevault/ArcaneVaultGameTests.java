@@ -301,7 +301,23 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         player.setDeltaMovement(Vec3.ZERO);
 
         var level = helper.getLevel();
-        BlockPos distantHeat = helper.absolutePos(new BlockPos(11, 1, 0));
+        // GameTest structures can be placed near other tests. Clear every
+        // thermal source in the scan radius so only the deliberately distant
+        // magma block can influence this negative-radius assertion.
+        for (int x = -10; x <= 10; x++) {
+            for (int y = -10; y <= 10; y++) {
+                for (int z = -10; z <= 10; z++) {
+                    if (x * x + y * y + z * z > 100) continue;
+                    BlockPos candidate = playerPos.offset(x, y, z);
+                    var state = level.getBlockState(candidate);
+                    if (state.is(Blocks.LAVA) || state.is(Blocks.FIRE)
+                            || state.is(Blocks.SOUL_FIRE) || state.is(Blocks.MAGMA_BLOCK)) {
+                        level.setBlock(candidate, Blocks.AIR.defaultBlockState(), 3);
+                    }
+                }
+            }
+        }
+        BlockPos distantHeat = helper.absolutePos(new BlockPos(15, 1, 0));
         level.setBlock(distantHeat, Blocks.MAGMA_BLOCK.defaultBlockState(), 3);
 
         ElytraEnchantments.processPlayer(level, player, 10L);
@@ -479,12 +495,12 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void preservationIsCommonAndLevelsOnShield(GameTestHelper helper) {
+    public void preservationIsUncommonAndLevelsOnShield(GameTestHelper helper) {
         assertPenchantLoaded(helper);
         var lookup = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         Holder<Enchantment> holder = lookup.getOrThrow(PRESERVATION);
-        assertInTag(helper, holder, PENCHANT_COMMON,
-                "Preservation must be a Common/default Penchant option");
+        assertInTag(helper, holder, PENCHANT_UNCOMMON,
+                "Preservation must be a Penchant Uncommon/Librarian option");
         helper.assertTrue(!holder.is(PENCHANT_NO_LEVELING),
                 "Preservation must remain eligible for Penchant's default leveling");
 

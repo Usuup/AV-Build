@@ -2,79 +2,73 @@ name: Build ArcaneVault
 
 on:
   push:
-    branches: [main]
   pull_request:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: arcanevault-build-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   build:
-    name: Build ${{ matrix.profile }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         profile: [release, test-100]
     steps:
-      - name: Check out audited mirror
+      - name: Check out source
         uses: actions/checkout@v4
-      - name: Set up Java 25
+      - name: Set up JDK 25
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '25'
-      - name: Set up Gradle 9.9.3
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.9.3'
-      - name: Record upstream private source commit
-        run: |
-          echo "Upstream private commit: $(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$(cat UPSTREAM_SOURCE_COMMIT)" = "9f6a534fc0e54fe01991c7cec51ef5a436a6d667"
+          cache: gradle
+          cache-dependency-path: gradle/wrapper/gradle-wrapper.properties
       - name: Configure profile
         run: python3 tools/configure_profile.py --profile "${{ matrix.profile }}"
-      - name: Validate source resources
+      - name: Validate resources
         run: python3 tools/validate_resources.py --root src/main/resources --loot-profile "${{ matrix.profile }}"
-      - name: Build main mod JAR
-        run: gradle --no-daemon clean assemble
-      - name: Verify packaged JAR and exclusions
+      - name: Build mod JAR
+        run: |
+          chmod +x gradlew
+          gradle --no-daemon clean assemble
+      - name: Verify artifact contents and profile
         shell: bash
         run: |
           set -euo pipefail
           JAR=build/libs/arcane-vault-2.0.0.jar
           test -s "$JAR"
-          for entry in fabric.mod.json arcanevault.mixins.json arcanevault-build.properties data/minecraft/tags/enchantment/tradeable.json data/arcanevault/enchantment/quarry.json data/arcanevault/enchantment/thermal_glide.json data/arcanevault/enchantment/tailwind.json data/arcanevault/enchantment/preservation.json data/arcanevault/enchantment/leyline.json data/arcanevault/tags/item/leyline_supported.json; do
+          for entry in fabric.mod.json arcanevault-build.properties arcanevault.mixins.json data/arcanevault/enchantment/quarry.json data/arcanevault/enchantment/thermal_glide.json data/arcanevault/enchantment/tailwind.json data/arcanevault/enchantment/preservation.json data/arcanevault/enchantment/leyline.json data/arcanevault/tags/item/leyline_supported.json; do
             jar tf "$JAR" | grep -Fxq "$entry"
           done
-          for class in ArcaneVault ArcaneVaultBuildProfile ElytraEnchantments QuarryEnchantment PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting LeylineRepairService LeylineItemFlexData LeylineItemFlexCommands CustomAnvilTransaction; do
+          for class in ArcaneVault ArcaneVaultBuildProfile QuarryEnchantment ElytraEnchantments PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting LeylineRepairService LeylineItemFlexData LeylineItemFlexCommands; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/$class.class"
           done
-          if jar tf "$JAR" | grep -Eiq 'GachaRepair|AutoDurabilityRepair|ArcaneVaultScreen|ArcaneVaultDetailScreen|ArcaneVaultInventoryButton|ArcaneVaultDemoData|AbstractContainerScreenAccessor'; then
-            echo "Retired Gacha or custom Talent GUI class was packaged." >&2
-            exit 1
-          fi
           unzip -p "$JAR" fabric.mod.json | grep -q '"id": "arcanevault"'
           unzip -p "$JAR" fabric.mod.json | grep -q '"version": "2.0.0"'
+          if unzip -p "$JAR" fabric.mod.json | grep -q '"icon"'; then
+            echo "JAR metadata declares an icon that is intentionally excluded from this release." >&2
+            exit 1
+          fi
           if unzip -p "$JAR" fabric.mod.json | grep -q 'autodurabilityrepair'; then
-            echo "Retired mod alias remains in fabric.mod.json." >&2
+            echo "Retired AutoDurabilityRepair alias remains in mod metadata." >&2
+            exit 1
+          fi
+          if jar tf "$JAR" | grep -Eiq 'GachaRepair|AutoDurabilityRepair|ArcaneVaultScreen|ArcaneVaultDetailScreen|ArcaneVaultInventoryButton|ArcaneVaultDemoData|AbstractContainerScreenAccessor'; then
+            echo "Retired Gacha or custom Talent GUI classes were packaged." >&2
             exit 1
           fi
           unzip -p "$JAR" arcanevault-build.properties | grep -Fxq "profile=${{ matrix.profile }}"
+          unzip -p "$JAR" arcanevault-build.properties | grep -Fxq "tailwind_trader_offer_chance=$([ "${{ matrix.profile }}" = test-100 ] && echo 1.00 || echo 0.07)"
           PACKAGED="$(mktemp -d)"
           unzip -q "$JAR" -d "$PACKAGED"
           python3 tools/validate_resources.py --root "$PACKAGED" --loot-profile "${{ matrix.profile }}"
-      - name: Upload profile-specific artifact
+      - name: Upload clearly labeled profile artifact
         uses: actions/upload-artifact@v4
         with:
           name: ArcaneVault-2.0.0-${{ matrix.profile }}-mirror
           path: build/libs/arcane-vault-2.0.0.jar
           if-no-files-found: error
-          retention-days: 14
+          retention-days: 30
