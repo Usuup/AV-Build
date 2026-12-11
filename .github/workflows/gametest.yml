@@ -27,7 +27,7 @@ jobs:
         with:
           gradle-version: '9.9.3'
       - name: Verify upstream source commit
-        run: test "$(cat UPSTREAM_SOURCE_COMMIT)" = "cb4b9261fceda77336b29d107c6e61e0ec7a1f0b"
+        run: test "$(cat UPSTREAM_SOURCE_COMMIT)" = "729d8852f05a9da7b017c696508f5f97b8340a64"
       - name: Configure release profile
         run: python3 tools/configure_profile.py --profile release
       - name: Validate release resources

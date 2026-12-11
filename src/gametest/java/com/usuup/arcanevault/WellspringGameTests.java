@@ -7,6 +7,8 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Prediction;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 
@@ -25,6 +27,39 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
         WellspringVesselService.recordExperience(player, 100);
         helper.assertTrue(WellspringVesselService.getStoredExperience(vessel) == 850,
                 "A Vessel outside the player's inventory must not collect XP");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void normalPlayerExperienceAwardsAutomaticallyFillVessel(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
+        player.getInventory().setItem(10, vessel);
+
+        int awarded = LeylineXpAccounting.processPlayerExperienceAward(player, 125);
+        helper.assertTrue(awarded == 125,
+                "The XP accounting hook must preserve the normal award before any Wellspring is unlocked");
+        helper.assertTrue(WellspringVesselService.getStoredExperience(vessel) == 125,
+                "A normal player XP award must automatically accumulate in the carried Vessel");
+
+        player.getInventory().setItem(10, ItemStack.EMPTY);
+        LeylineXpAccounting.processPlayerExperienceAward(player, 50);
+        helper.assertTrue(WellspringVesselService.getStoredExperience(vessel) == 125,
+                "XP awards must not accumulate after the Vessel leaves the player's inventory");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void vesselRightClickDoesNotLaunchOrConsumeIt(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
+        player.setItemInHand(InteractionHand.MAIN_HAND, vessel);
+
+        var result = WellspringVesselItem.INSTANCE.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
+        helper.assertTrue(result.getResult() == InteractionResult.PASS,
+                "Right-clicking a Wellspring Vessel must not launch it or perform an item action");
+        helper.assertTrue(player.getItemInHand(InteractionHand.MAIN_HAND) == vessel,
+                "Right-clicking must leave the Wellspring Vessel in the player's hand");
         helper.succeed();
     }
 
@@ -90,7 +125,6 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
                 "The Wellspring Vessel must not be manually dropped or thrown");
         helper.succeed();
     }
-
 
     @GameTest
     public void wellspringUnlockRejectsInsufficientXpWithoutConsumingAnything(GameTestHelper helper) {

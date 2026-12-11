@@ -14,6 +14,25 @@ ArcaneVault 2.0.0 is rebuilt from the `oathbound` gameplay foundation. This rele
 | **Preservation** | Shield-only. Holding the shield grants Speed; a successful block grants matching Resistance and Absorption effects. | Penchant Uncommon (natural Librarian pool) |
 | **Leyline** | Equipment-wide XP accounting and bank capacity, plus Active Repair using stored XP. Supported items are controlled by the `leyline_supported` tag. | Ancient City chest loot (15%), Penchant Unique |
 
+## Talent
+
+### Wellspring — Passive / Resource
+
+Wellspring has three Advancement nodes. Each level requires XP stored in a Wellspring Vessel; unlocking consumes the required stored XP but keeps the Vessel.
+
+| Talent level | Stored XP required |
+|---|---:|
+| Wellspring I | 1,500 XP |
+| Wellspring II | 3,000 XP |
+| Wellspring III | 5,500 XP |
+
+- Craft a **Wellspring Vessel** in a Crafting Table using the shaped recipe `IDI / IAI / IWI` (I = Iron Ingot, D = Diamond, A = vanilla Experience Bottle, W = Water Bucket).
+- Craft a vanilla **Experience Bottle** by holding a Glass Bottle and sneaking + right-clicking an Anvil. The transaction consumes 7 raw XP points and one Glass Bottle.
+- XP awarded to the player is automatically added to the first Wellspring Vessel found in the player's inventory. The Vessel must be directly in an inventory slot; a Vessel stored in a Chest does not collect XP.
+- Right-click a Wellspring node in the vanilla Advancement screen to unlock it when its stored XP requirement is met. Stored progress resets to zero after each unlock; the Vessel itself is not consumed.
+- The Vessel is non-stackable, cannot be manually dropped or thrown, and cannot be launched like a vanilla Experience Bottle. It can still be moved between inventory slots and containers, including Chests, and another player can take it.
+- Unlocked Wellspring effects are tied to the player's Advancement progress and remain active even when the Vessel is not held or carried.
+
 ### Release balance
 
 - Tailwind and Thermal Glide chest additions each use a 5% book chance (19 empty weight : 1 book weight).
@@ -45,6 +64,19 @@ python3 tools/validate_resources.py --root src/main/resources --loot-profile rel
 ```
 
 The release workflow separately builds and labels `release` and `test-100` artifacts. The GameTest workflow runs only against the `release` profile. Automated validation, JAR assembly, GameTests, manual in-world testing, and multiplayer testing are separate verification states.
+
+
+### Final regression review
+
+Before treating a release candidate as ready, perform a focused regression review against the most recent previously successful, known-good ArcaneVault version:
+
+1. Run the release build, resource validation, and the applicable automated GameTests. Confirm the resulting JAR contains the expected release profile, mod metadata, enchantments, configuration/resources, and data files.
+2. Compare the current source and resource changes with the known-good baseline. Review changed code paths and data files for regressions; do not rely on a successful build alone.
+3. Test and audit all non-legacy-GUI functionality for crashes, functional bugs, visual defects, and unusual or inconsistent behavior. Existing non-GUI files and features remain in scope; only legacy GUI-related files/screens and their old prototypes are excluded from this review.
+4. Reuse existing successful test evidence for unchanged behavior where it remains applicable. Re-test changed or affected behavior, and investigate any suspicious differences rather than repeating every previously safe test without cause.
+5. Open Minecraft for manual verification only when a behavior cannot be established reliably through source review, resource/JAR inspection, automated validation, or GameTests. Record any remaining unverified behavior explicitly.
+
+A passing build or GameTest suite is not, by itself, proof of manual in-world or multiplayer behavior. Keep those verification states distinct and do not claim them as completed unless they were actually performed.
 
 ## Repository role
 

@@ -1,5 +1,11 @@
 ## 2.0.0 — Rebuilt enchantment foundation (2026-12-11)
 
+- Add Wellspring I–III as unlockable Passive Resource Talent nodes in the built-in Advancement tree.
+- Add the non-stackable Wellspring Vessel, its shaped crafting recipe, persistent XP progress, and inventory-only XP collection.
+- Add Anvil-based Glass Bottle → vanilla Experience Bottle crafting for 7 raw XP points.
+- Add server-validated right-click Advancement unlocking, XP consumption, persistent Talent effects, and protected Vessel inventory handling.
+- Add GameTests for automatic XP-award collection, no-op Vessel right-click behavior, unlock costs, multipliers, and manual-drop prevention.
+
 - Rebuild the development line from the `oathbound` gameplay foundation.
 - Remove the legacy Gacha Repair runtime and its compatibility/configuration code.
 - Remove custom Talent GUI screens, inventory buttons, demo data, and related GUI GameTests.
@@ -13,11 +19,4 @@
 - Add in-world chest loot simulation over 400 deterministic seeds for Trial Chambers and Nether Bridge, checking the 5% release rates.
 - Add structural resource validation and release-profile GameTests for enchantment trade tags and newly spawned Wandering Traders.
 
-**Verification status:** Public build mirror `Usuup/AV-Build`, synchronized from private source commit `12b5bd128b2969ab27496e76548ae04420524da3`.
-
-- Build workflow run **#29**: `release` and `test-100` both passed; resource validation, JAR content/profile checks, and artifact upload succeeded.
-- GameTest workflow run **#8**: **35/35 required GameTests passed** on Minecraft 26.3. This includes all five enchantment mechanics, Penchant acquisition categories, 400-seed chest loot simulations for Tailwind and Thermal Glide, and fresh Wandering Trader offer generation.
-- Release JAR SHA-256: `0a7e077debcc81f3ae21696d88fbfa9396a924314364be5e633faf040ba29ad1`.
-- Test-only JAR SHA-256: `b73f1f9797fe1b30cea3d638245804a5d98f54c2f7ca03f472fbf9ba2bcc1717`.
-- JAR inspection confirmed no Gacha Repair classes, no custom Talent GUI/demo classes, and no missing icon declaration. Release metadata embeds `profile=release` and a 7% Tailwind trader chance; test-only metadata embeds `profile=test-100` and 100%.
-- Manual Prism Launcher gameplay, dedicated-server startup, and multiplayer verification remain outstanding; CI success is not a substitute for those checks.
+**Verification status:** Pending Wellspring follow-up validation on the public build/test mirror.
