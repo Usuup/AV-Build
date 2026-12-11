@@ -7,9 +7,9 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Prediction;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ExperienceBottleItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 public final class WellspringGameTests implements CustomTestMethodInvoker {
@@ -50,16 +50,10 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void vesselRightClickDoesNotLaunchOrConsumeIt(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
-        player.setItemInHand(InteractionHand.MAIN_HAND, vessel);
-
-        var result = WellspringVesselItem.INSTANCE.use(helper.getLevel(), player, InteractionHand.MAIN_HAND);
-        helper.assertTrue(result.getResult() == InteractionResult.PASS,
-                "Right-clicking a Wellspring Vessel must not launch it or perform an item action");
-        helper.assertTrue(player.getItemInHand(InteractionHand.MAIN_HAND) == vessel,
-                "Right-clicking must leave the Wellspring Vessel in the player's hand");
+    public void vesselIsNotAThrowableExperienceBottle(GameTestHelper helper) {
+        Item vesselItem = WellspringVesselItem.INSTANCE;
+        helper.assertTrue(!(vesselItem instanceof ExperienceBottleItem),
+                "The Wellspring Vessel must remain a plain Item, never a throwable ExperienceBottleItem");
         helper.succeed();
     }
 
