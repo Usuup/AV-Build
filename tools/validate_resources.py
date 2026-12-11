@@ -410,6 +410,68 @@ def validate_build_profile(root: Path, profile: str) -> None:
             f"{path}: expected Tailwind trader chance {expected}, found {chance}")
 
 
+
+def validate_wellspring_resources(root: Path) -> None:
+    recipe_path = root / "data" / "arcanevault" / "recipe" / "wellspring_vessel.json"
+    recipe = require_object(load_json(recipe_path), str(recipe_path))
+    require(recipe.get("type") == "minecraft:crafting_shaped",
+            f"{recipe_path}: Wellspring Vessel must use a shaped crafting recipe")
+    require(recipe.get("pattern") == ["IDI", "IAI", "IWI"],
+            f"{recipe_path}: Wellspring Vessel recipe pattern changed")
+    expected_key = {
+        "I": "minecraft:iron_ingot",
+        "D": "minecraft:diamond",
+        "A": "minecraft:experience_bottle",
+        "W": "minecraft:water_bucket",
+    }
+    require(recipe.get("key") == expected_key,
+            f"{recipe_path}: Wellspring Vessel ingredients changed")
+    require(recipe.get("result") == {"id": "arcanevault:wellspring_vessel", "count": 1},
+            f"{recipe_path}: expected one non-stackable Wellspring Vessel result")
+
+    model_path = root / "assets" / "arcanevault" / "items" / "wellspring_vessel.json"
+    model = require_object(load_json(model_path), str(model_path))
+    require(model.get("model") == {
+                "type": "minecraft:model",
+                "model": "minecraft:item/experience_bottle",
+            }, f"{model_path}: Wellspring Vessel must reuse the vanilla Experience Bottle model")
+
+    parents = {
+        1: "arcanevault:talent_tree/passive/resource",
+        2: "arcanevault:talent_tree/passive/resource/wellspring_1",
+        3: "arcanevault:talent_tree/passive/resource/wellspring_2",
+    }
+    targets = {1: 1500, 2: 3000, 3: 5500}
+    for level in range(1, 4):
+        path = (root / "resourcepacks" / "talent_tree" / "data" / "arcanevault"
+                / "advancement" / "talent_tree" / "passive" / "resource"
+                / f"wellspring_{level}.json")
+        data = require_object(load_json(path), str(path))
+        require(data.get("parent") == parents[level],
+                f"{path}: incorrect Wellspring advancement parent")
+        display = require_object(data.get("display"), f"{path}.display")
+        icon = require_object(display.get("icon"), f"{path}.display.icon")
+        require(icon.get("id") == "arcanevault:wellspring_vessel",
+                f"{path}: Wellspring advancement must use the Vessel icon")
+        require(data.get("criteria") == {"unlock": {"trigger": "minecraft:impossible"}},
+                f"{path}: Wellspring unlock must be awarded only by server logic")
+        require(data.get("requirements") == [["unlock"]],
+                f"{path}: invalid Wellspring unlock requirements")
+        expected_title = f"Wellspring {['', 'I', 'II', 'III'][level]}"
+        require(display.get("title") == {"text": expected_title},
+                f"{path}: expected title {expected_title}")
+        expected_description = (
+            f"Accumulate {targets[level]:,} XP in a Wellspring Vessel to unlock this Talent."
+        )
+        require(display.get("description") == {"text": expected_description},
+                f"{path}: Wellspring XP target description changed")
+
+    language_path = root / "assets" / "arcanevault" / "lang" / "en_us.json"
+    language = require_object(load_json(language_path), str(language_path))
+    require(language.get("item.arcanevault.wellspring_vessel") == "Wellspring Vessel",
+            f"{language_path}: missing Wellspring Vessel item name")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path("src/main/resources"),
@@ -449,6 +511,7 @@ def main() -> int:
     validate_leyline_enchantment(root)
     validate_tags(root)
     validate_language(root)
+    validate_wellspring_resources(root)
 
     print(f"Validated JSON syntax for {len(json_files)} resource files.")
     print(f"Validated Minecraft enchantment structure (and active enchantments), Penchant definitions, loot profile={profile}, embedded build profile, tags, and en_us translations.")

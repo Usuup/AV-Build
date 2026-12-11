@@ -6,7 +6,12 @@
     "AnvilMenuMixin",
     "ExperienceOrbLeylineMixin",
     "ServerPlayerLeylineExperienceMixin",
-    "EnchantmentSupportedItemMixin"
+    "EnchantmentSupportedItemMixin",
+    "PlayerDropWellspringMixin"
+  ],
+  "client": [
+    "AdvancementTabAccessor",
+    "AdvancementsScreenWellspringMixin"
   ],
   "injectors": {
     "defaultRequire": 1

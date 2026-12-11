@@ -31,6 +31,9 @@ public final class ArcaneVault implements ModInitializer {
                 PackActivationType.DEFAULT_ENABLED
         );
 
+        WellspringVesselItem.register();
+        WellspringVesselService.register();
+
         ElytraEnchantments.register();
         TailwindTraderTrades.register();
         QuarryEnchantment.register();
@@ -67,6 +70,6 @@ public final class ArcaneVault implements ModInitializer {
                     }
                 });
 
-        LOGGER.info("ArcaneVault initialized (Thermal Glide, Tailwind, Quarry, Preservation, Leyline).");
+        LOGGER.info("ArcaneVault initialized (Thermal Glide, Tailwind, Quarry, Preservation, Leyline, Wellspring).");
     }
 }

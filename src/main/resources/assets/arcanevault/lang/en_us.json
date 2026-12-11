@@ -12,5 +12,12 @@
   "message.arcanevault.leyline.flex.reloaded": "Reloaded the Leyline server item list.",
   "message.arcanevault.leyline.flex.invalid_item": "Hold any damageable non-block item in your main hand.",
   "message.arcanevault.leyline.flex.already_added": "That item is already enabled for Leyline.",
-  "message.arcanevault.leyline.flex.not_present": "That item is not currently enabled for Leyline."
+  "message.arcanevault.leyline.flex.not_present": "That item is not currently enabled for Leyline.",
+  "item.arcanevault.wellspring_vessel": "Wellspring Vessel",
+  "message.arcanevault.wellspring.bottle_insufficient_xp": "You need 7 XP points to craft an Experience Bottle.",
+  "message.arcanevault.wellspring.bottle_crafted": "Experience Bottle crafted.",
+  "message.arcanevault.wellspring.vessel_missing": "You need a Wellspring Vessel in your inventory.",
+  "message.arcanevault.wellspring.progress": "Wellspring Vessel progress: %s / %s XP.",
+  "message.arcanevault.wellspring.unlocked": "Wellspring %s unlocked!",
+  "message.arcanevault.wellspring.invalid_unlock": "That Wellspring level is already unlocked or unavailable."
 }

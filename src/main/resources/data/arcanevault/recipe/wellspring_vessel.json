@@ -1,0 +1,18 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "IDI",
+    "IAI",
+    "IWI"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "D": "minecraft:diamond",
+    "A": "minecraft:experience_bottle",
+    "W": "minecraft:water_bucket"
+  },
+  "result": {
+    "id": "arcanevault:wellspring_vessel",
+    "count": 1
+  }
+}

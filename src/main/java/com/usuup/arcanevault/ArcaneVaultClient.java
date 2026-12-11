@@ -21,6 +21,7 @@ public final class ArcaneVaultClient implements ClientModInitializer {
                 return;
             }
 
+            WellspringVesselService.appendTooltip(stack, lines);
             appendQuarryTooltip(stack, lines);
 
         });

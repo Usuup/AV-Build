@@ -3,7 +3,7 @@
   "id": "arcanevault",
   "version": "${version}",
   "name": "ArcaneVault",
-  "description": "An enchantment-focused Fabric mod for Minecraft 26.3.",
+  "description": "An enchantment and Talent progression Fabric mod for Minecraft 26.3.",
   "authors": [
     "Usuup"
   ],

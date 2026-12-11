@@ -1,0 +1,114 @@
+package com.usuup.arcanevault;
+
+import java.lang.reflect.Method;
+
+import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+
+public final class WellspringGameTests implements CustomTestMethodInvoker {
+    @GameTest
+    public void vesselCollectsXpOnlyWhileInPlayerInventory(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
+        player.getInventory().setItem(10, vessel);
+
+        WellspringVesselService.recordExperience(player, 850);
+        helper.assertTrue(WellspringVesselService.getStoredExperience(vessel) == 850,
+                "A Wellspring Vessel in a regular inventory slot must store awarded XP");
+
+        player.getInventory().setItem(10, ItemStack.EMPTY);
+        WellspringVesselService.recordExperience(player, 100);
+        helper.assertTrue(WellspringVesselService.getStoredExperience(vessel) == 850,
+                "A Vessel outside the player's inventory must not collect XP");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void wellspringUnlocksConsumeOnlyTheRequiredXpAndKeepTheVessel(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
+        player.getInventory().setItem(0, vessel);
+
+        for (int level = 1; level <= 3; level++) {
+            WellspringVesselService.recordExperience(player, WellspringVesselService.requiredExperience(level));
+            helper.assertTrue(WellspringVesselService.unlock(player, level),
+                    "Wellspring level " + level + " must unlock when its XP threshold is met");
+            helper.assertTrue(WellspringVesselService.getStoredLevel(vessel) == level,
+                    "The Vessel must retain the unlocked level");
+            helper.assertTrue(WellspringVesselService.getStoredExperience(vessel) == 0,
+                    "The required XP must be consumed and the Vessel progress reset");
+            helper.assertTrue(!vessel.isEmpty(),
+                    "Unlocking a Wellspring level must not consume the Vessel item");
+        }
+
+        helper.assertTrue(WellspringVesselService.getPlayerUnlockedLevel(player) == 3,
+                "All three Wellspring Advancement nodes must be awarded to the player");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void wellspringMultipliersPersistThroughAdvancementProgress(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
+        player.getInventory().setItem(0, vessel);
+
+        WellspringVesselService.recordExperience(player, 1_500);
+        helper.assertTrue(WellspringVesselService.unlock(player, 1), "Wellspring I must unlock");
+        helper.assertTrue(WellspringVesselService.applyPlayerExperienceMultiplier(player, 10) == 20,
+                "Wellspring I must double player XP awards");
+        helper.assertTrue(WellspringVesselService.applyLeylineOrbMultiplier(player, 10) == 30,
+                "Wellspring I must triple Leyline orb accounting");
+
+        WellspringVesselService.recordExperience(player, 3_000);
+        helper.assertTrue(WellspringVesselService.unlock(player, 2), "Wellspring II must unlock");
+        helper.assertTrue(WellspringVesselService.applyPlayerExperienceMultiplier(player, 10) == 30,
+                "Wellspring II must triple player XP awards");
+        helper.assertTrue(WellspringVesselService.applyLeylineOrbMultiplier(player, 10) == 50,
+                "Wellspring II must multiply Leyline orb accounting by five");
+
+        WellspringVesselService.recordExperience(player, 5_500);
+        helper.assertTrue(WellspringVesselService.unlock(player, 3), "Wellspring III must unlock");
+        helper.assertTrue(WellspringVesselService.applyPlayerExperienceMultiplier(player, 10) == 40,
+                "Wellspring III must quadruple player XP awards");
+        helper.assertTrue(WellspringVesselService.applyLeylineOrbMultiplier(player, 10) == 70,
+                "Wellspring III must multiply Leyline orb accounting by seven");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void vesselCannotBeManuallyDropped(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
+
+        ItemEntity dropped = player.drop(vessel.copy(), false, false);
+        helper.assertTrue(dropped == null,
+                "The Wellspring Vessel must not be manually dropped or thrown");
+        helper.succeed();
+    }
+
+
+    @GameTest
+    public void wellspringUnlockRejectsInsufficientXpWithoutConsumingAnything(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
+        player.getInventory().setItem(0, vessel);
+        WellspringVesselService.recordExperience(player, 1_499);
+
+        helper.assertTrue(!WellspringVesselService.unlock(player, 1),
+                "Wellspring I must remain locked below its exact XP threshold");
+        helper.assertTrue(WellspringVesselService.getStoredExperience(vessel) == 1_499,
+                "An unsuccessful unlock must not consume stored XP");
+        helper.assertTrue(WellspringVesselService.getStoredLevel(vessel) == 0,
+                "An unsuccessful unlock must not advance the Vessel level");
+        helper.succeed();
+    }
+
+    @Override
+    public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
+        method.invoke(this, helper);
+    }
+}

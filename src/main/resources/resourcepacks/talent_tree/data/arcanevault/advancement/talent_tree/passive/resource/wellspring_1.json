@@ -1,0 +1,32 @@
+{
+  "parent": "arcanevault:talent_tree/passive/resource",
+  "display": {
+    "icon": {
+      "id": "arcanevault:wellspring_vessel"
+    },
+    "title": {
+      "text": "Wellspring I"
+    },
+    "description": {
+      "text": "Accumulate 1,500 XP in a Wellspring Vessel to unlock this Talent."
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false,
+    "position": {
+      "x": 0,
+      "y": 1
+    }
+  },
+  "criteria": {
+    "unlock": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "unlock"
+    ]
+  ]
+}

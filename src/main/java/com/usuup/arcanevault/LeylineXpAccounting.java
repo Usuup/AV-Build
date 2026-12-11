@@ -31,7 +31,7 @@ public final class LeylineXpAccounting {
         // Create the context even when Leyline is currently inactive for this
         // player. The same orb remainder must still be classified correctly.
         PENDING_ORB_AWARDS.get().push(new PendingOrbAward(player.getUUID()));
-        recordPlayerXp(player, fullOrbValue);
+        recordPlayerXp(player, WellspringVesselService.applyLeylineOrbMultiplier(player, fullOrbValue));
     }
 
     public static void captureOrbRemainder(ServerPlayer player, int remainingXp) {
@@ -66,14 +66,20 @@ public final class LeylineXpAccounting {
             return amount;
         }
 
+        int awardedAmount = WellspringVesselService.applyPlayerExperienceMultiplier(player, amount);
         PendingOrbAward pending = findPending(player.getUUID(), OrbAwardState.MENDING_RESOLVED);
         if (pending != null) {
+            // Leyline already accounted the full orb before Mending. Wellspring
+            // still multiplies the actual player remainder and stores that
+            // awarded amount in the Vessel, without counting the orb twice.
             pending.state = OrbAwardState.PLAYER_REMAINDER_PROCESSED;
-            return amount;
+            WellspringVesselService.recordExperience(player, awardedAmount);
+            return awardedAmount;
         }
 
-        recordPlayerXp(player, amount);
-        return amount;
+        recordPlayerXp(player, awardedAmount);
+        WellspringVesselService.recordExperience(player, awardedAmount);
+        return awardedAmount;
     }
 
     /**
