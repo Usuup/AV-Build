@@ -54,3 +54,14 @@ Third-party libraries and tools remain subject to their own licenses. See [THIRD
 ## Support and security
 
 For bugs or security concerns, use the repository's GitHub issue or private security-reporting options where available. Please do not include private server data, access tokens, or other secrets in public reports.
+
+
+## Repository role
+
+This public repository is a **build and test mirror only**. The private source of truth is [Usuup/ArcaneVault](https://github.com/Usuup/ArcaneVault).
+
+All feature design, implementation, source fixes, and development commits must be made in the private repository first. This repository receives an audited, synchronized snapshot from the private source so CI can build and run approved tests. Do not develop features or make source-only fixes here.
+
+Each mirror update must identify the exact upstream private commit it represents. Only files required for the approved build/test workflow may be synchronized. Internal design notes, private error logs, player worlds/data, local configuration, secrets, credentials, caches, unrelated files, and unapproved test artifacts must remain out of this public repository. Test source and GameTest files may be included only when needed for approved tests and after file-by-file review.
+
+If a build or test fails, fix the source in the private repository, synchronize the corrected snapshot here, and rerun the checks. Build, startup, automated tests, in-game testing, and multiplayer testing must be reported as separate verification states.
