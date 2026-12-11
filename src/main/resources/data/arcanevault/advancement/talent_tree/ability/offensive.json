@@ -19,5 +19,10 @@
     "unimplemented": {
       "trigger": "minecraft:impossible"
     }
-  }
+  },
+  "requirements": [
+    [
+      "unimplemented"
+    ]
+  ]
 }

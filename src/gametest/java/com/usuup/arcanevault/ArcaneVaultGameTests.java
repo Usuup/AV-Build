@@ -1121,6 +1121,45 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
+    @GameTest
+    public void talentTreeAdvancementsAreRegisteredByMinecraftLoader(GameTestHelper helper) {
+        var server = helper.getLevel().getServer();
+        List<String> advancementPaths = List.of(
+                "root",
+                "passive",
+                "talent",
+                "ability",
+                "passive/offensive",
+                "passive/defensive",
+                "passive/mobility",
+                "passive/support",
+                "passive/utility",
+                "passive/exploration",
+                "passive/resource",
+                "talent/offensive",
+                "talent/defensive",
+                "talent/mobility",
+                "talent/support",
+                "talent/utility",
+                "talent/exploration",
+                "talent/resource",
+                "ability/offensive",
+                "ability/defensive",
+                "ability/mobility",
+                "ability/support",
+                "ability/utility",
+                "ability/exploration",
+                "ability/resource"
+        );
+
+        for (String path : advancementPaths) {
+            Identifier id = Identifier.of("arcanevault", "talent_tree/" + path);
+            helper.assertTrue(server.getAdvancementLoader().get(id) != null,
+                    "Minecraft 26.3 must register advancement " + id);
+        }
+        helper.succeed();
+    }
+
     @Override
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);
