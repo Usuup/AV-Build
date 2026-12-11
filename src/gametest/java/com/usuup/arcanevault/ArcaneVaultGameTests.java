@@ -1153,8 +1153,8 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         );
 
         for (String path : advancementPaths) {
-            Identifier id = Identifier.of("arcanevault", "talent_tree/" + path);
-            helper.assertTrue(server.getAdvancementLoader().get(id) != null,
+            Identifier id = Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/" + path);
+            helper.assertTrue(server.getAdvancements().get(id) != null,
                     "Minecraft 26.3 must register advancement " + id);
         }
         helper.succeed();
