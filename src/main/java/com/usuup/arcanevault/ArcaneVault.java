@@ -5,7 +5,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.advancements.AdvancementHolder;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
@@ -30,19 +30,22 @@ public final class ArcaneVault implements ModInitializer {
         // Unlock the vanilla Talent Tree tab when a player joins the world.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
-            ResourceLocation rootId = ResourceLocation.fromNamespaceAndPath(MOD_ID, "talent_tree/root");
+            Identifier rootId = Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree/root");
             AdvancementHolder root = server.getAdvancements().get(rootId);
             if (root != null) {
                 player.getAdvancements().award(root, "unimplemented");
             }
         });
 
+        // Quarry progresses only after a successfully completed block break.
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
-            if (player instanceof ServerPlayer serverPlayer && level instanceof ServerLevel serverLevel) {
+            if (player instanceof ServerPlayer serverPlayer
+                    && level instanceof ServerLevel serverLevel) {
                 QuarryEnchantment.onBlockBroken(serverPlayer, serverLevel, pos, state);
             }
         });
 
+        // Preservation reacts only to an attack that was actually blocked.
         ServerLivingEntityEvents.AFTER_DAMAGE.register(
                 (entity, source, baseDamageTaken, damageTaken, blocked) -> {
                     if (entity instanceof ServerPlayer player && blocked) {
