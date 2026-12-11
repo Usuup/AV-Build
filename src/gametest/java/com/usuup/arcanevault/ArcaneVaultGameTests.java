@@ -53,8 +53,6 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
             Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("penchant", "rare"));
     private static final TagKey<Enchantment> PENCHANT_ON_RANDOM_LOOT_BOOKS = TagKey.create(
             Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("penchant", "on_random_loot_books"));
-    private static final TagKey<Enchantment> MINECRAFT_TRADEABLE = TagKey.create(
-            Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("minecraft", "tradeable"));
 
     @GameTest
     public void quarryAndLeylineHudShareFixedSegmentGeometry(GameTestHelper helper) {
@@ -642,9 +640,12 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
                 "Wandering Trader Tailwind offer must have one stock");
 
         var registry = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        var vanillaMending = registry.getOrThrow(enchantmentKey("minecraft", "mending"));
+        helper.assertTrue(vanillaMending.is(EnchantmentTags.TRADEABLE),
+                "The vanilla tradeable enchantment tag must be loaded before checking ArcaneVault entries");
         for (String id : List.of("quarry", "thermal_glide", "tailwind", "preservation", "leyline")) {
             var enchantment = registry.getOrThrow(enchantmentKey("arcanevault", id));
-            helper.assertTrue(enchantment.is(MINECRAFT_TRADEABLE),
+            helper.assertTrue(enchantment.is(EnchantmentTags.TRADEABLE),
                     id + " must be registered in the vanilla tradeable enchantment tag");
         }
         helper.assertTrue(registry.getOrThrow(QUARRY).is(EnchantmentTags.ON_RANDOM_LOOT),

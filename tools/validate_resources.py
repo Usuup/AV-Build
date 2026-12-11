@@ -336,6 +336,7 @@ def validate_tags(root: Path) -> None:
     no_leveling_path = root / "data" / "penchant" / "tags" / "enchantment" / "no_leveling.json"
     loot_books_path = root / "data" / "penchant" / "tags" / "enchantment" / "on_random_loot_books.json"
     treasure_path = root / "data" / "minecraft" / "tags" / "enchantment" / "treasure.json"
+    tradeable_path = root / "data" / "minecraft" / "tags" / "enchantment" / "tradeable.json"
     thermal_path = root / "data" / "arcanevault" / "tags" / "block" / "thermal_sources.json"
 
     require(tag_values(common_path) == EXPECTED_COMMON,
@@ -350,6 +351,20 @@ def validate_tags(root: Path) -> None:
             f"{loot_books_path}: bookshelf keys must include Thermal Glide, Tailwind and Leyline")
     require(tag_values(treasure_path) == EXPECTED_UNIQUE,
             f"{treasure_path}: treasure enchantments must match the approved Unique set")
+    expected_tradeable = {
+        "#minecraft:non_treasure",
+        "minecraft:binding_curse",
+        "minecraft:frost_walker",
+        "minecraft:mending",
+        "minecraft:vanishing_curse",
+        "arcanevault:quarry",
+        "arcanevault:thermal_glide",
+        "arcanevault:tailwind",
+        "arcanevault:preservation",
+        "arcanevault:leyline",
+    }
+    require(expected_tradeable.issubset(tag_values(tradeable_path)),
+            f"{tradeable_path}: vanilla and all five ArcaneVault enchantments must be tradeable")
     require(tag_values(thermal_path) == EXPECTED_THERMAL_SOURCES,
             f"{thermal_path}: thermal source block list changed unexpectedly")
 
