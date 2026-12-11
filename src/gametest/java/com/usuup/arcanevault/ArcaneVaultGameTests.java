@@ -45,6 +45,8 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
             Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("penchant", "unique"));
     private static final TagKey<Enchantment> PENCHANT_COMMON = TagKey.create(
             Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("penchant", "common"));
+    private static final TagKey<Enchantment> PENCHANT_UNCOMMON = TagKey.create(
+            Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("penchant", "uncommon"));
     private static final TagKey<Enchantment> PENCHANT_NO_LEVELING = TagKey.create(
             Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("penchant", "no_leveling"));
     private static final TagKey<Item> ENCHANTABLE_MINING_ITEMS = TagKey.create(
@@ -640,14 +642,16 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
                 "Wandering Trader Tailwind offer must have one stock");
 
         var registry = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
-        var vanillaMending = registry.getOrThrow(enchantmentKey("minecraft", "mending"));
-        helper.assertTrue(vanillaMending.is(EnchantmentTags.TRADEABLE),
-                "The vanilla tradeable enchantment tag must be loaded before checking ArcaneVault entries");
-        for (String id : List.of("quarry", "thermal_glide", "tailwind", "preservation", "leyline")) {
-            var enchantment = registry.getOrThrow(enchantmentKey("arcanevault", id));
-            helper.assertTrue(enchantment.is(EnchantmentTags.TRADEABLE),
-                    id + " must be registered in the vanilla tradeable enchantment tag");
-        }
+        helper.assertTrue(registry.getOrThrow(QUARRY).is(PENCHANT_COMMON),
+                "Quarry must use Penchant Common and remain an enchanting-table enchantment");
+        helper.assertTrue(registry.getOrThrow(PRESERVATION).is(PENCHANT_UNCOMMON),
+                "Preservation must use Penchant Uncommon for natural Librarian availability");
+        helper.assertTrue(registry.getOrThrow(THERMAL_GLIDE).is(PENCHANT_UNIQUE),
+                "Thermal Glide must remain in Penchant Unique structure loot");
+        helper.assertTrue(registry.getOrThrow(TAILWIND).is(PENCHANT_UNIQUE),
+                "Tailwind must remain in Penchant Unique structure loot");
+        helper.assertTrue(registry.getOrThrow(enchantmentKey("arcanevault", "leyline")).is(PENCHANT_UNIQUE),
+                "Leyline must remain in Penchant Unique structure loot");
         helper.assertTrue(registry.getOrThrow(QUARRY).is(EnchantmentTags.ON_RANDOM_LOOT),
                 "Quarry must remain in vanilla random loot");
         helper.assertTrue(registry.getOrThrow(THERMAL_GLIDE).is(PENCHANT_ON_RANDOM_LOOT_BOOKS),
@@ -656,6 +660,45 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
                 "Tailwind must remain in Penchant random loot books");
         helper.assertTrue(registry.getOrThrow(enchantmentKey("arcanevault", "leyline")).is(PENCHANT_ON_RANDOM_LOOT_BOOKS),
                 "Leyline must remain in Penchant random loot books");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void releaseChestLootTablesGenerateTailwindAndThermalBooksAtFivePercent(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        Holder<Enchantment> tailwind = enchantments.getOrThrow(TAILWIND);
+        Holder<Enchantment> thermal = enchantments.getOrThrow(THERMAL_GLIDE);
+        Vec3 origin = Vec3.atCenterOf(helper.absolutePos(new BlockPos(1, 1, 1)));
+        var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, origin)
+                .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
+        var trialKey = ResourceKey.create(Registries.LOOT_TABLE,
+                Identifier.fromNamespaceAndPath("minecraft", "chests/trial_chambers/reward_rare"));
+        var netherKey = ResourceKey.create(Registries.LOOT_TABLE,
+                Identifier.fromNamespaceAndPath("minecraft", "chests/nether_bridge"));
+        var trialTable = level.getServer().reloadableRegistries().getLootTable(trialKey);
+        var netherTable = level.getServer().reloadableRegistries().getLootTable(netherKey);
+        int tailwindBooks = 0;
+        int thermalBooks = 0;
+        for (int seed = 0; seed < 400; seed++) {
+            for (ItemStack stack : trialTable.getRandomItems(params, RandomSource.create(seed))) {
+                if (stack.is(Items.ENCHANTED_BOOK)) {
+                    ItemEnchantments stored = stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+                    if (stored.getLevel(tailwind) > 0) tailwindBooks++;
+                }
+            }
+            for (ItemStack stack : netherTable.getRandomItems(params, RandomSource.create(seed))) {
+                if (stack.is(Items.ENCHANTED_BOOK)) {
+                    ItemEnchantments stored = stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
+                    if (stored.getLevel(thermal) > 0) thermalBooks++;
+                }
+            }
+        }
+        helper.assertTrue(tailwindBooks >= 6 && tailwindBooks <= 34,
+                "Trial Chambers reward rare loot should generate Tailwind books near the 5% release rate; observed " + tailwindBooks + "/400");
+        helper.assertTrue(thermalBooks >= 6 && thermalBooks <= 34,
+                "Nether Bridge loot should generate Thermal Glide books near the 5% release rate; observed " + thermalBooks + "/400");
         helper.succeed();
     }
 

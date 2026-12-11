@@ -8,18 +8,18 @@ ArcaneVault 2.0.0 is rebuilt from the `oathbound` gameplay foundation. This rele
 
 | Enchantment | Core effect | Main acquisition routes |
 |---|---|---|
-| **Quarry** | Efficiency-dependent mining progression. Successful block breaks add hardness-based points; stacks decay and increase the Efficiency contribution. | Enchanting Table, random loot, Penchant, Librarian |
-| **Thermal Glide** | Applies a vertical lift impulse while gliding near configured heat sources. | Nether Bridge chest loot (5%), Penchant, Librarian |
-| **Tailwind** | Adds a horizontal glide impulse when the player is moving in a direction aligned with their look direction. | Trial Chambers rare reward chest loot (5%), Wandering Trader (7%), Penchant, Librarian |
-| **Preservation** | Shield-only. Holding the shield grants Speed; a successful block grants matching Resistance and Absorption effects. | Penchant, Librarian |
-| **Leyline** | Equipment-wide XP accounting and bank capacity, plus Active Repair using stored XP. Supported items are controlled by the `leyline_supported` tag. | Ancient City chest loot (15%), Penchant, Librarian |
+| **Quarry** | Efficiency-dependent mining progression. Successful block breaks add hardness-based points; stacks decay and increase the Efficiency contribution. | Enchanting Table, random loot, Penchant Common |
+| **Thermal Glide** | Applies a vertical lift impulse while gliding near configured heat sources. | Nether Bridge chest loot (5%), Penchant Unique |
+| **Tailwind** | Adds a horizontal glide impulse when the player is moving in a direction aligned with their look direction. | Trial Chambers rare reward chest loot (5%), Wandering Trader (7%), Penchant Unique |
+| **Preservation** | Shield-only. Holding the shield grants Speed; a successful block grants matching Resistance and Absorption effects. | Penchant Uncommon (natural Librarian pool) |
+| **Leyline** | Equipment-wide XP accounting and bank capacity, plus Active Repair using stored XP. Supported items are controlled by the `leyline_supported` tag. | Ancient City chest loot (15%), Penchant Unique |
 
 ### Release balance
 
 - Tailwind and Thermal Glide chest additions each use a 5% book chance (19 empty weight : 1 book weight).
 - Each newly created Wandering Trader has a 7% chance to receive one Tailwind enchanted-book offer.
 - The Wandering Trader offer costs 24 emeralds and has one stock.
-- No custom Librarian offer is registered. Enchantments intended for natural Librarian offers are included in `minecraft:tradeable`; actual availability follows vanilla trade generation rules.
+- No custom Librarian offer is registered. Preservation is classified as Penchant Uncommon, the category Penchant uses for natural Librarian purchases. Quarry remains Common; Thermal Glide, Tailwind, and Leyline remain Unique and are not added to the Librarian pool.
 - The `test-100` profile is for automated testing only and is uploaded as a separately named artifact. It must never be distributed as the release JAR.
 
 ## Compatibility

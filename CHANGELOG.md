@@ -8,8 +8,9 @@
 - Preserve Preservation's Shield-only Level I–III effects and GameTests.
 - Restore Tailwind and Thermal Glide loot additions to 5% release odds.
 - Set the Wandering Trader Tailwind offer to 7%, 24 emeralds, and one stock.
-- Add all five enchantments to the vanilla `minecraft:tradeable` tag; do not register a manual Librarian trade.
+- Classify Quarry as Penchant Common, Preservation as Penchant Uncommon (natural Librarian pool), and Thermal Glide, Tailwind, and Leyline as Penchant Unique. Do not register manual Librarian offers.
 - Add separate, explicitly labeled `release` and `test-100` build artifacts. Only the release profile is used for GameTests.
+- Add in-world chest loot simulation over 400 deterministic seeds for Trial Chambers and Nether Bridge, checking the 5% release rates.
 - Add structural resource validation and release-profile GameTests for enchantment trade tags and newly spawned Wandering Traders.
 
 **Verification status at this entry:** source-resource validation passed in the public build mirror; release JAR assembly and packaged-resource verification passed. The test-100 build was blocked by Maven Central HTTP 429 rate limiting. GameTest compilation identified a missing static `EntityType.WANDERING_TRADER` field in the new trader test; this is being corrected. Full GameTest success and manual in-world verification are not yet confirmed.
