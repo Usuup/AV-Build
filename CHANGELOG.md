@@ -19,4 +19,12 @@
 - Add in-world chest loot simulation over 400 deterministic seeds for Trial Chambers and Nether Bridge, checking the 5% release rates.
 - Add structural resource validation and release-profile GameTests for enchantment trade tags and newly spawned Wandering Traders.
 
-**Verification status:** Pending Wellspring follow-up validation on the public build/test mirror.
+**Wellspring verification — public build/test mirror `Usuup/AV-Build`:**
+
+- Source commit: `0d4f5e74f2444d514352cfe9878cb82582497954`.
+- Build workflow run [#50](https://github.com/Usuup/AV-Build/actions/runs/48818427743): `release` and `test-100` both succeeded, including resource validation, packaged JAR/profile checks, and artifact upload.
+- GameTest workflow run [#29](https://github.com/Usuup/AV-Build/actions/runs/48818427716): **43/43 required GameTests passed** on Minecraft 26.3.
+- Release JAR SHA-256: `dc65d590f576845603998b1ff5408fc58062faf1dc21430d66466d91858e6a34`.
+- Test-only JAR SHA-256: `b3be09c0ae6f24564bd46fe296848dd1b8d2a643d7705a368a3924863ff4f954`.
+- The release JAR was downloaded and inspected. It contains the Wellspring Vessel item, service, unlock payload, drop/Advancement mixins, crafting recipe, tooltip translations, and all three Talent Advancement JSON files. Its embedded profile is `release`.
+- Manual in-world gameplay, dedicated-server startup, and multiplayer transfer behavior remain unverified and require a separate player-side test.
