@@ -1,12 +1,15 @@
-# Changelog
+## 2.0.0 — Rebuilt enchantment foundation (2026-12-11)
 
-## 2.0.0 — Minecraft 26.3
+- Rebuild the development line from the `oathbound` gameplay foundation.
+- Remove the legacy Gacha Repair runtime and its compatibility/configuration code.
+- Remove custom Talent GUI screens, inventory buttons, demo data, and related GUI GameTests.
+- Retain and integrate Quarry, Thermal Glide, and Tailwind, and carry forward the complete Preservation and Leyline systems.
+- Preserve Leyline XP accounting, bank capacity, Active Repair, supported-item tag, networking, and GameTests.
+- Preserve Preservation's Shield-only Level I–III effects and GameTests.
+- Restore Tailwind and Thermal Glide loot additions to 5% release odds.
+- Set the Wandering Trader Tailwind offer to 7%, 24 emeralds, and one stock.
+- Add all five enchantments to the vanilla `minecraft:tradeable` tag; do not register a manual Librarian trade.
+- Add separate, explicitly labeled `release` and `test-100` build artifacts. Only the release profile is used for GameTests.
+- Add structural resource validation and release-profile GameTests for enchantment trade tags and newly spawned Wandering Traders.
 
-- Consolidates the current Elytra, mining, defensive-equipment, and Leyline progression systems into a build-only distribution snapshot.
-- Includes Tailwind, Thermal Glide, Quarry, Preservation, and Leyline resources.
-- Sets Tailwind's Wandering Trader offer chance to 7% (one book in stock).
-- Sets the Penchant Tailwind and Thermal Glide loot pools to a 5% weighted book chance.
-- Removes unfinished GUI demo and Anvil transaction prototype code from this distribution snapshot.
-- Uses Java 25, Fabric Loader 0.20.1+, and Fabric API 0.167.0+26.3.
-
-This changelog describes the distribution snapshot. Consult the repository's releases and build artifacts for the exact packaged binary.
+**Verification status at this entry:** source-resource validation passed in the public build mirror; release JAR assembly and packaged-resource verification passed. The test-100 build was blocked by Maven Central HTTP 429 rate limiting. GameTest compilation identified a missing static `EntityType.WANDERING_TRADER` field in the new trader test; this is being corrected. Full GameTest success and manual in-world verification are not yet confirmed.

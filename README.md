@@ -1,18 +1,26 @@
-# ArcaneVault
+# ArcaneVault 2.0.0
 
 An enchantment-focused Fabric mod for Minecraft Java Edition 26.3.
 
-ArcaneVault adds custom enchantments and gameplay systems centered on Elytra movement, mining progression, defensive equipment, and equipment progression.
+ArcaneVault 2.0.0 is rebuilt from the `oathbound` gameplay foundation. This release line contains five implemented enchantments and their gameplay systems. The legacy Gacha Repair system, custom Talent screens, inventory buttons, and GUI demo catalogue are not part of this branch.
 
-## Included systems
+## Enchantments
 
-- **Tailwind** — an Elytra movement enchantment, including a rare Wandering Trader book offer.
-- **Thermal Glide** — an Elytra enchantment that interacts with configured heat sources.
-- **Quarry** — mining progression with a visible tool-progress indicator.
-- **Preservation** — a defensive enchantment for shields.
-- **Leyline** — an equipment progression and repair system with supported-item controls.
+| Enchantment | Core effect | Main acquisition routes |
+|---|---|---|
+| **Quarry** | Efficiency-dependent mining progression. Successful block breaks add hardness-based points; stacks decay and increase the Efficiency contribution. | Enchanting Table, random loot, Penchant, Librarian |
+| **Thermal Glide** | Applies a vertical lift impulse while gliding near configured heat sources. | Nether Bridge chest loot (5%), Penchant, Librarian |
+| **Tailwind** | Adds a horizontal glide impulse when the player is moving in a direction aligned with their look direction. | Trial Chambers rare reward chest loot (5%), Wandering Trader (7%), Penchant, Librarian |
+| **Preservation** | Shield-only. Holding the shield grants Speed; a successful block grants matching Resistance and Absorption effects. | Penchant, Librarian |
+| **Leyline** | Equipment-wide XP accounting and bank capacity, plus Active Repair using stored XP. Supported items are controlled by the `leyline_supported` tag. | Ancient City chest loot (15%), Penchant, Librarian |
 
-Penchant is an optional companion mod for the included data-driven progression and loot integration. It is not bundled with ArcaneVault and is not a Java compile-time dependency.
+### Release balance
+
+- Tailwind and Thermal Glide chest additions each use a 5% book chance (19 empty weight : 1 book weight).
+- Each newly created Wandering Trader has a 7% chance to receive one Tailwind enchanted-book offer.
+- The Wandering Trader offer costs 24 emeralds and has one stock.
+- No custom Librarian offer is registered. Enchantments intended for natural Librarian offers are included in `minecraft:tradeable`; actual availability follows vanilla trade generation rules.
+- The `test-100` profile is for automated testing only and is uploaded as a separately named artifact. It must never be distributed as the release JAR.
 
 ## Compatibility
 
@@ -20,48 +28,29 @@ Penchant is an optional companion mod for the included data-driven progression a
 |---|---|
 | Minecraft Java Edition | 26.3 |
 | Java | 25 |
-| Fabric Loader | 0.20.1 or newer |
+| Fabric Loader | 0.20.1 |
 | Fabric API | 0.167.0+26.3 |
-| Gradle (build environment) | 9.9.3 |
 | Optional Penchant | 0.6.2+mc26.3 |
 
-The optional Penchant integration is data-driven. Install Penchant separately and consult its own release page and license.
+Penchant is an optional companion mod. It is not bundled with ArcaneVault and is not a Java compile-time dependency for the main mod.
 
-## Build from source
+## Build and verification
 
-Requirements: JDK 25 and Gradle 9.8.1.
+Run the resource validator and build with Java 25:
 
 ```bash
-gradle --version
-python3 tools/validate_resources.py --root src/main/resources
-gradle --no-daemon clean assemble
+python3 tools/configure_profile.py --profile release
+python3 tools/validate_resources.py --root src/main/resources --loot-profile release
+./gradlew --no-daemon clean assemble
 ```
 
-The mod JAR is created at:
-
-```
-build/libs/arcane-vault-2.0.0.jar
-```
-
-GitHub Actions runs the same resource validation and build, checks the packaged JAR for required and excluded files, and uploads the resulting JAR as a build artifact.
-
-## Distribution and rights
-
-ArcaneVault is distributed under **All Rights Reserved**. The source and compiled mod are not provided under an open-source license. No permission is granted to redistribute, modify, sublicense, or create derivative works except where the copyright holder gives separate written permission.
-
-Third-party libraries and tools remain subject to their own licenses. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-## Support and security
-
-For bugs or security concerns, use the repository's GitHub issue or private security-reporting options where available. Please do not include private server data, access tokens, or other secrets in public reports.
-
+The release workflow separately builds and labels `release` and `test-100` artifacts. The GameTest workflow runs only against the `release` profile. Automated validation, JAR assembly, GameTests, manual in-world testing, and multiplayer testing are separate verification states.
 
 ## Repository role
 
-This public repository is a **build and test mirror only**. The private source of truth is [Usuup/ArcaneVault](https://github.com/Usuup/ArcaneVault).
+- `Usuup/ArcaneVault` is the private source of truth and development repository.
+- `Usuup/AV-Build` is a public build/test mirror only. It receives an audited snapshot of the source commit and only the files required for approved build and test workflows.
 
-All feature design, implementation, source fixes, and development commits must be made in the private repository first. This repository receives an audited, synchronized snapshot from the private source so CI can build and run approved tests. Do not develop features or make source-only fixes here.
+## Rights
 
-Each mirror update must identify the exact upstream private commit it represents. The current audited snapshot is recorded in `UPSTREAM_SOURCE_COMMIT` and checked by both workflows. Only files required for the approved build/test workflow may be synchronized. Internal design notes, private error logs, player worlds/data, local configuration, secrets, credentials, caches, unrelated files, and unapproved test artifacts must remain out of this public repository. Test source and GameTest files may be included only when needed for approved tests and after file-by-file review.
-
-If a build or test fails, fix the source in the private repository, synchronize the corrected snapshot here, and rerun the checks. Build, startup, automated tests, in-game testing, and multiplayer testing must be reported as separate verification states.
+ArcaneVault is distributed under **All Rights Reserved**. No permission is granted to redistribute, modify, sublicense, or create derivative works except where the copyright holder gives separate written permission. Third-party dependencies remain subject to their own licenses.

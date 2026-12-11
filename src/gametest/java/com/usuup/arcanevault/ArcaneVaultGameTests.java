@@ -663,7 +663,15 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         boolean foundOffer = false;
         BlockPos spawn = helper.absolutePos(new BlockPos(1, 1, 1));
         for (int attempt = 0; attempt < 160 && !foundOffer; attempt++) {
-            WanderingTrader trader = new WanderingTrader(EntityType.WANDERING_TRADER, helper.getLevel());
+            @SuppressWarnings("unchecked")
+            EntityType<? extends WanderingTrader> traderType =
+                    (EntityType<? extends WanderingTrader>) (EntityType<?>)
+                            helper.getLevel().registryAccess().lookupOrThrow(Registries.ENTITY_TYPE)
+                                    .getOrThrow(ResourceKey.create(
+                                            Registries.ENTITY_TYPE,
+                                            Identifier.fromNamespaceAndPath("minecraft", "wandering_trader")))
+                                    .value();
+            WanderingTrader trader = new WanderingTrader(traderType, helper.getLevel());
             trader.setPos(spawn.getX() + 0.5D, spawn.getY(), spawn.getZ() + 0.5D);
             helper.getLevel().addFreshEntity(trader);
             foundOffer = !trader.getOffers().isEmpty();
