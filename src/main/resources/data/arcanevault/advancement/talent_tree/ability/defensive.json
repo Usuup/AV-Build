@@ -1,0 +1,23 @@
+{
+  "parent": "arcanevault:talent_tree/ability",
+  "display": {
+    "icon": {
+      "id": "minecraft:turtle_helmet"
+    },
+    "title": {
+      "text": "Defensive"
+    },
+    "description": {
+      "text": "Sabar masih progress yah"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "unimplemented": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

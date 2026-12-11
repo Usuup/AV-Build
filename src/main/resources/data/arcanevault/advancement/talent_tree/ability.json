@@ -1,0 +1,23 @@
+{
+  "parent": "arcanevault:talent_tree/root",
+  "display": {
+    "icon": {
+      "id": "minecraft:blaze_powder"
+    },
+    "title": {
+      "text": "Ability"
+    },
+    "description": {
+      "text": "Sabar masih progress yah"
+    },
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "unimplemented": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}
