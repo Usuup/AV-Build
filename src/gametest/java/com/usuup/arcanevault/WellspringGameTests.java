@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 
@@ -84,7 +85,7 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
 
-        ItemEntity dropped = player.drop(vessel.copy(), false, false);
+        ItemEntity dropped = player.drop(vessel.copy(), false, Prediction.SERVER_ONLY);
         helper.assertTrue(dropped == null,
                 "The Wellspring Vessel must not be manually dropped or thrown");
         helper.succeed();

@@ -5,11 +5,11 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -65,7 +65,7 @@ public final class WellspringVesselService {
 
         boolean creative = serverPlayer.getAbilities().instabuild;
         if (!creative && serverPlayer.totalExperience < EXPERIENCE_BOTTLE_COST) {
-            serverPlayer.displayClientMessage(
+            serverPlayer.sendSystemMessage(
                     Component.translatable("message.arcanevault.wellspring.bottle_insufficient_xp"), true);
             return InteractionResult.SUCCESS;
         }
@@ -84,7 +84,7 @@ public final class WellspringVesselService {
             serverPlayer.setItemInHand(hand, experienceBottle);
         } else if (!serverPlayer.getInventory().add(experienceBottle)) {
             // This is an ordinary vanilla Experience Bottle, not the protected Vessel.
-            serverPlayer.drop(experienceBottle, false);
+            serverPlayer.drop(experienceBottle, false, Prediction.SERVER_ONLY);
         }
 
         serverPlayer.displayClientMessage(Component.translatable("message.arcanevault.wellspring.bottle_crafted"), true);
