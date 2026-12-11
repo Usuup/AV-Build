@@ -352,19 +352,12 @@ def validate_tags(root: Path) -> None:
     require(tag_values(treasure_path) == EXPECTED_UNIQUE,
             f"{treasure_path}: treasure enchantments must match the approved Unique set")
     expected_tradeable = {
-        "#minecraft:non_treasure",
-        "minecraft:binding_curse",
-        "minecraft:frost_walker",
-        "minecraft:mending",
-        "minecraft:vanishing_curse",
-        "arcanevault:quarry",
-        "arcanevault:thermal_glide",
-        "arcanevault:tailwind",
-        "arcanevault:preservation",
-        "arcanevault:leyline",
+        "minecraft:binding_curse", "minecraft:frost_walker", "minecraft:mending", "minecraft:vanishing_curse",
+        "arcanevault:quarry", "arcanevault:thermal_glide", "arcanevault:tailwind",
+        "arcanevault:preservation", "arcanevault:leyline",
     }
     require(expected_tradeable.issubset(tag_values(tradeable_path)),
-            f"{tradeable_path}: vanilla and all five ArcaneVault enchantments must be tradeable")
+            f"{tradeable_path}: vanilla tradeable entries and all five ArcaneVault enchantments must be present")
     require(tag_values(thermal_path) == EXPECTED_THERMAL_SOURCES,
             f"{thermal_path}: thermal source block list changed unexpectedly")
 

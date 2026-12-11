@@ -38,7 +38,7 @@ jobs:
       - name: Record upstream private source commit
         run: |
           echo "Upstream private commit: $(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$(cat UPSTREAM_SOURCE_COMMIT)" = "6bf337874a5a18607cc8f2f4921f3dd46c12de61"
+          test "$(cat UPSTREAM_SOURCE_COMMIT)" = "bc0eec0c9b38e85550abf98f3e28c9e4bb4077c3"
       - name: Configure profile
         run: python3 tools/configure_profile.py --profile "${{ matrix.profile }}"
       - name: Validate source resources
