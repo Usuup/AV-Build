@@ -87,7 +87,7 @@ public final class WellspringVesselService {
             serverPlayer.drop(experienceBottle, false, Prediction.SERVER_ONLY);
         }
 
-        serverPlayer.displayClientMessage(Component.translatable("message.arcanevault.wellspring.bottle_crafted"), true);
+        serverPlayer.sendSystemMessage(Component.translatable("message.arcanevault.wellspring.bottle_crafted"), true);
         return InteractionResult.SUCCESS;
     }
 
@@ -160,7 +160,7 @@ public final class WellspringVesselService {
 
         ItemStack vessel = findVessel(player);
         if (vessel.isEmpty()) {
-            player.displayClientMessage(
+            player.sendSystemMessage(
                     Component.translatable("message.arcanevault.wellspring.vessel_missing"), true);
             return false;
         }
@@ -168,7 +168,7 @@ public final class WellspringVesselService {
         syncVesselAndAdvancements(player);
         int currentLevel = getStoredLevel(vessel);
         if (requestedLevel != currentLevel + 1) {
-            player.displayClientMessage(
+            player.sendSystemMessage(
                     Component.translatable("message.arcanevault.wellspring.invalid_unlock"), true);
             return false;
         }
@@ -176,7 +176,7 @@ public final class WellspringVesselService {
         int required = requiredExperience(requestedLevel);
         int stored = getStoredExperience(vessel);
         if (stored < required) {
-            player.displayClientMessage(
+            player.sendSystemMessage(
                     Component.translatable("message.arcanevault.wellspring.progress", stored, required), true);
             return false;
         }
@@ -197,7 +197,7 @@ public final class WellspringVesselService {
         awardAdvancement(player, requestedLevel);
         player.getInventory().setChanged();
         player.containerMenu.broadcastChanges();
-        player.displayClientMessage(
+        player.sendSystemMessage(
                 Component.translatable("message.arcanevault.wellspring.unlocked", roman(requestedLevel)), true);
         return true;
     }
