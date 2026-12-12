@@ -2,7 +2,7 @@ name: ArcaneVault Fabric GameTests
 
 on:
   push:
-    branches: [main]
+    branches: [main, test/wellspring-mouse-event-hit-test-26.3]
   pull_request:
     branches: [main]
   workflow_dispatch:
