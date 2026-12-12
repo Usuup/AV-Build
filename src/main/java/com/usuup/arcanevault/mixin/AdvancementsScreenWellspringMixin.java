@@ -70,8 +70,8 @@ public abstract class AdvancementsScreenWellspringMixin {
         if (!ClientPlayNetworking.canSend(WellspringUnlockPayload.TYPE)) {
             Minecraft minecraft = Minecraft.getInstance();
             if (minecraft.player != null) {
-                minecraft.player.displayClientMessage(
-                        Component.translatable("message.arcanevault.wellspring.network_unavailable"), true);
+                minecraft.gui.hud.setOverlayMessage(
+                        Component.translatable("message.arcanevault.wellspring.network_unavailable"), false);
             }
             cir.setReturnValue(true);
             return;
