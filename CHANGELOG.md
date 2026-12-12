@@ -1,3 +1,52 @@
+## [Unreleased] — Talent Tree layout stabilization
+
+### Changed
+- Restore the vanilla End Gateway shader background for the ArcaneVault Talent Tree tab, using the End sky and portal textures; other Advancement tabs retain their original background rendering.
+- Apply deterministic child ordering only while Minecraft lays out the ArcaneVault Talent Tree: main branches Ability, Passive, Skill; categories Offensive, Defensive, Mobility, Support, Utility, Exploration, Resource.
+- Keep the underlying AdvancementNode child collection unchanged and preserve vanilla iteration for every non-ArcaneVault advancement tree.
+- Confirm the Talent Tree advancement definitions already use `display.hidden: false`, so all registered nodes are configured to be visible from the start; their impossible unlock criteria remain separate from visibility.
+- Register the layout and background mixins in the existing mixin configuration. Paginated Advancements compatibility remains deferred.
+
+### Verification
+- Public build mirror `Usuup/AV-Build`, workflow run [#229](https://github.com/Usuup/AV-Build/actions/runs/48973554621): release build, resource validation, JAR content/profile verification, and artifact upload succeeded.
+- In-game visual/layout review and manual unlock testing remain pending; build success is not a substitute for those checks.
+
+## [Unreleased] — Talent Tree direction
+
+### Changed
+- Consolidate the approved Talent Tree decisions into the existing README Talent section instead of maintaining a separate decision document.
+- Record the older End Gateway background, latest descriptions/unlock behavior, stable node placement, Reveal All without auto-unlock, droppable Vessel behavior, deferred Paginated Advancements compatibility, and the older unlock idea as future QoL only.
+- Keep Alveus work on hold until the Talent Tree changes are implemented, built successfully, and reviewed.
+
+## [Unreleased] — Approved Talent Tree decisions
+
+### Added
+- Add `docs/TALENT_TREE_DECISIONS.md` to record the user's approved choices from the old-vs-new JAR comparison.
+- Record latest-version descriptions, Wellspring unlock, Alveus/Leyline and Penchant direction; retain old-version droppable Wellspring Vessel behavior.
+- Record the old End Gateway background choice, deterministic/stable Talent node placement, and Reveal All without automatic unlocking.
+- Keep the latest unlock interaction as primary; preserve the older interaction concept only as a future QoL idea. Paginated Advancements compatibility is deferred.
+- Clarify that these are design approvals, not claims of implementation, build, or in-game test success.
+
+---
+
+## [Unreleased] — Wellspring Vessel drop behavior
+
+### Changed
+- Restore manual dropping of the non-stackable Wellspring Vessel, as requested; its stored XP and Wellspring progress remain attached to the dropped ItemStack.
+- Remove the drop-blocking Mixin and its registration so Q/manual inventory drops are no longer cancelled. The Vessel remains a plain Item and is not throwable like a vanilla Experience Bottle.
+- Replace the old GameTest that expected manual drops to be blocked with a regression test that checks the dropped item and its stored XP.
+- Update the user-facing Wellspring documentation to match the approved behavior.
+
+## [Unreleased] — Alveus and Leyline responsibility split
+
+- Document Alveus as a single-level Talent and the sole Active Repair implementation.
+- Clarify that Leyline only accounts for XP and stores the per-player Leyline XP Bank; Active Repair costs are deducted from that bank.
+- Record the removal of the old Alveus enchantment/Alveus XP concepts from the intended design.
+- Record the approved repair requirements: Main Hand + damaged + Leyline target, no Unbreaking requirement, Wellspring I+, at least one Leyline item in inventory, and Shift + Right Click near a vanilla Anvil.
+- Record single-tap and channeling costs, repair-efficiency formula, and validation behavior in `docs/ALVEUS_LEYLINE_DESIGN.md`.
+- Record optional Penchant integration: +5 progress per absorbed XP Orb regardless of orb XP value; one random Penchant enchantment per eligible item across Main Hand, Off Hand, and four armor slots.
+- This commit updates design documentation only; no gameplay source implementation or build/test is claimed.
+
 ## 2.0.0 — Rebuilt enchantment foundation (2026-12-11)
 
 - Add Wellspring I–III as unlockable Passive Resource Talent nodes in the built-in Advancement tree.
