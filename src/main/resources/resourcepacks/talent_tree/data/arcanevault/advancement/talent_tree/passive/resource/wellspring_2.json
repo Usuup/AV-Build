@@ -5,11 +5,19 @@
       "id": "minecraft:experience_bottle"
     },
     "title": {
-      "text": "Wellspring II"
+      "text": "Wellspring II",
+      "color": "white"
     },
-    "description": {
-      "text": "Requires Wellspring I. Store 3,000 XP in a Wellspring Vessel carried in your inventory, then right-click this node. The stored XP is consumed."
-    },
+    "description": [
+      {
+        "text": "Requires Wellspring I. Store XP in a Wellspring Vessel carried in your inventory, then right-click this node. The stored XP is consumed.\n",
+        "color": "gray"
+      },
+      {
+        "text": "Requirement: 3,000 XP",
+        "color": "#FFE08A"
+      }
+    ],
     "frame": "task",
     "show_toast": false,
     "announce_to_chat": false,
