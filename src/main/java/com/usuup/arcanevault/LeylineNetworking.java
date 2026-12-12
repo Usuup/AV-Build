@@ -28,7 +28,7 @@ public final class LeylineNetworking {
                 LeylineReleasePayload.TYPE, LeylineReleasePayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(
                 LeylineReleasePayload.TYPE,
-                (payload, context) -> AlveusRepairService.release(context.player())
+                (payload, context) -> AlveusRepairService.handleInputState(context.player(), payload.released())
         );
         ServerTickEvents.END_SERVER_TICK.register(LeylineNetworking::syncOnlinePlayers);
     }
