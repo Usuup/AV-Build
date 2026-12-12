@@ -5,11 +5,19 @@
       "id": "minecraft:experience_bottle"
     },
     "title": {
-      "text": "Wellspring I"
+      "text": "Wellspring I",
+      "color": "white"
     },
-    "description": {
-      "text": "To unlock Wellspring I, store 1,500 XP in a Wellspring Vessel carried in your inventory, then right-click this node. The stored XP is consumed."
-    },
+    "description": [
+      {
+        "text": "Store XP in a Wellspring Vessel carried in your inventory, then right-click this node. The stored XP is consumed.\n",
+        "color": "gray"
+      },
+      {
+        "text": "Requirement: 1,500 XP",
+        "color": "#FFE08A"
+      }
+    ],
     "frame": "task",
     "show_toast": false,
     "announce_to_chat": false,
