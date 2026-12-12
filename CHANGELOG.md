@@ -1,3 +1,17 @@
+## [Unreleased] — Wellspring III Manual Gameplay Verification (2026-12-12)
+
+### Verified in Minecraft
+- **Player XP multiplier ×4:** user-confirmed successful test using Furnace smelting (Cobblestone → Stone). Exact before/after XP values were not recorded.
+- **Leyline Orb accounting ×7:** separately confirmed successful by the user in-game. Exact test procedure and numeric before/after values were not recorded.
+- These manual results cover Wellspring III only; Wellspring I/II effect multipliers remain unverified manually.
+
+### Follow-ups
+- Unlock is intended to be **right-click only**. The user's test activated unlock with left-click instead; left-click must remain available for future Talent interactions. This input issue is not marked fixed.
+- Paginated Advancements 2.9.0+26.3 was suspected of interfering with Advancement interactions, but the root cause and compatibility status remain unconfirmed.
+- Detailed evidence and repeatable steps are recorded in `WELLSPRING_TESTING.md`.
+
+---
+
 ## 2.0.0 — Rebuilt enchantment foundation (2026-12-11)
 
 - Add Wellspring I–III as unlockable Passive Resource Talent nodes in the built-in Advancement tree.
