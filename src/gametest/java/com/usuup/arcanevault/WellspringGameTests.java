@@ -189,8 +189,17 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
         ItemStack recovered = dropped.getItem().copy();
         helper.assertTrue(player.getInventory().add(recovered),
                 "The dropped Wellspring Vessel must be recoverable into the player inventory");
-        helper.assertTrue(WellspringVesselService.getStoredLevel(recovered) == 1
-                        && WellspringVesselService.getStoredExperience(recovered) == 321,
+        ItemStack recoveredVessel = ItemStack.EMPTY;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack candidate = player.getInventory().getItem(slot);
+            if (candidate.is(WellspringVesselItem.INSTANCE)) {
+                recoveredVessel = candidate;
+                break;
+            }
+        }
+        helper.assertTrue(!recoveredVessel.isEmpty()
+                        && WellspringVesselService.getStoredLevel(recoveredVessel) == 1
+                        && WellspringVesselService.getStoredExperience(recoveredVessel) == 321,
                 "Recovering the dropped Vessel must preserve both level and stored XP");
         helper.succeed();
     }
