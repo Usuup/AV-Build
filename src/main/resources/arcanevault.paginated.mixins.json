@@ -5,7 +5,7 @@
   "client": [
     "PaginatedAdvancementTabWellspringMixin",
     "PaginatedAdvancementScreenWellspringMixin",
-    "PaginatedAdvancementTabBookshelfBackgroundMixin"
+    "PaginatedAdvancementTabEndGatewayBackgroundMixin"
   ],
   "injectors": {
     "defaultRequire": 0
