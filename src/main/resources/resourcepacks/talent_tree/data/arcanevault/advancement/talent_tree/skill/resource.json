@@ -1,14 +1,14 @@
 {
-  "parent": "arcanevault:talent_tree/talent",
+  "parent": "arcanevault:talent_tree/skill",
   "display": {
     "icon": {
-      "id": "minecraft:lever"
+      "id": "minecraft:wheat"
     },
     "title": {
-      "text": "Utility"
+      "text": "Resource"
     },
     "description": {
-      "text": "Sabar masih progress yah"
+      "text": "Focuses on gathering, experience, and resource efficiency. Wellspring is currently available under Passive → Resource."
     },
     "frame": "task",
     "show_toast": false,

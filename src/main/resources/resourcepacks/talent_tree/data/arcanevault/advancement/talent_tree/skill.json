@@ -1,14 +1,14 @@
 {
-  "parent": "arcanevault:talent_tree/talent",
+  "parent": "arcanevault:talent_tree/root",
   "display": {
     "icon": {
-      "id": "minecraft:totem_of_undying"
+      "id": "minecraft:enchanted_book"
     },
     "title": {
-      "text": "Support"
+      "text": "Skill"
     },
     "description": {
-      "text": "Sabar masih progress yah"
+      "text": "Skill Talents improve specific actions and techniques through progression."
     },
     "frame": "task",
     "show_toast": false,

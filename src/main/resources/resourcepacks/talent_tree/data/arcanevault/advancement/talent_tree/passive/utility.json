@@ -2,13 +2,13 @@
   "parent": "arcanevault:talent_tree/passive",
   "display": {
     "icon": {
-      "id": "minecraft:redstone"
+      "id": "minecraft:repeater"
     },
     "title": {
       "text": "Utility"
     },
     "description": {
-      "text": "Sabar masih progress yah"
+      "text": "Focuses on practical tools and quality-of-life improvements. No individual Talents are available here yet."
     },
     "frame": "task",
     "show_toast": false,

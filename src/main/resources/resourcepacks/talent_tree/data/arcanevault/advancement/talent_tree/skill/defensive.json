@@ -1,14 +1,14 @@
 {
-  "parent": "arcanevault:talent_tree/talent",
+  "parent": "arcanevault:talent_tree/skill",
   "display": {
     "icon": {
-      "id": "minecraft:rabbit_foot"
+      "id": "minecraft:turtle_helmet"
     },
     "title": {
-      "text": "Mobility"
+      "text": "Defensive"
     },
     "description": {
-      "text": "Sabar masih progress yah"
+      "text": "Focuses on protection, damage reduction, and survivability. No individual Talents are available here yet."
     },
     "frame": "task",
     "show_toast": false,

@@ -1,14 +1,14 @@
 {
-  "parent": "arcanevault:talent_tree/talent",
+  "parent": "arcanevault:talent_tree/skill",
   "display": {
     "icon": {
-      "id": "minecraft:iron_chestplate"
+      "id": "minecraft:trident"
     },
     "title": {
-      "text": "Defensive"
+      "text": "Offensive"
     },
     "description": {
-      "text": "Sabar masih progress yah"
+      "text": "Focuses on damage output and combat effectiveness. No individual Talents are available here yet."
     },
     "frame": "task",
     "show_toast": false,

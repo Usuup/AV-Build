@@ -2,13 +2,13 @@
   "parent": "arcanevault:talent_tree/passive",
   "display": {
     "icon": {
-      "id": "minecraft:emerald"
+      "id": "minecraft:wheat"
     },
     "title": {
       "text": "Resource"
     },
     "description": {
-      "text": "Sabar masih progress yah"
+      "text": "Focuses on gathering, experience, and resource efficiency. Wellspring is currently available under Passive → Resource."
     },
     "frame": "task",
     "show_toast": false,

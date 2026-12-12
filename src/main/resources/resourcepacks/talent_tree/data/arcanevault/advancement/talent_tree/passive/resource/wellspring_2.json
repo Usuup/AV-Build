@@ -2,13 +2,13 @@
   "parent": "arcanevault:talent_tree/passive/resource/wellspring_1",
   "display": {
     "icon": {
-      "id": "arcanevault:wellspring_vessel"
+      "id": "minecraft:experience_bottle"
     },
     "title": {
       "text": "Wellspring II"
     },
     "description": {
-      "text": "Accumulate 3,000 XP in a Wellspring Vessel to unlock this Talent."
+      "text": "Requires Wellspring I. Store 3,000 XP in a Wellspring Vessel carried in your inventory, then right-click this node. The stored XP is consumed."
     },
     "frame": "task",
     "show_toast": false,

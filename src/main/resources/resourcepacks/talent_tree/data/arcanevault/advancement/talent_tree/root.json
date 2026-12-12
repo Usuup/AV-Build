@@ -7,7 +7,7 @@
       "text": "ArcaneVault Talent Tree"
     },
     "description": {
-      "text": "Sabar masih progress yah"
+      "text": "Choose a path, explore its branches, and unlock Talents to develop your character."
     },
     "background": "arcanevault:gui/advancements/talent_tree",
     "frame": "task",

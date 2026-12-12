@@ -2,13 +2,13 @@
   "parent": "arcanevault:talent_tree/passive",
   "display": {
     "icon": {
-      "id": "minecraft:shield"
+      "id": "minecraft:turtle_helmet"
     },
     "title": {
       "text": "Defensive"
     },
     "description": {
-      "text": "Sabar masih progress yah"
+      "text": "Focuses on protection, damage reduction, and survivability. No individual Talents are available here yet."
     },
     "frame": "task",
     "show_toast": false,
