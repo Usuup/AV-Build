@@ -40,13 +40,16 @@ jobs:
           for entry in fabric.mod.json arcanevault-build.properties arcanevault.mixins.json arcanevault.paginated.mixins.json resourcepacks/talent_tree/pack.mcmeta resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/root.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_1.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_2.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_3.json data/arcanevault/recipe/wellspring_vessel.json data/arcanevault/advancement/recipes/misc/wellspring_vessel.json assets/arcanevault/items/wellspring_vessel.json data/arcanevault/enchantment/quarry.json data/arcanevault/enchantment/thermal_glide.json data/arcanevault/enchantment/tailwind.json data/arcanevault/enchantment/preservation.json data/arcanevault/enchantment/leyline.json data/arcanevault/tags/item/leyline_supported.json; do
             jar tf "$JAR" | grep -Fxq "$entry"
           done
-          for class in ArcaneVault ArcaneVaultBuildProfile QuarryEnchantment ElytraEnchantments PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting LeylineRepairService LeylineItemFlexData LeylineItemFlexCommands WellspringVesselItem WellspringVesselService WellspringUnlockPayload TalentTreeEndGatewayRenderer; do
+          for class in ArcaneVault ArcaneVaultBuildProfile QuarryEnchantment ElytraEnchantments PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting LeylineRepairService LeylineItemFlexData LeylineItemFlexCommands WellspringVesselItem WellspringVesselService WellspringUnlockPayload; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/$class.class"
           done
-          for class in PlayerDropWellspringMixin AbstractContainerScreenAccessor AdvancementTabAccessor AdvancementsScreenWellspringMixin InventoryScreenWellspringMixin; do
+          for class in TalentTreeEndGatewayRenderer; do
+            jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/client/$class.class"
+          done
+          for class in PlayerDropWellspringMixin AbstractContainerScreenAccessor AdvancementTabAccessor AdvancementsScreenWellspringMixin InventoryScreenWellspringMixin AdvancementTabPortalBackgroundMixin; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/$class.class"
           done
-          for class in PaginatedAdvancementsCompatibility PaginatedAdvancementTabWellspringMixin PaginatedAdvancementScreenWellspringMixin; do
+          for class in PaginatedAdvancementsCompatibility PaginatedAdvancementTabWellspringMixin PaginatedAdvancementScreenWellspringMixin PaginatedAdvancementTabPortalBackgroundMixin; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/compat/$class.class"
           done
           if jar tf "$JAR" | grep -q '^de/dafuqs/paginatedadvancements/'; then
