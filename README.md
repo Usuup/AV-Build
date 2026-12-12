@@ -16,6 +16,12 @@ ArcaneVault 2.0.0 is rebuilt from the `oathbound` gameplay foundation. This rele
 
 ## Talent
 
+### Talent tree visual
+
+- The `arcanevault:talent_tree` Advancement tab renders the built-in animated End Gateway pipeline instead of tiling its static background PNG.
+- Vanilla Advancement tabs and other modded tabs retain their normal background rendering.
+- The portal effect is drawn inside a nested scissor region. Paginated Advancements uses its live viewport dimensions so the effect remains clipped when its larger window is resized.
+
 ### Wellspring — Passive / Resource
 
 Wellspring has three Advancement nodes. Each level requires XP stored in a Wellspring Vessel; unlocking consumes the required stored XP but keeps the Vessel.

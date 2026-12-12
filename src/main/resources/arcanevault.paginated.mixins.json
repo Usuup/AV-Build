@@ -4,7 +4,8 @@
   "package": "com.usuup.arcanevault.mixin.compat",
   "client": [
     "PaginatedAdvancementTabWellspringMixin",
-    "PaginatedAdvancementScreenWellspringMixin"
+    "PaginatedAdvancementScreenWellspringMixin",
+    "PaginatedAdvancementTabPortalBackgroundMixin"
   ],
   "injectors": {
     "defaultRequire": 0
