@@ -55,6 +55,11 @@ jobs:
           fi
           unzip -p "$JAR" fabric.mod.json | grep -q '"id": "arcanevault"'
           unzip -p "$JAR" fabric.mod.json | grep -q '"version": "2.0.0"'
+          EXPECTED_NAME="ArcaneVault"
+          if [ "${{ matrix.profile }}" = "test-100" ]; then
+            EXPECTED_NAME="AV-test-Wellspring-RightClick-Paginated"
+          fi
+          unzip -p "$JAR" fabric.mod.json | grep -Fq "\"name\": \"$EXPECTED_NAME\""
           if unzip -p "$JAR" fabric.mod.json | grep -q '"icon"'; then
             echo "JAR metadata declares an icon that is intentionally excluded from this release." >&2
             exit 1
