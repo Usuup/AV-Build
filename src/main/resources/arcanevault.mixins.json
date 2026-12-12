@@ -11,7 +11,8 @@
   ],
   "client": [
     "AdvancementTabAccessor",
-    "AdvancementsScreenWellspringMixin"
+    "AdvancementsScreenWellspringMixin",
+    "AdvancementTabEndGatewayBackgroundMixin"
   ],
   "injectors": {
     "defaultRequire": 1
