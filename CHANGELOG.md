@@ -1,3 +1,15 @@
+## [Unreleased] — Talent Tree Reveal All visibility
+
+### Changed
+- Override vanilla advancement visibility evaluation only for the root `arcanevault:talent_tree/root`, traversing its complete subtree and exposing every node whose display is not marked hidden.
+- Preserve vanilla visibility evaluation for every other advancement tree.
+- Keep visibility separate from advancement completion: Talent nodes remain locked until their existing criteria/unlock flow grants them.
+- Register the new server-side visibility Mixin in the existing mixin configuration.
+
+### Verification
+- Minecraft 26.3 API signatures were checked against the target Javadocs: `AdvancementVisibilityEvaluator.evaluateVisibility(AdvancementNode, Predicate<AdvancementNode>, Output)`, `AdvancementVisibilityEvaluator.Output.accept(AdvancementNode, boolean)`, `AdvancementNode.root/holder/advancement/children`, and `DisplayInfo.hidden()`.
+- Build, packaged JAR inspection, and in-game visibility verification are pending.
+
 ## [Unreleased] — Talent Tree layout stabilization
 
 ### Changed

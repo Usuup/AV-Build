@@ -23,7 +23,7 @@ jobs:
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
           case "$UPSTREAM" in
-            d10422d617516e60792ea16271f9ea19ebd932ef|1e813b0c1d4564ef307904dd773d20d756716b58|ef966707fd643fd240ab4fddaf56bb380ac5011c|3f7ecd24ed207b53e2145d1ca185aaff5e338078|c4de2064aaaa95cf540c49bda1f5189fafaf50a1) ;;
+            d10422d617516e60792ea16271f9ea19ebd932ef|1e813b0c1d4564ef307904dd773d20d756716b58|ef966707fd643fd240ab4fddaf56bb380ac5011c|3f7ecd24ed207b53e2145d1ca185aaff5e338078|c4de2064aaaa95cf540c49bda1f5189fafaf50a1|c168e105c1f51bd75266487c82eba4730794e6e9) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Set up JDK 25
@@ -51,7 +51,7 @@ jobs:
           for class in ArcaneVault ArcaneVaultBuildProfile QuarryEnchantment ElytraEnchantments PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting AlveusRepairService AlveusUnlockPayload PenchantProgressIntegration LeylineItemFlexData LeylineItemFlexCommands WellspringVesselItem WellspringVesselService WellspringUnlockPayload; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/$class.class"
           done
-          for class in AdvancementTabAccessor AdvancementsScreenWellspringMixin TalentTreeNodeOrderMixin AdvancementTabEndGatewayBackgroundMixin; do
+          for class in AdvancementTabAccessor AdvancementsScreenWellspringMixin TalentTreeNodeOrderMixin AdvancementTabEndGatewayBackgroundMixin TalentTreeVisibilityMixin; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/$class.class"
           done
           if [ "$UPSTREAM" = "1e813b0c1d4564ef307904dd773d20d756716b58" ]; then
@@ -86,7 +86,7 @@ jobs:
       - name: Upload clearly labeled profile artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AV-test-TalentTree-2.0.0
+          name: AV-test-TalentTree-Visibility-2.0.0
           path: build/libs/arcane-vault-2.0.0.jar
           if-no-files-found: error
           retention-days: 30
