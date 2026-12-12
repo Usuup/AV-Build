@@ -60,7 +60,7 @@ jobs:
           unzip -p "$JAR" fabric.mod.json | grep -Fq '"minecraft": ">=26.3 <27.0"'
           unzip -p "$JAR" fabric.mod.json | grep -Fq '"java": ">=25"'
           unzip -p "$JAR" fabric.mod.json | grep -Fq '"fabric-api": ">=0.167.0"'
-          unzip -p "$JAR" com/usuup/arcanevault/mixin/AdvancementTabBookshelfBackgroundMixin.class | strings | grep -Fq 'chiseled_bookshelf_side'
+          unzip -p "$JAR" com/usuup/arcanevault/mixin/AdvancementTabBookshelfBackgroundMixin.class | strings | grep -Fq 'textures/block/chiseled_bookshelf_empty.png'
           unzip -p "$JAR" fabric.mod.json | grep -q '"version": "2.0.0"'
           EXPECTED_NAME="ArcaneVault"
           if [ "${{ matrix.profile }}" = "test-100" ]; then
