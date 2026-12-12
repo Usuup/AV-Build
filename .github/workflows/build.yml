@@ -23,7 +23,7 @@ jobs:
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
           case "$UPSTREAM" in
-            d10422d617516e60792ea16271f9ea19ebd932ef|1e813b0c1d4564ef307904dd773d20d756716b58|ef966707fd643fd240ab4fddaf56bb380ac5011c|3f7ecd24ed207b53e2145d1ca185aaff5e338078|c4de2064aaaa95cf540c49bda1f5189fafaf50a1|c168e105c1f51bd75266487c82eba4730794e6e9|dc9737081c5ed7ce589ed0d5d2d36a524f3b87d0) ;;
+            d10422d617516e60792ea16271f9ea19ebd932ef|1e813b0c1d4564ef307904dd773d20d756716b58|ef966707fd643fd240ab4fddaf56bb380ac5011c|3f7ecd24ed207b53e2145d1ca185aaff5e338078|c4de2064aaaa95cf540c49bda1f5189fafaf50a1|c168e105c1f51bd75266487c82eba4730794e6e9|dc9737081c5ed7ce589ed0d5d2d36a524f3b87d0|a3d769826fdf2e8885cd3bcfb3499815b4b2e71d) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Set up JDK 25
