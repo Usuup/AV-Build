@@ -20,7 +20,12 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
       - name: Verify upstream source commit
-        run: test "$(cat UPSTREAM_SOURCE_COMMIT)" = "d10422d617516e60792ea16271f9ea19ebd932ef"
+        run: |
+          UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
+          case "$UPSTREAM" in
+            d10422d617516e60792ea16271f9ea19ebd932ef|1e813b0c1d4564ef307904dd773d20d756716b58) ;;
+            *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
+          esac
       - name: Set up JDK 25
         uses: actions/setup-java@v4
         with:
@@ -45,9 +50,19 @@ jobs:
           for class in ArcaneVault ArcaneVaultBuildProfile QuarryEnchantment ElytraEnchantments PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting AlveusRepairService AlveusUnlockPayload PenchantProgressIntegration LeylineItemFlexData LeylineItemFlexCommands WellspringVesselItem WellspringVesselService WellspringUnlockPayload; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/$class.class"
           done
-          for class in PlayerDropWellspringMixin AdvancementTabAccessor AdvancementsScreenWellspringMixin; do
+          for class in AdvancementTabAccessor AdvancementsScreenWellspringMixin; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/$class.class"
           done
+          if [ "$UPSTREAM" = "1e813b0c1d4564ef307904dd773d20d756716b58" ]; then
+            if jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/PlayerDropWellspringMixin.class"; then
+              echo "The obsolete Wellspring Vessel drop blocker must not be packaged." >&2
+              exit 1
+            fi
+            if unzip -p "$JAR" arcanevault.mixins.json | grep -q '"PlayerDropWellspringMixin"'; then
+              echo "The obsolete Wellspring Vessel drop blocker must not be registered." >&2
+              exit 1
+            fi
+          fi
           unzip -p "$JAR" fabric.mod.json | grep -q '"id": "arcanevault"'
           unzip -p "$JAR" fabric.mod.json | grep -q '"version": "2.0.0"'
           if unzip -p "$JAR" fabric.mod.json | grep -q '"icon"'; then
