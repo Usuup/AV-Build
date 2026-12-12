@@ -7,7 +7,6 @@
     "ExperienceOrbLeylineMixin",
     "ServerPlayerLeylineExperienceMixin",
     "EnchantmentSupportedItemMixin",
-    "PlayerDropWellspringMixin",
     "PlayerAdvancementsTalentTreeVisibilityMixin"
   ],
   "client": [
