@@ -43,14 +43,17 @@ jobs:
           for class in ArcaneVault ArcaneVaultBuildProfile QuarryEnchantment ElytraEnchantments PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting LeylineRepairService LeylineItemFlexData LeylineItemFlexCommands WellspringVesselItem WellspringVesselService WellspringUnlockPayload; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/$class.class"
           done
-          for class in PlayerDropWellspringMixin AbstractContainerScreenAccessor AdvancementTabAccessor AdvancementsScreenWellspringMixin AdvancementTabBookshelfBackgroundMixin; do
+          for class in PlayerDropWellspringMixin AbstractContainerScreenAccessor AdvancementTabAccessor AdvancementsScreenWellspringMixin TalentTreeNodeOrderMixin AdvancementTabEndGatewayBackgroundMixin; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/$class.class"
           done
-          for class in PaginatedAdvancementTabWellspringMixin PaginatedAdvancementScreenWellspringMixin PaginatedAdvancementTabBookshelfBackgroundMixin; do
+          for class in PaginatedAdvancementTabWellspringMixin PaginatedAdvancementScreenWellspringMixin PaginatedAdvancementTabEndGatewayBackgroundMixin; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/compat/$class.class"
           done
           jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/compat/PaginatedAdvancementsCompatibility.class"
           unzip -p "$JAR" arcanevault.mixins.json | grep -q 'AdvancementsScreenWellspringMixin'
+          unzip -p "$JAR" arcanevault.mixins.json | grep -q 'TalentTreeNodeOrderMixin'
+          unzip -p "$JAR" arcanevault.mixins.json | grep -q 'AdvancementTabEndGatewayBackgroundMixin'
+          unzip -p "$JAR" arcanevault.paginated.mixins.json | grep -q 'PaginatedAdvancementTabEndGatewayBackgroundMixin'
           if jar tf "$JAR" | grep -q '^de/dafuqs/paginatedadvancements/'; then
             echo "Optional Paginated Advancements classes were bundled into ArcaneVault." >&2
             exit 1
@@ -60,7 +63,11 @@ jobs:
           unzip -p "$JAR" fabric.mod.json | grep -Fq '"minecraft": ">=26.3 <27.0"'
           unzip -p "$JAR" fabric.mod.json | grep -Fq '"java": ">=25"'
           unzip -p "$JAR" fabric.mod.json | grep -Fq '"fabric-api": ">=0.167.0"'
-          unzip -p "$JAR" com/usuup/arcanevault/mixin/AdvancementTabBookshelfBackgroundMixin.class | strings | grep -Fq 'textures/block/chiseled_bookshelf_empty.png'
+          unzip -p "$JAR" com/usuup/arcanevault/mixin/AdvancementTabEndGatewayBackgroundMixin.class | strings | grep -Fq 'END_GATEWAY'
+          unzip -p "$JAR" com/usuup/arcanevault/mixin/AdvancementTabEndGatewayBackgroundMixin.class | strings | grep -Fq 'END_SKY_LOCATION'
+          unzip -p "$JAR" com/usuup/arcanevault/mixin/TalentTreeNodeOrderMixin.class | strings | grep -Fq 'talent_tree/root'
+          unzip -p "$JAR" com/usuup/arcanevault/mixin/TalentTreeNodeOrderMixin.class | strings | grep -Fq 'offensive'
+          unzip -p "$JAR" com/usuup/arcanevault/mixin/compat/PaginatedAdvancementTabEndGatewayBackgroundMixin.class | strings | grep -Fq 'END_GATEWAY'
           unzip -p "$JAR" fabric.mod.json | grep -q '"version": "2.0.0"'
           EXPECTED_NAME="ArcaneVault"
           if [ "${{ matrix.profile }}" = "test-100" ]; then
