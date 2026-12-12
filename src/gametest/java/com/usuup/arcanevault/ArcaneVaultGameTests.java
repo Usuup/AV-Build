@@ -1167,6 +1167,50 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
+    @GameTest
+    public void talentTreeLayoutIsStableAndWellspringExtendsRight(GameTestHelper helper) {
+        var tree = helper.getLevel().getServer().getAdvancements().tree();
+        tree.repositionNodes();
+
+        var ability = tree.get(Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/ability"));
+        var passive = tree.get(Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/passive"));
+        var skill = tree.get(Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill"));
+        var wellspringOne = tree.get(Identifier.fromNamespaceAndPath(
+                "arcanevault", "talent_tree/passive/resource/wellspring_1"));
+        var wellspringTwo = tree.get(Identifier.fromNamespaceAndPath(
+                "arcanevault", "talent_tree/passive/resource/wellspring_2"));
+        var wellspringThree = tree.get(Identifier.fromNamespaceAndPath(
+                "arcanevault", "talent_tree/passive/resource/wellspring_3"));
+
+        helper.assertTrue(ability != null && passive != null && skill != null,
+                "All three main Talent branches must exist");
+        helper.assertTrue(ability.y() < passive.y() && passive.y() < skill.y(),
+                "Talent branches must stay ordered top-to-bottom: Ability, Passive, Skill");
+        helper.assertTrue(wellspringOne != null && wellspringTwo != null && wellspringThree != null,
+                "All three Wellspring nodes must exist");
+        helper.assertTrue(wellspringOne.x() < wellspringTwo.x()
+                        && wellspringTwo.x() < wellspringThree.x(),
+                "Wellspring I, II, and III must extend progressively to the right");
+        helper.assertTrue(Float.compare(wellspringOne.y(), wellspringTwo.y()) == 0
+                        && Float.compare(wellspringTwo.y(), wellspringThree.y()) == 0,
+                "The Wellspring progression must remain on one horizontal row");
+
+        List<String> firstLayout = tree.nodes().stream()
+                .filter(node -> node.holder().id().toString().startsWith("arcanevault:talent_tree/"))
+                .sorted(java.util.Comparator.comparing(node -> node.holder().id().toString()))
+                .map(node -> node.holder().id() + "=" + node.x() + "," + node.y())
+                .toList();
+        tree.repositionNodes();
+        List<String> secondLayout = tree.nodes().stream()
+                .filter(node -> node.holder().id().toString().startsWith("arcanevault:talent_tree/"))
+                .sorted(java.util.Comparator.comparing(node -> node.holder().id().toString()))
+                .map(node -> node.holder().id() + "=" + node.x() + "," + node.y())
+                .toList();
+        helper.assertTrue(firstLayout.equals(secondLayout),
+                "Re-running the vanilla layout must reproduce identical coordinates for every Talent node");
+        helper.succeed();
+    }
+
     @Override
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);
