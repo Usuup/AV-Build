@@ -14,7 +14,7 @@
     "AbstractContainerScreenAccessor",
     "AdvancementTabAccessor",
     "AdvancementsScreenWellspringMixin",
-    "AdvancementTabBookshelfBackgroundMixin"
+    "AdvancementTabEndGatewayBackgroundMixin"
   ],
   "injectors": {
     "defaultRequire": 1
