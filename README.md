@@ -33,7 +33,7 @@ Wellspring has three Advancement nodes. Each level requires XP stored in a Wells
 - XP awarded to the player is automatically added to the first Wellspring Vessel found in the player's inventory. The Vessel must be directly in an inventory slot; a Vessel stored in a Chest does not collect XP.
 - Right-click a Wellspring node in the vanilla Advancement screen to unlock it when its stored XP requirement is met. The required XP is consumed; the Vessel itself is not.
 - After Wellspring III, the same Vessel continues storing XP for the Alveus unlock cost.
-- The Vessel is non-stackable, cannot be manually dropped or thrown, and cannot be launched like a vanilla Experience Bottle. It can still be moved between inventory slots and containers, including Chests, and another player can take it.
+- The Vessel is non-stackable and can be manually dropped or moved between inventory slots and containers, including Chests. It remains a plain item and cannot be launched like a vanilla Experience Bottle. Dropping it preserves its stored XP and Wellspring progress.
 - Unlocked Wellspring effects are tied to the player's Advancement progress and remain active even when the Vessel is not held or carried.
 
 ### Alveus — Skill / Utility
