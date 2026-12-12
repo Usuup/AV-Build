@@ -4,7 +4,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Properties;
 
-/** Immutable release profile embedded in each public build JAR. */
+/** Immutable release/testing profile embedded in each built JAR. */
 public final class ArcaneVaultBuildProfile {
     private static final String PROFILE;
     private static final float TAILWIND_TRADER_OFFER_CHANCE;
@@ -22,11 +22,11 @@ public final class ArcaneVaultBuildProfile {
         }
 
         PROFILE = properties.getProperty("profile", "").trim();
-        if (!PROFILE.equals("release")) {
+        if (!PROFILE.equals("release") && !PROFILE.equals("test-100")) {
             throw new IllegalStateException("Unsupported ArcaneVault build profile: " + PROFILE);
         }
 
-        float expected = 0.07F;
+        float expected = PROFILE.equals("test-100") ? 1.0F : 0.07F;
         try {
             TAILWIND_TRADER_OFFER_CHANCE = Float.parseFloat(
                     properties.getProperty("tailwind_trader_offer_chance", "NaN").trim());
@@ -43,5 +43,6 @@ public final class ArcaneVaultBuildProfile {
     }
 
     public static String name() { return PROFILE; }
+    public static boolean isTestProfile() { return PROFILE.equals("test-100"); }
     public static float tailwindTraderOfferChance() { return TAILWIND_TRADER_OFFER_CHANCE; }
 }
