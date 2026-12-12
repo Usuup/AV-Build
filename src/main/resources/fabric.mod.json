@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "arcanevault",
   "version": "${version}",
-  "name": "AV-test-TalentTree",
+  "name": "AV-test-Alveus-Channel-Hold",
   "description": "An enchantment and Talent progression Fabric mod for Minecraft 26.3.",
   "authors": [
     "Usuup"
