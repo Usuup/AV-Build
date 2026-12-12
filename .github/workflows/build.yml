@@ -23,7 +23,7 @@ jobs:
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
           case "$UPSTREAM" in
-            d10422d617516e60792ea16271f9ea19ebd932ef|1e813b0c1d4564ef307904dd773d20d756716b58|ef966707fd643fd240ab4fddaf56bb380ac5011c|3f7ecd24ed207b53e2145d1ca185aaff5e338078|c4de2064aaaa95cf540c49bda1f5189fafaf50a1|c168e105c1f51bd75266487c82eba4730794e6e9) ;;
+            d10422d617516e60792ea16271f9ea19ebd932ef|1e813b0c1d4564ef307904dd773d20d756716b58|ef966707fd643fd240ab4fddaf56bb380ac5011c|3f7ecd24ed207b53e2145d1ca185aaff5e338078|c4de2064aaaa95cf540c49bda1f5189fafaf50a1|c168e105c1f51bd75266487c82eba4730794e6e9|dc9737081c5ed7ce589ed0d5d2d36a524f3b87d0) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Set up JDK 25
@@ -37,7 +37,8 @@ jobs:
         run: python3 tools/validate_resources.py --root src/main/resources --loot-profile "${{ matrix.profile }}"
       - name: Build mod JAR
         run: |
-          gradle --no-daemon clean assemble
+          chmod +x gradlew
+          ./gradlew --no-daemon clean assemble
       - name: Verify artifact contents and profile
         shell: bash
         run: |
@@ -48,7 +49,7 @@ jobs:
           for entry in fabric.mod.json arcanevault-build.properties arcanevault.mixins.json resourcepacks/talent_tree/pack.mcmeta resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/root.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_1.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_2.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_3.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/utility/alveus.json data/arcanevault/recipe/wellspring_vessel.json assets/arcanevault/items/wellspring_vessel.json data/arcanevault/enchantment/quarry.json data/arcanevault/enchantment/thermal_glide.json data/arcanevault/enchantment/tailwind.json data/arcanevault/enchantment/preservation.json data/arcanevault/enchantment/leyline.json data/arcanevault/tags/item/leyline_supported.json; do
             jar tf "$JAR" | grep -Fxq "$entry"
           done
-          for class in ArcaneVault ArcaneVaultBuildProfile QuarryEnchantment ElytraEnchantments PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting AlveusRepairService AlveusUnlockPayload PenchantProgressIntegration LeylineItemFlexData LeylineItemFlexCommands WellspringVesselItem WellspringVesselService WellspringUnlockPayload; do
+          for class in ArcaneVault ArcaneVaultBuildProfile QuarryEnchantment ElytraEnchantments PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting AlveusRepairService AlveusUnlockPayload PenchantProgressIntegration LeylineClientInput LeylineNetworking LeylineReleasePayload LeylineItemFlexData LeylineItemFlexCommands WellspringVesselItem WellspringVesselService WellspringUnlockPayload; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/$class.class"
           done
           for class in AdvancementTabAccessor AdvancementsScreenWellspringMixin TalentTreeNodeOrderMixin AdvancementTabEndGatewayBackgroundMixin TalentTreeVisibilityMixin; do
@@ -86,7 +87,7 @@ jobs:
       - name: Upload clearly labeled profile artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AV-test-TalentTree-Visibility-2.0.0
+          name: AV-test-Alveus-Channel-Hold-2.0.0
           path: build/libs/arcane-vault-2.0.0.jar
           if-no-files-found: error
           retention-days: 30
