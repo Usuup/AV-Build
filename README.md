@@ -30,8 +30,18 @@ Wellspring has three Advancement nodes. Each level requires XP stored in a Wells
 - Craft a vanilla **Experience Bottle** by holding a Glass Bottle and sneaking + right-clicking an Anvil. The transaction consumes 7 raw XP points and one Glass Bottle.
 - XP awarded to the player is automatically added to the first Wellspring Vessel found in the player's inventory. The Vessel must be directly in an inventory slot; a Vessel stored in a Chest does not collect XP.
 - Right-click a Wellspring node in the vanilla Advancement screen to unlock it when its stored XP requirement is met. Stored progress resets to zero after each unlock; the Vessel itself is not consumed.
-- The Vessel is non-stackable, cannot be manually dropped or thrown, and cannot be launched like a vanilla Experience Bottle. It can still be moved between inventory slots and containers, including Chests, and another player can take it.
+- The Vessel is non-stackable and can be manually dropped with the normal drop control (Q). A dropped Vessel retains its stored XP and Wellspring level data; it is not throwable and cannot be launched like a vanilla Experience Bottle. It can also be moved between inventory slots and containers, including Chests, and another player can take it.
 - Unlocked Wellspring effects are tied to the player's Advancement progress and remain active even when the Vessel is not held or carried.
+
+| Wellspring level | Player XP award | Leyline Orb accounting |
+|---|---:|---:|
+| I | ×2 | ×3 |
+| II | ×3 | ×5 |
+| III | ×4 | ×7 |
+
+Unlocking is intended to use **right-click only**; left-click remains available for other future Talent interactions.
+
+See [Wellspring manual testing record](WELLSPRING_TESTING.md) for the user-confirmed in-game verification and outstanding input/compatibility follow-ups.
 
 ### Release balance
 
