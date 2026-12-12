@@ -32,9 +32,10 @@ import java.util.UUID;
  * Leyline is only the XP bank and equipment-count source.
  */
 public final class AlveusRepairService {
-    private static final int INPUT_COOLDOWN_TICKS = 10;
-    private static final int CHANNEL_START_DELAY_TICKS = 10;
+    private static final int INPUT_COOLDOWN_TICKS = 2;
     private static final int CHANNEL_INTERVAL_TICKS = 2;
+    private static final int INPUT_HEARTBEAT_TIMEOUT_TICKS = 4;
+    private static final int CHANNEL_START_TIMEOUT_TICKS = 12;
 
     private static final Map<UUID, RepairSession> ACTIVE = new HashMap<>();
     private static final Map<UUID, Long> LAST_START = new HashMap<>();
@@ -78,7 +79,7 @@ public final class AlveusRepairService {
                 || state.is(Blocks.DAMAGED_ANVIL);
     }
 
-    private static void begin(ServerPlayer player, BlockPos pos) {
+    static void begin(ServerPlayer player, BlockPos pos) {
         UUID id = player.getUUID();
         if (ACTIVE.containsKey(id)) {
             return;
@@ -123,11 +124,12 @@ public final class AlveusRepairService {
             return;
         }
 
-        // The first unit is the single-tap repair. Holding Right Click for
-        // another 0.5 seconds starts Channeling at one unit every 0.1 seconds.
+        // The first unit is the complete single-tap action. A channel session
+        // is only a dormant candidate until the client confirms a continuous
+        // physical hold for 0.5 seconds. No confirmation means no repeat repair.
         if (target.getDamageValue() > 0) {
             ACTIVE.put(id, new RepairSession(
-                    pos.immutable(), (ServerLevel) player.level(), target, gameTime, gameTime));
+                    pos.immutable(), (ServerLevel) player.level(), target, gameTime));
         }
     }
 
@@ -145,9 +147,19 @@ public final class AlveusRepairService {
             }
 
             long gameTime = player.level().getGameTime();
-            long heldTicks = gameTime - session.startedAt();
-            if (heldTicks < CHANNEL_START_DELAY_TICKS
-                    || gameTime - session.lastPulseAt() < CHANNEL_INTERVAL_TICKS) {
+            if (!session.channeling()) {
+                // A short tap leaves a dormant candidate only until the client
+                // either releases or reaches the 0.5-second hold threshold.
+                if (gameTime - session.lastInputAt() > CHANNEL_START_TIMEOUT_TICKS) {
+                    iterator.remove();
+                }
+                continue;
+            }
+            if (gameTime - session.lastInputAt() > INPUT_HEARTBEAT_TIMEOUT_TICKS) {
+                iterator.remove();
+                continue;
+            }
+            if (gameTime - session.lastPulseAt() < CHANNEL_INTERVAL_TICKS) {
                 continue;
             }
 
@@ -171,18 +183,52 @@ public final class AlveusRepairService {
         LAST_START.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null);
     }
 
+    /**
+     * Receives client input state. released=true always cancels; released=false
+     * is a hold/heartbeat confirmation sent only after the client has observed
+     * Shift + Right Click continuously for the 0.5-second threshold.
+     */
+    static void handleInputState(ServerPlayer player, boolean released) {
+        if (player == null) {
+            return;
+        }
+        UUID id = player.getUUID();
+        if (released) {
+            ACTIVE.remove(id);
+            return;
+        }
+        RepairSession session = ACTIVE.get(id);
+        if (session == null || !isChannelingSessionValid(
+                player, session.level(), session.anvilPos(), session.targetStack())) {
+            ACTIVE.remove(id);
+            return;
+        }
+        session.setChanneling(true);
+        session.setLastInputAt(player.level().getGameTime());
+    }
+
     public static void release(ServerPlayer player) {
         if (player != null) {
             ACTIVE.remove(player.getUUID());
         }
     }
 
-    /** Shift is an activation modifier; the held Right Click controls Channeling. */
+    static boolean hasActiveSession(ServerPlayer player) {
+        return player != null && ACTIVE.containsKey(player.getUUID());
+    }
+
+    static boolean isChanneling(ServerPlayer player) {
+        RepairSession session = player == null ? null : ACTIVE.get(player.getUUID());
+        return session != null && session.channeling();
+    }
+
+    /** Shift and Right Click must remain held for Channeling to stay valid. */
     static boolean isChannelingSessionValid(
             ServerPlayer player, ServerLevel sessionLevel, BlockPos anvilPos, ItemStack targetStack) {
         return player != null
                 && !player.isRemoved()
                 && player.level() == sessionLevel
+                && player.isShiftKeyDown()
                 && player.getMainHandItem() == targetStack
                 && isCandidate(player.getMainHandItem())
                 && WellspringVesselService.isAlveusUnlocked(player)
@@ -276,24 +322,26 @@ public final class AlveusRepairService {
         private final BlockPos anvilPos;
         private final ServerLevel level;
         private final ItemStack targetStack;
-        private final long startedAt;
+        private boolean channeling;
+        private long lastInputAt;
         private long lastPulseAt;
 
-        private RepairSession(
-                BlockPos anvilPos, ServerLevel level, ItemStack targetStack,
-                long startedAt, long lastPulseAt) {
+        private RepairSession(BlockPos anvilPos, ServerLevel level, ItemStack targetStack, long startedAt) {
             this.anvilPos = anvilPos;
             this.level = level;
             this.targetStack = targetStack;
-            this.startedAt = startedAt;
-            this.lastPulseAt = lastPulseAt;
+            this.lastInputAt = startedAt;
+            this.lastPulseAt = startedAt;
         }
 
         private BlockPos anvilPos() { return anvilPos; }
         private ServerLevel level() { return level; }
         private ItemStack targetStack() { return targetStack; }
-        private long startedAt() { return startedAt; }
+        private boolean channeling() { return channeling; }
+        private long lastInputAt() { return lastInputAt; }
         private long lastPulseAt() { return lastPulseAt; }
+        private void setChanneling(boolean value) { channeling = value; }
+        private void setLastInputAt(long tick) { lastInputAt = tick; }
         private void setLastPulseAt(long tick) { lastPulseAt = tick; }
     }
 }
