@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "com.usuup.arcanevault.mixin.compat",
+  "client": [
+    "PaginatedAdvancementTabWellspringMixin",
+    "PaginatedAdvancementScreenWellspringMixin",
+    "PaginatedAdvancementTabBookshelfBackgroundMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 0
+  }
+}

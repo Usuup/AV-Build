@@ -7,11 +7,13 @@
     "ExperienceOrbLeylineMixin",
     "ServerPlayerLeylineExperienceMixin",
     "EnchantmentSupportedItemMixin",
-    "PlayerDropWellspringMixin"
+    "PlayerAdvancementsTalentTreeVisibilityMixin"
   ],
   "client": [
+    "AbstractContainerScreenAccessor",
     "AdvancementTabAccessor",
-    "AdvancementsScreenWellspringMixin"
+    "AdvancementsScreenWellspringMixin",
+    "AdvancementTabBookshelfBackgroundMixin"
   ],
   "injectors": {
     "defaultRequire": 1

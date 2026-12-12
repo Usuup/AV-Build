@@ -458,15 +458,23 @@ def validate_wellspring_resources(root: Path) -> None:
         require(data.get("requirements") == [["unlock"]],
                 f"{path}: invalid Wellspring unlock requirements")
         expected_title = f"Wellspring {['', 'I', 'II', 'III'][level]}"
-        require(display.get("title") == {"text": expected_title},
-                f"{path}: expected title {expected_title}")
-        expected_descriptions = {
-            1: "To unlock Wellspring I, store 1,500 XP in a Wellspring Vessel carried in your inventory, then right-click this node. The stored XP is consumed.",
-            2: "Requires Wellspring I. Store 3,000 XP in a Wellspring Vessel carried in your inventory, then right-click this node. The stored XP is consumed.",
-            3: "Requires Wellspring II. Store 5,500 XP in a Wellspring Vessel carried in your inventory, then right-click this node. The stored XP is consumed.",
-        }
-        require(display.get("description") == {"text": expected_descriptions[level]},
+        title = require_object(display.get("title"), f"{path}.display.title")
+        require(title.get("text") == expected_title and title.get("color", "white") == "white",
+                f"{path}: expected white title {expected_title}")
+        expected_requirements = {1: "1,500", 2: "3,000", 3: "5,500"}
+        description = display.get("description")
+        require(isinstance(description, list) and len(description) == 2,
+                f"{path}: expected separately styled instruction and requirement text")
+        instruction = require_object(description[0], f"{path}.display.description[0]")
+        requirement = require_object(description[1], f"{path}.display.description[1]")
+        combined = str(instruction.get("text", "")) + str(requirement.get("text", ""))
+        require("Wellspring Vessel" in combined and "left-click" in combined and "right-click the Vessel in your inventory to unlock it" in combined
+                and "Requirement: " + expected_requirements[level] + " XP" in combined,
                 f"{path}: Wellspring unlock instructions changed")
+        require(instruction.get("color") == "gray",
+                f"{path}: Wellspring description must use light gray")
+        require(requirement.get("color") == "#FFE08A",
+                f"{path}: Wellspring requirement must use soft yellow")
 
     language_path = root / "assets" / "arcanevault" / "lang" / "en_us.json"
     language = require_object(load_json(language_path), str(language_path))
