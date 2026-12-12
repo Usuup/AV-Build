@@ -13,8 +13,7 @@
     "AbstractContainerScreenAccessor",
     "AdvancementTabAccessor",
     "AdvancementsScreenWellspringMixin",
-    "InventoryScreenWellspringMixin",
-    "AdvancementTabPortalBackgroundMixin"
+    "AdvancementTabBookshelfBackgroundMixin"
   ],
   "injectors": {
     "defaultRequire": 1
