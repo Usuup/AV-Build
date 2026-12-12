@@ -11,7 +11,7 @@ import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import org.lwjgl.glfw.GLFW;
+import com.mojang.blaze3d.platform.InputConstants;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -36,10 +36,10 @@ public abstract class AdvancementsScreenWellspringMixin {
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void arcanevault$unlockHoveredWellspring(
             MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
-        // GLFW uses 0 for the primary/left button and 1 for the secondary/right
-        // button. Keep the guard before all hit-testing so left-click remains
-        // completely owned by vanilla or another Advancement-screen mod.
-        if (event.button() != GLFW.GLFW_MOUSE_BUTTON_RIGHT) {
+        // Minecraft 26.3 uses SDL mouse-button values: left is 1 and right is 3.
+        // Use the mapped game constant so left-click remains completely owned
+        // by vanilla or another Advancement-screen mod.
+        if (event.button() != InputConstants.MOUSE_BUTTON_RIGHT) {
             return;
         }
 
