@@ -6,8 +6,7 @@
     "AnvilMenuMixin",
     "ExperienceOrbLeylineMixin",
     "ServerPlayerLeylineExperienceMixin",
-    "EnchantmentSupportedItemMixin",
-    "PlayerDropWellspringMixin"
+    "EnchantmentSupportedItemMixin"
   ],
   "client": [
     "AdvancementTabAccessor",
