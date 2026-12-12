@@ -35,9 +35,10 @@ Wellspring III should make one Leyline Orb count as seven times its normal XP va
 
 ## Known interaction follow-ups
 
-- **Unlock input requirement:** right-click only. Left-click must remain available for future Talent interactions.
-- **Observed issue:** during the user's test, left-click triggered Wellspring unlocking instead of the intended right-click. This remains a bug/follow-up, not a successful dual-click feature.
-- **Advancement compatibility:** Paginated Advancements 2.9.0+26.3 was present in the user's log and suspected of interfering with ArcaneVault's Advancement interaction. Root cause and compatibility fix are not yet confirmed.
+- **Intended unlock input:** right-click directly on a Wellspring Advancement node. Left-click must remain vanilla navigation and must not unlock anything.
+- **Restoration:** the latest source snapshot removes the selected-node / right-click-Vessel workflow and restores direct right-click on the node. The server still validates the node ID, Vessel XP, and sequential I → II → III progression.
+- **Background:** the Talent tab now uses the vanilla Bookshelf block's side texture (minecraft:block/oak_planks); other Advancement tabs retain their normal backgrounds.
+- **Manual retest pending:** verify direct right-click unlock, left-click navigation, and the bookshelf background in Minecraft. Paginated Advancements 2.9.0+26.3 compatibility also requires an in-game check.
 
 ## Verification boundaries
 
