@@ -31,14 +31,17 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
+      - name: Set up Gradle 9.8.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.1'
       - name: Configure profile
         run: python3 tools/configure_profile.py --profile "${{ matrix.profile }}"
       - name: Validate resources
         run: python3 tools/validate_resources.py --root src/main/resources --loot-profile "${{ matrix.profile }}"
       - name: Build mod JAR
         run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon clean assemble
+          gradle --no-daemon clean assemble
       - name: Verify artifact contents and profile
         shell: bash
         run: |
