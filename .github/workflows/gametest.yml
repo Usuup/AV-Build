@@ -24,13 +24,14 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: gradle
-          cache-dependency-path: gradle/wrapper/gradle-wrapper.properties
+      - name: Set up Gradle 9.8.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.1'
       - name: Configure release-only profile
         run: python3 tools/configure_profile.py --profile release
       - name: Validate release resources
         run: python3 tools/validate_resources.py --root src/main/resources --loot-profile release
       - name: Run Minecraft 26.3 Fabric GameTests against release profile
         run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon clean build --info
+          gradle --no-daemon clean build --info
