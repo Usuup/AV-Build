@@ -21,8 +21,6 @@
   "message.arcanevault.wellspring.unlocked": "Wellspring %s unlocked!",
   "message.arcanevault.wellspring.invalid_unlock": "That Wellspring level is already unlocked or unavailable.",
   "message.arcanevault.wellspring.network_unavailable": "Wellspring unlock request could not be sent. Check that the server has ArcaneVault installed.",
-  "item.arcanevault.wellspring_vessel.tooltip.activate": "Select a Wellspring node in the Advancement screen, then right-click this Vessel in your inventory to unlock it.",
-  "message.arcanevault.wellspring.selected": "Selected Talent node: %s",
-  "message.arcanevault.wellspring.select_first": "Select a Wellspring node in the Advancement screen first.",
+  "item.arcanevault.wellspring_vessel.tooltip.activate": "Right-click a Wellspring node in the Advancement screen to unlock it using XP stored in this Vessel.",
   "message.arcanevault.wellspring.unsupported_node": "That Talent node does not have an unlockable progression yet."
 }
