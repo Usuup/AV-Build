@@ -451,7 +451,7 @@ def validate_wellspring_resources(root: Path) -> None:
                 f"{path}: incorrect Wellspring advancement parent")
         display = require_object(data.get("display"), f"{path}.display")
         icon = require_object(display.get("icon"), f"{path}.display.icon")
-        require(icon.get("id") == "arcanevault:wellspring_vessel",
+        require(icon.get("id") == "minecraft:experience_bottle",
                 f"{path}: Wellspring advancement must use the Vessel icon")
         require(data.get("criteria") == {"unlock": {"trigger": "minecraft:impossible"}},
                 f"{path}: Wellspring unlock must be awarded only by server logic")
@@ -460,16 +460,82 @@ def validate_wellspring_resources(root: Path) -> None:
         expected_title = f"Wellspring {['', 'I', 'II', 'III'][level]}"
         require(display.get("title") == {"text": expected_title},
                 f"{path}: expected title {expected_title}")
-        expected_description = (
-            f"Accumulate {targets[level]:,} XP in a Wellspring Vessel to unlock this Talent."
-        )
-        require(display.get("description") == {"text": expected_description},
-                f"{path}: Wellspring XP target description changed")
+        expected_descriptions = {
+            1: "To unlock Wellspring I, store 1,500 XP in a Wellspring Vessel carried in your inventory, then right-click this node. The stored XP is consumed.",
+            2: "Requires Wellspring I. Store 3,000 XP in a Wellspring Vessel carried in your inventory, then right-click this node. The stored XP is consumed.",
+            3: "Requires Wellspring II. Store 5,500 XP in a Wellspring Vessel carried in your inventory, then right-click this node. The stored XP is consumed.",
+        }
+        require(display.get("description") == {"text": expected_descriptions[level]},
+                f"{path}: Wellspring unlock instructions changed")
 
     language_path = root / "assets" / "arcanevault" / "lang" / "en_us.json"
     language = require_object(load_json(language_path), str(language_path))
     require(language.get("item.arcanevault.wellspring_vessel") == "Wellspring Vessel",
             f"{language_path}: missing Wellspring Vessel item name")
+
+
+
+def validate_talent_tree(root: Path) -> None:
+    """Validate the Advancement Talent Tree labels, category icons, and descriptions."""
+    base = (root / "resourcepacks" / "talent_tree" / "data" / "arcanevault"
+            / "advancement" / "talent_tree")
+    root_path = base / "root.json"
+    root_data = require_object(load_json(root_path), str(root_path))
+    root_display = require_object(root_data.get("display"), f"{root_path}.display")
+    require(root_display.get("title") == {"text": "ArcaneVault Talent Tree"},
+            f"{root_path}: unexpected Talent Tree title")
+    root_description = require_object(root_display.get("description"), f"{root_path}.display.description")
+    require(isinstance(root_description.get("text"), str) and root_description["text"].strip(),
+            f"{root_path}: missing Talent Tree description")
+
+    main_talents = {
+        "passive": ("Passive", "Passive Talents grant persistent bonuses and effects once unlocked."),
+        "skill": ("Skill", "Skill Talents improve specific actions and techniques through progression."),
+        "ability": ("Ability", "Ability Talents provide specialized powers and effects for different situations."),
+    }
+    category_icons = {
+        "defensive": "minecraft:turtle_helmet",
+        "exploration": "minecraft:spyglass",
+        "mobility": "minecraft:wind_charge",
+        "offensive": "minecraft:trident",
+        "resource": "minecraft:wheat",
+        "support": "minecraft:honey_bottle",
+        "utility": "minecraft:repeater",
+    }
+
+    for branch, (title, description) in main_talents.items():
+        path = base / f"{branch}.json"
+        data = require_object(load_json(path), str(path))
+        require(data.get("parent") == "arcanevault:talent_tree/root",
+                f"{path}: main Talent must connect to the Talent Tree root")
+        display = require_object(data.get("display"), f"{path}.display")
+        require(display.get("title") == {"text": title},
+                f"{path}: expected main Talent title {title}")
+        require(display.get("description") == {"text": description},
+                f"{path}: main Talent description changed")
+
+        for category, icon_id in category_icons.items():
+            category_path = base / branch / f"{category}.json"
+            category_data = require_object(load_json(category_path), str(category_path))
+            require(category_data.get("parent") == f"arcanevault:talent_tree/{branch}",
+                    f"{category_path}: incorrect Sub Talent parent")
+            category_display = require_object(category_data.get("display"),
+                                              f"{category_path}.display")
+            require(category_display.get("title") == {"text": category.title()},
+                    f"{category_path}: incorrect Sub Talent title")
+            icon = require_object(category_display.get("icon"),
+                                  f"{category_path}.display.icon")
+            require(icon.get("id") == icon_id,
+                    f"{category_path}: Sub Talent icon must match the shared category icon")
+            description_data = require_object(category_display.get("description"),
+                                               f"{category_path}.display.description")
+            description_text = description_data.get("text")
+            require(isinstance(description_text, str) and description_text.strip()
+                    and description_text != "Sabar masih progress yah",
+                    f"{category_path}: missing meaningful English Sub Talent description")
+
+    require(not (base / "talent.json").exists() and not (base / "talent").exists(),
+            f"{base}: obsolete Talent branch must be renamed to Skill")
 
 
 def main() -> int:
@@ -512,6 +578,7 @@ def main() -> int:
     validate_tags(root)
     validate_language(root)
     validate_wellspring_resources(root)
+    validate_talent_tree(root)
 
     print(f"Validated JSON syntax for {len(json_files)} resource files.")
     print(f"Validated Minecraft enchantment structure (and active enchantments), Penchant definitions, loot profile={profile}, embedded build profile, tags, and en_us translations.")
