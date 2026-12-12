@@ -43,13 +43,10 @@ jobs:
           for class in ArcaneVault ArcaneVaultBuildProfile QuarryEnchantment ElytraEnchantments PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting LeylineRepairService LeylineItemFlexData LeylineItemFlexCommands WellspringVesselItem WellspringVesselService WellspringUnlockPayload; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/$class.class"
           done
-          for class in TalentTreeEndGatewayRenderer; do
-            jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/client/$class.class"
-          done
-          for class in PlayerDropWellspringMixin AbstractContainerScreenAccessor AdvancementTabAccessor AdvancementsScreenWellspringMixin InventoryScreenWellspringMixin AdvancementTabPortalBackgroundMixin; do
+          for class in PlayerDropWellspringMixin AbstractContainerScreenAccessor AdvancementTabAccessor AdvancementsScreenWellspringMixin InventoryScreenWellspringMixin AdvancementTabBookshelfBackgroundMixin; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/$class.class"
           done
-          for class in PaginatedAdvancementsCompatibility PaginatedAdvancementTabWellspringMixin PaginatedAdvancementScreenWellspringMixin PaginatedAdvancementTabPortalBackgroundMixin; do
+          for class in PaginatedAdvancementsCompatibility PaginatedAdvancementTabWellspringMixin PaginatedAdvancementScreenWellspringMixin PaginatedAdvancementTabBookshelfBackgroundMixin; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/compat/$class.class"
           done
           if jar tf "$JAR" | grep -q '^de/dafuqs/paginatedadvancements/'; then
@@ -60,7 +57,7 @@ jobs:
           unzip -p "$JAR" fabric.mod.json | grep -q '"version": "2.0.0"'
           EXPECTED_NAME="ArcaneVault"
           if [ "${{ matrix.profile }}" = "test-100" ]; then
-            EXPECTED_NAME="AV-test-Wellspring-Selected-Node"
+            EXPECTED_NAME="AV-test-Wellspring-Direct-RightClick"
           fi
           unzip -p "$JAR" fabric.mod.json | grep -Fq "\"name\": \"$EXPECTED_NAME\""
           if unzip -p "$JAR" fabric.mod.json | grep -q '"icon"'; then
