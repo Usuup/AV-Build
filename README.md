@@ -2,7 +2,7 @@
 
 An enchantment and Talent progression Fabric mod for Minecraft Java Edition 26.3.
 
-ArcaneVault 2.0.0 uses the vanilla Advancement screen as its Talent Tree. The public build snapshot contains the runtime mod source and release resources only; internal QA, GameTests, test profiles, and development records remain in the private source repository.
+ArcaneVault 2.0.0 uses the vanilla Advancement screen as its Talent Tree. The public mirror contains the audited runtime source, release resources, and the GameTest source/workflow required for ArcaneVault regression verification. Internal design records and private QA notes remain in the source repository.
 
 ## Enchantments
 
@@ -73,12 +73,12 @@ Penchant is an optional companion mod. It is not bundled with ArcaneVault and is
 
 ## Build and verification
 
-The public mirror runs only the release resource validation and JAR assembly workflow with Java 25. Automated resource validation and JAR assembly do not prove manual in-world behavior or multiplayer compatibility; those checks are tracked privately.
+The public mirror runs separate release JAR build and release-profile GameTest workflows with Java 25 / Gradle 9.8.1. Automated checks do not replace manual in-world or multiplayer verification.
 
 ## Repository role
 
 - `Usuup/ArcaneVault` is the private source of truth for design, implementation, GameTests, and QA.
-- `Usuup/AV-Build` is a public **release-build-only** snapshot. It excludes GameTests, testing profiles, internal design documents, private QA records, and development artifacts.
+- `Usuup/AV-Build` is a public curated **build/test mirror**. It includes only the audited GameTest sources needed for regression verification; it excludes internal design documents, private QA records, and unrelated development artifacts.
 - `UPSTREAM_SOURCE_COMMIT` records the exact private source commit used for the runtime snapshot.
 
 ## Rights
