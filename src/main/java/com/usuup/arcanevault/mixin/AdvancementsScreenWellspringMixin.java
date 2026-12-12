@@ -1,5 +1,6 @@
 package com.usuup.arcanevault.mixin;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import com.usuup.arcanevault.ArcaneVault;
 import com.usuup.arcanevault.WellspringUnlockPayload;
 import com.usuup.arcanevault.mixin.compat.PaginatedAdvancementsCompatibility;
@@ -11,7 +12,6 @@ import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
-import com.mojang.blaze3d.platform.InputConstants;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -44,7 +44,10 @@ public abstract class AdvancementsScreenWellspringMixin {
         }
 
         Identifier hoveredAdvancementId = null;
-        if (selectedTab != null) {
+        if (PaginatedAdvancementsCompatibility.isPaginatedAdvancementScreen(this)) {
+            // This subclass owns its own selected-tab and hovered-widget fields.
+            hoveredAdvancementId = PaginatedAdvancementsCompatibility.getHoveredAdvancementId();
+        } else if (selectedTab != null) {
             // Vanilla updates this field during its screen tick. Refresh the
             // hit-test at the exact click coordinates to avoid stale hover data.
             selectedTab.tick(
@@ -57,10 +60,6 @@ public abstract class AdvancementsScreenWellspringMixin {
             if (hovered != null) {
                 hoveredAdvancementId = hovered.getAdvancement().id();
             }
-        } else if (PaginatedAdvancementsCompatibility.isPaginatedAdvancementScreen(this)) {
-            // Paginated Advancements replaces the vanilla screen with a subclass
-            // that owns a different selected-tab field and hovered-widget field.
-            hoveredAdvancementId = PaginatedAdvancementsCompatibility.getHoveredAdvancementId();
         }
 
         if (hoveredAdvancementId == null
