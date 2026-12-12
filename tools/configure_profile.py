@@ -11,7 +11,7 @@ from typing import Any
 
 PROFILE_CHANCES = {"test-100": 1.0, "release": 0.07}
 PROFILE_NAMES = {
-    "test-100": "AV-test-Wellspring-Mouse-Input-26.3",
+    "test-100": "AV-test-EndGateway-Talent-Layout-26.3",
     "release": "ArcaneVault",
 }
 LOOT_FILES = ("tailwind.json", "thermal_glide.json")
