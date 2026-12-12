@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -280,15 +281,18 @@ public final class WellspringVesselService {
         int level = getStoredLevel(stack);
         if (level >= 3) {
             lines.add(Component.literal("Progress: COMPLETE"));
-            lines.add(Component.literal("Wellspring III: UNLOCKED"));
+            lines.add(Component.literal("Status: Unlocked").withStyle(ChatFormatting.GREEN));
             return;
         }
 
         int nextLevel = level + 1;
         int target = requiredExperience(nextLevel);
-        int progress = Math.min(target, getStoredExperience(stack));
+        int stored = getStoredExperience(stack);
+        int progress = Math.min(target, stored);
         lines.add(Component.literal("Progress: " + progress + " / " + target + " XP"));
-        lines.add(Component.literal("Wellspring " + roman(nextLevel) + ": LOCKED"));
+        lines.add(Component.literal("Requirement: " + target + " XP").withStyle(ChatFormatting.YELLOW));
+        lines.add(Component.literal("Status: " + (stored >= target ? "Unlock" : "Locked"))
+                .withStyle(stored >= target ? ChatFormatting.GREEN : ChatFormatting.RED));
     }
 
     private static void awardAdvancement(ServerPlayer player, int level) {
