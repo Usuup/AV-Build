@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare ArcaneVault loot and runtime resources for a selected build profile."""
+"""Prepare ArcaneVault loot, runtime resources, and display name for a build profile."""
 
 from __future__ import annotations
 
@@ -10,6 +10,10 @@ from typing import Any
 
 
 PROFILE_CHANCES = {"test-100": 1.0, "release": 0.07}
+PROFILE_NAMES = {
+    "test-100": "AV-test-EndGateway-Talent-Layout-26.3",
+    "release": "ArcaneVault",
+}
 LOOT_FILES = ("tailwind.json", "thermal_glide.json")
 
 
@@ -19,6 +23,10 @@ def load_json(path: Path) -> dict[str, Any]:
     if not isinstance(data, dict):
         raise ValueError(f"{path}: expected a JSON object")
     return data
+
+
+def write_json(path: Path, data: dict[str, Any]) -> None:
+    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def configure_loot(path: Path, profile: str) -> None:
@@ -47,7 +55,14 @@ def configure_loot(path: Path, profile: str) -> None:
         [book] if profile == "test-100"
         else [{"type": "minecraft:empty", "weight": 19}, book]
     )
-    path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    write_json(path, data)
+
+
+def configure_mod_name(root: Path, profile: str) -> None:
+    metadata = root / "fabric.mod.json"
+    data = load_json(metadata)
+    data["name"] = PROFILE_NAMES[profile]
+    write_json(metadata, data)
 
 
 def main() -> int:
@@ -64,13 +79,15 @@ def main() -> int:
         target = root / "data" / "arcanevault" / "penchant" / "loot_modification" / filename
         configure_loot(target, args.profile)
 
+    configure_mod_name(root, args.profile)
+
     chance = PROFILE_CHANCES[args.profile]
-    metadata = root / "arcanevault-build.properties"
-    metadata.write_text(
+    build_metadata = root / "arcanevault-build.properties"
+    build_metadata.write_text(
         f"profile={args.profile}\ntailwind_trader_offer_chance={chance:.2f}\n",
         encoding="utf-8",
     )
-    print(f"Configured profile={args.profile} under {root}")
+    print(f"Configured profile={args.profile}, name={PROFILE_NAMES[args.profile]} under {root}")
     return 0
 
 

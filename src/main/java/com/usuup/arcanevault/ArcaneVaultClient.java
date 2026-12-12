@@ -1,6 +1,8 @@
 package com.usuup.arcanevault;
 
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import com.usuup.arcanevault.compat.PaginatedAdvancementsCompatibility;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -12,6 +14,9 @@ import java.util.Locale;
 public final class ArcaneVaultClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, minecraft) -> {
+            PaginatedAdvancementsCompatibility.clearHoveredAdvancement();
+        });
         LeylineClientNetworking.register();
         LeylineClientInput.register();
         LeylineHud.register();

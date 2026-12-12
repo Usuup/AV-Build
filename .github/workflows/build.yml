@@ -37,17 +37,43 @@ jobs:
           set -euo pipefail
           JAR=build/libs/arcane-vault-2.0.0.jar
           test -s "$JAR"
-          for entry in fabric.mod.json arcanevault-build.properties arcanevault.mixins.json resourcepacks/talent_tree/pack.mcmeta resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/root.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_1.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_2.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_3.json data/arcanevault/recipe/wellspring_vessel.json assets/arcanevault/items/wellspring_vessel.json data/arcanevault/enchantment/quarry.json data/arcanevault/enchantment/thermal_glide.json data/arcanevault/enchantment/tailwind.json data/arcanevault/enchantment/preservation.json data/arcanevault/enchantment/leyline.json data/arcanevault/tags/item/leyline_supported.json; do
+          for entry in fabric.mod.json arcanevault-build.properties arcanevault.mixins.json arcanevault.paginated.mixins.json resourcepacks/talent_tree/pack.mcmeta resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/root.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_1.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_2.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_3.json data/arcanevault/recipe/wellspring_vessel.json data/arcanevault/advancement/recipes/misc/wellspring_vessel.json assets/arcanevault/items/wellspring_vessel.json data/arcanevault/enchantment/quarry.json data/arcanevault/enchantment/thermal_glide.json data/arcanevault/enchantment/tailwind.json data/arcanevault/enchantment/preservation.json data/arcanevault/enchantment/leyline.json data/arcanevault/tags/item/leyline_supported.json; do
             jar tf "$JAR" | grep -Fxq "$entry"
           done
           for class in ArcaneVault ArcaneVaultBuildProfile QuarryEnchantment ElytraEnchantments PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting LeylineRepairService LeylineItemFlexData LeylineItemFlexCommands WellspringVesselItem WellspringVesselService WellspringUnlockPayload; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/$class.class"
           done
-          for class in PlayerDropWellspringMixin AdvancementTabAccessor AdvancementsScreenWellspringMixin; do
+          for class in PlayerDropWellspringMixin AbstractContainerScreenAccessor AdvancementTabAccessor AdvancementsScreenWellspringMixin TalentTreeNodeOrderMixin AdvancementTabEndGatewayBackgroundMixin; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/$class.class"
           done
+          for class in PaginatedAdvancementTabWellspringMixin PaginatedAdvancementScreenWellspringMixin PaginatedAdvancementTabEndGatewayBackgroundMixin; do
+            jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/compat/$class.class"
+          done
+          jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/compat/PaginatedAdvancementsCompatibility.class"
+          unzip -p "$JAR" arcanevault.mixins.json | grep -q 'AdvancementsScreenWellspringMixin'
+          unzip -p "$JAR" arcanevault.mixins.json | grep -q 'TalentTreeNodeOrderMixin'
+          unzip -p "$JAR" arcanevault.mixins.json | grep -q 'AdvancementTabEndGatewayBackgroundMixin'
+          unzip -p "$JAR" arcanevault.paginated.mixins.json | grep -q 'PaginatedAdvancementTabEndGatewayBackgroundMixin'
+          if jar tf "$JAR" | grep -q '^de/dafuqs/paginatedadvancements/'; then
+            echo "Optional Paginated Advancements classes were bundled into ArcaneVault." >&2
+            exit 1
+          fi
           unzip -p "$JAR" fabric.mod.json | grep -q '"id": "arcanevault"'
+          unzip -p "$JAR" fabric.mod.json | grep -Fq '"fabricloader": ">=0.20.0"'
+          unzip -p "$JAR" fabric.mod.json | grep -Fq '"minecraft": ">=26.3 <27.0"'
+          unzip -p "$JAR" fabric.mod.json | grep -Fq '"java": ">=25"'
+          unzip -p "$JAR" fabric.mod.json | grep -Fq '"fabric-api": ">=0.167.0"'
+          unzip -p "$JAR" com/usuup/arcanevault/mixin/AdvancementTabEndGatewayBackgroundMixin.class | strings | grep -Fq 'END_GATEWAY'
+          unzip -p "$JAR" com/usuup/arcanevault/mixin/AdvancementTabEndGatewayBackgroundMixin.class | strings | grep -Fq 'END_SKY_LOCATION'
+          unzip -p "$JAR" com/usuup/arcanevault/mixin/TalentTreeNodeOrderMixin.class | strings | grep -Fq 'talent_tree/root'
+          unzip -p "$JAR" com/usuup/arcanevault/mixin/TalentTreeNodeOrderMixin.class | strings | grep -Fq 'offensive'
+          unzip -p "$JAR" com/usuup/arcanevault/mixin/compat/PaginatedAdvancementTabEndGatewayBackgroundMixin.class | strings | grep -Fq 'END_GATEWAY'
           unzip -p "$JAR" fabric.mod.json | grep -q '"version": "2.0.0"'
+          EXPECTED_NAME="ArcaneVault"
+          if [ "${{ matrix.profile }}" = "test-100" ]; then
+            EXPECTED_NAME="AV-test-EndGateway-Talent-Layout-26.3"
+          fi
+          unzip -p "$JAR" fabric.mod.json | grep -Fq "\"name\": \"$EXPECTED_NAME\""
           if unzip -p "$JAR" fabric.mod.json | grep -q '"icon"'; then
             echo "JAR metadata declares an icon that is intentionally excluded from this release." >&2
             exit 1
@@ -56,7 +82,7 @@ jobs:
             echo "Retired AutoDurabilityRepair alias remains in mod metadata." >&2
             exit 1
           fi
-          if jar tf "$JAR" | grep -Eiq 'GachaRepair|AutoDurabilityRepair|ArcaneVaultScreen|ArcaneVaultDetailScreen|ArcaneVaultInventoryButton|ArcaneVaultDemoData|AbstractContainerScreenAccessor'; then
+          if jar tf "$JAR" | grep -Eiq 'GachaRepair|AutoDurabilityRepair|ArcaneVaultScreen|ArcaneVaultDetailScreen|ArcaneVaultInventoryButton|ArcaneVaultDemoData'; then
             echo "Retired Gacha or custom Talent GUI classes were packaged." >&2
             exit 1
           fi

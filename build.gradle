@@ -50,9 +50,21 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 processResources {
-    inputs.property 'version', project.version
+    inputs.properties([
+        version: project.version,
+        minecraft_dependency_range: project.minecraft_dependency_range,
+        loader_dependency_range: project.loader_dependency_range,
+        fabric_api_dependency_range: project.fabric_api_dependency_range,
+        java_dependency_range: project.java_dependency_range
+    ])
     filesMatching('fabric.mod.json') {
-        expand 'version': project.version
+        expand(
+            version: project.version,
+            minecraft_dependency_range: project.minecraft_dependency_range,
+            loader_dependency_range: project.loader_dependency_range,
+            fabric_api_dependency_range: project.fabric_api_dependency_range,
+            java_dependency_range: project.java_dependency_range
+        )
     }
 }
 
