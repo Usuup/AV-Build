@@ -31,11 +31,6 @@ dependencies {
     implementation "net.fabricmc:fabric-loader:${project.loader_version}"
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
-    // Compile-only compatibility surface: never required or bundled at runtime.
-    modCompileOnly("maven.modrinth:pJogNFap:coMs94me") {
-        transitive = false
-    }
-
     // Penchant is loaded only by the GameTest source set, never by the shipped mod.
     gametestRuntimeOnly("maven.modrinth:penchant:0.6.2+mc26.3") {
         transitive = false // Fabric API is already provided by ArcaneVault.
