@@ -43,7 +43,7 @@ jobs:
           for class in ArcaneVault ArcaneVaultBuildProfile QuarryEnchantment ElytraEnchantments PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting LeylineRepairService LeylineItemFlexData LeylineItemFlexCommands WellspringVesselItem WellspringVesselService WellspringUnlockPayload; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/$class.class"
           done
-          for class in PlayerDropWellspringMixin AbstractContainerScreenAccessor AdvancementTabAccessor AdvancementsScreenWellspringMixin InventoryScreenWellspringMixin AdvancementTabBookshelfBackgroundMixin; do
+          for class in PlayerDropWellspringMixin AbstractContainerScreenAccessor AdvancementTabAccessor AdvancementsScreenWellspringMixin AdvancementTabBookshelfBackgroundMixin; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/$class.class"
           done
           for class in PaginatedAdvancementTabWellspringMixin PaginatedAdvancementScreenWellspringMixin PaginatedAdvancementTabBookshelfBackgroundMixin; do
