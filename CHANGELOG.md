@@ -4,7 +4,7 @@
 - Add the non-stackable Wellspring Vessel, its shaped crafting recipe, persistent XP progress, and inventory-only XP collection.
 - Add Anvil-based Glass Bottle → vanilla Experience Bottle crafting for 7 raw XP points.
 - Add server-validated right-click Advancement unlocking, XP consumption, persistent Talent effects, and protected Vessel inventory handling.
-- Add GameTests for automatic XP-award collection, non-throwable Vessel behavior, unlock costs, multipliers, and manual-drop prevention.
+- Add GameTests for automatic XP-award collection, non-throwable Vessel behavior, unlock costs, multipliers, and manual-drop data preservation.
 
 - Rebuild the development line from the `oathbound` gameplay foundation.
 - Remove the legacy Gacha Repair runtime and its compatibility/configuration code.
