@@ -42,6 +42,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
           JAR=build/libs/arcane-vault-2.0.0.jar
           test -s "$JAR"
           for entry in fabric.mod.json arcanevault-build.properties arcanevault.mixins.json resourcepacks/talent_tree/pack.mcmeta resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/root.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_1.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_2.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_3.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/utility/alveus.json data/arcanevault/recipe/wellspring_vessel.json assets/arcanevault/items/wellspring_vessel.json data/arcanevault/enchantment/quarry.json data/arcanevault/enchantment/thermal_glide.json data/arcanevault/enchantment/tailwind.json data/arcanevault/enchantment/preservation.json data/arcanevault/enchantment/leyline.json data/arcanevault/tags/item/leyline_supported.json; do
