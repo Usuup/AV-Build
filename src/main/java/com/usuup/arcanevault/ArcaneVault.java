@@ -55,8 +55,10 @@ public final class ArcaneVault implements ModInitializer {
             }
         });
 
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
-                PenchantProgressIntegration.onPlayerDisconnect(handler.getPlayer()));
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            AlveusRepairService.release(handler.getPlayer());
+            PenchantProgressIntegration.onPlayerDisconnect(handler.getPlayer());
+        });
 
         // Quarry progresses only after a successfully completed block break.
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
