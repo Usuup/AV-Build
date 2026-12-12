@@ -71,7 +71,7 @@ jobs:
           unzip -p "$JAR" fabric.mod.json | grep -q '"version": "2.0.0"'
           EXPECTED_NAME="ArcaneVault"
           if [ "${{ matrix.profile }}" = "test-100" ]; then
-            EXPECTED_NAME="AV-test-Wellspring-Mouse-Input-26.3"
+            EXPECTED_NAME="AV-test-EndGateway-Talent-Layout-26.3"
           fi
           unzip -p "$JAR" fabric.mod.json | grep -Fq "\"name\": \"$EXPECTED_NAME\""
           if unzip -p "$JAR" fabric.mod.json | grep -q '"icon"'; then
