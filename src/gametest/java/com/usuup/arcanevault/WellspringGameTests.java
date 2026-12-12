@@ -73,6 +73,12 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
                     "The required XP must be consumed and the Vessel progress reset");
             helper.assertTrue(!vessel.isEmpty(),
                     "Unlocking a Wellspring level must not consume the Vessel item");
+            if (level == 1) {
+                helper.assertTrue(!WellspringVesselService.unlock(player, level),
+                        "A duplicate unlock request must be rejected");
+                helper.assertTrue(WellspringVesselService.getStoredLevel(vessel) == 1,
+                        "A duplicate request must not alter the unlocked level");
+            }
         }
 
         helper.assertTrue(WellspringVesselService.getPlayerUnlockedLevel(player) == 3,
@@ -110,13 +116,22 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void vesselCannotBeManuallyDropped(GameTestHelper helper) {
+    public void vesselCanBeDroppedAndRetainsItsProgress(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
+        player.getInventory().setItem(0, vessel);
+
+        WellspringVesselService.recordExperience(player, 1_500);
+        helper.assertTrue(WellspringVesselService.unlock(player, 1),
+                "Wellspring I must unlock before testing persisted Vessel data");
+        WellspringVesselService.recordExperience(player, 321);
 
         ItemEntity dropped = player.drop(vessel.copy(), false, Prediction.SERVER_ONLY);
-        helper.assertTrue(dropped == null,
-                "The Wellspring Vessel must not be manually dropped or thrown");
+        helper.assertTrue(dropped != null, "The Wellspring Vessel must be allowed to drop");
+        helper.assertTrue(WellspringVesselService.getStoredLevel(dropped.getItem()) == 1,
+                "The dropped Vessel must preserve its unlocked level");
+        helper.assertTrue(WellspringVesselService.getStoredExperience(dropped.getItem()) == 321,
+                "The dropped Vessel must preserve its stored XP");
         helper.succeed();
     }
 
