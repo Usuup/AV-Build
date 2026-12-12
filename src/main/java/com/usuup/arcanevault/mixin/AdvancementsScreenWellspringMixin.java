@@ -2,9 +2,7 @@ package com.usuup.arcanevault.mixin;
 
 import com.mojang.blaze3d.platform.InputConstants;
 import com.usuup.arcanevault.ArcaneVault;
-import com.usuup.arcanevault.WellspringUnlockPayload;
 import com.usuup.arcanevault.mixin.compat.PaginatedAdvancementsCompatibility;
-import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.advancements.AdvancementTab;
 import net.minecraft.client.gui.screens.advancements.AdvancementWidget;
@@ -18,76 +16,44 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Right-clicking a Wellspring node requests its server-authoritative unlock. */
+/** Left-click selects a Talent node; right-clicking the Vessel in Inventory activates it. */
 @Mixin(AdvancementsScreen.class)
 public abstract class AdvancementsScreenWellspringMixin {
     private static final int WINDOW_INSIDE_X = 9;
     private static final int WINDOW_INSIDE_Y = 18;
 
-    @Shadow
-    private AdvancementTab selectedTab;
+    @Shadow private AdvancementTab selectedTab;
+    @Shadow private int leftPos;
+    @Shadow private int topPos;
 
-    @Shadow
-    private int leftPos;
-
-    @Shadow
-    private int topPos;
-
-    @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
-    private void arcanevault$unlockHoveredWellspring(
+    @Inject(method = "mouseClicked", at = @At("HEAD"))
+    private void arcanevault$selectTalentNode(
             MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
-        // Minecraft 26.3 uses SDL mouse-button values: left is 1 and right is 3.
-        // Use the mapped game constant so left-click remains completely owned
-        // by vanilla or another Advancement-screen mod.
-        if (event.button() != InputConstants.MOUSE_BUTTON_RIGHT) {
-            return;
-        }
+        if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return;
 
-        Identifier hoveredAdvancementId = null;
-        if (PaginatedAdvancementsCompatibility.isPaginatedAdvancementScreen(this)) {
-            // This subclass owns its own selected-tab and hovered-widget fields.
-            hoveredAdvancementId = PaginatedAdvancementsCompatibility.getHoveredAdvancementId();
-        } else if (selectedTab != null) {
-            // Vanilla updates this field during its screen tick. Refresh the
-            // hit-test at the exact click coordinates to avoid stale hover data.
-            selectedTab.tick(
-                    (int) event.x() - leftPos - WINDOW_INSIDE_X,
-                    (int) event.y() - topPos - WINDOW_INSIDE_Y
-            );
-
-            AdvancementWidget hovered =
-                    ((AdvancementTabAccessor) selectedTab).arcanevault$getHovered();
-            if (hovered != null) {
-                hoveredAdvancementId = hovered.getAdvancement().id();
-            }
-        }
-
+        Identifier hoveredAdvancementId = arcanevault$getHoveredAdvancementId(event);
         if (hoveredAdvancementId == null
-                || !ArcaneVault.MOD_ID.equals(hoveredAdvancementId.getNamespace())) {
-            return;
-        }
+                || !ArcaneVault.MOD_ID.equals(hoveredAdvancementId.getNamespace())) return;
 
-        int level = switch (hoveredAdvancementId.getPath()) {
-            case "talent_tree/passive/resource/wellspring_1" -> 1;
-            case "talent_tree/passive/resource/wellspring_2" -> 2;
-            case "talent_tree/passive/resource/wellspring_3" -> 3;
-            default -> 0;
-        };
-        if (level == 0) {
-            return;
+        PaginatedAdvancementsCompatibility.setSelectedAdvancementId(hoveredAdvancementId);
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.gui != null) {
+            minecraft.gui.hud.setOverlayMessage(Component.translatable(
+                    "message.arcanevault.wellspring.selected", hoveredAdvancementId.getPath()), false);
         }
+        // Do not cancel: vanilla/Paginated Advancements still receives the left-click.
+    }
 
-        if (!ClientPlayNetworking.canSend(WellspringUnlockPayload.TYPE)) {
-            Minecraft minecraft = Minecraft.getInstance();
-            if (minecraft.player != null) {
-                minecraft.gui.hud.setOverlayMessage(
-                        Component.translatable("message.arcanevault.wellspring.network_unavailable"), false);
-            }
-            cir.setReturnValue(true);
-            return;
+    private Identifier arcanevault$getHoveredAdvancementId(MouseButtonEvent event) {
+        if (PaginatedAdvancementsCompatibility.isPaginatedAdvancementScreen(this)) {
+            return PaginatedAdvancementsCompatibility.getHoveredAdvancementId();
         }
-
-        ClientPlayNetworking.send(new WellspringUnlockPayload(level));
-        cir.setReturnValue(true);
+        if (selectedTab == null) return null;
+        selectedTab.tick(
+                (int) event.x() - leftPos - WINDOW_INSIDE_X,
+                (int) event.y() - topPos - WINDOW_INSIDE_Y
+        );
+        AdvancementWidget hovered = ((AdvancementTabAccessor) selectedTab).arcanevault$getHovered();
+        return hovered == null ? null : hovered.getAdvancement().id();
     }
 }

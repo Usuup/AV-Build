@@ -37,13 +37,13 @@ jobs:
           set -euo pipefail
           JAR=build/libs/arcane-vault-2.0.0.jar
           test -s "$JAR"
-          for entry in fabric.mod.json arcanevault-build.properties arcanevault.mixins.json arcanevault.paginated.mixins.json resourcepacks/talent_tree/pack.mcmeta resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/root.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_1.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_2.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_3.json data/arcanevault/recipe/wellspring_vessel.json assets/arcanevault/items/wellspring_vessel.json data/arcanevault/enchantment/quarry.json data/arcanevault/enchantment/thermal_glide.json data/arcanevault/enchantment/tailwind.json data/arcanevault/enchantment/preservation.json data/arcanevault/enchantment/leyline.json data/arcanevault/tags/item/leyline_supported.json; do
+          for entry in fabric.mod.json arcanevault-build.properties arcanevault.mixins.json arcanevault.paginated.mixins.json resourcepacks/talent_tree/pack.mcmeta resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/root.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_1.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_2.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_3.json data/arcanevault/recipe/wellspring_vessel.json data/arcanevault/advancement/recipes/misc/wellspring_vessel.json assets/arcanevault/items/wellspring_vessel.json data/arcanevault/enchantment/quarry.json data/arcanevault/enchantment/thermal_glide.json data/arcanevault/enchantment/tailwind.json data/arcanevault/enchantment/preservation.json data/arcanevault/enchantment/leyline.json data/arcanevault/tags/item/leyline_supported.json; do
             jar tf "$JAR" | grep -Fxq "$entry"
           done
           for class in ArcaneVault ArcaneVaultBuildProfile QuarryEnchantment ElytraEnchantments PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting LeylineRepairService LeylineItemFlexData LeylineItemFlexCommands WellspringVesselItem WellspringVesselService WellspringUnlockPayload; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/$class.class"
           done
-          for class in PlayerDropWellspringMixin AdvancementTabAccessor AdvancementsScreenWellspringMixin; do
+          for class in PlayerDropWellspringMixin AbstractContainerScreenAccessor AdvancementTabAccessor AdvancementsScreenWellspringMixin InventoryScreenWellspringMixin; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/$class.class"
           done
           for class in PaginatedAdvancementsCompatibility PaginatedAdvancementTabWellspringMixin PaginatedAdvancementScreenWellspringMixin; do
@@ -57,7 +57,7 @@ jobs:
           unzip -p "$JAR" fabric.mod.json | grep -q '"version": "2.0.0"'
           EXPECTED_NAME="ArcaneVault"
           if [ "${{ matrix.profile }}" = "test-100" ]; then
-            EXPECTED_NAME="AV-test-Wellspring-RightClick-Paginated"
+            EXPECTED_NAME="AV-test-Wellspring-Selected-Node"
           fi
           unzip -p "$JAR" fabric.mod.json | grep -Fq "\"name\": \"$EXPECTED_NAME\""
           if unzip -p "$JAR" fabric.mod.json | grep -q '"icon"'; then
@@ -68,7 +68,7 @@ jobs:
             echo "Retired AutoDurabilityRepair alias remains in mod metadata." >&2
             exit 1
           fi
-          if jar tf "$JAR" | grep -Eiq 'GachaRepair|AutoDurabilityRepair|ArcaneVaultScreen|ArcaneVaultDetailScreen|ArcaneVaultInventoryButton|ArcaneVaultDemoData|AbstractContainerScreenAccessor'; then
+          if jar tf "$JAR" | grep -Eiq 'GachaRepair|AutoDurabilityRepair|ArcaneVaultScreen|ArcaneVaultDetailScreen|ArcaneVaultInventoryButton|ArcaneVaultDemoData'; then
             echo "Retired Gacha or custom Talent GUI classes were packaged." >&2
             exit 1
           fi

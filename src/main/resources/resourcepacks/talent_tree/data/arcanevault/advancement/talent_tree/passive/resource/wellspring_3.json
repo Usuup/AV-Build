@@ -5,11 +5,12 @@
       "id": "minecraft:experience_bottle"
     },
     "title": {
-      "text": "Wellspring III"
+      "text": "Wellspring III",
+      "color": "white"
     },
     "description": [
       {
-        "text": "Requires Wellspring II. Store XP in a Wellspring Vessel carried in your inventory, then right-click this node. The stored XP is consumed.\n",
+        "text": "Requires Wellspring II. Store XP in a Wellspring Vessel carried in your inventory. Select this node with left-click, then right-click the Vessel in your inventory to unlock it. The stored XP is consumed.\n",
         "color": "gray"
       },
       {

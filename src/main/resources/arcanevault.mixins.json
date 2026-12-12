@@ -10,8 +10,10 @@
     "PlayerAdvancementsTalentTreeVisibilityMixin"
   ],
   "client": [
+    "AbstractContainerScreenAccessor",
     "AdvancementTabAccessor",
-    "AdvancementsScreenWellspringMixin"
+    "AdvancementsScreenWellspringMixin",
+    "InventoryScreenWellspringMixin"
   ],
   "injectors": {
     "defaultRequire": 1

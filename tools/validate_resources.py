@@ -468,7 +468,7 @@ def validate_wellspring_resources(root: Path) -> None:
         instruction = require_object(description[0], f"{path}.display.description[0]")
         requirement = require_object(description[1], f"{path}.display.description[1]")
         combined = str(instruction.get("text", "")) + str(requirement.get("text", ""))
-        require("Wellspring Vessel" in combined and "right-click this node" in combined
+        require("Wellspring Vessel" in combined and "left-click" in combined and "right-click the Vessel in your inventory to unlock it" in combined
                 and "Requirement: " + expected_requirements[level] + " XP" in combined,
                 f"{path}: Wellspring unlock instructions changed")
         require(instruction.get("color") == "gray",

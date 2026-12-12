@@ -11,6 +11,7 @@ public final class PaginatedAdvancementsCompatibility {
             "de.dafuqs.paginatedadvancements.client.PaginatedAdvancementScreen";
 
     private static Identifier hoveredAdvancementId;
+    private static Identifier selectedAdvancementId;
 
     private PaginatedAdvancementsCompatibility() {
     }
@@ -25,6 +26,18 @@ public final class PaginatedAdvancementsCompatibility {
 
     public static void clearHoveredAdvancement() {
         hoveredAdvancementId = null;
+    }
+
+    public static void setSelectedAdvancementId(Identifier advancementId) {
+        selectedAdvancementId = advancementId;
+    }
+
+    public static Identifier getSelectedAdvancementId() {
+        return selectedAdvancementId;
+    }
+
+    public static void clearSelectedAdvancement() {
+        selectedAdvancementId = null;
     }
 
     public static boolean isPaginatedAdvancementScreen(Object screen) {

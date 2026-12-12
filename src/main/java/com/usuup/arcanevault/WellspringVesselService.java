@@ -34,7 +34,7 @@ public final class WellspringVesselService {
                 WellspringUnlockPayload.TYPE, WellspringUnlockPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(
                 WellspringUnlockPayload.TYPE,
-                (payload, context) -> unlock(context.player(), payload.level())
+                (payload, context) -> unlockSelected(context.player(), payload.advancementId())
         );
 
         UseBlockCallback.EVENT.register(WellspringVesselService::onAnvilUse);
@@ -154,6 +154,31 @@ public final class WellspringVesselService {
      * Server-authoritative unlock. The item and its progress remain intact;
      * only the required XP is consumed and the player's Advancement is awarded.
      */
+    /**
+     * Unlocks only the selected, implemented Wellspring Advancement node.
+     * The server derives the level from the Advancement ID and applies sequential checks.
+     */
+    public static boolean unlockSelected(ServerPlayer player, Identifier selectedAdvancementId) {
+        if (player == null || player.isRemoved() || selectedAdvancementId == null) return false;
+        if (!ArcaneVault.MOD_ID.equals(selectedAdvancementId.getNamespace())) {
+            player.sendSystemMessage(Component.translatable(
+                    "message.arcanevault.wellspring.unsupported_node"), true);
+            return false;
+        }
+        int requestedLevel = switch (selectedAdvancementId.getPath()) {
+            case "talent_tree/passive/resource/wellspring_1" -> 1;
+            case "talent_tree/passive/resource/wellspring_2" -> 2;
+            case "talent_tree/passive/resource/wellspring_3" -> 3;
+            default -> 0;
+        };
+        if (requestedLevel == 0) {
+            player.sendSystemMessage(Component.translatable(
+                    "message.arcanevault.wellspring.unsupported_node"), true);
+            return false;
+        }
+        return unlock(player, requestedLevel);
+    }
+
     public static boolean unlock(ServerPlayer player, int requestedLevel) {
         if (player == null || player.isRemoved() || requestedLevel < 1 || requestedLevel > 3) {
             return false;
@@ -278,6 +303,8 @@ public final class WellspringVesselService {
             return;
         }
         lines.add(Component.literal("A vessel that stores experience."));
+        lines.add(Component.translatable("item.arcanevault.wellspring_vessel.tooltip.activate")
+                .withStyle(ChatFormatting.GRAY));
         int level = getStoredLevel(stack);
         if (level >= 3) {
             lines.add(Component.literal("Progress: COMPLETE"));
