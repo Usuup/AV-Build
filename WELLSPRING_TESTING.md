@@ -37,8 +37,11 @@ Wellspring III should make one Leyline Orb count as seven times its normal XP va
 
 - **Intended unlock input:** right-click directly on a Wellspring Advancement node. Left-click must remain vanilla navigation and must not unlock anything.
 - **Restoration:** the latest source snapshot removes the selected-node / right-click-Vessel workflow and restores direct right-click on the node. The server still validates the node ID, Vessel XP, and sequential I → II → III progression.
-- **Background:** the Talent tab now uses the vanilla Bookshelf block's side texture (minecraft:block/oak_planks); other Advancement tabs retain their normal backgrounds.
-- **Manual retest pending:** verify direct right-click unlock, left-click navigation, and the bookshelf background in Minecraft. Paginated Advancements 2.9.0+26.3 compatibility also requires an in-game check.
+- **Minecraft 26.3 input correction:** the client mixin pins `AdvancementsScreen.mouseClicked(MouseButtonEvent, boolean)`, logs callback entry for mouse buttons, logs Wellspring widget hits, and logs payload sends. Left-click is passed through to vanilla; only right-click on Wellspring I–III is consumed.
+- **Hit-test:** vanilla `AdvancementTab.tick` receives coordinates relative to the actual Advancement page origin; vanilla applies the 26x26 widget bounds and current scroll offsets. No `AbstractContainerScreenAccessor` is used for AdvancementsScreen.
+- **Paginated Advancements:** helper moved to `com.usuup.arcanevault.compat`, outside the Mixin package.
+- **Background:** the Talent tab uses `minecraft:block/chiseled_bookshelf_empty`; other Advancement tabs retain their normal backgrounds.
+- **Manual retest pending:** verify left/right mouse routing, payload/server acceptance, texture loading, and Paginated Advancements 2.9.0+26.3 in-game.
 
 ## Verification boundaries
 

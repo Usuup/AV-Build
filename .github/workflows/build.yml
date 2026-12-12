@@ -46,9 +46,11 @@ jobs:
           for class in PlayerDropWellspringMixin AbstractContainerScreenAccessor AdvancementTabAccessor AdvancementsScreenWellspringMixin InventoryScreenWellspringMixin AdvancementTabBookshelfBackgroundMixin; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/$class.class"
           done
-          for class in PaginatedAdvancementsCompatibility PaginatedAdvancementTabWellspringMixin PaginatedAdvancementScreenWellspringMixin PaginatedAdvancementTabBookshelfBackgroundMixin; do
+          for class in PaginatedAdvancementTabWellspringMixin PaginatedAdvancementScreenWellspringMixin PaginatedAdvancementTabBookshelfBackgroundMixin; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/compat/$class.class"
           done
+          jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/compat/PaginatedAdvancementsCompatibility.class"
+          unzip -p "$JAR" arcanevault.mixins.json | grep -q 'AdvancementsScreenWellspringMixin'
           if jar tf "$JAR" | grep -q '^de/dafuqs/paginatedadvancements/'; then
             echo "Optional Paginated Advancements classes were bundled into ArcaneVault." >&2
             exit 1
@@ -57,7 +59,7 @@ jobs:
           unzip -p "$JAR" fabric.mod.json | grep -q '"version": "2.0.0"'
           EXPECTED_NAME="ArcaneVault"
           if [ "${{ matrix.profile }}" = "test-100" ]; then
-            EXPECTED_NAME="AV-test-Wellspring-Direct-RightClick"
+            EXPECTED_NAME="AV-test-Wellspring-Mouse-Input-26.3"
           fi
           unzip -p "$JAR" fabric.mod.json | grep -Fq "\"name\": \"$EXPECTED_NAME\""
           if unzip -p "$JAR" fabric.mod.json | grep -q '"icon"'; then

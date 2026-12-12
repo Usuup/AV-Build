@@ -42,3 +42,12 @@
 - Test-only JAR SHA-256: `b3be09c0ae6f24564bd46fe296848dd1b8d2a643d7705a368a3924863ff4f954`.
 - The release JAR was downloaded and inspected. It contains the Wellspring Vessel item, service, unlock payload, drop/Advancement mixins, crafting recipe, tooltip translations, and all three Talent Advancement JSON files. Its embedded profile is `release`.
 - Manual in-world gameplay, dedicated-server startup, and multiplayer transfer behavior remain unverified and require a separate player-side test.
+
+
+## 2.0.0 — Wellspring input compatibility follow-up (2026-12-12)
+
+- Pin the Minecraft 26.3 `AdvancementsScreen.mouseClicked(MouseButtonEvent, boolean)` descriptor.
+- Keep left-click as vanilla navigation; unlock only on right-click over Wellspring I–III.
+- Use the Advancement screen's own page origin and `AdvancementTab.tick` for vanilla 26x26 widget hit-testing with tab scroll offsets.
+- Move the optional Paginated Advancements helper outside the Mixin package.
+- Use `minecraft:block/chiseled_bookshelf_empty` for the Talent background in vanilla and Paginated Advancements.

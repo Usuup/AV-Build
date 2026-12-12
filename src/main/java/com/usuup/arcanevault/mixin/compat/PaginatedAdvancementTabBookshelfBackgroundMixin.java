@@ -18,7 +18,7 @@ public abstract class PaginatedAdvancementTabBookshelfBackgroundMixin {
     private static final Identifier TALENT_BACKGROUND =
             Identifier.fromNamespaceAndPath("arcanevault", "gui/advancements/talent_tree");
     private static final Identifier BOOKSHELF_SIDE_TEXTURE =
-            Identifier.fromNamespaceAndPath("minecraft", "block/oak_planks");
+            Identifier.fromNamespaceAndPath("minecraft", "block/chiseled_bookshelf_empty");
 
     @Shadow @Final private AdvancementNode root;
 
