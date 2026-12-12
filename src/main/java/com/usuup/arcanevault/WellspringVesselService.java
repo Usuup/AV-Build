@@ -24,6 +24,7 @@ public final class WellspringVesselService {
     private static final String XP_KEY = "arcanevault_wellspring_xp";
     private static final String LEVEL_KEY = "arcanevault_wellspring_level";
     private static final int EXPERIENCE_BOTTLE_COST = 7;
+    private static final int ALVEUS_UNLOCK_COST = 3_000;
 
     private WellspringVesselService() {
     }
@@ -34,6 +35,12 @@ public final class WellspringVesselService {
         ServerPlayNetworking.registerGlobalReceiver(
                 WellspringUnlockPayload.TYPE,
                 (payload, context) -> unlock(context.player(), payload.level())
+        );
+        PayloadTypeRegistry.serverboundPlay().register(
+                AlveusUnlockPayload.TYPE, AlveusUnlockPayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(
+                AlveusUnlockPayload.TYPE,
+                (payload, context) -> unlockAlveus(context.player())
         );
 
         UseBlockCallback.EVENT.register(WellspringVesselService::onAnvilUse);
@@ -132,17 +139,22 @@ public final class WellspringVesselService {
 
         syncVesselAndAdvancements(player);
         int level = getStoredLevel(vessel);
-        if (level >= 3) {
-            return;
-        }
-
-        int target = requiredExperience(level + 1);
         int current = getStoredExperience(vessel);
-        if (current >= target) {
-            return;
+        long updated;
+        if (level >= 3) {
+            if (isAlveusUnlocked(player)) {
+                return;
+            }
+            // After Wellspring III, the same Vessel XP reserve can accumulate
+            // toward the one-time Alveus unlock cost.
+            updated = Math.min(Integer.MAX_VALUE, (long) current + amount);
+        } else {
+            int target = requiredExperience(level + 1);
+            if (current >= target) {
+                return;
+            }
+            updated = Math.min((long) target, (long) current + amount);
         }
-
-        long updated = Math.min((long) target, (long) current + amount);
         CustomData.update(DataComponents.CUSTOM_DATA, vessel,
                 tag -> tag.putInt(XP_KEY, (int) updated));
         player.getInventory().setChanged();
@@ -200,6 +212,55 @@ public final class WellspringVesselService {
         player.sendSystemMessage(
                 Component.translatable("message.arcanevault.wellspring.unlocked", roman(requestedLevel)), true);
         return true;
+    }
+
+    /**
+     * Unlocks Alveus by consuming 3,000 XP stored in the player's Wellspring Vessel.
+     * The Talent has no separate currency or bank; it shares the Vessel's existing XP reserve.
+     */
+    public static boolean unlockAlveus(ServerPlayer player) {
+        if (player == null || player.isRemoved()) {
+            return false;
+        }
+        ItemStack vessel = findVessel(player);
+        if (vessel.isEmpty()) {
+            player.sendSystemMessage(
+                    Component.translatable("message.arcanevault.wellspring.vessel_missing"), true);
+            return false;
+        }
+        syncVesselAndAdvancements(player);
+        if (isAlveusUnlocked(player)) {
+            player.sendSystemMessage(Component.translatable("message.arcanevault.alveus.already_unlocked"), true);
+            return false;
+        }
+        int stored = getStoredExperience(vessel);
+        if (stored < ALVEUS_UNLOCK_COST) {
+            player.sendSystemMessage(Component.translatable(
+                    "message.arcanevault.alveus.progress", stored, ALVEUS_UNLOCK_COST), true);
+            return false;
+        }
+        MinecraftServer server = player.level().getServer();
+        var advancement = server == null ? null : server.getAdvancements().get(alveusAdvancementId());
+        if (advancement == null) {
+            ArcaneVault.LOGGER.error("Cannot unlock Alveus: advancement is not registered.");
+            return false;
+        }
+
+        CustomData.update(DataComponents.CUSTOM_DATA, vessel,
+                tag -> tag.putInt(XP_KEY, stored - ALVEUS_UNLOCK_COST));
+        player.getAdvancements().award(advancement, "unlock");
+        player.getInventory().setChanged();
+        player.containerMenu.broadcastChanges();
+        player.sendSystemMessage(Component.translatable("message.arcanevault.alveus.unlocked"), true);
+        return true;
+    }
+
+    public static boolean isAlveusUnlocked(ServerPlayer player) {
+        if (player == null || player.level().getServer() == null) {
+            return false;
+        }
+        var advancement = player.level().getServer().getAdvancements().get(alveusAdvancementId());
+        return advancement != null && player.getAdvancements().getOrStartProgress(advancement).isDone();
     }
 
     public static int requiredExperience(int level) {
@@ -279,8 +340,8 @@ public final class WellspringVesselService {
         lines.add(Component.literal("A vessel that stores experience."));
         int level = getStoredLevel(stack);
         if (level >= 3) {
-            lines.add(Component.literal("Progress: COMPLETE"));
             lines.add(Component.literal("Wellspring III: UNLOCKED"));
+            lines.add(Component.literal("Stored XP reserve: " + getStoredExperience(stack) + " XP"));
             return;
         }
 
@@ -296,6 +357,10 @@ public final class WellspringVesselService {
         if (advancement != null) {
             player.getAdvancements().award(advancement, "unlock");
         }
+    }
+
+    private static Identifier alveusAdvancementId() {
+        return Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "talent_tree/skill/utility/alveus");
     }
 
     private static Identifier advancementId(int level) {

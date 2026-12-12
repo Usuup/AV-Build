@@ -1,5 +1,6 @@
 package com.usuup.arcanevault.mixin;
 
+import com.usuup.arcanevault.AlveusUnlockPayload;
 import com.usuup.arcanevault.ArcaneVault;
 import com.usuup.arcanevault.WellspringUnlockPayload;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -14,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Right-clicking a Wellspring node requests its server-authoritative unlock. */
+/** Right-clicking a Talent node requests its server-authoritative unlock. */
 @Mixin(AdvancementsScreen.class)
 public abstract class AdvancementsScreenWellspringMixin {
     @Shadow
@@ -35,6 +36,14 @@ public abstract class AdvancementsScreenWellspringMixin {
 
         Identifier id = hovered.getAdvancement().id();
         if (!ArcaneVault.MOD_ID.equals(id.getNamespace())) {
+            return;
+        }
+
+        if ("talent_tree/skill/utility/alveus".equals(id.getPath())) {
+            if (ClientPlayNetworking.canSend(AlveusUnlockPayload.TYPE)) {
+                ClientPlayNetworking.send(new AlveusUnlockPayload());
+                cir.setReturnValue(true);
+            }
             return;
         }
 

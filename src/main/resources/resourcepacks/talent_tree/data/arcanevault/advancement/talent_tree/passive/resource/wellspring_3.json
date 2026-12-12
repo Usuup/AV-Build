@@ -4,12 +4,87 @@
     "icon": {
       "id": "minecraft:experience_bottle"
     },
-    "title": {
-      "text": "Wellspring III"
-    },
-    "description": {
-      "text": "Requires Wellspring II. Store 5,500 XP in a Wellspring Vessel carried in your inventory, then right-click this node. The stored XP is consumed."
-    },
+    "title": [
+      {
+        "text": "Wellspring III",
+        "color": "#55FFFF",
+        "bold": true
+      }
+    ],
+    "description": [
+      {
+        "text": "Efek: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Menggandakan XP yang diterima pemain dan XP orb yang dihitung oleh Leyline.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Multiplier: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "4x Player · 7x Leyline",
+        "color": "#55FFFF"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Prasyarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Wellspring II",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Syarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Wellspring Vessel harus berada di inventory.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Biaya: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "5.500 XP",
+        "color": "#FFAA00"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Cara membuka: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Klik kanan node ini setelah XP tersimpan mencukupi. XP akan dikonsumsi.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      }
+    ],
     "frame": "task",
     "show_toast": false,
     "announce_to_chat": false,

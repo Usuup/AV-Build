@@ -28,6 +28,10 @@ public final class LeylineXpAccounting {
             return;
         }
 
+        // Penchant progress is independent of orb XP value and Wellspring.
+        // Its availability was resolved once during this player's login flow.
+        PenchantProgressIntegration.onExperienceOrbAbsorbed(player);
+
         // Create the context even when Leyline is currently inactive for this
         // player. The same orb remainder must still be classified correctly.
         PENDING_ORB_AWARDS.get().push(new PendingOrbAward(player.getUUID()));

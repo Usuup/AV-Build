@@ -19,5 +19,11 @@
   "message.arcanevault.wellspring.vessel_missing": "You need a Wellspring Vessel in your inventory.",
   "message.arcanevault.wellspring.progress": "Wellspring Vessel progress: %s / %s XP.",
   "message.arcanevault.wellspring.unlocked": "Wellspring %s unlocked!",
-  "message.arcanevault.wellspring.invalid_unlock": "That Wellspring level is already unlocked or unavailable."
+  "message.arcanevault.wellspring.invalid_unlock": "That Wellspring level is already unlocked or unavailable.",
+  "message.arcanevault.alveus.progress": "Alveus unlock progress: %s / %s XP.",
+  "message.arcanevault.alveus.unlocked": "Alveus unlocked!",
+  "message.arcanevault.alveus.already_unlocked": "Alveus is already unlocked.",
+  "message.arcanevault.alveus.requires_unlock": "Unlock Alveus in the Talent Tree first.",
+  "message.arcanevault.alveus.requires_wellspring": "Alveus requires Wellspring I or higher.",
+  "message.arcanevault.alveus.requires_leyline": "At least one Leyline-enchanted item is required."
 }

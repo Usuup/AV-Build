@@ -77,6 +77,25 @@ def require_object(value: Any, where: str) -> dict[str, Any]:
     return value
 
 
+def require_component_array(value: Any, where: str) -> str:
+    """Validate a Minecraft JSON Text Component array and return its plain text."""
+    require(isinstance(value, list) and bool(value), f"{where}: expected a non-empty Text Component array")
+    parts: list[str] = []
+    for index, raw in enumerate(value):
+        component = require_object(raw, f"{where}[{index}]")
+        require(isinstance(component.get("text"), str),
+                f"{where}[{index}]: expected a text component")
+        color = component.get("color")
+        require(isinstance(color, str) and re.fullmatch(r"#[0-9A-Fa-f]{6}", color) is not None,
+                f"{where}[{index}]: expected a six-digit hex text color")
+        for style in ("bold", "italic"):
+            if style in component:
+                require(isinstance(component[style], bool),
+                        f"{where}[{index}].{style}: expected a boolean")
+        parts.append(component["text"])
+    return "".join(parts)
+
+
 def require_non_negative_int(value: Any, where: str) -> None:
     require(
         isinstance(value, int) and not isinstance(value, bool) and value >= 0,
@@ -190,15 +209,12 @@ def validate_loot_modification(
     entries = pool.get("entries")
     require(isinstance(entries, list), f"{path}: entries must be an array")
 
-    if profile in ("release", "approved"):
+    if profile == "release":
         require(len(entries) == 2, f"{path}: expected empty + enchanted book entries")
         empty = require_object(entries[0], f"{path}.entries[0]")
         require(empty.get("type") == "minecraft:empty" and empty.get("weight") == 19,
                 f"{path}: approved empty entry must retain weight 19")
         book = require_object(entries[1], f"{path}.entries[1]")
-    elif profile == "test-100":
-        require(len(entries) == 1, f"{path}: test profile must have only a guaranteed book entry")
-        book = require_object(entries[0], f"{path}.entries[0]")
     else:
         raise ValidationError(f"Unsupported loot profile: {profile}")
 
@@ -399,7 +415,7 @@ def validate_build_profile(root: Path, profile: str) -> None:
     except OSError as error:
         raise ValidationError(f"{path}: could not read profile metadata: {error}") from error
 
-    expected = 1.0 if profile == "test-100" else 0.07
+    expected = 0.07
     require(properties.get("profile") == profile,
             f"{path}: expected profile={profile}, found {properties.get('profile')!r}")
     try:
@@ -441,7 +457,12 @@ def validate_wellspring_resources(root: Path) -> None:
         2: "arcanevault:talent_tree/passive/resource/wellspring_1",
         3: "arcanevault:talent_tree/passive/resource/wellspring_2",
     }
-    targets = {1: 1500, 2: 3000, 3: 5500}
+    targets = {1: "1.500 XP", 2: "3.000 XP", 3: "5.500 XP"}
+    multipliers = {
+        1: "2x Player · 3x Leyline",
+        2: "3x Player · 5x Leyline",
+        3: "4x Player · 7x Leyline",
+    }
     for level in range(1, 4):
         path = (root / "resourcepacks" / "talent_tree" / "data" / "arcanevault"
                 / "advancement" / "talent_tree" / "passive" / "resource"
@@ -457,16 +478,35 @@ def validate_wellspring_resources(root: Path) -> None:
                 f"{path}: Wellspring unlock must be awarded only by server logic")
         require(data.get("requirements") == [["unlock"]],
                 f"{path}: invalid Wellspring unlock requirements")
-        expected_title = f"Wellspring {['', 'I', 'II', 'III'][level]}"
-        require(display.get("title") == {"text": expected_title},
-                f"{path}: expected title {expected_title}")
-        expected_descriptions = {
-            1: "To unlock Wellspring I, store 1,500 XP in a Wellspring Vessel carried in your inventory, then right-click this node. The stored XP is consumed.",
-            2: "Requires Wellspring I. Store 3,000 XP in a Wellspring Vessel carried in your inventory, then right-click this node. The stored XP is consumed.",
-            3: "Requires Wellspring II. Store 5,500 XP in a Wellspring Vessel carried in your inventory, then right-click this node. The stored XP is consumed.",
-        }
-        require(display.get("description") == {"text": expected_descriptions[level]},
-                f"{path}: Wellspring unlock instructions changed")
+        title = require_component_array(display.get("title"), f"{path}.display.title")
+        require(title == f"Wellspring {['', 'I', 'II', 'III'][level]}",
+                f"{path}: unexpected Wellspring title")
+        title_component = display["title"][0]
+        require(title_component.get("color") == "#55FFFF" and title_component.get("bold") is True,
+                f"{path}: Wellspring title must use bold cyan styling")
+        description = require_component_array(display.get("description"), f"{path}.display.description")
+        require(multipliers[level] in description and targets[level] in description
+                and "Wellspring Vessel" in description and "Prasyarat:" in description,
+                f"{path}: missing multiplier, Vessel, prerequisite, or XP cost details")
+
+    alveus_path = (root / "resourcepacks" / "talent_tree" / "data" / "arcanevault"
+                   / "advancement" / "talent_tree" / "skill" / "utility" / "alveus.json")
+    alveus = require_object(load_json(alveus_path), str(alveus_path))
+    require(alveus.get("parent") == "arcanevault:talent_tree/skill/utility",
+            f"{alveus_path}: Alveus must remain under Skill / Utility")
+    require(alveus.get("criteria") == {"unlock": {"trigger": "minecraft:impossible"}}
+            and alveus.get("requirements") == [["unlock"]],
+            f"{alveus_path}: Alveus must be awarded only by server-side unlock logic")
+    alveus_display = require_object(alveus.get("display"), f"{alveus_path}.display")
+    alveus_title = require_component_array(alveus_display.get("title"), f"{alveus_path}.display.title")
+    require(alveus_title == "Alveus" and alveus_display["title"][0].get("color") == "#FFD166"
+            and alveus_display["title"][0].get("bold") is True,
+            f"{alveus_path}: Alveus title styling changed")
+    alveus_description = require_component_array(
+        alveus_display.get("description"), f"{alveus_path}.display.description")
+    require("Single-level Talent" in alveus_description and "3.000 XP" in alveus_description
+            and "Leyline Bank XP" in alveus_description,
+            f"{alveus_path}: Alveus description is missing its type, unlock cost, or effect")
 
     language_path = root / "assets" / "arcanevault" / "lang" / "en_us.json"
     language = require_object(load_json(language_path), str(language_path))
@@ -474,24 +514,36 @@ def validate_wellspring_resources(root: Path) -> None:
             f"{language_path}: missing Wellspring Vessel item name")
 
 
-
 def validate_talent_tree(root: Path) -> None:
-    """Validate the Advancement Talent Tree labels, category icons, and descriptions."""
+    """Validate colored Text Component arrays and the complete Talent Tree layout."""
     base = (root / "resourcepacks" / "talent_tree" / "data" / "arcanevault"
             / "advancement" / "talent_tree")
+
+    for path in base.rglob("*.json"):
+        data = require_object(load_json(path), str(path))
+        display = require_object(data.get("display"), f"{path}.display")
+        require_component_array(display.get("title"), f"{path}.display.title")
+        require_component_array(display.get("description"), f"{path}.display.description")
+
     root_path = base / "root.json"
     root_data = require_object(load_json(root_path), str(root_path))
     root_display = require_object(root_data.get("display"), f"{root_path}.display")
-    require(root_display.get("title") == {"text": "ArcaneVault Talent Tree"},
+    require(require_component_array(root_display.get("title"), f"{root_path}.display.title")
+            == "ArcaneVault Talent Tree",
             f"{root_path}: unexpected Talent Tree title")
-    root_description = require_object(root_display.get("description"), f"{root_path}.display.description")
-    require(isinstance(root_description.get("text"), str) and root_description["text"].strip(),
-            f"{root_path}: missing Talent Tree description")
+    root_title = root_display["title"][0]
+    require(root_title.get("color") == "#E0A3FF" and root_title.get("bold") is True,
+            f"{root_path}: root title must be bold lavender")
+    root_description = require_component_array(
+        root_display.get("description"), f"{root_path}.display.description")
+    require(all(branch in root_description for branch in ("Passive", "Skill", "Ability"))
+            and "klik kanan" in root_description.lower(),
+            f"{root_path}: missing main branches or node-unlock instructions")
 
     main_talents = {
-        "passive": ("Passive", "Passive Talents grant persistent bonuses and effects once unlocked."),
-        "skill": ("Skill", "Skill Talents improve specific actions and techniques through progression."),
-        "ability": ("Ability", "Ability Talents provide specialized powers and effects for different situations."),
+        "passive": ("Passive", "#55AAFF"),
+        "skill": ("Skill", "#FFAA00"),
+        "ability": ("Ability", "#FF5555"),
     }
     category_icons = {
         "defensive": "minecraft:turtle_helmet",
@@ -502,17 +554,31 @@ def validate_talent_tree(root: Path) -> None:
         "support": "minecraft:honey_bottle",
         "utility": "minecraft:repeater",
     }
+    category_descriptions = {
+        "offensive": "daya serang",
+        "defensive": "ketahanan tubuh",
+        "mobility": "kecepatan gerak",
+        "support": "Efek bantuan",
+        "utility": "Kemudahan mekanik",
+        "exploration": "Navigasi dunia",
+        "resource": "Perolehan, penggandaan",
+    }
 
-    for branch, (title, description) in main_talents.items():
+    for branch, (title, color) in main_talents.items():
         path = base / f"{branch}.json"
         data = require_object(load_json(path), str(path))
         require(data.get("parent") == "arcanevault:talent_tree/root",
                 f"{path}: main Talent must connect to the Talent Tree root")
         display = require_object(data.get("display"), f"{path}.display")
-        require(display.get("title") == {"text": title},
+        require(require_component_array(display.get("title"), f"{path}.display.title") == title,
                 f"{path}: expected main Talent title {title}")
-        require(display.get("description") == {"text": description},
-                f"{path}: main Talent description changed")
+        title_component = display["title"][0]
+        require(title_component.get("color") == color and title_component.get("bold") is True,
+                f"{path}: incorrect main Talent title color or style")
+        main_description = require_component_array(
+            display.get("description"), f"{path}.display.description")
+        require("Penanda jalur" in main_description and "Efek:" in main_description,
+                f"{path}: main Talent must explain its effect and marker role")
 
         for category, icon_id in category_icons.items():
             category_path = base / branch / f"{category}.json"
@@ -521,29 +587,34 @@ def validate_talent_tree(root: Path) -> None:
                     f"{category_path}: incorrect Sub Talent parent")
             category_display = require_object(category_data.get("display"),
                                               f"{category_path}.display")
-            require(category_display.get("title") == {"text": category.title()},
+            category_title = require_component_array(
+                category_display.get("title"), f"{category_path}.display.title")
+            require(category_title == category.title(),
                     f"{category_path}: incorrect Sub Talent title")
+            require(category_display["title"][0].get("color") == "#9AD1FF"
+                    and category_display["title"][0].get("bold") is True,
+                    f"{category_path}: Sub Talent title must use bold light-blue styling")
             icon = require_object(category_display.get("icon"),
                                   f"{category_path}.display.icon")
             require(icon.get("id") == icon_id,
                     f"{category_path}: Sub Talent icon must match the shared category icon")
-            description_data = require_object(category_display.get("description"),
-                                               f"{category_path}.display.description")
-            description_text = description_data.get("text")
-            require(isinstance(description_text, str) and description_text.strip()
-                    and description_text != "Sabar masih progress yah",
-                    f"{category_path}: missing meaningful English Sub Talent description")
+            description = require_component_array(
+                category_display.get("description"), f"{category_path}.display.description")
+            require("Penanda kategori; tidak memiliki syarat pembuka." in description
+                    and category_descriptions[category].lower() in description.lower(),
+                    f"{category_path}: missing category specialization or marker note")
 
+    alveus_path = base / "skill" / "utility" / "alveus.json"
+    require(alveus_path.is_file(), f"{base}: Alveus Talent node is missing")
     require(not (base / "talent.json").exists() and not (base / "talent").exists(),
             f"{base}: obsolete Talent branch must be renamed to Skill")
-
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path("src/main/resources"),
                         help="resource root; source resources or an extracted JAR")
-    parser.add_argument("--loot-profile", choices=("release", "approved", "test-100"), default="test-100",
-                        help="validate release/approved loot odds or the testing-only guaranteed profile")
+    parser.add_argument("--loot-profile", choices=("release",), default="release",
+                        help="validate the release loot odds")
     args = parser.parse_args()
     root = args.root.resolve()
     require(root.is_dir(), f"resource root does not exist: {root}")
@@ -564,7 +635,7 @@ def main() -> int:
     for path in json_files:
         load_json(path)
 
-    profile = "release" if args.loot_profile == "approved" else args.loot_profile
+    profile = args.loot_profile
     for name, target in ELYTRA_ENCHANTMENTS.items():
         validate_native_enchantment(root, name)
         validate_penchant_definition(root, name)

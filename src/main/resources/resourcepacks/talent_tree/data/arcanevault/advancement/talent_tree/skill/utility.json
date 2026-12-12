@@ -4,12 +4,64 @@
     "icon": {
       "id": "minecraft:repeater"
     },
-    "title": {
-      "text": "Utility"
-    },
-    "description": {
-      "text": "Focuses on practical tools and quality-of-life improvements. No individual Talents are available here yet."
-    },
+    "title": [
+      {
+        "text": "Utility",
+        "color": "#9AD1FF",
+        "bold": true
+      }
+    ],
+    "description": [
+      {
+        "text": "Cabang Utama: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Skill",
+        "color": "#FFAA00"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Spesialisasi: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Kemudahan mekanik, penyimpanan, transfer sumber daya, dan kenyamanan bermain.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Catatan: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Penanda kategori; tidak memiliki syarat pembuka.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Talent tersedia: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Alveus",
+        "color": "#FFAA00",
+        "bold": true
+      },
+      {
+        "text": ".\n",
+        "color": "#D4D8E8"
+      }
+    ],
     "frame": "task",
     "show_toast": false,
     "announce_to_chat": false,

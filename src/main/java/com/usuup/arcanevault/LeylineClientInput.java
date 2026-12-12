@@ -26,8 +26,8 @@ public final class LeylineClientInput {
         if (!level.isClientSide()
                 || hand != InteractionHand.MAIN_HAND
                 || !player.isShiftKeyDown()
-                || !LeylineRepairService.isCandidate(player.getMainHandItem())
-                || !LeylineRepairService.isAnvilState(level.getBlockState(hit.getBlockPos()))) {
+                || !AlveusRepairService.isCandidate(player.getMainHandItem())
+                || !AlveusRepairService.isAnvilState(level.getBlockState(hit.getBlockPos()))) {
             return InteractionResult.PASS;
         }
 

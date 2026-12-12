@@ -3,12 +3,51 @@
     "icon": {
       "id": "minecraft:nether_star"
     },
-    "title": {
-      "text": "ArcaneVault Talent Tree"
-    },
-    "description": {
-      "text": "Choose a path, explore its branches, and unlock Talents to develop your character."
-    },
+    "title": [
+      {
+        "text": "ArcaneVault Talent Tree",
+        "color": "#E0A3FF",
+        "bold": true
+      }
+    ],
+    "description": [
+      {
+        "text": "Pusat perkembangan kekuatan dan keahlian ArcaneVault.\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Cabang Utama: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Passive",
+        "color": "#55AAFF"
+      },
+      {
+        "text": " · ",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Skill",
+        "color": "#FFAA00"
+      },
+      {
+        "text": " · ",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Ability",
+        "color": "#FF5555"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Penuhi syarat yang ditampilkan, lalu klik kanan node untuk membuka Talent.\n",
+        "color": "#D4D8E8"
+      }
+    ],
     "background": "arcanevault:gui/advancements/talent_tree",
     "frame": "task",
     "show_toast": false,

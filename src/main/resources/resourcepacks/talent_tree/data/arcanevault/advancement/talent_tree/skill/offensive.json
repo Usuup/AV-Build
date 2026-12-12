@@ -4,12 +4,51 @@
     "icon": {
       "id": "minecraft:trident"
     },
-    "title": {
-      "text": "Offensive"
-    },
-    "description": {
-      "text": "Focuses on damage output and combat effectiveness. No individual Talents are available here yet."
-    },
+    "title": [
+      {
+        "text": "Offensive",
+        "color": "#9AD1FF",
+        "bold": true
+      }
+    ],
+    "description": [
+      {
+        "text": "Cabang Utama: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Skill",
+        "color": "#FFAA00"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Spesialisasi: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Peningkatan daya serang, kerusakan senjata, dan efek tempur agresif.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Catatan: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Penanda kategori; tidak memiliki syarat pembuka.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      }
+    ],
     "frame": "task",
     "show_toast": false,
     "announce_to_chat": false,

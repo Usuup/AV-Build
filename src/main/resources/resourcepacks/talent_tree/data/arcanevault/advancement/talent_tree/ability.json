@@ -4,12 +4,39 @@
     "icon": {
       "id": "minecraft:blaze_powder"
     },
-    "title": {
-      "text": "Ability"
-    },
-    "description": {
-      "text": "Ability Talents provide specialized powers and effects for different situations."
-    },
+    "title": [
+      {
+        "text": "Ability",
+        "color": "#FF5555",
+        "bold": true
+      }
+    ],
+    "description": [
+      {
+        "text": "Efek: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Teknik aktif berdaya tinggi yang memicu efek khusus secara langsung saat digunakan.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Kategori: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Penanda jalur; tidak memiliki syarat pembuka.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      }
+    ],
     "frame": "task",
     "show_toast": false,
     "announce_to_chat": false,

@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any
 
 
-PROFILE_CHANCES = {"test-100": 1.0, "release": 0.07}
+PROFILE_CHANCES = {"release": 0.07}
 LOOT_FILES = ("tailwind.json", "thermal_glide.json")
 
 
@@ -43,17 +43,14 @@ def configure_loot(path: Path, profile: str) -> None:
 
     book = dict(books[0])
     book["weight"] = 1
-    pool["entries"] = (
-        [book] if profile == "test-100"
-        else [{"type": "minecraft:empty", "weight": 19}, book]
-    )
+    pool["entries"] = [{"type": "minecraft:empty", "weight": 19}, book]
     path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path("src/main/resources"))
-    parser.add_argument("--profile", choices=("test-100", "release"), required=True)
+    parser.add_argument("--profile", choices=("release",), required=True)
     args = parser.parse_args()
 
     root = args.root.resolve()

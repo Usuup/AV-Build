@@ -4,12 +4,39 @@
     "icon": {
       "id": "minecraft:enchanted_book"
     },
-    "title": {
-      "text": "Skill"
-    },
-    "description": {
-      "text": "Skill Talents improve specific actions and techniques through progression."
-    },
+    "title": [
+      {
+        "text": "Skill",
+        "color": "#FFAA00",
+        "bold": true
+      }
+    ],
+    "description": [
+      {
+        "text": "Efek: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Kemampuan khusus yang memodifikasi mekanik permainan, interaksi item, dan efisiensi aksi pemain.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Kategori: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Penanda jalur; tidak memiliki syarat pembuka.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      }
+    ],
     "frame": "task",
     "show_toast": false,
     "announce_to_chat": false,

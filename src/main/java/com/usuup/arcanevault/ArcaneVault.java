@@ -42,17 +42,21 @@ public final class ArcaneVault implements ModInitializer {
         LeylineItemFlexCommands.register();
         LeylineNetworking.register();
         LeylineLoot.register();
-        LeylineRepairService.register();
+        AlveusRepairService.register();
 
         // Unlock the vanilla Talent Tree tab when a player joins the world.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
+            PenchantProgressIntegration.onPlayerJoin(player);
             Identifier rootId = Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree/root");
             AdvancementHolder root = server.getAdvancements().get(rootId);
             if (root != null) {
                 player.getAdvancements().award(root, "unimplemented");
             }
         });
+
+        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) ->
+                PenchantProgressIntegration.onPlayerDisconnect(handler.getPlayer()));
 
         // Quarry progresses only after a successfully completed block break.
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
@@ -70,6 +74,6 @@ public final class ArcaneVault implements ModInitializer {
                     }
                 });
 
-        LOGGER.info("ArcaneVault initialized (Thermal Glide, Tailwind, Quarry, Preservation, Leyline, Wellspring).");
+        LOGGER.info("ArcaneVault initialized (Thermal Glide, Tailwind, Quarry, Preservation, Leyline, Wellspring, Alveus).");
     }
 }

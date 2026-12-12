@@ -4,12 +4,51 @@
     "icon": {
       "id": "minecraft:wind_charge"
     },
-    "title": {
-      "text": "Mobility"
-    },
-    "description": {
-      "text": "Focuses on movement, traversal, and maneuverability. No individual Talents are available here yet."
-    },
+    "title": [
+      {
+        "text": "Mobility",
+        "color": "#9AD1FF",
+        "bold": true
+      }
+    ],
+    "description": [
+      {
+        "text": "Cabang Utama: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Passive",
+        "color": "#55AAFF"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Spesialisasi: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Kecepatan gerak, kelincahan, dan kemudahan menjelajahi medan sulit.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Catatan: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Penanda kategori; tidak memiliki syarat pembuka.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      }
+    ],
     "frame": "task",
     "show_toast": false,
     "announce_to_chat": false,

@@ -1,0 +1,107 @@
+{
+  "parent": "arcanevault:talent_tree/skill/utility",
+  "display": {
+    "icon": {
+      "id": "minecraft:anvil"
+    },
+    "title": [
+      {
+        "text": "Alveus",
+        "color": "#FFD166",
+        "bold": true
+      }
+    ],
+    "description": [
+      {
+        "text": "Tipe: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Single-level Talent",
+        "color": "#FFAA00"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Efek: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Mengonversi Leyline Bank XP menjadi pemulihan daya tahan item ber-enchantment Leyline di Main Hand.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Syarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Wellspring I atau lebih tinggi; minimal satu item Leyline di inventory; target Main Hand harus rusak dan memiliki Leyline.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Aktivasi: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Shift + Right Click pada Anvil, Chipped Anvil, atau Damaged Anvil.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Biaya Unlock: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "3.000 XP dari Wellspring Vessel di inventory.",
+        "color": "#FFAA00"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Cara membuka: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Klik kanan node ini setelah biaya terpenuhi. XP akan dikonsumsi.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      }
+    ],
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false,
+    "position": {
+      "x": 0,
+      "y": 1
+    }
+  },
+  "criteria": {
+    "unlock": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "unlock"
+    ]
+  ]
+}

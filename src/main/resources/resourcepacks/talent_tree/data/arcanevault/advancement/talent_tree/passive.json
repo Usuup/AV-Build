@@ -4,12 +4,39 @@
     "icon": {
       "id": "minecraft:shield"
     },
-    "title": {
-      "text": "Passive"
-    },
-    "description": {
-      "text": "Passive Talents grant persistent bonuses and effects once unlocked."
-    },
+    "title": [
+      {
+        "text": "Passive",
+        "color": "#55AAFF",
+        "bold": true
+      }
+    ],
+    "description": [
+      {
+        "text": "Efek: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Penguatan permanen yang bekerja otomatis tanpa perlu diaktifkan secara manual.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Kategori: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Penanda jalur; tidak memiliki syarat pembuka.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      }
+    ],
     "frame": "task",
     "show_toast": false,
     "announce_to_chat": false,

@@ -4,14 +4,10 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.network.chat.TextColor;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -21,8 +17,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -34,14 +28,10 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Server-authoritative Leyline Active Repair for registered damageable items.
+ * Server-authoritative Active Repair implementation owned by the Alveus Talent.
+ * Leyline is only the XP bank and equipment-count source.
  */
-public final class LeylineRepairService {
-    private static final ResourceKey<Enchantment> UNBREAKING = ResourceKey.create(
-            Registries.ENCHANTMENT,
-            Identifier.fromNamespaceAndPath("minecraft", "unbreaking")
-    );
-
+public final class AlveusRepairService {
     private static final int INPUT_COOLDOWN_TICKS = 10;
     private static final int CHANNEL_START_DELAY_TICKS = 10;
     private static final int CHANNEL_INTERVAL_TICKS = 2;
@@ -49,31 +39,17 @@ public final class LeylineRepairService {
     private static final Map<UUID, RepairSession> ACTIVE = new HashMap<>();
     private static final Map<UUID, Long> LAST_START = new HashMap<>();
 
-    private LeylineRepairService() {
+    private AlveusRepairService() {
     }
 
     public static void register() {
-        UseBlockCallback.EVENT.register(LeylineRepairService::onUseBlock);
-        ServerTickEvents.END_SERVER_TICK.register(LeylineRepairService::tick);
+        UseBlockCallback.EVENT.register(AlveusRepairService::onUseBlock);
+        ServerTickEvents.END_SERVER_TICK.register(AlveusRepairService::tick);
     }
 
+    /** A repair candidate is any supported, damageable item carrying Leyline. */
     public static boolean isCandidate(ItemStack stack) {
-        return LeylineEnchantment.isEligibleLeylineStack(stack) && hasUnbreaking(stack);
-    }
-
-    private static boolean hasUnbreaking(ItemStack stack) {
-        if (stack == null || stack.isEmpty()) {
-            return false;
-        }
-        ItemEnchantments enchantments = stack.getOrDefault(
-                net.minecraft.core.component.DataComponents.ENCHANTMENTS,
-                ItemEnchantments.EMPTY);
-        for (Holder<Enchantment> holder : enchantments.keySet()) {
-            if (holder.is(UNBREAKING) && enchantments.getLevel(holder) >= 1) {
-                return true;
-            }
-        }
-        return false;
+        return LeylineEnchantment.isEligibleLeylineStack(stack);
     }
 
     private static InteractionResult onUseBlock(
@@ -88,8 +64,8 @@ public final class LeylineRepairService {
             return InteractionResult.PASS;
         }
 
-        // Shift is required only for this initial activation. The client tracks
-        // the right mouse button and sends a release payload when it is released.
+        // Consume Shift + Right Click for Leyline items, even when Alveus
+        // validation fails, so the vanilla Anvil screen is not opened.
         if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
             begin(serverPlayer, hit.getBlockPos());
         }
@@ -120,7 +96,18 @@ public final class LeylineRepairService {
             return;
         }
 
-        // Validation priority: item/enchant -> reach -> durability -> bank.
+        if (!WellspringVesselService.isAlveusUnlocked(player)) {
+            failMissingTalent(player, pos);
+            return;
+        }
+        if (WellspringVesselService.getPlayerUnlockedLevel(player) < 1) {
+            failMissingWellspring(player, pos);
+            return;
+        }
+        if (LeylineEnchantment.countEligibleStacks(player) < 1) {
+            failMissingLeyline(player, pos);
+            return;
+        }
         if (target.getDamageValue() <= 0) {
             failAlreadyFull(player, pos);
             return;
@@ -136,8 +123,8 @@ public final class LeylineRepairService {
             return;
         }
 
-        // A completed Single Tap does not start Channeling and therefore has no
-        // Channeling completion cue.
+        // The first unit is the single-tap repair. Holding Right Click for
+        // another 0.5 seconds starts Channeling at one unit every 0.1 seconds.
         if (target.getDamageValue() > 0) {
             ACTIVE.put(id, new RepairSession(
                     pos.immutable(), (ServerLevel) player.level(), target, gameTime, gameTime));
@@ -158,14 +145,13 @@ public final class LeylineRepairService {
             }
 
             long gameTime = player.level().getGameTime();
-            long rightClickHeldTicks = gameTime - session.startedAt();
-            if (rightClickHeldTicks < CHANNEL_START_DELAY_TICKS
+            long heldTicks = gameTime - session.startedAt();
+            if (heldTicks < CHANNEL_START_DELAY_TICKS
                     || gameTime - session.lastPulseAt() < CHANNEL_INTERVAL_TICKS) {
                 continue;
             }
 
-            ItemStack target = player.getMainHandItem();
-            if (target.getDamageValue() <= 0) {
+            if (player.getMainHandItem().getDamageValue() <= 0) {
                 iterator.remove();
                 continue;
             }
@@ -191,11 +177,7 @@ public final class LeylineRepairService {
         }
     }
 
-    /**
-     * The ACTIVE session exists only while the client has not sent the
-     * right-button release payload. Shift is intentionally not part of this
-     * check: it is an activation modifier, not the Channeling input.
-     */
+    /** Shift is an activation modifier; the held Right Click controls Channeling. */
     static boolean isChannelingSessionValid(
             ServerPlayer player, ServerLevel sessionLevel, BlockPos anvilPos, ItemStack targetStack) {
         return player != null
@@ -203,6 +185,9 @@ public final class LeylineRepairService {
                 && player.level() == sessionLevel
                 && player.getMainHandItem() == targetStack
                 && isCandidate(player.getMainHandItem())
+                && WellspringVesselService.isAlveusUnlocked(player)
+                && WellspringVesselService.getPlayerUnlockedLevel(player) >= 1
+                && LeylineEnchantment.countEligibleStacks(player) >= 1
                 && isAnvilState(sessionLevel.getBlockState(anvilPos))
                 && isWithinInteractionRange(player, anvilPos);
     }
@@ -219,7 +204,6 @@ public final class LeylineRepairService {
 
         LeylineSavedData bank = LeylineSavedData.get(player.level().getServer());
         if (!bank.spend(player.getUUID(), 1)) {
-            // During Channeling the depleted bank ends the session without another unit.
             return false;
         }
 
@@ -228,13 +212,9 @@ public final class LeylineRepairService {
         player.containerMenu.broadcastChanges();
 
         ServerLevel level = (ServerLevel) player.level();
-        if (channeling) {
-            level.playSound(null, anvilPos, SoundEvents.ANVIL_PLACE, SoundSource.BLOCKS, 1.0F, 1.0F);
-            emitParticles(level, anvilPos, true);
-        } else {
-            level.playSound(null, anvilPos, SoundEvents.ANVIL_USE, SoundSource.BLOCKS, 1.0F, 1.0F);
-            emitParticles(level, anvilPos, false);
-        }
+        level.playSound(null, anvilPos, SoundEvents.ANVIL_USE,
+                SoundSource.BLOCKS, 1.0F, channeling ? 0.9F : 1.0F);
+        emitParticles(level, anvilPos);
         return true;
     }
 
@@ -251,14 +231,10 @@ public final class LeylineRepairService {
         return dx * dx + dy * dy + dz * dz <= reach * reach;
     }
 
-    private static void emitParticles(ServerLevel level, BlockPos anvilPos, boolean channeling) {
-        double x = anvilPos.getX() + 0.5D;
-        double y = anvilPos.getY() + 1.05D;
-        double z = anvilPos.getZ() + 0.5D;
-        level.sendParticles(ParticleTypes.LAVA, x, y, z, 1, 0.12D, 0.06D, 0.12D, 0.0D);
-        if (channeling) {
-            level.sendParticles(ParticleTypes.SMALL_FLAME, x, y, z, 1, 0.16D, 0.08D, 0.16D, 0.0D);
-        }
+    private static void emitParticles(ServerLevel level, BlockPos anvilPos) {
+        level.sendParticles(ParticleTypes.LAVA,
+                anvilPos.getX() + 0.5D, anvilPos.getY() + 1.05D, anvilPos.getZ() + 0.5D,
+                1, 0.12D, 0.06D, 0.12D, 0.0D);
     }
 
     private static void playCompletionCue(ServerLevel level, BlockPos anvilPos) {
@@ -269,20 +245,31 @@ public final class LeylineRepairService {
                 6, 0.24D, 0.12D, 0.24D, 0.0D);
     }
 
+    private static void failMissingTalent(ServerPlayer player, BlockPos pos) {
+        fail(player, pos, "message.arcanevault.alveus.requires_unlock");
+    }
+
+    private static void failMissingWellspring(ServerPlayer player, BlockPos pos) {
+        fail(player, pos, "message.arcanevault.alveus.requires_wellspring");
+    }
+
+    private static void failMissingLeyline(ServerPlayer player, BlockPos pos) {
+        fail(player, pos, "message.arcanevault.alveus.requires_leyline");
+    }
+
     private static void failAlreadyFull(ServerPlayer player, BlockPos pos) {
-        player.sendOverlayMessage(Component.translatable(
-                        "message.arcanevault.leyline.item_already_full")
-                .setStyle(Style.EMPTY.withColor(TextColor.fromRgb(0x55FF55))));
-        player.level().playSound(null, pos, SoundEvents.ANVIL_LAND,
-                SoundSource.BLOCKS, 0.4F, 1.45F);
+        fail(player, pos, "message.arcanevault.leyline.item_already_full");
     }
 
     private static void failInsufficientXp(ServerPlayer player, BlockPos pos) {
-        player.sendOverlayMessage(Component.translatable(
-                        "message.arcanevault.leyline.insufficient_xp")
-                .setStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xFF5555))));
-        player.level().playSound(null, pos, SoundEvents.WITHER_BREAK_BLOCK,
-                SoundSource.BLOCKS, 0.35F, 1.0F);
+        fail(player, pos, "message.arcanevault.leyline.insufficient_xp");
+    }
+
+    private static void fail(ServerPlayer player, BlockPos pos, String messageKey) {
+        player.sendOverlayMessage(Component.translatable(messageKey)
+                .setStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xFF7B7B))));
+        player.level().playSound(null, pos, SoundEvents.ANVIL_LAND,
+                SoundSource.BLOCKS, 0.4F, 1.1F);
     }
 
     private static final class RepairSession {
@@ -302,28 +289,11 @@ public final class LeylineRepairService {
             this.lastPulseAt = lastPulseAt;
         }
 
-        private BlockPos anvilPos() {
-            return anvilPos;
-        }
-
-        private ServerLevel level() {
-            return level;
-        }
-
-        private ItemStack targetStack() {
-            return targetStack;
-        }
-
-        private long startedAt() {
-            return startedAt;
-        }
-
-        private long lastPulseAt() {
-            return lastPulseAt;
-        }
-
-        private void setLastPulseAt(long tick) {
-            lastPulseAt = tick;
-        }
+        private BlockPos anvilPos() { return anvilPos; }
+        private ServerLevel level() { return level; }
+        private ItemStack targetStack() { return targetStack; }
+        private long startedAt() { return startedAt; }
+        private long lastPulseAt() { return lastPulseAt; }
+        private void setLastPulseAt(long tick) { lastPulseAt = tick; }
     }
 }
