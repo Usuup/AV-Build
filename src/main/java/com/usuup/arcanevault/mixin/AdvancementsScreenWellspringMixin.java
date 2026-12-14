@@ -4,10 +4,12 @@ import com.usuup.arcanevault.AlveusUnlockPayload;
 import com.usuup.arcanevault.ArcaneVault;
 import com.usuup.arcanevault.SelectedTalentNode;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.advancements.AdvancementTab;
 import net.minecraft.client.gui.screens.advancements.AdvancementWidget;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
 import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -16,8 +18,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Left-click selects a Wellspring node. Alveus retains its direct right-click
- * activation; Wellspring unlock is requested by right-clicking the Vessel in inventory.
+ * Left-click selects a Wellspring node. Wellspring unlock is requested by
+ * right-clicking the Vessel in inventory. Alveus retains direct right-click activation.
  */
 @Mixin(AdvancementsScreen.class)
 public abstract class AdvancementsScreenWellspringMixin {
@@ -45,6 +47,26 @@ public abstract class AdvancementsScreenWellspringMixin {
 
         if (event.button() == 0) {
             SelectedTalentNode.selectWellspring(id);
+            Identifier selected = SelectedTalentNode.getSelectedWellspring();
+            if (id.equals(selected)) {
+                String level = switch (id.getPath()) {
+                    case "talent_tree/passive/resource/wellspring_1" -> "I";
+                    case "talent_tree/passive/resource/wellspring_2" -> "II";
+                    case "talent_tree/passive/resource/wellspring_3" -> "III";
+                    default -> "";
+                };
+                if (!level.isEmpty() && Minecraft.getInstance().player != null) {
+                    Minecraft.getInstance().player.displayClientMessage(
+                            Component.literal(
+                                    "Selected: Wellspring " + level
+                                            + " — Right-click Wellspring Vessel in inventory to unlock"
+                            ),
+                            true
+                    );
+                }
+                // Selection is a completed action; do not let the same click start a drag.
+                cir.setReturnValue(true);
+            }
             return;
         }
 

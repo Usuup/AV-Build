@@ -2,7 +2,7 @@ package com.usuup.arcanevault;
 
 import net.minecraft.resources.Identifier;
 
-/** Client-only selection state shared by vanilla and Better Advancements screens. */
+/** Client-only selection state for the vanilla Advancement Talent tree. */
 public final class SelectedTalentNode {
     private static Identifier selectedWellspringNode;
 

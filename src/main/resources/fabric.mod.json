@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "arcanevault",
   "version": "${version}",
-  "name": "AV-test-Oathstrike-Revision",
+  "name": "AV-test-Vanilla-Advancements-Zoom",
   "description": "An enchantment and Talent progression Fabric mod for Minecraft 26.3.",
   "authors": [
     "Usuup"
@@ -24,8 +24,7 @@
     "fabric-api": "=0.167.0+26.3"
   },
   "suggests": {
-    "penchant": "*",
-    "betteradvancements": "*"
+    "penchant": "*"
   },
   "mixins": [
     "arcanevault.mixins.json"

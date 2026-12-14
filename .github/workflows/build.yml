@@ -23,7 +23,7 @@ jobs:
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
           case "$UPSTREAM" in
-            d10422d617516e60792ea16271f9ea19ebd932ef|1e813b0c1d4564ef307904dd773d20d756716b58|ef966707fd643fd240ab4fddaf56bb380ac5011c|3f7ecd24ed207b53e2145d1ca185aaff5e338078|c4de2064aaaa95cf540c49bda1f5189fafaf50a1|c168e105c1f51bd75266487c82eba4730794e6e9|dc9737081c5ed7ce589ed0d5d2d36a524f3b87d0|a3d769826fdf2e8885cd3bcfb3499815b4b2e71d|2e3efd0ae1f5b93c51edacb4897f3541ae1e03af|9c1d4e998f36bf88f609d623becf225bd12c085f|5b0f4f78f674c3faa48cff353ea9c2c82d5a0866|b1a17d8729fd8db245ba6c354315522a9bcf14a0|4da9167020da422169a56487e6bc7bf269f4e103|487639cff9391597b780026b5cd222aa62a8301e) ;;
+            d10422d617516e60792ea16271f9ea19ebd932ef|1e813b0c1d4564ef307904dd773d20d756716b58|ef966707fd643fd240ab4fddaf56bb380ac5011c|3f7ecd24ed207b53e2145d1ca185aaff5e338078|c4de2064aaaa95cf540c49bda1f5189fafaf50a1|c168e105c1f51bd75266487c82eba4730794e6e9|dc9737081c5ed7ce589ed0d5d2d36a524f3b87d0|a3d769826fdf2e8885cd3bcfb3499815b4b2e71d|2e3efd0ae1f5b93c51edacb4897f3541ae1e03af|9c1d4e998f36bf88f609d623becf225bd12c085f|5b0f4f78f674c3faa48cff353ea9c2c82d5a0866|b1a17d8729fd8db245ba6c354315522a9bcf14a0|4da9167020da422169a56487e6bc7bf269f4e103|487639cff9391597b780026b5cd222aa62a8301e|7f4c99618f39afa0367e0adf8ea26a853446f3a4) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Set up JDK 25
@@ -55,14 +55,21 @@ jobs:
           for class in ArcaneVault ArcaneVaultBuildProfile QuarryEnchantment ElytraEnchantments PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting AlveusRepairService AlveusUnlockPayload PenchantProgressIntegration LeylineClientInput LeylineNetworking LeylineReleasePayload LeylineItemFlexData LeylineItemFlexCommands WellspringVesselItem WellspringVesselService WellspringUnlockPayload OathstrikeClientInput OathstrikeEnchantment OathstrikeLungePayload OathstrikeNetworking OathstrikeParryPayload OathstrikeSavedData OathstrikeService OathstrikeSounds SelectedTalentNode; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/$class.class"
           done
-          for class in AdvancementTabAccessor AdvancementsScreenWellspringMixin TalentTreeNodeOrderMixin AdvancementTabEndGatewayBackgroundMixin TalentTreeVisibilityMixin AdvancementTabTooltipLayoutMixin WellspringVesselInventoryClickMixin ArcaneVaultMixinPlugin LivingEntityOathstrikeMixin MinecraftOathstrikeLungeMixin PlayerOathstrikeAttackMixin PlayerRendererOathstrikeParryMixin; do
+          for class in AdvancementTabAccessor AdvancementsScreenWellspringMixin AdvancementWidgetSelectionMixin TalentTreeNodeOrderMixin AdvancementTabEndGatewayBackgroundMixin TalentTreeVisibilityMixin AdvancementTabTooltipLayoutMixin WellspringVesselInventoryClickMixin LivingEntityOathstrikeMixin MinecraftOathstrikeLungeMixin PlayerOathstrikeAttackMixin PlayerRendererOathstrikeParryMixin; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/$class.class"
           done
-          for class in BetterAdvancementsScreenAccessor BetterAdvancementTabAccessor BetterAdvancementsScreenWellspringMixin BetterAdvancementTabEndGatewayBackgroundMixin; do
-            jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/betteradvancements/$class.class"
-          done
-          unzip -p "$JAR" arcanevault.mixins.json | grep -q '"plugin": "com.usuup.arcanevault.mixin.ArcaneVaultMixinPlugin"'
-          unzip -p "$JAR" fabric.mod.json | grep -q '"betteradvancements": "*"'
+          if jar tf "$JAR" | grep -Eiq 'com/usuup/arcanevault/mixin/betteradvancements/|ArcaneVaultMixinPlugin'; then
+            echo "Retired Better Advancements integration classes remain in the JAR." >&2
+            exit 1
+          fi
+          if unzip -p "$JAR" arcanevault.mixins.json | grep -qi 'betteradvancements'; then
+            echo "Retired Better Advancements mixins remain registered." >&2
+            exit 1
+          fi
+          if unzip -p "$JAR" fabric.mod.json | grep -qi 'betteradvancements'; then
+            echo "Retired Better Advancements metadata remains in the JAR." >&2
+            exit 1
+          fi
           if [ "$UPSTREAM" = "1e813b0c1d4564ef307904dd773d20d756716b58" ]; then
             if jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/PlayerDropWellspringMixin.class"; then
               echo "The obsolete Wellspring Vessel drop blocker must not be packaged." >&2
@@ -95,7 +102,7 @@ jobs:
       - name: Upload clearly labeled profile artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AV-test-Oathstrike-1-5-2.0.0
+          name: AV-test-Vanilla-Advancements-Zoom
           path: build/libs/arcane-vault-2.0.0.jar
           if-no-files-found: error
           retention-days: 30
