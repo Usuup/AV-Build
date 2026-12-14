@@ -3,6 +3,7 @@ package com.usuup.arcanevault.mixin;
 import com.usuup.arcanevault.AlveusUnlockPayload;
 import com.usuup.arcanevault.ArcaneVault;
 import com.usuup.arcanevault.SelectedTalentNode;
+import com.usuup.arcanevault.client.TalentHoverTracker;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.advancements.AdvancementTab;
@@ -33,8 +34,9 @@ public abstract class AdvancementsScreenWellspringMixin {
             return;
         }
 
-        AdvancementWidget hovered =
-                ((AdvancementTabAccessor) selectedTab).arcanevault$getHovered();
+        // Consume the exact hit-test result produced by AdvancementTab.tick this frame.
+        // Do not recalculate mouse coordinates or use an independently-derived hitbox here.
+        AdvancementWidget hovered = TalentHoverTracker.getHovered(selectedTab);
         if (hovered == null) {
             return;
         }
