@@ -14,7 +14,6 @@
   ],
   "client": [
     "AdvancementTabAccessor",
-    "AdvancementsScreenWellspringMixin",
     "AdvancementsScreenWindowMixin",
     "AdvancementsScreenZoomMixin",
     "AdvancementTabTypeLayoutMixin",

@@ -156,3 +156,38 @@ Do not mark client verification complete until these tests are repeated in-game.
 - [ ] Verify a click in empty canvas shows the diagnostic, while a click outside the canvas does not.
 - [ ] Re-test right-click Wellspring Vessel and direct right-click Alveus.
 - [ ] Do not mark the GUI regression fully fixed until client-side manual checks are confirmed.
+
+## Client regression — migrate Talent click handling to Fabric Screen API (2026-12-14)
+
+**Status:** Fabric event listener added; Build/GameTest and client verification pending.
+
+### Important 26.3 method audit
+
+- The Minecraft 26.3 mapped API documentation lists AdvancementsScreen.mouseClicked(MouseButtonEvent, boolean) and AdvancementsScreen.mouseScrolled(double, double, double, double) as methods declared by AdvancementsScreen. Therefore, the claim that these two methods are simply inherited from Screen is not supported by the 26.3 API documentation.
+- Nevertheless, the Talent click path has been moved off the Mixin injection and onto Fabric's per-screen ScreenMouseEvents.allowMouseClick event, registered from ScreenEvents.AFTER_INIT. This provides an independent input entry point and makes the event invocation observable in the log.
+- AdvancementsScreenZoomMixin continues to target mouseScrolled; the 26.3 API lists that method on AdvancementsScreen, so it is not removed as an inherited-method target.
+- AdvancementsScreenWindowMixin continues to target the screen's own repositionElements, extractInside, and extractWindow methods. Its old click-constant modifiers were removed because click interception and click-coordinate handling now belong to the Fabric event listener.
+
+### Patch applied
+
+- Added client/TalentScreenMouseEvents, registered by ArcaneVaultClient during client initialization.
+- ScreenEvents.AFTER_INIT registers ScreenMouseEvents.allowMouseClick(screen) only when the initialized screen is AdvancementsScreen.
+- The listener directly tests the click against the selected tab's AdvancementWidget map using the current zoom and scroll state; it no longer depends on TalentHoverTracker or the old AdvancementsScreenWellspringMixin.mouseClicked injection.
+- A Wellspring I/II/III left-click sets SelectedTalentNode, shows the selection actionbar, and returns false from the allow event to consume the click before vanilla can begin a drag.
+- A left-click on another Talent node is also consumed and shows a short detection message.
+- A right-click on Alveus sends the existing AlveusUnlockPayload, clears Wellspring selection, and consumes the click. If the channel is unavailable, the listener reports that instead of silently allowing the click through.
+- A left-click in empty canvas displays 'Talent click received — no node detected'; it is allowed through so normal canvas interactions remain available.
+- Added AdvancementsScreenAccessor for the selected tab and dynamic screen origin.
+- Removed AdvancementsScreenWellspringMixin from the active Mixin configuration and removed its obsolete source file.
+- No Wellspring server validation, Vessel unlock flow, Oathstrike, Quarry, Leyline, or Preservation behavior was changed.
+
+### Verification required
+
+- [ ] Build the exact patched source snapshot on public Usuup/AV-Build.
+- [ ] Run all GameTests and inspect the exact resulting JAR.
+- [ ] Confirm the client log prints '[Talent input] Fabric mouse-click listener registered' when the Advancement screen opens.
+- [ ] Left-click Wellspring I/II/III and confirm the selection actionbar and visible outline.
+- [ ] Click empty canvas and confirm the no-node diagnostic; verify ordinary pan still works.
+- [ ] Right-click Alveus and confirm the unlock request is sent and server validation remains authoritative.
+- [ ] Re-test Wellspring Vessel right-click unlock.
+- [ ] Do not mark the GUI regression fully fixed until the user confirms these in-game checks.

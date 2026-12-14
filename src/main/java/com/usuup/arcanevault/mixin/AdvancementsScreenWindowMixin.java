@@ -24,16 +24,6 @@ public abstract class AdvancementsScreenWindowMixin {
         return AdvancementScreenLayout.windowHeight();
     }
 
-    @ModifyConstant(method = "mouseClicked", constant = @Constant(intValue = 252))
-    private int arcanevault$dynamicClickWindowWidth(int original) {
-        return AdvancementScreenLayout.windowWidth();
-    }
-
-    @ModifyConstant(method = "mouseClicked", constant = @Constant(intValue = 140))
-    private int arcanevault$dynamicClickWindowHeight(int original) {
-        return AdvancementScreenLayout.windowHeight();
-    }
-
     @ModifyConstant(method = "extractInside", constant = @Constant(intValue = 234))
     private int arcanevault$dynamicEmptyInsideWidth(int original) {
         return AdvancementScreenLayout.insideWidth();

@@ -14,6 +14,7 @@ public final class ArcaneVaultClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, minecraft) -> SelectedTalentNode.clear());
+        com.usuup.arcanevault.client.TalentScreenMouseEvents.register();
         LeylineClientNetworking.register();
         LeylineClientInput.register();
         OathstrikeClientInput.register();
