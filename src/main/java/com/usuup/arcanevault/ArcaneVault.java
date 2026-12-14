@@ -21,14 +21,19 @@ public final class ArcaneVault implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        // Register the Talent Tree as a real built-in data pack, following Penchant's
+        // ResourceLoader registration pattern. Keeping it in a dedicated resourcepacks/
+        // folder makes its advancements visible to the server's data-pack loader.
         ResourceLoader.registerBuiltinPack(
                 Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree"),
                 FabricLoader.getInstance().getModContainer(MOD_ID).orElseThrow(),
                 Component.literal("ArcaneVault Talent Tree"),
                 PackActivationType.DEFAULT_ENABLED
         );
+
         WellspringVesselItem.register();
         WellspringVesselService.register();
+
         ElytraEnchantments.register();
         TailwindTraderTrades.register();
         QuarryEnchantment.register();
@@ -42,26 +47,39 @@ public final class ArcaneVault implements ModInitializer {
         OathstrikeService.register();
         OathstrikeNetworking.register();
 
+        // Unlock the vanilla Talent Tree tab when a player joins the world.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
             PenchantProgressIntegration.onPlayerJoin(player);
             Identifier rootId = Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree/root");
             AdvancementHolder root = server.getAdvancements().get(rootId);
-            if (root != null) player.getAdvancements().award(root, "unimplemented");
+            if (root != null) {
+                player.getAdvancements().award(root, "unimplemented");
+            }
         });
+
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             AlveusRepairService.release(handler.getPlayer());
             OathstrikeService.onDisconnect(handler.getPlayer());
             PenchantProgressIntegration.onPlayerDisconnect(handler.getPlayer());
         });
+
+        // Quarry progresses only after a successfully completed block break.
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
-            if (player instanceof ServerPlayer serverPlayer && level instanceof ServerLevel serverLevel)
+            if (player instanceof ServerPlayer serverPlayer
+                    && level instanceof ServerLevel serverLevel) {
                 QuarryEnchantment.onBlockBroken(serverPlayer, serverLevel, pos, state);
+            }
         });
-        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamageTaken, damageTaken, blocked) -> {
-            if (entity instanceof ServerPlayer player && blocked)
-                PreservationEnchantment.onSuccessfulBlock(player);
-        });
+
+        // Preservation reacts only to an attack that was actually blocked.
+        ServerLivingEntityEvents.AFTER_DAMAGE.register(
+                (entity, source, baseDamageTaken, damageTaken, blocked) -> {
+                    if (entity instanceof ServerPlayer player && blocked) {
+                        PreservationEnchantment.onSuccessfulBlock(player);
+                    }
+                });
+
         LOGGER.info("ArcaneVault initialized (Thermal Glide, Tailwind, Quarry, Preservation, Leyline, Wellspring, Alveus, Oathstrike).");
     }
 }
