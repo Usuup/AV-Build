@@ -24,7 +24,8 @@ public final class OathstrikeSavedData extends SavedData {
   Codec.INT.optionalFieldOf("activeCycleKills",0).forGetter(p->p.activeCycleKills),
   Codec.LONG.optionalFieldOf("activeCycleDeadline",0L).forGetter(p->p.activeCycleDeadline)
  ).apply(i,PlayerProgress::new));
- private static final Codec<Map<String,PlayerProgress>> CODEC=Codec.unboundedMap(Codec.STRING,PROGRESS_CODEC);
+ private static final Codec<Map<String,PlayerProgress>> PLAYER_MAP_CODEC=Codec.unboundedMap(Codec.STRING,PROGRESS_CODEC);
+ private static final Codec<OathstrikeSavedData> CODEC=PLAYER_MAP_CODEC.xmap(OathstrikeSavedData::new,data->data.players);
  public static final SavedDataType<OathstrikeSavedData> TYPE=new SavedDataType<>(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,"oathstrike_progress"),OathstrikeSavedData::new,CODEC,null);
  private final Map<String,PlayerProgress> players;
  public OathstrikeSavedData(){this(new HashMap<>());}
