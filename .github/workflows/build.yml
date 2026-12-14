@@ -90,7 +90,7 @@ jobs:
       - name: Upload clearly labeled profile artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AV-test-Alveus-Channel-Hold-2.0.0
+          name: AV-test-Oathstrike-Levels-1-5-2.0.0
           path: build/libs/arcane-vault-2.0.0.jar
           if-no-files-found: error
           retention-days: 30
