@@ -1,5 +1,6 @@
 {
   "required": true,
+  "plugin": "com.usuup.arcanevault.mixin.ArcaneVaultMixinPlugin",
   "minVersion": "0.8",
   "package": "com.usuup.arcanevault.mixin",
   "mixins": [
@@ -17,6 +18,10 @@
     "AdvancementsScreenWellspringMixin",
     "AdvancementTabEndGatewayBackgroundMixin",
     "AdvancementTabTooltipLayoutMixin",
+    "betteradvancements.BetterAdvancementsScreenAccessor",
+    "betteradvancements.BetterAdvancementTabAccessor",
+    "betteradvancements.BetterAdvancementsScreenWellspringMixin",
+    "betteradvancements.BetterAdvancementTabEndGatewayBackgroundMixin",
     "PlayerRendererOathstrikeParryMixin",
     "MinecraftOathstrikeLungeMixin"
   ],
