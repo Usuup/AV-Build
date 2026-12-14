@@ -9,8 +9,12 @@
 - Keep Talent definitions, progression, prerequisites, and server-side unlock authority unchanged.
 
 ### Verification
-- Source snapshot: `b1a17d8729fd8db245ba6c354315522a9bcf14a0`.
-- Better Advancements integration is **not yet verified**. Build/GameTest and manual client checks for opening the Talent tree, node hover/click hit testing, Wellspring/Alveus unlock, zoom/resize, End Gateway rendering, and vanilla fallback are pending.
+- Source code snapshot: `5b0f4f78f674c3faa48cff353ea9c2c82d5a0866` on `Usuup/ArcaneVault:feature/oathstrike-levels-1-5`.
+- AV-Build Build workflow [#350](https://github.com/Usuup/AV-Build/actions/runs/49271879110) passed compilation, packaged JAR class/resource/profile checks, and artifact upload.
+- AV-Build GameTest workflow [#196](https://github.com/Usuup/AV-Build/actions/runs/49271879096) passed **54/54 required tests**.
+- Artifact `AV-test-Oathstrike-1-5-2.0.0`, ID `16743097604`; ZIP SHA-256 `3f9f8d208f05561e68e1815594621105c8dc6e855a02c090fdfb6942e929b2b7`; extracted JAR SHA-256 `4315cd0e678b83b227e01ff294441dc73a3961959f5c8b15d26165a98f37d49f`.
+- JAR inspection confirmed all Better Advancements compatibility classes are packaged while Better Advancements itself is not bundled.
+- **Manual client checks still pending:** open the Talent tree with Better Advancements 0.6.0.81 installed; verify node hover/click, Wellspring/Alveus right-click unlocks, zoom/resize hit testing, End Gateway rendering, and startup/fallback without Better Advancements. Server GameTests do not exercise this client-only GUI integration.
 
 ## [Unreleased] — Talent Tree Reveal All visibility
 
