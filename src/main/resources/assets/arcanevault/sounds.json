@@ -1,0 +1,10 @@
+{
+  "enchantment.oathstrike.parry": {
+    "sounds": [
+      {
+        "name": "arcanevault:enchantment/oathstrike/parry",
+        "volume": 1
+      }
+    ]
+  }
+}

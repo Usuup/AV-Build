@@ -13,7 +13,8 @@
   "client": [
     "AdvancementTabAccessor",
     "AdvancementsScreenWellspringMixin",
-    "AdvancementTabEndGatewayBackgroundMixin"
+    "AdvancementTabEndGatewayBackgroundMixin",
+    "PlayerRendererOathstrikeParryMixin"
   ],
   "injectors": {
     "defaultRequire": 1
