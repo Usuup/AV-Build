@@ -20,9 +20,9 @@ import net.minecraft.resources.Identifier;
 /**
  * Fabric Screen API entry point for Talent node clicks.
  *
- * This deliberately does not depend on a Mixin injection into the screen's
- * mouseClicked method. The allow event runs before vanilla processes the click;
- * returning false consumes handled Talent-node clicks and prevents canvas drag.
+ * Use the same hovered widget produced by AdvancementTab.tick. Rebuilding a
+ * second hit-test from screen coordinates can drift from vanilla's centered,
+ * zoomed and scrolled render coordinate space.
  */
 public final class TalentScreenMouseEvents {
     private TalentScreenMouseEvents() {
@@ -43,22 +43,26 @@ public final class TalentScreenMouseEvents {
         if (!(screen instanceof AdvancementsScreen)) {
             return true;
         }
-        if (event.button() != 0 && event.button() != 1) {
-            return true;
-        }
 
         AdvancementsScreenAccessor advancements = (AdvancementsScreenAccessor) screen;
         AdvancementTab selectedTab = advancements.arcanevault$getSelectedTab();
+        logClickDiagnostics(event, selectedTab,
+                advancements.arcanevault$getLeftPos(), advancements.arcanevault$getTopPos());
+
+        if (event.button() != 0 && event.button() != 1) {
+            return true;
+        }
         if (selectedTab == null) {
             return true;
         }
 
-        AdvancementWidget widget = findWidgetAtClick(
-                event, selectedTab,
-                advancements.arcanevault$getLeftPos(),
-                advancements.arcanevault$getTopPos()
-        );
-
+        AdvancementTabAccessor tab = (AdvancementTabAccessor) selectedTab;
+        // This is the exact widget vanilla's own tick hit-test resolved. The
+        // old working implementation used this same hovered field.
+        AdvancementWidget widget = TalentHoverTracker.getHovered(selectedTab);
+        if (widget == null) {
+            widget = tab.arcanevault$getHovered();
+        }
         if (widget == null) {
             if (event.button() == 0 && isInsideCanvas(
                     event, advancements.arcanevault$getLeftPos(), advancements.arcanevault$getTopPos()
@@ -108,28 +112,53 @@ public final class TalentScreenMouseEvents {
         return true;
     }
 
-    private static AdvancementWidget findWidgetAtClick(
+    /**
+     * Mirrors AdvancementTabZoomMixin.tick exactly: the screen click is first
+     * moved to the inside-canvas origin, then unscaled with floor rounding.
+     * AdvancementTab's own centered()/scroll state remains in scrollX/scrollY;
+     * do not subtract the viewport center a second time.
+     */
+    private static void logClickDiagnostics(
             MouseButtonEvent event, AdvancementTab selectedTab, int leftPos, int topPos) {
         double zoom = AdvancementZoomState.getZoom();
-        double canvasX = event.x() - AdvancementScreenLayout.insideLeft(leftPos);
-        double canvasY = event.y() - AdvancementScreenLayout.insideTop(topPos);
-        if (canvasX < 0.0D || canvasY < 0.0D
-                || canvasX >= AdvancementScreenLayout.insideWidth()
-                || canvasY >= AdvancementScreenLayout.insideHeight()) {
-            return null;
-        }
+        double canvasX = Math.floor(
+                (event.x() - AdvancementScreenLayout.insideLeft(leftPos)) / zoom);
+        double canvasY = Math.floor(
+                (event.y() - AdvancementScreenLayout.insideTop(topPos)) / zoom);
 
-        int treeMouseX = (int) Math.floor(canvasX / zoom);
-        int treeMouseY = (int) Math.floor(canvasY / zoom);
-        AdvancementTabAccessor tab = (AdvancementTabAccessor) selectedTab;
-        int scrollX = (int) tab.arcanevault$getScrollX();
-        int scrollY = (int) tab.arcanevault$getScrollY();
-        for (AdvancementWidget widget : tab.arcanevault$getWidgets().values()) {
-            if (widget.isMouseOver(scrollX, scrollY, treeMouseX, treeMouseY)) {
-                return widget;
+        double scrollX = Double.NaN;
+        double scrollY = Double.NaN;
+        String wellspringPosition = "MISSING";
+        String matchedNode = "NONE";
+
+        if (selectedTab != null) {
+            AdvancementTabAccessor tab = (AdvancementTabAccessor) selectedTab;
+            scrollX = tab.arcanevault$getScrollX();
+            scrollY = tab.arcanevault$getScrollY();
+
+            for (AdvancementWidget candidate : tab.arcanevault$getWidgets().values()) {
+                if ("talent_tree/passive/resource/wellspring_1"
+                        .equals(candidate.getAdvancement().id().getPath())) {
+                    wellspringPosition = "(" + candidate.getX() + ", " + candidate.getY() + ")";
+                    break;
+                }
+            }
+
+            AdvancementWidget hovered = TalentHoverTracker.getHovered(selectedTab);
+            if (hovered == null) {
+                hovered = tab.arcanevault$getHovered();
+            }
+            if (hovered != null) {
+                matchedNode = hovered.getAdvancement().id().toString();
             }
         }
-        return null;
+
+        ArcaneVault.LOGGER.info(
+                "[Talent click] screen=({}, {}) canvas=({}, {}) scroll=({}, {}) zoom={} "
+                        + "wellspring_1={} match={}",
+                event.x(), event.y(), canvasX, canvasY, scrollX, scrollY, zoom,
+                wellspringPosition, matchedNode
+        );
     }
 
     private static boolean isInsideCanvas(MouseButtonEvent event, int leftPos, int topPos) {
