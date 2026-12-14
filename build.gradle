@@ -32,7 +32,7 @@ dependencies {
     implementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
 
     // Compile-time-only compatibility target; Better Advancements remains a separate client mod.
-    modCompileOnly("maven.modrinth:Q2OqKxDG:FQp3HIDr")
+    compileOnly "maven.modrinth:Q2OqKxDG:FQp3HIDr"
 
     // Penchant is loaded only by the GameTest source set, never by the shipped mod.
     gametestRuntimeOnly("maven.modrinth:penchant:0.6.2+mc26.3") {
