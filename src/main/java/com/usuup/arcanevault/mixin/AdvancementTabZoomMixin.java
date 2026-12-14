@@ -2,6 +2,8 @@ package com.usuup.arcanevault.mixin;
 
 import com.usuup.arcanevault.client.AdvancementScreenLayout;
 import com.usuup.arcanevault.client.AdvancementZoomState;
+import com.usuup.arcanevault.client.TalentHoverTracker;
+import com.usuup.arcanevault.mixin.AdvancementTabAccessor;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.advancements.AdvancementTab;
 import net.minecraft.client.gui.screens.advancements.AdvancementWidget;
@@ -16,6 +18,12 @@ import org.spongepowered.asm.mixin.injection.Redirect;
 /** Keeps vanilla Advancement rendering, hover, tooltips, and panning in one zoom coordinate space. */
 @Mixin(AdvancementTab.class)
 public abstract class AdvancementTabZoomMixin {
+    @Inject(method = "tick", at = @At("TAIL"))
+    private void arcanevault$captureVanillaHitTest(int mouseX, int mouseY, CallbackInfo ci) {
+        AdvancementTab tab = (AdvancementTab) (Object) this;
+        TalentHoverTracker.capture(tab, ((AdvancementTabAccessor) tab).arcanevault$getHovered());
+    }
+
     @ModifyVariable(method = "tick", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private int arcanevault$unscaleMouseX(int mouseX) {
         return (int) (mouseX / AdvancementZoomState.getZoom());
