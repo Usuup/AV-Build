@@ -77,6 +77,10 @@ public abstract class AdvancementsScreenWindowMixin {
         int width = AdvancementScreenLayout.windowWidth();
         int height = AdvancementScreenLayout.windowHeight();
         int corner = AdvancementScreenLayout.FRAME_CORNER_SIZE;
+        // The source frame is always the vanilla 252x140 region in a 256x256 atlas.
+        // Destination dimensions may grow, but source UVs must never grow with them.
+        final float rightU = u + 252 - corner;
+        final float bottomV = v + 140 - corner;
         int edgeTile = AdvancementScreenLayout.BACKGROUND_TILE_SIZE;
 
         if (width < corner * 2 || height < corner * 2) {
@@ -86,12 +90,12 @@ public abstract class AdvancementsScreenWindowMixin {
 
         // Four fixed-size corners.
         graphics.blit(pipeline, texture, x, y, u, v, corner, corner, textureWidth, textureHeight);
-        graphics.blit(pipeline, texture, x + width - corner, y, u + width - corner, v,
+        graphics.blit(pipeline, texture, x + width - corner, y, rightU, v,
                 corner, corner, textureWidth, textureHeight);
-        graphics.blit(pipeline, texture, x, y + height - corner, u, v + height - corner,
+        graphics.blit(pipeline, texture, x, y + height - corner, u, bottomV,
                 corner, corner, textureWidth, textureHeight);
         graphics.blit(pipeline, texture, x + width - corner, y + height - corner,
-                u + width - corner, v + height - corner, corner, corner, textureWidth, textureHeight);
+                rightU, bottomV, corner, corner, textureWidth, textureHeight);
 
         // Tile the top and bottom strips; never stretch the pixel-art border.
         for (int dx = 0; dx < width - corner * 2; dx += edgeTile) {
@@ -99,7 +103,7 @@ public abstract class AdvancementsScreenWindowMixin {
             graphics.blit(pipeline, texture, x + corner + dx, y, u + corner, v,
                     tileWidth, corner, textureWidth, textureHeight);
             graphics.blit(pipeline, texture, x + corner + dx, y + height - corner,
-                    u + corner, v + height - corner, tileWidth, corner, textureWidth, textureHeight);
+                    u + corner, bottomV, tileWidth, corner, textureWidth, textureHeight);
         }
 
         // Tile the left and right strips. The transparent center is left untouched
@@ -109,7 +113,7 @@ public abstract class AdvancementsScreenWindowMixin {
             graphics.blit(pipeline, texture, x, y + corner + dy, u, v + corner,
                     corner, tileHeight, textureWidth, textureHeight);
             graphics.blit(pipeline, texture, x + width - corner, y + corner + dy,
-                    u + width - corner, v + corner, corner, tileHeight, textureWidth, textureHeight);
+                    rightU, v + corner, corner, tileHeight, textureWidth, textureHeight);
         }
     }
 }
