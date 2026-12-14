@@ -80,7 +80,7 @@ public final class OathstrikeService {
   BEST_LUNGE_STREAKS.merge(id,streak,Math::max);
   Vec3 look=p.getLookAngle();
   p.setDeltaMovement(p.getDeltaMovement().scale(0.15D).add(look.scale(1.25D)));
-  p.hasImpulse=true;
+  p.connection.send(new ClientboundSetEntityMotionPacket(p));
   p.resetAttackStrengthTicker();
   LAST_SWORD_ATTACK_TICKS.put(id,now);
   if(p.level() instanceof ServerLevel l){
