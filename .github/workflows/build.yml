@@ -39,6 +39,54 @@ jobs:
         run: python3 tools/configure_profile.py --profile "${{ matrix.profile }}"
       - name: Validate resources
         run: python3 tools/validate_resources.py --root src/main/resources --loot-profile "${{ matrix.profile }}"
+      - name: Inspect vanilla Advancement bytecode (Minecraft 26.3 Mojang mappings)
+        run: |
+          cat > /tmp/advancement-audit.gradle <<'EOF'
+          allprojects {
+            afterEvaluate {
+              tasks.register("inspectVanillaAdvancementBytecode") {
+                doLast {
+                  def classMethods = [
+                    "net.minecraft.client.gui.screens.advancements.AdvancementsScreen": [
+                      "init", "repositionElements", "extractRenderState", "extractWindow",
+                      "extractInside", "extractTooltips", "mouseClicked", "mouseDragged",
+                      "mouseReleased", "mouseScrolled", "tick"
+                    ],
+                    "net.minecraft.client.gui.screens.advancements.AdvancementTab": [
+                      "extractContents", "extractTooltips", "tick", "scroll",
+                      "canScrollHorizontally", "canScrollVertically"
+                    ],
+                    "net.minecraft.client.gui.screens.advancements.AdvancementWidget": [
+                      "extractConnectivity", "extractRenderState", "extractHover", "isMouseOver",
+                      "getX", "getY", "getAdvancement"
+                    ],
+                    "net.minecraft.client.gui.screens.advancements.AdvancementTabType": [
+                      "extractRenderState", "getX", "getY", "getMax", "isMouseOver"
+                    ]
+                  ]
+                  def classpath = sourceSets.main.compileClasspath.asPath
+                  classMethods.each { className, names ->
+                    println("===== " + className + " =====")
+                    def output = new ByteArrayOutputStream()
+                    exec {
+                      commandLine "${System.getProperty('java.home')}/bin/javap",
+                        "-classpath", classpath, "-constants", "-c", "-p", className
+                      standardOutput = output
+                    }
+                    def inMethod = false
+                    output.toString("UTF-8").readLines().each { line ->
+                      if (line ==~ /^\\s*(public|protected|private).*;\\s*$/) {
+                        inMethod = names.any { line.contains(" " + it + "(") }
+                      }
+                      if (inMethod) println(line)
+                    }
+                  }
+                }
+              }
+            }
+          }
+          EOF
+          gradle --no-daemon -q -I /tmp/advancement-audit.gradle inspectVanillaAdvancementBytecode
       - name: Build mod JAR
         run: |
           gradle --no-daemon clean assemble
