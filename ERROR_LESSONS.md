@@ -1,0 +1,125 @@
+# ERROR_LESSONS
+
+## Historical — Better Advancements Talent selection integration
+
+**Status:** superseded by the 2026-12-14 architecture migration. Better Advancements is no longer a supported ArcaneVault integration.
+
+### Environment and artifact examined
+
+- Minecraft Java 26.3
+- Fabric Loader 0.20.1
+- ArcaneVault 2.0.0
+- Better Advancements 0.6.0.81 (Fabric)
+- Better Advancements source commit: `aeb99d07e624336c62559a0555b45d1d64d41d2c`
+- ArcaneVault Build #352 artifact: `AV-test-Oathstrike-1-5-2.0.0`
+- Build #352 JAR SHA-256: `2193e59417aa5e9f26d3b8f4f3203da34238c318716f785ede2e1dd6424bc9b2`
+- Source snapshot used by Build #352: `4da9167020da422169a56487e6bc7bf269f4e103`
+
+### Findings
+
+1. The JAR hash was verified against the artifact downloaded from GitHub Actions Build #352. The Better Advancements screen mixin, screen accessor, tab accessor, and Better Advancements mixin registration were present in that artifact.
+2. The Better Advancements mod ID was `betteradvancements`; the optional mixin plugin's mod-presence check used the correct ID.
+3. Better Advancements 0.6.0.81 calculated its window origin using `SIDE + (width - internalWidth) / 2` and `TOP + (height - internalHeight) / 2`. ArcaneVault's offsets (30 and 40) matched those constants.
+4. Better Advancements rendered tooltips by subtracting `left + PADDING` and `top + 2 * PADDING`, then called `BetterAdvancementWidget.isMouseOver(..., zoom)`.
+5. The confirmed source-level event-handling defect was that the Wellspring left-click branch updated `SelectedTalentNode` but returned without setting the cancellable callback's return value. The same click could continue through the remaining click handlers.
+6. The corrected historical Better Advancements branch consumed the selection click with `cir.setReturnValue(true)`. This fix is retained as a lesson, not as an active dependency.
+
+---
+
+## Architecture migration — vanilla AdvancementsScreen Talent interface (2026-12-14)
+
+**Status:** source implementation complete; Build/GameTest and manual client verification pending.
+
+### Approved architecture
+
+- Use Minecraft's vanilla `AdvancementsScreen` opened with `L` as the Talent interface.
+- Remove Better Advancements as a compile-time target, runtime suggestion, Mixin target, accessor, and optional Mixin plugin condition.
+- Keep the existing vanilla Advancement root and tab system.
+- Wellspring I/II/III: left-click selects exactly one node; the selected node gets a visible outline and an actionbar instruction. Right-clicking Wellspring Vessel in inventory continues to request one level, with server-side validation.
+- Alveus: right-click its node directly to request unlock; server-side requirements remain authoritative.
+- Do not modify Oathstrike, Quarry, Leyline, or Preservation.
+
+### Minecraft 26.3 bytecode verification
+
+The mapped Minecraft 26.3 classes were inspected with `javap -constants -c -p` against the actual compile classpath on the public AV-Build runner. The audit confirmed the following method bodies and invocation order:
+
+- `AdvancementsScreen.repositionElements` centers the vanilla panel using constants 252 and 140. `mouseClicked` independently recalculates the tab hit-test origin using those same dimensions.
+- `AdvancementsScreen.extractWindow` blits `textures/gui/advancements/window.png` from UV (0,0), destination 252 × 140, texture size 256 × 256. The title is rendered separately at the original inset, so it remains at (left + 8, top + 6).
+- `AdvancementsScreen.extractInside` renders the canvas at inset (9,18), with inside dimensions 234 × 113; the empty-state text uses center offsets 117 and 56.
+- `AdvancementsScreen.extractTooltips` translates the graphics matrix to (left + 9, top + 18) before calling the selected tab's tooltip renderer.
+- `AdvancementTab.extractContents` enables scissor for 234 × 113, centers the root at (117,56), draws 16 × 16 background tiles across loop bounds -1..15 and -1..8, then renders connectivity and widget states.
+- `AdvancementTab.tick` checks mouse bounds against 234 × 113 and passes the relative mouse coordinates with `scrollX/scrollY` to `AdvancementWidget.isMouseOver`.
+- `AdvancementTab.scroll` uses 234 × 113 for clamping. `canScrollHorizontally` and `canScrollVertically` use those same viewport dimensions.
+- `AdvancementTab.extractTooltips` calls `AdvancementWidget.extractHover`; its vertical placement uses the 113-pixel vanilla canvas boundary.
+- `AdvancementsScreen.mouseScrolled` passes wheel deltas multiplied by 16 to `AdvancementTab.scroll`; mouse dragging also calls the same scroll method.
+- `AdvancementTabType` uses tab dimensions 28 × 32 and max 8 for ABOVE/BELOW, and 32 × 28 and max 5 for LEFT/RIGHT. RIGHT tabs use x=248; BELOW tabs use y=136. The last-tab sprite checks the enum's `max` field.
+
+### Implementation rules
+
+- Dynamic window width/height use 85% of the GUI-scaled viewport, with vanilla 252 × 140 as the preferred minimum. If the actual viewport is smaller than that minimum, fit to the viewport instead of allowing negative origins.
+- The window frame uses fixed 24 × 24 corners and 16-pixel tiled edge strips. The transparent center is not redrawn over the tree. The title stays at its vanilla inset.
+- Tab edge offsets and per-edge capacity are derived from dynamic window dimensions. Base capacities remain 8 top/bottom and 5 left/right at vanilla 252 × 140.
+- The inside scissor and background tile loops use the actual dynamic inside dimensions.
+- Tree centering uses the zoom-adjusted visible canvas center (inside dimensions divided by zoom), not the raw screen-pixel center.
+- Rendered connectivity and widgets are scaled around the canvas origin. The background remains viewport-sized and unscaled.
+- Mouse coordinates are divided by zoom before vanilla tab hit testing. The same zoom-adjusted visible dimensions are used for bounds checks, scroll clamping, and scroll capability checks.
+- Scroll and drag deltas are divided by zoom, preserving screen-space panning speed.
+- Hover rendering and its tooltip use the same matrix transform as the tree; the tooltip's screen-edge decision is adjusted for the zoomed canvas.
+- Ctrl + mouse wheel changes zoom from 0.5× to 1.6× in 0.1× steps and adjusts scroll offsets so the point beneath the cursor remains anchored.
+- The Talent End Gateway background replaces the vanilla tile loop with one fill covering the complete dynamic canvas. Non-Talent tabs keep their vanilla background.
+- The old fixed-position Talent tooltip override was removed because it prevented hover tooltips from following zoomed nodes.
+- The selection outline is drawn around the actual 26 × 26 advancement frame, not the widget's outer origin.
+- `LocalPlayer.displayClientMessage(Component, boolean)` is not present in 26.3. The selection instruction uses `Minecraft.getInstance().gui.hud.setOverlayMessage(Component, boolean)`.
+
+### Source changes
+
+- Better Advancements compile-only dependency, metadata suggestion, mixins/accessors, and conditional plugin were removed.
+- Vanilla Advancement window, tab positions, tab capacity, inside canvas, background tiling, hover, scroll, and tooltip paths now share the responsive geometry and zoom state.
+- Added the nine-slice frame, cursor-anchored Ctrl + wheel zoom, zoom-aware hover and panning, dynamic tab capacity, and full-canvas End Gateway background.
+- Wellspring selection feedback and visual outline are retained. Alveus direct right-click and Vessel unlock payload/server validation are unchanged.
+- No Oathstrike, Quarry, Leyline, or Preservation gameplay files were changed.
+
+### Verification checklist
+
+- [ ] Build through `Usuup/AV-Build` only; never run Build/GameTest workflows in the private source repository.
+- [ ] Run all GameTests and inspect the exact resulting JAR and metadata.
+- [ ] Inspect the JAR for absence of Better Advancements references/classes and presence of all vanilla layout/zoom mixins.
+- [ ] Launch Minecraft 26.3 client and test `L`, large responsive panel, 9-slice frame, title position, and tab placement.
+- [ ] Test Ctrl + Scroll in/out at minimum, default, and maximum zoom; verify the cursor anchor does not jump.
+- [ ] Test normal scroll and drag panning at every zoom level.
+- [ ] Test node hover, tooltip placement, Wellspring I/II/III selection and highlight, then right-click Vessel to unlock one level.
+- [ ] Test Alveus direct right-click and its Wellspring I + 3,000 Vessel XP requirements.
+- [ ] Test small and wide windows, multiple GUI scales, resize, tab switching, and screen close/reopen.
+- [ ] Confirm Oathstrike, Quarry, Leyline, and Preservation regressions are absent.
+
+Do not mark the migration 100% complete until the exact client GUI and interaction checks are confirmed in-game.
+
+
+## Client regression — vanilla Talent hover and frame atlas (2026-12-14)
+
+**Reported on Build #363:** Talent node icons rendered at one location but hover/click hit-tests resolved elsewhere; the expanded panel also showed a dark right-side strip and a degraded/dark frame.
+
+### Root-cause candidates confirmed in source audit
+
+1. Click handling read the tab's mutable `hovered` field directly and had no explicit shared contract with the last completed vanilla hit-test. The click path must consume a centralized `TalentHoverTracker` result captured immediately after `AdvancementTab.tick`; it must not reconstruct screen-space coordinates independently.
+2. The 9-slice frame incorrectly derived right and bottom source UV coordinates from the expanded destination width/height (`u + width - corner`, `v + height - corner`). The source atlas remains the vanilla 252x140 frame regardless of destination dimensions. Expanded destination sizes therefore sampled outside the intended frame region, producing invalid/dark border pixels and seams.
+3. The canvas geometry contract is `insideLeft = left + 9`, `insideTop = top + 18`, `insideWidth = windowWidth - 18`, and `insideHeight = windowHeight - 27`. The right and bottom edges must be derived from those same values.
+
+### Patch applied
+
+- Added `client/TalentHoverTracker` as the single source of truth for the last hit-tested widget and its owning tab.
+- `AdvancementTabZoomMixin.tick` captures the exact `hovered` widget after vanilla's zoom-adjusted hit-test completes.
+- `AdvancementsScreenWellspringMixin.mouseClicked` reads only the tracker for the selected tab; it no longer independently calculates a screen-space hitbox. Existing Wellspring actionbar/selection and Alveus direct-right-click behavior remain intact.
+- Fixed 9-slice source UVs to use the fixed vanilla atlas coordinates: right edge U=228 and bottom edge V=116 for 24px corners in the 252x140 source region. Destination width/height remain dynamic.
+- The frame blit uses the normal white-tinted GuiGraphicsExtractor blit path; no dark tint is applied.
+
+### Verification required
+
+- [ ] Build and all GameTests pass on public AV-Build.
+- [ ] Inspect final JAR for tracker class and updated mixins.
+- [ ] In client, hover and click Wellspring I/II/III and Alveus at zoom 0.5x, 1.0x, and 1.6x.
+- [ ] Verify cursor hit-test remains aligned after panning and tab switching.
+- [ ] Verify all four frame edges, corners, and right-side canvas edge have no dark seam/gap.
+- [ ] Re-test Vessel unlock and Alveus server validation.
+
+Do not mark client verification complete until these tests are repeated in-game.
