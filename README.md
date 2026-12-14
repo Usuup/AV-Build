@@ -76,6 +76,8 @@ Penchant is an optional companion mod. It is not bundled with ArcaneVault and is
 
 The public mirror runs only the release JAR build and package/resource validation with Java 25 / Gradle 9.8.1. GameTest source, workflows, reports, and QA artifacts remain in the private source repository. Build success does not replace manual in-world or multiplayer verification.
 
+Private source snapshot used for this build: `af1af1a6d84ab14a905fb07a86cefb616053f92a`.
+
 Snapshot note: this revision includes Oathstrike Levels I–V, Penchant menu/progression exclusion, Oathstrike localization, louder combat sound feedback, the Lunge timing-miss fix, and a corrected Text Component-aware resource validator. The forging acquisition flow and manual in-game verification remain pending.
 
 ## Repository role
