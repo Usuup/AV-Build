@@ -56,12 +56,12 @@ public abstract class AdvancementsScreenWellspringMixin {
                     default -> "";
                 };
                 if (!level.isEmpty() && Minecraft.getInstance().player != null) {
-                    Minecraft.getInstance().player.displayClientMessage(
+                    Minecraft.getInstance().gui.hud.setOverlayMessage(
                             Component.literal(
                                     "Selected: Wellspring " + level
                                             + " — Right-click Wellspring Vessel in inventory to unlock"
                             ),
-                            true
+                            false
                     );
                 }
                 // Selection is a completed action; do not let the same click start a drag.
