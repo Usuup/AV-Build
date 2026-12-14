@@ -1,0 +1,79 @@
+{
+  "parent": "arcanevault:talent_tree/skill/offensive/oathstrike_4",
+  "display": {
+    "icon": {
+      "id": "minecraft:diamond_sword"
+    },
+    "title": [
+      {
+        "text": "Oathstrike Talent 5",
+        "color": "#FFD166",
+        "bold": true
+      }
+    ],
+    "description": [
+      {
+        "text": "Jalur Talent: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Oathstrike",
+        "color": "#FFAA00"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Progres: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Level 5 / 10",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Syarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Milestone Enchantment Oathstrike dan quest terkait. Validasi unlock serta efek Talent belum diaktifkan pada tahap struktur ini.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Status: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Node struktur / placeholder.",
+        "color": "#FFAA00"
+      }
+    ],
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false,
+    "position": {
+      "x": 0,
+      "y": 1
+    }
+  },
+  "criteria": {
+    "unimplemented": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "unimplemented"
+    ]
+  ]
+}

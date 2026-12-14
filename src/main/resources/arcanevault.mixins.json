@@ -16,8 +16,11 @@
     "AdvancementTabAccessor",
     "AdvancementsScreenWellspringMixin",
     "AdvancementTabEndGatewayBackgroundMixin",
+    "AdvancementTabTooltipLayoutMixin",
     "PlayerRendererOathstrikeParryMixin",
     "MinecraftOathstrikeLungeMixin"
   ],
-  "injectors": { "defaultRequire": 1 }
+  "injectors": {
+    "defaultRequire": 1
+  }
 }

@@ -33,7 +33,9 @@ import java.util.Map;
 import java.util.UUID;
 public final class OathstrikeService {
  public static final int PARRY_WINDOW_TICKS=3,PARRY_STUN_TICKS=40;
- private static final Map<UUID,Long> REQUESTS=new HashMap<>(),COOLDOWNS=new HashMap<>(),LAST_SWORD_ATTACK_TICKS=new HashMap<>();
+ private static final Map<UUID,Long> REQUESTS=new HashMap<>(),COOLDOWNS=new HashMap<>();
+ private static final Map<UUID,LungeChargeState> LUNGE_CHARGES=new HashMap<>();
+ private static final int LUNGE_MAX_CHARGES=3,LUNGE_USE_DELAY_TICKS=10,LUNGE_RECHARGE_TICKS=30;
  private static final Map<UUID,Long> LAST_SWEEP_ATTACK_TICKS=new HashMap<>();
  private static final Map<UUID,UUID> PARRY_STUN_OWNERS=new HashMap<>(),STRIKE_CRIT_OWNERS=new HashMap<>();
  private static final Map<UUID,HealingState> SAMSARA_HEALING=new HashMap<>();
@@ -43,7 +45,7 @@ public final class OathstrikeService {
   ServerLivingEntityEvents.AFTER_DEATH.register(OathstrikeService::onEntityDeath);
   ServerLivingEntityEvents.AFTER_DAMAGE.register((entity,source,baseDamage,damageTaken,blocked)->{if(entity instanceof ServerPlayer player)tryActivateSamsara(player);});}
  public static void requestParry(ServerPlayer p){if(p!=null&&p.isAlive()&&OathstrikeEnchantment.getLevel(p.getMainHandItem())>0)REQUESTS.put(p.getUUID(),p.level().getGameTime());}
- public static void onDisconnect(ServerPlayer p){if(p!=null){REQUESTS.remove(p.getUUID());COOLDOWNS.remove(p.getUUID());LAST_SWORD_ATTACK_TICKS.remove(p.getUUID());LAST_SWEEP_ATTACK_TICKS.remove(p.getUUID());SAMSARA_HEALING.remove(p.getUUID());}}
+ public static void onDisconnect(ServerPlayer p){if(p!=null){REQUESTS.remove(p.getUUID());COOLDOWNS.remove(p.getUUID());LUNGE_CHARGES.remove(p.getUUID());LAST_SWEEP_ATTACK_TICKS.remove(p.getUUID());SAMSARA_HEALING.remove(p.getUUID());}}
  public static boolean isWithinParryWindow(long now,long start){return now>=start&&now-start<=PARRY_WINDOW_TICKS;}
  public static int getParryCooldownTicks(double speed){if(!Double.isFinite(speed)||speed<=0)return 1;return Math.max(1,(int)Math.ceil(10.0D/speed));}
  public static boolean rollStrikeCritical(float roll){return roll>=0.0F&&roll<0.75F;}
@@ -69,34 +71,32 @@ public final class OathstrikeService {
   return p.fallDistance>0.0F&&!p.isInWater()&&!p.isSprinting()&&!p.isPassenger()&&!p.hasEffect(MobEffects.BLINDNESS);
  }
 
- public static void onNormalSwordAttack(ServerPlayer p){
-  if(p!=null&&OathstrikeEnchantment.getLevel(p.getMainHandItem())>=3)LAST_SWORD_ATTACK_TICKS.put(p.getUUID(),p.level().getGameTime());
- }
+ // Kept as a no-op for the existing attack mixin; Lunge no longer tracks Sword cooldown timing.
+ public static void onNormalSwordAttack(ServerPlayer p){}
  public static boolean isSweepCandidate(ServerPlayer p,net.minecraft.world.entity.Entity target){return p!=null&&target instanceof LivingEntity&&OathstrikeEnchantment.getLevel(p.getMainHandItem())>=4&&p.getAttackStrengthScale(0.5F)>0.9F&&p.onGround()&&!p.isSprinting()&&!p.isInWater()&&!p.isPassenger()&&!p.hasEffect(MobEffects.BLINDNESS);}
- public static boolean isLungeTimingSuccess(long elapsed,float cooldown){
-  return Float.isFinite(cooldown)&&cooldown>0.0F&&elapsed>=cooldown-2.0F&&elapsed<=cooldown+2.0F;
- }
+ // Legacy helper retained for compatibility with existing tests; requestLunge no longer uses Sword timing.
+ public static boolean isLungeTimingSuccess(long elapsed,float cooldown){return Float.isFinite(cooldown)&&cooldown>0.0F&&elapsed>=cooldown-2.0F&&elapsed<=cooldown+2.0F;}
  public static float getLungeSuccessPitch(int streak){return 0.8F+Math.min(Math.max(0,streak),100)*0.01F;}
  public static int getLungeStreak(int current,boolean success){return success?Math.max(0,current)+1:0;}
  public static void requestLunge(ServerPlayer p){
   if(p==null||!p.isAlive()||OathstrikeEnchantment.getLevel(p.getMainHandItem())<3)return;
   UUID id=p.getUUID();long now=p.level().getGameTime();
-  Long last=LAST_SWORD_ATTACK_TICKS.get(id);
-  boolean timing=last==null?p.getAttackStrengthScale(0.0F)>=0.84F:isLungeTimingSuccess(now-last,p.getCurrentItemAttackStrengthDelay());
-  if(!timing){
-   OathstrikeSavedData failedData=OathstrikeSavedData.get(p.level().getServer());failedData.get(id).lungeStreak=0;failedData.markDirty(); // A timing miss resets only the streak; it must not restart the vanilla Sword cooldown or move the timing anchor.
-   if(p.level() instanceof ServerLevel l){l.playSound(null,p.blockPosition(),SoundEvents.NOTE_BLOCK_BASS.value(),SoundSource.PLAYERS,1.0F,0.5F);l.sendParticles(ParticleTypes.SMOKE,p.getX(),p.getY()+0.1D,p.getZ(),10,0.25D,0.05D,0.25D,0.02D);}
-   p.sendSystemMessage(Component.literal("Lunge timing missed — streak reset."),true);return;
+  LungeChargeState charges=LUNGE_CHARGES.computeIfAbsent(id,ignored->new LungeChargeState());
+  charges.update(now);
+  if(!charges.canUse(now)){
+   p.sendSystemMessage(Component.literal("Lunge can be used again after 0.5 seconds."),true);return;
+  }
+  if(charges.charges<=0){
+   p.sendSystemMessage(Component.literal("No Lunge Charges available. Recharge: 1 Charge every 1.5 seconds."),true);return;
   }
   if(!LeylineSavedData.get(p.level().getServer()).spend(id,4)){
    p.sendSystemMessage(Component.literal("Lunge requires 4 Leyline XP."),true);return;
   }
+  charges.consume(now);
   OathstrikeSavedData data=OathstrikeSavedData.get(p.level().getServer());OathstrikeSavedData.PlayerProgress progress=data.get(id);int streak=getLungeStreak(progress.lungeStreak,true);progress.lungeStreak=streak;progress.bestLungeStreak=Math.max(progress.bestLungeStreak,streak);data.markDirty();
   Vec3 look=p.getLookAngle();
   p.setDeltaMovement(p.getDeltaMovement().scale(0.15D).add(look.scale(1.25D)));
   p.connection.send(new ClientboundSetEntityMotionPacket(p));
-  p.resetAttackStrengthTicker();
-  LAST_SWORD_ATTACK_TICKS.put(id,now);
   if(p.level() instanceof ServerLevel l){
    for(int i=0;i<9;i++){
     double x=p.getX()-look.x*(0.35D+i*0.18D),y=p.getY()+0.25D-look.y*(0.35D+i*0.18D),z=p.getZ()-look.z*(0.35D+i*0.18D);
@@ -106,9 +106,9 @@ public final class OathstrikeService {
    l.playSound(null,p.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,1.2F,1.5F);
    l.playSound(null,p.blockPosition(),SoundEvents.EXPERIENCE_ORB_PICKUP,SoundSource.PLAYERS,0.75F,getLungeSuccessPitch(streak));
   }
+  p.sendSystemMessage(Component.literal("Lunge Charge: "+charges.charges+"/"+LUNGE_MAX_CHARGES),true);
   if(streak>=100)p.sendSystemMessage(Component.literal("Lunge Mastery: 100 consecutive Lunges!"),true);
  }
-
 
  public static float getWhirlwindDamage(float baseDamage,int sweepingEdgeLevel){int level=Math.max(0,Math.min(3,sweepingEdgeLevel));return Math.max(0.0F,baseDamage)*0.6F*(1.0F+(level/(float)(level+1)));}
  public static double getWhirlwindRadius(int sweepingEdgeLevel){return 3.0D+Math.max(0,Math.min(3,sweepingEdgeLevel))*0.5D;}
@@ -178,11 +178,31 @@ public final class OathstrikeService {
  private static void tickServer(MinecraftServer server){
   expireRequests(server);
   for(ServerPlayer p:server.getPlayerList().getPlayers()){
-   long now=p.level().getGameTime();HealingState healing=SAMSARA_HEALING.get(p.getUUID());
+   long now=p.level().getGameTime();LungeChargeState lunge=LUNGE_CHARGES.get(p.getUUID());if(lunge!=null)lunge.update(now);HealingState healing=SAMSARA_HEALING.get(p.getUUID());
    if(healing!=null&&now>=healing.nextPulse){p.heal(p.getMaxHealth()*0.05F);healing.pulses++;healing.nextPulse+=10;if(healing.pulses>=10)SAMSARA_HEALING.remove(p.getUUID());}
    tryActivateSamsara(p);
    OathstrikeSavedData.PlayerProgress progress=OathstrikeSavedData.get(server).get(p.getUUID());
    if(progress.activeCycleDeadline>0&&now>progress.activeCycleDeadline){progress.activeCycleDeadline=0;progress.activeCycleKills=0;OathstrikeSavedData.get(server).markDirty();}
+  }
+ }
+ static final class LungeChargeState{
+  private int charges=LUNGE_MAX_CHARGES;
+  private long lastUseTick=Long.MIN_VALUE;
+  private long nextRechargeTick;
+  int charges(){return charges;}
+  boolean canUse(long now){return lastUseTick==Long.MIN_VALUE||now-lastUseTick>=LUNGE_USE_DELAY_TICKS;}
+  void consume(long now){
+   boolean wasFull=charges==LUNGE_MAX_CHARGES;
+   charges--;
+   lastUseTick=now;
+   if(wasFull)nextRechargeTick=now+LUNGE_RECHARGE_TICKS;
+  }
+  void update(long now){
+   while(charges<LUNGE_MAX_CHARGES&&nextRechargeTick>0&&now>=nextRechargeTick){
+    charges++;
+    if(charges<LUNGE_MAX_CHARGES)nextRechargeTick+=LUNGE_RECHARGE_TICKS;
+    else nextRechargeTick=0;
+   }
   }
  }
  private static final class HealingState{private long nextPulse;private int pulses;private HealingState(long nextPulse,int pulses){this.nextPulse=nextPulse;this.pulses=pulses;}}

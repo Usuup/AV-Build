@@ -62,7 +62,7 @@ public final class PenchantProgressIntegration {
     }
 
     /**
-     * Gives +5 progress to every levelable Penchant enchantment on each of the
+     * Gives +2 progress to every levelable Penchant enchantment on each of the
      * six equipment slots. This is per absorbed orb, not per XP point.
      */
     public static void onExperienceOrbAbsorbed(ServerPlayer player) {
@@ -82,7 +82,7 @@ public final class PenchantProgressIntegration {
             }
 
             try {
-                method.invoke(null, stack, 5, player);
+                method.invoke(null, stack, 2, player);
             } catch (IllegalAccessException | InvocationTargetException exception) {
                 ENABLED_PLAYERS.remove(player.getUUID());
                 ArcaneVault.LOGGER.error(
