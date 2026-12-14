@@ -2,6 +2,7 @@ package com.usuup.arcanevault;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 import java.util.HashMap;
@@ -24,7 +25,7 @@ public final class OathstrikeSavedData extends SavedData {
   Codec.LONG.optionalFieldOf("activeCycleDeadline",0L).forGetter(p->p.activeCycleDeadline)
  ).apply(i,PlayerProgress::new));
  private static final Codec<Map<String,PlayerProgress>> CODEC=Codec.unboundedMap(Codec.STRING,PROGRESS_CODEC);
- public static final SavedDataType<OathstrikeSavedData> TYPE=new SavedDataType<>("arcanevault_oathstrike",OathstrikeSavedData::new,CODEC,null);
+ public static final SavedDataType<OathstrikeSavedData> TYPE=new SavedDataType<>(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,"oathstrike_progress"),OathstrikeSavedData::new,CODEC,null);
  private final Map<String,PlayerProgress> players;
  public OathstrikeSavedData(){this(new HashMap<>());}
  private OathstrikeSavedData(Map<String,PlayerProgress> players){this.players=new HashMap<>(players);}
