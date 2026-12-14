@@ -64,18 +64,18 @@ jobs:
                       "extractRenderState", "getX", "getY", "getMax", "isMouseOver"
                     ]
                   ]
-                  def classpath = sourceSets.main.compileClasspath.asPath
+                  def classpath = project.sourceSets.main.compileClasspath.asPath
                   classMethods.each { className, names ->
                     println("===== " + className + " =====")
                     def output = new ByteArrayOutputStream()
-                    exec {
+                    project.exec {
                       commandLine "${System.getProperty('java.home')}/bin/javap",
                         "-classpath", classpath, "-constants", "-c", "-p", className
                       standardOutput = output
                     }
                     def inMethod = false
                     output.toString("UTF-8").readLines().each { line ->
-                      if (line ==~ /^\\s*(public|protected|private).*;\\s*$/) {
+                      if (line ==~ /^\s*(public|protected|private).*;\s*$/) {
                         inMethod = names.any { line.contains(" " + it + "(") }
                       }
                       if (inMethod) println(line)
