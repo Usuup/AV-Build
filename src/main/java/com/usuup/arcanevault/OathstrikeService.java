@@ -72,6 +72,7 @@ public final class OathstrikeService {
  public static void onNormalSwordAttack(ServerPlayer p){
   if(p!=null&&OathstrikeEnchantment.getLevel(p.getMainHandItem())>=3)LAST_SWORD_ATTACK_TICKS.put(p.getUUID(),p.level().getGameTime());
  }
+ public static boolean isSweepCandidate(ServerPlayer p,net.minecraft.world.entity.Entity target){return p!=null&&target instanceof LivingEntity&&OathstrikeEnchantment.getLevel(p.getMainHandItem())>=4&&p.getAttackStrengthScale(0.5F)>0.9F&&p.onGround()&&!p.isSprinting()&&!p.isInWater()&&!p.isPassenger()&&!p.hasEffect(MobEffects.BLINDNESS);}
  public static boolean isLungeTimingSuccess(long elapsed,float cooldown){
   return Float.isFinite(cooldown)&&cooldown>0.0F&&elapsed>=cooldown-2.0F&&elapsed<=cooldown+2.0F;
  }
@@ -90,8 +91,7 @@ public final class OathstrikeService {
   if(!LeylineSavedData.get(p.level().getServer()).spend(id,4)){
    p.sendSystemMessage(Component.literal("Lunge requires 4 Leyline XP."),true);return;
   }
-  int streak=LUNGE_STREAKS.merge(id,1,Integer::sum);
-  BEST_LUNGE_STREAKS.merge(id,streak,Math::max);
+  OathstrikeSavedData data=OathstrikeSavedData.get(p.level().getServer());OathstrikeSavedData.PlayerProgress progress=data.get(id);int streak=getLungeStreak(progress.lungeStreak,true);progress.lungeStreak=streak;progress.bestLungeStreak=Math.max(progress.bestLungeStreak,streak);data.markDirty();
   Vec3 look=p.getLookAngle();
   p.setDeltaMovement(p.getDeltaMovement().scale(0.15D).add(look.scale(1.25D)));
   p.connection.send(new ClientboundSetEntityMotionPacket(p));
