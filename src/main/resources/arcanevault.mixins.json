@@ -8,7 +8,8 @@
     "ServerPlayerLeylineExperienceMixin",
     "EnchantmentSupportedItemMixin",
     "TalentTreeNodeOrderMixin",
-    "TalentTreeVisibilityMixin"
+    "TalentTreeVisibilityMixin",
+    "LivingEntityOathstrikeMixin"
   ],
   "client": [
     "AdvancementTabAccessor",
