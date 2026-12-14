@@ -48,12 +48,12 @@ public abstract class AdvancementTabZoomMixin {
 
     @ModifyConstant(method = "extractContents", constant = @Constant(intValue = 117))
     private int arcanevault$centerTreeX(int original) {
-        return AdvancementScreenLayout.insideWidth() / 2;
+        return AdvancementScreenLayout.visibleWidth() / 2;
     }
 
     @ModifyConstant(method = "extractContents", constant = @Constant(intValue = 56))
     private int arcanevault$centerTreeY(int original) {
-        return AdvancementScreenLayout.insideHeight() / 2;
+        return AdvancementScreenLayout.visibleHeight() / 2;
     }
 
     @ModifyConstant(method = "extractContents", constant = @Constant(intValue = 15))
