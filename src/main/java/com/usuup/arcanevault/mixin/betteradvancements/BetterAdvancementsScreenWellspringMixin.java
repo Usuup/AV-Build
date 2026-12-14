@@ -23,7 +23,12 @@ public abstract class BetterAdvancementsScreenWellspringMixin {
     @Unique private static final int ARCANEVAULT_TOP = 40;
     @Unique private static final int ARCANEVAULT_PADDING = 9;
 
-    @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true, remap = false)
+    @Inject(
+            method = "mouseClicked(Lnet/minecraft/client/input/MouseButtonEvent;Z)Z",
+            at = @At("HEAD"),
+            cancellable = true,
+            remap = false
+    )
     private void arcanevault$handleTalentNodeClick(
             MouseButtonEvent event,
             boolean doubleClick,
@@ -46,6 +51,9 @@ public abstract class BetterAdvancementsScreenWellspringMixin {
 
         if (event.button() == 0) {
             SelectedTalentNode.selectWellspring(id);
+            // Treat Talent-node selection as handled instead of forwarding the same
+            // click into Better Advancements' and Screen's remaining click handlers.
+            cir.setReturnValue(true);
             return;
         }
 
@@ -67,6 +75,8 @@ public abstract class BetterAdvancementsScreenWellspringMixin {
         }
 
         Screen screen = (Screen) (Object) this;
+        // These offsets and the content insets mirror BetterAdvancementsScreen's
+        // renderToolTips() path; do not add a second window offset.
         int left = ARCANEVAULT_SIDE + (screen.width - screenAccessor.arcanevault$getInternalWidth()) / 2;
         int top = ARCANEVAULT_TOP + (screen.height - screenAccessor.arcanevault$getInternalHeight()) / 2;
         double mouseX = event.x() - left - ARCANEVAULT_PADDING;
