@@ -2,8 +2,22 @@
   "description": {
     "translate": "enchantment.arcanevault.oathstrike"
   },
-  "supported_items": "#minecraft:enchantable/sword",
-  "primary_items": "#minecraft:enchantable/sword",
+  "supported_items": [
+    "minecraft:wooden_sword",
+    "minecraft:stone_sword",
+    "minecraft:iron_sword",
+    "minecraft:golden_sword",
+    "minecraft:diamond_sword",
+    "minecraft:netherite_sword"
+  ],
+  "primary_items": [
+    "minecraft:wooden_sword",
+    "minecraft:stone_sword",
+    "minecraft:iron_sword",
+    "minecraft:golden_sword",
+    "minecraft:diamond_sword",
+    "minecraft:netherite_sword"
+  ],
   "weight": 1,
   "max_level": 10,
   "min_cost": {
