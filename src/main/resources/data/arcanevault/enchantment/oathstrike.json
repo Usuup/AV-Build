@@ -2,8 +2,8 @@
   "description": {
     "translate": "enchantment.arcanevault.oathstrike"
   },
-  "supported_items": "minecraft:enchantable/sword",
-  "primary_items": "minecraft:enchantable/sword",
+  "supported_items": "#minecraft:enchantable/sword",
+  "primary_items": "#minecraft:enchantable/sword",
   "weight": 1,
   "max_level": 10,
   "min_cost": {
