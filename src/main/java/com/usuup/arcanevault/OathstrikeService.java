@@ -55,12 +55,12 @@ public final class OathstrikeService {
   float baseDamage=(float)p.getAttributeValue(Attributes.ATTACK_DAMAGE);
   if(baseDamage<=0.0F)return damage;
   weapon.hurtAndBreak(25,level,p,stack->p.onEquippedItemBroken(stack,EquipmentSlot.MAINHAND));
-  level.playSound(null,target.blockPosition(),SoundEvents.PLAYER_ATTACK_CRIT,SoundSource.PLAYERS,1.0F,0.9F);
-  level.playSound(null,target.blockPosition(),SoundEvents.PLAYER_ATTACK_STRONG,SoundSource.PLAYERS,0.8F,1.1F);
+  level.playSound(null,target.blockPosition(),SoundEvents.PLAYER_ATTACK_CRIT,SoundSource.PLAYERS,1.5F,0.9F);
+  level.playSound(null,target.blockPosition(),SoundEvents.PLAYER_ATTACK_STRONG,SoundSource.PLAYERS,1.2F,1.1F);
   level.sendParticles(ParticleTypes.ENCHANTED_HIT,target.getX(),target.getY()+target.getBbHeight()*0.5D,target.getZ(),15,0.3D,0.3D,0.3D,0.08D);
   level.sendParticles(ParticleTypes.SWEEP_ATTACK,target.getX(),target.getY()+target.getBbHeight()*0.5D,target.getZ(),1,0.0D,0.0D,0.0D,0.0D);
   if(isVanillaCritical(p)){
-   level.playSound(null,target.blockPosition(),SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(),SoundSource.PLAYERS,0.45F,1.6F);
+   level.playSound(null,target.blockPosition(),SoundEvents.RESPAWN_ANCHOR_DEPLETE.value(),SoundSource.PLAYERS,0.9F,1.6F);
    level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,target.getX(),target.getY()+target.getBbHeight()*0.5D,target.getZ(),20,0.5D,0.5D,0.5D,0.04D);
   }
   return damage+getStrikeCriticalBonus(baseDamage);
@@ -84,9 +84,9 @@ public final class OathstrikeService {
   Long last=LAST_SWORD_ATTACK_TICKS.get(id);
   boolean timing=last==null?p.getAttackStrengthScale(0.0F)>=0.84F:isLungeTimingSuccess(now-last,p.getCurrentItemAttackStrengthDelay());
   if(!timing){
-   OathstrikeSavedData failedData=OathstrikeSavedData.get(p.level().getServer());failedData.get(id).lungeStreak=0;failedData.markDirty();LAST_SWORD_ATTACK_TICKS.put(id,now);p.resetAttackStrengthTicker();
-   if(p.level() instanceof ServerLevel l){l.playSound(null,p.blockPosition(),SoundEvents.NOTE_BLOCK_BASS.value(),SoundSource.PLAYERS,0.8F,0.5F);l.sendParticles(ParticleTypes.SMOKE,p.getX(),p.getY()+0.1D,p.getZ(),10,0.25D,0.05D,0.25D,0.02D);}
-   p.sendSystemMessage(Component.literal("Lunge missed — streak reset."),true);return;
+   OathstrikeSavedData failedData=OathstrikeSavedData.get(p.level().getServer());failedData.get(id).lungeStreak=0;failedData.markDirty(); // A timing miss resets only the streak; it must not restart the vanilla Sword cooldown or move the timing anchor.
+   if(p.level() instanceof ServerLevel l){l.playSound(null,p.blockPosition(),SoundEvents.NOTE_BLOCK_BASS.value(),SoundSource.PLAYERS,1.0F,0.5F);l.sendParticles(ParticleTypes.SMOKE,p.getX(),p.getY()+0.1D,p.getZ(),10,0.25D,0.05D,0.25D,0.02D);}
+   p.sendSystemMessage(Component.literal("Lunge timing missed — streak reset."),true);return;
   }
   if(!LeylineSavedData.get(p.level().getServer()).spend(id,4)){
    p.sendSystemMessage(Component.literal("Lunge requires 4 Leyline XP."),true);return;
@@ -103,8 +103,8 @@ public final class OathstrikeService {
     l.sendParticles(ParticleTypes.CLOUD,x,y,z,1,0.08D,0.06D,0.08D,0.04D);
    }
    l.sendParticles(ParticleTypes.SWEEP_ATTACK,p.getX()+look.x,p.getY()+p.getBbHeight()*0.55D+look.y,p.getZ()+look.z,1,0,0,0,0);
-   l.playSound(null,p.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,0.7F,1.5F);
-   l.playSound(null,p.blockPosition(),SoundEvents.EXPERIENCE_ORB_PICKUP,SoundSource.PLAYERS,0.25F,getLungeSuccessPitch(streak));
+   l.playSound(null,p.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,1.2F,1.5F);
+   l.playSound(null,p.blockPosition(),SoundEvents.EXPERIENCE_ORB_PICKUP,SoundSource.PLAYERS,0.75F,getLungeSuccessPitch(streak));
   }
   if(streak>=100)p.sendSystemMessage(Component.literal("Lunge Mastery: 100 consecutive Lunges!"),true);
  }
@@ -141,8 +141,8 @@ public final class OathstrikeService {
    if(didHit)hitCount++;
   }
   for(int i=0;i<8;i++){double angle=Math.PI*2.0D*i/8.0D;double x=p.getX()+Math.cos(angle)*radius,y=p.getY()+p.getBbHeight()*0.55D,z=p.getZ()+Math.sin(angle)*radius;level.sendParticles(ParticleTypes.SWEEP_ATTACK,x,y,z,1,0,0,0,0);level.sendParticles(ParticleTypes.CLOUD,x,y,z,3,0.08D,0.08D,0.08D,0.02D);}
-  level.playSound(null,p.blockPosition(),SoundEvents.TRIDENT_RIPTIDE_2.value(),SoundSource.PLAYERS,0.8F,1.15F);
-  level.playSound(null,p.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,1.0F,0.75F);
+  level.playSound(null,p.blockPosition(),SoundEvents.TRIDENT_RIPTIDE_2.value(),SoundSource.PLAYERS,1.4F,1.15F);
+  level.playSound(null,p.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,1.3F,0.75F);
   if(hitCount>=3){progress.whirlwindMastery++;OathstrikeSavedData.get(p.level().getServer()).markDirty();if(progress.whirlwindMastery>=100)p.sendSystemMessage(Component.literal("Master of Blades: 100 Whirlwind activations hit 3+ enemies!"),true);}
  }
  private static void onEntityDeath(LivingEntity entity,DamageSource source){
@@ -169,9 +169,9 @@ public final class OathstrikeService {
    for(int i=0;i<48;i++){double angle=Math.PI*2.0D*i/48.0D;double x=p.getX()+Math.cos(angle)*5.0D,z=p.getZ()+Math.sin(angle)*5.0D;level.sendParticles(i%2==0?ParticleTypes.TOTEM_OF_UNDYING:ParticleTypes.SOUL_FIRE_FLAME,x,p.getY()+0.45D,z,1,0,0,0,0);}
    for(int i=0;i<8;i++)level.sendParticles(ParticleTypes.END_ROD,p.getX(),p.getY()+0.5D+i*0.55D,p.getZ(),2,0.12D,0.12D,0.12D,0.02D);
    level.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH,0xFFD76A),p.getX(),p.getY()+1.0D,p.getZ(),1,0,0,0,0);
-   level.playSound(null,p.blockPosition(),SoundEvents.TOTEM_USE,SoundSource.PLAYERS,0.5F,1.25F);
+   level.playSound(null,p.blockPosition(),SoundEvents.TOTEM_USE,SoundSource.PLAYERS,1.25F,1.25F);
    level.playSound(null,p.blockPosition(),SoundEvents.BELL_RESONATE,SoundSource.PLAYERS,1.0F,1.4F);
-   level.playSound(null,p.blockPosition(),SoundEvents.GENERIC_EXPLODE.value(),SoundSource.PLAYERS,0.35F,1.1F);
+   level.playSound(null,p.blockPosition(),SoundEvents.GENERIC_EXPLODE.value(),SoundSource.PLAYERS,0.9F,1.1F);
   }
   p.sendSystemMessage(Component.literal("SAMSARA — rebirth activated!"),true);
  }
@@ -197,8 +197,8 @@ public final class OathstrikeService {
    l.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH,0xFFFFFFFF),x,y,z,1,0.0D,0.0D,0.0D,0.0D);
    l.sendParticles(ParticleTypes.CRIT,x,y,z,15,.35D,.35D,.35D,.12D);
    l.sendParticles(ParticleTypes.WAX_OFF,a.getX(),a.getY()+a.getBbHeight()+.25D,a.getZ(),1,0.0D,0.0D,0.0D,0.0D);
-   l.playSound(null,p.blockPosition(),OathstrikeSounds.PARRY,SoundSource.PLAYERS,1.0F,.95F+p.getRandom().nextFloat()*.10F);
-   l.playSound(null,p.blockPosition(),SoundEvents.ANVIL_PLACE,SoundSource.PLAYERS,.3F,1.8F);
+   l.playSound(null,p.blockPosition(),OathstrikeSounds.PARRY,SoundSource.PLAYERS,1.6F,.95F+p.getRandom().nextFloat()*.10F);
+   l.playSound(null,p.blockPosition(),SoundEvents.ANVIL_PLACE,SoundSource.PLAYERS,.65F,1.8F);
   }
   p.sendSystemMessage(Component.literal("PARRY!"),true);
   PARRY_STUN_OWNERS.put(a.getUUID(),p.getUUID());

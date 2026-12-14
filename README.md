@@ -2,7 +2,7 @@
 
 An enchantment and Talent progression Fabric mod for Minecraft Java Edition 26.3.
 
-ArcaneVault 2.0.0 uses the vanilla Advancement screen as its Talent Tree. The public mirror contains the audited runtime source, release resources, and the GameTest source/workflow required for ArcaneVault regression verification. Internal design records and private QA notes remain in the source repository.
+ArcaneVault 2.0.0 uses the vanilla Advancement screen as its Talent Tree. The public mirror contains only audited runtime source, release resources, and the release build workflow. GameTests, test sources, and private QA notes remain in the source repository.
 
 ## Enchantments
 
@@ -13,6 +13,7 @@ ArcaneVault 2.0.0 uses the vanilla Advancement screen as its Talent Tree. The pu
 | **Tailwind** | Adds a horizontal glide impulse when the player is moving in a direction aligned with their look direction. | Trial Chambers rare reward chest loot, Wandering Trader, Penchant Unique |
 | **Preservation** | Shield-only. Holding the shield grants Speed; a successful block grants matching Resistance and Absorption effects. | Penchant Uncommon |
 | **Leyline** | Equipment-wide XP accounting and Leyline Bank capacity. Leyline does not perform Active Repair. | Ancient City chest loot, Penchant Unique |
+| **Oathstrike** | Sword combat enchantment. Levels I–V are implemented; Level X remains the ceiling. Level is stored on the item and Oathstrike is excluded from Penchant's menu and progression. | Intended forging flow is pending; `/enchant` is a development-only test shortcut |
 
 ## Talent Tree
 
@@ -69,16 +70,16 @@ Leyline is only the XP bank and equipment-count system. Alveus is the sole Activ
 | Fabric API | 0.167.0+26.3 |
 | Optional Penchant | 0.6.2+mc26.3 |
 
-Penchant is an optional companion mod. It is not bundled with ArcaneVault and is not a Java compile-time dependency for the main mod. When Penchant is available at player login, eligible Penchant enchantments on all six equipment slots receive +5 progress per absorbed XP Orb.
+Penchant is an optional companion mod. It is not bundled with ArcaneVault and is not a Java compile-time dependency for the main mod. When Penchant is available at player login, eligible Penchant enchantments on all six equipment slots receive +5 progress per absorbed XP Orb. Oathstrike is explicitly excluded from Penchant's menu and use-based progression; its item level is managed by ArcaneVault.
 
 ## Build and verification
 
-The public mirror runs separate release JAR build and release-profile GameTest workflows with Java 25 / Gradle 9.8.1. Automated checks do not replace manual in-world or multiplayer verification.
+The public mirror runs only the release JAR build and package/resource validation with Java 25 / Gradle 9.8.1. GameTest source, workflows, reports, and QA artifacts remain in the private source repository. Build success does not replace manual in-world or multiplayer verification.
 
 ## Repository role
 
 - `Usuup/ArcaneVault` is the private source of truth for design, implementation, GameTests, and QA.
-- `Usuup/AV-Build` is a public curated **build/test mirror**. It includes only the audited GameTest sources needed for regression verification; it excludes internal design documents, private QA records, and unrelated development artifacts.
+- `Usuup/AV-Build` is a public curated **build-only mirror**. It contains audited runtime source, release resources, and the release build workflow only; it excludes GameTests, test-only dependencies, internal design documents, private QA records, and unrelated development artifacts.
 - `UPSTREAM_SOURCE_COMMIT` records the exact private source commit used for the runtime snapshot.
 
 ## Rights
