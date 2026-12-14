@@ -16,6 +16,7 @@
   "client": [
     "AdvancementTabAccessor",
     "AdvancementsScreenWellspringMixin",
+    "WellspringVesselInventoryClickMixin",
     "AdvancementTabEndGatewayBackgroundMixin",
     "AdvancementTabTooltipLayoutMixin",
     "betteradvancements.BetterAdvancementsScreenAccessor",

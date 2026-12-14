@@ -95,15 +95,21 @@ These are approved design changes for the next implementation iteration. They ar
 - Do not assume vanilla screen interaction hooks remain unchanged; inspect the target Better Advancements version and verify click, selection, tooltip, and navigation behavior.
 - Do not remove the old Talent implementation or silently migrate/delete its data.
 
-#### Source implementation added — verification pending
+#### Source implementation added — Build and GameTest verified; client runtime pending
 
 - Target version inspected: Better Advancements **0.6.0.81 for Fabric 26.3** (client-side beta; Modrinth version ID `FQp3HIDr`, Maven coordinate `maven.modrinth:Q2OqKxDG:FQp3HIDr`).
 - Added a compile-only dependency. Better Advancements remains a separate client mod and is listed as a suggestion, not a hard server dependency.
 - Added `ArcaneVaultMixinPlugin` to apply Better Advancements compatibility mixins only when mod ID `betteradvancements` is present. Vanilla Advancement compatibility mixins remain available when it is absent.
-- Added Better Advancements screen/tab accessors and a right-click hit-test against its actual widget coordinates. The existing Alveus and Wellspring unlock payloads are reused; unlock authority and validation remain server-side.
+- Added Better Advancements screen/tab accessors and actual widget hit-testing. **Left-clicking Wellspring I/II/III selects that node**; it does not unlock it.
+- Right-clicking the **Wellspring Vessel in the player's Inventory screen** sends the selected Advancement node ID to the server. A dedicated client Mixin intercepts this inventory click and prevents the ordinary right-click split action.
+- The Wellspring unlock payload now carries the exact Advancement ID, not only a numeric level. The server validates the ID against Wellspring I/II/III, the next sequential level, the Vessel's presence, and the required stored XP before changing item state or awarding the Advancement.
+- Alveus retains its separately approved direct right-click-on-node activation and its existing 3,000 XP server validation.
+- The same left-click selection / Vessel inventory activation flow is preserved on the vanilla Advancement fallback. The selected Wellspring node is client-side transient state and clears on disconnect.
 - Added a Better Advancements tab background redirect to retain the Talent root's End Gateway shader.
 - Existing Talent node ordering and visibility mixins operate on the shared Advancement tree and are intentionally retained. Existing vanilla screen mixins are also retained as fallback.
-- **Not yet verified:** compile/build, Mixin application on a client with Better Advancements installed, right-click unlock behavior, screen resizing/zoom hit-testing, End Gateway background rendering, and fallback startup without Better Advancements. Do not call the integration complete until these checks pass.
+- **Earlier draft verification (superseded):** source snapshot `5b0f4f78f674c3faa48cff353ea9c2c82d5a0866` passed AV-Build Build #350 and GameTest #196 (54/54), and produced artifact `16743097604`. That draft still used the obsolete direct right-click-on-Wellspring-node flow; do not treat its JAR as the current selected-node implementation.
+- **Current selected-node implementation:** source commit `260f224495103718a10786949772387f251376c2`. It changes the Wellspring payload to carry the selected Advancement ID and adds the Inventory-screen Vessel click handler. Build, GameTest, packaged-JAR inspection, and manual client checks for this newer commit are pending.
+- **Still required for client verification:** launch Minecraft 26.3 with Better Advancements 0.6.0.81 installed; confirm left-click selection, right-click Vessel unlock, Alveus direct activation, hover/zoom/resize hit testing, End Gateway background rendering, and startup/fallback without Better Advancements. Server GameTests do not verify client-only GUI behavior.
 
 ### Lunge balance, controls, and restrictions
 

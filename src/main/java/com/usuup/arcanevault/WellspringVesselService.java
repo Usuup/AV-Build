@@ -34,7 +34,7 @@ public final class WellspringVesselService {
                 WellspringUnlockPayload.TYPE, WellspringUnlockPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(
                 WellspringUnlockPayload.TYPE,
-                (payload, context) -> unlock(context.player(), payload.level())
+                (payload, context) -> unlock(context.player(), payload.advancementId())
         );
         PayloadTypeRegistry.serverboundPlay().register(
                 AlveusUnlockPayload.TYPE, AlveusUnlockPayload.CODEC);
@@ -165,7 +165,8 @@ public final class WellspringVesselService {
      * Server-authoritative unlock. The item and its progress remain intact;
      * only the required XP is consumed and the player's Advancement is awarded.
      */
-    public static boolean unlock(ServerPlayer player, int requestedLevel) {
+    public static boolean unlock(ServerPlayer player, String requestedAdvancementId) {
+        int requestedLevel = requestedWellspringLevel(requestedAdvancementId);
         if (player == null || player.isRemoved() || requestedLevel < 1 || requestedLevel > 3) {
             return false;
         }
@@ -212,6 +213,18 @@ public final class WellspringVesselService {
         player.sendSystemMessage(
                 Component.translatable("message.arcanevault.wellspring.unlocked", roman(requestedLevel)), true);
         return true;
+    }
+
+    private static int requestedWellspringLevel(String advancementId) {
+        if (advancementId == null) {
+            return 0;
+        }
+        return switch (advancementId) {
+            case "arcanevault:talent_tree/passive/resource/wellspring_1" -> 1;
+            case "arcanevault:talent_tree/passive/resource/wellspring_2" -> 2;
+            case "arcanevault:talent_tree/passive/resource/wellspring_3" -> 3;
+            default -> 0;
+        };
     }
 
     /**

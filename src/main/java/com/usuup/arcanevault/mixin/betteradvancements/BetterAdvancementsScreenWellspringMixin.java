@@ -5,87 +5,86 @@ import betteradvancements.common.gui.BetterAdvancementWidget;
 import betteradvancements.common.gui.BetterAdvancementsScreen;
 import com.usuup.arcanevault.AlveusUnlockPayload;
 import com.usuup.arcanevault.ArcaneVault;
-import com.usuup.arcanevault.WellspringUnlockPayload;
+import com.usuup.arcanevault.SelectedTalentNode;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.resources.Identifier;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Restores ArcaneVault's right-click Talent unlock interaction on Better Advancements. */
+/** Preserves Talent selection and Alveus activation in Better Advancements. */
 @Mixin(value = BetterAdvancementsScreen.class, remap = false)
 public abstract class BetterAdvancementsScreenWellspringMixin {
-    private static final int SIDE = 30;
-    private static final int TOP = 40;
-    private static final int PADDING = 9;
+    @Unique private static final int ARCANEVAULT_SIDE = 30;
+    @Unique private static final int ARCANEVAULT_TOP = 40;
+    @Unique private static final int ARCANEVAULT_PADDING = 9;
 
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true, remap = false)
-    private void arcanevault$unlockHoveredTalent(
+    private void arcanevault$handleTalentNodeClick(
             MouseButtonEvent event,
             boolean doubleClick,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if (event.button() != 1) {
+        if (event.button() != 0 && event.button() != 1) {
             return;
         }
 
+        BetterAdvancementWidget hovered = arcanevault$getHoveredWidget(event);
+        if (hovered == null) {
+            return;
+        }
+
+        Identifier id = hovered.getAdvancement().holder().id();
+        if (!ArcaneVault.MOD_ID.equals(id.getNamespace())
+                || !id.getPath().startsWith("talent_tree/")) {
+            return;
+        }
+
+        if (event.button() == 0) {
+            SelectedTalentNode.selectWellspring(id);
+            return;
+        }
+
+        if ("talent_tree/skill/utility/alveus".equals(id.getPath())
+                && ClientPlayNetworking.canSend(AlveusUnlockPayload.TYPE)) {
+            SelectedTalentNode.clear();
+            ClientPlayNetworking.send(new AlveusUnlockPayload());
+            cir.setReturnValue(true);
+        }
+    }
+
+    @Unique
+    private BetterAdvancementWidget arcanevault$getHoveredWidget(MouseButtonEvent event) {
         BetterAdvancementsScreenAccessor screenAccessor =
                 (BetterAdvancementsScreenAccessor) (Object) this;
         BetterAdvancementTab selectedTab = screenAccessor.arcanevault$getSelectedTab();
         if (selectedTab == null) {
-            return;
+            return null;
         }
 
         Screen screen = (Screen) (Object) this;
-        int internalWidth = screenAccessor.arcanevault$getInternalWidth();
-        int internalHeight = screenAccessor.arcanevault$getInternalHeight();
-        int left = SIDE + (screen.width - internalWidth) / 2;
-        int top = TOP + (screen.height - internalHeight) / 2;
-
-        // Match BetterAdvancementsScreen.renderToolTips() coordinate translation exactly.
-        double mouseX = event.x() - left - PADDING;
-        double mouseY = event.y() - top - 2 * PADDING;
+        int left = ARCANEVAULT_SIDE + (screen.width - screenAccessor.arcanevault$getInternalWidth()) / 2;
+        int top = ARCANEVAULT_TOP + (screen.height - screenAccessor.arcanevault$getInternalHeight()) / 2;
+        double mouseX = event.x() - left - ARCANEVAULT_PADDING;
+        double mouseY = event.y() - top - 2 * ARCANEVAULT_PADDING;
 
         BetterAdvancementTabAccessor tabAccessor =
                 (BetterAdvancementTabAccessor) (Object) selectedTab;
         for (BetterAdvancementWidget widget : tabAccessor.arcanevault$getWidgets().values()) {
-            if (!widget.isMouseOver(
+            if (widget.isMouseOver(
                     tabAccessor.arcanevault$getScrollX(),
                     tabAccessor.arcanevault$getScrollY(),
                     mouseX,
                     mouseY,
                     BetterAdvancementsScreen.zoom
             )) {
-                continue;
+                return widget;
             }
-
-            Identifier id = widget.getAdvancement().holder().id();
-            if (!ArcaneVault.MOD_ID.equals(id.getNamespace())) {
-                return;
-            }
-
-            if ("talent_tree/skill/utility/alveus".equals(id.getPath())) {
-                if (ClientPlayNetworking.canSend(AlveusUnlockPayload.TYPE)) {
-                    ClientPlayNetworking.send(new AlveusUnlockPayload());
-                    cir.setReturnValue(true);
-                }
-                return;
-            }
-
-            int level = switch (id.getPath()) {
-                case "talent_tree/passive/resource/wellspring_1" -> 1;
-                case "talent_tree/passive/resource/wellspring_2" -> 2;
-                case "talent_tree/passive/resource/wellspring_3" -> 3;
-                default -> 0;
-            };
-            if (level > 0 && ClientPlayNetworking.canSend(WellspringUnlockPayload.TYPE)) {
-                ClientPlayNetworking.send(new WellspringUnlockPayload(level));
-                cir.setReturnValue(true);
-            }
-            return;
         }
+        return null;
     }
 }

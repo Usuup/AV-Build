@@ -1,20 +1,19 @@
-## [Unreleased] — Better Advancements compatibility
+## [Unreleased] — Better Advancements selected-node interaction
 
 ### Changed
-- Add optional client compatibility with Better Advancements 0.6.0.81 for Fabric 26.3.
-- Keep Better Advancements as a separate client mod; ArcaneVault references it only at compile time and conditionally applies compatibility mixins when mod ID `betteradvancements` is installed.
-- Restore right-click Wellspring and Alveus Talent unlock requests through the existing server-validated payloads.
-- Preserve the Talent Tree End Gateway shader background in Better Advancements.
-- Retain the original vanilla Advancement mixins as fallback when Better Advancements is absent.
-- Keep Talent definitions, progression, prerequisites, and server-side unlock authority unchanged.
+- Keep Better Advancements 0.6.0.81 as an optional client presentation layer; ArcaneVault continues to own Talent definitions, progression, prerequisites, and server-side unlock authority.
+- Restore the approved Wellspring interaction: **left-click a Wellspring I/II/III node to select it, then right-click the Wellspring Vessel in the player's Inventory screen to request that selected node's unlock**.
+- The unlock payload carries the exact Advancement node ID. The server validates the ID, next sequential Wellspring level, Vessel presence, and required stored XP before consuming XP or awarding the Advancement.
+- Alveus retains its separately approved direct right-click-on-node activation and 3,000 XP Vessel validation.
+- The same Wellspring selection/Vessel flow works with the vanilla Advancement fallback. Selected Wellspring state clears on disconnect.
+- Better Advancements remains separate from the ArcaneVault JAR; compatibility mixins are applied only when its mod ID is present.
 
 ### Verification
-- Source code snapshot: `5b0f4f78f674c3faa48cff353ea9c2c82d5a0866` on `Usuup/ArcaneVault:feature/oathstrike-levels-1-5`.
-- AV-Build Build workflow [#350](https://github.com/Usuup/AV-Build/actions/runs/49271879110) passed compilation, packaged JAR class/resource/profile checks, and artifact upload.
-- AV-Build GameTest workflow [#196](https://github.com/Usuup/AV-Build/actions/runs/49271879096) passed **54/54 required tests**.
-- Artifact `AV-test-Oathstrike-1-5-2.0.0`, ID `16743097604`; ZIP SHA-256 `3f9f8d208f05561e68e1815594621105c8dc6e855a02c090fdfb6942e929b2b7`; extracted JAR SHA-256 `4315cd0e678b83b227e01ff294441dc73a3961959f5c8b15d26165a98f37d49f`.
-- JAR inspection confirmed all Better Advancements compatibility classes are packaged while Better Advancements itself is not bundled.
-- **Manual client checks still pending:** open the Talent tree with Better Advancements 0.6.0.81 installed; verify node hover/click, Wellspring/Alveus right-click unlocks, zoom/resize hit testing, End Gateway rendering, and startup/fallback without Better Advancements. Server GameTests do not exercise this client-only GUI integration.
+- Superseded draft source snapshot `5b0f4f78f674c3faa48cff353ea9c2c82d5a0866` passed Build #350 and GameTest #196 (54/54), but used direct right-click-on-node Wellspring activation. Do not use its JAR for the approved selected-node flow.
+- Current source snapshot: `4da9167020da422169a56487e6bc7bf269f4e103` on `Usuup/ArcaneVault:feature/oathstrike-levels-1-5`.
+- Build, GameTest, packaged JAR inspection, and manual client verification for this selected-node snapshot are pending.
+- Manual client checks: Talent screen opens; left-click selection; right-click Vessel inventory unlock; Alveus direct activation; hover/zoom/resize hit testing; End Gateway background; startup/fallback without Better Advancements.
+
 
 ## [Unreleased] — Talent Tree Reveal All visibility
 
