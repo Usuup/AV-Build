@@ -36,7 +36,7 @@ public final class OathstrikeService {
    l.sendParticles(ParticleTypes.CRIT,x,y,z,15,.35D,.35D,.35D,.12D);
    l.sendParticles(ParticleTypes.WAX_OFF,a.getX(),a.getY()+a.getBbHeight()+.25D,a.getZ(),1,0.0D,0.0D,0.0D,0.0D);
    l.playSound(null,p.blockPosition(),OathstrikeSounds.PARRY,SoundSource.PLAYERS,1.0F,.95F+p.getRandom().nextFloat()*.10F);
-   l.playSound(null,p.blockPosition(),SoundEvents.BLOCK_ANVIL_PLACE,SoundSource.PLAYERS,.3F,1.8F);
+   l.playSound(null,p.blockPosition(),SoundEvents.ANVIL_PLACE,SoundSource.PLAYERS,.3F,1.8F);
   }
   p.sendSystemMessage(Component.literal("PARRY!"),true);
  }
