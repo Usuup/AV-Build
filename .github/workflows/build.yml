@@ -50,7 +50,7 @@ jobs:
                     "net.minecraft.client.gui.screens.advancements.AdvancementsScreen": [
                       "init", "repositionElements", "extractRenderState", "extractWindow",
                       "extractInside", "extractTooltips", "mouseClicked", "mouseDragged",
-                      "mouseReleased", "mouseScrolled", "tick"
+                      "mouseReleased", "mouseScrolled", "tick", "<clinit>"
                     ],
                     "net.minecraft.client.gui.screens.advancements.AdvancementTab": [
                       "extractContents", "extractTooltips", "tick", "scroll",
@@ -61,7 +61,7 @@ jobs:
                       "getX", "getY", "getAdvancement"
                     ],
                     "net.minecraft.client.gui.screens.advancements.AdvancementTabType": [
-                      "extractRenderState", "getX", "getY", "getMax", "isMouseOver"
+                      "extractRenderState", "getX", "getY", "getMax", "getWidth", "getHeight", "isMouseOver", "<clinit>"
                     ]
                   ]
                   def classpath = project.sourceSets.main.compileClasspath.asPath
@@ -79,7 +79,9 @@ jobs:
                     }
                     def inMethod = false
                     rawOutput.readLines().each { line ->
-                      if (line ==~ /^\s*(public|protected|private).*;\s*$/) {
+                      if (line.trim() == "static {};") {
+                        inMethod = names.contains("<clinit>")
+                      } else if (line ==~ /^\s*(public|protected|private).*;\s*$/) {
                         inMethod = names.any { line.contains(" " + it + "(") }
                       }
                       if (inMethod) println(line)
