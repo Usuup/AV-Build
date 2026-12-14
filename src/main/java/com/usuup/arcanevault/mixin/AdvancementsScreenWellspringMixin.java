@@ -3,7 +3,10 @@ package com.usuup.arcanevault.mixin;
 import com.usuup.arcanevault.AlveusUnlockPayload;
 import com.usuup.arcanevault.ArcaneVault;
 import com.usuup.arcanevault.SelectedTalentNode;
+import com.usuup.arcanevault.client.AdvancementScreenLayout;
+import com.usuup.arcanevault.client.AdvancementZoomState;
 import com.usuup.arcanevault.client.TalentHoverTracker;
+import java.util.Map;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.advancements.AdvancementTab;
@@ -27,6 +30,12 @@ public abstract class AdvancementsScreenWellspringMixin {
     @Shadow
     private AdvancementTab selectedTab;
 
+    @Shadow
+    private int leftPos;
+
+    @Shadow
+    private int topPos;
+
     @Inject(method = "mouseClicked", at = @At("HEAD"), cancellable = true)
     private void arcanevault$handleTalentNodeClick(
             MouseButtonEvent event, boolean doubleClick, CallbackInfoReturnable<Boolean> cir) {
@@ -34,10 +43,25 @@ public abstract class AdvancementsScreenWellspringMixin {
             return;
         }
 
-        // Consume the exact hit-test result produced by AdvancementTab.tick this frame.
-        // Do not recalculate mouse coordinates or use an independently-derived hitbox here.
+        AdvancementTabAccessor tab = (AdvancementTabAccessor) selectedTab;
+
+        // Prefer vanilla's completed hit-test, but recover synchronously when a click
+        // arrives before the next render/tick has refreshed TalentHoverTracker.
         AdvancementWidget hovered = TalentHoverTracker.getHovered(selectedTab);
         if (hovered == null) {
+            hovered = arcanevault$findWidgetAtClick(event, tab);
+        }
+
+        if (hovered == null) {
+            if (event.button() == 0 && arcanevault$isInsideCanvas(event)) {
+                Minecraft minecraft = Minecraft.getInstance();
+                if (minecraft.player != null) {
+                    minecraft.gui.hud.setOverlayMessage(
+                            Component.literal("Talent: no node under cursor"),
+                            false
+                    );
+                }
+            }
             return;
         }
 
@@ -78,5 +102,39 @@ public abstract class AdvancementsScreenWellspringMixin {
             ClientPlayNetworking.send(new AlveusUnlockPayload());
             cir.setReturnValue(true);
         }
+    }
+
+    private AdvancementWidget arcanevault$findWidgetAtClick(
+            MouseButtonEvent event, AdvancementTabAccessor tab) {
+        double zoom = AdvancementZoomState.getZoom();
+        double canvasX = event.x() - AdvancementScreenLayout.insideLeft(leftPos);
+        double canvasY = event.y() - AdvancementScreenLayout.insideTop(topPos);
+
+        // Reject clicks outside the actual screen-space canvas before unscaling.
+        if (canvasX < 0.0D || canvasY < 0.0D
+                || canvasX >= AdvancementScreenLayout.insideWidth()
+                || canvasY >= AdvancementScreenLayout.insideHeight()) {
+            return null;
+        }
+
+        int treeMouseX = (int) Math.floor(canvasX / zoom);
+        int treeMouseY = (int) Math.floor(canvasY / zoom);
+        int scrollX = (int) tab.arcanevault$getScrollX();
+        int scrollY = (int) tab.arcanevault$getScrollY();
+
+        for (AdvancementWidget widget : tab.arcanevault$getWidgets().values()) {
+            if (widget.isMouseOver(scrollX, scrollY, treeMouseX, treeMouseY)) {
+                return widget;
+            }
+        }
+        return null;
+    }
+
+    private boolean arcanevault$isInsideCanvas(MouseButtonEvent event) {
+        double canvasX = event.x() - AdvancementScreenLayout.insideLeft(leftPos);
+        double canvasY = event.y() - AdvancementScreenLayout.insideTop(topPos);
+        return canvasX >= 0.0D && canvasY >= 0.0D
+                && canvasX < AdvancementScreenLayout.insideWidth()
+                && canvasY < AdvancementScreenLayout.insideHeight();
     }
 }

@@ -41,8 +41,9 @@ public abstract class AdvancementsScreenZoomMixin {
             int insideWidth = AdvancementScreenLayout.insideWidth();
             int insideHeight = AdvancementScreenLayout.insideHeight();
 
-            double anchorX = mouseX - (leftPos + 9);
-            double anchorY = mouseY - (topPos + 18);
+            // Use the same dynamic inside origin as vanilla's extractTooltips -> tab.tick path.
+            double anchorX = mouseX - AdvancementScreenLayout.insideLeft(leftPos);
+            double anchorY = mouseY - AdvancementScreenLayout.insideTop(topPos);
             if (anchorX < 0 || anchorX > insideWidth) {
                 anchorX = insideWidth / 2.0;
             }

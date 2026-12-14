@@ -26,14 +26,16 @@ public abstract class AdvancementTabZoomMixin {
         TalentHoverTracker.capture(tab, ((AdvancementTabAccessor) tab).arcanevault$getHovered());
     }
 
+    // AdvancementsScreen already subtracts its dynamic inside origin before calling tick.
+    // Convert those screen-space deltas to tree-space pixels with the same floor rule as click fallback.
     @ModifyVariable(method = "tick", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private int arcanevault$unscaleMouseX(int mouseX) {
-        return (int) (mouseX / AdvancementZoomState.getZoom());
+        return (int) Math.floor(mouseX / AdvancementZoomState.getZoom());
     }
 
     @ModifyVariable(method = "tick", at = @At("HEAD"), argsOnly = true, ordinal = 1)
     private int arcanevault$unscaleMouseY(int mouseY) {
-        return (int) (mouseY / AdvancementZoomState.getZoom());
+        return (int) Math.floor(mouseY / AdvancementZoomState.getZoom());
     }
 
     @ModifyConstant(method = "tick", constant = @Constant(intValue = 234))

@@ -123,3 +123,36 @@ Do not mark the migration 100% complete until the exact client GUI and interacti
 - [ ] Re-test Vessel unlock and Alveus server validation.
 
 Do not mark client verification complete until these tests are repeated in-game.
+
+
+## Client regression — Talent hover coordinate fallback (2026-12-14)
+
+**Status:** source patch applied; public Build/GameTest and in-game client verification pending.
+
+### Audit clarification
+
+- `AdvancementsScreenWindowMixin` replaces the 252 × 140 constants used by `repositionElements`; the resulting `leftPos` and `topPos` are the dynamic window origin, not the old vanilla-sized origin.
+- Vanilla's `AdvancementsScreen.extractTooltips` path derives the tab mouse coordinates from the inside origin at `leftPos + 9` and `topPos + 18`. The patch now centralizes those offsets as `AdvancementScreenLayout.insideLeft(leftPos)` and `insideTop(topPos)`, and uses the same helpers for zoom anchoring and click fallback.
+- Important coordinate-space distinction: `insideWidth/insideHeight` are screen-space dimensions. `visibleWidth/visibleHeight` are tree-space dimensions after dividing by zoom. They must not be forced equal except at 1.0× zoom; doing so would break hover bounds, centering, and scroll clamping at other zoom levels. Keep `ceil(insideDimension / zoom)` for tree-space bounds.
+- The vanilla `AdvancementTab.tick` hit-test may not have refreshed the tracker at the instant a click event arrives. Therefore a null tracker result now triggers a synchronous fallback over the tab's own `widgets` map, using the same `AdvancementWidget.isMouseOver(scrollX, scrollY, mouseX, mouseY)` method and integer scroll offsets as the vanilla path.
+- Both the normal tick path and click fallback unscale local canvas coordinates with floor rounding, avoiding inconsistent truncation around pixel boundaries.
+- A left-click inside the actual canvas that hits no node now displays a short actionbar diagnostic; clicks outside the canvas are not treated as node misses.
+
+### Patch applied
+
+- Added the `widgets` accessor to `AdvancementTabAccessor`.
+- Added shared dynamic inside-origin helpers to `AdvancementScreenLayout`.
+- Updated `AdvancementsScreenZoomMixin` to use the shared inside-origin helpers for cursor-anchored zoom.
+- Updated `AdvancementsScreenWellspringMixin` with a direct widget hit-test fallback and a no-node canvas feedback message.
+- Updated `AdvancementTabZoomMixin` to use the same floor rounding for the vanilla tick hit-test.
+- No Wellspring unlock validation, Alveus server requirement, Oathstrike, Quarry, Leyline, or Preservation logic was changed.
+
+### Verification required
+
+- [ ] Build the exact patched source snapshot through public `Usuup/AV-Build`.
+- [ ] Run all GameTests and inspect the resulting JAR for the new widget accessor and updated mixins.
+- [ ] Test hover and left-click on Wellspring I/II/III at zoom 0.5×, 1.0×, and 1.6×.
+- [ ] Test click fallback immediately after moving the cursor, including after panning and tab switching.
+- [ ] Verify a click in empty canvas shows the diagnostic, while a click outside the canvas does not.
+- [ ] Re-test right-click Wellspring Vessel and direct right-click Alveus.
+- [ ] Do not mark the GUI regression fully fixed until client-side manual checks are confirmed.

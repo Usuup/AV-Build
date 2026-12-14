@@ -7,6 +7,8 @@ import net.minecraft.client.gui.screens.advancements.AdvancementTabType;
 public final class AdvancementScreenLayout {
     public static final int VANILLA_WINDOW_WIDTH = 252;
     public static final int VANILLA_WINDOW_HEIGHT = 140;
+    public static final int INSIDE_LEFT_OFFSET = 9;
+    public static final int INSIDE_TOP_OFFSET = 18;
     public static final int INSIDE_HORIZONTAL_MARGIN = 18;
     public static final int INSIDE_VERTICAL_MARGIN = 27;
     public static final int BACKGROUND_TILE_SIZE = 16;
@@ -45,6 +47,16 @@ public final class AdvancementScreenLayout {
         }
         int preferred = Math.max(VANILLA_WINDOW_HEIGHT, (int) (screenHeight * 0.85F));
         return Math.min(screenHeight, preferred);
+    }
+
+    /** Actual screen-space left edge of the inside Talent canvas. */
+    public static int insideLeft(int windowLeft) {
+        return windowLeft + INSIDE_LEFT_OFFSET;
+    }
+
+    /** Actual screen-space top edge of the inside Talent canvas. */
+    public static int insideTop(int windowTop) {
+        return windowTop + INSIDE_TOP_OFFSET;
     }
 
     public static int insideWidth() {
