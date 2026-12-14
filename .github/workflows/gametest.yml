@@ -20,8 +20,6 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: gradle
-          cache-dependency-path: gradle/wrapper/gradle-wrapper.properties
       - name: Configure release-only profile
         run: python3 tools/configure_profile.py --profile release
       - name: Validate release resources
