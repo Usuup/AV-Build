@@ -22,13 +22,16 @@ ELYTRA_ENCHANTMENTS = {
 QUARRY_ENCHANTMENT = "quarry"
 PRESERVATION_ENCHANTMENT = "preservation"
 LEYLINE_ENCHANTMENT = "leyline"
-ALL_ENCHANTMENTS = {*ELYTRA_ENCHANTMENTS, QUARRY_ENCHANTMENT, PRESERVATION_ENCHANTMENT, LEYLINE_ENCHANTMENT}
+OATHSTRIKE_ENCHANTMENT = "oathstrike"
+ALL_ENCHANTMENTS = {*ELYTRA_ENCHANTMENTS, QUARRY_ENCHANTMENT, PRESERVATION_ENCHANTMENT, LEYLINE_ENCHANTMENT, OATHSTRIKE_ENCHANTMENT}
 EXPECTED_UNIQUE = {f"arcanevault:{name}" for name in ELYTRA_ENCHANTMENTS} | {
     "arcanevault:leyline"
 }
 EXPECTED_NO_LEVELING = {f"arcanevault:{name}" for name in ELYTRA_ENCHANTMENTS} | {
-    "arcanevault:leyline"
+    "arcanevault:leyline",
+    "arcanevault:oathstrike",
 }
+EXPECTED_DISABLED = {"arcanevault:oathstrike"}
 EXPECTED_COMMON = {"arcanevault:quarry"}
 EXPECTED_UNCOMMON = {"arcanevault:preservation"}
 DEFAULT_LEYLINE_ITEMS = {
@@ -77,6 +80,7 @@ def require_object(value: Any, where: str) -> dict[str, Any]:
     return value
 
 
+
 def require_component_array(value: Any, where: str) -> str:
     """Validate a Minecraft JSON Text Component array and return its plain text."""
     require(isinstance(value, list) and bool(value), f"{where}: expected a non-empty Text Component array")
@@ -94,7 +98,6 @@ def require_component_array(value: Any, where: str) -> str:
                         f"{where}[{index}].{style}: expected a boolean")
         parts.append(component["text"])
     return "".join(parts)
-
 
 def require_non_negative_int(value: Any, where: str) -> None:
     require(
@@ -209,12 +212,15 @@ def validate_loot_modification(
     entries = pool.get("entries")
     require(isinstance(entries, list), f"{path}: entries must be an array")
 
-    if profile == "release":
+    if profile in ("release", "approved"):
         require(len(entries) == 2, f"{path}: expected empty + enchanted book entries")
         empty = require_object(entries[0], f"{path}.entries[0]")
         require(empty.get("type") == "minecraft:empty" and empty.get("weight") == 19,
                 f"{path}: approved empty entry must retain weight 19")
         book = require_object(entries[1], f"{path}.entries[1]")
+    elif profile == "test-100":
+        require(len(entries) == 1, f"{path}: test profile must have only a guaranteed book entry")
+        book = require_object(entries[0], f"{path}.entries[0]")
     else:
         raise ValidationError(f"Unsupported loot profile: {profile}")
 
@@ -347,11 +353,68 @@ def validate_leyline_enchantment(root: Path) -> None:
             f"{tag_path}: duplicate supported-item entries are not allowed")
 
 
+
+def validate_oathstrike_enchantment(root: Path) -> None:
+    """Validate Oathstrike's native Sword enchantment definition."""
+    path = root / "data" / "arcanevault" / "enchantment" / "oathstrike.json"
+    data = require_object(load_json(path), str(path))
+    description = require_object(data.get("description"), f"{path}.description")
+    require(description.get("translate") == "enchantment.arcanevault.oathstrike",
+            f"{path}: unexpected Oathstrike translation key")
+    swords = [
+        "minecraft:wooden_sword",
+        "minecraft:stone_sword",
+        "minecraft:iron_sword",
+        "minecraft:golden_sword",
+        "minecraft:diamond_sword",
+        "minecraft:netherite_sword",
+    ]
+    require(data.get("supported_items") == swords,
+            f"{path}: Oathstrike must support vanilla Swords only")
+    require(data.get("primary_items") == swords,
+            f"{path}: Oathstrike primary items must match supported Swords")
+    for field in ("weight", "max_level", "anvil_cost"):
+        require_non_negative_int(data.get(field), f"{path}.{field}")
+    require(data["weight"] > 0, f"{path}.weight: must be greater than zero")
+    require(data["max_level"] == 10,
+            f"{path}.max_level: Oathstrike must retain the undecided Level X ceiling")
+    validate_cost(data.get("min_cost"), f"{path}.min_cost")
+    validate_cost(data.get("max_cost"), f"{path}.max_cost")
+    require(data["max_cost"]["base"] >= data["min_cost"]["base"],
+            f"{path}: max_cost.base must not be less than min_cost.base")
+    require(isinstance(data.get("slots"), list) and "mainhand" in data["slots"],
+            f"{path}.slots: Oathstrike must include mainhand")
+    require_object(data.get("effects"), f"{path}.effects")
+
+
+def validate_oathstrike_sounds(root: Path) -> None:
+    """Validate the custom Parry sound event and its packaged OGG asset."""
+    sounds_path = root / "assets" / "arcanevault" / "sounds.json"
+    sounds = require_object(load_json(sounds_path), str(sounds_path))
+    event = require_object(sounds.get("enchantment.oathstrike.parry"),
+                           f"{sounds_path}.enchantment.oathstrike.parry")
+    entries = event.get("sounds")
+    require(isinstance(entries, list) and len(entries) == 1,
+            f"{sounds_path}: Parry must define exactly one sound entry")
+    entry = entries[0]
+    if isinstance(entry, str):
+        sound_name = entry
+    else:
+        entry = require_object(entry, f"{sounds_path}.enchantment.oathstrike.parry.sounds[0]")
+        sound_name = entry.get("name")
+    require(sound_name == "arcanevault:enchantment/oathstrike/parry",
+            f"{sounds_path}: Parry sound resource path is incorrect")
+    ogg_path = root / "assets" / "arcanevault" / "sounds" / "enchantment" / "oathstrike" / "parry.ogg"
+    require(ogg_path.is_file() and ogg_path.stat().st_size > 0,
+            f"{ogg_path}: Parry OGG asset is missing or empty")
+
+
 def validate_tags(root: Path) -> None:
     common_path = root / "data" / "penchant" / "tags" / "enchantment" / "common.json"
     uncommon_path = root / "data" / "penchant" / "tags" / "enchantment" / "uncommon.json"
     unique_path = root / "data" / "penchant" / "tags" / "enchantment" / "unique.json"
     no_leveling_path = root / "data" / "penchant" / "tags" / "enchantment" / "no_leveling.json"
+    disabled_path = root / "data" / "penchant" / "tags" / "enchantment" / "disabled.json"
     loot_books_path = root / "data" / "penchant" / "tags" / "enchantment" / "on_random_loot_books.json"
     treasure_path = root / "data" / "minecraft" / "tags" / "enchantment" / "treasure.json"
     thermal_path = root / "data" / "arcanevault" / "tags" / "block" / "thermal_sources.json"
@@ -363,7 +426,9 @@ def validate_tags(root: Path) -> None:
     require(tag_values(unique_path) == EXPECTED_UNIQUE,
             f"{unique_path}: Unique Penchant entries do not match the approved set")
     require(tag_values(no_leveling_path) == EXPECTED_NO_LEVELING,
-            f"{no_leveling_path}: Level-I enchantments must match the no-leveling set")
+            f"{no_leveling_path}: Penchant no-leveling entries do not match the approved set")
+    require(tag_values(disabled_path) == EXPECTED_DISABLED,
+            f"{disabled_path}: only Oathstrike must be hidden from the Penchant menu")
     require(tag_values(loot_books_path) == {
                 "arcanevault:thermal_glide", "arcanevault:tailwind", "arcanevault:leyline"
             },
@@ -415,7 +480,7 @@ def validate_build_profile(root: Path, profile: str) -> None:
     except OSError as error:
         raise ValidationError(f"{path}: could not read profile metadata: {error}") from error
 
-    expected = 0.07
+    expected = 1.0 if profile == "test-100" else 0.07
     require(properties.get("profile") == profile,
             f"{path}: expected profile={profile}, found {properties.get('profile')!r}")
     try:
@@ -514,6 +579,7 @@ def validate_wellspring_resources(root: Path) -> None:
             f"{language_path}: missing Wellspring Vessel item name")
 
 
+
 def validate_talent_tree(root: Path) -> None:
     """Validate colored Text Component arrays and the complete Talent Tree layout."""
     base = (root / "resourcepacks" / "talent_tree" / "data" / "arcanevault"
@@ -609,12 +675,13 @@ def validate_talent_tree(root: Path) -> None:
     require(not (base / "talent.json").exists() and not (base / "talent").exists(),
             f"{base}: obsolete Talent branch must be renamed to Skill")
 
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path("src/main/resources"),
                         help="resource root; source resources or an extracted JAR")
-    parser.add_argument("--loot-profile", choices=("release",), default="release",
-                        help="validate the release loot odds")
+    parser.add_argument("--loot-profile", choices=("release", "approved", "test-100"), default="test-100",
+                        help="validate release/approved loot odds or the testing-only guaranteed profile")
     args = parser.parse_args()
     root = args.root.resolve()
     require(root.is_dir(), f"resource root does not exist: {root}")
@@ -635,7 +702,7 @@ def main() -> int:
     for path in json_files:
         load_json(path)
 
-    profile = args.loot_profile
+    profile = "release" if args.loot_profile == "approved" else args.loot_profile
     for name, target in ELYTRA_ENCHANTMENTS.items():
         validate_native_enchantment(root, name)
         validate_penchant_definition(root, name)
@@ -646,13 +713,15 @@ def main() -> int:
     validate_penchant_definition(root, QUARRY_ENCHANTMENT)
     validate_preservation_enchantment(root)
     validate_leyline_enchantment(root)
+    validate_oathstrike_enchantment(root)
     validate_tags(root)
     validate_language(root)
+    validate_oathstrike_sounds(root)
     validate_wellspring_resources(root)
     validate_talent_tree(root)
 
     print(f"Validated JSON syntax for {len(json_files)} resource files.")
-    print(f"Validated Minecraft enchantment structure (and active enchantments), Penchant definitions, loot profile={profile}, embedded build profile, tags, and en_us translations.")
+    print(f"Validated Minecraft enchantment structure including Oathstrike, Penchant definitions/exclusions, Parry sound resources, loot profile={profile}, embedded build profile, tags, and en_us translations.")
     return 0
 
 

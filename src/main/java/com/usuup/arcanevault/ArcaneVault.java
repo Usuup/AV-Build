@@ -43,6 +43,9 @@ public final class ArcaneVault implements ModInitializer {
         LeylineNetworking.register();
         LeylineLoot.register();
         AlveusRepairService.register();
+        OathstrikeSounds.register();
+        OathstrikeService.register();
+        OathstrikeNetworking.register();
 
         // Unlock the vanilla Talent Tree tab when a player joins the world.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
@@ -57,6 +60,7 @@ public final class ArcaneVault implements ModInitializer {
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             AlveusRepairService.release(handler.getPlayer());
+            OathstrikeService.onDisconnect(handler.getPlayer());
             PenchantProgressIntegration.onPlayerDisconnect(handler.getPlayer());
         });
 
@@ -76,6 +80,6 @@ public final class ArcaneVault implements ModInitializer {
                     }
                 });
 
-        LOGGER.info("ArcaneVault initialized (Thermal Glide, Tailwind, Quarry, Preservation, Leyline, Wellspring, Alveus).");
+        LOGGER.info("ArcaneVault initialized (Thermal Glide, Tailwind, Quarry, Preservation, Leyline, Wellspring, Alveus, Oathstrike).");
     }
 }

@@ -14,6 +14,7 @@ public final class ArcaneVaultClient implements ClientModInitializer {
     public void onInitializeClient() {
         LeylineClientNetworking.register();
         LeylineClientInput.register();
+        OathstrikeClientInput.register();
         LeylineHud.register();
         QuarryHud.register();
         ItemTooltipCallback.EVENT.register((stack, context, tooltipType, lines) -> {

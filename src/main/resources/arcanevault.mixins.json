@@ -8,12 +8,17 @@
     "ServerPlayerLeylineExperienceMixin",
     "EnchantmentSupportedItemMixin",
     "TalentTreeNodeOrderMixin",
-    "TalentTreeVisibilityMixin"
+    "TalentTreeVisibilityMixin",
+    "LivingEntityOathstrikeMixin",
+    "PlayerOathstrikeAttackMixin"
   ],
   "client": [
     "AdvancementTabAccessor",
     "AdvancementsScreenWellspringMixin",
-    "AdvancementTabEndGatewayBackgroundMixin"
+    "AdvancementTabEndGatewayBackgroundMixin",
+    "AdvancementTabTooltipLayoutMixin",
+    "PlayerRendererOathstrikeParryMixin",
+    "MinecraftOathstrikeLungeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -315,7 +315,7 @@ public final class AlveusRepairService {
         player.sendOverlayMessage(Component.translatable(messageKey)
                 .setStyle(Style.EMPTY.withColor(TextColor.fromRgb(0xFF7B7B))));
         player.level().playSound(null, pos, SoundEvents.ANVIL_LAND,
-                SoundSource.BLOCKS, 0.4F, 1.1F);
+                SoundSource.BLOCKS, 0.7F, 1.1F);
     }
 
     private static final class RepairSession {

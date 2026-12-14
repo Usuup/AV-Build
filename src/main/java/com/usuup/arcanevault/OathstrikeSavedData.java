@@ -1,0 +1,44 @@
+package com.usuup.arcanevault;
+import com.mojang.serialization.Codec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+public final class OathstrikeSavedData extends SavedData {
+ private static final Codec<PlayerProgress> PROGRESS_CODEC=RecordCodecBuilder.create(i->i.group(
+  Codec.INT.optionalFieldOf("karma",0).forGetter(p->p.karma),
+  Codec.INT.optionalFieldOf("parryCount",0).forGetter(p->p.parryCount),
+  Codec.INT.optionalFieldOf("parryStunKills",0).forGetter(p->p.parryStunKills),
+  Codec.INT.optionalFieldOf("strikeCritKills",0).forGetter(p->p.strikeCritKills),
+  Codec.INT.optionalFieldOf("lungeStreak",0).forGetter(p->p.lungeStreak),
+  Codec.INT.optionalFieldOf("bestLungeStreak",0).forGetter(p->p.bestLungeStreak),
+  Codec.INT.optionalFieldOf("sweepAttackCount",0).forGetter(p->p.sweepAttackCount),
+  Codec.LONG.optionalFieldOf("whirlwindCooldownUntil",0L).forGetter(p->p.whirlwindCooldownUntil),
+  Codec.INT.optionalFieldOf("whirlwindMastery",0).forGetter(p->p.whirlwindMastery),
+  Codec.LONG.optionalFieldOf("samsaraCooldownUntil",0L).forGetter(p->p.samsaraCooldownUntil),
+  Codec.INT.optionalFieldOf("samsaraQuestCycles",0).forGetter(p->p.samsaraQuestCycles),
+  Codec.INT.optionalFieldOf("activeCycleKills",0).forGetter(p->p.activeCycleKills),
+  Codec.LONG.optionalFieldOf("activeCycleDeadline",0L).forGetter(p->p.activeCycleDeadline)
+ ).apply(i,PlayerProgress::new));
+ private static final Codec<Map<String,PlayerProgress>> PLAYER_MAP_CODEC=Codec.unboundedMap(Codec.STRING,PROGRESS_CODEC);
+ private static final Codec<OathstrikeSavedData> CODEC=PLAYER_MAP_CODEC.xmap(OathstrikeSavedData::new,data->data.players);
+ public static final SavedDataType<OathstrikeSavedData> TYPE=new SavedDataType<>(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,"oathstrike_progress"),OathstrikeSavedData::new,CODEC,null);
+ private final Map<String,PlayerProgress> players;
+ public OathstrikeSavedData(){this(new HashMap<>());}
+ private OathstrikeSavedData(Map<String,PlayerProgress> players){this.players=new HashMap<>(players);}
+ public static OathstrikeSavedData get(MinecraftServer server){return server.overworld().getDataStorage().computeIfAbsent(TYPE);}
+ public PlayerProgress get(UUID id){String key=id.toString();PlayerProgress p=players.get(key);if(p==null){p=new PlayerProgress();players.put(key,p);setDirty();}return p;}
+ public void markDirty(){setDirty();}
+ public static final class PlayerProgress {
+  public int karma,parryCount,parryStunKills,strikeCritKills,lungeStreak,bestLungeStreak,sweepAttackCount,whirlwindMastery,samsaraQuestCycles,activeCycleKills;
+  public long whirlwindCooldownUntil,samsaraCooldownUntil,activeCycleDeadline;
+  public PlayerProgress(){}
+  public PlayerProgress(int karma,int parryCount,int parryStunKills,int strikeCritKills,int lungeStreak,int bestLungeStreak,int sweepAttackCount,long whirlwindCooldownUntil,int whirlwindMastery,long samsaraCooldownUntil,int samsaraQuestCycles,int activeCycleKills,long activeCycleDeadline){
+   this.karma=Math.max(0,Math.min(100,karma));this.parryCount=Math.max(0,parryCount);this.parryStunKills=Math.max(0,parryStunKills);this.strikeCritKills=Math.max(0,strikeCritKills);this.lungeStreak=Math.max(0,lungeStreak);this.bestLungeStreak=Math.max(0,bestLungeStreak);this.sweepAttackCount=Math.max(0,sweepAttackCount);this.whirlwindCooldownUntil=whirlwindCooldownUntil;this.whirlwindMastery=Math.max(0,whirlwindMastery);this.samsaraCooldownUntil=samsaraCooldownUntil;this.samsaraQuestCycles=Math.max(0,samsaraQuestCycles);this.activeCycleKills=Math.max(0,activeCycleKills);this.activeCycleDeadline=activeCycleDeadline;
+  }
+ }
+}

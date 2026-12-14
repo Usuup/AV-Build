@@ -1,0 +1,23 @@
+package com.usuup.arcanevault;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
+public final class OathstrikeClientInput {
+ private static final KeyMapping.Category CATEGORY=KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,"oathstrike"));
+ private static KeyMapping parryKey; private static int poseTicks;
+ private OathstrikeClientInput(){}
+ public static void register(){
+  parryKey=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.oathstrike_parry",InputConstants.Type.KEYBOARD,InputConstants.KEY_G,CATEGORY));
+  ClientTickEvents.END_CLIENT_TICK.register(client->{if(poseTicks>0)poseTicks--;while(parryKey.consumeClick()){
+   if(client.player!=null&&client.level!=null&&ClientPlayNetworking.canSend(OathstrikeParryPayload.TYPE)){
+    poseTicks=7;ClientPlayNetworking.send(new OathstrikeParryPayload(true));
+   }
+  }});
+ }
+ public static boolean shouldUseParryPose(Minecraft client){return poseTicks>0&&client.player!=null;}
+ public static void requestLunge(){Minecraft client=Minecraft.getInstance();if(client.player!=null&&OathstrikeEnchantment.getLevel(client.player.getMainHandItem())>=3&&ClientPlayNetworking.canSend(OathstrikeLungePayload.TYPE))ClientPlayNetworking.send(new OathstrikeLungePayload(true));}
+}

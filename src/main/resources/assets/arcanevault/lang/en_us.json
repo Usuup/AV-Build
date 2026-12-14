@@ -4,6 +4,7 @@
   "enchantment.arcanevault.quarry": "Quarry",
   "enchantment.arcanevault.preservation": "Preservation",
   "enchantment.arcanevault.leyline": "Leyline",
+  "enchantment.arcanevault.oathstrike": "Oathstrike",
   "message.arcanevault.leyline.item_already_full": "This item is already at full durability!",
   "message.arcanevault.leyline.insufficient_xp": "Not enough Leyline XP, you need at least 1 XP.",
   "message.arcanevault.leyline.flex.list": "Leyline server item list: %s",

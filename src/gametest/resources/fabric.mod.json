@@ -7,7 +7,8 @@
   "entrypoints": {
     "fabric-gametest": [
       "com.usuup.arcanevault.ArcaneVaultGameTests",
-      "com.usuup.arcanevault.WellspringGameTests"
+      "com.usuup.arcanevault.WellspringGameTests",
+      "com.usuup.arcanevault.OathstrikeGameTests"
     ]
   },
   "depends": {
