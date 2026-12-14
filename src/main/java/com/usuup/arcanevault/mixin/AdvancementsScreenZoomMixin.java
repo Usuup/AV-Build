@@ -56,8 +56,16 @@ public abstract class AdvancementsScreenZoomMixin {
             double nextScrollY = tab.arcanevault$getScrollY()
                     + anchorY * (1.0D / newZoom - 1.0D / oldZoom);
 
-            tab.arcanevault$setScrollX(nextScrollX);
-            tab.arcanevault$setScrollY(nextScrollY);
+            // If the whole tree fits, re-center it in the new visible canvas.
+            // Otherwise preserve the cursor anchor and let vanilla clamping bound the offsets.
+            tab.arcanevault$setScrollX(selectedTab.canScrollHorizontally()
+                    ? nextScrollX
+                    : AdvancementScreenLayout.visibleWidth() / 2.0D
+                            - (tab.arcanevault$getMinX() + tab.arcanevault$getMaxX()) / 2.0D);
+            tab.arcanevault$setScrollY(selectedTab.canScrollVertically()
+                    ? nextScrollY
+                    : AdvancementScreenLayout.visibleHeight() / 2.0D
+                            - (tab.arcanevault$getMinY() + tab.arcanevault$getMaxY()) / 2.0D);
             // Re-clamp the new offsets against the zoom-adjusted visible canvas.
             selectedTab.scroll(0.0D, 0.0D);
         }

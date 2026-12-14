@@ -22,4 +22,16 @@ public interface AdvancementTabAccessor {
 
     @Accessor("scrollY")
     void arcanevault$setScrollY(double value);
+
+    @Accessor("minX")
+    int arcanevault$getMinX();
+
+    @Accessor("maxX")
+    int arcanevault$getMaxX();
+
+    @Accessor("minY")
+    int arcanevault$getMinY();
+
+    @Accessor("maxY")
+    int arcanevault$getMaxY();
 }
