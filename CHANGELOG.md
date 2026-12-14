@@ -1,3 +1,17 @@
+## [Unreleased] — Better Advancements compatibility
+
+### Changed
+- Add optional client compatibility with Better Advancements 0.6.0.81 for Fabric 26.3.
+- Keep Better Advancements as a separate client mod; ArcaneVault references it only at compile time and conditionally applies compatibility mixins when mod ID `betteradvancements` is installed.
+- Restore right-click Wellspring and Alveus Talent unlock requests through the existing server-validated payloads.
+- Preserve the Talent Tree End Gateway shader background in Better Advancements.
+- Retain the original vanilla Advancement mixins as fallback when Better Advancements is absent.
+- Keep Talent definitions, progression, prerequisites, and server-side unlock authority unchanged.
+
+### Verification
+- Source snapshot: `b1a17d8729fd8db245ba6c354315522a9bcf14a0`.
+- Better Advancements integration is **not yet verified**. Build/GameTest and manual client checks for opening the Talent tree, node hover/click hit testing, Wellspring/Alveus unlock, zoom/resize, End Gateway rendering, and vanilla fallback are pending.
+
 ## [Unreleased] — Talent Tree Reveal All visibility
 
 ### Changed
