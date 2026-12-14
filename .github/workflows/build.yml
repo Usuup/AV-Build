@@ -68,13 +68,17 @@ jobs:
                   classMethods.each { className, names ->
                     println("===== " + className + " =====")
                     def output = new ByteArrayOutputStream()
-                    project.exec {
-                      commandLine "${System.getProperty('java.home')}/bin/javap",
-                        "-classpath", classpath, "-constants", "-c", "-p", className
-                      standardOutput = output
+                    def process = new ProcessBuilder(
+                      "${System.getProperty('java.home')}/bin/javap",
+                      "-classpath", classpath, "-constants", "-c", "-p", className
+                    ).redirectErrorStream(true).start()
+                    def rawOutput = process.inputStream.getText("UTF-8")
+                    def exitCode = process.waitFor()
+                    if (exitCode != 0) {
+                      throw new GradleException("javap failed for " + className + ": " + rawOutput)
                     }
                     def inMethod = false
-                    output.toString("UTF-8").readLines().each { line ->
+                    rawOutput.readLines().each { line ->
                       if (line ==~ /^\s*(public|protected|private).*;\s*$/) {
                         inMethod = names.any { line.contains(" " + it + "(") }
                       }
