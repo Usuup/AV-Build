@@ -9,15 +9,15 @@
     "EnchantmentSupportedItemMixin",
     "TalentTreeNodeOrderMixin",
     "TalentTreeVisibilityMixin",
-    "LivingEntityOathstrikeMixin"
+    "LivingEntityOathstrikeMixin",
+    "PlayerOathstrikeAttackMixin"
   ],
   "client": [
     "AdvancementTabAccessor",
     "AdvancementsScreenWellspringMixin",
     "AdvancementTabEndGatewayBackgroundMixin",
-    "PlayerRendererOathstrikeParryMixin"
+    "PlayerRendererOathstrikeParryMixin",
+    "MinecraftOathstrikeLungeMixin"
   ],
-  "injectors": {
-    "defaultRequire": 1
-  }
+  "injectors": { "defaultRequire": 1 }
 }
