@@ -191,3 +191,78 @@ Do not mark client verification complete until these tests are repeated in-game.
 - [ ] Right-click Alveus and confirm the unlock request is sent and server validation remains authoritative.
 - [ ] Re-test Wellspring Vessel right-click unlock.
 - [ ] Do not mark the GUI regression fully fixed until the user confirms these in-game checks.
+
+## Regression investigation — restore historical vanilla hover hit-test (2026-12-14)
+
+**Status:** source patch applied; public Build/GameTest and in-game verification pending.
+
+### Historical comparison
+
+The earlier `feature/oathstrike-levels-1-5` implementation of `AdvancementsScreenWellspringMixin` did not reconstruct a widget hitbox from screen coordinates. It read the active tab's `hovered` widget through `AdvancementTabAccessor.arcanevault$getHovered()`, then matched the resulting `AdvancementHolder.id()`. The current listener introduced a second, independent hit-test by iterating the widget map and calling `AdvancementWidget.isMouseOver` itself.
+
+That is a real architectural divergence from the previously working implementation. It does not, by itself, prove which individual offset caused the regression, but it makes the duplicate click-side hit-test the first thing to remove.
+
+### Render and hit-test coordinate contract
+
+- `AdvancementsScreen.extractTooltips` moves the render origin to the inside canvas at `leftPos + 9`, `topPos + 18`.
+- `AdvancementTab.extractContents` centers the tree using the viewport dimensions. On its first centered pass, the tab's `centered` state initializes `scrollX/scrollY` from the tree bounds and the current zoom-adjusted visible viewport.
+- Connectivity and widget rendering are scaled by `AdvancementZoomState.getZoom()` around that canvas origin.
+- `AdvancementsScreen` supplies mouse coordinates relative to the inside canvas to `AdvancementTab.tick`. `AdvancementTabZoomMixin.tick` converts those coordinates to tree-space with floor rounding: `floor(relativeMouse / zoom)`.
+- Vanilla's `AdvancementTab.tick` then performs the authoritative widget hit-test using its current `scrollX/scrollY`. The centering offset is already represented by those scroll values; subtracting the viewport center again in a second click transform would double-apply centering.
+- Therefore the reliable click result is the same widget produced by `AdvancementTab.tick`, not a second reconstruction in the Screen API listener.
+
+### Patch applied
+
+- `TalentScreenMouseEvents` now reads `TalentHoverTracker.getHovered(selectedTab)`, with the tab's vanilla `hovered` accessor as a fallback. This restores the historical source of the selected widget while retaining Fabric's `allowMouseClick` event and click consumption.
+- Removed the listener's independent widget-map loop and duplicate `isMouseOver` hit-test.
+- Added one `LOGGER.info` line per click in `AdvancementsScreen`. It records screen click coordinates, inverse-zoomed canvas coordinates, current `scrollX/scrollY`, zoom, `wellspring_1` widget coordinates, and the hovered node ID (or `NONE`).
+- The logged canvas coordinates use the exact same origin and floor-unscale rule as `AdvancementTabZoomMixin.tick`. The tab's centering and scroll values are not subtracted twice.
+- Wellspring selection, outline state, Vessel unlock flow, Alveus payload, and server validation are unchanged.
+
+### Verification required
+
+- [ ] Build the exact source snapshot through public `Usuup/AV-Build`.
+- [ ] Run all GameTests and inspect the resulting JAR and mixin registration.
+- [ ] In-game, confirm the listener registration log appears when opening the Advancement screen.
+- [ ] Click Wellspring I/II/III and Alveus at 0.5×, 1.0×, and 1.6× zoom, including after panning and the first centered render.
+- [ ] Compare the single `[Talent click]` log line with the visible node and its widget coordinates.
+- [ ] Verify empty-canvas clicks still permit normal panning.
+- [ ] Do not mark the regression fully fixed until the user confirms client-side testing.
+
+
+## Client regression — dynamic Advancement canvas hover and tab-click passthrough (2026-12-15)
+
+**Status:** source patch applied; public Build/GameTest and in-game verification pending.
+
+### Confirmed failure pattern from user-provided latest.log
+
+- A node click inside the old 234 × 113 vanilla viewport resolves correctly.
+- A node click at larger tree-space coordinates such as (253, 166) resolves to `NONE`.
+- Clicking an Advancement tab while the previously hovered Talent node remains selected is also blocked by the Talent listener.
+
+### Root cause and corrections
+
+1. **Fixed hover viewport.** Vanilla `AdvancementTab.tick` contains a hard-coded 234 × 113 hover gate. The earlier constant modifier did not provide a sufficiently explicit final guarantee for the final `hovered` state. `AdvancementTabZoomMixin` now recomputes the final hovered widget at the end of `tick` using:
+   - `visibleWidth = ceil(insideWidth / zoom)`
+   - `visibleHeight = ceil(insideHeight / zoom)`
+   - tree-space mouse coordinates already unscaled by the same `floor(relativeMouse / zoom)` rule as the render transform
+   - `Mth.floor(scrollX/scrollY)` and vanilla `AdvancementWidget.isMouseOver`
+   The result is assigned to the tab's actual `hovered` field and captured by `TalentHoverTracker`. This explicitly replaces the old viewport gate, including when the pointer is beyond 234 × 113.
+
+2. **Tab click passthrough.** The Fabric `allowMouseClick` listener previously inspected the last hovered widget without first checking whether the click was inside the inner canvas. A stale hovered Talent node could therefore cause a click on a frame/tab outside the canvas to be consumed as a Talent click. The listener now immediately returns `true` for clicks outside `insideLeft..insideRight` and `insideTop..insideBottom`, allowing vanilla `AdvancementsScreen.mouseClicked` and its tab hit-tests to run. Existing dynamic tab rendering and hitbox positioning share `AdvancementScreenLayout.windowWidth/windowHeight` through `AdvancementTabTypeLayoutMixin.getX/getY` and `AdvancementsScreenWindowMixin.repositionElements`; do not revert either path to vanilla 252 × 140 offsets.
+
+3. **Persistent visible selection feedback.** The actionbar overlay is hidden behind the Advancement screen. The listener now registers `ScreenEvents.afterExtract` for Advancement screens and draws a dark, high-contrast, word-wrapped status panel directly over the canvas:
+   `Selected: Wellspring I — Right-click Wellspring Vessel in inventory`
+   The level changes for Wellspring II/III. The existing double-outline mixin remains responsible for highlighting the selected node.
+
+### Verification checklist
+
+- [ ] Build the exact patched source snapshot through public `Usuup/AV-Build`.
+- [ ] Run all Minecraft 26.3 Fabric GameTests and inspect the exact resulting JAR.
+- [ ] Test node hover/click at tree-space coordinates beyond 234 × 113, including around (253, 166).
+- [ ] Test zoom 0.5×, 1.0×, and 1.6×, before and after panning and first centered render.
+- [ ] With a Talent node hovered, click each Advancement tab near all four window edges; confirm tab changes and no Talent action is triggered.
+- [ ] Confirm Wellspring selection status is visible above the Advancement screen and the selected node has the high-contrast outline.
+- [ ] Right-click Wellspring Vessel in inventory and verify the existing unlock validation still works.
+- [ ] Right-click Alveus and verify the existing unlock payload/server validation.
+- [ ] Do not mark the GUI regression fully fixed until the user confirms client-side testing.
