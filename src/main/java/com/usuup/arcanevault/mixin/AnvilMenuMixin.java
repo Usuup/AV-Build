@@ -40,7 +40,7 @@ public abstract class AnvilMenuMixin {
         });
     }
 
-    @Inject(method = "createResultInternal", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "createResult", at = @At("HEAD"), cancellable = true)
     private void arcanevault$createFirstForgingPreview(CallbackInfo ci) {
         Container input = ((ItemCombinerMenuAccessor) this).arcanevault$getInputSlots();
         ItemStack target = input.getItem(0);
