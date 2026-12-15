@@ -376,8 +376,8 @@ def validate_oathstrike_enchantment(root: Path) -> None:
     for field in ("weight", "max_level", "anvil_cost"):
         require_non_negative_int(data.get(field), f"{path}.{field}")
     require(data["weight"] > 0, f"{path}.weight: must be greater than zero")
-    require(data["max_level"] == 10,
-            f"{path}.max_level: Oathstrike must retain the undecided Level X ceiling")
+    require(data["max_level"] == 5,
+            f"{path}.max_level: Oathstrike is capped at Level V for the current release scope")
     validate_cost(data.get("min_cost"), f"{path}.min_cost")
     validate_cost(data.get("max_cost"), f"{path}.max_cost")
     require(data["max_cost"]["base"] >= data["min_cost"]["base"],
@@ -669,6 +669,14 @@ def validate_talent_tree(root: Path) -> None:
             require("Penanda kategori; tidak memiliki syarat pembuka." in description
                     and category_descriptions[category].lower() in description.lower(),
                     f"{category_path}: missing category specialization or marker note")
+
+    oathstrike_dir = base / "skill" / "offensive"
+    for level in range(1, 6):
+        require((oathstrike_dir / f"oathstrike_{level}.json").is_file(),
+                f"{oathstrike_dir}: required Oathstrike Level {level} node is missing")
+    for level in range(6, 11):
+        require(not (oathstrike_dir / f"oathstrike_{level}.json").exists(),
+                f"{oathstrike_dir}: deferred Oathstrike Level {level} placeholder must not be active")
 
     alveus_path = base / "skill" / "utility" / "alveus.json"
     require(alveus_path.is_file(), f"{base}: Alveus Talent node is missing")
