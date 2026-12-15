@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "arcanevault",
   "version": "${version}",
-  "name": "AV-test-Vanilla-Advancements-Zoom",
+  "name": "AV-test-Wellspring-Direct-Advancement-Unlock",
   "description": "An enchantment and Talent progression Fabric mod for Minecraft 26.3.",
   "authors": [
     "Usuup"

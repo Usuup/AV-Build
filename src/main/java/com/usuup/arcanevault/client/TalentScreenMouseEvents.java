@@ -67,11 +67,6 @@ public final class TalentScreenMouseEvents {
             widget = tab.arcanevault$getHovered();
         }
         if (widget == null) {
-            if (event.button() == 0 && isInsideCanvas(
-                    event, advancements.arcanevault$getLeftPos(), advancements.arcanevault$getTopPos()
-            )) {
-                showActionbar("Talent click received — no node detected");
-            }
             return true;
         }
 
