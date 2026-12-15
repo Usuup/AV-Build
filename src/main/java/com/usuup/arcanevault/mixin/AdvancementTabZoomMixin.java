@@ -3,12 +3,16 @@ package com.usuup.arcanevault.mixin;
 import com.usuup.arcanevault.client.AdvancementScreenLayout;
 import com.usuup.arcanevault.client.AdvancementZoomState;
 import com.usuup.arcanevault.client.TalentHoverTracker;
-import com.usuup.arcanevault.mixin.AdvancementTabAccessor;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.advancements.AdvancementTab;
 import net.minecraft.client.gui.screens.advancements.AdvancementWidget;
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.util.Mth;
+import java.util.Map;
 import org.joml.Matrix3x2fStack;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.Constant;
@@ -20,10 +24,43 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 /** Keeps vanilla Advancement rendering, hover, tooltips, and panning in one zoom coordinate space. */
 @Mixin(AdvancementTab.class)
 public abstract class AdvancementTabZoomMixin {
+    @Shadow
+    private double scrollX;
+
+    @Shadow
+    private double scrollY;
+
+    @Shadow
+    @Final
+    private Map<AdvancementHolder, AdvancementWidget> widgets;
+
+    @Shadow
+    private AdvancementWidget hovered;
+
+    /**
+     * Replaces vanilla's fixed 234x113 hover gate with the current zoom-adjusted
+     * visible canvas. This runs after vanilla tick so the final hovered value
+     * always reflects the same tree-space coordinates used by rendering.
+     */
     @Inject(method = "tick", at = @At("TAIL"))
-    private void arcanevault$captureVanillaHitTest(int mouseX, int mouseY, CallbackInfo ci) {
+    private void arcanevault$applyDynamicCanvasHitTest(int mouseX, int mouseY, CallbackInfo ci) {
+        int visibleWidth = AdvancementScreenLayout.visibleWidth();
+        int visibleHeight = AdvancementScreenLayout.visibleHeight();
+
+        this.hovered = null;
+        if (mouseX > 0 && mouseX < visibleWidth && mouseY > 0 && mouseY < visibleHeight) {
+            int offsetX = Mth.floor(this.scrollX);
+            int offsetY = Mth.floor(this.scrollY);
+            for (AdvancementWidget widget : this.widgets.values()) {
+                if (widget.isMouseOver(offsetX, offsetY, mouseX, mouseY)) {
+                    this.hovered = widget;
+                    break;
+                }
+            }
+        }
+
         AdvancementTab tab = (AdvancementTab) (Object) this;
-        TalentHoverTracker.capture(tab, ((AdvancementTabAccessor) tab).arcanevault$getHovered());
+        TalentHoverTracker.capture(tab, this.hovered);
     }
 
     // AdvancementsScreen already subtracts its dynamic inside origin before calling tick.
@@ -36,16 +73,6 @@ public abstract class AdvancementTabZoomMixin {
     @ModifyVariable(method = "tick", at = @At("HEAD"), argsOnly = true, ordinal = 1)
     private int arcanevault$unscaleMouseY(int mouseY) {
         return (int) Math.floor(mouseY / AdvancementZoomState.getZoom());
-    }
-
-    @ModifyConstant(method = "tick", constant = @Constant(intValue = 234))
-    private int arcanevault$visibleHoverWidth(int original) {
-        return AdvancementScreenLayout.visibleWidth();
-    }
-
-    @ModifyConstant(method = "tick", constant = @Constant(intValue = 113))
-    private int arcanevault$visibleHoverHeight(int original) {
-        return AdvancementScreenLayout.visibleHeight();
     }
 
     @ModifyConstant(method = "extractContents", constant = @Constant(intValue = 234))
