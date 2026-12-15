@@ -111,6 +111,7 @@ public final class OathstrikeService {
  public static double getLungeSafeStopGap(){return LUNGE_SAFE_STOP_GAP;}
  public static boolean isLungeTargetWithinRange(double surfaceGap){return Double.isFinite(surfaceGap)&&surfaceGap>LUNGE_MIN_TARGET_DISTANCE&&surfaceGap<=LUNGE_TARGET_RANGE;}
  public static double getLungeTargetRange(){return LUNGE_TARGET_RANGE;}
+ public static boolean hasTargetedLungeDash(ServerPlayer player){return player!=null&&LUNGE_DASHES.containsKey(player.getUUID());}
  public static int getLungeFallMitigationTicks(){return 40;}
  public static long getLungeFallMitigationExpiry(long now){return now+getLungeFallMitigationTicks();}
  public static boolean shouldApplyStrikeCritical(boolean whirlwindDamage,boolean lungeDamage){return !whirlwindDamage&&!lungeDamage;}
@@ -288,7 +289,7 @@ public final class OathstrikeService {
   }
   return best;
  }
- private static void tickLungeDash(ServerPlayer player,long now){
+ static void tickLungeDash(ServerPlayer player,long now){
   LungeDashState dash=LUNGE_DASHES.get(player.getUUID());if(dash==null)return;
   if(now>=dash.expiresAt||!(player.level() instanceof ServerLevel level)){LUNGE_DASHES.remove(player.getUUID());player.setDeltaMovement(player.getDeltaMovement().multiply(0,1,0));player.connection.send(new ClientboundSetEntityMotionPacket(player));return;}
   net.minecraft.world.entity.Entity found=level.getEntity(dash.targetId);
@@ -304,7 +305,7 @@ public final class OathstrikeService {
   Vec3 direction=target.position().subtract(player.position()).normalize();double remaining=Math.max(0.0D,surfaceGap-LUNGE_SAFE_STOP_GAP);player.setDeltaMovement(direction.scale(Math.min(LUNGE_TARGET_SPEED,remaining)));player.connection.send(new ClientboundSetEntityMotionPacket(player));
  }
  private static final class LungeDashState{private final UUID targetId;private final long expiresAt;private LungeDashState(UUID targetId,long expiresAt){this.targetId=targetId;this.expiresAt=expiresAt;}}
- private static void onEntityDeath(LivingEntity entity,DamageSource source){
+ static void onEntityDeath(LivingEntity entity,DamageSource source){
   if(entity instanceof ServerPlayer dead){FALL_MITIGATIONS.remove(dead.getUUID());LUNGE_DASHES.remove(dead.getUUID());}
   if(!(source.getEntity() instanceof ServerPlayer killer))return;
   UUID killerId=killer.getUUID();OathstrikeSavedData data=OathstrikeSavedData.get(killer.level().getServer());OathstrikeSavedData.PlayerProgress progress=data.get(killerId);

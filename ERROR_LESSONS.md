@@ -773,3 +773,28 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 7. **Pencegahan**
    - Check Mojang official mappings/Javadocs for the exact target version whenever a Minecraft method is newly used. Keep duration calculations in ticks end-to-end when the API accepts ticks.
 
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-016 — 15/12/2026
+
+**Status:** GameTest setup correction committed; CI rerun pending.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Stage 0 Lunge GameTest fixtures and Leyline XP accounting.
+
+1. **Apa yang salah?**
+   - The first Stage 0 GameTest run had two failures: the fall mitigation fixture did not activate Lunge, and the immediate Lunge → Whirlwind combo fixture did not consume a Lunge charge.
+2. **Mengapa salah?**
+   - Leyline Saved Data converts every 15 raw player XP into one Leyline XP. The test fixtures supplied 100 raw XP (only 6 Leyline XP), below Lunge's 15 Leyline XP cost. The combo fixture also needs 8 additional Leyline XP for Whirlwind.
+3. **Bagaimana memperbaikinya?**
+   - Supply 225 raw XP for Lunge-only fixtures and 345 raw XP for Lunge followed by Whirlwind. Add integration coverage for a 50-block target fallback, a solid-block LOS cancellation, and one safe-stop hit applied exactly once. Expose only package-private tick/event hooks needed by same-package GameTests.
+4. **Hasil yang seharusnya?**
+   - Lunge must activate in fixtures with 15 Leyline XP; the combo fixture must retain 8 Leyline XP after Lunge so three Sweeping Attacks can trigger Whirlwind.
+5. **Hasil aktual?**
+   - Test fixtures and integration tests have been corrected in source; CI rerun is pending.
+6. **Kalau tidak sesuai?**
+   - Inspect LeylineSavedData.recordExperience and getBalance before assuming raw player XP equals Leyline XP. Confirm the bank has the exact amount required before calling requestLunge.
+7. **Pencegahan**
+   - Test fixtures must account for the 15:1 raw-XP-to-Leyline-XP conversion and verify the bank balance before invoking mechanics with XP costs.
+

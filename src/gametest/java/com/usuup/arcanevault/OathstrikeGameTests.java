@@ -273,16 +273,78 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   BlockPos origin=h.absolutePos(new BlockPos(1,1,1));
   player.setPos(origin.getX()+0.5D,origin.getY(),origin.getZ()+0.5D);
   net.minecraft.world.entity.monster.zombie.Zombie target=new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE,player.level());
-  target.setPos(player.getX()+4.0D,player.getY(),player.getZ());
+  target.setPos(player.getX(),player.getY(),player.getZ()+4.0D);
   player.level().addFreshEntity(target);
   h.assertTrue(player.hasLineOfSight(target),"Target is visible in an unobstructed corridor");
-  BlockPos wall=origin.offset(2,1,0);
+  BlockPos wall=origin.offset(0,1,2);
   player.level().setBlock(wall,Blocks.STONE.defaultBlockState(),3);
   h.assertTrue(!player.hasLineOfSight(target),"A solid block cancels targeted gap-closing line of sight");
   double surfaceGap=target.distanceTo(player)-(target.getBbWidth()+player.getBbWidth())*0.5D;
   h.assertTrue(OathstrikeService.isLungeTargetWithinRange(surfaceGap),"LOS test target is inside the 2.5–7.0 range");
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
+  enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
+  player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
+  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);
+  OathstrikeService.requestLunge(player);
+  h.assertTrue(!OathstrikeService.hasTargetedLungeDash(player),"A solid block cancels targeted pulling and falls back to the ordinary dash");
   h.succeed();
  }
+
+ @GameTest public void targetBeyondSevenBlocksUsesOrdinaryForwardDash(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
+  enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
+  player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
+  net.minecraft.world.entity.monster.zombie.Zombie target=new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE,player.level());
+  target.setPos(player.getX(),player.getY(),player.getZ()+50.0D);player.level().addFreshEntity(target);
+  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);
+  OathstrikeService.requestLunge(player);
+  h.assertTrue(!OathstrikeService.hasTargetedLungeDash(player),"A 50-block target must never create a targeted dash");
+  h.assertTrue(player.getDeltaMovement().lengthSqr()>0.0D,"A distant target uses the ordinary short forward dash");
+  h.succeed();
+ }
+ @GameTest public void targetedLungeHitsOnceAtTheSafeStopGap(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
+  enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
+  player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
+  net.minecraft.world.entity.monster.zombie.Zombie target=new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE,player.level());
+  target.setPos(player.getX(),player.getY(),player.getZ()+3.6D);player.level().addFreshEntity(target);
+  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);
+  long now=player.level().getGameTime();float healthBefore=target.getHealth();
+  float expectedDamage=OathstrikeService.getLungeDashDamage(sword);
+  OathstrikeService.requestLunge(player);
+  h.assertTrue(OathstrikeService.hasTargetedLungeDash(player),"An in-range visible target starts a targeted gap-closer");
+  player.setPos(target.getX(),target.getY(),target.getZ()-3.35D);
+  OathstrikeService.tickLungeDash(player,now+1);
+  h.assertTrue(!OathstrikeService.hasTargetedLungeDash(player),"The dash ends at the safe-stop point");
+  h.assertTrue(Math.abs(target.getHealth()-(healthBefore-expectedDamage))<0.01F,"Target receives exactly 50 percent base Sword damage at safe stop");
+  float healthAfter=target.getHealth();
+  OathstrikeService.tickLungeDash(player,now+2);
+  h.assertTrue(Math.abs(target.getHealth()-healthAfter)<0.001F,"The targeted safe-stop hit cannot be applied twice");
+  h.succeed();
+ }
+ @GameTest public void lungeFallMitigationIsClearedOnDeath(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
+  enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
+  player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
+  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);
+  OathstrikeService.requestLunge(player);
+  OathstrikeService.onEntityDeath(player,player.damageSources().genericKill());
+  float damage=OathstrikeService.applyFallDamageMitigation(player,player.damageSources().fall(),10.0F);
+  h.assertTrue(Math.abs(damage-10.0F)<0.001F,"Death cleanup removes pending fall mitigation");
+  h.succeed();
+ }
+
  @GameTest public void lungeFallMitigationIsSeventyPercentAndSingleLandingOnly(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
@@ -290,7 +352,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
   enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
   player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
-  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),100,1000);
+  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);
   OathstrikeService.requestLunge(player);
   float otherDamage=OathstrikeService.applyFallDamageMitigation(player,player.damageSources().playerAttack(player),10.0F);
   float firstFall=OathstrikeService.applyFallDamageMitigation(player,player.damageSources().fall(),10.0F);
@@ -318,7 +380,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
   enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
   player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
-  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),100,1000);
+  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);
   OathstrikeService.requestLunge(player);
   OathstrikeService.onDisconnect(player);
   float damage=OathstrikeService.applyFallDamageMitigation(player,player.damageSources().fall(),10.0F);
@@ -347,7 +409,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
   enchantments.set(oathstrike,4);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
   player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
-  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),100,1000);
+  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),345,1000);
   long now=player.level().getGameTime();
   OathstrikeService.requestLunge(player);
   h.assertTrue(OathstrikeService.getLungeChargeCount(player)==2,"Lunge successfully consumes one charge");
