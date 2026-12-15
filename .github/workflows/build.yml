@@ -56,6 +56,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          set -x
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
           JAR=build/libs/arcane-vault-2.0.0.jar
           test -s "$JAR"
