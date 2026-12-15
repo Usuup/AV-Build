@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.advancements.AdvancementTab;
 import net.minecraft.client.gui.screens.advancements.AdvancementWidget;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
@@ -34,6 +35,9 @@ public final class TalentScreenMouseEvents {
                 ScreenMouseEvents.allowMouseClick(screen).register(
                         TalentScreenMouseEvents::allowMouseClick
                 );
+                ScreenEvents.afterExtract(screen).register(
+                        TalentScreenMouseEvents::renderSelectionStatus
+                );
                 ArcaneVault.LOGGER.info("[Talent input] Fabric mouse-click listener registered");
             }
         });
@@ -52,6 +56,14 @@ public final class TalentScreenMouseEvents {
         if (event.button() != 0 && event.button() != 1) {
             return true;
         }
+
+        // Never consume clicks on the frame, Advancement tabs, or other screen
+        // controls. Vanilla must receive every click outside the inner canvas.
+        if (!isInsideCanvas(event,
+                advancements.arcanevault$getLeftPos(), advancements.arcanevault$getTopPos())) {
+            return true;
+        }
+
         if (selectedTab == null) {
             return true;
         }
@@ -167,6 +179,48 @@ public final class TalentScreenMouseEvents {
         return canvasX >= 0.0D && canvasY >= 0.0D
                 && canvasX < AdvancementScreenLayout.insideWidth()
                 && canvasY < AdvancementScreenLayout.insideHeight();
+    }
+
+    private static void renderSelectionStatus(Screen screen, GuiGraphicsExtractor graphics) {
+        if (!(screen instanceof AdvancementsScreen)) {
+            return;
+        }
+
+        Identifier selected = SelectedTalentNode.getSelectedWellspring();
+        if (selected == null) {
+            return;
+        }
+
+        String level = switch (selected.getPath()) {
+            case "talent_tree/passive/resource/wellspring_1" -> "I";
+            case "talent_tree/passive/resource/wellspring_2" -> "II";
+            case "talent_tree/passive/resource/wellspring_3" -> "III";
+            default -> null;
+        };
+        if (level == null) {
+            return;
+        }
+
+        AdvancementsScreenAccessor advancements = (AdvancementsScreenAccessor) screen;
+        int left = AdvancementScreenLayout.insideLeft(advancements.arcanevault$getLeftPos()) + 6;
+        int top = AdvancementScreenLayout.insideTop(advancements.arcanevault$getTopPos());
+        int width = Math.max(1, AdvancementScreenLayout.insideWidth() - 12);
+        int panelHeight = 27;
+        int y = top + AdvancementScreenLayout.insideHeight() - panelHeight - 4;
+
+        String message = "Selected: Wellspring " + level
+                + " — Right-click Wellspring Vessel in inventory";
+        graphics.fill(left - 1, y - 1, left + width + 1, y + panelHeight + 1, 0xFF000000);
+        graphics.fill(left, y, left + width, y + panelHeight, 0xE51A1208);
+        graphics.fill(left, y, left + width, y + 1, 0xFFFFC45C);
+        graphics.textWithWordWrap(
+                Minecraft.getInstance().font,
+                Component.literal(message),
+                left + 5,
+                y + 4,
+                Math.max(1, width - 10),
+                0xFFFFD27A
+        );
     }
 
     private static void showActionbar(String message) {
