@@ -2,6 +2,7 @@ package com.usuup.arcanevault;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.particles.ColorParticleOption;
+import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
@@ -38,6 +39,9 @@ import java.util.UUID;
 import java.util.Locale;
 public final class OathstrikeService {
  public static final int PARRY_WINDOW_TICKS=3,PARRY_STUN_TICKS=40;
+ public static final int SAMSARA_MAX_KARMA=100,SAMSARA_PARRY_KARMA=2,SAMSARA_KILL_KARMA=1,SAMSARA_COOLDOWN_TICKS=1800;
+ private static final int SAMSARA_STATUS_SYNC_INTERVAL_TICKS=5,SAMSARA_AURA_INTERVAL_TICKS=4;
+ private static final int[] SAMSARA_AURA_COLORS={0xE53935,0x145A32,0x8E44AD};
  private static final Map<UUID,Long> REQUESTS=new HashMap<>(),COOLDOWNS=new HashMap<>();
  private static final Map<UUID,LungeChargeState> LUNGE_CHARGES=new HashMap<>();
  private static final Map<UUID,Boolean> LUNGE_HUD_VISIBLE=new HashMap<>();
@@ -150,8 +154,14 @@ public final class OathstrikeService {
 
  public static float getWhirlwindDamage(float baseDamage,int sweepingEdgeLevel){int level=Math.max(0,Math.min(3,sweepingEdgeLevel));return Math.max(0.0F,baseDamage)*0.6F*(1.0F+(level/(float)(level+1)));}
  public static double getWhirlwindRadius(int sweepingEdgeLevel){return 3.0D+Math.max(0,Math.min(3,sweepingEdgeLevel))*0.5D;}
- public static boolean isSamsaraReady(float health,float maxHealth,int karma,long now,long cooldownUntil){return maxHealth>0&&health>0&&health<=maxHealth*0.2F&&karma>=100&&now>=cooldownUntil;}
- public static int capKarma(int karma,int amount){return Math.min(100,Math.max(0,karma+amount));}
+ public static boolean isSamsaraChargeReady(int karma,long now,long cooldownUntil){return karma>=SAMSARA_MAX_KARMA&&now>=cooldownUntil;}
+ public static boolean isSamsaraReady(float health,float maxHealth,int karma,long now,long cooldownUntil){return maxHealth>0&&health>0&&health<=maxHealth*0.2F&&isSamsaraChargeReady(karma,now,cooldownUntil);}
+ public static int getSamsaraCooldownRemainingTicks(long now,long cooldownUntil){return (int)Math.min(Integer.MAX_VALUE,Math.max(0L,cooldownUntil-now));}
+ public static String formatSamsaraDuration(int ticks){return String.format(Locale.ROOT,"%.1fs",Math.max(0,ticks)/20.0D);}
+ public static int capKarma(int karma,int amount){return Math.min(SAMSARA_MAX_KARMA,Math.max(0,karma+amount));}
+ public static int getSamsaraParryKarma(){return SAMSARA_PARRY_KARMA;}
+ public static int getSamsaraKillKarma(){return SAMSARA_KILL_KARMA;}
+ public static int getSamsaraAuraColor(int index){return SAMSARA_AURA_COLORS[Math.floorMod(index,SAMSARA_AURA_COLORS.length)];}
  public static void onVanillaSweepAttack(ServerPlayer p){
   if(p==null||OathstrikeEnchantment.getLevel(p.getMainHandItem())<4)return;
   OathstrikeSavedData data=OathstrikeSavedData.get(p.level().getServer());OathstrikeSavedData.PlayerProgress progress=data.get(p.getUUID());long now=p.level().getGameTime();
@@ -205,17 +215,30 @@ public final class OathstrikeService {
   UUID parryOwner=PARRY_STUN_OWNERS.remove(entity.getUUID());if(killerId.equals(parryOwner)){progress.parryStunKills++;if(progress.parryStunKills>=100)killer.sendSystemMessage(Component.literal("Parry quest: 100 enemies defeated while stunned!"),true);}
   UUID strikeOwner=STRIKE_CRIT_OWNERS.remove(entity.getUUID());if(killerId.equals(strikeOwner)){progress.strikeCritKills++;if(progress.strikeCritKills>=700)killer.sendSystemMessage(Component.literal("Strike quest: 700 Strike Critical final blows!"),true);}
   if(OathstrikeEnchantment.getLevel(killer.getMainHandItem())>=5){
-   progress.karma=capKarma(progress.karma,1);
+   progress.karma=capKarma(progress.karma,SAMSARA_KILL_KARMA);
    long now=killer.level().getGameTime();
    if(progress.activeCycleDeadline>0&&now<=progress.activeCycleDeadline&&progress.activeCycleKills<10){progress.activeCycleKills++;if(progress.activeCycleKills>=10){progress.samsaraQuestCycles++;progress.activeCycleDeadline=0;progress.activeCycleKills=0;if(progress.samsaraQuestCycles>=5)killer.sendSystemMessage(Component.literal("Cycle of Rebirth: 5 Samsara cycles completed!"),true);}}
   }
   data.markDirty();
  }
+ private static void emitSamsaraReadyAura(ServerPlayer player,long now){
+  if(!(player.level() instanceof ServerLevel level))return;
+  double rotation=(now%360L)*0.12D;
+  for(int i=0;i<6;i++){
+   double angle=rotation+i*(Math.PI/3.0D);
+   double radius=0.68D;
+   double x=player.getX()+Math.cos(angle)*radius;
+   double z=player.getZ()+Math.sin(angle)*radius;
+   double y=player.getY()+0.28D+(i%2)*0.72D;
+   DustParticleOptions dust=new DustParticleOptions(getSamsaraAuraColor(i),1.15F);
+   level.sendParticles(dust,x,y,z,1,0.015D,0.025D,0.015D,0.0D);
+  }
+ }
  private static void tryActivateSamsara(ServerPlayer p){
   if(OathstrikeEnchantment.getLevel(p.getMainHandItem())<5)return;
   OathstrikeSavedData data=OathstrikeSavedData.get(p.level().getServer());OathstrikeSavedData.PlayerProgress progress=data.get(p.getUUID());long now=p.level().getGameTime();
   if(!isSamsaraReady(p.getHealth(),p.getMaxHealth(),progress.karma,now,progress.samsaraCooldownUntil))return;
-  progress.karma=0;progress.samsaraCooldownUntil=now+1800;progress.activeCycleKills=0;progress.activeCycleDeadline=now+600;data.markDirty();
+  progress.karma=0;progress.samsaraCooldownUntil=now+SAMSARA_COOLDOWN_TICKS;progress.activeCycleKills=0;progress.activeCycleDeadline=now+600;data.markDirty();
   SAMSARA_HEALING.put(p.getUUID(),new HealingState(now+10,0));
   for(MobEffectInstance effect:List.copyOf(p.getActiveEffects()))if(!effect.getEffect().value().isBeneficial())p.removeEffect(effect.getEffect());
   if(p.level() instanceof ServerLevel level){
@@ -248,7 +271,15 @@ public final class OathstrikeService {
    HealingState healing=SAMSARA_HEALING.get(id);
    if(healing!=null&&now>=healing.nextPulse){p.heal(p.getMaxHealth()*0.05F);healing.pulses++;healing.nextPulse+=10;if(healing.pulses>=10)SAMSARA_HEALING.remove(p.getUUID());}
    tryActivateSamsara(p);
-   OathstrikeSavedData.PlayerProgress progress=OathstrikeSavedData.get(server).get(p.getUUID());
+   OathstrikeSavedData.PlayerProgress progress=OathstrikeSavedData.get(server).get(id);
+   int samsaraCooldown=getSamsaraCooldownRemainingTicks(now,progress.samsaraCooldownUntil);
+   boolean samsaraChargeReady=isSamsaraChargeReady(progress.karma,now,progress.samsaraCooldownUntil);
+   if(now%SAMSARA_STATUS_SYNC_INTERVAL_TICKS==0L){
+    ServerPlayNetworking.send(p,new SamsaraStatusSyncPayload(progress.karma,samsaraCooldown,samsaraChargeReady));
+   }
+   if(samsaraChargeReady&&OathstrikeEnchantment.getLevel(p.getMainHandItem())>=5&&now%SAMSARA_AURA_INTERVAL_TICKS==0L){
+    emitSamsaraReadyAura(p,now);
+   }
    if(progress.activeCycleDeadline>0&&now>progress.activeCycleDeadline){progress.activeCycleDeadline=0;progress.activeCycleKills=0;OathstrikeSavedData.get(server).markDirty();}
   }
  }
@@ -279,7 +310,7 @@ public final class OathstrikeService {
   }
  }
  private static final class HealingState{private long nextPulse;private int pulses;private HealingState(long nextPulse,int pulses){this.nextPulse=nextPulse;this.pulses=pulses;}}
-
+ 
  private static void expireRequests(MinecraftServer s){Iterator<Map.Entry<UUID,Long>> i=REQUESTS.entrySet().iterator();while(i.hasNext()){Map.Entry<UUID,Long> e=i.next();ServerPlayer p=s.getPlayerList().getPlayer(e.getKey());if(p==null||p.level().getGameTime()-e.getValue()>PARRY_WINDOW_TICKS)i.remove();}}
  private static boolean allowDamage(LivingEntity victim,DamageSource src,float amount){if(!(victim instanceof ServerPlayer p)||!(src.getEntity() instanceof LivingEntity a)||src.getDirectEntity()!=a||a==p||!a.isAlive()||OathstrikeEnchantment.getLevel(p.getMainHandItem())<=0)return true;long now=p.level().getGameTime();Long start=REQUESTS.get(p.getUUID());if(start==null||!isWithinParryWindow(now,start)||COOLDOWNS.getOrDefault(p.getUUID(),Long.MIN_VALUE)>now)return true;REQUESTS.remove(p.getUUID());COOLDOWNS.put(p.getUUID(),now+getParryCooldownTicks(p.getAttributeValue(Attributes.ATTACK_SPEED)));performParry(p,a,src,amount);return false;}
  private static void performParry(ServerPlayer p,LivingEntity a,DamageSource source,float incomingDamage){
@@ -295,6 +326,6 @@ public final class OathstrikeService {
   }
   p.sendSystemMessage(Component.literal("PARRY!"),true);
   PARRY_STUN_OWNERS.put(a.getUUID(),p.getUUID());
-  OathstrikeSavedData data=OathstrikeSavedData.get(p.level().getServer());OathstrikeSavedData.PlayerProgress progress=data.get(p.getUUID());progress.parryCount++;if(OathstrikeEnchantment.getLevel(p.getMainHandItem())>=5)progress.karma=capKarma(progress.karma,2);data.markDirty();
+  OathstrikeSavedData data=OathstrikeSavedData.get(p.level().getServer());OathstrikeSavedData.PlayerProgress progress=data.get(p.getUUID());progress.parryCount++;if(OathstrikeEnchantment.getLevel(p.getMainHandItem())>=5)progress.karma=capKarma(progress.karma,SAMSARA_PARRY_KARMA);data.markDirty();
  }
 }

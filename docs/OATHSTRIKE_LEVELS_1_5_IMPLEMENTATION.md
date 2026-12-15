@@ -24,7 +24,7 @@
 - Timing request window: three server ticks after the Parry input arrives.
 - Successful Parry cancels the incoming hit, applies Slowness for 40 ticks, and applies knockback.
 - Cooldown is half the current vanilla Sword attack-strength recharge interval, rounded up to whole ticks.
-- Custom Parry OGG plus vanilla anvil sound; vanilla flash, crit, and indicator particles. The Parry and all other Oathstrike sound playback volumes were increased after the user reported that nearly all mod sounds were too quiet; audio remains on the `PLAYERS` category.
+- Custom Parry OGG plus vanilla anvil sound; vanilla flash, crit, and indicator particles. The Parry and all other Oathstrike sound playback volumes were increased after the user reported that nearly all mod sounds were too quiet; audio remains on the `PLAYERS` category so user sound-category settings remain respected.
 - Saved quest counters: successful Parries and kills of targets marked as stunned by that player's Parry.
 
 ## Level II — Strike
@@ -32,7 +32,7 @@
 - 75% Strike Critical chance.
 - Adds 200% of Sword base attack damage to the incoming melee hit. Vanilla Critical remains enabled, so both bonuses can apply to the same attack.
 - Strike Critical does not multiply enchantment, potion, or unrelated extra damage.
-- Each Strike Critical consumes 25 Sword durability in the original Level I–V implementation. The approved follow-up revision below reduces this cost to **5 durability**.
+- Each Strike Critical consumes **5 additional Sword durability**. This surcharge is applied directly and is not reduced by Unbreaking; normal vanilla attack durability wear remains unchanged.
 - Double Critical adds the respawn-anchor sound and soul-fire particles.
 - Strike Critical final blows are tracked for the 700-kill quest.
 
@@ -40,8 +40,8 @@
 
 - Trigger in the original implementation: Left Click while the crosshair points into air (MISS); normal attacks on entities and normal block interaction remain available.
 - No enemy target is required.
-- Costs 4 Leyline XP per successful use in the original implementation. The approved follow-up revision below increases this cost to **25 Leyline XP**.
-- Dash follows the player's look direction. Timing accepts a two-tick early/late window around the current Sword attack cooldown.
+- Costs **25 Leyline XP** per successful use.
+- Dash follows the player's look direction. It damages hostile enemies and non-allied players crossed by the forward dash segment for **50% of the held weapon's base attack damage**; potion, enchantment, and other player attack bonuses are excluded. Lunge is disabled during Elytra flight.
 - A miss resets the current streak to zero; the saved personal-best streak remains.
 - Uses vanilla cloud/sweep particles and vanilla sweep/orb sounds. All Oathstrike sounds are audited for audible volume while retaining the `PLAYERS` category so user sound-category settings remain respected.
 - A timing miss resets the streak only; it must not reset the vanilla attack-strength ticker or move the timing anchor, preventing a hidden repeat-use lockout. Successful Lunge still resets the Sword attack-strength ticker as part of its timing cycle.
@@ -60,58 +60,22 @@
 
 ## Level V — Samsara
 
-- Sword kill: +1 Karma. Successful Parry: +2 Karma. Karma is capped at 100.
-- Automatically triggers when health is at or below 20% Max Health, Karma is 100, and the cooldown is ready.
-- Consumes all Karma; restores 50% Max Health in ten pulses over five seconds.
-- Removes removable negative status effects and knocks back enemies in a five-block radius.
-- Cooldown: 1,800 ticks (90 seconds).
-- Cycle of Rebirth quest: after each activation, kill ten enemies within 30 seconds; complete five cycles.
-- Karma, cooldown, cycle deadline, and quest progress are stored in world SavedData.
+- **Karma is the Samsara charge meter; there are no separate stack slots.** The persistent value is capped at 100.
+- A successful Parry grants **+2 Karma**, but only when the player's main hand currently holds Oathstrike V or higher. A player-credited LivingEntity death grants **+1 Karma** when Oathstrike V or higher is in the main hand at the death callback.
+- **Current source nuance:** the kill callback checks that the damage source is attributed to a ServerPlayer and that the player is holding Oathstrike V+. It does not verify that the killing hit was a melee Sword hit or that the victim was hostile. Therefore player-attributed projectile kills and passive LivingEntity kills can also grant the +1, provided the Oathstrike sword is in hand when the death callback runs. This documents current code behavior; it is not a new balance decision.
+- Karma can continue accumulating during the 90-second cooldown. If it reaches 100 early, it remains capped at 100 and waits; it does not decay or reset until Samsara activates.
+- **Ready state:** Karma = 100 and the cooldown deadline has passed. The ready aura appears while the player is holding Oathstrike V+; the aura does not wait for low health.
+- **Automatic activation:** requires Oathstrike V+ in the main hand, health above zero and at or below 20% Max Health, 100 Karma, and a completed cooldown. It is checked after player damage and at the end of each server tick; no button or XP payment is required.
+- Activation consumes all 100 Karma, starts a **1,800-tick (90-second)** cooldown, and begins healing after 10 ticks. It then heals 5% Max Health every 10 ticks for ten pulses (50% Max Health total over five seconds).
+- Activation also removes removable negative effects, knocks back nearby LivingEntities within a five-block inflated bounding box, and emits its existing burst particles/sounds.
+- No Leyline XP or Sword durability is consumed by Karma generation or Samsara activation.
+- Cycle of Rebirth quest: after activation, kill ten enemies within 30 seconds; complete five cycles.
+- Karma, cooldown deadline, cycle deadline, and quest progress are stored in world SavedData. The active healing pulse queue is runtime state rather than persisted SavedData.
 - **Gameplay status:** The documented activation method is automatic; it is not activated by a button.
 - **Resource validator regression — fix applied:** The old validator compared Advancement `display.title` and `display.description` as single JSON objects, while ArcaneVault's Talent Tree uses colored Minecraft Text Component arrays. This caused a false failure at Wellspring I. Added `require_component_array` and restored array-aware Wellspring, Alveus, and Talent Tree checks; Oathstrike checks are layered on top without weakening existing validation.
-- **Build mirror policy:** Follow the current repository access/build SOP. Source development stays on the private ArcaneVault feature branch; build and GameTest execution must use the designated `Usuup/AV-Build` mirror only. Never trigger CI in the private source repository.
+- **Build mirror policy:** Follow the established mirror SOP; only sync the approved source snapshot and its required workflow files.
 
-## Post-gameplay observations and follow-up fixes
-
-- **Localization — fix applied:** Added `enchantment.arcanevault.oathstrike: Oathstrike` to `en_us.json`; resource validation requires it.
-- **Penchant UI — fix applied:** The user clarified that the issue is not bookshelf/discovery. Oathstrike appeared in the Penchant menu as `Strange Enchant` and exposed a progression path. ArcaneVault adds Oathstrike to Penchant's `disabled` and `no_leveling` enchantment tags. GameTest and resource validation check both exclusions. Oathstrike remains a native ArcaneVault/Minecraft enchantment; its level remains stored in the item's enchantment component/NBT. Other enchantments are unchanged.
-- **Audio/effects — gameplay verified stable:** The user confirmed that the revised ability effects and sounds are stable/working well in gameplay. Keep the increased sound volumes and the `PLAYERS` category. No further audio/effect changes are requested at this time. A source-wide scan of main Java classes and mixins found playback calls only in `OathstrikeService` and `AlveusRepairService`.
-- **Latest gameplay milestone — Oathstrike I–V:** The user reported that the Oathstrike abilities are working well and specifically praised Lunge's movement as highly enjoyable ("loncat sana sini"). Treat this as a successful user gameplay milestone for the current I–V implementation. This is user-reported gameplay verification, distinct from automated GameTest results; it does not mean every possible edge case has been exhaustively tested.
-- **Latest repeat-use status:** The user's later gameplay feedback supersedes the earlier report that Lunge only worked once. Lunge is now reported as usable/enjoyable in the current play session; do not reopen the old repeat-use issue without new evidence.
-- **Strike sound — gameplay verified stable:** Included in the user's confirmation that revised Oathstrike effects and sounds are now working well. No additional sound changes requested.
-- **Whirlwind:** Earlier right-click attempt did not activate it; the intended trigger remains three successful vanilla Sweeping Attacks. The later overall positive gameplay feedback is recorded, but does not independently document a controlled test of every Whirlwind edge case.
-- **Samsara:** Its activation remains automatic. The latest general positive feedback is recorded, but does not independently document a controlled test of every Samsara edge case.
-
-## Approved follow-up revision — December 14, 2026
-
-These are approved design changes for the next implementation iteration. They are **not yet implemented or verified** and must not be described as part of the already-tested JAR.
-
-### Advancement screen / Better Advancements compatibility
-
-- The user's concern is the overall Advancement screen being too small, not the Talent tree viewport itself.
-- Adapt the ArcaneVault Talent Tree to the **Better Advancements** mod rather than deleting or replacing the existing ArcaneVault Talent/Advancement data and unlock system.
-- Better Advancements becomes the presentation layer for the Advancement screen. Preserve Talent node definitions, routes, prerequisites, progression, and Wellspring Vessel unlock behavior.
-- Investigate Better Advancements' screen and interaction lifecycle, then add/adjust ArcaneVault Mixin compatibility as needed so selecting a node and using the Wellspring Vessel continue to work.
-- Do not assume vanilla screen interaction hooks remain unchanged; inspect the target Better Advancements version and verify click, selection, tooltip, and navigation behavior.
-- Do not remove the old Talent implementation or silently migrate/delete its data.
-
-#### Source implementation added — Build and GameTest verified; client runtime pending
-
-- Target version inspected: Better Advancements **0.6.0.81 for Fabric 26.3** (client-side beta; Modrinth version ID `FQp3HIDr`, Maven coordinate `maven.modrinth:Q2OqKxDG:FQp3HIDr`).
-- Added a compile-only dependency. Better Advancements remains a separate client mod and is listed as a suggestion, not a hard server dependency.
-- Added `ArcaneVaultMixinPlugin` to apply Better Advancements compatibility mixins only when mod ID `betteradvancements` is present. Vanilla Advancement compatibility mixins remain available when it is absent.
-- Added Better Advancements screen/tab accessors and actual widget hit-testing. **Left-clicking Wellspring I/II/III selects that node**; it does not unlock it.
-- Right-clicking the **Wellspring Vessel in the player's Inventory screen** sends the selected Advancement node ID to the server. A dedicated client Mixin intercepts this inventory click and prevents the ordinary right-click split action.
-- The Wellspring unlock payload now carries the exact Advancement ID, not only a numeric level. The server validates the ID against Wellspring I/II/III, the next sequential level, the Vessel's presence, and the required stored XP before changing item state or awarding the Advancement.
-- Alveus retains its separately approved direct right-click-on-node activation and its existing 3,000 XP server validation.
-- The same left-click selection / Vessel inventory activation flow is preserved on the vanilla Advancement fallback. The selected Wellspring node is client-side transient state and clears on disconnect.
-- Added a Better Advancements tab background redirect to retain the Talent root's End Gateway shader.
-- Existing Talent node ordering and visibility mixins operate on the shared Advancement tree and are intentionally retained. Existing vanilla screen mixins are also retained as fallback.
-- **Earlier draft verification (superseded):** source snapshot `5b0f4f78f674c3faa48cff353ea9c2c82d5a0866` passed AV-Build Build #350 and GameTest #196 (54/54), and produced artifact `16743097604`. That draft still used the obsolete direct right-click-on-Wellspring-node flow; do not treat its JAR as the current selected-node implementation.
-- **Current selected-node implementation:** source commit `260f224495103718a10786949772387f251376c2`. It changes the Wellspring payload to carry the selected Advancement ID and adds the Inventory-screen Vessel click handler. Build, GameTest, packaged-JAR inspection, and manual client checks for this newer commit are pending.
-- **Still required for client verification:** launch Minecraft 26.3 with Better Advancements 0.6.0.81 installed; confirm left-click selection, right-click Vessel unlock, Alveus direct activation, hover/zoom/resize hit testing, End Gateway background rendering, and startup/fallback without Better Advancements. Server GameTests do not verify client-only GUI behavior.
-
-### Lunge balance, controls, and restrictions
+## Lunge balance, controls, and restrictions
 
 - Increase the cost of each successful Lunge from **4 to 25 Leyline XP**.
 - Make the Lunge activation input configurable through Minecraft Controls/keybind settings. Default input remains **Left Click**.
@@ -119,7 +83,7 @@ These are approved design changes for the next implementation iteration. They ar
 - Keep existing Lunge charge/recharge mechanics unless separately approved for change.
 - Dash Lunge must damage enemies crossed by the dash. Damage per affected enemy is **50% of the weapon's base attack damage**. Do not substitute total attack damage or add enchantment/potion bonuses unless separately approved.
 
-### Lunge HUD
+## Lunge HUD
 
 - Add a dedicated, minimal Lunge HUD directly **above the Action Bar**.
 - Exact text format: `Lunge [current Charge/maximum Charge]refill duration | cooldown duration`.
@@ -129,23 +93,27 @@ These are approved design changes for the next implementation iteration. They ar
 - The maximum Charge count must remain dynamic/configurable in implementation so a future update can change the maximum without rewriting HUD layout logic.
 - Position is approved: immediately above the Action Bar. The compact text-only presentation is approved; do not add bars or visual embellishments without asking the user.
 
-### Strike durability balance
+## Strike durability balance
 
 - Reduce Strike Critical's additional Sword durability cost from **25 to 5 durability** per Strike Critical.
 
-### Implementation and verification boundaries
+## Implementation result — December 15, 2026
+
+- Lunge remains a MISS-only activation: Left Click triggers only when the crosshair points into air. Entity attacks and block interactions are left to vanilla. The Lunge key is configurable in Minecraft Controls, with the Minecraft 26.3 SDL left-button constant as its default. Rebinding to a keyboard key still requires the crosshair to be on MISS.
+- Successful Lunge costs 25 Leyline XP and is rejected by the server while the player is Elytra-flying.
+- Dash collision checks use the forward dash corridor and calculate damage from the held weapon's `ATTRIBUTE_MODIFIERS` component with a zero base attribute value, excluding player potion/effect bonuses. Strike Critical is suppressed for Lunge dash damage.
+- Added a text-only HUD above the Action Bar: `Lunge [current/max]refill | cooldown`, with one-decimal-second timers. The HUD receives server-authoritative charge/timer state; maximum charge is carried as state data rather than hard-coded into HUD layout.
+- Strike Critical now applies a direct 5-point durability surcharge without running the Unbreaking durability pipeline. The normal vanilla attack durability cost remains separate.
+- Added GameTests for Lunge XP cost, Elytra restriction, base weapon damage, dash corridor hit detection, dynamic charge maximum, HUD timer formatting, and Strike durability cost.
+- **Source code commit:** `eae04c990e820d2c9de90cb32b2d23d0e9c2473b`.
+- **Build #435:** passed; the test JAR's mod metadata, required classes, and mixin entries were inspected successfully.
+- **GameTest #281:** all **60 required tests passed**.
+- **Artifact:** `AV-test-Oathstrike-Buff-Nerf`, GitHub artifact ID `16844770569`; JAR SHA-256 `7b2c650c0e2e15896380229b7c94bdcbacf427e17262d038dc2fd69252c62896`.
+- **Manual client verification:** still pending. Automated GameTests do not replace the in-game check for MISS-only activation, rebinding, dash collision behavior, HUD placement, XP cost, Elytra restriction, and Strike durability wear.
+
+## Implementation and verification boundaries
 
 - Implement these changes only on `Usuup/ArcaneVault` branch `feature/oathstrike-levels-1-5`; do not create a new branch and do not alter `main` or stable.
 - After source changes, audit and sync the approved source snapshot to `Usuup/AV-Build`.
 - Run Build and GameTest workflows only in `Usuup/AV-Build`, following the repository SOP. Never trigger CI in the private source repository.
 - Keep the already verified Oathstrike I–V milestone as the baseline; the follow-up revision must be separately built, tested, and manually checked in-game.
-
-## Verification record
-
-- Latest verified public mirror Build workflow **#333** (run ID `49251911057`) passed.
-- Latest verified public mirror GameTest workflow **#179** (run ID `49251911192`) passed; **54/54 required tests passed**.
-- Source snapshot used for that verified milestone: `2e3efd0ae1f5b93c51edacb4897f3541ae1e03af` on `Usuup/ArcaneVault:feature/oathstrike-levels-1-5`.
-- Mirror commit for that build/test snapshot: `95171b711f300f9406c72d5550e7478afce8d26c` on `Usuup/AV-Build:main`.
-- Artifact: `AV-test-Oathstrike-1-5-2.0.0`, artifact ID `16734212489`. JAR size: 198,882 bytes. JAR SHA-256: `be3911428e479b7fa851362c9fe101a34fc4e9fe7c438f5cd4a76470d5b541df`. ZIP SHA-256: `418f645c8cf8a13e488f4c0d277a9307282f91d2dbebbd80ceeccb98f626dd9efa`.
-- JAR inspection confirmed mod ID `arcanevault`, version `2.0.0`, test profile display name `AV-test-Oathstrike-Revision`, Oathstrike runtime classes/resources, Penchant exclusion tags, and required resource metadata.
-- **Verification distinction:** 54/54 is the automated GameTest result. The user's report that Lunge feels excellent and the abilities are working well is separate manual gameplay feedback. The newly approved Better Advancements, Lunge balance/control/HUD, Elytra restriction, Dash damage, and Strike durability changes have not yet been implemented or tested.

@@ -8,6 +8,10 @@ public final class OathstrikeClientNetworking {
 
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(
+                SamsaraStatusSyncPayload.TYPE,
+                (payload, context) -> SamsaraClientState.update(payload)
+        );
+        ClientPlayNetworking.registerGlobalReceiver(
                 OathstrikeHudSyncPayload.TYPE,
                 (payload, context) -> OathstrikeHudState.update(payload)
         );

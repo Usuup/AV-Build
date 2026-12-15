@@ -97,6 +97,31 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(OathstrikeService.capKarma(99,2)==100,"Karma cannot exceed 100");
   h.assertTrue(OathstrikeService.capKarma(1,-5)==0,"Karma cannot fall below zero");h.succeed();
  }
+ @GameTest public void samsaraKarmaGainsMatchApprovedSources(GameTestHelper h){
+  h.assertTrue(OathstrikeService.getSamsaraParryKarma()==2,"A successful Parry grants two Karma");
+  h.assertTrue(OathstrikeService.getSamsaraKillKarma()==1,"A player-credited kill grants one Karma");
+  h.assertTrue(OathstrikeService.capKarma(99,OathstrikeService.getSamsaraParryKarma())==100,"Karma is capped at 100");
+  h.succeed();
+ }
+ @GameTest public void samsaraChargeReadinessRequiresFullKarmaAndFinishedCooldown(GameTestHelper h){
+  h.assertTrue(OathstrikeService.isSamsaraChargeReady(100,200,200),"Full Karma and completed cooldown means charge-ready");
+  h.assertTrue(!OathstrikeService.isSamsaraChargeReady(99,200,200),"Incomplete Karma is not ready");
+  h.assertTrue(!OathstrikeService.isSamsaraChargeReady(100,199,200),"Active cooldown blocks charge readiness");
+  h.succeed();
+ }
+ @GameTest public void samsaraCooldownIsNinetySecondsAndTooltipTimerIsAccurate(GameTestHelper h){
+  h.assertTrue(OathstrikeService.SAMSARA_COOLDOWN_TICKS==1800,"Samsara cooldown is 1,800 ticks");
+  h.assertTrue(OathstrikeService.getSamsaraCooldownRemainingTicks(100,1900)==1800,"Fresh cooldown displays 1,800 remaining ticks");
+  h.assertTrue(OathstrikeService.getSamsaraCooldownRemainingTicks(1900,1900)==0,"Completed cooldown displays zero");
+  h.assertTrue(OathstrikeService.formatSamsaraDuration(1800).equals("90.0s"),"Cooldown tooltip formats 1,800 ticks as 90.0 seconds");
+  h.succeed();
+ }
+ @GameTest public void samsaraReadyAuraUsesRedDarkGreenAndPurple(GameTestHelper h){
+  h.assertTrue(OathstrikeService.getSamsaraAuraColor(0)==0xE53935,"Aura color one is red");
+  h.assertTrue(OathstrikeService.getSamsaraAuraColor(1)==0x145A32,"Aura color two is dark green");
+  h.assertTrue(OathstrikeService.getSamsaraAuraColor(2)==0x8E44AD,"Aura color three is purple");
+  h.succeed();
+ }
  @GameTest public void strikeCriticalAdditionalDurabilityCostIsFive(GameTestHelper h){
   h.assertTrue(OathstrikeService.getStrikeCriticalDurabilityCost()==5,"Each Strike Critical adds exactly five durability damage");
   h.succeed();
@@ -134,7 +159,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(state.refillTicks(100)==30,"HUD refill timer starts at 1.5 seconds");
   h.assertTrue(state.cooldownTicks(100)==10,"HUD cooldown starts at 0.5 seconds");
   h.assertTrue(OathstrikeService.formatLungeDuration(16).equals("0.8s"),"HUD formats refill duration to one decimal place");
-  h.assertTrue(OathstrikeService.formatLungeDuration(10).equals("0.5s"),"HUD formats cooldown duration to one decimal place");
+  h.assertTrue(OathstrikeService.formatLungeDuration(10).equals("0.5s"),"HUD formats cooldown to one decimal place");
   h.succeed();
  }
  @Override public void invokeTestMethod(GameTestHelper h,Method m)throws ReflectiveOperationException{m.invoke(this,h);}

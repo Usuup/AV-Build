@@ -29,5 +29,14 @@
   "message.arcanevault.alveus.already_unlocked": "Alveus is already unlocked.",
   "message.arcanevault.alveus.requires_unlock": "Unlock Alveus in the Talent Tree first.",
   "message.arcanevault.alveus.requires_wellspring": "Alveus requires Wellspring I or higher.",
-  "message.arcanevault.alveus.requires_leyline": "At least one Leyline-enchanted item is required."
+  "message.arcanevault.alveus.requires_leyline": "At least one Leyline-enchanted item is required.",
+  "tooltip.arcanevault.oathstrike.samsara.title": "Samsara — Rebirth",
+  "tooltip.arcanevault.oathstrike.samsara.sync": "Progress: waiting for server sync",
+  "tooltip.arcanevault.oathstrike.samsara.karma": "Karma: %s  %s/100",
+  "tooltip.arcanevault.oathstrike.samsara.cooldown": "Cooldown: %s",
+  "tooltip.arcanevault.oathstrike.samsara.cooldown_ready": "Cooldown: Ready",
+  "tooltip.arcanevault.oathstrike.samsara.ready": "Status: READY — activates automatically at 20% health or lower while held",
+  "tooltip.arcanevault.oathstrike.samsara.waiting": "Status: Fully charged — waiting for cooldown",
+  "tooltip.arcanevault.oathstrike.samsara.charging": "Status: Charging",
+  "tooltip.arcanevault.oathstrike.samsara.gain": "Gain: +2 per successful Parry; +1 per player-credited kill while holding Oathstrike V+"
 }
