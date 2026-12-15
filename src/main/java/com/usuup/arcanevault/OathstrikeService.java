@@ -238,7 +238,7 @@ public final class OathstrikeService {
    if(didHit){
     hitCount++;
     int fireTicks=getWhirlwindFireAspectDurationTicks(fireAspectLevel);
-    if(fireTicks>0)target.setSecondsOnFire(fireTicks/20);
+    if(fireTicks>0)target.igniteForTicks(fireTicks);
     double knockback=getWhirlwindKnockbackStrength(knockbackLevel);
     if(knockback>0.0D)target.knockback(knockback,p.getX()-target.getX(),p.getZ()-target.getZ(),attackSource,targetDamage);
     if(OathstrikeEnchantment.getLevel(p.getMainHandItem())>=5)addKarma(p,SAMSARA_WHIRLWIND_KARMA);

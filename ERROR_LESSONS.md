@@ -747,3 +747,29 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 7. **Pencegahan**
    - Pisahkan acquisition bounds dari eligibility range. Validasi gerakan targeted di server dan ulangi LOS selama tracking. Gunakan state ber-deadline yang dikonsumsi hanya oleh damage type yang sesuai. Untuk enchantment scaling, gunakan helper vanilla/data-driven dan tes bonus damage serta efek samping secara terpisah. Jangan menandai client behavior terverifikasi hanya berdasarkan GameTest.
 
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-015 — 15/12/2026
+
+**Status:** Fixed in source; rebuild and GameTest rerun pending.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Minecraft 26.3 fire-duration API for Whirlwind Fire Aspect inheritance.
+
+1. **Apa yang salah?**
+   - Build #451 and GameTest #297 failed during Java compilation at the Whirlwind Fire Aspect application: LivingEntity.setSecondsOnFire(int) could not be resolved.
+2. **Mengapa salah?**
+   - The implementation copied a familiar older method name instead of checking the exact Minecraft 26.3 Mojang-mapped API.
+3. **Bagaimana memperbaikinya?**
+   - Replace setSecondsOnFire(fireTicks / 20) with LivingEntity.igniteForTicks(fireTicks), preserving the calculated half-Fire-Aspect duration in ticks.
+4. **Hasil yang seharusnya?**
+   - Java compilation succeeds and Whirlwind applies the approved half-duration Fire Aspect effect only after a successful hit.
+5. **Hasil aktual?**
+   - Source fix committed; CI rerun is pending.
+6. **Kalau tidak sesuai?**
+   - Inspect the first compiler error and verify the exact mapped method signature for Minecraft 26.3 before changing behavior or introducing a mixin.
+7. **Pencegahan**
+   - Check Mojang official mappings/Javadocs for the exact target version whenever a Minecraft method is newly used. Keep duration calculations in ticks end-to-end when the API accepts ticks.
+
