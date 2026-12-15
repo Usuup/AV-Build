@@ -266,3 +266,27 @@ That is a real architectural divergence from the previously working implementati
 - [ ] Right-click Wellspring Vessel in inventory and verify the existing unlock validation still works.
 - [ ] Right-click Alveus and verify the existing unlock payload/server validation.
 - [ ] Do not mark the GUI regression fully fixed until the user confirms client-side testing.
+
+
+## Client regression — Wellspring Vessel click feedback and Advancement tab edge hitboxes (2026-12-15)
+
+**Status:** source patch applied; public Build/GameTest and manual client verification pending.
+
+### Audit findings
+
+1. The previous `WellspringVesselInventoryClickMixin` only injected into `slotClicked` and silently returned when no Wellspring node was selected or when the payload channel was unavailable. It did not report the Vessel's stored XP or compare the selected node with the Vessel's next unlock level. This made a valid right-click indistinguishable from a click that never reached the handler.
+2. The Vessel click is now intercepted at the head of `AbstractContainerScreen.mouseClicked(MouseButtonEvent, boolean)`, before vanilla inventory actions and third-party slot helpers. It resolves the slot using vanilla's coordinate-aware `getHoveredSlot(mouseX, mouseY)` invoker and only consumes a right-click on the Wellspring Vessel in the player InventoryScreen. Other slots and other mouse buttons remain vanilla behavior.
+3. Client feedback is emitted to the chat as a client system message for no selection, invalid unlock order, insufficient Vessel XP, unavailable networking, and a sent unlock request. XP and level checks are read from the clicked Vessel stack using the same shared helpers/constants as the server service; the server remains authoritative and performs the final validation and consumption.
+4. The prior Advancement tab hit-test trusted the arguments supplied by vanilla's click path. The mixin now resolves the active AdvancementsScreen's actual `leftPos/topPos`, then calculates the tab rectangle from the same dynamic `getX(index)/getY(index)` and tab width/height used by rendering. This keeps edge tabs and their hitboxes aligned after the responsive window layout changes.
+
+### Manual verification checklist
+
+- [ ] Right-click a Vessel with no selected Talent node; chat reports `[ArcaneVault] No Wellspring node selected.` and the Vessel does not move.
+- [ ] Select Wellspring II/III while the Vessel is at level 0; chat identifies the earlier Wellspring level that must be unlocked first.
+- [ ] Select the next Wellspring level with insufficient XP; chat shows the exact current and required XP values.
+- [ ] Select the next level with enough XP; chat reports the unlock request, then the server confirms success or reports its authoritative rejection.
+- [ ] Confirm the log includes `[Wellspring Vessel] Inventory right-click detected` for each right-click on the Vessel.
+- [ ] Test the Vessel right-click with Inventory Profiles Next and Mouse Tweaks enabled; confirm the request feedback appears and ordinary inventory clicks remain unaffected.
+- [ ] Click Advancement tabs along the top edge, including near screen Y=3; confirm the active tab changes and the rendered tab rectangle matches the hitbox.
+- [ ] Test top, bottom, left, and right tabs at multiple GUI scales and after resizing the game window.
+- [ ] Do not mark either regression fully fixed until the user confirms the in-game checks.
