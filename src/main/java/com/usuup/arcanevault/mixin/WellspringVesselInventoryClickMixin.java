@@ -104,7 +104,7 @@ public abstract class WellspringVesselInventoryClickMixin {
     private static void arcanevault$chat(String message) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.gui != null) {
-            minecraft.gui.getChat().addClientSystemMessage(Component.literal(message));
+            minecraft.gui.hud.getChat().addClientSystemMessage(Component.literal(message));
         }
     }
 
