@@ -928,3 +928,29 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 7. **Pencegahan**
    - Use known-clear corridors for movement/damage integration tests; keep obstruction tests separate and explicit.
 
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-022 — 15/12/2026
+
+**Status:** Test world-position fixture correction committed; CI rerun pending.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Safe-stop GameTest player placement.
+
+1. **Apa yang salah?**
+   - The safe-stop test's target LOS assertion remained false even at the 4-block target distance.
+2. **Mengapa salah?**
+   - Unlike the dedicated LOS test, the safe-stop fixture left its mock player at the helper's default origin (0,0,0), where the test-world collision layout was not the validated clear corridor.
+3. **Bagaimana memperbaikinya?**
+   - Place the mock player at the same known-clear relative position used by the LOS test (absolute position of local BlockPos 1,1,1 plus block center), then synchronize rotation and place the target 4 blocks along +Z.
+4. **Hasil yang seharusnya?**
+   - The safe-stop fixture begins in the same verified clear corridor as the LOS integration test.
+5. **Hasil aktual?**
+   - Player placement updated; CI rerun pending.
+6. **Kalau tidak sesuai?**
+   - Compare the exact absolute player/target positions and raycast hit block with the dedicated LOS test before changing production logic.
+7. **Pencegahan**
+   - Reuse validated GameTest world coordinates for visibility-sensitive scenarios instead of relying on the mock player's default origin.
+

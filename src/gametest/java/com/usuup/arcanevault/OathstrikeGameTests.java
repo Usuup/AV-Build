@@ -311,6 +311,8 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
  }
  @GameTest public void targetedLungeHitsOnceAtTheSafeStopGap(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();
+  BlockPos origin=h.absolutePos(new BlockPos(1,1,1));
+  player.setPos(origin.getX()+0.5D,origin.getY(),origin.getZ()+0.5D);
   player.snapTo(player.position(),0.0F,0.0F);
   h.assertTrue(player.getLookAngle().z>0.99D,"Safe-stop fixture faces +Z");
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
