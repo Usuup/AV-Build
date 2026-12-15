@@ -459,7 +459,7 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
 
 ## ArcaneVault — v2.0.0 Samsara tooltip — Kesalahan ke-AV-007 — 15/12/2026
 
-**Status:** Cause confirmed; source fix applied; Build/GameTest verification pending at time of entry.  
+**Status:** Cause confirmed; fix applied; Build #439 passed; GameTest #285 passed 64/64; JAR inspected. Manual tooltip/aura client verification remains pending.  
 **Repository:** https://github.com/Usuup/ArcaneVault  
 **Branch:** `feature/oathstrike-levels-1-5`  
 **Build/test mirror:** https://github.com/Usuup/AV-Build  
@@ -487,11 +487,14 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
    - Tooltip Oathstrike V+ menampilkan nilai Karma, bar progres, cooldown tersisa, dan status Samsara.
    - Tidak ada perubahan pada behavior gameplay Samsara.
 
-5. **Hasil aktual saat pencatatan**
-   - Source correction disiapkan sebagai perubahan deklarasi tipe pada `ArcaneVaultClient.java`.
-   - GameTest #283 gagal pada tahap `compileJava`; belum ada tes gameplay yang dijalankan.
-   - Build #437 masih berjalan pada saat kesalahan ini dicatat; hasil finalnya belum dipakai sebagai bukti.
-   - Build dan GameTest ulang pada source commit perbaikan masih pending.
+5. **Hasil aktual**
+   - GameTest #283 gagal pada tahap `compileJava` karena `Component` tidak memiliki method `append(MutableComponent)`; belum ada tes gameplay yang dijalankan pada percobaan itu.
+   - Perbaikan mengganti tipe accumulator bar menjadi `MutableComponent`, tanpa mengubah mekanik Samsara.
+   - Setelah perbaikan dan penambahan ring aura pada awal aktivasi, source snapshot final `93b9561d569f7214d418ba25618c7a62614c7239` disinkronkan ke AV-Build.
+   - Build #439 lulus: https://github.com/Usuup/AV-Build/actions/runs/49485139541
+   - GameTest #285 lulus: **64/64 required tests**: https://github.com/Usuup/AV-Build/actions/runs/49485139509
+   - Artifact `AV-test-Oathstrike-Buff-Nerf` (ID `16853501718`) berhasil diunduh dan diperiksa. JAR SHA-256: `533ddd95cad9568af888b48a5fb366f155b0ae9846f92de5b4d2c8192784a7c7`.
+   - Manual tooltip, aura, dan visual activation masih menunggu konfirmasi uji Minecraft dari pengguna.
 
 6. **Kalau tidak sesuai?**
    - Baca error compiler pertama dari `compileJava`, bukan hanya status keseluruhan workflow.
@@ -506,6 +509,6 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
 
 ## Rangkuman & Hubungan Antar-Kesalahan
 
-- **AV-007 (Samsara tooltip):** kesalahan compile-time karena accumulator teks dideklarasikan sebagai `Component`, padahal membutuhkan `MutableComponent`. Ini tidak berhubungan dengan insiden hit-test/koordinat Advancement atau urutan sinkronisasi workflow.
+- **AV-007 (Samsara tooltip):** kesalahan compile-time karena accumulator teks dideklarasikan sebagai `Component`, padahal membutuhkan `MutableComponent`. Sudah diperbaiki dan diverifikasi melalui Build #439 serta GameTest #285 (64/64); pemeriksaan visual manual masih pending. Ini tidak berhubungan dengan insiden hit-test/koordinat Advancement atau urutan sinkronisasi workflow.
 - **Pelajaran umum:** klasifikasikan kegagalan berdasarkan tahap pertama yang gagal. Error Java compiler harus diperbaiki pada tipe/signature yang disebut compiler; jangan mengubah mekanik gameplay atau API lain yang tidak terkait.
 - **Pencegahan lintas insiden:** baca pesan compiler lengkap dan file/baris penyebab sebelum memperbaiki. Setelah perubahan, sinkronkan pointer source dan seluruh SHA guard Build/GameTest secara atomik.

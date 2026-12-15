@@ -117,3 +117,19 @@
 - After source changes, audit and sync the approved source snapshot to `Usuup/AV-Build`.
 - Run Build and GameTest workflows only in `Usuup/AV-Build`, following the repository SOP. Never trigger CI in the private source repository.
 - Keep the already verified Oathstrike I–V milestone as the baseline; the follow-up revision must be separately built, tested, and manually checked in-game.
+
+
+## Samsara charge tooltip and ready aura — December 15, 2026
+
+- The server sends Karma, remaining cooldown ticks, and charge-ready state to the client every five ticks. The client clears stale status on disconnect.
+- The Oathstrike V+ tooltip shows a 10-segment Karma bar and exact numeric value, cooldown remaining to one decimal second, and charging / waiting-for-cooldown / READY state. It waits for server sync instead of displaying a fabricated zero.
+- The ready aura is a rotating ring of six Dust particles emitted every four ticks while the player holds Oathstrike V+, has 100 Karma, and the cooldown has ended. Colors: **red** `#E53935`, **dark green** `#145A32`, and **purple** `#8E44AD`.
+- The same colored ring is emitted once at the start of Samsara activation too, so the visual is not skipped if full charge and the low-health trigger occur in the same tick.
+- Readiness is distinct from the health trigger: the aura can be visible while the player is healthy; Samsara itself still activates automatically only when health is above zero and at or below 20% Max Health.
+- No Leyline XP or Sword durability is spent for Karma generation or Samsara activation. Karma may continue to refill during the cooldown and remains capped at 100 while waiting.
+- **Source code commit:** `93b9561d569f7214d418ba25618c7a62614c7239`.
+- **Build #439:** passed — [workflow](https://github.com/Usuup/AV-Build/actions/runs/49485139541).
+- **GameTest #285:** passed — all **64 required tests passed** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/49485139509)).
+- **Artifact:** `AV-test-Oathstrike-Buff-Nerf`, GitHub artifact ID `16853501718`; extracted JAR size 227,405 bytes; SHA-256 `533ddd95cad9568af888b48a5fb366f155b0ae9846f92de5b4d2c8192784a7c7`.
+- JAR inspection confirmed Minecraft 26.3, Java 25, Fabric API 0.167.0+26.3, release build profile, Samsara status payload/client-state classes, and all Samsara tooltip localization keys.
+- **Manual client verification remains pending:** inspect tooltip display and timer refresh, confirm aura colors/rotation/readiness gating, and test the immediate activation visual in Minecraft. Automated tests and JAR inspection do not prove the visual result in a live client.
