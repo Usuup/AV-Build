@@ -246,7 +246,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);
   OathstrikeService.requestLunge(player);
   h.assertTrue(OathstrikeService.getLungeChargeCount(player)==2,"A successful Lunge consumes one charge before the kill");
-  net.minecraft.world.entity.monster.Zombie zombie=new net.minecraft.world.entity.monster.Zombie(net.minecraft.world.entity.EntityType.ZOMBIE,player.level());
+  net.minecraft.world.entity.monster.zombie.Zombie zombie=new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE,player.level());
   zombie.setPos(player.getX()+10.0D,player.getY(),player.getZ());
   player.level().addFreshEntity(zombie);zombie.setHealth(1.0F);
   boolean killed=zombie.hurtServer((net.minecraft.server.level.ServerLevel)player.level(),player.damageSources().playerAttack(player),100.0F);
