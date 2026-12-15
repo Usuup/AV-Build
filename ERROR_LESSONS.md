@@ -396,3 +396,116 @@ That is a real architectural divergence from the previously working implementati
 - [ ] Confirm Vessel right-click in Inventory no longer triggers a Wellspring unlock.
 - [ ] Confirm Advancement left-click, zoom, tabs, node hover detection, and Alveus remain functional.
 - [ ] Do not mark client behavior fully verified until the user confirms the in-game test.
+
+
+## Final audit — vanilla Advancement GUI and Wellspring direct unlock (2026-12-15)
+
+**Final status: VERIFIED IN CLIENT — owner-confirmed.** This section supersedes the pending manual checklists in the historical migration/debugging entries above. Those entries are retained as an incident history and must not be read as the current interaction specification.
+
+### Complete failure chain and final resolutions
+
+1. **Better Advancements dependency and coordinate assumptions:** the Talent interface moved to vanilla `AdvancementsScreen`; Better Advancements compile/runtime hooks, accessors, plugin conditions, and metadata references were removed. Its historical hit-test fix is retained only as a lesson.
+2. **Vanilla window geometry:** the vanilla Advancement frame is 252×140, while the inner canvas is 234×113 at inset (9,18). The fixed 234×113 gate in `AdvancementTab.tick` was the reason larger responsive canvas regions could fail hover detection. Final zoom-aware hit testing uses the actual dynamic visible canvas dimensions while preserving vanilla tree-space scroll semantics.
+3. **Nine-slice atlas UV:** the source atlas remains the fixed vanilla 252×140 region even when the destination frame grows. With 24px corners, the correct right and bottom source edges are U=228 and V=116. Destination dimensions must never be reused to calculate source UVs. This removed dark strips/seams.
+4. **Hover and click coordinate divergence:** duplicated screen-space hit tests produced mismatched node detection. The final click path uses the authoritative node result from the Advancement tab's hover tracking and consistent zoom/scroll transforms.
+5. **Tab hitbox interception:** stale hovered nodes could consume clicks intended for tabs. Clicks outside the dynamic inner canvas are passed through to vanilla; dynamic tab rendering and hitboxes share the same window geometry.
+6. **Inventory click inheritance:** the player InventoryScreen's click method is inherited through `AbstractRecipeBookScreen`, so targeting `AbstractContainerScreen.mouseClicked` did not intercept the actual dispatch. This entire Inventory click interception path was subsequently removed when the interaction was simplified.
+7. **Two-step Wellspring interaction:** persistent node selection plus Vessel right-click in Inventory introduced state, event-dispatch, and feedback failure modes. Final design is one-step: right-click the exact Wellspring node; the client sends its Advancement ID and the server validates Vessel, progression order, and XP.
+8. **Alveus separation:** Alveus keeps its own direct-right-click payload and server requirements. It is not routed through Wellspring state or Vessel inventory click handling.
+
+### Final verification references
+
+- Source implementation commit: `c55822ca07d3c39a9220999bd6908b7193975d3d` (documentation finalization will follow on the stable promotion path).
+- [Build #420](https://github.com/Usuup/AV-Build/actions/runs/49455175601) — passed.
+- [GameTest #266](https://github.com/Usuup/AV-Build/actions/runs/49455175657) — passed, 54/54.
+- [Build #421](https://github.com/Usuup/AV-Build/actions/runs/49455565341) — passed.
+- [GameTest #267](https://github.com/Usuup/AV-Build/actions/runs/49455565516) — passed.
+- Owner-confirmed client checks: Wellspring I–III direct unlock and validation, Alveus direct right-click, zoom 0.5×–1.6×, panning, top tabs, nine-slice frame, End Gateway background.
+
+The historical pending checklists above are superseded by this final audit for the tested 15 December build. Dedicated-server startup, multiplayer, and optional-mod compatibility remain separate and are not claimed as verified here.
+
+
+## CI administration incident — mirror upstream pin update ordering (2026-12-15)
+
+**Status:** Resolved; final stable Build #427 and GameTest #273 passed.
+
+### Failure evidence
+
+- AV-Build GameTest workflow #271 (run ID `49458591834`) failed at **Verify upstream source commit**; Java setup and all build/test steps were correctly skipped.
+- The failure occurred because the GameTest workflow's expected source SHA was updated before `UPSTREAM_SOURCE_COMMIT` was advanced to the same SHA. The mirror briefly contained inconsistent provenance metadata.
+- Build #425 succeeded against the previous upstream pointer; it was not evidence for the new source revision.
+
+### Correction and prevention
+
+- Updated `UPSTREAM_SOURCE_COMMIT`, the Build workflow's upstream allowlist, and the GameTest workflow's expected SHA to the same stable source commit.
+- Build #426 and GameTest #272 passed on the initial stable mirror commit `ff4df8b1fc4c0f2c17d40f85888c7fe74a5a80b3`.
+- After this incident was recorded, the final source revision became `9c799376038a680d2df922de08633f1706d19b78`; the final mirror commit `50d696d37bfb4beb505bb9b72aca7ea8ed8b80b2` then passed [Build #427](https://github.com/Usuup/AV-Build/actions/runs/49459065055) and [GameTest #273](https://github.com/Usuup/AV-Build/actions/runs/49459065061), with all 54 required tests passing.
+- For future mirror promotions, update the upstream pointer and all workflow source-SHA guards atomically in one mirror commit. If atomic update is unavailable, do not trigger CI until every guard and the pointer agree.
+- Always inspect the failing job step before classifying a workflow failure as a source/build defect.
+
+This was a CI administration sequencing error, not a Minecraft source-code regression. The final successful workflows are the authoritative verification for this stable promotion.
+
+
+## Oathstrike Lunge / Strike follow-up — Minecraft 26.3
+
+- **Wrong screen accessor:** Minecraft 26.3 does not expose the old `Minecraft.screen` field used by this patch. Use `Minecraft.gui.screen()` for the active screen check, and guard the GUI manager before access.
+- **Unbreaking-independent surcharge:** Do not use `ItemStack.hurtAndBreak` for the additional Strike Critical surcharge when the design requires that Unbreaking must not reduce it. Apply the exact additional damage directly through `setDamageValue`, then reproduce the normal broken-item handling (`shrink(1)` and `onEquippedItemBroken`). Keep vanilla attack wear separate.
+- **26.3 mouse button IDs:** Do not hard-code mouse button `0` for Left Click after the SDL migration. Use `InputConstants.MOUSE_BUTTON_LEFT` consistently in both the default KeyMapping and the binding comparison.
+- **Configurable keybind and vanilla Attack binding:** If Lunge defaults to Left Click, do not rely solely on the `startAttack` mixin. Also consume the Lunge KeyMapping click so rebinding still works if the vanilla Attack key is moved. Mark clicks already handled by the mixin to prevent duplicate Lunge payloads.
+- **Build mirror exclusions:** The source `ArcaneVaultGameTests.java` references `CustomAnvilTransaction`, which is intentionally excluded from `AV-Build`. Keep the mirror-specific trimmed test class; do not blindly copy that source GameTest file into the mirror.
+- **Workflow source guard:** Update the existing GameTest upstream SHA guard instead of adding a second guard step. For every mirror promotion, update `UPSTREAM_SOURCE_COMMIT`, the Build allowlist, and the GameTest expected SHA atomically.
+- **Observed CI corrections:** Build #429 exposed the obsolete screen field / durability-trigger API assumption; GameTest #275 exposed the stale duplicate source guard; GameTest #278 exposed the excluded custom-anvil test reference. These were mirror/API integration issues, not gameplay-test failures. The corrected final runs are Build #435 and GameTest #281 (60/60 passed).
+
+
+## ArcaneVault — v2.0.0 Samsara tooltip — Kesalahan ke-AV-007 — 15/12/2026
+
+**Status:** Cause confirmed; source fix applied; Build/GameTest verification pending at time of entry.  
+**Repository:** https://github.com/Usuup/ArcaneVault  
+**Branch:** `feature/oathstrike-levels-1-5`  
+**Build/test mirror:** https://github.com/Usuup/AV-Build  
+**Failed CI evidence:** GameTest #283 — https://github.com/Usuup/AV-Build/actions/runs/49484543800  
+**Source snapshot under test:** `62a99d28a30c28b5e820fe1915108cd1c625a0d6`  
+**Tahap error:** Java compile-time type mismatch in the client tooltip builder.
+
+1. **Apa yang salah?**
+   - Kompilasi gagal pada `ArcaneVaultClient.java:52` ketika menyusun bar progres Karma Samsara.
+   - Compiler melaporkan `cannot find symbol: method append(MutableComponent)` pada variabel `bar` yang bertipe `Component`.
+   - Dampaknya, Build/GameTest untuk tooltip dan aura belum dapat menghasilkan artifact yang valid.
+
+2. **Mengapa salah?**
+   - `Component.empty()` dideklarasikan ke variabel bertipe antarmuka `Component`.
+   - Implementasi `append(...)` yang dipakai untuk menyusun segmen progress bar tersedia pada `MutableComponent`, bukan pada tipe deklarasi `Component`.
+   - Kesalahan ini hanya pada tipe variabel penyusun tooltip; tidak mengubah rumus Karma, syarat ready, cooldown, payload, atau particle aura.
+
+3. **Bagaimana memperbaikinya?**
+   - Ubah tipe deklarasi bar menjadi `net.minecraft.network.chat.MutableComponent`, tetap dibuat melalui `Component.empty()`.
+   - Pertahankan segmen progress bar dan seluruh teks tooltip yang sudah disetujui.
+   - Tidak perlu mengubah server networking atau mekanik Samsara untuk memperbaiki kesalahan ini.
+
+4. **Hasil yang seharusnya?**
+   - Segmen bar dapat ditambahkan satu per satu dengan `append`.
+   - Tooltip Oathstrike V+ menampilkan nilai Karma, bar progres, cooldown tersisa, dan status Samsara.
+   - Tidak ada perubahan pada behavior gameplay Samsara.
+
+5. **Hasil aktual saat pencatatan**
+   - Source correction disiapkan sebagai perubahan deklarasi tipe pada `ArcaneVaultClient.java`.
+   - GameTest #283 gagal pada tahap `compileJava`; belum ada tes gameplay yang dijalankan.
+   - Build #437 masih berjalan pada saat kesalahan ini dicatat; hasil finalnya belum dipakai sebagai bukti.
+   - Build dan GameTest ulang pada source commit perbaikan masih pending.
+
+6. **Kalau tidak sesuai?**
+   - Baca error compiler pertama dari `compileJava`, bukan hanya status keseluruhan workflow.
+   - Pastikan tidak ada pemakaian `append` lain pada variabel yang dideklarasikan sebagai `Component`.
+   - Jangan mengubah API Minecraft atau menambah Mixin untuk masalah tipe Java ini.
+
+7. **Pencegahan**
+   - Saat merangkai teks secara bertahap, deklarasikan accumulator sebagai `MutableComponent`.
+   - Gunakan `Component` untuk nilai yang hanya dibaca/diteruskan; gunakan `MutableComponent` ketika perlu memanggil operasi mutasi seperti `append`.
+   - Tambahkan compile verification untuk perubahan tooltip client sebelum menilai GameTest gameplay.
+   - Tidak perlu memperbarui GUIDE global: kesalahan ini spesifik pada deklarasi tipe accumulator, bukan perubahan standar API.
+
+## Rangkuman & Hubungan Antar-Kesalahan
+
+- **AV-007 (Samsara tooltip):** kesalahan compile-time karena accumulator teks dideklarasikan sebagai `Component`, padahal membutuhkan `MutableComponent`. Ini tidak berhubungan dengan insiden hit-test/koordinat Advancement atau urutan sinkronisasi workflow.
+- **Pelajaran umum:** klasifikasikan kegagalan berdasarkan tahap pertama yang gagal. Error Java compiler harus diperbaiki pada tipe/signature yang disebut compiler; jangan mengubah mekanik gameplay atau API lain yang tidak terkait.
+- **Pencegahan lintas insiden:** baca pesan compiler lengkap dan file/baris penyebab sebelum memperbaiki. Setelah perubahan, sinkronkan pointer source dan seluruh SHA guard Build/GameTest secara atomik.

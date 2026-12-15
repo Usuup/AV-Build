@@ -47,7 +47,7 @@ public final class ArcaneVaultClient implements ClientModInitializer {
 
         int karma = SamsaraClientState.getKarma();
         int filled = Math.max(0, Math.min(10, (int) Math.round(karma / 100.0D * 10.0D)));
-        Component bar = Component.empty();
+        net.minecraft.network.chat.MutableComponent bar = Component.empty();
         for (int i = 0; i < 10; i++) {
             bar.append(Component.literal(i < filled ? "█" : "·").withStyle(
                     i < filled ? ChatFormatting.DARK_GREEN : ChatFormatting.DARK_GRAY));
