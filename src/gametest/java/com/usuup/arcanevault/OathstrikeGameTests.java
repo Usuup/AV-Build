@@ -27,7 +27,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   TagKey<Enchantment> noLeveling=TagKey.create(Registries.ENCHANTMENT,Identifier.fromNamespaceAndPath("penchant","no_leveling"));
   h.assertTrue(e.is(disabled),"Oathstrike must be hidden from Penchant's enchantment menu");
   h.assertTrue(e.is(noLeveling),"Oathstrike must not gain Penchant progression");
-  h.assertTrue(e.value().getMaxLevel()==OathstrikeEnchantment.MAX_LEVEL,"Oathstrike must remain registered with its own Level X cap");
+  h.assertTrue(e.value().getMaxLevel()==OathstrikeEnchantment.MAX_LEVEL,"Oathstrike must remain registered with its Level V cap");
   h.succeed();
  }
  @GameTest public void parryWindowIsThreeTicks(GameTestHelper h){

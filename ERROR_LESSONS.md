@@ -511,7 +511,7 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
 
 ### ArcaneVault — v2.0.0 — Kesalahan ke-AV-008 — 15/12/2026
 
-**Status:** Implementasi revisi final telah masuk ke branch pengembangan; Build/GameTest dan inspeksi JAR belum dijalankan pada snapshot ini. Tidak ada klaim runtime/manual verification.
+**Status:** GameTest #288 lulus (68/68) dan kompilasi Java berhasil pada snapshot source e3646378. Build artifact verification masih perlu diselesaikan; inspeksi JAR dan manual client verification belum dilakukan.
 **Repository:** Usuup/ArcaneVault
 **Branch:** feature/oathstrike-levels-1-5
 **Scope:** Oathstrike Level I–V, Lunge, Samsara, Advancement Talent Tree.
@@ -557,6 +557,55 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
    - Build success, GameTest, JAR inspection, startup, dan manual gameplay tetap dilaporkan sebagai status terpisah.
    - Perlu update GUIDE.md / AI_ACCESS_GUIDE.md? Tidak — pelajaran ini spesifik pada mekanik Oathstrike dan sudah dicatat di dokumentasi proyek.
    - Perlu update VERSION_MATRIX.md? Tidak — tidak ada perubahan konfigurasi versi.
+
+---
+
+### ArcaneVault — v2.0.0 — Kesalahan ke-AV-009 — 15/12/2026
+
+**Status:** Fixed pada mirror; resource validation berhasil pada Build #442 dan GameTest #288.
+**Repository:** Usuup/AV-Build
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Resource validator untuk max level Oathstrike.
+
+1. **Apa yang salah?**
+   - Resource validator masih mengunci max_level Oathstrike ke 10, padahal keputusan terbaru membatasi Oathstrike sampai Level V.
+2. **Mengapa salah?**
+   - Validator menyimpan asumsi desain Level X dari milestone lama dan tidak diperbarui ketika keputusan scope berubah.
+3. **Bagaimana memperbaikinya?**
+   - Ubah validasi max_level menjadi 5 dan tambahkan pemeriksaan bahwa Advancement Level 1–5 ada, sedangkan Level 6–10 tidak ada.
+4. **Hasil yang seharusnya?**
+   - Source dan JAR harus sama-sama lulus resource validation dengan cap Level V dan tanpa node placeholder 6–10.
+5. **Hasil aktual?**
+   - Validasi resource berhasil pada Build #442; GameTest #288 juga lulus 68/68.
+6. **Kalau tidak sesuai?**
+   - Periksa kembali data enchantment yang dipaketkan dan resource tree hasil ekstraksi JAR, bukan hanya source.
+7. **Pencegahan**
+   - Setiap perubahan progression cap harus memperbarui validator, registry, runtime constant, Advancement resource, dan test matrix dalam satu snapshot.
+
+---
+
+### ArcaneVault — v2.0.0 — Kesalahan ke-AV-010 — 15/12/2026
+
+**Status:** Penyebab ditemukan; workflow build sedang diperbaiki dan menunggu verifikasi ulang.
+**Repository:** Usuup/AV-Build
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Required-entry list pada pemeriksaan isi JAR.
+
+1. **Apa yang salah?**
+   - Build berhasil mengompilasi JAR, tetapi tahap Verify artifact contents gagal karena required-entry loop masih meminta oathstrike_10.json.
+2. **Mengapa salah?**
+   - Penghapusan Level 6–9 berhasil menghilangkan entri dari workflow, tetapi entri Level 10 berada tepat sebelum `; do` sehingga tidak cocok dengan pola penghapusan yang mencari trailing space.
+3. **Bagaimana memperbaikinya?**
+   - Hapus entri Level 10 secara eksplisit dari required-entry loop. Pertahankan pemeriksaan terpisah yang memastikan file Level 6–10 tidak dikemas. Aktifkan shell tracing sementara untuk mengonfirmasi titik gagal.
+4. **Hasil yang seharusnya?**
+   - Build verification harus meminta hanya node Oathstrike 1–5 dan menolak keberadaan placeholder 6–10.
+5. **Hasil aktual?**
+   - Build #442: kompilasi sukses, resource validation sukses, tetapi artifact verification gagal pada required-entry loop Level 10. GameTest #288: 68/68 lulus.
+   - Build #443 sedang menjalankan verifikasi ulang setelah patch dan shell tracing.
+6. **Kalau tidak sesuai?**
+   - Gunakan log dengan shell tracing untuk mengidentifikasi perintah pertama yang gagal; jangan menganggap compile success sama dengan artifact verification success.
+7. **Pencegahan**
+   - Setelah mengubah daftar required entries, baca ulang keseluruhan loop dan jalankan pemeriksaan negatif untuk setiap resource yang sengaja dihapus.
 
 ## Rangkuman & Hubungan Antar-Kesalahan
 

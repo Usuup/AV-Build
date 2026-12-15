@@ -70,7 +70,7 @@
   - Player-credited LivingEntity kill: **+5**.
 - **XP Orb Karma:** every **5 base XP points** absorbed while holding Oathstrike V+ grants **+1 Karma**. The remaining 0–4 points are stored in samsaraOrbXpRemainder in world SavedData and carried into later orb pickups.
 - The XP Orb hook reads the orb's original repairPlayerItems amount before WellspringVesselService.applyLeylineOrbMultiplier runs. Alveus/Wellspring multipliers therefore do **not** increase Karma. The normal XP and Alveus bonus paths continue unchanged; Karma processing does not consume or subtract player XP.
-- Karma is capped at 100. Once full, further Karma sources are ignored and the orb remainder is cleared rather than banked beyond the cap.
+- Karma is capped at 100. Once full, further Karma sources are ignored and new orb XP is not accumulated; any 0–4 XP remainder already earned remains stored for the next charge cycle.
 - Karma can continue accumulating during the 90-second cooldown. If it reaches 100 early, it remains capped and waits; it does not decay or reset until Samsara activates.
 - **Ready state:** Karma = 100 and the cooldown deadline has passed. The rotating three-color aura (red `#E53935`, dark green `#145A32`, purple `#8E44AD`) appears while the player is holding Oathstrike V+; it does not wait for low health.
 - **Automatic activation:** requires Oathstrike V+ in the main hand, health above zero and at or below 20% Max Health, 100 Karma, and a completed cooldown. It is checked after player damage and at the end of each server tick; no button or XP payment is required.
