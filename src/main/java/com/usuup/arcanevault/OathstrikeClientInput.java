@@ -12,7 +12,7 @@ public final class OathstrikeClientInput {
  private OathstrikeClientInput(){}
  public static void register(){
   parryKey=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.oathstrike_parry",InputConstants.Type.KEYBOARD,InputConstants.KEY_G,CATEGORY));
-  lungeKey=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.oathstrike_lunge",InputConstants.Type.MOUSE,0,CATEGORY));
+  lungeKey=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.oathstrike_lunge",InputConstants.Type.MOUSE,InputConstants.MOUSE_BUTTON_LEFT,CATEGORY));
   ClientTickEvents.END_CLIENT_TICK.register(client->{if(poseTicks>0)poseTicks--;while(parryKey.consumeClick()){
    if(client.player!=null&&client.level!=null&&ClientPlayNetworking.canSend(OathstrikeParryPayload.TYPE)){
     poseTicks=7;ClientPlayNetworking.send(new OathstrikeParryPayload(true));
@@ -24,7 +24,7 @@ public final class OathstrikeClientInput {
      &&client.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.MISS)requestLunge();
   }});
  }
- public static boolean isLungeBoundToLeftClick(){return lungeKey!=null&&lungeKey.matches(InputConstants.Type.MOUSE.getOrCreate(0));}
+ public static boolean isLungeBoundToLeftClick(){return lungeKey!=null&&lungeKey.matches(InputConstants.Type.MOUSE.getOrCreate(InputConstants.MOUSE_BUTTON_LEFT));}
  public static boolean shouldUseParryPose(Minecraft client){return poseTicks>0&&client.player!=null;}
  public static void requestLunge(){
   Minecraft client=Minecraft.getInstance();
