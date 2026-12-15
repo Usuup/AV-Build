@@ -902,3 +902,29 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 7. **Pencegahan**
    - Integration tests should assert each target acquisition precondition separately so a failed dash cannot be misattributed to range, LOS, XP, or rotation.
 
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-021 — 15/12/2026
+
+**Status:** Fixture spacing correction committed; CI rerun pending.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Safe-stop target placement in GameTest.
+
+1. **Apa yang salah?**
+   - The safe-stop integration fixture placed the zombie at 3.6 blocks, and the player-to-target line-of-sight assertion failed before Lunge activation.
+2. **Mengapa salah?**
+   - The target's test position overlapped an obstruction in the GameTest structure/collision layout. The fixture was too close to the player for the intended clear corridor.
+3. **Bagaimana memperbaikinya?**
+   - Place the initial target at 4.0 blocks, a clear corridor already validated by the dedicated LOS test, then move the player to the 2.75-block surface safe-stop position after targeted Lunge starts.
+4. **Hasil yang seharusnya?**
+   - The test begins with a visible in-range target and independently verifies safe-stop damage once.
+5. **Hasil aktual?**
+   - Fixture target position updated to 4.0 blocks; CI rerun pending.
+6. **Kalau tidak sesuai?**
+   - Check the exact raycast obstruction and target bounding box before changing the production LOS gate.
+7. **Pencegahan**
+   - Use known-clear corridors for movement/damage integration tests; keep obstruction tests separate and explicit.
+

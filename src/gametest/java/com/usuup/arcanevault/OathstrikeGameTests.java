@@ -319,7 +319,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
   player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
   net.minecraft.world.entity.monster.zombie.Zombie target=new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE,player.level());
-  target.setPos(player.getX(),player.getY(),player.getZ()+3.6D);player.level().addFreshEntity(target);
+  target.setPos(player.getX(),player.getY(),player.getZ()+4.0D);player.level().addFreshEntity(target);
   net.minecraft.world.phys.Vec3 look=player.getLookAngle().normalize();
   h.assertTrue(look.z>0.99D,"Player look vector faces +Z: "+look);
   h.assertTrue(target.isAlive(),"Test target is alive and present");
