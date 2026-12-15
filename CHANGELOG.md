@@ -9,7 +9,9 @@
 - Record the full ACC-approved Oathbound → Oathstrike Stage 1–4 design in both master design documents. Those stages are not implemented in 2.5.0.
 
 ### Verification
-- Release-profile Build and GameTest: pending CI result for the final source snapshot.
+- Release-profile Build #461 (run 49517419851): **passed**.
+- GameTest #307 (run 49517421403): **81/81 required tests passed**.
+- Verified JAR: arcane-vault-2.5.0.jar, 228,037 bytes, SHA-256 831dfddad8c665bbb531623122485534a257ae7a0eb12461163b837d9d60031a.
 - Client in-game verification: pending owner checklist; automated tests do not replace manual gameplay verification.
 
 ## 2.0.0 Stable — Alveus Active Repair (2026-12-12)

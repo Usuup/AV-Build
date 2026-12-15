@@ -661,11 +661,12 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
 |---|---|---|---|
 | AV-007 | Tooltip Samsara: Component vs MutableComponent | Fixed; Build #439, GameTest #285 (64/64) | Gunakan tipe mutable ketika membangun baris tooltip dengan append. |
 | AV-008 | Revisi mekanik Oathstrike Level I–V, Lunge, dan Samsara | Build #448; GameTest #294 (70/70); client-confirmed except AV-013 defects | Sinkronkan cap progression, biaya, event combat, XP orb dasar, cooldown, dan efek aktivasi dalam satu snapshot. |
+| AV-014–024 | Stage 0 Lunge/Whirlwind corrections and test fixture/API issues | Resolved in 2.5.0; Build #461; GameTest #307 (81/81) | Enforce target range/LOS, single safe-stop hit, one-use fall mitigation, enchantment inheritance, and version-correct APIs/tests. |
 | AV-009 | Validator masih mewajibkan max_level 10 | Fixed; Build #442 resource validation passed | Validator harus mengikuti keputusan cap terbaru dan memeriksa node yang harus absen. |
 | AV-010 | Required-entry list masih meminta oathstrike_10.json | Fixed; Build #444/#445 passed | Audit seluruh daftar file yang wajib dan dilarang setelah menghapus resource. |
 | AV-011 | Package Zombie dan EntityTypes berubah pada Minecraft 26.3 | Fixed; GameTest #293 (70/70) | Gunakan Mojang mappings untuk versi target, jangan menyalin package lama. |
 | AV-012 | Client mixin membatalkan serangan vanilla pada jarak dekat | Fixed; Build #448, GameTest #294 (70/70) | Periksa kondisi penolakan di client sebelum mengintersep input; tetap validasi ulang di server. |
-| AV-013 | Targeted Lunge terlalu jauh/tanpa block LOS dan fall damage penuh | Implemented in 2.5.0 candidate; CI pending | Pisahkan target acquisition dari gap-closer range, lakukan block raycast server-side, dan batasi mitigasi jatuh pada landing/window tertentu. |
+| AV-013 | Targeted Lunge terlalu jauh/tanpa block LOS dan fall damage penuh | Resolved in 2.5.0; Build #461 and GameTest #307 passed (81/81) | Pisahkan target acquisition dari gap-closer range, lakukan block raycast server-side, dan batasi mitigasi jatuh pada landing/window tertentu. |
 
 - **Pelajaran umum:** klasifikasikan kegagalan berdasarkan tahap pertama yang gagal. Error Java compiler, resource validation, artifact verification, dan perilaku runtime adalah kategori berbeda.
 - **Pencegahan lintas insiden:** baca pesan error lengkap dan file/baris penyebab sebelum memperbaiki. Setelah perubahan source, sinkronkan pointer source dan seluruh SHA guard Build/GameTest secara atomik.
@@ -675,7 +676,7 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
 
 ### ArcaneVault — v2.0.0 — Kesalahan ke-AV-013 — 15/12/2026
 
-**Status:** Perbaikan diimplementasikan pada kandidat Stage 0 / ArcaneVault 2.5.0; Build dan GameTest CI menunggu verifikasi.
+**Status:** Resolved in 2.5.0; Build #461 and GameTest #307 passed (81/81). Manual client verification remains pending.
 **Repository:** Usuup/ArcaneVault
 **Branch:** feature/oathstrike-levels-1-5
 **Scope:** Targeted Lunge range/occlusion dan post-Lunge fall damage, Minecraft 26.3.
@@ -727,7 +728,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 ### ArcaneVault — v2.5.0 — Kesalahan ke-AV-014 — 15/12/2026
 
-**Status:** Implementasi Stage 0 tersedia pada branch feature; Build/GameTest CI menunggu.
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
 **Repository:** Usuup/ArcaneVault
 **Branch:** feature/oathstrike-levels-1-5
 **Scope:** Lunge targeted gap-closer, post-Lunge fall mitigation, dan Whirlwind enchantment inheritance.
@@ -753,7 +754,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 ### ArcaneVault — v2.5.0 — Kesalahan ke-AV-015 — 15/12/2026
 
-**Status:** Fixed in source; rebuild and GameTest rerun pending.
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
 **Repository:** Usuup/ArcaneVault
 **Branch:** feature/oathstrike-levels-1-5
 **Scope:** Minecraft 26.3 fire-duration API for Whirlwind Fire Aspect inheritance.
@@ -778,7 +779,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 ### ArcaneVault — v2.5.0 — Kesalahan ke-AV-016 — 15/12/2026
 
-**Status:** GameTest setup correction committed; CI rerun pending.
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
 **Repository:** Usuup/ArcaneVault
 **Branch:** feature/oathstrike-levels-1-5
 **Scope:** Stage 0 Lunge GameTest fixtures and Leyline XP accounting.
@@ -804,7 +805,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 ### ArcaneVault — v2.5.0 — Kesalahan ke-AV-017 — 15/12/2026
 
-**Status:** Test fixture correction committed; CI rerun pending.
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
 **Repository:** Usuup/ArcaneVault
 **Branch:** feature/oathstrike-levels-1-5
 **Scope:** Targeted Lunge integration GameTest orientation.
@@ -830,7 +831,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 ### ArcaneVault — v2.5.0 — Kesalahan ke-AV-018 — 15/12/2026
 
-**Status:** Fixed in source; CI rerun pending.
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
 **Repository:** Usuup/ArcaneVault
 **Branch:** feature/oathstrike-levels-1-5
 **Scope:** Minecraft 26.3 public rotation setters in GameTest.
@@ -856,7 +857,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 ### ArcaneVault — v2.5.0 — Kesalahan ke-AV-019 — 15/12/2026
 
-**Status:** Fixture rotation synchronization committed; CI rerun pending.
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
 **Repository:** Usuup/ArcaneVault
 **Branch:** feature/oathstrike-levels-1-5
 **Scope:** Entity rotation interpolation in targeted Lunge GameTests.
@@ -882,7 +883,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 ### ArcaneVault — v2.5.0 — Kesalahan ke-AV-020 — 15/12/2026
 
-**Status:** Diagnostic assertions added; CI rerun pending.
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
 **Repository:** Usuup/ArcaneVault
 **Branch:** feature/oathstrike-levels-1-5
 **Scope:** Target acquisition integration fixture.
@@ -908,7 +909,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 ### ArcaneVault — v2.5.0 — Kesalahan ke-AV-021 — 15/12/2026
 
-**Status:** Fixture spacing correction committed; CI rerun pending.
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
 **Repository:** Usuup/ArcaneVault
 **Branch:** feature/oathstrike-levels-1-5
 **Scope:** Safe-stop target placement in GameTest.
@@ -934,7 +935,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 ### ArcaneVault — v2.5.0 — Kesalahan ke-AV-022 — 15/12/2026
 
-**Status:** Test world-position fixture correction committed; CI rerun pending.
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
 **Repository:** Usuup/ArcaneVault
 **Branch:** feature/oathstrike-levels-1-5
 **Scope:** Safe-stop GameTest player placement.
@@ -960,7 +961,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 ### ArcaneVault — v2.5.0 — Kesalahan ke-AV-023 — 15/12/2026
 
-**Status:** Safe-stop collision fixture hardened; CI rerun pending.
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
 **Repository:** Usuup/ArcaneVault
 **Branch:** feature/oathstrike-levels-1-5
 **Scope:** Safe-stop damage test corridor and LOS validation after reposition.
@@ -986,7 +987,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 ### ArcaneVault — v2.5.0 — Kesalahan ke-AV-024 — 15/12/2026
 
-**Status:** Damage fixture isolation committed; CI rerun pending.
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
 **Repository:** Usuup/ArcaneVault
 **Branch:** feature/oathstrike-levels-1-5
 **Scope:** Targeted Lunge raw damage assertion.
@@ -1005,4 +1006,19 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Compare raw damage input with post-armor health delta and verify target armor/effects. Keep gameplay armor mitigation intact.
 7. **Pencegahan**
    - Damage-value GameTests must neutralize unrelated target mitigation or explicitly calculate it; never alter production damage to compensate for a test target's armor.
+
+
+
+---
+
+## Final Stage 0 verification — ArcaneVault 2.5.0
+
+- Source feature branch code snapshot: 6d11c4a769da0f7bd36afbdcfd9dd5a5d3b1e699.
+- Public build mirror branch code snapshot: 1ea07970f982c319da11361cbaf7a4b8e4a6b653.
+- Release Build #461 / run 49517419851: passed; release profile and artifact content verification passed.
+- GameTest #307 / run 49517421403: all **81/81 required tests passed**.
+- Release artifact: arcane-vault-2.5.0.jar; 228,037 bytes; SHA-256 831dfddad8c665bbb531623122485534a257ae7a0eb12461163b837d9d60031a.
+- The verified JAR metadata reports mod id arcanevault, display name ArcaneVault, and version 2.5.0.
+- Owner's manual in-game client verification remains pending. Automated CI does not replace client verification.
+- Stage 1–4 remain design-only and are not included in this release.
 

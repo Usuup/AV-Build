@@ -545,3 +545,16 @@ Stage 0 is the only implementation scope currently authorized:
 8. Add GameTests for target range boundaries (2.5, 7.0, just outside), >7.0 fallback, clear/blocked line of sight, safe-stop damage exactly once, fall mitigation duration/expiry/single-use/other-damage isolation/cleanup/refresh, immediate Lunge→Whirlwind availability, enchantment scaling, and critical-effect exclusion.
 9. No Stage 1–4 code, registry, dimension, boss, quest, forging transaction, item marker, or structure generation may be included in the 2.5.0 implementation.
 
+
+
+---
+
+## Stage 0 — 2.5.0 release verification
+
+- **Release Build:** #461 — passed using the release profile.
+- **GameTest:** #307 — 81/81 required tests passed.
+- **Artifact:** arcane-vault-2.5.0.jar, 228,037 bytes.
+- **SHA-256:** 831dfddad8c665bbb531623122485534a257ae7a0eb12461163b837d9d60031a.
+- **Client verification:** pending owner in-game checklist.
+- **Scope boundary:** Stage 1–4 are fully documented and ACC-approved but remain unimplemented in 2.5.0.
+
