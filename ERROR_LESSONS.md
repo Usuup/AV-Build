@@ -824,3 +824,29 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 7. **Pencegahan**
    - Every GameTest that depends on facing direction must set yaw/pitch explicitly and position the target on that vector.
 
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-018 — 15/12/2026
+
+**Status:** Fixed in source; CI rerun pending.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Minecraft 26.3 public rotation setters in GameTest.
+
+1. **Apa yang salah?**
+   - The deterministic-facing fixture attempted to call Entity.setRot(float, float), which is protected in Minecraft 26.3 mappings.
+2. **Mengapa salah?**
+   - A protected rotation setter was used from a GameTest class outside Entity's inheritance scope.
+3. **Bagaimana memperbaikinya?**
+   - Use the public setYRot(float) and setXRot(float) methods to establish yaw 0 and pitch 0.
+4. **Hasil yang seharusnya?**
+   - GameTest compiles and mock players face +Z deterministically.
+5. **Hasil aktual?**
+   - Source fixture now uses public rotation setters; CI rerun is pending.
+6. **Kalau tidak sesuai?**
+   - Check the exact access modifier of the mapped method; do not bypass access with reflection or access wideners for a test-only fixture.
+7. **Pencegahan**
+   - Prefer public mapped setters for test setup and verify their visibility against the target Minecraft version.
+
