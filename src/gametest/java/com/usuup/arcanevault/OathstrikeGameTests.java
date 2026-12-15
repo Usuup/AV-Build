@@ -270,6 +270,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
  }
  @GameTest public void targetedLungeRequiresClearBlockLineOfSight(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();
+  player.setRot(0.0F,0.0F);
   BlockPos origin=h.absolutePos(new BlockPos(1,1,1));
   player.setPos(origin.getX()+0.5D,origin.getY(),origin.getZ()+0.5D);
   net.minecraft.world.entity.monster.zombie.Zombie target=new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE,player.level());
@@ -294,6 +295,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
 
  @GameTest public void targetBeyondSevenBlocksUsesOrdinaryForwardDash(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();
+  player.setRot(0.0F,0.0F);
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
   Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
   ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
@@ -309,6 +311,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
  }
  @GameTest public void targetedLungeHitsOnceAtTheSafeStopGap(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();
+  player.setRot(0.0F,0.0F);
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
   Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
   ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));

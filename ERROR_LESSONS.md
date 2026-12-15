@@ -798,3 +798,29 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 7. **Pencegahan**
    - Test fixtures must account for the 15:1 raw-XP-to-Leyline-XP conversion and verify the bank balance before invoking mechanics with XP costs.
 
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-017 — 15/12/2026
+
+**Status:** Test fixture correction committed; CI rerun pending.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Targeted Lunge integration GameTest orientation.
+
+1. **Apa yang salah?**
+   - The safe-stop integration GameTest did not create a targeted Lunge state even though the target was placed at an in-range distance.
+2. **Mengapa salah?**
+   - GameTest mock players do not guarantee the assumed default yaw. The target was placed along +Z, but the mock player was not explicitly facing +Z, so target acquisition did not select it.
+3. **Bagaimana memperbaikinya?**
+   - Set the mock player's rotation explicitly to yaw 0 and pitch 0 before placing a target along +Z. Apply the same deterministic orientation in range/LOS/fallback fixtures.
+4. **Hasil yang seharusnya?**
+   - Target acquisition, clear-line-of-sight checks, and safe-stop tests use the intended direction deterministically.
+5. **Hasil aktual?**
+   - Orientation is explicitly set in the affected fixtures; CI rerun is pending.
+6. **Kalau tidak sesuai?**
+   - Log or assert the player's look vector and target projection before invoking requestLunge. Do not assume the mock player's initial rotation.
+7. **Pencegahan**
+   - Every GameTest that depends on facing direction must set yaw/pitch explicitly and position the target on that vector.
+
