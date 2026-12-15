@@ -290,3 +290,8 @@ That is a real architectural divergence from the previously working implementati
 - [ ] Click Advancement tabs along the top edge, including near screen Y=3; confirm the active tab changes and the rendered tab rectangle matches the hitbox.
 - [ ] Test top, bottom, left, and right tabs at multiple GUI scales and after resizing the game window.
 - [ ] Do not mark either regression fully fixed until the user confirms the in-game checks.
+
+### 26.3 mapped client API correction
+
+- The first CI compile caught two client API names that differ from the older/NeoForge examples: the active screen is read with `Minecraft.getInstance().gui.screen()`, not a `Minecraft.screen` field; chat is accessed through `Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(...)`, not `Gui.getChat()`.
+- Correct both references before rerunning Build and GameTests. This is a compile-time API correction only; it does not change the click or hit-test behavior.
