@@ -157,10 +157,9 @@ public final class OathboundService {
         });
         applyOathboundVisual(output, committedWeaponId);
 
-        if (!player.getAbilities().instabuild) {
-            player.giveExperienceLevels(-FIRST_FORGING_XP_COST);
-        }
-        heirloomInput.shrink(1);
+        // AnvilMenu.onTake performs the exact 200-level debit and consumes one
+        // additional-slot item after this identity commit, preserving vanilla
+        // Anvil durability, sound, and input-slot behavior.
         registry.markDirty();
         awardFirstVow(player);
         return true;

@@ -25,6 +25,9 @@ public abstract class AnvilMenuMixin {
     @Shadow
     public abstract void setCost(int value);
 
+    @Shadow
+    public int repairItemCountCost;
+
     @Inject(method = "<init>(ILnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/inventory/ContainerLevelAccess;)V",
             at = @At("TAIL"))
     private void arcanevault$allowHeirloomInAdditionalSlot(int containerId, Inventory inventory,
@@ -56,6 +59,7 @@ public abstract class AnvilMenuMixin {
 
         ItemStack preview = OathboundService.createFirstForgingPreview(target);
         ((ItemCombinerMenuAccessor) this).arcanevault$getResultSlots().setItem(0, preview);
+        repairItemCountCost = preview.isEmpty() ? 0 : 1;
         setCost(preview.isEmpty() ? 0 : OathboundService.FIRST_FORGING_XP_COST);
         ci.cancel();
     }
@@ -86,14 +90,8 @@ public abstract class AnvilMenuMixin {
             return;
         }
 
-        input.setItem(0, ItemStack.EMPTY);
-        if (heirloom.isEmpty()) {
-            input.setItem(1, ItemStack.EMPTY);
-        } else {
-            input.setChanged();
-        }
-        input.setChanged();
-        setCost(0);
-        ci.cancel();
+        // Let vanilla AnvilMenu.onTake apply the fixed 200-level cost,
+        // consume the target plus one Heirloom, and retain normal Anvil wear/sound.
+        repairItemCountCost = 1;
     }
 }
