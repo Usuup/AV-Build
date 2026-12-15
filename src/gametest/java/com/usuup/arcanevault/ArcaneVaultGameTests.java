@@ -1209,6 +1209,11 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
             helper.assertTrue(server.getAdvancements().get(id) != null,
                     "Minecraft 26.3 must register advancement " + id);
         }
+        for (String path : List.of("a_remnant_of_an_oath", "the_first_vow")) {
+            Identifier id = Identifier.fromNamespaceAndPath("arcanevault", path);
+            helper.assertTrue(server.getAdvancements().get(id) != null,
+                    "Minecraft 26.3 must register Oathbound Stage 1 advancement " + id);
+        }
         helper.succeed();
     }
 
@@ -1228,9 +1233,16 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
             helper.assertTrue(OathboundService.isMarkedHeirloom(result),
                     "The recipe output must carry the ArcaneVault Heirloom marker");
             helper.assertTrue(result.is(Items.ECHO_SHARD), "The Heirloom must remain a vanilla Echo Shard");
-            helper.assertTrue(result.get(DataComponents.LORE) != null
-                            && result.get(DataComponents.LORE).lines().size() == 3,
-                    "The Heirloom must retain exactly three approved lore lines");
+            List<String> expectedLore = List.of(
+                    "A remnant of an oath sworn long ago.",
+                    "The legacy of a knight who once protected the realm.",
+                    "Required for First Forging.");
+            List<String> recipeLore = result.get(DataComponents.LORE).lines().stream()
+                    .map(line -> line.getString()).toList();
+            List<String> serviceLore = OathboundService.createHeirloom().get(DataComponents.LORE).lines().stream()
+                    .map(line -> line.getString()).toList();
+            helper.assertTrue(recipeLore.equals(expectedLore) && serviceLore.equals(expectedLore),
+                    "Crafting recipe and service-created Heirloom must share the three exact official lore lines");
         }
         helper.succeed();
     }
@@ -1334,6 +1346,11 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
                 "First Forging must not grant Oathstrike I or any enchantment");
         helper.assertTrue("Oathbound Sword".equals(output.getHoverName().getString()),
                 "The forged item must use the Oathbound Sword name");
+        var firstVow = player.level().getServer().getAdvancements().get(
+                Identifier.fromNamespaceAndPath("arcanevault", "the_first_vow"));
+        helper.assertTrue(firstVow != null
+                        && player.getAdvancements().getOrStartProgress(firstVow).isDone(),
+                "A successful First Forging must award The First Vow advancement");
         helper.assertTrue(output.hasFoil(), "The Oathbound Sword must display enchantment glint");
         helper.succeed();
     }

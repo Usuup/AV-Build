@@ -39,7 +39,7 @@ public final class OathboundService {
                 Component.literal("Oathkeeper's Heirloom").withStyle(ChatFormatting.GOLD).withStyle(style -> style.withItalic(false)));
         stack.set(DataComponents.LORE, new ItemLore(List.of(
                 Component.literal("A remnant of an oath sworn long ago.").withStyle(ChatFormatting.GRAY),
-                Component.literal("The legacy of a knight who once protected the realm.").withStyle(ChatFormatting.GRAY),
+                Component.literal("The legacy of a knight who once protected the realm.").withStyle(ChatFormatting.DARK_GRAY),
                 Component.literal("Required for First Forging.").withStyle(ChatFormatting.DARK_PURPLE)
         )));
         return stack;
