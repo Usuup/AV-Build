@@ -8,7 +8,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 public final class OathstrikeEnchantment {
- public static final int MAX_LEVEL=10;
+ public static final int MAX_LEVEL=5;
  public static final ResourceKey<Enchantment> KEY=ResourceKey.create(Registries.ENCHANTMENT,Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,"oathstrike"));
  private OathstrikeEnchantment(){}
  public static int getLevel(ItemStack stack){

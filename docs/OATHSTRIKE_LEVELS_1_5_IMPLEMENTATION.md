@@ -6,14 +6,14 @@
 
 ## Global decisions
 
-- Oathstrike's maximum enchantment level is **X**. This implementation covers Levels I–V only; Levels VI–X remain undecided.
+- Oathstrike's maximum enchantment level for this stage is **V**. Levels VI–X are deferred until the next lore and mechanics update; their empty Advancement placeholder nodes are removed from the active tree.
 - Talent and Enchantment remain separate systems.
 - **Default level:** Oathstrike starts at **Level I** when obtained; it must not start unenchanted or at Level 0.
 - **Upgrade storage and progression:** Oathstrike's level upgrades are managed through the item's **NBT data**. Penchant is not the progression or upgrade system for Oathstrike.
 - **Penchant visibility — explicit requirement:** Oathstrike must be completely absent from the Penchant menu/UI. It must not appear as `Strange Enchant`, as a listed enchantment, or as a progression/upgrade path. Keep the actual ArcaneVault/Minecraft Oathstrike enchantment registered for its own item/runtime behavior. Penchant 0.6.2 exposes `penchant:disabled` to hide an enchantment from its menu and `penchant:no_leveling` to prevent its use-based progression; ArcaneVault supplies Oathstrike in both tags. Do not remove or alter Penchant entries or progression for other enchantments.
 - **Display name:** The player-facing enchantment name is **Oathstrike**; do not expose the raw translation key `ENCHANTMENT.ARCANEVAULT.OATHSTRIKE`.
 - First Forging costs 200 XP levels; Final Forging costs 500 XP levels. These forging transactions and Oathkeeper's Sigil acquisition are not part of this ability-runtime implementation.
-- The enchantment data is registered for vanilla swords. For development verification, a sword can be enchanted with `/enchant @s arcanevault:oathstrike 5` (with commands enabled). This command is a testing shortcut, not the intended player upgrade flow.
+- The enchantment data is registered for vanilla swords and is capped at Level V. For development verification, a sword can be enchanted with `/enchant @s arcanevault:oathstrike 5` (with commands enabled). This command is a testing shortcut, not the intended player upgrade flow.
 - Sound and particle effects are emitted server-side so nearby players receive them.
 
 ## Level I — Parry
@@ -38,11 +38,13 @@
 
 ## Level III — Lunge
 
-- Trigger in the original implementation: Left Click while the crosshair points into air (MISS); normal attacks on entities and normal block interaction remain available.
-- No enemy target is required.
-- Costs **25 Leyline XP** per successful use.
-- Dash follows the player's look direction. It damages hostile enemies and non-allied players crossed by the forward dash segment for **50% of the held weapon's base attack damage**; potion, enchantment, and other player attack bonuses are excluded. Lunge is disabled during Elytra flight.
-- A miss resets the current streak to zero; the saved personal-best streak remains.
+- Input: configurable Left Click by default. Lunge can trigger when the crosshair points into air (MISS) or at an entity; block interaction remains vanilla.
+- When an enemy is targeted, Lunge acts as a gap-closer. It is rejected if the target surface is at most **2.5 blocks** away. During a targeted dash, the server continuously tracks the target and clamps movement so the player stops at a **2.75-block surface gap**, avoiding passing through the target. Target tracking expires safely if the target dies, unloads, or the player starts Elytra flight.
+- If no enemy is targeted, the original short forward dash remains available.
+- Costs **15 Leyline XP** per successful use.
+- Dash follows the player's look direction or the validated target direction. It damages hostile enemies and non-allied players crossed by the dash segment for **50% of the held weapon's base attack damage**; potion, enchantment, and other player attack bonuses are excluded. Lunge is disabled during Elytra flight.
+- Each player-attributed LivingEntity kill while holding any Oathstrike level restores **+1 Lunge charge**, capped at the current dynamic maximum. This includes normal attacks, Lunge dash hits, and Whirlwind hits.
+- A MISS resets the current streak to zero; the saved personal-best streak remains. Entity-targeted Lunge attempts are not treated as misses. No Lunge status or cost messages are sent through the Action Bar; the dedicated HUD is the sole Lunge status display.
 - Uses vanilla cloud/sweep particles and vanilla sweep/orb sounds. All Oathstrike sounds are audited for audible volume while retaining the `PLAYERS` category so user sound-category settings remain respected.
 - A timing miss resets the streak only; it must not reset the vanilla attack-strength ticker or move the timing anchor, preventing a hidden repeat-use lockout. Successful Lunge still resets the Sword attack-strength ticker as part of its timing cycle.
 - Current and best streaks are stored in world SavedData.
@@ -60,21 +62,26 @@
 
 ## Level V — Samsara
 
-- **Karma is the Samsara charge meter; there are no separate stack slots.** The persistent value is capped at 100.
-- A successful Parry grants **+2 Karma**, but only when the player's main hand currently holds Oathstrike V or higher. A player-credited LivingEntity death grants **+1 Karma** when Oathstrike V or higher is in the main hand at the death callback.
-- **Current source nuance:** the kill callback checks that the damage source is attributed to a ServerPlayer and that the player is holding Oathstrike V+. It does not verify that the killing hit was a melee Sword hit or that the victim was hostile. Therefore player-attributed projectile kills and passive LivingEntity kills can also grant the +1, provided the Oathstrike sword is in hand when the death callback runs. This documents current code behavior; it is not a new balance decision.
-- Karma can continue accumulating during the 90-second cooldown. If it reaches 100 early, it remains capped at 100 and waits; it does not decay or reset until Samsara activates.
-- **Ready state:** Karma = 100 and the cooldown deadline has passed. The ready aura appears while the player is holding Oathstrike V+; the aura does not wait for low health.
+- **Karma is the Samsara charge meter**, capped at 100. Karma has two independent sources: Oathstrike combat actions and raw XP Orb absorption.
+- **Combat Karma (while holding Oathstrike V+ and Karma < 100):**
+  - Successful Parry: **+15**.
+  - Strike Critical activation: **+10**.
+  - Each enemy successfully hit by Whirlwind: **+10**.
+  - Player-credited LivingEntity kill: **+5**.
+- **XP Orb Karma:** every **5 base XP points** absorbed while holding Oathstrike V+ grants **+1 Karma**. The remaining 0–4 points are stored in samsaraOrbXpRemainder in world SavedData and carried into later orb pickups.
+- The XP Orb hook reads the orb's original repairPlayerItems amount before WellspringVesselService.applyLeylineOrbMultiplier runs. Alveus/Wellspring multipliers therefore do **not** increase Karma. The normal XP and Alveus bonus paths continue unchanged; Karma processing does not consume or subtract player XP.
+- Karma is capped at 100. Once full, further Karma sources are ignored and the orb remainder is cleared rather than banked beyond the cap.
+- Karma can continue accumulating during the 90-second cooldown. If it reaches 100 early, it remains capped and waits; it does not decay or reset until Samsara activates.
+- **Ready state:** Karma = 100 and the cooldown deadline has passed. The rotating three-color aura (red `#E53935`, dark green `#145A32`, purple `#8E44AD`) appears while the player is holding Oathstrike V+; it does not wait for low health.
 - **Automatic activation:** requires Oathstrike V+ in the main hand, health above zero and at or below 20% Max Health, 100 Karma, and a completed cooldown. It is checked after player damage and at the end of each server tick; no button or XP payment is required.
-- Activation consumes all 100 Karma, starts a **1,800-tick (90-second)** cooldown, and begins healing after 10 ticks. It then heals 5% Max Health every 10 ticks for ten pulses (50% Max Health total over five seconds).
-- Activation also removes removable negative effects, knocks back nearby LivingEntities within a five-block inflated bounding box, and emits its existing burst particles/sounds.
+- Activation consumes all 100 Karma and starts a **1,800-tick (90-second)** cooldown.
+- **Immediate recovery:** restores the player to 100% Max Health, sets food to 20 and saturation to 20, and grants Resistance V for **40 ticks (2 seconds)**. This replaces the former five-second healing pulse sequence.
+- Activation also removes removable negative effects, knocks back nearby LivingEntities within a five-block inflated bounding box, and retains the existing sound and particle burst, now with the red/dark-green/purple dust colors.
 - No Leyline XP or Sword durability is consumed by Karma generation or Samsara activation.
 - Cycle of Rebirth quest: after activation, kill ten enemies within 30 seconds; complete five cycles.
-- Karma, cooldown deadline, cycle deadline, and quest progress are stored in world SavedData. The active healing pulse queue is runtime state rather than persisted SavedData.
-- **Gameplay status:** The documented activation method is automatic; it is not activated by a button.
-- **Resource validator regression — fix applied:** The old validator compared Advancement `display.title` and `display.description` as single JSON objects, while ArcaneVault's Talent Tree uses colored Minecraft Text Component arrays. This caused a false failure at Wellspring I. Added `require_component_array` and restored array-aware Wellspring, Alveus, and Talent Tree checks; Oathstrike checks are layered on top without weakening existing validation.
+- Karma, raw XP remainder, cooldown deadline, cycle deadline, and quest progress are stored in world SavedData.
+- **Resource validator regression — fix applied:** The old validator compared Advancement display.title and display.description as single JSON objects, while ArcaneVault's Talent Tree uses colored Minecraft Text Component arrays. This caused a false failure at Wellspring I. Added require_component_array and restored array-aware Wellspring, Alveus, and Talent Tree checks; Oathstrike checks are layered on top without weakening existing validation.
 - **Build mirror policy:** Follow the established mirror SOP; only sync the approved source snapshot and its required workflow files.
-
 ## Lunge balance, controls, and restrictions
 
 - Increase the cost of each successful Lunge from **4 to 25 Leyline XP**.
@@ -86,8 +93,9 @@
 ## Lunge HUD
 
 - Add a dedicated, minimal Lunge HUD directly **above the Action Bar**.
-- Exact text format: `Lunge [current Charge/maximum Charge]refill duration | cooldown duration`.
-- Example: `Lunge [2/3]0.8s | 0.5s`.
+- Exact text format: `Lunge [current Charge/maximum Charge] refill duration | cooldown duration`.
+- Example: `Lunge [2/3] 0.8s | 0.5s`.
+- Raise the HUD slightly farther above the Action Bar to avoid XYZ/other mod overlays.
 - Display text, numbers, and simple symbols only. **No progress bars, icons, decorative graphics, braces, or separate HUD panels.**
 - Show current/max Charge, Charge refill duration, and cooldown duration as compact text values.
 - The maximum Charge count must remain dynamic/configurable in implementation so a future update can change the maximum without rewriting HUD layout logic.
@@ -133,3 +141,11 @@
 - **Artifact:** `AV-test-Oathstrike-Buff-Nerf`, GitHub artifact ID `16853501718`; extracted JAR size 227,405 bytes; SHA-256 `533ddd95cad9568af888b48a5fb366f155b0ae9846f92de5b4d2c8192784a7c7`.
 - JAR inspection confirmed Minecraft 26.3, Java 25, Fabric API 0.167.0+26.3, release build profile, Samsara status payload/client-state classes, and all Samsara tooltip localization keys.
 - **Manual client verification remains pending:** inspect tooltip display and timer refresh, confirm aura colors/rotation/readiness gating, and test the immediate activation visual in Minecraft. Automated tests and JAR inspection do not prove the visual result in a live client.
+
+## Final Level I–V scope and balance revision — December 15, 2026
+
+- Oathstrike is capped at Level V in both the registered enchantment data and runtime constant. The five placeholder Advancement files for Levels VI–X are removed from the active built-in Talent Tree; no speculative Level VI–X skills or lore are added.
+- Lunge uses **15 Leyline XP**, restores one charge per player-attributed kill while holding Oathstrike, supports both MISS and entity-target activation without intercepting block interaction, rejects enemies within 2.5 blocks, and stops targeted movement at a 2.75-block surface gap. Its Action Bar messages are removed; the text-only HUD is raised and formatted with a space after the charge count.
+- Samsara combat charge values are +15 Parry, +10 Strike Critical, +10 per Whirlwind hit, and +5 per kill. Raw XP Orb conversion is one Karma per five base orb XP, with a persistent 0–4 remainder. The orb hook executes before Alveus/Wellspring multipliers.
+- Samsara now restores full health and food/saturation immediately and applies Resistance V for 40 ticks. The 90-second cooldown and three-color ready aura remain.
+- Automated verification is pending until the source snapshot is mirrored and Build/GameTest run on the mirror. Manual client verification remains pending.

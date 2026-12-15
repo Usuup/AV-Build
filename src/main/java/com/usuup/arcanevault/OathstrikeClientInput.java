@@ -27,7 +27,7 @@ public final class OathstrikeClientInput {
     continue;
    }
    if(client.gui!=null&&client.gui.screen()==null&&client.player!=null&&client.level!=null&&client.hitResult!=null
-     &&client.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.MISS)requestLunge();
+     &&(client.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.MISS||client.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.ENTITY))requestLunge();
   }});
  }
  public static boolean isLungeBoundToLeftClick(){return lungeKey!=null&&lungeKey.matches(InputConstants.Type.MOUSE.getOrCreate(InputConstants.MOUSE_BUTTON_LEFT));}
@@ -36,7 +36,7 @@ public final class OathstrikeClientInput {
  public static void requestLunge(){
   Minecraft client=Minecraft.getInstance();
   if(client.gui!=null&&client.gui.screen()==null&&client.player!=null&&client.level!=null&&client.hitResult!=null
-    &&client.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.MISS
+    &&(client.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.MISS||client.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.ENTITY)
     &&!client.player.isFallFlying()&&OathstrikeEnchantment.getLevel(client.player.getMainHandItem())>=3
     &&ClientPlayNetworking.canSend(OathstrikeLungePayload.TYPE))ClientPlayNetworking.send(new OathstrikeLungePayload(true));
  }

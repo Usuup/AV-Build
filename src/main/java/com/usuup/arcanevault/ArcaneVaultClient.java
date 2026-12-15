@@ -76,6 +76,8 @@ public final class ArcaneVaultClient implements ClientModInitializer {
         }
         lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.gain")
                 .withStyle(ChatFormatting.DARK_GRAY));
+        lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.orb_gain")
+                .withStyle(ChatFormatting.DARK_GRAY));
     }
 
     private static void appendQuarryTooltip(ItemStack stack, java.util.List<Component> lines) {

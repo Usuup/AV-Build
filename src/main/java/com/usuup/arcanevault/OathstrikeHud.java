@@ -8,7 +8,7 @@ import net.minecraft.resources.Identifier;
 
 public final class OathstrikeHud {
     private static final Identifier HUD_ID = Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "oathstrike_hud");
-    private static final int ACTION_BAR_OFFSET = 70;
+    private static final int ACTION_BAR_OFFSET = 82;
 
     private OathstrikeHud() {
     }
@@ -25,7 +25,7 @@ public final class OathstrikeHud {
         }
 
         String text = "Lunge [" + OathstrikeHudState.getCharges() + "/" + OathstrikeHudState.getMaxCharges() + "]"
-                + OathstrikeService.formatLungeDuration(OathstrikeHudState.getRefillTicks())
+                + " " + OathstrikeService.formatLungeDuration(OathstrikeHudState.getRefillTicks())
                 + " | " + OathstrikeService.formatLungeDuration(OathstrikeHudState.getCooldownTicks());
         int x = (graphics.guiWidth() - minecraft.font.width(text)) / 2;
         int y = graphics.guiHeight() - ACTION_BAR_OFFSET;

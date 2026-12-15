@@ -507,6 +507,57 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
    - Tambahkan compile verification untuk perubahan tooltip client sebelum menilai GameTest gameplay.
    - Tidak perlu memperbarui GUIDE global: kesalahan ini spesifik pada deklarasi tipe accumulator, bukan perubahan standar API.
 
+---
+
+### ArcaneVault — v2.0.0 — Kesalahan ke-AV-008 — 15/12/2026
+
+**Status:** Implementasi revisi final telah masuk ke branch pengembangan; Build/GameTest dan inspeksi JAR belum dijalankan pada snapshot ini. Tidak ada klaim runtime/manual verification.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Oathstrike Level I–V, Lunge, Samsara, Advancement Talent Tree.
+
+1. **Apa yang salah?**
+   - Spesifikasi final mengubah beberapa asumsi yang masih tertanam di source: Oathstrike masih memiliki max level 10, node Advancement 6–10 masih aktif, Lunge masih berbiaya 25 Leyline XP dan MISS-only, serta Samsara masih memakai nilai Karma lama dan healing bertahap.
+   - Sistem XP Orb belum menyimpan sisa XP untuk konversi Karma Samsara dan belum secara eksplisit membaca nilai orb sebelum bonus Alveus.
+
+2. **Mengapa salah?**
+   - Implementasi sebelumnya mengikuti keputusan desain Oathstrike Level I–X dan nilai charge awal yang telah berlaku pada milestone terdahulu. Keputusan final terbaru mengunci scope ke Level V dan mengganti nilai gameplay.
+   - XP Orb pipeline memproses nilai orb di hook sebelum Mending dan sebelum Wellspring/Alveus multiplier diterapkan. Titik hook ini dapat dipakai untuk menghitung Karma dari nilai dasar tanpa mengubah XP normal.
+
+3. **Bagaimana memperbaikinya?**
+   - Turunkan max level runtime dan data enchantment menjadi 5; hapus lima Advancement placeholder Oathstrike 6–10 dari built-in pack.
+   - Ubah Lunge menjadi 15 Leyline XP, input MISS/entity (tanpa mengambil alih block interaction), target preflight <=2.5 block ditolak sebelum charge/XP dikonsumsi, target dash dilacak server-side dan berhenti pada gap permukaan 2.75 block. Tambahkan +1 charge untuk kill saat memegang Oathstrike level I+ dan hapus semua pesan Action Bar Lunge.
+   - Pindahkan HUD sedikit lebih tinggi dan formatkan spasi menjadi Lunge [current/max] refill | cooldown.
+   - Ubah Samsara menjadi +15 Parry, +10 Strike Critical, +10 per target yang terkena Whirlwind, +5 player-credited kill, serta +1 Karma per 5 XP orb dasar. Persistasikan sisa 0–4 XP di SavedData dan panggil hook sebelum multiplier Alveus.
+   - Ganti healing pulse dengan pemulihan full health, food 20, saturation 20, dan Resistance V selama 40 ticks. Pertahankan cooldown 90 detik, aura READY tiga warna, knockback, cleanse, suara, dan burst particle.
+   - Tambahkan GameTests untuk batas Level V, charge Karma, XP orb remainder, Lunge cost, charge refill kill, jarak aman, dan durasi Resistance.
+
+4. **Hasil yang seharusnya?**
+   - Tidak ada node placeholder Oathstrike Level VI–X yang aktif/terlihat; enchantment dibatasi ke Level V.
+   - Lunge tidak mengonsumsi XP/charge ketika target terlalu dekat, tidak menembus target ketika gap closer berjalan, dan kill mengembalikan satu charge tanpa melewati maksimum.
+   - XP Orb dasar dikonversi menjadi Karma secara akumulatif tanpa dikalikan bonus Alveus dan tanpa mengurangi XP normal.
+   - Samsara langsung memulihkan health/food dan memberi jendela perlindungan singkat.
+
+5. **Hasil aktual?**
+   - Source telah diperbarui pada branch feature/oathstrike-levels-1-5 melalui beberapa commit berurutan.
+   - Lima file Advancement placeholder Level 6–10 telah dihapus; max level source dan data enchantment telah diturunkan menjadi 5.
+   - GameTest baru telah ditambahkan/diubah, tetapi belum dijalankan pada snapshot final.
+   - Build, GameTest, JAR inspection, Minecraft startup, dan manual client verification masih Pending.
+
+6. **Kalau tidak sesuai?**
+   - Jika build gagal, periksa terlebih dahulu signature SavedData Codec setelah penambahan accumulator, API food/resistance pada Minecraft 26.3, dan method lookup target entity di ServerLevel.
+   - Jika targeted Lunge masih melewati target, audit urutan physics/tick dan clamp remaining distance terhadap gap permukaan, bukan jarak pusat entity.
+   - Jika Karma bertambah dua kali atau terpengaruh Alveus, pastikan hook Samsara hanya menerima nilai dasar orb dari repairPlayerItems sebelum applyLeylineOrbMultiplier, dan jangan menghitung kembali nilai sisa Mending sebagai orb baru.
+   - Jika node Level 6–10 tetap muncul, periksa isi JAR dan Advancement registry dari built-in resource pack; jangan hanya memeriksa file di source.
+
+7. **Pencegahan**
+   - Keputusan scope terbaru harus mengubah runtime constant, registry data, Advancement resource, tests, dan dokumentasi secara konsisten.
+   - Untuk sistem konversi berbasis XP Orb, pisahkan nilai dasar orb dari nilai XP akhir yang diterima pemain. Uji accumulator dengan beberapa orb kecil dan satu orb besar.
+   - Targeted movement harus divalidasi server-side, memiliki batas jangkauan/durasi, preflight jarak sebelum biaya, dan penghentian saat target invalid.
+   - Build success, GameTest, JAR inspection, startup, dan manual gameplay tetap dilaporkan sebagai status terpisah.
+   - Perlu update GUIDE.md / AI_ACCESS_GUIDE.md? Tidak — pelajaran ini spesifik pada mekanik Oathstrike dan sudah dicatat di dokumentasi proyek.
+   - Perlu update VERSION_MATRIX.md? Tidak — tidak ada perubahan konfigurasi versi.
+
 ## Rangkuman & Hubungan Antar-Kesalahan
 
 - **AV-007 (Samsara tooltip):** kesalahan compile-time karena accumulator teks dideklarasikan sebagai `Component`, padahal membutuhkan `MutableComponent`. Sudah diperbaiki dan diverifikasi melalui Build #439 serta GameTest #285 (64/64); pemeriksaan visual manual masih pending. Ini tidak berhubungan dengan insiden hit-test/koordinat Advancement atau urutan sinkronisasi workflow.

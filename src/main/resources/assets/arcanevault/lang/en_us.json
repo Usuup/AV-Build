@@ -38,5 +38,6 @@
   "tooltip.arcanevault.oathstrike.samsara.ready": "Status: READY — activates automatically at 20% health or lower while held",
   "tooltip.arcanevault.oathstrike.samsara.waiting": "Status: Fully charged — waiting for cooldown",
   "tooltip.arcanevault.oathstrike.samsara.charging": "Status: Charging",
-  "tooltip.arcanevault.oathstrike.samsara.gain": "Gain: +2 per successful Parry; +1 per player-credited kill while holding Oathstrike V+"
+  "tooltip.arcanevault.oathstrike.samsara.gain": "Karma: +15 Parry; +10 Strike Critical; +10 per Whirlwind hit; +5 per kill",
+  "tooltip.arcanevault.oathstrike.samsara.orb_gain": "XP Orbs: +1 Karma per 5 base XP (Alveus bonus excluded)"
 }

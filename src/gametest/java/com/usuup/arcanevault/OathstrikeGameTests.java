@@ -14,12 +14,12 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.phys.Vec3;
 public final class OathstrikeGameTests implements CustomTestMethodInvoker {
- @GameTest public void oathstrikeRegistrySupportsTenLevels(GameTestHelper h){
+ @GameTest public void oathstrikeRegistryCapsAtFiveLevels(GameTestHelper h){
   Holder<Enchantment> e=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
   ItemStack sword=new ItemStack(Items.DIAMOND_SWORD);
   ItemEnchantments.Mutable m=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
   m.set(e,OathstrikeEnchantment.MAX_LEVEL); sword.set(DataComponents.ENCHANTMENTS,m.toImmutable());
-  h.assertTrue(OathstrikeEnchantment.getLevel(sword)==10,"Oathstrike must read its maximum level of 10"); h.succeed();
+  h.assertTrue(OathstrikeEnchantment.getLevel(sword)==5,"Oathstrike must read its maximum level of 5"); h.succeed();
  }
  @GameTest public void oathstrikeIsExcludedFromPenchantMenuAndProgression(GameTestHelper h){
   Holder<Enchantment> e=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
@@ -98,8 +98,8 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(OathstrikeService.capKarma(1,-5)==0,"Karma cannot fall below zero");h.succeed();
  }
  @GameTest public void samsaraKarmaGainsMatchApprovedSources(GameTestHelper h){
-  h.assertTrue(OathstrikeService.getSamsaraParryKarma()==2,"A successful Parry grants two Karma");
-  h.assertTrue(OathstrikeService.getSamsaraKillKarma()==1,"A player-credited kill grants one Karma");
+  h.assertTrue(OathstrikeService.getSamsaraParryKarma()==15,"A successful Parry grants fifteen Karma");
+  h.assertTrue(OathstrikeService.getSamsaraKillKarma()==5,"A player-credited kill grants five Karma");
   h.assertTrue(OathstrikeService.capKarma(99,OathstrikeService.getSamsaraParryKarma())==100,"Karma is capped at 100");
   h.succeed();
  }
@@ -126,8 +126,8 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(OathstrikeService.getStrikeCriticalDurabilityCost()==5,"Each Strike Critical adds exactly five durability damage");
   h.succeed();
  }
- @GameTest public void lungeCostsTwentyFiveLeylineXp(GameTestHelper h){
-  h.assertTrue(OathstrikeService.getLungeXpCost()==25,"A successful Lunge costs 25 Leyline XP");
+ @GameTest public void lungeCostsFifteenLeylineXp(GameTestHelper h){
+  h.assertTrue(OathstrikeService.getLungeXpCost()==15,"A successful Lunge costs 15 Leyline XP");
   h.succeed();
  }
  @GameTest public void lungeCannotActivateWhileElytraFlying(GameTestHelper h){
@@ -160,6 +160,40 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(state.cooldownTicks(100)==10,"HUD cooldown starts at 0.5 seconds");
   h.assertTrue(OathstrikeService.formatLungeDuration(16).equals("0.8s"),"HUD formats refill duration to one decimal place");
   h.assertTrue(OathstrikeService.formatLungeDuration(10).equals("0.5s"),"HUD formats cooldown to one decimal place");
+  h.succeed();
+ }
+ @GameTest public void samsaraComboAndOrbKarmaValuesMatchApprovedRules(GameTestHelper h){
+  h.assertTrue(OathstrikeService.getSamsaraParryKarma()==15,"Parry grants +15 Karma");
+  h.assertTrue(OathstrikeService.getSamsaraStrikeKarma()==10,"Strike Critical grants +10 Karma");
+  h.assertTrue(OathstrikeService.getSamsaraWhirlwindKarma()==10,"Each Whirlwind hit grants +10 Karma");
+  h.assertTrue(OathstrikeService.getSamsaraKillKarma()==5,"A kill grants +5 Karma");
+  h.assertTrue(OathstrikeService.getSamsaraOrbXpPerKarma()==5,"Five base XP Orb points grant one Karma");
+  h.succeed();
+ }
+ @GameTest public void samsaraOrbRemainderIsPreservedAndConvertedFromRawXp(GameTestHelper h){
+  h.assertTrue(OathstrikeService.getSamsaraOrbKarma(4)==0,"Four base orb XP points do not yet grant Karma");
+  h.assertTrue(OathstrikeService.getSamsaraOrbRemainder(4)==4,"Four points remain in the accumulator");
+  h.assertTrue(OathstrikeService.getSamsaraOrbKarma(4+1)==1,"The fifth raw XP point grants one Karma");
+  h.assertTrue(OathstrikeService.getSamsaraOrbRemainder(4+1)==0,"Consumed five points leave no remainder");
+  h.assertTrue(OathstrikeService.getSamsaraOrbKarma(13)==2&&OathstrikeService.getSamsaraOrbRemainder(13)==3,"Thirteen raw XP points grant two Karma and preserve three");
+  h.succeed();
+ }
+ @GameTest public void samsaraRecoveryRestoresFullHealthFoodAndBriefResistance(GameTestHelper h){
+  h.assertTrue(OathstrikeService.getSamsaraInvulnerabilityTicks()==40,"Samsara grants two seconds of resistance");
+  h.assertTrue(OathstrikeService.getSamsaraResistanceAmplifier()==4,"Resistance V provides the brief full-damage protection window");
+  h.succeed();
+ }
+ @GameTest public void lungeKillChargeAndSafeStopAreBounded(GameTestHelper h){
+  OathstrikeService.LungeChargeState state=new OathstrikeService.LungeChargeState();
+  state.consume(100);
+  h.assertTrue(state.charges()==2,"A Lunge consumes one charge");
+  state.grantCharge(101);
+  h.assertTrue(state.charges()==3,"An Oathstrike kill restores one charge up to the current maximum");
+  state.grantCharge(102);
+  h.assertTrue(state.charges()==3,"Kill charge cannot exceed the maximum");
+  h.assertTrue(OathstrikeService.isLungeTargetTooClose(2.5D),"Targets at 2.5 blocks or closer are rejected");
+  h.assertTrue(!OathstrikeService.isLungeTargetTooClose(2.51D),"Targets beyond 2.5 blocks may be approached");
+  h.assertTrue(Math.abs(OathstrikeService.getLungeSafeStopGap()-2.75D)<0.001D,"Targeted Lunge stops 2.75 blocks from the target surface");
   h.succeed();
  }
  @Override public void invokeTestMethod(GameTestHelper h,Method m)throws ReflectiveOperationException{m.invoke(this,h);}
