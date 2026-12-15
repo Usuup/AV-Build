@@ -15,7 +15,7 @@ public abstract class MinecraftOathstrikeLungeMixin {
   if(client.player!=null&&client.hitResult!=null&&client.hitResult.getType()==HitResult.Type.MISS
     &&OathstrikeClientInput.isLungeBoundToLeftClick()
     &&!client.player.isFallFlying()&&OathstrikeEnchantment.getLevel(client.player.getMainHandItem())>=3){
-   OathstrikeClientInput.requestLunge();cir.setReturnValue(false);
+   OathstrikeClientInput.requestLungeFromLeftClick();cir.setReturnValue(false);
   }
  }
 }
