@@ -320,6 +320,11 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
   net.minecraft.world.entity.monster.zombie.Zombie target=new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE,player.level());
   target.setPos(player.getX(),player.getY(),player.getZ()+3.6D);player.level().addFreshEntity(target);
+  net.minecraft.world.phys.Vec3 look=player.getLookAngle().normalize();
+  h.assertTrue(look.z>0.99D,"Player look vector faces +Z: "+look);
+  h.assertTrue(target.isAlive(),"Test target is alive and present");
+  h.assertTrue(player.hasLineOfSight(target),"Test target is visible before Lunge");
+  h.assertTrue(OathstrikeService.findLungeTarget(player,look)==target,"Target acquisition selects the in-range entity");
   LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);
   long now=player.level().getGameTime();float healthBefore=target.getHealth();
   float expectedDamage=OathstrikeService.getLungeDashDamage(sword);

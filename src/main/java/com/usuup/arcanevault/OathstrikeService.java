@@ -276,7 +276,7 @@ public final class OathstrikeService {
    finally{LUNGE_DAMAGE.set(false);}
   }
  }
- private static LivingEntity findLungeTarget(ServerPlayer player,Vec3 look){
+ static LivingEntity findLungeTarget(ServerPlayer player,Vec3 look){
   if(!(player.level() instanceof ServerLevel level))return null;
   AABB search=player.getBoundingBox().expandTowards(look.scale(LUNGE_TARGET_RANGE+2.0D)).inflate(1.5D);
   LivingEntity best=null;double bestProjection=LUNGE_TARGET_RANGE+2.0D;

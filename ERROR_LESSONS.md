@@ -876,3 +876,29 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 7. **Pencegahan**
    - Synchronize previous/current entity rotation state in tests that depend on look vectors; assert fixture geometry before invoking gameplay code.
 
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-020 — 15/12/2026
+
+**Status:** Diagnostic assertions added; CI rerun pending.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Target acquisition integration fixture.
+
+1. **Apa yang salah?**
+   - The safe-stop test still did not observe a targeted dash after the fixture rotation was synchronized.
+2. **Mengapa salah?**
+   - The failure location alone did not distinguish between look-vector direction, target entity validity, block LOS, target acquisition, and Lunge activation.
+3. **Bagaimana memperbaikinya?**
+   - Expose the target-selection helper package-privately for same-package GameTests and assert look vector, target alive/present, line of sight, and selected target before invoking requestLunge.
+4. **Hasil yang seharusnya?**
+   - The first failing assertion identifies the exact precondition that prevents targeted acquisition; production behavior is changed only if that assertion proves a real logic defect.
+5. **Hasil aktual?**
+   - Diagnostic assertions are committed; CI rerun is pending.
+6. **Kalau tidak sesuai?**
+   - Use the exact failing assertion and inspect target AABB/projection, hostility predicate, and surface-gap calculation before altering movement behavior.
+7. **Pencegahan**
+   - Integration tests should assert each target acquisition precondition separately so a failed dash cannot be misattributed to range, LOS, XP, or rotation.
+
