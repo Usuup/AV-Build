@@ -660,12 +660,90 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
 | ID | Masalah utama | Status akhir | Pelajaran kunci |
 |---|---|---|---|
 | AV-007 | Tooltip Samsara: Component vs MutableComponent | Fixed; Build #439, GameTest #285 (64/64) | Gunakan tipe mutable ketika membangun baris tooltip dengan append. |
-| AV-008 | Revisi mekanik Oathstrike Level I–V, Lunge, dan Samsara | Build #448; GameTest #294 (70/70); manual client pending | Sinkronkan cap progression, biaya, event combat, XP orb dasar, cooldown, dan efek aktivasi dalam satu snapshot. |
+| AV-008 | Revisi mekanik Oathstrike Level I–V, Lunge, dan Samsara | Build #448; GameTest #294 (70/70); client-confirmed except AV-013 defects | Sinkronkan cap progression, biaya, event combat, XP orb dasar, cooldown, dan efek aktivasi dalam satu snapshot. |
 | AV-009 | Validator masih mewajibkan max_level 10 | Fixed; Build #442 resource validation passed | Validator harus mengikuti keputusan cap terbaru dan memeriksa node yang harus absen. |
 | AV-010 | Required-entry list masih meminta oathstrike_10.json | Fixed; Build #444/#445 passed | Audit seluruh daftar file yang wajib dan dilarang setelah menghapus resource. |
 | AV-011 | Package Zombie dan EntityTypes berubah pada Minecraft 26.3 | Fixed; GameTest #293 (70/70) | Gunakan Mojang mappings untuk versi target, jangan menyalin package lama. |
 | AV-012 | Client mixin membatalkan serangan vanilla pada jarak dekat | Fixed; Build #448, GameTest #294 (70/70) | Periksa kondisi penolakan di client sebelum mengintersep input; tetap validasi ulang di server. |
+| AV-013 | Targeted Lunge terlalu jauh/tanpa block LOS dan fall damage penuh | Implemented in 2.5.0 candidate; CI pending | Pisahkan target acquisition dari gap-closer range, lakukan block raycast server-side, dan batasi mitigasi jatuh pada landing/window tertentu. |
 
 - **Pelajaran umum:** klasifikasikan kegagalan berdasarkan tahap pertama yang gagal. Error Java compiler, resource validation, artifact verification, dan perilaku runtime adalah kategori berbeda.
 - **Pencegahan lintas insiden:** baca pesan error lengkap dan file/baris penyebab sebelum memperbaiki. Setelah perubahan source, sinkronkan pointer source dan seluruh SHA guard Build/GameTest secara atomik.
 - **Stable baseline:** seluruh pekerjaan ini hanya menyentuh branch feature/oathstrike-levels-1-5; stable/2.0.0-vanilla-advancements tidak diubah.
+
+---
+
+### ArcaneVault — v2.0.0 — Kesalahan ke-AV-013 — 15/12/2026
+
+**Status:** Perbaikan diimplementasikan pada kandidat Stage 0 / ArcaneVault 2.5.0; Build dan GameTest CI menunggu verifikasi.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Targeted Lunge range/occlusion dan post-Lunge fall damage, Minecraft 26.3.
+
+#### 1. Laporan client yang telah dikonfirmasi
+
+Owner menguji `AV-test-Oathstrike-Final-Revision.jar` di Minecraft 26.3 dan mengonfirmasi:
+- Lunge HUD, biaya 15 Leyline XP, kill charge gain, pengisian Karma Samsara, recovery penuh + Resistance, aura tiga warna, serta cap Level V telah **VERIFIED IN CLIENT**.
+- Targeted Lunge menarik pemain dari jarak 50+ blok dan tidak memeriksa penghalang blok.
+- Fall damage setelah Lunge masih diterima penuh pada pendaratan.
+
+Dua butir terakhir adalah defect yang belum diperbaiki; jangan menandainya selesai hanya karena spesifikasi sudah dicatat.
+
+#### 2. Analisis teknis
+
+- Implementasi saat ini menggunakan `LUNGE_TARGET_RANGE = 32.0D` dan pencarian target berbasis proyeksi/koridor. Nilai itu merupakan radius pencarian, bukan batas permukaan yang menjamin gap-closer aman. Source juga belum mengotorisasi targeted movement berdasarkan block raycast LOS.
+- Targeted dash bergerak menuju posisi target dan melakukan tracking di tick server. Tanpa validasi block collision sebelum membuat state targeted dash, target yang berada di balik dinding masih dapat dipilih.
+- Tidak ada state mitigasi jatuh pasca-Lunge pada mekanik yang diuji; karena itu vanilla fall damage tetap diterapkan penuh.
+- Perbaikan harus server-authoritative. Client-side hit result/visibility tidak cukup untuk mengotorisasi gerakan atau mengubah damage.
+
+#### 3. Spesifikasi resmi yang dikunci (belum diimplementasikan)
+
+1. **Max Range:** Targeted Gap-Closer hanya berlaku pada surface gap **> 2.5 dan <= 7.0 blok**. Target >7.0 blok menggunakan ordinary short forward dash, bukan tarikan menuju target. Batas dekat <=2.5 blok tetap ditolak dan vanilla attack tetap berjalan.
+2. **Clear Line of Sight:** server melakukan block-collision raycast ke titik valid pada target. Solid/collidable block yang memotong jalur membatalkan targeted gap-closer; tidak boleh menarik pemain menembus penghalang.
+3. **Fall Damage Mitigation:** setiap Lunge berhasil membuka jendela 40 ticks (2.0 detik). Pendaratan dalam jendela tersebut mengurangi 70% fall damage vanilla sehingga 30% damage tetap diterima. Mitigasi hanya untuk satu landing, tidak berlaku untuk damage lain, dan tidak boleh menjadi fall immunity.
+4. **Lifecycle:** state berakhir saat landing, expiry, death, atau disconnect. Aktivasi berulang memperbarui jendela secara deterministik dan tidak menumpuk reduksi di atas 70%.
+5. **Regression tests:** uji batas 2.49/2.5/>2.5/7.0/>7.0; target 50+ blok; jalur bersih dan terhalang full/partial collision block; landing dalam 40 ticks; expiry; damage non-fall; extreme fall; repeated Lunge; death/disconnect.
+
+Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHSTRIKE_LEVELS_1_5_IMPLEMENTATION.md` di bagian “Post-release client verification and Lunge correction specification”.
+
+#### 4. Hasil aktual dan batas kerja
+
+- Dokumentasi desain diperbarui lebih dahulu sesuai instruksi owner.
+- Source Java, Mixin damage hook, dan GameTests telah diperbarui pada branch feature untuk memenuhi Stage 0.
+- Build/GameTest CI untuk snapshot kandidat 2.5.0 belum dijalankan pada saat catatan ini ditulis.
+- ACC penuh owner diterima untuk Stage 0 dan promosi 2.5.0; Stage 1–4 tetap hanya dokumentasi.
+- Stable baseline `stable/2.0.0-vanilla-advancements` tetap tidak disentuh.
+
+#### 5. Pencegahan
+
+- Bedakan target acquisition range dari gap-closer eligibility range; jangan menggunakan satu angka pencarian sebagai batas aman gerakan.
+- Validasi line-of-sight terhadap collision shape blok pada server sebelum menyimpan target UUID atau memberi velocity.
+- Untuk damage mitigation berbasis landing, simpan state sementara dengan deadline eksplisit dan konsumsi hanya pada event jatuh yang sesuai. Hindari reset fall distance atau pembatalan damage total jika desain mensyaratkan extreme fall tetap berbahaya.
+- Dokumentasi/ACC gate harus selesai sebelum implementasi. Build JAR dan GameTest dilarang pada tahap dokumentasi ini.
+
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-014 — 15/12/2026
+
+**Status:** Implementasi Stage 0 tersedia pada branch feature; Build/GameTest CI menunggu.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Lunge targeted gap-closer, post-Lunge fall mitigation, dan Whirlwind enchantment inheritance.
+
+1. **Apa yang salah?**
+   - Client verification menemukan Targeted Lunge menarik pemain dari jarak lebih dari 50 blok dan melewati penghalang blok. Pendaratan setelah Lunge tetap menerima fall damage penuh. Whirlwind juga belum mewarisi efek enchantment Sword yang disetujui.
+2. **Mengapa salah?**
+   - Target search sebelumnya menggunakan jarak 32 blok tanpa validasi line-of-sight. Targeted damage diterapkan pada segmen dash, bukan satu kali pada safe stop. Belum ada state mitigasi fall damage. Whirlwind hanya menghitung damage dasar dan Sweeping Edge.
+3. **Bagaimana memperbaikinya?**
+   - Batasi targeted gap-closer pada surface gap >2.5 dan ≤7.0 blok; validasi clear line-of-sight di server saat aktivasi dan setiap tick dash; gunakan ordinary dash jika target terlalu jauh/terhalang. Terapkan 50% base Sword damage satu kali pada safe stop 2.75 blok. Tambahkan state mitigasi 70% untuk satu fall landing dalam 40 ticks. Hitung setengah bonus damage enchantment melalui EnchantmentHelper dan terapkan setengah durasi Fire Aspect serta setengah Knockback.
+4. **Hasil yang seharusnya?**
+   - Tidak ada tarikan target dari luar 7 blok atau menembus blok. Target menerima satu hit pada safe stop. Fall damage yang terjadi pada landing pertama dalam jendela 40 ticks tersisa 30%; damage lain tidak berubah. Whirlwind memakai 50% efek enchantment yang disetujui dan tidak memicu critical.
+5. **Hasil aktual?**
+   - Source dan GameTests telah diperbarui. GameTests mencakup batas jarak, LOS dengan penghalang solid, 70% fall mitigation, single-use, non-fall isolation, expiry/refresh helper, disconnect cleanup, scaling Fire Aspect/Knockback/damage, critical suppression, dan combo langsung. CI belum dijalankan untuk commit kandidat ini.
+6. **Kalau tidak sesuai?**
+   - Periksa log task pertama yang gagal. Untuk LOS, uji ray dari pemain ke target dengan koridor kosong dan blok padat. Untuk fall damage, pastikan DamageTypeTags.IS_FALL yang dimodifikasi sebelum pipeline damage lain, dan uji landing dalam/luar jendela 40 ticks. Untuk Whirlwind, periksa damage target, fire duration, knockback, serta critical suppression.
+7. **Pencegahan**
+   - Pisahkan acquisition bounds dari eligibility range. Validasi gerakan targeted di server dan ulangi LOS selama tracking. Gunakan state ber-deadline yang dikonsumsi hanya oleh damage type yang sesuai. Untuk enchantment scaling, gunakan helper vanilla/data-driven dan tes bonus damage serta efek samping secara terpisah. Jangan menandai client behavior terverifikasi hanya berdasarkan GameTest.
+

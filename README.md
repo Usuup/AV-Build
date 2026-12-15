@@ -1,4 +1,4 @@
-# ArcaneVault 2.0.0 — Stable
+# ArcaneVault 2.5.0 — Stable
 
 An enchantment-focused Fabric mod for Minecraft Java Edition 26.3.
 
@@ -13,6 +13,22 @@ ArcaneVault 2.0.0 is rebuilt from the `oathbound` gameplay foundation. This rele
 | **Tailwind** | Adds a horizontal glide impulse when the player is moving in a direction aligned with their look direction. | Trial Chambers rare reward chest loot (5%), Wandering Trader (7%), Penchant Unique |
 | **Preservation** | Shield-only. Holding the shield grants Speed; a successful block grants matching Resistance and Absorption effects. | Penchant Uncommon (natural Librarian pool) |
 | **Leyline** | Equipment-wide XP accounting and Leyline XP Bank capacity. Active Repair belongs exclusively to the Alveus Talent. Supported items are controlled by the `leyline_supported` tag. | Ancient City chest loot (15%), Penchant Unique |
+
+## Oathstrike — Sword progression
+
+Oathstrike is acquired through the dedicated Oathbound forging progression, not Penchant. The complete ACC-approved Stage 1–4 design is recorded in [Oathstrike implementation & master specification](docs/OATHSTRIKE_LEVELS_1_5_IMPLEMENTATION.md) and [ArcaneVault idea](ArcaneVault_idea.md). **Release 2.5.0 implements Stage 0 corrections only; First Forging, opening quests, The Fallen Oathkeeper, and Final Forging remain design-only and are not included in this JAR.**
+
+| Level | Technique | Core behavior |
+|---|---|---|
+| I | Parry | Timed defensive counter. |
+| II | Strike | Critical sword technique with its approved extra durability cost. |
+| III | Lunge | 15 Leyline XP, up to three charges, targeted gap-close only at 2.5–7.0 blocks with clear server-side line of sight; safe stop at 2.75 blocks and 50% base Sword damage on arrival. |
+| IV | Whirlwind | Triggered by three Sweeping Attacks; costs 8 Leyline XP and has its own 8-second cooldown. Inherits 50% of Sharpness/Smite/Bane damage bonus, Fire Aspect duration, and Knockback strength. Critical effects are excluded. |
+| V | Samsara | Karma-based emergency recovery with its approved cooldown and effects. |
+
+- A successful Lunge grants one landing of 70% fall-damage reduction within 40 ticks. It is not fall immunity and does not reduce other damage.
+- Lunge and Whirlwind do not share a cross-skill cooldown; Whirlwind retains its own trigger, cost, and cooldown.
+- Oathstrike remains capped at Level V. Levels VI–X are not part of this release.
 
 ## Talent
 
@@ -39,7 +55,7 @@ These decisions are approved and should be treated as the current design baselin
 
 - Use the **latest version's Talent descriptions and information**.
 - Restore the **End Gateway background/texture from the older version**. Do not redesign it as part of the Talent Tree work.
-- Keep the **latest version's unlock interaction** as the primary system. Left-click selects a node; right-click requests unlocking according to the latest implementation and its validation rules.
+- Use the final **1-step direct right-click unlock** on the vanilla Advancement screen. Right-click Wellspring I/II/III to request that exact level; right-click Alveus to invoke its own direct unlock payload. Left-click remains vanilla navigation and does not establish a persistent Wellspring selection.
 - Keep the latest Alveus, Leyline Repair responsibility split, and Penchant integration direction. Alveus continues to use its own right-click Advancement payload.
 - Restore the older Wellspring Vessel behavior: it can be manually dropped or moved, while stored XP/progress remains attached to the item.
 - Defer special compatibility for Paginated Advancements for now; use the latest version's approach.
@@ -48,7 +64,17 @@ These decisions are approved and should be treated as the current design baselin
 - Keep the older unlock interaction concept only as a possible future QoL idea. Do not replace the latest unlock system with it now.
 - Talent Tree layout/order and Reveal All were implemented and reviewed before Alveus work resumed; both milestones are now recorded as stable baselines. Future Talent Tree changes must preserve their verified behavior and be regression-tested.
 
-**Verification status (12/12/2026):** Reveal All visibility is implemented, the release-profile JAR build and packaged-resource/profile checks passed in [AV-Build workflow #232](https://github.com/Usuup/AV-Build/actions/runs/48978110232), and the user confirmed in-game that the full Talent Tree nodes are visible while still locked. This confirms the Talent visibility behavior only; unlock interactions, vanilla-tab regression, dedicated-server startup, and multiplayer remain separate checks.
+**Talent visibility verification (12/12/2026):** Reveal All visibility is implemented; the release-profile JAR build and packaged-resource/profile checks passed in [AV-Build workflow #232](https://github.com/Usuup/AV-Build/actions/runs/48978110232), and the user confirmed in-game that all Talent nodes are visible while still locked.
+
+**Advancement GUI and unlock verification (15/12/2026): VERIFIED IN CLIENT.** The owner confirmed direct right-click unlock for Wellspring I–III and Alveus, plus zoom 0.5×–1.6×, panning, top-tab switching, nine-slice frame, and End Gateway background using the Build #420 test JAR. Automated evidence: [Build #420](https://github.com/Usuup/AV-Build/actions/runs/49455175601), [GameTest #266 — 54/54](https://github.com/Usuup/AV-Build/actions/runs/49455175657), [Build #421](https://github.com/Usuup/AV-Build/actions/runs/49455565341), and [GameTest #267](https://github.com/Usuup/AV-Build/actions/runs/49455565516). See [Wellspring direct unlock design](docs/WELLSPRING_DESIGN.md) and [ERROR_LESSONS.md](ERROR_LESSONS.md). Dedicated-server startup and multiplayer remain separate verification states.
+
+
+
+### Vanilla Advancement GUI — final client verification (15 December 2026)
+
+**Status: VERIFIED IN CLIENT.** Wellspring I/II/III and Alveus use direct right-click on their respective Advancement nodes. Wellspring sends the exact clicked node ID after a client-side Vessel presence check; the server independently validates Vessel presence, next-level order, and stored XP before consuming XP and awarding the Advancement. Alveus retains its separate direct-right-click payload and server validation. Left-click remains vanilla navigation; there is no persistent Wellspring selection or Inventory Vessel click-to-unlock flow.
+
+The owner confirmed the complete client checklist: Wellspring I–III unlock and validation, Alveus direct unlock, zoom 0.5×–1.6×, canvas panning, top-tab switching, nine-slice frame, and End Gateway background. CI evidence: [Build #420](https://github.com/Usuup/AV-Build/actions/runs/49455175601), [GameTest #266 (54/54)](https://github.com/Usuup/AV-Build/actions/runs/49455175657), [Build #421](https://github.com/Usuup/AV-Build/actions/runs/49455565341), and [GameTest #267](https://github.com/Usuup/AV-Build/actions/runs/49455565516). Dedicated-server startup and multiplayer are not included in this client verification claim.
 
 ### Alveus — Active Repair Talent
 

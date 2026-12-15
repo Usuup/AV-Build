@@ -39,7 +39,7 @@
 ## Level III — Lunge
 
 - Input: configurable Left Click by default. Lunge can trigger when the crosshair points into air (MISS) or at an entity; block interaction remains vanilla.
-- When an enemy is targeted, Lunge acts as a gap-closer. It is rejected if the target surface is at most **2.5 blocks** away. At that close range the client does not cancel the vanilla attack, so the player can still swing normally. During a targeted dash, the server continuously tracks the target and clamps movement so the player stops at a **2.75-block surface gap**, avoiding passing through the target. Target tracking expires safely if the target dies, unloads, or the player starts Elytra flight.
+- When an enemy is targeted, Lunge may act as a gap-closer only when the target surface gap is **greater than 2.5 blocks and at most 7.0 blocks**, and the player has an unobstructed block line of sight to the target. At <=2.5 blocks, the client does not cancel the vanilla attack, so the player can still swing normally. Targets beyond 7.0 blocks do not attract the player; Lunge falls back to the ordinary short forward dash. A block obstruction cancels the targeted gap-closer (no pulling through walls); the implementation must not silently treat an occluded target as a valid destination. During an accepted targeted dash, the server continuously tracks the target and clamps movement so the player stops at a **2.75-block surface gap**, avoiding passing through the target. Target tracking expires safely if the target dies, unloads, or the player starts Elytra flight.
 - If no enemy is targeted, the original short forward dash remains available.
 - Costs **15 Leyline XP** per successful use.
 - Dash follows the player's look direction or the validated target direction. It damages hostile enemies and non-allied players crossed by the dash segment for **50% of the held weapon's base attack damage**; potion, enchantment, and other player attack bonuses are excluded. Lunge is disabled during Elytra flight.
@@ -82,7 +82,10 @@
 - Karma, raw XP remainder, cooldown deadline, cycle deadline, and quest progress are stored in world SavedData.
 - **Resource validator regression — fix applied:** The old validator compared Advancement display.title and display.description as single JSON objects, while ArcaneVault's Talent Tree uses colored Minecraft Text Component arrays. This caused a false failure at Wellspring I. Added require_component_array and restored array-aware Wellspring, Alveus, and Talent Tree checks; Oathstrike checks are layered on top without weakening existing validation.
 - **Build mirror policy:** Follow the established mirror SOP; only sync the approved source snapshot and its required workflow files.
-## Lunge balance, controls, and restrictions
+## Historical Lunge balance, controls, and restrictions — superseded by final Level I–V revision
+
+> Historical snapshot: its 25 Leyline XP cost and older activation wording are superseded by the final 15 XP / targeted-gap-closer rules below. Retain only as implementation history.
+
 
 - Increase the cost of each successful Lunge from **4 to 25 Leyline XP**.
 - Make the Lunge activation input configurable through Minecraft Controls/keybind settings. Default input remains **Left Click**.
@@ -105,7 +108,10 @@
 
 - Reduce Strike Critical's additional Sword durability cost from **25 to 5 durability** per Strike Critical.
 
-## Implementation result — December 15, 2026
+## Historical implementation result — December 15, 2026 (superseded by final Level I–V revision)
+
+> This snapshot predates entity-target activation, the 15 XP cost, kill-charge restoration, Samsara Karma revision, and the final HUD format. The final scope and subsequent client verification sections below are authoritative.
+
 
 - Lunge remains a MISS-only activation: Left Click triggers only when the crosshair points into air. Entity attacks and block interactions are left to vanilla. The Lunge key is configurable in Minecraft Controls, with the Minecraft 26.3 SDL left-button constant as its default. Rebinding to a keyboard key still requires the crosshair to be on MISS.
 - Successful Lunge costs 25 Leyline XP and is rejected by the server while the player is Elytra-flying.
@@ -150,6 +156,67 @@
 - Samsara now restores full health and food/saturation immediately and applies Resistance V for 40 ticks. The 90-second cooldown and three-color ready aura remain.
 - Final automated verification, including the close-range input guard: **Build #448 passed** and **GameTest #294 passed 70/70**. Build artifact ID: 16857920659. Source HEAD: de85807f069a85360700e9a7cbdf6f213d9f5356. Mirror HEAD: de9edfc64a8ac792b9f9316f7e20213a193c58d2. JAR SHA-256: 3d578bd100ca69e0bed268cc2cf3d7b940e937eb6d4e4f65c307bf2e0d369028. JAR inspection confirms max_level=5 and no Level 6–10 Advancement JSON. Manual Minecraft client verification remains pending.
 
+## Post-release client verification and Lunge correction specification — December 15, 2026
+
+### Client verification report
+
+The owner tested `AV-test-Oathstrike-Final-Revision.jar` directly in Minecraft Java 26.3 and confirmed the following are **VERIFIED IN CLIENT**:
+
+- Lunge HUD placement, text formatting, and live values.
+- Lunge cost of 15 Leyline XP per successful use.
+- Lunge +1 charge restoration on kills and the charge cap.
+- Samsara Karma gain sources, XP Orb accumulation, and Alveus/Wellspring non-multiplication.
+- Samsara full health, full hunger/saturation, and brief Resistance protection.
+- Samsara READY aura with red, dark-green, and purple particles.
+- Oathstrike progression cap at Level V; Levels VI–X remain hidden/disabled.
+
+Two Lunge defects were found and remain **OPEN / NOT YET FIXED**:
+1. Targeted Lunge attracts the player from excessive distances (including 50+ blocks) and does not currently reject targets behind solid block obstructions.
+2. Lunge does not mitigate the fall damage incurred after its movement, causing full fall damage on uneven terrain.
+
+The report verifies the listed features in the tested JAR, not the proposed fixes below. Do not mark the two defects fixed until a new implementation has passed Build, GameTest, JAR inspection, and owner client verification.
+
+### Locked Lunge correction specification — awaiting implementation
+
+These requirements are approved design constraints for the next code change. Documentation is updated first; no Java implementation or JAR build is authorized by this documentation-only step.
+
+**1. Targeted Gap-Closer maximum range**
+- Define the targeted activation range using the target's **surface gap** (entity-to-entity distance minus the two collision widths' half-width contribution).
+- Targeted Gap-Closer is eligible only for **surface gap > 2.5 blocks and <= 7.0 blocks**.
+- If the target surface gap is **> 7.0 blocks**, do not pull/track the player toward that entity. Execute the existing ordinary short forward dash instead.
+- Preserve the <=2.5-block rejection and the client-side guard that lets the normal vanilla sword attack proceed.
+
+**2. Block line of sight**
+- Before starting a targeted dash, the server must perform an authoritative block-collision raycast from the player toward a visible point on the target (preferably target center/closest valid point).
+- The raycast must use solid/collidable block shapes; an intervening solid block must prevent the targeted gap-closer.
+- If the ray intersects a blocking block before reaching the target, cancel the targeted gap-closer. Do not pull the player through, around, or beyond the obstruction. Do not allow a client-only visibility result to authorize the server movement.
+- Entity visibility alone is insufficient if it does not prove that the block path is clear.
+
+**3. Post-Lunge fall-damage mitigation**
+- On each successful Lunge activation, open a **40-tick (2.0-second)** mitigation window.
+- If the player lands during that window, reduce the resulting vanilla fall damage by **70%** (the player receives 30% of the otherwise calculated fall damage).
+- Consume the mitigation on that landing and clear the window. If no landing occurs within 40 ticks, expire it without affecting later falls.
+- This is mitigation, not immunity: extreme falls must still inflict damage. Do not reset fall distance to zero or cancel fall damage entirely.
+- The damage adjustment must be server-authoritative and must not reduce unrelated damage types.
+
+**4. State lifecycle and edge cases**
+- Track the mitigation window per player and clear it on landing, expiry, death/disconnect, and world/server lifecycle as appropriate.
+- Ensure consecutive Lunge uses refresh/extend the window deterministically without stacking reductions above the approved 70%.
+- Target tracking and fall mitigation must not interfere with the existing charge, Leyline XP cost, dash hit detection, kill-charge, Elytra restriction, or HUD state.
+- Keep ordinary non-targeted Lunge behavior unchanged apart from the approved fall mitigation.
+
+**5. Required regression coverage for the implementation phase**
+- Target surface gaps at 2.49, 2.5, just above 2.5, 7.0, and just above 7.0 blocks.
+- A target at 50+ blocks must not pull the player; it must use ordinary short-dash behavior.
+- A clear corridor permits targeted movement and stops at the existing 2.75-block surface gap.
+- A solid block between player and target prevents targeted movement; include at least a full-block obstruction and a partial/collision-shape case.
+- Fall mitigation applies only to the next landing within 40 ticks and leaves 30% of vanilla fall damage; expiry, unrelated damage, and extreme-fall damage are covered.
+- Repeated Lunge activation does not stack mitigation beyond 70%, and disconnect/death clears transient state.
+
+### Historical specification note
+
+The earlier 32-block target search and any earlier statements implying unlimited target attraction are superseded by the 7.0-block maximum above. The current 2.75-block safe-stop gap and 2.5-block close-range threshold remain unchanged. The client verification report above supersedes earlier documentation that marked Lunge/Samsara client checks as pending; only the newly reported target-range/occlusion and fall-damage defects remain open.
+
 ## Final CI and artifact record — December 15, 2026
 
 - Build #448: https://github.com/Usuup/AV-Build/actions/runs/49494291466 — **success**.
@@ -158,4 +225,323 @@
 - Extracted JAR SHA-256: 3d578bd100ca69e0bed268cc2cf3d7b940e937eb6d4e4f65c307bf2e0d369028.
 - Metadata verified: mod ID arcanevault, version 2.0.0, test display name AV-test-Oathstrike-Final-Revision, Minecraft 26.3, Java >=25, Fabric API =0.167.0+26.3.
 - JAR inspection: Oathstrike max_level 5; only the root plus Levels 1–5 Advancement JSON are packaged; Levels 6–10 are absent. Targeted Lunge, SavedData XP remainder, Samsara status sync, and client input guard classes are present.
-- Manual visual/gameplay verification is still pending and must be completed by loading the JAR in Minecraft.
+- The owner subsequently confirmed the listed Lunge HUD/cost/kill-charge, Samsara, and Level V behavior in Minecraft 26.3. Targeted Lunge max-range/LOS and post-Lunge fall-damage defects were discovered and are documented above as open.
+
+## Additional Lunge & Whirlwind combat specification — December 15, 2026
+
+**Status: DOCUMENTED — awaiting owner ACC.** This section records the requested follow-up design. It is not an implementation claim and does not authorize Java changes, build-mirror synchronization, GameTests, or JAR creation. These rules supplement the existing Level III Lunge and Level IV Whirlwind sections; all previously approved range, line-of-sight, fall-mitigation, cost, charge, and trigger rules remain in force unless this section explicitly adds to them.
+
+### 1. Targeted Lunge impact damage and slash feedback
+
+- When a **Targeted Gap-Closer** successfully completes and clamps the player at the existing **2.75-block surface gap** in front of the selected enemy, that selected target must receive **50% of the Sword's base attack damage**.
+- This is the same base-damage basis and 50% multiplier already specified for enemies crossed by Lunge. Do not substitute the player's total attack damage; do not add potion, critical, or Sword-enchantment bonuses to this Lunge impact.
+- Emit a light slash sound and particle effect when this targeted impact hit is successfully applied. Keep the feedback lighter than a major ability activation effect and consistent with the existing vanilla sweep/cloud visual language.
+- A target must not receive duplicate Lunge impact damage from the same activation merely because it is both detected along the dash segment and is the final targeted destination. Treat the selected target as one Lunge hit per activation; other eligible enemies crossed by the dash retain the existing hit behavior.
+- If the targeted movement is rejected, obstructed, interrupted, or fails to reach its valid safe-stop completion, do not apply the final targeted-impact hit or its success feedback. Existing dash-segment hits remain governed by their existing collision rules.
+
+### 2. Immediate Lunge → Whirlwind combo
+
+- Lunge must not impose a **shared/global skill lockout** that prevents the player from proceeding directly into Whirlwind.
+- After a successful Lunge, Whirlwind may trigger as soon as its own normal activation condition is satisfied. Lunge's own charge/refill/cooldown state must not block Whirlwind, and Whirlwind's cooldown must not retroactively block a Lunge.
+- Preserve Whirlwind's established activation model: three successful vanilla Sweeping Attacks charge and automatically trigger it; no new Right Click activation or alternate input is introduced by this combo rule.
+- Preserve Whirlwind's own **160-tick (8-second)** cooldown, 8 Leyline XP cost, radius, per-target hit limit, and normal damage calculation. “No delay between skills” means no additional cross-skill/shared cooldown; it does not remove Whirlwind's own cooldown, its three-sweep charge requirement, or vanilla attack timing.
+- Once the three-sweep condition is met and Whirlwind is otherwise ready, it must be allowed to activate immediately after Lunge without an extra combo delay. Whirlwind damage remains its normal output, with the enchantment inheritance defined below.
+
+### 3. Whirlwind inherits 50% of selected Sword enchantment effects
+
+Whirlwind's area hits inherit **half of the applicable effect strength** from the Sword used for the activation. This is an effect-strength multiplier, not a reduction of the enchantment's displayed level. Apply the inherited effect only to Whirlwind's own hit resolution:
+
+- **Bonus-damage enchantments — Sharpness, Smite, and Bane of Arthropods:** add **50% of the normal bonus damage** that the Sword's enchantment level would contribute against that target. Smite and Bane bonuses apply only to their normal eligible target categories. If more than one listed damage enchantment is present and applicable, calculate each normal bonus and apply the 50% multiplier to each; do not convert this into a full-strength bonus.
+- **Fire Aspect:** ignite each successfully hit target for **50% of the normal fire duration** produced by the Sword's Fire Aspect level. Do not apply full vanilla Fire Aspect duration through Whirlwind.
+- **Knockback:** apply additional knockback equal to **50% of the normal Knockback strength** supplied by the Sword's Knockback level. This is half-strength inheritance, not the full enchantment impulse.
+- Preserve Whirlwind's existing **60% Sword base attack damage** as its base hit damage and its existing Sweeping Edge scaling of damage and radius. The listed 50% enchantment effects are additional inherited effects; do not replace or multiply the base 60% damage with them.
+- Do not inherit full-strength effects for these enchantments, and do not apply them twice through both vanilla attack processing and custom Whirlwind processing. Each Whirlwind target is still hit at most once per activation.
+- **Strike Critical and vanilla critical processing remain excluded.** Whirlwind must not invoke Strike Critical, must not roll its critical chance, and must not add critical damage on top of the base hit or inherited enchantment bonus. Samsara's existing +10 Karma per enemy successfully hit by Whirlwind remains one award per successful target hit.
+
+### 4. Required regression coverage for this addition
+
+- A successful targeted Lunge reaches the 2.75-block safe-stop gap, applies exactly one 50%-base-Sword-damage hit to its selected target, and emits the light slash sound/particles.
+- A selected target hit along the dash segment and also identified as the final destination does not receive duplicate Lunge damage from one activation.
+- Rejected, obstructed, or interrupted targeted Lunge does not emit the final-impact success feedback or apply its final-impact hit.
+- A successful Lunge does not add a shared cooldown that blocks a ready Whirlwind; Whirlwind still requires its normal three successful Sweeping Attacks and respects its own 8-second cooldown and 8 Leyline XP cost.
+- Whirlwind Sharpness, Smite, and Bane of Arthropods each contribute half of their normal applicable bonus damage; inapplicable target categories receive no Smite/Bane bonus.
+- Whirlwind Fire Aspect applies half the normal duration, and Knockback applies half the normal strength.
+- Whirlwind retains its 60%-base-damage baseline and Sweeping Edge scaling; each target is hit once; Strike Critical and vanilla critical processing remain excluded; Samsara Karma is not awarded more than once per target hit.
+
+### 5. ACC boundary
+
+The numerical values and behavior in this section are recorded for owner review. **Do not implement these additions or start any build/test workflow until the owner explicitly grants ACC.** The previously documented Lunge 7.0-block maximum range, block line-of-sight requirement, 70% post-Lunge fall-damage mitigation window, and their regression requirements remain separately documented and unchanged.
+
+## Oathbound weapon architecture and Option B Sword-first roadmap — December 15, 2026
+
+**Status: DOCUMENTED DESIGN DIRECTION — implementation still requires explicit owner ACC.** The owner selected **Option B: complete the full Sword progression cycle first**. The Sword path is the reference blueprint for later weapon paths. This roadmap does not authorize Java changes, AV-Build synchronization, CI, GameTests, or JAR builds.
+
+### 1. Shared Oathbound identity and per-weapon enchantment names
+
+**Oathbound** is a shared forging/progression status, not an enchantment name and not a separate replacement weapon item.
+
+- During **First Forging**, one eligible vanilla weapon is combined with the valid **Oathkeeper's Heirloom**. The chosen original weapon receives the Oathbound status and a unique UUID.
+- The supported weapon choices are Sword, Axe, Hoe, Shield, and Crossbow. The player makes one permanent weapon-path choice for that Heirloom/forging progression; First Forging does not create five bound weapons or allow the same Heirloom to branch into multiple weapon paths.
+- The approved Heirloom/First Forging material requirements are shared across all five weapon paths. Do not add weapon-specific ingredients or extra material costs; the selected vanilla weapon is the only path-specific input.
+- The UUID is attached to the original ItemStack as its identity marker. The world-persistent registry is authoritative for the progression record; names, lore, display text, slot, or client UI are never identity proof.
+- Oathbound is the shared pre-awakening state. It does not itself grant the final weapon enchantment or its combat abilities.
+- After the required trials and **Final Forging** with a valid, matching **Oathkeeper's Sigil**, Oathbound awakens into the enchantment assigned to that weapon type:
+
+| Weapon path | Official enchantment name after Final Forging | Scope |
+|---|---|---|
+| Sword | **Oathstrike** | Current reference path; Level I–V design/runtime is the active focus. |
+| Axe | **Oathbreaker** | Separate Axe enchantment identity; five weapon-specific skill levels to be designed later. |
+| Shield | **Oathaegis** | Separate Shield enchantment identity; five weapon-specific skill levels to be designed later. |
+| Hoe | **Oathreap** | Separate Hoe enchantment identity; five weapon-specific skill levels to be designed later. |
+| Crossbow | **Name pending** | Do not invent or register a name until the ranged-weapon development stage begins; its eventual path will have five weapon-specific skill levels. |
+
+- **Oathstrike is Sword-only.** Do not apply the Oathstrike registry enchantment or name to Axe, Hoe, Shield, or Crossbow.
+- The five-level structure is a shared progression pattern, not permission to copy Sword mechanics onto other weapons. Each weapon's five skills must reflect its own combat identity and receive separate design approval.
+- The Oathbound status, UUID, Heirloom validation, world-persistent identity registry, and one-time Sigil transaction are intended as reusable shared infrastructure. Per-weapon enchantment registries, skill mechanics, progression details, and balance remain separate.
+- The existing Sword concept's Diamond/Netherite eligibility must not be blindly applied as an item-tier rule to Shield or Crossbow, which do not have equivalent vanilla material tiers. Shared ingredient/forging rules must not invent new weapon-specific materials; exact valid-item predicates for non-Sword paths must be explicitly mapped before those paths are implemented.
+
+### 2. Shared forging and identity invariants
+
+- First Forging uses the existing vanilla Anvil interface with ArcaneVault's narrowly scoped special transaction. It must not replace normal Anvil behavior for unrelated operations.
+- The accepted First Forging cost is **200 player XP levels**. The earlier 30-level value in the historical concept text is superseded.
+- The accepted Final Forging cost is **500 player XP levels**. The earlier 35-level value in the historical concept text is superseded.
+- Because these fixed costs exceed the vanilla Anvil's normal 39-level cost ceiling, the special forging transaction must implement its own server-authoritative cost display/validation/payment path for these two recognized recipes only. Do not globally remove or raise the vanilla Anvil limit for ordinary combinations.
+- Costs are fixed totals, not additive to vanilla enchantment combination cost or prior-work penalty. Creative follows the approved Creative XP behavior while all item, progression, UUID, and transaction validations remain mandatory.
+- UUID creation, XP payment, Heirloom/Sigil consumption, and status transformation happen only when the player commits by taking the output. Preview must never create active UUIDs, pay XP, consume inputs, or duplicate results.
+- Transactions must be atomic and server-authoritative. Any failed validation leaves the input weapon, catalyst, XP, UUID registry, and progression unchanged.
+- A single valid Oathkeeper's Sigil is bound to one Target Weapon UUID and can awaken only that exact Oathbound weapon path. It is consumed once; duplicate copies carrying the same Sigil UUID cannot be reused.
+- The existing approved Sword progression remains the first implementation target. Its quest/boss/Sigil/Final Forging path must not be generalized by simply applying Oathstrike to every weapon.
+
+### 3. Option B — ordered execution roadmap
+
+The following sequence is the selected project roadmap. Complete and verify each stage before moving to the next.
+
+#### Stage 0 — Finish and approve the current Sword combat correction
+
+Complete the already documented Lunge and Whirlwind work first:
+1. Lunge targeted range capped at 7.0-block surface gap, server-authoritative clear block line of sight, and 70% fall-damage mitigation for the next landing within 40 ticks.
+2. Targeted Lunge final impact at the 2.75-block safe-stop applies one 50%-base-Sword-damage hit and light slash feedback, without duplicate target damage.
+3. Lunge can flow into a ready Whirlwind without a shared cross-skill cooldown.
+4. Whirlwind inherits 50% Sharpness/Smite/Bane bonus damage, Fire Aspect duration, and Knockback strength; Strike Critical and vanilla critical remain excluded.
+5. Run the approved Build/GameTest/JAR inspection and obtain owner in-client verification. Do not start the forging stages until these combat changes are ACC'd and accepted.
+
+#### Stage 1 — First Forging: Oathkeeper's Heirloom → Oathbound weapon
+
+**Goal:** create the first real, uniquely identified Oathbound weapon.
+
+Existing approved design foundation:
+- Oathkeeper's Heirloom uses a vanilla Echo Shard as its physical item, with an ArcaneVault marker that distinguishes it from an ordinary Echo Shard.
+- The approved 3×3 Heirloom recipe and its existing lore remain the starting specification.
+- First Forging uses the vanilla Anvil interface and a fixed **200-level XP** cost.
+- The original weapon receives Oathbound status and a newly generated UUID only when the output is taken.
+- The player's chosen weapon path is permanent for that progression; no alternate weapon path is generated from the same Heirloom.
+
+Implementation order within this stage:
+1. Define versioned item data/component keys for the Heirloom marker and Oathbound weapon UUID/status.
+2. Implement the world-persistent UUID registry and record schema before enabling forging. The registry must track weapon type, forging state, quest counters, boss/Sigil state, final enchantment activation, and duplicate/conflict state.
+3. Implement Heirloom recipe/marker validation, preserving the approved vanilla Echo Shard physical item.
+4. Implement the narrowly scoped Anvil transaction: exact eligible weapon + valid Heirloom, fixed 200-level cost, server revalidation, atomic consumption, and UUID/status commit.
+5. Preserve identity and registry continuity through inventory moves, containers, player transfer, save/reload, and vanilla Smithing transformations where applicable. Existing Sword Smithing preservation requirements remain mandatory.
+6. Add duplicate UUID detection/recovery before exposing the feature in survival. Do not let copied stacks independently mutate one registry record or duplicate a progression.
+
+**Existing repository foundation:** OathstrikeSavedData provides a starting example of world-persistent Oathstrike state, while OathstrikeService contains the current Sword ability logic. Neither is yet the shared Oathbound weapon registry or First Forging transaction. No dedicated Oathkeeper's Heirloom/First Forging implementation class was found in the audited source tree.
+
+#### Stage 2 — Five parallel opening quests
+
+**Goal:** after First Forging, unlock all five opening quests simultaneously and track them against the same Oathbound Sword UUID.
+
+| Quest | Approved objective | Attribution rule |
+|---|---|---|
+| **Defender of the Realm** | Win 5 Raids. | Oathbound Sword in main hand when the Raid victory is recorded. |
+| **Slayer's Duty** | Kill 500 hostile mobs. | Direct final-hit melee kill using the bound Oathbound Sword. |
+| **Shield of the Realm** | Successfully block 100 attacks. | Bound Oathbound Sword in main hand and Shield with Preservation III in offhand; count only attacks actually blocked. |
+| **Guardian of the Village** | Kill 100 Illagers. | Direct final-hit melee kill using the same bound Oathbound Sword. An eligible Illager kill can also advance Slayer's Duty. |
+| **A Cure for the Plague** | Cure 50 Zombie Villagers. | Capture the bound Sword UUID when curing begins; award once only after that entity successfully becomes a Villager. |
+
+Implementation order within this stage:
+1. Add five independent persistent counters to the Oathbound UUID registry record.
+2. Implement server-authoritative event attribution for Raid victory, direct Sword final-hit kills, successful Shield blocks, and completed Zombie Villager curing.
+3. Keep all five quests active in parallel; never gate one quest behind completion of another.
+4. Allow one valid Illager kill to increment both Slayer's Duty and Guardian of the Village where classifications overlap.
+5. Prevent duplicate credit for one Raid victory, one entity kill, one successful block event, or one cured Zombie Villager.
+6. Add five quest Advancements plus their root/parent relationships and test save/reload, item transfer, and simultaneous progress.
+7. Unlock the boss challenge only when all five counters are complete for the same Sword UUID.
+
+**Existing repository foundation:** the current Oathstrike Advancement tree and OathstrikeSavedData are useful references, but the audited tree contains no implementation of these five Oathbound quest counters or their event attribution. The current Oathstrike ability GameTests are not evidence that these quest systems exist.
+
+#### Stage 3 — The Fallen Oathkeeper boss and guaranteed Sigil
+
+**Goal:** introduce the Sword-path final challenge and award the correct one-time catalyst.
+
+Approved scope:
+- Boss identity: **The Fallen Oathkeeper**.
+- The first encounter is the **Sword mode**.
+- The boss has an **Adaptive Counter** weapon behavior: its counter/response system must account for the weapon style used by the challenger. Exact counter rules and weapon-mode details must be designed and approved before implementation.
+- The boss's defeat for a Sword progression must produce **one 100%-guaranteed Oathkeeper's Sigil** bound to that Sword UUID. This is not a random loot chance.
+- Oathkeeper's Sigil uses a vanilla Enchanted Book as its physical carrier, with an ArcaneVault marker, unique Sigil UUID, Target Sword UUID, Oathstrike I payload, and consumed state. It is not a normal Oathstrike enchanted book and cannot apply Oathstrike through ordinary Anvil book combination.
+- The Sigil can be transferred between players, but only the matching Target Sword UUID can consume it.
+
+Implementation order within this stage:
+1. Design and approve the encounter arena/summon flow, boss attributes, health/phase model, attacks, telegraphs, and Adaptive Counter rules. These encounter details remain open; do not invent them during coding.
+2. Define boss encounter ownership/target linkage to the Sword UUID and persist encounter completion safely.
+3. Implement the server-side boss entity and Sword-mode AI; keep boss behavior independent from the player's client.
+4. Implement defeat validation and a guaranteed reward transaction that creates a Sigil with a unique Sigil UUID and the exact Target Sword UUID.
+5. Persist reward-issued/consumed state to prevent duplicate Sigils from repeated death callbacks, reloads, or multiplayer races.
+6. Test boss death, unload/reload, disconnect/reconnect, multiplayer kill attribution, and reward recovery.
+
+**Existing repository foundation:** no dedicated Fallen Oathkeeper entity, boss AI, summon encounter, Adaptive Counter implementation, or Sigil item/data implementation was found in the audited source tree. This is a new subsystem, not a small extension of OathstrikeService.
+
+#### Stage 4 — Final Forging: Oathkeeper's Sigil → Oathstrike I
+
+**Goal:** awaken the exact Sword that completed the quest and boss path.
+
+- Input: the same valid Oathbound Sword UUID plus a valid Oathkeeper's Sigil whose Target Sword UUID matches exactly.
+- Requirements: all five opening quests complete, the Fallen Oathkeeper defeated for that same Sword UUID, Sigil not consumed, and **500 player XP levels** available.
+- The vanilla Anvil interface is reused through a narrowly scoped special transaction.
+- On output take, atomically validate and consume the Sigil, charge 500 levels, transform the same Sword from Oathbound to Oathstrike, and apply **Oathstrike I**. Preserve the Sword UUID, all other enchantments, item data, and registry progress.
+- The Sigil must not work on another Sword UUID, another weapon type, or through ordinary enchanted-book application.
+- Failed or interrupted transactions must not partially consume the Sigil, XP, or Sword state.
+- Successful Final Forging releases the existing Oathbound manual-drop lock and enables the already specified Sword fire/lava protection.
+
+**Existing repository foundation:** the current OathstrikeEnchantment and OathstrikeService supply the Sword enchantment/runtime foundation, but the audited source tree has no Final Forging, Sigil validation, quest-completion gate, or UUID-bound awakening transaction.
+
+#### Stage 5 — Sword end-to-end acceptance and blueprint freeze
+
+Before calling the Sword path complete:
+- Test the full survival flow from crafting Heirloom through First Forging, all five parallel quests, Sword-mode boss defeat, Sigil transfer/matching, and Final Forging to Oathstrike I.
+- Test persistence through save/reload, relog, death, inventory/container movement, player transfer, and Smithing upgrade.
+- Test duplicate/copy conflicts, replayed output take, insufficient XP, invalid catalyst, wrong weapon, wrong UUID, already-consumed Sigil, and interrupted transactions.
+- Confirm all quest and boss state follows the UUID rather than the player or inventory slot.
+- Verify the existing Oathstrike I–V combat system remains intact after awakening.
+- Only after this Sword path is accepted should the shared Oathbound framework be treated as a reusable blueprint for Oathbreaker (Axe), Oathreap (Hoe), Oathaegis (Shield), and the still-unnamed Crossbow enchantment.
+
+### 4. Repository audit snapshot — current feature branch
+
+Audited branch: feature/oathstrike-levels-1-5, HEAD 69fe5c7f441062247d031b7808577d2fe62c4ce8.
+
+Relevant existing code/resources:
+- OathstrikeService, OathstrikeSavedData, OathstrikeEnchantment: current Sword ability, persistence, and enchantment foundation.
+- Oathstrike networking, input, HUD, and Mixin classes: current ability controls and runtime integration.
+- OathstrikeGameTests: automated coverage for the current Sword abilities.
+- resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_1.json through oathstrike_5.json: existing Oathstrike Level I–V Advancement content.
+
+No dedicated implementation was found in the audited source tree for:
+- Oathkeeper's Heirloom item marker/recipe and First Forging transaction.
+- Shared Oathbound weapon UUID registry or multi-weapon progression records.
+- The five parallel opening quests and their event-attribution handlers.
+- The Fallen Oathkeeper entity, Sword-mode AI, Adaptive Counter, or encounter system.
+- Oathkeeper's Sigil marker/UUID/target binding/guaranteed reward.
+- Final Forging and UUID-bound Oathstrike I activation.
+
+This is a source-tree presence audit, not a claim that no historical concept or design exists. The approved concept details are retained in ArcaneVault_idea.md; the implementation roadmap here is based on the currently audited branch.
+
+### 5. ACC boundary and open design decisions
+
+- Option B and the five official enchantment names listed above are recorded as the selected long-term direction.
+- The current Lunge/Whirlwind correction remains the immediate next implementation target, but it still requires explicit owner ACC before code or build.
+- This roadmap is documentation and sequencing only. It does not grant coding/build authorization for First Forging, quests, boss, Sigil, or Final Forging.
+- Boss encounter details (arena, summon method, attributes, attacks, phases, telegraphs, and exact Adaptive Counter behavior) remain unapproved and must be designed separately before Stage 3 coding.
+- Crossbow enchantment name remains intentionally undecided.
+- Exact eligible-item predicates for non-Sword weapon types must be settled before those paths are developed; do not invent tier requirements for vanilla Shield/Crossbow.
+- The accepted XP costs are 200 levels for First Forging and 500 levels for Final Forging. Any older 30/35-level references are historical and superseded.
+
+
+---
+
+# Oathbound → Oathstrike — Final Master Specification (ACC 2026-12-15)
+
+> **Status:** FULL DESIGN ACC by Usuup. This section records the complete Stage 1–4 product specification. It is documentation only until each stage receives its execution turn. Current execution authorization is limited to Stage 0 implementation and release 2.5.0; Stage 1–4 must not be coded or built as part of that work.
+
+## Stage 1 — First Forging: Oathkeeper's Heirloom
+
+### Heirloom item and acquisition
+- Physical carrier: vanilla Echo Shard, carrying a dedicated ArcaneVault marker and approved custom identity/lore. It is not a new registered item.
+- Approved 3×3 recipe: Gold Ingot / Totem of Undying / Gold Ingot; vanilla Shield / Echo Shard / vanilla Shield; Gold Ingot / Iron Block / Gold Ingot.
+- The Heirloom marker, not display name alone, determines validity.
+
+### First Forging transaction
+- First Forging uses the vanilla Anvil UI with one eligible vanilla weapon and the valid Heirloom.
+- The Sword path accepts Diamond Sword or Netherite Sword. Shared Oathbound architecture supports five permanent weapon choices (Sword, Axe, Hoe, Shield, Crossbow); exact vanilla item predicates for non-Sword paths must be validated when those stages are implemented and must not be guessed.
+- Fixed cost: **200 player XP levels**. This dedicated forging transaction bypasses the vanilla 39-level Anvil cap and all additional vanilla prior-work/combination surcharge. Ordinary Anvil operations remain unchanged.
+- Preview is read-only. Only taking output may atomically validate inputs and requirements, create/assign the unique weapon UUID, debit XP, consume the Heirloom, and register Oathbound state. Failure leaves inputs, XP, item data, and registry unchanged.
+- Weapon path choice is permanent for that Heirloom progression; one Heirloom cannot branch into multiple Oathbound weapons. Shared material requirements are identical for all five weapon choices; no weapon-specific ingredients or extra costs may be added.
+
+### Oathbound identity and visual state
+- Oathbound is a shared pre-awakening **status**, not an enchantment and not a new weapon item. The original vanilla weapon remains the same ItemStack identity with a unique UUID attached; progression follows that UUID, not player, inventory slot, or current holder.
+- Display name is gold (§6) with enchantment glint. Tooltip explicitly shows “Oathbound (Unawakened)” and the weapon UUID.
+- Manual dropping is allowed (Q and drag-out). Do not install a manual-drop lock.
+- As a dropped Item Entity, Oathbound weapon is immune to fire, lava, explosions, and cactus, and never despawns.
+- It is Soulbound on player death: death must not destroy or lose it. It may move through containers or transfer to another player; UUID and progression remain attached.
+
+## Stage 2 — Five parallel opening quests
+
+All five quests activate in parallel after First Forging and are stored against the Oathbound weapon UUID.
+
+| Quest | Target | Credit conditions |
+|---|---:|---|
+| Defender of the Realm | 5 Raid victories | Bound Sword in main hand when victory is recorded. |
+| Slayer's Duty | 500 hostile mobs | Direct final-hit melee kill using the bound Sword. |
+| Shield of the Realm | 100 successful blocks | Bound Sword in main hand and Shield with Preservation III in offhand; count actual blocked attacks only. |
+| Guardian of the Village | 100 Illagers | Direct final-hit melee kill using the same bound Sword. An eligible Illager may also count toward Slayer's Duty. |
+| A Cure for the Plague | 50 Zombie Villagers | Capture Sword UUID when curing begins; award once when conversion successfully completes. |
+
+- Quest counters are server-authoritative, persistent, and attached to the bound weapon UUID. Transfer to another player preserves progress.
+- Show numeric real-time progress directly in the Oathbound Sword tooltip, e.g. “Slayer's Duty: 145/500 Hostiles”. A completed quest changes to green ✓.
+- Each quest independently unlocks its corresponding one of the five opening Advancement milestones at 100%. Advancement milestones do not replace UUID-bound numeric counters.
+- These five opening quests are not the separate Oathstrike Level I–V ability progression.
+
+## Stage 3 — The Fallen Oathkeeper
+
+### Access, summon, and arena dimension
+- Boss becomes summonable only after all five opening quests are complete for the exact Oathbound weapon UUID.
+- Summon interaction: while holding that Oathbound Sword, **Shift + Right Click a vanilla Anvil**. Present one confirmation step before committing summon/teleport.
+- Teleport player into a dedicated, empty **Void Arena Dimension** with no terrain generation and no natural mob spawning, to keep it lightweight.
+- Save the player's exact origin location/dimension before entry. Return player to that origin after boss victory, defeat, or surrender.
+- Arena architecture is supplied later by Usuup as a self-built Structure Block NBT file at data/arcanevault/structure/oathkeeper_arena.nbt. Do not implement a permanent arena generator or fabricate an arena structure before that asset is supplied. Dimension/encounter must be designed to load/use the supplied NBT when it arrives.
+
+### Boss entity, equipment, attributes, phases, and bar
+- Entity base: Skeleton, immune to sunlight burning.
+- Equipment: full Netherite Armor with Protection IV and Unbreaking X.
+- Max health: **300 HP (150 hearts)**.
+- Knockback Resistance: **0.7**.
+- Two phases: Phase 1 from 100% through 50% HP; Phase 2 below 50% HP.
+- Custom boss bar title: **The Fallen Oathkeeper**. Render a three-stop gradient: dark green #145A32 → red #E53935 → purple #8E44AD.
+
+### Adaptive Counter observation and response
+Observe the player's actions and weapon over a rolling 5-second window:
+- Shield blocks **≥2 times** → equip Axe and use the Axe response set: **Shatter Guard**, **Iron Cleave**, **Earth Slam**.
+- Player surface distance **>7.0 blocks for ≥3 seconds**, or player holds Bow/Crossbow → equip Crossbow and use: **Piercing Volley**, **Suppressing Shot**, **Scatter Bolt**.
+- Repeated melee offense (**≥4 hits within 3 seconds**) → equip Shield and use: **Aegis Bash**, **Oath Wall**, **Deflect Stance**.
+- Player remains in almost the same position (**movement <1.5 blocks over ≥4 seconds**) → equip Hoe and use: **Reaper's Pull**, temporary Cobweb **Root Snare**, **Harvest Strike**.
+- If none of those patterns dominates / behavior is balanced → equip Sword and use: **Oathbound Dash**, **Twin Oath**, **Fallen Retinue**.
+- Minimum weapon-switch cooldown: **6 seconds in Phase 1**, **4 seconds in Phase 2**.
+- Before a heavy attack, play a metallic clang and emit particles for a **1.0-second telegraph**.
+- Thresholds and response names are final. Detailed per-skill damage, reach, duration, projectile properties, and exact AI execution must remain within these approved response families; any new mechanic or changed threshold requires renewed ACC.
+
+### Victory and Oathkeeper's Sigil
+- Defeating the boss guarantees exactly one Oathkeeper's Sigil targeted to the challenger Sword UUID.
+- Give it directly to the player's inventory. If inventory is full, drop it as an Item Entity immune to destruction and never despawning.
+- Record victory in the World Persistent Registry against the Sword UUID. Reward delivery and victory persistence must be duplicate-safe and recoverable.
+
+## Stage 4 — Final Forging: Oathkeeper's Sigil
+
+- Physical carrier: vanilla Enchanted Book with dedicated ArcaneVault marker, unique Sigil UUID, Target Sword UUID, Oathstrike I payload, consumed state, and approved lore. It is a forging catalyst, not a normal Oathstrike enchanted book.
+- Final Forging combines the matching Oathbound Sword and Sigil in the vanilla Anvil UI.
+- Requirements: same target Sword UUID, all five quests complete for that UUID, boss victory recorded for that UUID, Sigil valid/unconsumed, and player has **500 XP levels**.
+- Use a dedicated transaction to bypass the vanilla 39-level Anvil cap and vanilla prior-work surcharge without changing ordinary Anvil behavior.
+- Preview changes nothing. Taking output atomically validates, deducts exactly 500 levels, consumes the Sigil once, and transforms the same weapon into **Oathstrike Sword (Oathstrike I)**. Preserve Sword UUID and all other item data/enchantments. Wrong UUID, wrong weapon, invalid/consumed Sigil, missing prerequisite, or insufficient XP must fail without partial mutation.
+- On success play an Anvil impact followed by Totem/Beacon chime and emit gold/purple particles. Sword's Oathbound visual state becomes Oathstrike; UUID remains unchanged.
+
+## Stage 0 — Lunge & Whirlwind correction acceptance criteria (release 2.5.0)
+
+Stage 0 is the only implementation scope currently authorized:
+1. Targeted Lunge is eligible only when target surface gap is **>2.5 and ≤7.0 blocks**. A target beyond 7.0 must not be pulled; perform the ordinary short forward dash instead.
+2. Targeted gap-closer requires server-side clear line of sight. A solid-block obstruction cancels targeted pulling; never pull the player through a wall.
+3. Successful Targeted Lunge stops at **2.75-block surface gap** and deals **50% of the weapon's base Sword attack damage** to the targeted enemy at safe-stop completion, with the approved light slash sound/particles. It must not double-hit the target along the travel segment.
+4. Successful Lunge grants **70% fall-damage reduction** for the next landing occurring within **40 ticks**. Only one landing consumes the mitigation; it expires unused after 40 ticks. It affects fall damage only, not other damage sources. Clear state on death/disconnect. Repeated Lunge refreshes/extends deterministically and never stacks beyond 70%.
+5. Whirlwind may activate immediately after Lunge when its own requirements are ready. Lunge must not create a shared cross-skill cooldown. Whirlwind retains its own trigger (3 Sweeping Attacks), cost (8 Leyline XP), and cooldown (8 seconds).
+6. Whirlwind inherits **50% of Sword enchantment effects** for Sharpness/Smite/Bane bonus damage, Fire Aspect duration, and Knockback strength. Strike Critical and vanilla critical effects are excluded from Whirlwind.
+7. Preserve existing Oathstrike mechanics outside these corrections, including Lunge XP cost/charges, Samsara, level cap, and unrelated Advancement behavior.
+8. Add GameTests for target range boundaries (2.5, 7.0, just outside), >7.0 fallback, clear/blocked line of sight, safe-stop damage exactly once, fall mitigation duration/expiry/single-use/other-damage isolation/cleanup/refresh, immediate Lunge→Whirlwind availability, enchantment scaling, and critical-effect exclusion.
+9. No Stage 1–4 code, registry, dimension, boss, quest, forging transaction, item marker, or structure generation may be included in the 2.5.0 implementation.
+

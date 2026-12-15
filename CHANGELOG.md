@@ -1,25 +1,42 @@
-## [Unreleased] — Better Advancements selected-node interaction
+## 2.5.0 Stable — Oathstrike Stage 0 (2026-12-15)
 
-### Changed
-- Keep Better Advancements 0.6.0.81 as an optional client presentation layer; ArcaneVault continues to own Talent definitions, progression, prerequisites, and server-side unlock authority.
-- Restore the approved Wellspring interaction: **left-click a Wellspring I/II/III node to select it, then right-click the Wellspring Vessel in the player's Inventory screen to request that selected node's unlock**.
-- The unlock payload carries the exact Advancement node ID. The server validates the ID, next sequential Wellspring level, Vessel presence, and required stored XP before consuming XP or awarding the Advancement.
-- Alveus retains its separately approved direct right-click-on-node activation and 3,000 XP Vessel validation.
-- The same Wellspring selection/Vessel flow works with the vanilla Advancement fallback. Selected Wellspring state clears on disconnect.
-- Better Advancements remains separate from the ArcaneVault JAR; compatibility mixins are applied only when its mod ID is present.
+### Included
+- Bound Targeted Lunge to a 7.0-block maximum surface gap and require clear server-side line of sight; distant targets use the ordinary forward dash.
+- Apply the targeted Lunge hit once at the 2.75-block safe stop for 50% of base Sword attack damage, with slash feedback.
+- Add one-use 70% fall-damage reduction for the next landing within 40 ticks after a successful Lunge.
+- Preserve immediate Lunge → Whirlwind combo availability without a shared cooldown.
+- Make Whirlwind inherit 50% of Sword Sharpness/Smite/Bane damage bonus, Fire Aspect duration, and Knockback strength; exclude Strike Critical and vanilla critical processing.
+- Record the full ACC-approved Oathbound → Oathstrike Stage 1–4 design in both master design documents. Those stages are not implemented in 2.5.0.
 
 ### Verification
-- Superseded draft source snapshot `5b0f4f78f674c3faa48cff353ea9c2c82d5a0866` passed Build #350 and GameTest #196 (54/54), but used direct right-click-on-node Wellspring activation. Do not use its JAR for the approved selected-node flow.
-- Current source snapshot: `4da9167020da422169a56487e6bc7bf269f4e103` on `Usuup/ArcaneVault:feature/oathstrike-levels-1-5`.
-- AV-Build Build workflow [#352](https://github.com/Usuup/AV-Build/actions/runs/49273130689) passed compilation, packaged JAR class/resource/profile checks, and artifact upload.
-- AV-Build GameTest workflow [#198](https://github.com/Usuup/AV-Build/actions/runs/49273130731) passed **54/54 required tests**.
-- Artifact `AV-test-Oathstrike-1-5-2.0.0`, ID `16743920838`; ZIP SHA-256 `11b86495ddb8aea1502b4cf887207e23e5606f27304a8c60b21618f17358a403`; extracted JAR SHA-256 `2193e59417aa5e9f26d3b8f4f3203da34238c318716f785ede2e1dd6424bc9b2`.
-- JAR inspection confirmed selected-node state, inventory Vessel click handler, and Better Advancements mixins are packaged; Better Advancements itself is not bundled.
-- Manual client checks remain pending: Talent screen opens; left-click selection; right-click Vessel inventory unlock; Alveus direct activation; hover/zoom/resize hit testing; End Gateway background; startup/fallback without Better Advancements.
-- Manual client checks: Talent screen opens; left-click selection; right-click Vessel inventory unlock; Alveus direct activation; hover/zoom/resize hit testing; End Gateway background; startup/fallback without Better Advancements.
+- Release-profile Build and GameTest: pending CI result for the final source snapshot.
+- Client in-game verification: pending owner checklist; automated tests do not replace manual gameplay verification.
 
+## 2.0.0 Stable — Alveus Active Repair (2026-12-12)
 
-## [Unreleased] — Talent Tree Reveal All visibility
+### Confirmed
+- Alveus is accepted as the stable implementation after the user confirmed successful in-game behavior following the input-state correction.
+- Release build, packaged JAR/profile verification, and 45/45 required release-profile GameTests passed (AV-Build workflows #251 and #104).
+- Final artifact: `AV-test-Alveus-Channel-Hold-2.0.0`; SHA-256: `1eca4005c35e55f17d050de81f424484bc53fbf7d5368612a0b54072ccb580bc`.
+- Optional Penchant synergy is implemented and packaged; separate in-game runtime verification with Penchant installed remains unconfirmed.
+- UI follow-up: the Alveus Advancement tooltip is very tall and overlaps a large part of the screen. For a future UI update, investigate moving the tooltip toward the upper-left and/or constraining its layout. Do not change the current stable behavior as part of this note.
+
+## [Unreleased] — Future UI polish and follow-up
+
+### Fixed in source (2026-12-12)
+- Reaffirm Alveus activation requirements: Wellspring I+, at least one Leyline-enchanted item in inventory, a damaged Leyline-enchanted Main Hand target, and Shift + Right Click within reach of a vanilla Anvil. Unbreaking is not required.
+- Keep the approved repair efficiency unchanged: each Bank XP repairs `2 × (15 + N)` durability, where Leyline item count N is capped at five (32/34/36/38/40 durability for N=1..5).
+- Correct the input behavior requirement after an in-game report: a short click/release must perform exactly one repair pulse and must never continue channeling. Channeling may begin only after Right Click + Shift has remained physically held continuously for 0.5 seconds.
+- Channeling must stop immediately on physical Right Click release, Shift release, target completion, empty bank, invalid target/requirements, leaving Anvil reach, disconnect, death, or dimension change. A new press must not inherit stale channel state/timers.
+- Implement explicit client hold-state tracking: require continuous Shift + Right Click for 10 client ticks before sending Channeling confirmation, then send two-tick heartbeats while held.
+- Make the server treat the initial interaction as exactly one repair pulse; keep any follow-up session dormant until hold confirmation. Channeling requires server-side Shift/target/range validation and is stopped by release, disconnect, invalidation, or a four-tick heartbeat timeout. Dormant sessions expire if no hold confirmation arrives.
+- Replace the old GameTest that allowed Shift to be released with a regression test covering one-tap behavior, hold confirmation, Shift invalidation, and release cleanup.
+- AV-Build workflow [#104](https://github.com/Usuup/AV-Build/actions/runs/48983096376) passed all **45 required GameTests** on the release profile; build workflow [#251](https://github.com/Usuup/AV-Build/actions/runs/48983096345) passed release assembly, resource/JAR/profile checks, and artifact upload.
+- Corrected the embedded test display name to `AV-test-Alveus-Channel-Hold`; independent inspection confirmed metadata, release profile, Alveus input classes, and Penchant integration are packaged. JAR SHA-256: `1eca4005c35e55f17d050de81f424484bc53fbf7d5368612a0b54072ccb580bc`.
+- Automated tests do not replace manual mouse hold/release testing in Minecraft or optional Penchant runtime compatibility verification.
+- Explicitly retain optional Penchant synergy: when Penchant is available, each absorbed XP Orb grants +5 progress to every levelable Penchant enchantment on each of Main Hand, Off Hand, Head, Chest, Legs, and Feet. This is once per orb regardless of orb XP value, is not multiplied by Wellspring bonuses, and must safely skip if Penchant is absent or its optional API cannot be invoked.
+
+## 2.0.0 Stable Baseline — Talent Tree Reveal All visibility (2026-12-12)
 
 ### Changed
 - Override vanilla advancement visibility evaluation only for the root `arcanevault:talent_tree/root`, traversing its complete subtree and exposing every node whose display is not marked hidden.
@@ -29,7 +46,9 @@
 
 ### Verification
 - Minecraft 26.3 API signatures were checked against the target Javadocs: `AdvancementVisibilityEvaluator.evaluateVisibility(AdvancementNode, Predicate<AdvancementNode>, Output)`, `AdvancementVisibilityEvaluator.Output.accept(AdvancementNode, boolean)`, `AdvancementNode.root/holder/advancement/children`, and `DisplayInfo.hidden()`.
-- Build, packaged JAR inspection, and in-game visibility verification are pending.
+- Release-profile build and packaged JAR/resource/profile verification passed in [AV-Build workflow #232](https://github.com/Usuup/AV-Build/actions/runs/48978110232), artifact `AV-test-TalentTree-Visibility-2.0.0`.
+- User manually confirmed in Minecraft that the full Talent Tree, including locked Wellspring and Alveus nodes, is visible from the start (screenshot confirmation, 2026-12-12).
+- Scope of manual confirmation: Talent node visibility only. Unlock interaction, vanilla Advancement tab regression, dedicated-server startup, and multiplayer remain unverified.
 
 ## [Unreleased] — Talent Tree layout stabilization
 
@@ -77,7 +96,7 @@
 - Record the removal of the old Alveus enchantment/Alveus XP concepts from the intended design.
 - Record the approved repair requirements: Main Hand + damaged + Leyline target, no Unbreaking requirement, Wellspring I+, at least one Leyline item in inventory, and Shift + Right Click near a vanilla Anvil.
 - Record single-tap and channeling costs, repair-efficiency formula, and validation behavior in `docs/ALVEUS_LEYLINE_DESIGN.md`.
-- Record optional Penchant integration: +5 progress per absorbed XP Orb regardless of orb XP value; one random Penchant enchantment per eligible item across Main Hand, Off Hand, and four armor slots.
+- Record optional Penchant integration: +5 progress per absorbed XP Orb regardless of orb XP value, awarded to every levelable Penchant enchantment across Main Hand, Off Hand, and four armor slots; not random and not multiplied by Wellspring bonuses.
 - This commit updates design documentation only; no gameplay source implementation or build/test is claimed.
 
 ## 2.0.0 — Rebuilt enchantment foundation (2026-12-11)

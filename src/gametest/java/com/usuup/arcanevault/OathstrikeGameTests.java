@@ -3,6 +3,9 @@ import java.lang.reflect.Method;
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.Holder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -254,5 +257,108 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(OathstrikeService.getLungeChargeCount(player)==3,"A player-credited kill while holding Oathstrike restores one charge up to maximum");
   h.succeed();
  }
+
+ @GameTest public void targetedLungeRangeIsBoundedToSevenBlocks(GameTestHelper h){
+  h.assertTrue(!OathstrikeService.isLungeTargetWithinRange(2.5D),"Surface gap at 2.5 blocks is not eligible");
+  h.assertTrue(OathstrikeService.isLungeTargetWithinRange(2.5001D),"Surface gap just above 2.5 is eligible");
+  h.assertTrue(OathstrikeService.isLungeTargetWithinRange(7.0D),"Surface gap exactly 7.0 is eligible");
+  h.assertTrue(!OathstrikeService.isLungeTargetWithinRange(7.0001D),"Surface gap beyond 7.0 falls back to ordinary dash");
+  h.assertTrue(!OathstrikeService.isLungeTargetWithinRange(50.0D),"Distant target cannot be pulled");
+  h.assertTrue(!OathstrikeService.isLungeTargetWithinRange(Double.NaN),"Non-finite target distance is rejected");
+  h.assertTrue(Math.abs(OathstrikeService.getLungeTargetRange()-7.0D)<0.0001D,"Targeted Lunge maximum range is 7 blocks");
+  h.succeed();
+ }
+ @GameTest public void targetedLungeRequiresClearBlockLineOfSight(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();
+  BlockPos origin=h.absolutePos(new BlockPos(1,1,1));
+  player.setPos(origin.getX()+0.5D,origin.getY(),origin.getZ()+0.5D);
+  net.minecraft.world.entity.monster.zombie.Zombie target=new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE,player.level());
+  target.setPos(player.getX()+4.0D,player.getY(),player.getZ());
+  player.level().addFreshEntity(target);
+  h.assertTrue(player.hasLineOfSight(target),"Target is visible in an unobstructed corridor");
+  BlockPos wall=origin.offset(2,1,0);
+  player.level().setBlock(wall,Blocks.STONE.defaultBlockState(),3);
+  h.assertTrue(!player.hasLineOfSight(target),"A solid block cancels targeted gap-closing line of sight");
+  double surfaceGap=target.distanceTo(player)-(target.getBbWidth()+player.getBbWidth())*0.5D;
+  h.assertTrue(OathstrikeService.isLungeTargetWithinRange(surfaceGap),"LOS test target is inside the 2.5–7.0 range");
+  h.succeed();
+ }
+ @GameTest public void lungeFallMitigationIsSeventyPercentAndSingleLandingOnly(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
+  enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
+  player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
+  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),100,1000);
+  OathstrikeService.requestLunge(player);
+  float otherDamage=OathstrikeService.applyFallDamageMitigation(player,player.damageSources().playerAttack(player),10.0F);
+  float firstFall=OathstrikeService.applyFallDamageMitigation(player,player.damageSources().fall(),10.0F);
+  float secondFall=OathstrikeService.applyFallDamageMitigation(player,player.damageSources().fall(),10.0F);
+  h.assertTrue(Math.abs(otherDamage-10.0F)<0.001F,"Non-fall damage remains unchanged and does not consume mitigation");
+  h.assertTrue(Math.abs(firstFall-3.0F)<0.001F,"The next fall landing retains 30 percent damage (70 percent reduction)");
+  h.assertTrue(Math.abs(secondFall-10.0F)<0.001F,"Mitigation is consumed by exactly one fall landing");
+  h.assertTrue(OathstrikeService.getLungeFallMitigationTicks()==40,"Fall mitigation lasts 40 ticks");
+  h.assertTrue(Math.abs(OathstrikeService.getLungeFallDamageMultiplier()-0.30F)<0.0001F,"Fall damage multiplier is 0.30");
+  h.succeed();
+ }
+ @GameTest public void lungeFallMitigationExpiresAndRefreshesWithoutStacking(GameTestHelper h){
+  long first=OathstrikeService.getLungeFallMitigationExpiry(100L);
+  long refreshed=OathstrikeService.getLungeFallMitigationExpiry(120L);
+  h.assertTrue(first==140L,"Initial Lunge mitigation expires at tick 140");
+  h.assertTrue(OathstrikeService.isFallMitigationActive(140L,first),"Mitigation remains active through its 40-tick boundary");
+  h.assertTrue(!OathstrikeService.isFallMitigationActive(141L,first),"Mitigation expires after 40 ticks");
+  h.assertTrue(refreshed==160L&&refreshed>first,"A repeated Lunge refreshes the expiry instead of stacking mitigation");
+  h.succeed();
+ }
+ @GameTest public void lungeFallMitigationIsClearedOnDisconnect(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
+  enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
+  player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
+  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),100,1000);
+  OathstrikeService.requestLunge(player);
+  OathstrikeService.onDisconnect(player);
+  float damage=OathstrikeService.applyFallDamageMitigation(player,player.damageSources().fall(),10.0F);
+  h.assertTrue(Math.abs(damage-10.0F)<0.001F,"Disconnect cleanup removes pending fall mitigation");
+  h.succeed();
+ }
+ @GameTest public void whirlwindInheritsHalfSwordEnchantmentEffects(GameTestHelper h){
+  h.assertTrue(Math.abs(OathstrikeService.getWhirlwindEnchantmentDamageBonus(10.0F,14.0F)-2.0F)<0.001F,"Whirlwind inherits half of a four-point Sword enchantment damage bonus");
+  h.assertTrue(Math.abs(OathstrikeService.getWhirlwindDamage(10.0F,0,2.0F)-8.0F)<0.001F,"Half enchantment bonus is added to base Whirlwind damage");
+  h.assertTrue(OathstrikeService.getWhirlwindFireAspectDurationTicks(1)==40,"Fire Aspect I contributes half its vanilla duration");
+  h.assertTrue(OathstrikeService.getWhirlwindFireAspectDurationTicks(2)==80,"Fire Aspect II contributes half its vanilla duration");
+  h.assertTrue(Math.abs(OathstrikeService.getWhirlwindKnockbackStrength(1)-0.25D)<0.0001D,"Knockback I contributes half its vanilla strength");
+  h.assertTrue(Math.abs(OathstrikeService.getWhirlwindKnockbackStrength(2)-0.5D)<0.0001D,"Knockback II contributes half its vanilla strength");
+  h.succeed();
+ }
+ @GameTest public void whirlwindExcludesStrikeCriticalAndVanillaCriticalProcessing(GameTestHelper h){
+  h.assertTrue(OathstrikeService.shouldApplyStrikeCritical(false,false),"Ordinary attacks may use Strike Critical");
+  h.assertTrue(!OathstrikeService.shouldApplyStrikeCritical(true,false),"Whirlwind damage suppresses Strike Critical");
+  h.assertTrue(!OathstrikeService.shouldApplyStrikeCritical(false,true),"Lunge damage suppresses Strike Critical");
+  h.succeed();
+ }
+ @GameTest public void whirlwindCanActivateImmediatelyAfterLunge(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
+  enchantments.set(oathstrike,4);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
+  player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
+  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),100,1000);
+  long now=player.level().getGameTime();
+  OathstrikeService.requestLunge(player);
+  h.assertTrue(OathstrikeService.getLungeChargeCount(player)==2,"Lunge successfully consumes one charge");
+  OathstrikeService.onVanillaSweepAttack(player);
+  OathstrikeService.onVanillaSweepAttack(player);
+  OathstrikeService.onVanillaSweepAttack(player);
+  OathstrikeSavedData.PlayerProgress progress=OathstrikeSavedData.get(player.level().getServer()).get(player.getUUID());
+  h.assertTrue(progress.whirlwindCooldownUntil==now+160,"Whirlwind activates immediately after Lunge with only its own eight-second cooldown");
+  h.assertTrue(progress.sweepAttackCount==0,"Three Sweeping Attacks complete the Whirlwind trigger");
+  h.succeed();
+ }
+
  @Override public void invokeTestMethod(GameTestHelper h,Method m)throws ReflectiveOperationException{m.invoke(this,h);}
 }

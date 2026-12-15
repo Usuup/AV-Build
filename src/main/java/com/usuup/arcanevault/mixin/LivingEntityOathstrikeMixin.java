@@ -11,6 +11,7 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 public abstract class LivingEntityOathstrikeMixin {
  @ModifyVariable(method="hurtServer",at=@At("HEAD"),argsOnly=true,ordinal=0)
  private float arcanevault$applyStrikeCritical(float damage,@Local(argsOnly=true) ServerLevel level,@Local(argsOnly=true) DamageSource source){
-  return OathstrikeService.applyStrikeCritical((LivingEntity)(Object)this,level,source,damage);
+  float mitigated=OathstrikeService.applyFallDamageMitigation((LivingEntity)(Object)this,source,damage);
+  return OathstrikeService.applyStrikeCritical((LivingEntity)(Object)this,level,source,mitigated);
  }
 }
