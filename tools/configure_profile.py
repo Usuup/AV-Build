@@ -54,6 +54,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path("src/main/resources"))
     parser.add_argument("--profile", choices=("test-100", "release"), required=True)
+    parser.add_argument("--display-name", help="optional build-only mod display name override")
     args = parser.parse_args()
 
     root = args.root.resolve()
@@ -63,6 +64,12 @@ def main() -> int:
     for filename in LOOT_FILES:
         target = root / "data" / "arcanevault" / "penchant" / "loot_modification" / filename
         configure_loot(target, args.profile)
+
+    if args.display_name:
+        mod_metadata = root / "fabric.mod.json"
+        mod_data = load_json(mod_metadata)
+        mod_data["name"] = args.display_name
+        mod_metadata.write_text(json.dumps(mod_data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     chance = PROFILE_CHANCES[args.profile]
     metadata = root / "arcanevault-build.properties"

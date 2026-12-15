@@ -18,7 +18,7 @@ jobs:
       - name: Verify upstream source commit
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$UPSTREAM" = "f8b1f0ce23c2d18483ada55b2222096dda376391"
+          test "$UPSTREAM" = "4cbbcb37497769f546cf6b5f8ca0e343096a0960"
       - name: Set up Temurin Java 25
         uses: actions/setup-java@v4
         with:
@@ -29,7 +29,7 @@ jobs:
         with:
           gradle-version: '9.8.1'
       - name: Configure release-only profile
-        run: python3 tools/configure_profile.py --profile release
+        run: python3 tools/configure_profile.py --profile release --display-name AV-test-Oathbound-Stage1
       - name: Validate release resources
         run: python3 tools/validate_resources.py --root src/main/resources --loot-profile release
       - name: Run Minecraft 26.3 Fabric GameTests against release profile

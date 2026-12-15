@@ -684,6 +684,66 @@ def validate_talent_tree(root: Path) -> None:
             f"{base}: obsolete Talent branch must be renamed to Skill")
 
 
+def validate_oathbound_resources(root: Path) -> None:
+    """Validate the marked Heirloom recipe and the two Stage 1 milestone advancements."""
+    recipe_path = root / "data" / "arcanevault" / "recipe" / "oathkeepers_heirloom.json"
+    recipe = require_object(load_json(recipe_path), str(recipe_path))
+    require(recipe.get("type") == "minecraft:crafting_shaped",
+            f"{recipe_path}: Oathkeeper's Heirloom must use a shaped crafting recipe")
+    require(recipe.get("pattern") == ["GTG", "SES", "GIG"],
+            f"{recipe_path}: approved 3x3 Heirloom pattern changed")
+    require(recipe.get("key") == {
+                "G": "minecraft:gold_ingot",
+                "T": "minecraft:totem_of_undying",
+                "S": "minecraft:shield",
+                "E": "minecraft:echo_shard",
+                "I": "minecraft:iron_block",
+            }, f"{recipe_path}: approved Heirloom ingredients changed")
+    result = require_object(recipe.get("result"), f"{recipe_path}.result")
+    require(result.get("id") == "minecraft:echo_shard" and result.get("count") == 1,
+            f"{recipe_path}: Heirloom must remain one vanilla Echo Shard")
+    components = require_object(result.get("components"), f"{recipe_path}.result.components")
+    marker = require_object(components.get("minecraft:custom_data"),
+                            f"{recipe_path}.result.components.minecraft:custom_data")
+    require(marker.get("arcanevault:oathkeeper_heirloom") is True,
+            f"{recipe_path}: missing ArcaneVault Heirloom marker")
+    custom_name = require_object(components.get("minecraft:custom_name"),
+                                 f"{recipe_path}.result.components.minecraft:custom_name")
+    require(custom_name.get("text") == "Oathkeeper's Heirloom",
+            f"{recipe_path}: Heirloom display name changed")
+    lore = components.get("minecraft:lore")
+    expected_lore = [
+        "A remnant of an oath sworn long ago.",
+        "The legacy of a knight who once protected the realm.",
+        "Required for First Forging.",
+    ]
+    require(isinstance(lore, list) and [entry.get("text") for entry in lore if isinstance(entry, dict)] == expected_lore,
+            f"{recipe_path}: approved three-line Heirloom lore changed")
+
+    advancement_root = root / "resourcepacks" / "talent_tree" / "data" / "arcanevault" / "advancement"
+    remnant_path = advancement_root / "a_remnant_of_an_oath.json"
+    remnant = require_object(load_json(remnant_path), str(remnant_path))
+    remnant_display = require_object(remnant.get("display"), f"{remnant_path}.display")
+    require(remnant_display.get("title", {}).get("text") == "A Remnant of an Oath",
+            f"{remnant_path}: incorrect milestone title")
+    remnant_criteria = require_object(remnant.get("criteria"), f"{remnant_path}.criteria")
+    inventory = require_object(remnant_criteria.get("obtain_marked_heirloom"),
+                               f"{remnant_path}.criteria.obtain_marked_heirloom")
+    require(inventory.get("trigger") == "minecraft:inventory_changed",
+            f"{remnant_path}: Heirloom milestone must trigger on inventory acquisition")
+
+    first_vow_path = advancement_root / "the_first_vow.json"
+    first_vow = require_object(load_json(first_vow_path), str(first_vow_path))
+    require(first_vow.get("parent") == "arcanevault:a_remnant_of_an_oath",
+            f"{first_vow_path}: incorrect parent advancement")
+    first_vow_display = require_object(first_vow.get("display"), f"{first_vow_path}.display")
+    require(first_vow_display.get("title", {}).get("text") == "The First Vow",
+            f"{first_vow_path}: incorrect milestone title")
+    require(first_vow.get("criteria") == {
+                "first_forging_committed": {"trigger": "minecraft:impossible"}
+            }, f"{first_vow_path}: First Vow must be awarded only by the server-side transaction")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path("src/main/resources"),
@@ -726,10 +786,11 @@ def main() -> int:
     validate_language(root)
     validate_oathstrike_sounds(root)
     validate_wellspring_resources(root)
+    validate_oathbound_resources(root)
     validate_talent_tree(root)
 
     print(f"Validated JSON syntax for {len(json_files)} resource files.")
-    print(f"Validated Minecraft enchantment structure including Oathstrike, Penchant definitions/exclusions, Parry sound resources, loot profile={profile}, embedded build profile, tags, and en_us translations.")
+    print(f"Validated Minecraft enchantment structure including Oathstrike, Penchant definitions/exclusions, Parry sound resources, loot profile={profile}, embedded build profile, tags, Heirloom/First Forging resources, and en_us translations.")
     return 0
 
 

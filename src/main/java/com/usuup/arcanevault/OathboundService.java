@@ -1,0 +1,265 @@
+package com.usuup.arcanevault;
+
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.ChatFormatting;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+/** Server-authoritative Stage 1 Oathbound identity, forging, and Soulbound rules. */
+public final class OathboundService {
+    public static final int FIRST_FORGING_XP_COST = 200;
+
+    public static final String HEIRLOOM_MARKER = "arcanevault:oathkeeper_heirloom";
+    public static final String WEAPON_MARKER = "arcanevault:oathbound_weapon";
+    public static final String WEAPON_UUID = "arcanevault:oathbound_uuid";
+    public static final String WEAPON_STATE = "arcanevault:oathbound_state";
+
+    private static final String OATHBOUND_STATE = "unawakened";
+
+    private OathboundService() {
+    }
+
+    public static ItemStack createHeirloom() {
+        ItemStack stack = new ItemStack(Items.ECHO_SHARD);
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putBoolean(HEIRLOOM_MARKER, true));
+        stack.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Oathkeeper's Heirloom").withStyle(ChatFormatting.GOLD).withStyle(style -> style.withItalic(false)));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("A remnant of an oath sworn long ago.").withStyle(ChatFormatting.GRAY),
+                Component.literal("The legacy of a knight who once protected the realm.").withStyle(ChatFormatting.GRAY),
+                Component.literal("Required for First Forging.").withStyle(ChatFormatting.DARK_PURPLE)
+        )));
+        return stack;
+    }
+
+    public static boolean isMarkedHeirloom(ItemStack stack) {
+        if (stack == null || stack.isEmpty() || !stack.is(Items.ECHO_SHARD)) {
+            return false;
+        }
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        return data != null && data.copyTag().getBooleanOr(HEIRLOOM_MARKER, false);
+    }
+
+    public static boolean isEligibleSword(ItemStack stack) {
+        return stack != null && !stack.isEmpty()
+                && (stack.is(Items.DIAMOND_SWORD) || stack.is(Items.NETHERITE_SWORD));
+    }
+
+    public static boolean hasOathboundState(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) {
+            return false;
+        }
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data == null) {
+            return false;
+        }
+        CompoundTag tag = data.copyTag();
+        return tag.contains(WEAPON_MARKER) || tag.contains(WEAPON_UUID) || tag.contains(WEAPON_STATE);
+    }
+
+    public static boolean isOathbound(ItemStack stack) {
+        if (!isEligibleSword(stack)) {
+            return false;
+        }
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        if (data == null) {
+            return false;
+        }
+        CompoundTag tag = data.copyTag();
+        if (!tag.getBooleanOr(WEAPON_MARKER, false)
+                || !OATHBOUND_STATE.equals(tag.getStringOr(WEAPON_STATE, ""))) {
+            return false;
+        }
+        try {
+            UUID.fromString(tag.getStringOr(WEAPON_UUID, ""));
+            return true;
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+    }
+
+    public static UUID getWeaponUuid(ItemStack stack) {
+        if (!isOathbound(stack)) {
+            return null;
+        }
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        try {
+            return UUID.fromString(data.copyTag().getStringOr(WEAPON_UUID, ""));
+        } catch (IllegalArgumentException exception) {
+            return null;
+        }
+    }
+
+    public static ItemStack createFirstForgingPreview(ItemStack target) {
+        if (!isEligibleSword(target) || hasOathboundState(target)) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack preview = target.copy();
+        applyOathboundVisual(preview, null);
+        return preview;
+    }
+
+    public static boolean canTakeFirstForging(net.minecraft.world.entity.player.Player player,
+                                               ItemStack target, ItemStack heirloom) {
+        if (player == null || player.isRemoved() || player.isSpectator()
+                || !isEligibleSword(target) || hasOathboundState(target)
+                || !isMarkedHeirloom(heirloom)) {
+            return false;
+        }
+        return player.getAbilities().instabuild || player.experienceLevel >= FIRST_FORGING_XP_COST;
+    }
+
+    /**
+     * Commits only after the Anvil result is actually taken. All preconditions are
+     * checked before the registry, output, XP, or catalyst is changed.
+     */
+    public static boolean commitFirstForging(ServerPlayer player, ItemStack targetInput,
+                                               ItemStack heirloomInput, ItemStack output) {
+        if (!canTakeFirstForging(player, targetInput, heirloomInput)
+                || output == null || output.isEmpty() || !isEligibleSword(output)
+                || hasOathboundState(output)) {
+            return false;
+        }
+
+        MinecraftServer server = player.getServer();
+        if (server == null) {
+            return false;
+        }
+
+        OathboundSavedData registry = OathboundSavedData.get(server);
+        UUID weaponId;
+        do {
+            weaponId = UUID.randomUUID();
+        } while (registry.containsWeapon(weaponId));
+
+        if (!registry.registerWeapon(weaponId, "sword", player.serverLevel().getGameTime())) {
+            return false;
+        }
+
+        final UUID committedWeaponId = weaponId;
+        CustomData.update(DataComponents.CUSTOM_DATA, output, tag -> {
+            tag.putBoolean(WEAPON_MARKER, true);
+            tag.putString(WEAPON_UUID, committedWeaponId.toString());
+            tag.putString(WEAPON_STATE, OATHBOUND_STATE);
+        });
+        applyOathboundVisual(output, committedWeaponId);
+
+        if (!player.getAbilities().instabuild) {
+            player.giveExperienceLevels(-FIRST_FORGING_XP_COST);
+        }
+        heirloomInput.shrink(1);
+        registry.markDirty();
+        awardFirstVow(player);
+        return true;
+    }
+
+    private static void applyOathboundVisual(ItemStack stack, UUID weaponId) {
+        stack.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Oathbound Sword").withStyle(ChatFormatting.GOLD).withStyle(style -> style.withItalic(false)));
+
+        List<Component> lore = new ArrayList<>();
+        ItemLore oldLore = stack.get(DataComponents.LORE);
+        if (oldLore != null) {
+            for (Component line : oldLore.lines()) {
+                String plain = line.getString();
+                if (!plain.startsWith("Oathbound (Unawakened)") && !plain.startsWith("UUID:")) {
+                    lore.add(line);
+                }
+            }
+        }
+        lore.add(Component.literal("Oathbound (Unawakened)").withStyle(ChatFormatting.GRAY));
+        if (weaponId != null) {
+            lore.add(Component.literal("UUID: " + weaponId).withStyle(ChatFormatting.DARK_GRAY));
+        }
+        stack.set(DataComponents.LORE, new ItemLore(lore));
+        stack.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+    }
+
+    /** Preserve the Oathbound identity when a Diamond Sword is upgraded in a Smithing Table. */
+    public static void copyIdentity(ItemStack source, ItemStack destination) {
+        if (!isOathbound(source) || !isEligibleSword(destination)) {
+            return;
+        }
+        CustomData data = source.get(DataComponents.CUSTOM_DATA);
+        if (data != null) {
+            CustomData.update(DataComponents.CUSTOM_DATA, destination, tag -> tag.merge(data.copyTag()));
+        }
+        Component customName = source.get(DataComponents.CUSTOM_NAME);
+        if (customName != null) {
+            destination.set(DataComponents.CUSTOM_NAME, customName);
+        }
+        ItemLore lore = source.get(DataComponents.LORE);
+        if (lore != null) {
+            destination.set(DataComponents.LORE, lore);
+        }
+        Boolean glint = source.get(DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
+        if (glint != null) {
+            destination.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, glint);
+        }
+    }
+
+    public static void captureSoulbound(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null) {
+            return;
+        }
+        Inventory inventory = player.getInventory();
+        OathboundSavedData registry = OathboundSavedData.get(server);
+        boolean changed = false;
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+            ItemStack stack = inventory.getItem(slot);
+            if (isOathbound(stack)) {
+                registry.queueSoulbound(player.getUUID(), stack);
+                inventory.setItem(slot, ItemStack.EMPTY);
+                changed = true;
+            }
+        }
+        if (changed) {
+            inventory.setChanged();
+            registry.markDirty();
+        }
+    }
+
+    public static void restoreSoulbound(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null) {
+            return;
+        }
+        OathboundSavedData registry = OathboundSavedData.get(server);
+        List<ItemStack> pending = registry.takePendingSoulbound(player.getUUID());
+        if (pending.isEmpty()) {
+            return;
+        }
+        for (ItemStack stack : pending) {
+            if (!player.getInventory().add(stack.copy())) {
+                registry.queueSoulbound(player.getUUID(), stack);
+            }
+        }
+        registry.markDirty();
+    }
+
+    private static void awardFirstVow(ServerPlayer player) {
+        MinecraftServer server = player.getServer();
+        if (server == null) {
+            return;
+        }
+        AdvancementHolder advancement = server.getAdvancements().get(
+                Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "the_first_vow"));
+        if (advancement != null) {
+            player.getAdvancements().award(advancement, "first_forging_committed");
+        }
+    }
+}

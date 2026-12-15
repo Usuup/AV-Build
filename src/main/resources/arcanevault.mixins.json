@@ -4,6 +4,12 @@
   "package": "com.usuup.arcanevault.mixin",
   "mixins": [
     "AnvilMenuMixin",
+    "ItemCombinerMenuAccessor",
+    "AbstractContainerMenuAccessor",
+    "SlotAccessor",
+    "SmithingMenuMixin",
+    "ItemEntityOathboundMixin",
+    "LivingEntityOathboundDeathMixin",
     "ExperienceOrbLeylineMixin",
     "ServerPlayerLeylineExperienceMixin",
     "EnchantmentSupportedItemMixin",

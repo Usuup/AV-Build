@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "GTG",
+    "SES",
+    "GIG"
+  ],
+  "key": {
+    "G": "minecraft:gold_ingot",
+    "T": "minecraft:totem_of_undying",
+    "S": "minecraft:shield",
+    "E": "minecraft:echo_shard",
+    "I": "minecraft:iron_block"
+  },
+  "result": {
+    "id": "minecraft:echo_shard",
+    "count": 1,
+    "components": {
+      "minecraft:custom_data": {
+        "arcanevault:oathkeeper_heirloom": true
+      },
+      "minecraft:custom_name": {
+        "text": "Oathkeeper's Heirloom",
+        "color": "gold",
+        "italic": false
+      },
+      "minecraft:lore": [
+        {"text": "A remnant of an oath sworn long ago.", "color": "gray", "italic": false},
+        {"text": "The legacy of a knight who once protected the realm.", "color": "dark_gray", "italic": false},
+        {"text": "Required for First Forging.", "color": "dark_purple", "italic": false}
+      ]
+    }
+  }
+}
