@@ -1240,8 +1240,12 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         ItemStack ordinaryShard = new ItemStack(Items.ECHO_SHARD);
         helper.assertTrue(!OathboundService.isMarkedHeirloom(ordinaryShard),
                 "An ordinary Echo Shard must not satisfy the Heirloom marker check");
-        helper.assertTrue(OathboundService.createFirstForgingPreview(new ItemStack(Items.DIAMOND_SWORD)).isEmpty(),
-                "A Diamond Sword without a marked Heirloom must not create a First Forging preview");
+        helper.assertTrue(CustomAnvilTransaction.createPreview(
+                        new ItemStack(Items.DIAMOND_SWORD), ordinaryShard).isEmpty(),
+                "An ordinary Echo Shard must not create a First Forging preview");
+        helper.assertTrue(!CustomAnvilTransaction.createPreview(
+                        new ItemStack(Items.DIAMOND_SWORD), OathboundService.createHeirloom()).isEmpty(),
+                "Only the marked Heirloom may create a First Forging preview");
         helper.succeed();
     }
 
