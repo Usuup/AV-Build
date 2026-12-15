@@ -181,7 +181,8 @@ public final class TalentScreenMouseEvents {
                 && canvasY < AdvancementScreenLayout.insideHeight();
     }
 
-    private static void renderSelectionStatus(Screen screen, GuiGraphicsExtractor graphics) {
+    private static void renderSelectionStatus(
+            Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickProgress) {
         if (!(screen instanceof AdvancementsScreen)) {
             return;
         }
