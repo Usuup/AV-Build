@@ -295,3 +295,35 @@ That is a real architectural divergence from the previously working implementati
 
 - The first CI compile caught two client API names that differ from the older/NeoForge examples: the active screen is read with `Minecraft.getInstance().gui.screen()`, not a `Minecraft.screen` field; chat is accessed through `Minecraft.getInstance().gui.hud.getChat().addClientSystemMessage(...)`, not `Gui.getChat()`.
 - Correct both references before rerunning Build and GameTests. This is a compile-time API correction only; it does not change the click or hit-test behavior.
+
+
+## Client regression — InventoryScreen inherits recipe-book click handler (2026-12-15)
+
+**Status:** source correction applied; public Build/GameTest and manual client verification pending.
+
+### Confirmed 26.3 method dispatch
+
+- Minecraft 26.3's mapped API lists `AbstractContainerScreen.mouseClicked(MouseButtonEvent, boolean)`, but the player `InventoryScreen` inherits its implementation from `AbstractRecipeBookScreen`, not directly from `AbstractContainerScreen`.
+- The previous Mixin targeted `AbstractContainerScreen.mouseClicked`. Since Mixin injections attach to the method declared on the target class and are not inherited by overriding methods, the injection could be skipped for the actual E-key inventory screen. This explains why Build #411 could compile successfully while the user saw no Vessel handler log or chat feedback.
+- The exact click-coordinate slot lookup remains valid: 26.3 exposes the private `AbstractContainerScreen.getHoveredSlot(double, double)` method. The invoker calls it with the current `MouseButtonEvent.x()/y()`, avoiding reliance on a stale render-frame `hoveredSlot`.
+
+### Patch applied
+
+- Retargeted `WellspringVesselInventoryClickMixin` to `AbstractRecipeBookScreen`, where the inherited player InventoryScreen click method is actually dispatched.
+- Added an info log for every right-click reaching this recipe-book inventory screen, including runtime screen class, mouse coordinates, and whether it is the player InventoryScreen.
+- Added a second log for the resolved slot index, item registry ID, and whether the item is the Wellspring Vessel. A recognized Vessel also logs the active selected Talent and logs when the `WellspringUnlockPayload` is sent.
+- A Vessel click is consumed at the head of the actual inventory handler, before vanilla item movement and inventory helper logic. Other slots and other mouse buttons continue through normal behavior.
+- Kept the existing client chat feedback and server-authoritative unlock checks. No Advancement screen, zoom, tab, node hit-test, Talent selection, or server unlock logic was changed.
+
+### Manual verification checklist
+
+- [ ] Right-click any item in E inventory; log shows `[Vessel click] right-click reached` and resolved slot/item.
+- [ ] Right-click Wellspring Vessel; log shows `vessel=true` and chat shows the relevant feedback.
+- [ ] With no Talent selected, confirm `[ArcaneVault] No Wellspring node selected.`
+- [ ] Select Wellspring I with insufficient XP; confirm exact current/required XP feedback.
+- [ ] Select Wellspring II/III out of order; confirm the prior level requirement.
+- [ ] With enough XP, confirm `sent WellspringUnlockPayload`, client "Unlocking..." feedback, and server unlock confirmation.
+- [ ] Repeat with Inventory Profiles Next and Mouse Tweaks enabled.
+- [ ] Confirm ordinary item right-clicks and left-click inventory behavior remain unchanged.
+- [ ] Reconfirm Advancement tabs and Wellspring node selection remain working; no Advancement code was changed in this patch.
+- [ ] Do not mark the client regression fully fixed until user confirms in-game results.
