@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
@@ -18,6 +19,7 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.CraftingInput;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.loot.LootContext;
@@ -39,7 +41,7 @@ public final class OathboundGameTests implements CustomTestMethodInvoker {
         );
         CraftingInput input = CraftingInput.of(3, 3, grid);
         Optional<RecipeHolder<CraftingRecipe>> recipe = helper.getLevel().getServer().getRecipeManager()
-                .getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel(), null);
+                .getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel(), (ResourceKey<Recipe<?>>) null);
         helper.assertTrue(recipe.isPresent(), "The 3x3 Oathkeeper's Heirloom recipe must be registered");
         if (recipe.isPresent()) {
             ItemStack result = recipe.get().value().assemble(input);
