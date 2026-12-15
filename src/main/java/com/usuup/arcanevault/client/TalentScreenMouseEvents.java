@@ -1,0 +1,164 @@
+package com.usuup.arcanevault.client;
+
+import com.usuup.arcanevault.AlveusUnlockPayload;
+import com.usuup.arcanevault.ArcaneVault;
+import com.usuup.arcanevault.mixin.AdvancementTabAccessor;
+import com.usuup.arcanevault.mixin.AdvancementsScreenAccessor;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.advancements.AdvancementTab;
+import net.minecraft.client.gui.screens.advancements.AdvancementWidget;
+import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+
+/**
+ * Fabric Screen API entry point for Talent node clicks.
+ *
+ * Use the same hovered widget produced by AdvancementTab.tick. Rebuilding a
+ * second hit-test from screen coordinates can drift from vanilla's centered,
+ * zoomed and scrolled render coordinate space.
+ */
+public final class TalentScreenMouseEvents {
+    private TalentScreenMouseEvents() {
+    }
+
+    public static void register() {
+        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            if (screen instanceof AdvancementsScreen) {
+                ScreenMouseEvents.allowMouseClick(screen).register(
+                        TalentScreenMouseEvents::allowMouseClick
+                );
+            }
+        });
+    }
+
+    private static boolean allowMouseClick(Screen screen, MouseButtonEvent event) {
+        if (!(screen instanceof AdvancementsScreen)) {
+            return true;
+        }
+
+        AdvancementsScreenAccessor advancements = (AdvancementsScreenAccessor) screen;
+        AdvancementTab selectedTab = advancements.arcanevault$getSelectedTab();
+        if (event.button() != 0 && event.button() != 1) {
+            return true;
+        }
+
+        // Never consume clicks on the frame, Advancement tabs, or other screen
+        // controls. Vanilla must receive every click outside the inner canvas.
+        if (!isInsideCanvas(event,
+                advancements.arcanevault$getLeftPos(), advancements.arcanevault$getTopPos())) {
+            return true;
+        }
+
+        if (selectedTab == null) {
+            return true;
+        }
+
+        AdvancementTabAccessor tab = (AdvancementTabAccessor) selectedTab;
+        // This is the exact widget vanilla's own tick hit-test resolved. The
+        // old working implementation used this same hovered field.
+        AdvancementWidget widget = TalentHoverTracker.getHovered(selectedTab);
+        if (widget == null) {
+            widget = tab.arcanevault$getHovered();
+        }
+        if (widget == null) {
+            return true;
+        }
+
+        Identifier id = widget.getAdvancement().id();
+        if (!ArcaneVault.MOD_ID.equals(id.getNamespace())
+                || !id.getPath().startsWith("talent_tree/")) {
+            return true;
+        }
+
+        if (event.button() == 0) {
+            // Left-click remains vanilla selection/navigation; it does not
+            // create a persistent Wellspring selection state.
+            return true;
+        }
+
+        if (event.button() == 1 && isWellspringNode(id)) {
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.player == null || !arcanevault$hasWellspringVessel(minecraft)) {
+                showActionbar("Wellspring Vessel not found in inventory");
+                return false;
+            }
+            if (!ClientPlayNetworking.canSend(
+                    com.usuup.arcanevault.WellspringUnlockPayload.TYPE)) {
+                showActionbar("Wellspring unlock unavailable: network channel missing");
+                return false;
+            }
+
+            ClientPlayNetworking.send(
+                    new com.usuup.arcanevault.WellspringUnlockPayload(id.toString()));
+            showActionbar("Wellspring unlock request sent: " + arcanevault$roman(wellspringLevel(id)));
+            return false;
+        }
+
+        if (event.button() == 1 && "talent_tree/skill/utility/alveus".equals(id.getPath())) {
+            if (ClientPlayNetworking.canSend(AlveusUnlockPayload.TYPE)) {
+                ClientPlayNetworking.send(new AlveusUnlockPayload());
+                showActionbar("Alveus unlock request sent");
+            } else {
+                showActionbar("Alveus unlock unavailable: network channel missing");
+            }
+            return false;
+        }
+
+        return true;
+    }
+
+    private static boolean isInsideCanvas(MouseButtonEvent event, int leftPos, int topPos) {
+        double canvasX = event.x() - AdvancementScreenLayout.insideLeft(leftPos);
+        double canvasY = event.y() - AdvancementScreenLayout.insideTop(topPos);
+        return canvasX >= 0.0D && canvasY >= 0.0D
+                && canvasX < AdvancementScreenLayout.insideWidth()
+                && canvasY < AdvancementScreenLayout.insideHeight();
+    }
+
+    private static boolean isWellspringNode(Identifier id) {
+        return ArcaneVault.MOD_ID.equals(id.getNamespace())
+                && wellspringLevel(id) > 0;
+    }
+
+    private static int wellspringLevel(Identifier id) {
+        return switch (id.getPath()) {
+            case "talent_tree/passive/resource/wellspring_1" -> 1;
+            case "talent_tree/passive/resource/wellspring_2" -> 2;
+            case "talent_tree/passive/resource/wellspring_3" -> 3;
+            default -> 0;
+        };
+    }
+
+    private static boolean arcanevault$hasWellspringVessel(Minecraft minecraft) {
+        if (minecraft.player == null) return false;
+        for (int slot = 0; slot < minecraft.player.getInventory().getContainerSize(); slot++) {
+            if (minecraft.player.getInventory().getItem(slot)
+                    .is(com.usuup.arcanevault.WellspringVesselItem.INSTANCE)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String arcanevault$roman(int level) {
+        return switch (level) {
+            case 1 -> "I";
+            case 2 -> "II";
+            case 3 -> "III";
+            default -> "?";
+        };
+    }
+
+    private static void showActionbar(String message) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.player != null) {
+            minecraft.gui.hud.setOverlayMessage(Component.literal(message), false);
+        }
+    }
+}

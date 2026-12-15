@@ -12,6 +12,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.phys.Vec3;
 public final class OathstrikeGameTests implements CustomTestMethodInvoker {
  @GameTest public void oathstrikeRegistrySupportsTenLevels(GameTestHelper h){
   Holder<Enchantment> e=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
@@ -95,6 +96,46 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
  @GameTest public void karmaIsClampedToOneHundred(GameTestHelper h){
   h.assertTrue(OathstrikeService.capKarma(99,2)==100,"Karma cannot exceed 100");
   h.assertTrue(OathstrikeService.capKarma(1,-5)==0,"Karma cannot fall below zero");h.succeed();
+ }
+ @GameTest public void strikeCriticalAdditionalDurabilityCostIsFive(GameTestHelper h){
+  h.assertTrue(OathstrikeService.getStrikeCriticalDurabilityCost()==5,"Each Strike Critical adds exactly five durability damage");
+  h.succeed();
+ }
+ @GameTest public void lungeCostsTwentyFiveLeylineXp(GameTestHelper h){
+  h.assertTrue(OathstrikeService.getLungeXpCost()==25,"A successful Lunge costs 25 Leyline XP");
+  h.succeed();
+ }
+ @GameTest public void lungeCannotActivateWhileElytraFlying(GameTestHelper h){
+  h.assertTrue(OathstrikeService.isLungeAllowed(true,false,3),"Alive Level III player may Lunge outside Elytra flight");
+  h.assertTrue(!OathstrikeService.isLungeAllowed(true,true,3),"Elytra flight blocks Lunge");
+  h.assertTrue(!OathstrikeService.isLungeAllowed(false,false,3),"Dead player cannot Lunge");
+  h.assertTrue(!OathstrikeService.isLungeAllowed(true,false,2),"Level II cannot Lunge");
+  h.succeed();
+ }
+ @GameTest public void lungeDashDamageUsesHalfWeaponBaseDamage(GameTestHelper h){
+  ItemStack sword=new ItemStack(Items.DIAMOND_SWORD);
+  float base=OathstrikeService.getLungeWeaponBaseDamage(sword);
+  float dash=OathstrikeService.getLungeDashDamage(sword);
+  h.assertTrue(base>0.0F,"Diamond sword exposes its base attack-damage modifier");
+  h.assertTrue(Math.abs(dash-base*0.5F)<0.001F,"Lunge deals exactly half the weapon's base attack damage");
+  h.succeed();
+ }
+ @GameTest public void lungeDashOnlyHitsAlongForwardSegment(GameTestHelper h){
+  Vec3 start=new Vec3(0,0,0),end=new Vec3(0,0,2.5D);
+  h.assertTrue(OathstrikeService.isWithinDashSegment(new Vec3(0.2D,0,1.2D),start,end,0.5D),"Target inside dash corridor is hit");
+  h.assertTrue(!OathstrikeService.isWithinDashSegment(new Vec3(0,0,-1),start,end,0.5D),"Target behind the dash is not hit");
+  h.assertTrue(!OathstrikeService.isWithinDashSegment(new Vec3(2,0,1),start,end,0.5D),"Target outside the dash corridor is not hit");
+  h.succeed();
+ }
+ @GameTest public void lungeChargesExposeDynamicMaximumAndHudTimers(GameTestHelper h){
+  OathstrikeService.LungeChargeState state=new OathstrikeService.LungeChargeState(5);
+  h.assertTrue(state.maxCharges()==5&&state.charges()==5,"Charge state supports a configurable maximum");
+  state.consume(100);
+  h.assertTrue(state.refillTicks(100)==30,"HUD refill timer starts at 1.5 seconds");
+  h.assertTrue(state.cooldownTicks(100)==10,"HUD cooldown starts at 0.5 seconds");
+  h.assertTrue(OathstrikeService.formatLungeDuration(16).equals("0.8s"),"HUD formats refill duration to one decimal place");
+  h.assertTrue(OathstrikeService.formatLungeDuration(10).equals("0.5s"),"HUD formats cooldown duration to one decimal place");
+  h.succeed();
  }
  @Override public void invokeTestMethod(GameTestHelper h,Method m)throws ReflectiveOperationException{m.invoke(this,h);}
 }

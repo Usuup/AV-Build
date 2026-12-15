@@ -1,3 +1,24 @@
+## [Unreleased] — Better Advancements selected-node interaction
+
+### Changed
+- Keep Better Advancements 0.6.0.81 as an optional client presentation layer; ArcaneVault continues to own Talent definitions, progression, prerequisites, and server-side unlock authority.
+- Restore the approved Wellspring interaction: **left-click a Wellspring I/II/III node to select it, then right-click the Wellspring Vessel in the player's Inventory screen to request that selected node's unlock**.
+- The unlock payload carries the exact Advancement node ID. The server validates the ID, next sequential Wellspring level, Vessel presence, and required stored XP before consuming XP or awarding the Advancement.
+- Alveus retains its separately approved direct right-click-on-node activation and 3,000 XP Vessel validation.
+- The same Wellspring selection/Vessel flow works with the vanilla Advancement fallback. Selected Wellspring state clears on disconnect.
+- Better Advancements remains separate from the ArcaneVault JAR; compatibility mixins are applied only when its mod ID is present.
+
+### Verification
+- Superseded draft source snapshot `5b0f4f78f674c3faa48cff353ea9c2c82d5a0866` passed Build #350 and GameTest #196 (54/54), but used direct right-click-on-node Wellspring activation. Do not use its JAR for the approved selected-node flow.
+- Current source snapshot: `4da9167020da422169a56487e6bc7bf269f4e103` on `Usuup/ArcaneVault:feature/oathstrike-levels-1-5`.
+- AV-Build Build workflow [#352](https://github.com/Usuup/AV-Build/actions/runs/49273130689) passed compilation, packaged JAR class/resource/profile checks, and artifact upload.
+- AV-Build GameTest workflow [#198](https://github.com/Usuup/AV-Build/actions/runs/49273130731) passed **54/54 required tests**.
+- Artifact `AV-test-Oathstrike-1-5-2.0.0`, ID `16743920838`; ZIP SHA-256 `11b86495ddb8aea1502b4cf887207e23e5606f27304a8c60b21618f17358a403`; extracted JAR SHA-256 `2193e59417aa5e9f26d3b8f4f3203da34238c318716f785ede2e1dd6424bc9b2`.
+- JAR inspection confirmed selected-node state, inventory Vessel click handler, and Better Advancements mixins are packaged; Better Advancements itself is not bundled.
+- Manual client checks remain pending: Talent screen opens; left-click selection; right-click Vessel inventory unlock; Alveus direct activation; hover/zoom/resize hit testing; End Gateway background; startup/fallback without Better Advancements.
+- Manual client checks: Talent screen opens; left-click selection; right-click Vessel inventory unlock; Alveus direct activation; hover/zoom/resize hit testing; End Gateway background; startup/fallback without Better Advancements.
+
+
 ## [Unreleased] — Talent Tree Reveal All visibility
 
 ### Changed

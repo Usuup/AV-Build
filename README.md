@@ -1,64 +1,75 @@
-# ArcaneVault 2.0.0
+# ArcaneVault 2.0.0 — Stable
 
-An enchantment and Talent progression Fabric mod for Minecraft Java Edition 26.3.
+An enchantment-focused Fabric mod for Minecraft Java Edition 26.3.
 
-ArcaneVault 2.0.0 uses the vanilla Advancement screen as its Talent Tree. The public mirror contains only audited runtime source, release resources, and the release build workflow. GameTests, test sources, and private QA notes remain in the source repository.
+ArcaneVault 2.0.0 is rebuilt from the `oathbound` gameplay foundation. This release line contains five implemented enchantments and their gameplay systems. The legacy Gacha Repair system, custom Talent screens, inventory buttons, and GUI demo catalogue are not part of this branch.
 
 ## Enchantments
 
 | Enchantment | Core effect | Main acquisition routes |
 |---|---|---|
 | **Quarry** | Efficiency-dependent mining progression. Successful block breaks add hardness-based points; stacks decay and increase the Efficiency contribution. | Enchanting Table, random loot, Penchant Common |
-| **Thermal Glide** | Applies a vertical lift impulse while gliding near configured heat sources. | Nether Bridge chest loot, Penchant Unique |
-| **Tailwind** | Adds a horizontal glide impulse when the player is moving in a direction aligned with their look direction. | Trial Chambers rare reward chest loot, Wandering Trader, Penchant Unique |
-| **Preservation** | Shield-only. Holding the shield grants Speed; a successful block grants matching Resistance and Absorption effects. | Penchant Uncommon |
-| **Leyline** | Equipment-wide XP accounting and Leyline Bank capacity. Leyline does not perform Active Repair. | Ancient City chest loot, Penchant Unique |
-| **Oathstrike** | Sword combat enchantment. Levels I–V are implemented; Level X remains the ceiling. Level is stored on the item and Oathstrike is excluded from Penchant's menu and progression. | Intended forging flow is pending; `/enchant` is a development-only test shortcut |
+| **Thermal Glide** | Applies a vertical lift impulse while gliding near configured heat sources. | Nether Bridge chest loot (5%), Penchant Unique |
+| **Tailwind** | Adds a horizontal glide impulse when the player is moving in a direction aligned with their look direction. | Trial Chambers rare reward chest loot (5%), Wandering Trader (7%), Penchant Unique |
+| **Preservation** | Shield-only. Holding the shield grants Speed; a successful block grants matching Resistance and Absorption effects. | Penchant Uncommon (natural Librarian pool) |
+| **Leyline** | Equipment-wide XP accounting and Leyline XP Bank capacity. Active Repair belongs exclusively to the Alveus Talent. Supported items are controlled by the `leyline_supported` tag. | Ancient City chest loot (15%), Penchant Unique |
 
-## Talent Tree
-
-The vanilla Advancement screen contains three main branches: **Passive**, **Skill**, and **Ability**. Subcategories are path markers; individual Talent nodes are unlocked by right-clicking the selected node after meeting its requirements.
+## Talent
 
 ### Wellspring — Passive / Resource
 
 Wellspring has three Advancement nodes. Each level requires XP stored in a Wellspring Vessel; unlocking consumes the required stored XP but keeps the Vessel.
 
-| Talent level | Stored XP required | Player XP | Leyline XP |
-|---|---:|---:|---:|
-| Wellspring I | 1,500 XP | 2x | 3x |
-| Wellspring II | 3,000 XP | 3x | 5x |
-| Wellspring III | 5,500 XP | 4x | 7x |
+| Talent level | Stored XP required |
+|---|---:|
+| Wellspring I | 1,500 XP |
+| Wellspring II | 3,000 XP |
+| Wellspring III | 5,500 XP |
 
 - Craft a **Wellspring Vessel** in a Crafting Table using the shaped recipe `IDI / IAI / IWI` (I = Iron Ingot, D = Diamond, A = vanilla Experience Bottle, W = Water Bucket).
 - Craft a vanilla **Experience Bottle** by holding a Glass Bottle and sneaking + right-clicking an Anvil. The transaction consumes 7 raw XP points and one Glass Bottle.
 - XP awarded to the player is automatically added to the first Wellspring Vessel found in the player's inventory. The Vessel must be directly in an inventory slot; a Vessel stored in a Chest does not collect XP.
-- Right-click a Wellspring node in the vanilla Advancement screen to unlock it when its stored XP requirement is met. The required XP is consumed; the Vessel itself is not.
-- After Wellspring III, the same Vessel continues storing XP for the Alveus unlock cost.
+- Right-click directly on Wellspring I, II, or III in the vanilla Advancement screen (`L`). The client checks for a Wellspring Vessel in the player's inventory and sends the requested node ID. The server independently validates Vessel presence, the next required level, and stored XP before consuming XP and awarding the Advancement. Stored progress resets to zero after each unlock; the Vessel itself is not consumed.
 - The Vessel is non-stackable and can be manually dropped or moved between inventory slots and containers, including Chests. It remains a plain item and cannot be launched like a vanilla Experience Bottle. Dropping it preserves its stored XP and Wellspring progress.
 - Unlocked Wellspring effects are tied to the player's Advancement progress and remain active even when the Vessel is not held or carried.
 
-### Alveus — Skill / Utility
+### Talent Tree — approved direction
 
-**Alveus** is a single-level Active Repair Talent. Unlock it by right-clicking its Advancement node while a Wellspring Vessel is in your inventory and contains at least **3,000 XP**. The cost is deducted from the Vessel's existing XP reserve; there is no separate Alveus currency.
+These decisions are approved and should be treated as the current design baseline:
 
-To use Alveus:
+- Use the **latest version's Talent descriptions and information**.
+- Restore the **End Gateway background/texture from the older version**. Do not redesign it as part of the Talent Tree work.
+- Keep the **latest version's unlock interaction** as the primary system. Left-click selects a node; right-click requests unlocking according to the latest implementation and its validation rules.
+- Keep the latest Alveus, Leyline Repair responsibility split, and Penchant integration direction. Alveus continues to use its own right-click Advancement payload.
+- Restore the older Wellspring Vessel behavior: it can be manually dropped or moved, while stored XP/progress remains attached to the item.
+- Defer special compatibility for Paginated Advancements for now; use the latest version's approach.
+- Make Talent node placement **stable and deterministic**. Branch/category order and node coordinates must not shift between screen openings, game restarts, or sessions. Do not rely on unstable registration/iteration order or random placement. Audit the actual layout mechanism before assuming the latest tree is random.
+- Apply **Reveal All**: every Talent node is visible from the start so players can inspect the full progression tree. Visibility must not grant unlocks. Locked nodes remain locked until their XP cost and prerequisites are met; eligible nodes can be unlocked through the latest interaction; unlocked nodes display as unlocked.
+- Keep the older unlock interaction concept only as a possible future QoL idea. Do not replace the latest unlock system with it now.
+- Talent Tree layout/order and Reveal All were implemented and reviewed before Alveus work resumed; both milestones are now recorded as stable baselines. Future Talent Tree changes must preserve their verified behavior and be regression-tested.
 
-- Unlock **Wellspring I or higher**.
-- Have at least one Leyline-enchanted item in your inventory.
-- Hold a damaged Leyline-enchanted item in the **Main Hand**.
-- Sneak + Right Click a normal, Chipped, or Damaged Anvil within interaction reach.
-- **Unbreaking is not required.**
-- A single tap consumes 1 Leyline Bank XP. Holding Right Click channels after 0.5 seconds and consumes 1 Bank XP every 0.1 seconds.
-- Each Bank XP repairs `2 × (15 + N)` durability, where N is the number of Leyline-enchanted items counted for efficiency (maximum 5; armor and Elytra count).
+**Verification status (12/12/2026):** Reveal All visibility is implemented, the release-profile JAR build and packaged-resource/profile checks passed in [AV-Build workflow #232](https://github.com/Usuup/AV-Build/actions/runs/48978110232), and the user confirmed in-game that the full Talent Tree nodes are visible while still locked. This confirms the Talent visibility behavior only; unlock interactions, vanilla-tab regression, dedicated-server startup, and multiplayer remain separate checks.
 
-Leyline is only the XP bank and equipment-count system. Alveus is the sole Active Repair implementation.
+### Alveus — Active Repair Talent
 
-## Release balance
+Alveus is a single-level Talent and the **only Active Repair implementation**. It repairs a damaged Main Hand item carrying Leyline by consuming XP from the Leyline Bank. Unbreaking is not required. Unlocking Wellspring I or higher and carrying at least one Leyline-enchanted item are prerequisites for activation.
 
-- Thermal Glide and Tailwind chest additions each use a 5% book chance (19 empty weight : 1 book weight).
+- Activate with **Shift + Right Click** near a vanilla Anvil (normal, Chipped, or Damaged) and within vanilla interaction range.
+- A completed tap performs exactly one repair pulse (1 Leyline Bank XP) and must never start or leave Channeling active.
+- Channeling starts only after the same Right Click has remained continuously held for 0.5 seconds. It consumes 1 Bank XP every 0.1 seconds and must stop immediately when the physical input is released or any activation condition ceases.
+- Repair efficiency is based on the player's Leyline-enchanted item count, capped at five; details and validation rules are in the [Alveus & Leyline design document](docs/ALVEUS_LEYLINE_DESIGN.md).
+- Optional Penchant synergy: for each absorbed XP Orb, award +2 progress to every levelable Penchant enchantment on each equipped item in Main Hand, Off Hand, Head, Chest, Legs, and Feet. This is once per orb regardless of orb XP value, is not multiplied by Wellspring bonuses, and safely skips when Penchant is absent.
+- Leyline itself only accounts for XP and stores the bank; it no longer owns Active Repair.
+
+**Stable verification (2026-12-12):** The user confirmed that Alveus works in Minecraft after the hold-state correction. The release build, packaged-resource/profile checks, and all 45 required GameTests passed in AV-Build workflows [#251](https://github.com/Usuup/AV-Build/actions/runs/48983096345) and [#104](https://github.com/Usuup/AV-Build/actions/runs/48983096376). The final JAR was independently inspected. Optional Penchant runtime behavior has not been separately confirmed.
+
+### Release balance
+
+- Tailwind and Thermal Glide chest additions each use a 5% book chance (19 empty weight : 1 book weight).
 - Each newly created Wandering Trader has a 7% chance to receive one Tailwind enchanted-book offer.
 - The Wandering Trader offer costs 24 emeralds and has one stock.
 - No custom Librarian offer is registered. Preservation is classified as Penchant Uncommon, the category Penchant uses for natural Librarian purchases. Quarry remains Common; Thermal Glide, Tailwind, and Leyline remain Unique and are not added to the Librarian pool.
+- The `test-100` profile is for automated testing only and is uploaded as a separately named artifact. It must never be distributed as the release JAR.
 
 ## Compatibility
 
@@ -70,21 +81,37 @@ Leyline is only the XP bank and equipment-count system. Alveus is the sole Activ
 | Fabric API | 0.167.0+26.3 |
 | Optional Penchant | 0.6.2+mc26.3 |
 
-Penchant is an optional companion mod. It is not bundled with ArcaneVault and is not a Java compile-time dependency for the main mod. When Penchant is available at player login, eligible Penchant enchantments on all six equipment slots receive +5 progress per absorbed XP Orb. Oathstrike is explicitly excluded from Penchant's menu and use-based progression; its item level is managed by ArcaneVault.
+Penchant is an optional companion mod. It is not bundled with ArcaneVault and is not a Java compile-time dependency for the main mod. When present, the Alveus/Leyline integration grants +2 progress per absorbed XP Orb to every levelable Penchant enchantment on each of the six equipment slots; it is not random and is not multiplied by Wellspring bonuses. See the design document.
 
 ## Build and verification
 
-The public mirror runs only the release JAR build and package/resource validation with Java 25 / Gradle 9.8.1. GameTest source, workflows, reports, and QA artifacts remain in the private source repository. Build success does not replace manual in-world or multiplayer verification.
+Run the resource validator and build with Java 25:
 
-Private source snapshot used for this build: `2902227c1abaf3cd8379467eb2ef508137f3f1b0`.
+```bash
+python3 tools/configure_profile.py --profile release
+python3 tools/validate_resources.py --root src/main/resources --loot-profile release
+./gradlew --no-daemon clean assemble
+```
 
-Snapshot note: this revision includes Oathstrike Levels I–V, Penchant menu/progression exclusion, Oathstrike localization, louder combat sound feedback, the Lunge timing-miss fix, and a corrected Text Component-aware resource validator. The forging acquisition flow and manual in-game verification remain pending.
+The release workflow separately builds and labels `release` and `test-100` artifacts. The GameTest workflow runs only against the `release` profile. Automated validation, JAR assembly, GameTests, manual in-world testing, and multiplayer testing are separate verification states.
+
+
+### Final regression review
+
+Before treating a release candidate as ready, perform a focused regression review against the most recent previously successful, known-good ArcaneVault version:
+
+1. Run the release build, resource validation, and the applicable automated GameTests. Confirm the resulting JAR contains the expected release profile, mod metadata, enchantments, configuration/resources, and data files.
+2. Compare the current source and resource changes with the known-good baseline. Review changed code paths and data files for regressions; do not rely on a successful build alone.
+3. Test and audit all non-legacy-GUI functionality for crashes, functional bugs, visual defects, and unusual or inconsistent behavior. Existing non-GUI files and features remain in scope; only legacy GUI-related files/screens and their old prototypes are excluded from this review.
+4. Reuse existing successful test evidence for unchanged behavior where it remains applicable. Re-test changed or affected behavior, and investigate any suspicious differences rather than repeating every previously safe test without cause.
+5. Open Minecraft for manual verification only when a behavior cannot be established reliably through source review, resource/JAR inspection, automated validation, or GameTests. Record any remaining unverified behavior explicitly.
+
+A passing build or GameTest suite is not, by itself, proof of manual in-world or multiplayer behavior. Keep those verification states distinct and do not claim them as completed unless they were actually performed.
 
 ## Repository role
 
-- `Usuup/ArcaneVault` is the private source of truth for design, implementation, GameTests, and QA.
-- `Usuup/AV-Build` is a public curated **build-only mirror**. It contains audited runtime source, release resources, and the release build workflow only; it excludes GameTests, test-only dependencies, internal design documents, private QA records, and unrelated development artifacts.
-- `UPSTREAM_SOURCE_COMMIT` records the exact private source commit used for the runtime snapshot.
+- `Usuup/ArcaneVault` is the private source of truth and development repository.
+- `Usuup/AV-Build` is a public build/test mirror only. It receives an audited snapshot of the source commit and only the files required for approved build and test workflows.
 
 ## Rights
 

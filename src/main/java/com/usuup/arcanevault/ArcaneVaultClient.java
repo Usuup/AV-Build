@@ -2,6 +2,7 @@ package com.usuup.arcanevault;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -12,9 +13,13 @@ import java.util.Locale;
 public final class ArcaneVaultClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> OathstrikeHudState.clear());
+        com.usuup.arcanevault.client.TalentScreenMouseEvents.register();
         LeylineClientNetworking.register();
         LeylineClientInput.register();
         OathstrikeClientInput.register();
+        OathstrikeClientNetworking.register();
+        OathstrikeHud.register();
         LeylineHud.register();
         QuarryHud.register();
         ItemTooltipCallback.EVENT.register((stack, context, tooltipType, lines) -> {

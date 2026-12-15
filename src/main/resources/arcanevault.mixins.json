@@ -14,9 +14,13 @@
   ],
   "client": [
     "AdvancementTabAccessor",
-    "AdvancementsScreenWellspringMixin",
+    "AdvancementsScreenAccessor",
+    "AdvancementsScreenWindowMixin",
+    "AdvancementsScreenZoomMixin",
+    "AdvancementTabTypeLayoutMixin",
+    "AdvancementTabZoomMixin",
+    "AdvancementWidgetSelectionMixin",
     "AdvancementTabEndGatewayBackgroundMixin",
-    "AdvancementTabTooltipLayoutMixin",
     "PlayerRendererOathstrikeParryMixin",
     "MinecraftOathstrikeLungeMixin"
   ],

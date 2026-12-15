@@ -65,7 +65,7 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
 
         for (int level = 1; level <= 3; level++) {
             WellspringVesselService.recordExperience(player, WellspringVesselService.requiredExperience(level));
-            helper.assertTrue(WellspringVesselService.unlock(player, level),
+            helper.assertTrue(WellspringVesselService.unlock(player, wellspringNodeId(level)),
                     "Wellspring level " + level + " must unlock when its XP threshold is met");
             helper.assertTrue(WellspringVesselService.getStoredLevel(vessel) == level,
                     "The Vessel must retain the unlocked level");
@@ -87,7 +87,7 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
         player.getInventory().setItem(0, vessel);
 
         WellspringVesselService.recordExperience(player, 1_500);
-        helper.assertTrue(WellspringVesselService.unlock(player, 1),
+        helper.assertTrue(WellspringVesselService.unlock(player, wellspringNodeId(1)),
                 "Wellspring I must unlock before the Vessel can accumulate the Alveus cost");
 
         WellspringVesselService.recordExperience(player, 2_999);
@@ -117,7 +117,7 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
         for (int level = 1; level <= 3; level++) {
             WellspringVesselService.recordExperience(
                     player, WellspringVesselService.requiredExperience(level));
-            helper.assertTrue(WellspringVesselService.unlock(player, level),
+            helper.assertTrue(WellspringVesselService.unlock(player, wellspringNodeId(level)),
                     "Wellspring level " + level + " must unlock");
         }
 
@@ -138,21 +138,21 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
         player.getInventory().setItem(0, vessel);
 
         WellspringVesselService.recordExperience(player, 1_500);
-        helper.assertTrue(WellspringVesselService.unlock(player, 1), "Wellspring I must unlock");
+        helper.assertTrue(WellspringVesselService.unlock(player, wellspringNodeId(1)), "Wellspring I must unlock");
         helper.assertTrue(WellspringVesselService.applyPlayerExperienceMultiplier(player, 10) == 20,
                 "Wellspring I must double player XP awards");
         helper.assertTrue(WellspringVesselService.applyLeylineOrbMultiplier(player, 10) == 30,
                 "Wellspring I must triple Leyline orb accounting");
 
         WellspringVesselService.recordExperience(player, 3_000);
-        helper.assertTrue(WellspringVesselService.unlock(player, 2), "Wellspring II must unlock");
+        helper.assertTrue(WellspringVesselService.unlock(player, wellspringNodeId(2)), "Wellspring II must unlock");
         helper.assertTrue(WellspringVesselService.applyPlayerExperienceMultiplier(player, 10) == 30,
                 "Wellspring II must triple player XP awards");
         helper.assertTrue(WellspringVesselService.applyLeylineOrbMultiplier(player, 10) == 50,
                 "Wellspring II must multiply Leyline orb accounting by five");
 
         WellspringVesselService.recordExperience(player, 5_500);
-        helper.assertTrue(WellspringVesselService.unlock(player, 3), "Wellspring III must unlock");
+        helper.assertTrue(WellspringVesselService.unlock(player, wellspringNodeId(3)), "Wellspring III must unlock");
         helper.assertTrue(WellspringVesselService.applyPlayerExperienceMultiplier(player, 10) == 40,
                 "Wellspring III must quadruple player XP awards");
         helper.assertTrue(WellspringVesselService.applyLeylineOrbMultiplier(player, 10) == 70,
@@ -184,13 +184,17 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
         player.getInventory().setItem(0, vessel);
         WellspringVesselService.recordExperience(player, 1_499);
 
-        helper.assertTrue(!WellspringVesselService.unlock(player, 1),
+        helper.assertTrue(!WellspringVesselService.unlock(player, wellspringNodeId(1)),
                 "Wellspring I must remain locked below its exact XP threshold");
         helper.assertTrue(WellspringVesselService.getStoredExperience(vessel) == 1_499,
                 "An unsuccessful unlock must not consume stored XP");
         helper.assertTrue(WellspringVesselService.getStoredLevel(vessel) == 0,
                 "An unsuccessful unlock must not advance the Vessel level");
         helper.succeed();
+    }
+
+    private static String wellspringNodeId(int level) {
+        return "arcanevault:talent_tree/passive/resource/wellspring_" + level;
     }
 
     @Override

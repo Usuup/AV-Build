@@ -23,7 +23,7 @@ jobs:
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
           case "$UPSTREAM" in
-            d10422d617516e60792ea16271f9ea19ebd932ef|1e813b0c1d4564ef307904dd773d20d756716b58|ef966707fd643fd240ab4fddaf56bb380ac5011c|3f7ecd24ed207b53e2145d1ca185aaff5e338078|c4de2064aaaa95cf540c49bda1f5189fafaf50a1|c168e105c1f51bd75266487c82eba4730794e6e9|dc9737081c5ed7ce589ed0d5d2d36a524f3b87d0|a3d769826fdf2e8885cd3bcfb3499815b4b2e71d|845deb7302deeabcc1a62d50520f819c5dc2a25b|1ee84d7ab9e633c1f6d23604ae9ac590d65739ca|3132ccad3ae84df3a69d842bd8ebb6f4e869a48f|348a8792fbcdf085d94ba669e89918d7f127c737|5282f26ac642c63c27c85eba1641400bec3f80e2|dffab9766572aead332b23a6d711907df065d162|f95c983dfbce5928a74c26f5744e0a28c9d4acda|e74b8358d718b3198715b90293f48a9e2fc2bfc1|ae4e28d76d9574fa9f9b471be511d860937f4eaa|bf74ee1ec79f3eda992e0f4203ee1433d2d28934|4505bfd79e48f4e6035a209e8b5f13c8b8ff1a32|7290d72e895fe86b5aa503f22baa35c963cc7299|34a7b4b35db574ff4746ba98aabb28fcc15bbe2f|a3b630766ecd244d78fbfbb3ecee8c6b7f1f8054|42d509587a10aaa23caaabc48cb29fb2b1a55952|af1af1a6d84ab14a905fb07a86cefb616053f92a|2902227c1abaf3cd8379467eb2ef508137f3f1b0|33c49d3f0ccd5260e0a7bba9a9cef69e5733e6fe|1bedacd5879cff74f2b31f5d683b48a4f916c39c|9dab895fa89a94bfe8fca95eb796e3842e3bec71) ;;
+            d10422d617516e60792ea16271f9ea19ebd932ef|1e813b0c1d4564ef307904dd773d20d756716b58|ef966707fd643fd240ab4fddaf56bb380ac5011c|3f7ecd24ed207b53e2145d1ca185aaff5e338078|c4de2064aaaa95cf540c49bda1f5189fafaf50a1|c168e105c1f51bd75266487c82eba4730794e6e9|dc9737081c5ed7ce589ed0d5d2d36a524f3b87d0|a3d769826fdf2e8885cd3bcfb3499815b4b2e71d|2e3efd0ae1f5b93c51edacb4897f3541ae1e03af|9c1d4e998f36bf88f609d623becf225bd12c085f|5b0f4f78f674c3faa48cff353ea9c2c82d5a0866|b1a17d8729fd8db245ba6c354315522a9bcf14a0|4da9167020da422169a56487e6bc7bf269f4e103|487639cff9391597b780026b5cd222aa62a8301e|7f4c99618f39afa0367e0adf8ea26a853446f3a4|2d97490618944f569c15dc1d4966ea42463e2f82|a70ef115bd21e25f2f691df0f3dd1a323fb0406c|da2cda2cfb8b11b9a6b343a895c2329746e38ca3|143031e26291d24cd625fdc5f257beaceacdb57c|7c7499a58ebc8f3ab78f25e7d67988c121a82716|0938c54f4a858679ef61f07a73174c82a14a9191|66837e9a72ace6e1a3c06a40d8be944a0140466a|72b0b1748eefe990726b83fcacc8b7869a9db84d|d529e50abd4e7663c4bdb5555892da2075b0ec50|088be0e897a347e449e1c1a9cc131f5de49e8501|c535c84557e226ec6159f6d7a2b590fe67dcb3d6|13fe0b0c1bf8317c8e537d7fe1eae7648b348ffd|13abee6e57ffee5b942fe1ffa1aa941b1779ab8c|512980e6ccdcebb1d2bf6abf5b5497d061c06ee9|66d4de1ad07ada860736c96a26ef7ced58c0748f|088128e7379ea80747bdaf3a4dc2de6c29afcd81|9fa3806d7a2155060815260492be6c74027f27a8|45b87cb907a03d89392fb6010ee1fb8af02853a6|1eae9dcc4dc16047ec982c0d6c6a1e4a75688e93|fe1e4d9c3243c00514fdc1a683c97e0290beb663|c55822ca07d3c39a9220999bd6908b7193975d3d|762dc8c08dfc377a7f8f519e841a2cee8547cdff|9c799376038a680d2df922de08633f1706d19b78|2e344f95d9b4f246bfd8b40ec69baaf09169b694|06e22b7fe281ff99e9990703a95fa2a6499ed1e8) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Set up JDK 25
@@ -35,6 +35,16 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.8.1'
+      - name: Set test mod display name
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("src/main/resources/fabric.mod.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          data["name"] = "AV-test-Oathstrike-Buff-Nerf"
+          path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+          PY
       - name: Configure profile
         run: python3 tools/configure_profile.py --profile "${{ matrix.profile }}"
       - name: Validate resources
@@ -49,15 +59,40 @@ jobs:
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
           JAR=build/libs/arcane-vault-2.0.0.jar
           test -s "$JAR"
-          for entry in fabric.mod.json arcanevault-build.properties arcanevault.mixins.json resourcepacks/talent_tree/pack.mcmeta resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/root.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_1.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_2.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_3.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/utility/alveus.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_1.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_10.json data/arcanevault/recipe/wellspring_vessel.json assets/arcanevault/items/wellspring_vessel.json data/arcanevault/enchantment/quarry.json data/arcanevault/enchantment/thermal_glide.json data/arcanevault/enchantment/tailwind.json data/arcanevault/enchantment/preservation.json data/arcanevault/enchantment/leyline.json data/arcanevault/enchantment/oathstrike.json data/penchant/tags/enchantment/disabled.json data/penchant/tags/enchantment/no_leveling.json assets/arcanevault/lang/en_us.json assets/arcanevault/sounds.json assets/arcanevault/sounds/enchantment/oathstrike/parry.ogg data/arcanevault/tags/item/leyline_supported.json; do
+          for entry in fabric.mod.json arcanevault-build.properties arcanevault.mixins.json resourcepacks/talent_tree/pack.mcmeta resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/root.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_1.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_2.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_3.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/utility/alveus.json data/arcanevault/recipe/wellspring_vessel.json assets/arcanevault/items/wellspring_vessel.json data/arcanevault/enchantment/quarry.json data/arcanevault/enchantment/thermal_glide.json data/arcanevault/enchantment/tailwind.json data/arcanevault/enchantment/preservation.json data/arcanevault/enchantment/leyline.json data/arcanevault/tags/item/leyline_supported.json data/arcanevault/enchantment/oathstrike.json data/penchant/tags/enchantment/disabled.json data/penchant/tags/enchantment/no_leveling.json assets/arcanevault/sounds.json assets/arcanevault/sounds/enchantment/oathstrike/parry.ogg resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_1.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_2.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_3.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_4.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_5.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_6.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_7.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_8.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_9.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_10.json; do
             jar tf "$JAR" | grep -Fxq "$entry"
           done
-          for class in ArcaneVault ArcaneVaultBuildProfile QuarryEnchantment ElytraEnchantments PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting AlveusRepairService AlveusUnlockPayload OathstrikeEnchantment OathstrikeSavedData OathstrikeService OathstrikeNetworking OathstrikeParryPayload OathstrikeLungePayload OathstrikeSounds PenchantProgressIntegration LeylineClientInput OathstrikeClientInput LeylineNetworking LeylineReleasePayload LeylineItemFlexData LeylineItemFlexCommands WellspringVesselItem WellspringVesselService WellspringUnlockPayload; do
+          for class in ArcaneVault ArcaneVaultBuildProfile QuarryEnchantment ElytraEnchantments PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting AlveusRepairService AlveusUnlockPayload PenchantProgressIntegration LeylineClientInput LeylineNetworking LeylineReleasePayload LeylineItemFlexData LeylineItemFlexCommands WellspringVesselItem WellspringVesselService WellspringUnlockPayload OathstrikeClientInput OathstrikeClientNetworking OathstrikeEnchantment OathstrikeHud OathstrikeHudState OathstrikeHudSyncPayload OathstrikeLungePayload OathstrikeNetworking OathstrikeParryPayload OathstrikeSavedData OathstrikeService OathstrikeSounds; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/$class.class"
           done
-          for class in AdvancementTabAccessor AdvancementsScreenWellspringMixin AdvancementTabTooltipLayoutMixin TalentTreeNodeOrderMixin AdvancementTabEndGatewayBackgroundMixin TalentTreeVisibilityMixin PlayerRendererOathstrikeParryMixin LivingEntityOathstrikeMixin PlayerOathstrikeAttackMixin MinecraftOathstrikeLungeMixin; do
+          for class in AdvancementTabAccessor AdvancementsScreenAccessor AdvancementsScreenWindowMixin AdvancementsScreenZoomMixin AdvancementTabTypeLayoutMixin AdvancementTabZoomMixin AdvancementWidgetSelectionMixin TalentTreeNodeOrderMixin AdvancementTabEndGatewayBackgroundMixin TalentTreeVisibilityMixin LivingEntityOathstrikeMixin MinecraftOathstrikeLungeMixin PlayerOathstrikeAttackMixin PlayerRendererOathstrikeParryMixin; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/$class.class"
           done
+          for class in AdvancementScreenLayout AdvancementZoomState TalentHoverTracker TalentScreenMouseEvents; do
+            jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/client/$class.class"
+          done
+          for class in SelectedTalentNode WellspringVesselInventoryClickMixin InventoryScreenSlotAccessor; do
+            if jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/$class.class" || jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/$class.class"; then
+              echo "Obsolete two-step Wellspring inventory interaction class was packaged: $class" >&2
+              exit 1
+            fi
+          done
+          if jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/AdvancementTabTooltipLayoutMixin.class"; then
+            echo "The obsolete fixed-position Talent tooltip mixin was packaged." >&2
+            exit 1
+          fi
+          if jar tf "$JAR" | grep -Eiq 'com/usuup/arcanevault/mixin/betteradvancements/|ArcaneVaultMixinPlugin'; then
+            echo "Retired Better Advancements integration classes remain in the JAR." >&2
+            exit 1
+          fi
+          if unzip -p "$JAR" arcanevault.mixins.json | grep -qi 'betteradvancements'; then
+            echo "Retired Better Advancements mixins remain registered." >&2
+            exit 1
+          fi
+          if unzip -p "$JAR" fabric.mod.json | grep -qi 'betteradvancements'; then
+            echo "Retired Better Advancements metadata remains in the JAR." >&2
+            exit 1
+          fi
           if [ "$UPSTREAM" = "1e813b0c1d4564ef307904dd773d20d756716b58" ]; then
             if jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/PlayerDropWellspringMixin.class"; then
               echo "The obsolete Wellspring Vessel drop blocker must not be packaged." >&2
@@ -70,6 +105,7 @@ jobs:
           fi
           unzip -p "$JAR" fabric.mod.json | grep -q '"id": "arcanevault"'
           unzip -p "$JAR" fabric.mod.json | grep -q '"version": "2.0.0"'
+          unzip -p "$JAR" fabric.mod.json | grep -q '"name": "AV-test-Oathstrike-Buff-Nerf"'
           if unzip -p "$JAR" fabric.mod.json | grep -q '"icon"'; then
             echo "JAR metadata declares an icon that is intentionally excluded from this release." >&2
             exit 1
@@ -90,7 +126,7 @@ jobs:
       - name: Upload clearly labeled profile artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AV-test-Oathstrike-Talent-Lunge-2.0.0
+          name: AV-test-Oathstrike-Buff-Nerf
           path: build/libs/arcane-vault-2.0.0.jar
           if-no-files-found: error
           retention-days: 30
