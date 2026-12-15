@@ -28,7 +28,7 @@ public final class OathstrikeClientInput {
  public static boolean shouldUseParryPose(Minecraft client){return poseTicks>0&&client.player!=null;}
  public static void requestLunge(){
   Minecraft client=Minecraft.getInstance();
-  if(client.screen==null&&client.player!=null&&client.level!=null&&client.hitResult!=null
+  if(client.gui!=null&&client.gui.screen()==null&&client.player!=null&&client.level!=null&&client.hitResult!=null
     &&client.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.MISS
     &&!client.player.isFallFlying()&&OathstrikeEnchantment.getLevel(client.player.getMainHandItem())>=3
     &&ClientPlayNetworking.canSend(OathstrikeLungePayload.TYPE))ClientPlayNetworking.send(new OathstrikeLungePayload(true));
