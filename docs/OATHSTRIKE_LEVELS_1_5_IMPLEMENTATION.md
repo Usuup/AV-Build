@@ -39,7 +39,7 @@
 ## Level III — Lunge
 
 - Input: configurable Left Click by default. Lunge can trigger when the crosshair points into air (MISS) or at an entity; block interaction remains vanilla.
-- When an enemy is targeted, Lunge acts as a gap-closer. It is rejected if the target surface is at most **2.5 blocks** away. During a targeted dash, the server continuously tracks the target and clamps movement so the player stops at a **2.75-block surface gap**, avoiding passing through the target. Target tracking expires safely if the target dies, unloads, or the player starts Elytra flight.
+- When an enemy is targeted, Lunge acts as a gap-closer. It is rejected if the target surface is at most **2.5 blocks** away. At that close range the client does not cancel the vanilla attack, so the player can still swing normally. During a targeted dash, the server continuously tracks the target and clamps movement so the player stops at a **2.75-block surface gap**, avoiding passing through the target. Target tracking expires safely if the target dies, unloads, or the player starts Elytra flight.
 - If no enemy is targeted, the original short forward dash remains available.
 - Costs **15 Leyline XP** per successful use.
 - Dash follows the player's look direction or the validated target direction. It damages hostile enemies and non-allied players crossed by the dash segment for **50% of the held weapon's base attack damage**; potion, enchantment, and other player attack bonuses are excluded. Lunge is disabled during Elytra flight.
@@ -148,4 +148,4 @@
 - Lunge uses **15 Leyline XP**, restores one charge per player-attributed kill while holding Oathstrike, supports both MISS and entity-target activation without intercepting block interaction, rejects enemies within 2.5 blocks, and stops targeted movement at a 2.75-block surface gap. Its Action Bar messages are removed; the text-only HUD is raised and formatted with a space after the charge count.
 - Samsara combat charge values are +15 Parry, +10 Strike Critical, +10 per Whirlwind hit, and +5 per kill. Raw XP Orb conversion is one Karma per five base orb XP, with a persistent 0–4 remainder. The orb hook executes before Alveus/Wellspring multipliers.
 - Samsara now restores full health and food/saturation immediately and applies Resistance V for 40 ticks. The 90-second cooldown and three-color ready aura remain.
-- Automated verification is pending until the source snapshot is mirrored and Build/GameTest run on the mirror. Manual client verification remains pending.
+- Latest complete automated verification before the final close-range input guard: Build #447 passed and GameTest #293 passed **70/70**. The close-range input guard is now added to source and must be included in the next mirror Build/GameTest run. Manual client verification remains pending.

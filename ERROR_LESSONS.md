@@ -607,6 +607,54 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
 7. **Pencegahan**
    - Setelah mengubah daftar required entries, baca ulang keseluruhan loop dan jalankan pemeriksaan negatif untuk setiap resource yang sengaja dihapus.
 
+---
+
+### ArcaneVault — v2.0.0 — Kesalahan ke-AV-011 — 15/12/2026
+
+**Status:** Fixed; GameTest #293 passed 70/70.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Minecraft 26.3 GameTest entity mappings.
+
+1. **Apa yang salah?**
+   - Event-level Lunge kill test tidak dapat dikompilasi karena Zombie tidak lagi berada di package monster lama dan EntityType.ZOMBIE tidak tersedia pada mappings Minecraft 26.3.
+2. **Mengapa salah?**
+   - Minecraft 26.3 memindahkan Zombie ke net.minecraft.world.entity.monster.zombie dan memakai EntityTypes untuk entity constants.
+3. **Bagaimana memperbaikinya?**
+   - Ubah import/class reference menjadi net.minecraft.world.entity.monster.zombie.Zombie dan net.minecraft.world.entity.EntityTypes.ZOMBIE.
+4. **Hasil yang seharusnya?**
+   - GameTest dapat membuat Zombie, memberikan player kill credit, dan memverifikasi charge Lunge bertambah.
+5. **Hasil aktual?**
+   - GameTest #293: **70/70 required tests passed**; Build #447 berhasil.
+6. **Kalau tidak sesuai?**
+   - Periksa Mojang official mappings versi target, jangan menyalin package Entity dari versi Minecraft sebelumnya.
+7. **Pencegahan**
+   - Untuk test entity baru, verifikasi package class dan registry constant langsung terhadap mappings versi target sebelum menulis test.
+
+---
+
+### ArcaneVault — v2.0.0 — Kesalahan ke-AV-012 — 15/12/2026
+
+**Status:** Guard ditambahkan pada source; menunggu Build/GameTest mirror berikutnya.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Lunge client click interception.
+
+1. **Apa yang salah?**
+   - Review client input menunjukkan mixin awal membatalkan vanilla startAttack untuk setiap entity target. Jika target berada <=2.5 block, server menolak Lunge tetapi klik serangan normal sudah telanjur dibatalkan.
+2. **Mengapa salah?**
+   - Server-side distance validation saja tidak cukup ketika client mixin sudah mengambil alih input sebelum serangan vanilla berjalan.
+3. **Bagaimana memperbaikinya?**
+   - Tambahkan pemeriksaan jarak permukaan target pada mixin client. Untuk target <=2.5 block, jangan intercept klik; biarkan serangan vanilla berjalan. Server tetap mengulangi validasi jarak sebelum mengaktifkan Lunge.
+4. **Hasil yang seharusnya?**
+   - Lunge tidak aktif pada jarak dekat, tetapi pemain tetap dapat menyerang normal dengan pedang.
+5. **Hasil aktual?**
+   - Guard sudah ditambahkan pada source; automated verification untuk snapshot terbaru masih menunggu.
+6. **Kalau tidak sesuai?**
+   - Uji target tepat di bawah, tepat pada, dan sedikit di atas batas 2.5 block pada client; pastikan input attack tidak hilang.
+7. **Pencegahan**
+   - Untuk input yang dapat membatalkan vanilla action, validasi kondisi penolakan di client sebelum membatalkan callback, dan tetap validasi ulang di server.
+
 ## Rangkuman & Hubungan Antar-Kesalahan
 
 - **AV-007 (Samsara tooltip):** kesalahan compile-time karena accumulator teks dideklarasikan sebagai `Component`, padahal membutuhkan `MutableComponent`. Sudah diperbaiki dan diverifikasi melalui Build #439 serta GameTest #285 (64/64); pemeriksaan visual manual masih pending. Ini tidak berhubungan dengan insiden hit-test/koordinat Advancement atau urutan sinkronisasi workflow.
