@@ -32,7 +32,7 @@ public final class LeylineXpAccounting {
         // Its availability was resolved once during this player's login flow.
         PenchantProgressIntegration.onExperienceOrbAbsorbed(player);
 
-        // Samsara reads the raw orb value before Alveus/Wellspring multipliers.
+        // Samsara reads the raw orb value before Wellspring's Leyline accounting multiplier (and before any future Alveus XP modifier).
         // The player's normal XP award path remains unchanged.
         OathstrikeService.onSamsaraOrbAbsorbed(player, fullOrbValue);
 

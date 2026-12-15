@@ -196,5 +196,29 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(Math.abs(OathstrikeService.getLungeSafeStopGap()-2.75D)<0.001D,"Targeted Lunge stops 2.75 blocks from the target surface");
   h.succeed();
  }
+ @GameTest public void samsaraOrbPickupUsesRawXpWithAlveusUnlocked(GameTestHelper h){
+  net.minecraft.server.level.ServerPlayer player=h.makeMockServerPlayerInLevel();
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
+  enchantments.set(oathstrike,5);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
+  player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
+  for(int level=1;level<=3;level++){
+   var advancement=player.level().getServer().getAdvancements().get(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,"talent_tree/passive/resource/wellspring_"+level));
+   h.assertTrue(advancement!=null,"Wellspring "+level+" advancement must be registered");
+   player.getAdvancements().award(advancement,"unlock");
+  }
+  var alveus=player.level().getServer().getAdvancements().get(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,"talent_tree/skill/utility/alveus"));
+  h.assertTrue(alveus!=null,"Alveus advancement must be registered");
+  player.getAdvancements().award(alveus,"unlock");
+  h.assertTrue(WellspringVesselService.isAlveusUnlocked(player),"Alveus must be unlocked for the anti-bonus regression case");
+  h.assertTrue(WellspringVesselService.applyLeylineOrbMultiplier(player,5)==35,"Wellspring III must still apply its 7x Leyline accounting multiplier");
+  LeylineXpAccounting.onExperienceOrbPickup(player,5);
+  OathstrikeSavedData.PlayerProgress progress=OathstrikeSavedData.get(player.level().getServer()).get(player.getUUID());
+  h.assertTrue(progress.karma==1&&progress.samsaraOrbXpRemainder==0,"Five raw orb XP points grant exactly one Karma even with Alveus unlocked");
+  h.assertTrue(LeylineXpAccounting.processPlayerExperienceAward(player,5)==20,"Normal player XP award remains intact with Wellspring III");
+  LeylineXpAccounting.clearOrbPickup(player);
+  h.succeed();
+ }
  @Override public void invokeTestMethod(GameTestHelper h,Method m)throws ReflectiveOperationException{m.invoke(this,h);}
 }
