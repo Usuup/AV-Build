@@ -1,6 +1,6 @@
 # Wellspring — Direct Advancement Unlock Design
 
-Status: **ACC — approved by project owner (Usuup), 15 December 2026.**
+Status: **ACC — approved by project owner (Usuup), 15 December 2026. Build #420 and GameTest #266 passed (54/54); manual client verification pending.**
 
 ## Interaction
 

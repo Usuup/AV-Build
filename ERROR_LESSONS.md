@@ -359,7 +359,7 @@ That is a real architectural divergence from the previously working implementati
 
 ## Design change — direct right-click Wellspring Advancement unlock (2026-12-15)
 
-**Status:** ACC design implemented in source; Build/GameTest and in-game client verification pending.
+**Status:** source implementation complete; Build #420 and GameTest #266 passed (54/54); manual in-game client verification pending.
 
 ### Approved interaction
 
@@ -381,7 +381,13 @@ That is a real architectural divergence from the previously working implementati
 - Existing `WellspringVesselService.unlock` remains server-authoritative; no server validation or XP cost rules are weakened.
 - Alveus retains its separate direct-right-click payload behavior.
 
-### Verification checklist
+### Automated verification
+
+- [x] Build #420 passed: https://github.com/Usuup/AV-Build/actions/runs/49455175601
+- [x] GameTest #266 passed: 54/54 required tests: https://github.com/Usuup/AV-Build/actions/runs/49455175657
+- [x] JAR inspected: no SelectedTalentNode, WellspringVesselInventoryClickMixin, or InventoryScreenSlotAccessor classes; no temporary [Talent click]/[Vessel click] diagnostics.
+
+### Manual verification checklist
 
 - [ ] Right-click Wellspring I/II/III with a Vessel; verify the matching payload request reaches the server.
 - [ ] Right-click without a Vessel; verify actionbar feedback and no payload.
