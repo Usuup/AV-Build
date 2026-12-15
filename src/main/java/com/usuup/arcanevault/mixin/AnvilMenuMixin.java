@@ -51,7 +51,6 @@ public abstract class AnvilMenuMixin {
 
         ItemStack preview = OathboundService.createFirstForgingPreview(target);
         ((ItemCombinerMenuAccessor) this).arcanevault$getResultSlots().setItem(0, preview);
-        repairItemCountCost = preview.isEmpty() ? 0 : 1;
         ((AnvilMenuAccessor) this).arcanevault$getCostDataSlot()
                 .set(preview.isEmpty() ? 0 : OathboundService.FIRST_FORGING_XP_COST);
         ((AnvilMenuAccessor) this).arcanevault$setRepairItemCountCost(preview.isEmpty() ? 0 : 1);
@@ -77,8 +76,11 @@ public abstract class AnvilMenuMixin {
             return;
         }
 
-        if (!(player instanceof ServerPlayer serverPlayer)
-                || !OathboundService.commitFirstForging(serverPlayer, input.getItem(0), heirloom, carried)) {
+        // Client prediction must follow vanilla; only the server commits identity.
+        if (!(player instanceof ServerPlayer serverPlayer)) {
+            return;
+        }
+        if (!OathboundService.commitFirstForging(serverPlayer, input.getItem(0), heirloom, carried)) {
             carried.setCount(0);
             ci.cancel();
             return;
