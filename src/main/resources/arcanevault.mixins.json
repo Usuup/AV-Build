@@ -4,6 +4,7 @@
   "package": "com.usuup.arcanevault.mixin",
   "mixins": [
     "AnvilMenuMixin",
+    "AnvilMenuAccessor",
     "ItemCombinerMenuAccessor",
     "AbstractContainerMenuAccessor",
     "SlotAccessor",

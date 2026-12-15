@@ -9,9 +9,7 @@ import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
@@ -22,12 +20,6 @@ import java.util.List;
 /** Adds a server-authoritative 200-level First Forging path to the vanilla Anvil. */
 @Mixin(AnvilMenu.class)
 public abstract class AnvilMenuMixin {
-    @Shadow
-    public abstract void setCost(int value);
-
-    @Shadow
-    public int repairItemCountCost;
-
     @Inject(method = "<init>(ILnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/inventory/ContainerLevelAccess;)V",
             at = @At("TAIL"))
     private void arcanevault$allowHeirloomInAdditionalSlot(int containerId, Inventory inventory,
@@ -60,7 +52,9 @@ public abstract class AnvilMenuMixin {
         ItemStack preview = OathboundService.createFirstForgingPreview(target);
         ((ItemCombinerMenuAccessor) this).arcanevault$getResultSlots().setItem(0, preview);
         repairItemCountCost = preview.isEmpty() ? 0 : 1;
-        setCost(preview.isEmpty() ? 0 : OathboundService.FIRST_FORGING_XP_COST);
+        ((AnvilMenuAccessor) this).arcanevault$getCostDataSlot()
+                .set(preview.isEmpty() ? 0 : OathboundService.FIRST_FORGING_XP_COST);
+        ((AnvilMenuAccessor) this).arcanevault$setRepairItemCountCost(preview.isEmpty() ? 0 : 1);
         ci.cancel();
     }
 
@@ -92,6 +86,6 @@ public abstract class AnvilMenuMixin {
 
         // Let vanilla AnvilMenu.onTake apply the fixed 200-level cost,
         // consume the target plus one Heirloom, and retain normal Anvil wear/sound.
-        repairItemCountCost = 1;
+        ((AnvilMenuAccessor) this).arcanevault$setRepairItemCountCost(1);
     }
 }
