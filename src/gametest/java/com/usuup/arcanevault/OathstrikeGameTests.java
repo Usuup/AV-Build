@@ -6,6 +6,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -322,6 +323,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
   player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
   net.minecraft.world.entity.monster.zombie.Zombie target=new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE,player.level());
+  target.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);
   target.setPos(player.getX(),player.getY(),player.getZ()+4.0D);player.level().addFreshEntity(target);
   net.minecraft.world.phys.Vec3 look=player.getLookAngle().normalize();
   h.assertTrue(look.z>0.99D,"Player look vector faces +Z: "+look);

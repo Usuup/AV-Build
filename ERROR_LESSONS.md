@@ -980,3 +980,29 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 7. **Pencegahan**
    - Movement integration tests must explicitly construct and validate a collision-free corridor at both the starting and terminal positions.
 
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-024 — 15/12/2026
+
+**Status:** Damage fixture isolation committed; CI rerun pending.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Targeted Lunge raw damage assertion.
+
+1. **Apa yang salah?**
+   - The safe-stop GameTest measured 3.444 health damage while the expected raw Lunge damage was 3.5.
+2. **Mengapa salah?**
+   - The Zombie test target has a nonzero base armor attribute, so normal Minecraft armor mitigation reduced the health delta after the correct raw hit amount was applied.
+3. **Bagaimana memperbaikinya?**
+   - Set the test-only Zombie target's Attributes.ARMOR base value to 0 before the safe-stop damage assertion. Do not change production damage or player/target attributes.
+4. **Hasil yang seharusnya?**
+   - With armor neutralized only in the fixture, target health delta equals 50% of the Sword's base attack damage exactly.
+5. **Hasil aktual?**
+   - Test fixture armor isolation committed; CI rerun pending.
+6. **Kalau tidak sesuai?**
+   - Compare raw damage input with post-armor health delta and verify target armor/effects. Keep gameplay armor mitigation intact.
+7. **Pencegahan**
+   - Damage-value GameTests must neutralize unrelated target mitigation or explicitly calculate it; never alter production damage to compensate for a test target's armor.
+
