@@ -145,7 +145,7 @@ public final class OathboundService {
             weaponId = UUID.randomUUID();
         } while (registry.containsWeapon(weaponId));
 
-        if (!registry.registerWeapon(weaponId, "sword", player.serverLevel().getGameTime())) {
+        if (!registry.registerWeapon(weaponId, "sword", player.level().getGameTime())) {
             return false;
         }
 
