@@ -123,8 +123,8 @@ public final class OathboundService {
     }
 
     /**
-     * Commits only after the Anvil result is actually taken. All preconditions are
-     * checked before the registry, output, XP, or catalyst is changed.
+     * Commits the identity only after the Anvil result is actually taken.
+     * Vanilla AnvilMenu.onTake subsequently charges XP and consumes the inputs.
      */
     public static boolean commitFirstForging(ServerPlayer player, ItemStack targetInput,
                                                ItemStack heirloomInput, ItemStack output) {
