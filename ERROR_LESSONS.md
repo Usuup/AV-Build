@@ -850,3 +850,29 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 7. **Pencegahan**
    - Prefer public mapped setters for test setup and verify their visibility against the target Minecraft version.
 
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-019 — 15/12/2026
+
+**Status:** Fixture rotation synchronization committed; CI rerun pending.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Entity rotation interpolation in targeted Lunge GameTests.
+
+1. **Apa yang salah?**
+   - Even after setting the public yaw/pitch fields, the mock player's look vector did not reliably align with the +Z target used by the safe-stop test.
+2. **Mengapa salah?**
+   - Entity view vectors interpolate current and previous rotations. The fixture changed current rotation without synchronizing the previous rotation state.
+3. **Bagaimana memperbaikinya?**
+   - Use the public snapTo(position, yaw, pitch) method to set position and both rotation states consistently; assert the resulting look vector before target placement.
+4. **Hasil yang seharusnya?**
+   - The mock player deterministically faces +Z, and the in-range zombie lies directly within the targeted acquisition corridor.
+5. **Hasil aktual?**
+   - Fixture now uses snapTo and asserts the look vector; CI rerun is pending.
+6. **Kalau tidak sesuai?**
+   - Inspect getLookAngle() and target projection in the GameTest before changing production target selection logic.
+7. **Pencegahan**
+   - Synchronize previous/current entity rotation state in tests that depend on look vectors; assert fixture geometry before invoking gameplay code.
+
