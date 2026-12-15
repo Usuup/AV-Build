@@ -179,8 +179,24 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.succeed();
  }
  @GameTest public void samsaraRecoveryRestoresFullHealthFoodAndBriefResistance(GameTestHelper h){
-  h.assertTrue(OathstrikeService.getSamsaraInvulnerabilityTicks()==40,"Samsara grants two seconds of resistance");
-  h.assertTrue(OathstrikeService.getSamsaraResistanceAmplifier()==4,"Resistance V provides the brief full-damage protection window");
+  net.minecraft.server.level.ServerPlayer player=h.makeMockServerPlayerInLevel();
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
+  enchantments.set(oathstrike,5);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
+  player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
+  player.setHealth(player.getMaxHealth()*0.1F);
+  player.getFoodData().setFoodLevel(2);player.getFoodData().setSaturation(0.0F);
+  OathstrikeSavedData.PlayerProgress progress=OathstrikeSavedData.get(player.level().getServer()).get(player.getUUID());
+  progress.karma=100;progress.samsaraCooldownUntil=0;
+  long now=player.level().getGameTime();
+  OathstrikeService.tryActivateSamsara(player);
+  h.assertTrue(Math.abs(player.getHealth()-player.getMaxHealth())<0.001F,"Samsara instantly restores the player to full health");
+  h.assertTrue(player.getFoodData().getFoodLevel()==20,"Samsara fills the hunger bar");
+  h.assertTrue(Math.abs(player.getFoodData().getSaturationLevel()-20.0F)<0.001F,"Samsara fills saturation");
+  net.minecraft.world.effect.MobEffectInstance resistance=player.getEffect(net.minecraft.world.effect.MobEffects.RESISTANCE);
+  h.assertTrue(resistance!=null&&resistance.getAmplifier()==4&&resistance.getDuration()==40,"Samsara grants Resistance V for exactly 40 ticks");
+  h.assertTrue(progress.karma==0&&progress.samsaraCooldownUntil==now+1800,"Activation consumes Karma and starts the 90-second cooldown");
   h.succeed();
  }
  @GameTest public void lungeKillChargeAndSafeStopAreBounded(GameTestHelper h){
@@ -218,6 +234,24 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(progress.karma==1&&progress.samsaraOrbXpRemainder==0,"Five raw orb XP points grant exactly one Karma even with Alveus unlocked");
   h.assertTrue(LeylineXpAccounting.processPlayerExperienceAward(player,5)==20,"Normal player XP award remains intact with Wellspring III");
   LeylineXpAccounting.clearOrbPickup(player);
+  h.succeed();
+ }
+ @GameTest public void playerCreditedKillRestoresOneLungeCharge(GameTestHelper h){
+  net.minecraft.server.level.ServerPlayer player=h.makeMockServerPlayerInLevel();
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
+  enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
+  player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
+  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);
+  OathstrikeService.requestLunge(player);
+  h.assertTrue(OathstrikeService.getLungeChargeCount(player)==2,"A successful Lunge consumes one charge before the kill");
+  net.minecraft.world.entity.monster.Zombie zombie=new net.minecraft.world.entity.monster.Zombie(net.minecraft.world.entity.EntityType.ZOMBIE,player.level());
+  zombie.setPos(player.getX()+10.0D,player.getY(),player.getZ());
+  player.level().addFreshEntity(zombie);zombie.setHealth(1.0F);
+  boolean killed=zombie.hurtServer((net.minecraft.server.level.ServerLevel)player.level(),player.damageSources().playerAttack(player),100.0F);
+  h.assertTrue(killed&&!zombie.isAlive(),"The mock player must receive credit for the Zombie kill");
+  h.assertTrue(OathstrikeService.getLungeChargeCount(player)==3,"A player-credited kill while holding Oathstrike restores one charge up to maximum");
   h.succeed();
  }
  @Override public void invokeTestMethod(GameTestHelper h,Method m)throws ReflectiveOperationException{m.invoke(this,h);}

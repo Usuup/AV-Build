@@ -106,6 +106,7 @@ public final class OathstrikeService {
  public static int getLungeStreak(int current,boolean success){return success?Math.max(0,current)+1:0;}
  public static int getLungeXpCost(){return LUNGE_XP_COST;}
  public static double getLungeSafeStopGap(){return LUNGE_SAFE_STOP_GAP;}
+ static int getLungeChargeCount(ServerPlayer player){if(player==null)return 0;LungeChargeState state=LUNGE_CHARGES.get(player.getUUID());return state==null?LUNGE_MAX_CHARGES:state.charges();}
  public static boolean isLungeTargetTooClose(double surfaceDistance){return !Double.isFinite(surfaceDistance)||surfaceDistance<=LUNGE_MIN_TARGET_DISTANCE;}
  public static int getSamsaraOrbKarma(int accumulatedXp){return Math.max(0,accumulatedXp)/SAMSARA_ORB_XP_PER_KARMA;}
  public static int getSamsaraOrbRemainder(int accumulatedXp){return Math.max(0,accumulatedXp)%SAMSARA_ORB_XP_PER_KARMA;}
@@ -274,7 +275,7 @@ public final class OathstrikeService {
    level.sendParticles(dust,x,y,z,1,0.015D,0.025D,0.015D,0.0D);
   }
  }
- private static void tryActivateSamsara(ServerPlayer p){
+ static void tryActivateSamsara(ServerPlayer p){
   if(OathstrikeEnchantment.getLevel(p.getMainHandItem())<5)return;
   OathstrikeSavedData data=OathstrikeSavedData.get(p.level().getServer());OathstrikeSavedData.PlayerProgress progress=data.get(p.getUUID());long now=p.level().getGameTime();
   if(!isSamsaraReady(p.getHealth(),p.getMaxHealth(),progress.karma,now,progress.samsaraCooldownUntil))return;
