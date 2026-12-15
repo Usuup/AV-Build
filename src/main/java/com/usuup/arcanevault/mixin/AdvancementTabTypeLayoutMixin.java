@@ -48,7 +48,7 @@ public abstract class AdvancementTabTypeLayoutMixin {
             double mouseY,
             CallbackInfoReturnable<Boolean> cir
     ) {
-        if (Minecraft.getInstance().screen instanceof AdvancementsScreen screen) {
+        if (Minecraft.getInstance().gui.screen() instanceof AdvancementsScreen screen) {
             AdvancementsScreenAccessor accessor = (AdvancementsScreenAccessor) screen;
             int tabLeft = accessor.arcanevault$getLeftPos() + this.getX(index);
             int tabTop = accessor.arcanevault$getTopPos() + this.getY(index);
