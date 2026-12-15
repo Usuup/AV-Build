@@ -2,7 +2,6 @@ package com.usuup.arcanevault.client;
 
 import com.usuup.arcanevault.AlveusUnlockPayload;
 import com.usuup.arcanevault.ArcaneVault;
-import com.usuup.arcanevault.SelectedTalentNode;
 import com.usuup.arcanevault.mixin.AdvancementTabAccessor;
 import com.usuup.arcanevault.mixin.AdvancementsScreenAccessor;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
@@ -10,7 +9,6 @@ import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.advancements.AdvancementTab;
 import net.minecraft.client.gui.screens.advancements.AdvancementWidget;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
@@ -35,10 +33,6 @@ public final class TalentScreenMouseEvents {
                 ScreenMouseEvents.allowMouseClick(screen).register(
                         TalentScreenMouseEvents::allowMouseClick
                 );
-                ScreenEvents.afterExtract(screen).register(
-                        TalentScreenMouseEvents::renderSelectionStatus
-                );
-                ArcaneVault.LOGGER.info("[Talent input] Fabric mouse-click listener registered");
             }
         });
     }
@@ -50,9 +44,6 @@ public final class TalentScreenMouseEvents {
 
         AdvancementsScreenAccessor advancements = (AdvancementsScreenAccessor) screen;
         AdvancementTab selectedTab = advancements.arcanevault$getSelectedTab();
-        logClickDiagnostics(event, selectedTab,
-                advancements.arcanevault$getLeftPos(), advancements.arcanevault$getTopPos());
-
         if (event.button() != 0 && event.button() != 1) {
             return true;
         }
@@ -91,29 +82,31 @@ public final class TalentScreenMouseEvents {
         }
 
         if (event.button() == 0) {
-            SelectedTalentNode.selectWellspring(id);
-            Identifier selected = SelectedTalentNode.getSelectedWellspring();
-            ArcaneVault.LOGGER.info("[Talent click] stored={}", selected);
-            if (id.equals(selected)) {
-                String level = switch (id.getPath()) {
-                    case "talent_tree/passive/resource/wellspring_1" -> "I";
-                    case "talent_tree/passive/resource/wellspring_2" -> "II";
-                    case "talent_tree/passive/resource/wellspring_3" -> "III";
-                    default -> "";
-                };
-                if (!level.isEmpty()) {
-                    showActionbar("Selected: Wellspring " + level
-                            + " — Right-click Wellspring Vessel in inventory to unlock");
-                }
-            } else {
-                showActionbar("Talent node click detected");
+            // Left-click remains vanilla selection/navigation; it does not
+            // create a persistent Wellspring selection state.
+            return true;
+        }
+
+        if (event.button() == 1 && isWellspringNode(id)) {
+            Minecraft minecraft = Minecraft.getInstance();
+            if (minecraft.player == null || !arcanevault$hasWellspringVessel(minecraft)) {
+                showActionbar("Wellspring Vessel not found in inventory");
+                return false;
             }
+            if (!ClientPlayNetworking.canSend(
+                    com.usuup.arcanevault.WellspringUnlockPayload.TYPE)) {
+                showActionbar("Wellspring unlock unavailable: network channel missing");
+                return false;
+            }
+
+            ClientPlayNetworking.send(
+                    new com.usuup.arcanevault.WellspringUnlockPayload(id.toString()));
+            showActionbar("Wellspring unlock request sent: " + arcanevault$roman(wellspringLevel(id)));
             return false;
         }
 
-        if ("talent_tree/skill/utility/alveus".equals(id.getPath())) {
+        if (event.button() == 1 && "talent_tree/skill/utility/alveus".equals(id.getPath())) {
             if (ClientPlayNetworking.canSend(AlveusUnlockPayload.TYPE)) {
-                SelectedTalentNode.clear();
                 ClientPlayNetworking.send(new AlveusUnlockPayload());
                 showActionbar("Alveus unlock request sent");
             } else {
@@ -125,55 +118,6 @@ public final class TalentScreenMouseEvents {
         return true;
     }
 
-    /**
-     * Mirrors AdvancementTabZoomMixin.tick exactly: the screen click is first
-     * moved to the inside-canvas origin, then unscaled with floor rounding.
-     * AdvancementTab's own centered()/scroll state remains in scrollX/scrollY;
-     * do not subtract the viewport center a second time.
-     */
-    private static void logClickDiagnostics(
-            MouseButtonEvent event, AdvancementTab selectedTab, int leftPos, int topPos) {
-        double zoom = AdvancementZoomState.getZoom();
-        double canvasX = Math.floor(
-                (event.x() - AdvancementScreenLayout.insideLeft(leftPos)) / zoom);
-        double canvasY = Math.floor(
-                (event.y() - AdvancementScreenLayout.insideTop(topPos)) / zoom);
-
-        double scrollX = Double.NaN;
-        double scrollY = Double.NaN;
-        String wellspringPosition = "MISSING";
-        String matchedNode = "NONE";
-
-        if (selectedTab != null) {
-            AdvancementTabAccessor tab = (AdvancementTabAccessor) selectedTab;
-            scrollX = tab.arcanevault$getScrollX();
-            scrollY = tab.arcanevault$getScrollY();
-
-            for (AdvancementWidget candidate : tab.arcanevault$getWidgets().values()) {
-                if ("talent_tree/passive/resource/wellspring_1"
-                        .equals(candidate.getAdvancement().id().getPath())) {
-                    wellspringPosition = "(" + candidate.getX() + ", " + candidate.getY() + ")";
-                    break;
-                }
-            }
-
-            AdvancementWidget hovered = TalentHoverTracker.getHovered(selectedTab);
-            if (hovered == null) {
-                hovered = tab.arcanevault$getHovered();
-            }
-            if (hovered != null) {
-                matchedNode = hovered.getAdvancement().id().toString();
-            }
-        }
-
-        ArcaneVault.LOGGER.info(
-                "[Talent click] screen=({}, {}) canvas=({}, {}) scroll=({}, {}) zoom={} "
-                        + "wellspring_1={} match={}",
-                event.x(), event.y(), canvasX, canvasY, scrollX, scrollY, zoom,
-                wellspringPosition, matchedNode
-        );
-    }
-
     private static boolean isInsideCanvas(MouseButtonEvent event, int leftPos, int topPos) {
         double canvasX = event.x() - AdvancementScreenLayout.insideLeft(leftPos);
         double canvasY = event.y() - AdvancementScreenLayout.insideTop(topPos);
@@ -182,47 +126,38 @@ public final class TalentScreenMouseEvents {
                 && canvasY < AdvancementScreenLayout.insideHeight();
     }
 
-    private static void renderSelectionStatus(
-            Screen screen, GuiGraphicsExtractor graphics, int mouseX, int mouseY, float tickProgress) {
-        if (!(screen instanceof AdvancementsScreen)) {
-            return;
-        }
+    private static boolean isWellspringNode(Identifier id) {
+        return ArcaneVault.MOD_ID.equals(id.getNamespace())
+                && wellspringLevel(id) > 0;
+    }
 
-        Identifier selected = SelectedTalentNode.getSelectedWellspring();
-        if (selected == null) {
-            return;
-        }
-
-        String level = switch (selected.getPath()) {
-            case "talent_tree/passive/resource/wellspring_1" -> "I";
-            case "talent_tree/passive/resource/wellspring_2" -> "II";
-            case "talent_tree/passive/resource/wellspring_3" -> "III";
-            default -> null;
+    private static int wellspringLevel(Identifier id) {
+        return switch (id.getPath()) {
+            case "talent_tree/passive/resource/wellspring_1" -> 1;
+            case "talent_tree/passive/resource/wellspring_2" -> 2;
+            case "talent_tree/passive/resource/wellspring_3" -> 3;
+            default -> 0;
         };
-        if (level == null) {
-            return;
+    }
+
+    private static boolean arcanevault$hasWellspringVessel(Minecraft minecraft) {
+        if (minecraft.player == null) return false;
+        for (int slot = 0; slot < minecraft.player.getInventory().getContainerSize(); slot++) {
+            if (minecraft.player.getInventory().getItem(slot)
+                    .is(com.usuup.arcanevault.WellspringVesselItem.INSTANCE)) {
+                return true;
+            }
         }
+        return false;
+    }
 
-        AdvancementsScreenAccessor advancements = (AdvancementsScreenAccessor) screen;
-        int left = AdvancementScreenLayout.insideLeft(advancements.arcanevault$getLeftPos()) + 6;
-        int top = AdvancementScreenLayout.insideTop(advancements.arcanevault$getTopPos());
-        int width = Math.max(1, AdvancementScreenLayout.insideWidth() - 12);
-        int panelHeight = 27;
-        int y = top + AdvancementScreenLayout.insideHeight() - panelHeight - 4;
-
-        String message = "Selected: Wellspring " + level
-                + " — Right-click Wellspring Vessel in inventory";
-        graphics.fill(left - 1, y - 1, left + width + 1, y + panelHeight + 1, 0xFF000000);
-        graphics.fill(left, y, left + width, y + panelHeight, 0xE51A1208);
-        graphics.fill(left, y, left + width, y + 1, 0xFFFFC45C);
-        graphics.textWithWordWrap(
-                Minecraft.getInstance().font,
-                Component.literal(message),
-                left + 5,
-                y + 4,
-                Math.max(1, width - 10),
-                0xFFFFD27A
-        );
+    private static String arcanevault$roman(int level) {
+        return switch (level) {
+            case 1 -> "I";
+            case 2 -> "II";
+            case 3 -> "III";
+            default -> "?";
+        };
     }
 
     private static void showActionbar(String message) {

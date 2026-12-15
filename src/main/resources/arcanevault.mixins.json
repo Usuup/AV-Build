@@ -20,8 +20,6 @@
     "AdvancementTabTypeLayoutMixin",
     "AdvancementTabZoomMixin",
     "AdvancementWidgetSelectionMixin",
-    "WellspringVesselInventoryClickMixin",
-    "InventoryScreenSlotAccessor",
     "AdvancementTabEndGatewayBackgroundMixin",
     "PlayerRendererOathstrikeParryMixin",
     "MinecraftOathstrikeLungeMixin"

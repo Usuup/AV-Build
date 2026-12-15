@@ -5,7 +5,7 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.Identifier;
 
-/** Client request to unlock the selected Wellspring advancement node after using the Vessel in inventory. */
+/** Client request to unlock the Wellspring Advancement node identified by the payload. */
 public record WellspringUnlockPayload(String advancementId) implements CustomPacketPayload {
     public static final Type<WellspringUnlockPayload> TYPE = new Type<>(
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "wellspring_unlock"));

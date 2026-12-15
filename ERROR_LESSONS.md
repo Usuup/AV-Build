@@ -355,3 +355,38 @@ That is a real architectural divergence from the previously working implementati
 - [ ] Test no selection, insufficient XP, out-of-order, already unlocked, unavailable networking, and successful request.
 - [ ] Confirm tabs, zoom, node matching, and Vessel slot detection remain unchanged.
 - [ ] Do not mark fully fixed until client-side confirmation.
+
+
+## Design change — direct right-click Wellspring Advancement unlock (2026-12-15)
+
+**Status:** ACC design implemented in source; Build/GameTest and in-game client verification pending.
+
+### Approved interaction
+
+- Right-click Wellspring I, II, or III directly in the vanilla Advancement screen.
+- The client checks the player's inventory for a Wellspring Vessel and sends `WellspringUnlockPayload` with the exact clicked Advancement ID.
+- The server independently validates the requested node, Vessel presence, next-level order, and stored XP before consuming XP and awarding the Advancement.
+- Client missing-Vessel/network feedback and server validation/success feedback use the actionbar.
+
+### Removed
+
+- The two-step left-click selection plus InventoryScreen Vessel right-click flow.
+- The `SelectedTalentNode` class and disconnect reset.
+- The `WellspringVesselInventoryClickMixin` and its slot accessor / mixin registrations.
+- Temporary `[Talent click]` and `[Vessel click]` diagnostics and the old persistent selected-node status panel.
+
+### Scope preserved
+
+- Advancement hover detection, canvas bounds, coordinates, zoom, tabs, and tab hitboxes are unchanged.
+- Existing `WellspringVesselService.unlock` remains server-authoritative; no server validation or XP cost rules are weakened.
+- Alveus retains its separate direct-right-click payload behavior.
+
+### Verification checklist
+
+- [ ] Right-click Wellspring I/II/III with a Vessel; verify the matching payload request reaches the server.
+- [ ] Right-click without a Vessel; verify actionbar feedback and no payload.
+- [ ] Test insufficient XP, Wellspring II/III out of order, and already-unlocked levels; verify server rejection consumes no XP.
+- [ ] With sufficient XP, verify only the next level unlocks and the correct XP cost is consumed.
+- [ ] Confirm Vessel right-click in Inventory no longer triggers a Wellspring unlock.
+- [ ] Confirm Advancement left-click, zoom, tabs, node hover detection, and Alveus remain functional.
+- [ ] Do not mark client behavior fully verified until the user confirms the in-game test.
