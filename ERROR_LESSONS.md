@@ -327,3 +327,31 @@ That is a real architectural divergence from the previously working implementati
 - [ ] Confirm ordinary item right-clicks and left-click inventory behavior remain unchanged.
 - [ ] Reconfirm Advancement tabs and Wellspring node selection remain working; no Advancement code was changed in this patch.
 - [ ] Do not mark the client regression fully fixed until user confirms in-game results.
+
+
+## Client regression — persist Wellspring selection and move Vessel feedback to actionbar (2026-12-15)
+
+**Status:** source correction applied; public Build/GameTest and manual client verification pending.
+
+### Confirmed failure pattern from Build #416 latest.log
+
+- Advancement logged a successful match for `arcanevault:talent_tree/passive/resource/wellspring_1`.
+- Inventory logged `slot=37 item=arcanevault:wellspring_vessel vessel=true`.
+- Vessel handling then read `selected=null`. The failure is between node matching and shared selection state, not in hitboxes or slot detection.
+
+### Patch applied
+
+- `TalentScreenMouseEvents` logs `[Talent click] stored=<id>` immediately after storing the clicked node.
+- `SelectedTalentNode` explicitly saves valid Wellspring I/II/III IDs and logs requested/stored values. Non-Wellspring IDs are ignored rather than clearing a prior Wellspring selection.
+- Explicit `clear()` calls are logged. There is no screen-close/Esc reset, so closing Advancement does not clear the static selection.
+- All Vessel feedback (no selection, unlock order, already unlocked, insufficient XP, networking unavailable, and unlock request) now uses `Minecraft.gui.hud.setOverlayMessage(...)` instead of chat.
+- Vessel click interception, slot lookup, item recognition, XP/level validation, payload, Advancement coordinates, zoom, tabs, and node hit-test are unchanged.
+
+### Manual verification
+
+- [ ] Click Wellspring I/II/III; confirm saved/stored logs match.
+- [ ] Press Esc, open inventory, right-click Vessel; confirm `selected=<same id>`.
+- [ ] Confirm all Vessel feedback appears in the actionbar and does not add chat lines.
+- [ ] Test no selection, insufficient XP, out-of-order, already unlocked, unavailable networking, and successful request.
+- [ ] Confirm tabs, zoom, node matching, and Vessel slot detection remain unchanged.
+- [ ] Do not mark fully fixed until client-side confirmation.

@@ -93,6 +93,7 @@ public final class TalentScreenMouseEvents {
         if (event.button() == 0) {
             SelectedTalentNode.selectWellspring(id);
             Identifier selected = SelectedTalentNode.getSelectedWellspring();
+            ArcaneVault.LOGGER.info("[Talent click] stored={}", selected);
             if (id.equals(selected)) {
                 String level = switch (id.getPath()) {
                     case "talent_tree/passive/resource/wellspring_1" -> "I";

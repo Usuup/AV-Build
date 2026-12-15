@@ -2,15 +2,18 @@ package com.usuup.arcanevault;
 
 import net.minecraft.resources.Identifier;
 
-/** Client-only selection state for the vanilla Advancement Talent tree. */
 public final class SelectedTalentNode {
     private static Identifier selectedWellspringNode;
 
-    private SelectedTalentNode() {
-    }
+    private SelectedTalentNode() {}
 
     public static void selectWellspring(Identifier advancementId) {
-        selectedWellspringNode = isWellspringNode(advancementId) ? advancementId : null;
+        if (!isWellspringNode(advancementId)) {
+            ArcaneVault.LOGGER.info("[Talent selection] ignored id={}, stored={}", advancementId, selectedWellspringNode);
+            return;
+        }
+        selectedWellspringNode = advancementId;
+        ArcaneVault.LOGGER.info("[Talent selection] saved={}, stored={}", advancementId, selectedWellspringNode);
     }
 
     public static Identifier getSelectedWellspring() {
@@ -18,13 +21,12 @@ public final class SelectedTalentNode {
     }
 
     public static void clear() {
+        ArcaneVault.LOGGER.info("[Talent selection] cleared previous={}", selectedWellspringNode);
         selectedWellspringNode = null;
     }
 
     private static boolean isWellspringNode(Identifier id) {
-        if (id == null || !ArcaneVault.MOD_ID.equals(id.getNamespace())) {
-            return false;
-        }
+        if (id == null || !ArcaneVault.MOD_ID.equals(id.getNamespace())) return false;
         return switch (id.getPath()) {
             case "talent_tree/passive/resource/wellspring_1",
                  "talent_tree/passive/resource/wellspring_2",

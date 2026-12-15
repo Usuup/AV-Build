@@ -83,7 +83,7 @@ public abstract class WellspringVesselInventoryClickMixin {
         ArcaneVault.LOGGER.info("[Vessel click] Wellspring Vessel recognized; selected={}", selectedNode);
 
         if (selectedNode == null) {
-            arcanevault$chat("[ArcaneVault] No Wellspring node selected.");
+            arcanevault$actionbar("[ArcaneVault] No Wellspring node selected.");
             return;
         }
 
@@ -94,18 +94,18 @@ public abstract class WellspringVesselInventoryClickMixin {
             default -> 0;
         };
         if (selectedLevel == 0) {
-            arcanevault$chat("[ArcaneVault] No Wellspring node selected.");
+            arcanevault$actionbar("[ArcaneVault] No Wellspring node selected.");
             return;
         }
 
         int vesselLevel = WellspringVesselService.getStoredLevel(slot.getItem());
         int nextLevel = vesselLevel + 1;
         if (selectedLevel > nextLevel) {
-            arcanevault$chat("[ArcaneVault] Unlock Wellspring " + arcanevault$roman(nextLevel) + " first.");
+            arcanevault$actionbar("[ArcaneVault] Unlock Wellspring " + arcanevault$roman(nextLevel) + " first.");
             return;
         }
         if (selectedLevel < nextLevel) {
-            arcanevault$chat("[ArcaneVault] Wellspring " + arcanevault$roman(selectedLevel)
+            arcanevault$actionbar("[ArcaneVault] Wellspring " + arcanevault$roman(selectedLevel)
                     + " is already unlocked.");
             return;
         }
@@ -113,25 +113,25 @@ public abstract class WellspringVesselInventoryClickMixin {
         int currentXp = WellspringVesselService.getStoredExperience(slot.getItem());
         int requiredXp = WellspringVesselService.requiredExperience(selectedLevel);
         if (currentXp < requiredXp) {
-            arcanevault$chat("[ArcaneVault] Not enough XP in Vessel (Current: "
+            arcanevault$actionbar("[ArcaneVault] Not enough XP in Vessel (Current: "
                     + currentXp + " / Required: " + requiredXp + " XP).");
             return;
         }
 
         if (minecraft.player == null || !ClientPlayNetworking.canSend(WellspringUnlockPayload.TYPE)) {
-            arcanevault$chat("[ArcaneVault] Cannot send Wellspring unlock request (network unavailable).");
+            arcanevault$actionbar("[ArcaneVault] Cannot send Wellspring unlock request (network unavailable).");
             return;
         }
 
         ClientPlayNetworking.send(new WellspringUnlockPayload(selectedNode.toString()));
         ArcaneVault.LOGGER.info("[Vessel click] sent WellspringUnlockPayload for {}", selectedNode);
-        arcanevault$chat("[ArcaneVault] Unlocking Wellspring " + arcanevault$roman(selectedLevel) + "...");
+        arcanevault$actionbar("[ArcaneVault] Unlocking Wellspring " + arcanevault$roman(selectedLevel) + "...");
     }
 
-    private static void arcanevault$chat(String message) {
+    private static void arcanevault$actionbar(String message) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.gui != null) {
-            minecraft.gui.hud.getChat().addClientSystemMessage(Component.literal(message));
+        if (minecraft.gui != null && minecraft.gui.hud != null) {
+            minecraft.gui.hud.setOverlayMessage(Component.literal(message), false);
         }
     }
 
