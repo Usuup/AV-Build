@@ -954,3 +954,29 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 7. **Pencegahan**
    - Reuse validated GameTest world coordinates for visibility-sensitive scenarios instead of relying on the mock player's default origin.
 
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-023 — 15/12/2026
+
+**Status:** Safe-stop collision fixture hardened; CI rerun pending.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Safe-stop damage test corridor and LOS validation after reposition.
+
+1. **Apa yang salah?**
+   - The targeted Lunge safe-stop test reached target acquisition but did not observe the expected target damage.
+2. **Mengapa salah?**
+   - The fixture repositioned the player near the target without first guaranteeing the full player-to-target collision corridor was clear. A block collision could cancel the targeted dash before damage.
+3. **Bagaimana memperbaikinya?**
+   - Clear the fixture corridor at the player's body-height layers, explicitly assert the surface gap equals the 2.75-block safe-stop distance, and assert line of sight again after repositioning before ticking the dash.
+4. **Hasil yang seharusnya?**
+   - The targeted dash reaches a clear safe-stop position and applies exactly one 50%-base-Sword-damage hit.
+5. **Hasil aktual?**
+   - Corridor clearing and post-reposition LOS/damage diagnostics are committed; CI rerun pending.
+6. **Kalau tidak sesuai?**
+   - Read the safe-gap, LOS, expected-damage, and actual-health-delta assertions in order. Do not change production LOS or damage rules to make a fixture pass.
+7. **Pencegahan**
+   - Movement integration tests must explicitly construct and validate a collision-free corridor at both the starting and terminal positions.
+

@@ -313,6 +313,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   ServerPlayer player=h.makeMockServerPlayerInLevel();
   BlockPos origin=h.absolutePos(new BlockPos(1,1,1));
   player.setPos(origin.getX()+0.5D,origin.getY(),origin.getZ()+0.5D);
+  for(int z=0;z<=6;z++)for(int y=0;y<=1;y++)player.level().setBlock(origin.offset(0,y,z),Blocks.AIR.defaultBlockState(),3);
   player.snapTo(player.position(),0.0F,0.0F);
   h.assertTrue(player.getLookAngle().z>0.99D,"Safe-stop fixture faces +Z");
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
@@ -333,9 +334,13 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   OathstrikeService.requestLunge(player);
   h.assertTrue(OathstrikeService.hasTargetedLungeDash(player),"An in-range visible target starts a targeted gap-closer");
   player.setPos(target.getX(),target.getY(),target.getZ()-3.35D);
+  double safeGap=target.distanceTo(player)-(target.getBbWidth()+player.getBbWidth())*0.5D;
+  h.assertTrue(Math.abs(safeGap-OathstrikeService.getLungeSafeStopGap())<0.01D,"Player is positioned at the 2.75-block surface safe stop");
+  h.assertTrue(player.hasLineOfSight(target),"Line of sight remains clear at the safe stop");
   OathstrikeService.tickLungeDash(player,now+1);
   h.assertTrue(!OathstrikeService.hasTargetedLungeDash(player),"The dash ends at the safe-stop point");
-  h.assertTrue(Math.abs(target.getHealth()-(healthBefore-expectedDamage))<0.01F,"Target receives exactly 50 percent base Sword damage at safe stop");
+  float actualDamage=healthBefore-target.getHealth();
+  h.assertTrue(Math.abs(actualDamage-expectedDamage)<0.01F,"Target receives 50 percent base Sword damage at safe stop; expected="+expectedDamage+", actual="+actualDamage);
   float healthAfter=target.getHealth();
   OathstrikeService.tickLungeDash(player,now+2);
   h.assertTrue(Math.abs(target.getHealth()-healthAfter)<0.001F,"The targeted safe-stop hit cannot be applied twice");
