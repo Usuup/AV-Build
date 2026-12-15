@@ -1,7 +1,6 @@
 package com.usuup.arcanevault;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -67,7 +66,7 @@ public final class OathstrikeService {
   ItemStack weapon=p.getMainHandItem();
   float baseDamage=(float)p.getAttributeValue(Attributes.ATTACK_DAMAGE);
   if(baseDamage<=0.0F)return damage;
-  applyStrikeCriticalDurability(weapon,level,p);
+  applyStrikeCriticalDurability(weapon,p);
   level.playSound(null,target.blockPosition(),SoundEvents.PLAYER_ATTACK_CRIT,SoundSource.PLAYERS,1.5F,0.9F);
   level.playSound(null,target.blockPosition(),SoundEvents.PLAYER_ATTACK_STRONG,SoundSource.PLAYERS,1.2F,1.1F);
   level.sendParticles(ParticleTypes.ENCHANTED_HIT,target.getX(),target.getY()+target.getBbHeight()*0.5D,target.getZ(),15,0.3D,0.3D,0.3D,0.08D);
@@ -83,10 +82,9 @@ public final class OathstrikeService {
  }
 
  public static int getStrikeCriticalDurabilityCost(){return STRIKE_CRITICAL_EXTRA_DURABILITY;}
- private static void applyStrikeCriticalDurability(ItemStack weapon,ServerLevel level,ServerPlayer player){
+ private static void applyStrikeCriticalDurability(ItemStack weapon,ServerPlayer player){
   if(weapon.isEmpty()||!weapon.isDamageableItem()||player.getAbilities().instabuild)return;
   int newDamage=weapon.getDamageValue()+STRIKE_CRITICAL_EXTRA_DURABILITY;
-  CriteriaTriggers.ITEM_DURABILITY_CHANGED.trigger(player,weapon,newDamage);
   weapon.setDamageValue(newDamage);
   if(weapon.isBroken()){
    ItemStack broken=weapon.copy();

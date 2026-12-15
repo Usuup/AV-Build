@@ -20,7 +20,7 @@ public final class OathstrikeClientInput {
   }
   while(lungeKey.consumeClick()){
    if(isLungeBoundToLeftClick())continue;
-   if(client.screen==null&&client.player!=null&&client.level!=null&&client.hitResult!=null
+   if(client.gui!=null&&client.gui.screen()==null&&client.player!=null&&client.level!=null&&client.hitResult!=null
      &&client.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.MISS)requestLunge();
   }});
  }
