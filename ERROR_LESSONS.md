@@ -511,7 +511,7 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
 
 ### ArcaneVault — v2.0.0 — Kesalahan ke-AV-008 — 15/12/2026
 
-**Status:** GameTest #288 lulus (68/68) dan kompilasi Java berhasil pada snapshot source e3646378. Build artifact verification masih perlu diselesaikan; inspeksi JAR dan manual client verification belum dilakukan.
+**Status:** Build #448 dan GameTest #294 lulus (70/70); inspeksi JAR final berhasil. Manual client verification masih pending.
 **Repository:** Usuup/ArcaneVault
 **Branch:** feature/oathstrike-levels-1-5
 **Scope:** Oathstrike Level I–V, Lunge, Samsara, Advancement Talent Tree.
@@ -657,6 +657,15 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
 
 ## Rangkuman & Hubungan Antar-Kesalahan
 
-- **AV-007 (Samsara tooltip):** kesalahan compile-time karena accumulator teks dideklarasikan sebagai `Component`, padahal membutuhkan `MutableComponent`. Sudah diperbaiki dan diverifikasi melalui Build #439 serta GameTest #285 (64/64); pemeriksaan visual manual masih pending. Ini tidak berhubungan dengan insiden hit-test/koordinat Advancement atau urutan sinkronisasi workflow.
-- **Pelajaran umum:** klasifikasikan kegagalan berdasarkan tahap pertama yang gagal. Error Java compiler harus diperbaiki pada tipe/signature yang disebut compiler; jangan mengubah mekanik gameplay atau API lain yang tidak terkait.
-- **Pencegahan lintas insiden:** baca pesan compiler lengkap dan file/baris penyebab sebelum memperbaiki. Setelah perubahan, sinkronkan pointer source dan seluruh SHA guard Build/GameTest secara atomik.
+| ID | Masalah utama | Status akhir | Pelajaran kunci |
+|---|---|---|---|
+| AV-007 | Tooltip Samsara: Component vs MutableComponent | Fixed; Build #439, GameTest #285 (64/64) | Gunakan tipe mutable ketika membangun baris tooltip dengan append. |
+| AV-008 | Revisi mekanik Oathstrike Level I–V, Lunge, dan Samsara | Build #448; GameTest #294 (70/70); manual client pending | Sinkronkan cap progression, biaya, event combat, XP orb dasar, cooldown, dan efek aktivasi dalam satu snapshot. |
+| AV-009 | Validator masih mewajibkan max_level 10 | Fixed; Build #442 resource validation passed | Validator harus mengikuti keputusan cap terbaru dan memeriksa node yang harus absen. |
+| AV-010 | Required-entry list masih meminta oathstrike_10.json | Fixed; Build #444/#445 passed | Audit seluruh daftar file yang wajib dan dilarang setelah menghapus resource. |
+| AV-011 | Package Zombie dan EntityTypes berubah pada Minecraft 26.3 | Fixed; GameTest #293 (70/70) | Gunakan Mojang mappings untuk versi target, jangan menyalin package lama. |
+| AV-012 | Client mixin membatalkan serangan vanilla pada jarak dekat | Fixed; Build #448, GameTest #294 (70/70) | Periksa kondisi penolakan di client sebelum mengintersep input; tetap validasi ulang di server. |
+
+- **Pelajaran umum:** klasifikasikan kegagalan berdasarkan tahap pertama yang gagal. Error Java compiler, resource validation, artifact verification, dan perilaku runtime adalah kategori berbeda.
+- **Pencegahan lintas insiden:** baca pesan error lengkap dan file/baris penyebab sebelum memperbaiki. Setelah perubahan source, sinkronkan pointer source dan seluruh SHA guard Build/GameTest secara atomik.
+- **Stable baseline:** seluruh pekerjaan ini hanya menyentuh branch feature/oathstrike-levels-1-5; stable/2.0.0-vanilla-advancements tidak diubah.
