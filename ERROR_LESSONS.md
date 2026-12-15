@@ -611,7 +611,7 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
 
 ### ArcaneVault — v2.0.0 — Kesalahan ke-AV-011 — 15/12/2026
 
-**Status:** Fixed; GameTest #293 passed 70/70.
+**Status:** Fixed; GameTest #293 passed 70/70 and Build #447 passed.
 **Repository:** Usuup/ArcaneVault
 **Branch:** feature/oathstrike-levels-1-5
 **Scope:** Minecraft 26.3 GameTest entity mappings.
@@ -635,7 +635,7 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
 
 ### ArcaneVault — v2.0.0 — Kesalahan ke-AV-012 — 15/12/2026
 
-**Status:** Guard ditambahkan pada source; menunggu Build/GameTest mirror berikutnya.
+**Status:** Fixed; Build #448 passed and GameTest #294 passed 70/70.
 **Repository:** Usuup/ArcaneVault
 **Branch:** feature/oathstrike-levels-1-5
 **Scope:** Lunge client click interception.
@@ -649,7 +649,7 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
 4. **Hasil yang seharusnya?**
    - Lunge tidak aktif pada jarak dekat, tetapi pemain tetap dapat menyerang normal dengan pedang.
 5. **Hasil aktual?**
-   - Guard sudah ditambahkan pada source; automated verification untuk snapshot terbaru masih menunggu.
+   - Guard sudah masuk ke JAR final; Build #448 sukses dan GameTest #294 lulus 70/70. Manual client verification tetap pending.
 6. **Kalau tidak sesuai?**
    - Uji target tepat di bawah, tepat pada, dan sedikit di atas batas 2.5 block pada client; pastikan input attack tidak hilang.
 7. **Pencegahan**

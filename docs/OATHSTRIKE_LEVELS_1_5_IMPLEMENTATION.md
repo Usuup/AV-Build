@@ -148,4 +148,14 @@
 - Lunge uses **15 Leyline XP**, restores one charge per player-attributed kill while holding Oathstrike, supports both MISS and entity-target activation without intercepting block interaction, rejects enemies within 2.5 blocks, and stops targeted movement at a 2.75-block surface gap. Its Action Bar messages are removed; the text-only HUD is raised and formatted with a space after the charge count.
 - Samsara combat charge values are +15 Parry, +10 Strike Critical, +10 per Whirlwind hit, and +5 per kill. Raw XP Orb conversion is one Karma per five base orb XP, with a persistent 0–4 remainder. The orb hook executes before Alveus/Wellspring multipliers.
 - Samsara now restores full health and food/saturation immediately and applies Resistance V for 40 ticks. The 90-second cooldown and three-color ready aura remain.
-- Latest complete automated verification before the final close-range input guard: Build #447 passed and GameTest #293 passed **70/70**. The close-range input guard is now added to source and must be included in the next mirror Build/GameTest run. Manual client verification remains pending.
+- Final automated verification, including the close-range input guard: **Build #448 passed** and **GameTest #294 passed 70/70**. Build artifact ID: 16857920659. Source HEAD: de85807f069a85360700e9a7cbdf6f213d9f5356. Mirror HEAD: de9edfc64a8ac792b9f9316f7e20213a193c58d2. JAR SHA-256: 3d578bd100ca69e0bed268cc2cf3d7b940e937eb6d4e4f65c307bf2e0d369028. JAR inspection confirms max_level=5 and no Level 6–10 Advancement JSON. Manual Minecraft client verification remains pending.
+
+## Final CI and artifact record — December 15, 2026
+
+- Build #448: https://github.com/Usuup/AV-Build/actions/runs/49494291466 — **success**.
+- GameTest #294: https://github.com/Usuup/AV-Build/actions/runs/49494291415 — **70/70 required tests passed**.
+- Artifact: AV-test-Oathstrike-Final-Revision (artifact ID 16857920659).
+- Extracted JAR SHA-256: 3d578bd100ca69e0bed268cc2cf3d7b940e937eb6d4e4f65c307bf2e0d369028.
+- Metadata verified: mod ID arcanevault, version 2.0.0, test display name AV-test-Oathstrike-Final-Revision, Minecraft 26.3, Java >=25, Fabric API =0.167.0+26.3.
+- JAR inspection: Oathstrike max_level 5; only the root plus Levels 1–5 Advancement JSON are packaged; Levels 6–10 are absent. Targeted Lunge, SavedData XP remainder, Samsara status sync, and client input guard classes are present.
+- Manual visual/gameplay verification is still pending and must be completed by loading the JAR in Minecraft.
