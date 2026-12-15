@@ -131,7 +131,7 @@ public final class OathboundGameTests implements CustomTestMethodInvoker {
                 "A valid Netherite Sword and marked Heirloom should commit");
         UUID id = OathboundService.getWeaponUuid(output);
         helper.assertTrue(id != null, "A unique UUID must be written to the forged weapon");
-        helper.assertTrue(OathboundSavedData.get(player.getServer()).containsWeapon(id),
+        helper.assertTrue(OathboundSavedData.get(player.level().getServer()).containsWeapon(id),
                 "The UUID must be registered in World Persistent Registry");
         player.giveExperienceLevels(200);
         ItemStack secondSword = new ItemStack(Items.DIAMOND_SWORD);

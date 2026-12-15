@@ -134,7 +134,7 @@ public final class OathboundService {
             return false;
         }
 
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         if (server == null) {
             return false;
         }
@@ -212,7 +212,7 @@ public final class OathboundService {
     }
 
     public static void captureSoulbound(ServerPlayer player) {
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         if (server == null) {
             return;
         }
@@ -234,7 +234,7 @@ public final class OathboundService {
     }
 
     public static void restoreSoulbound(ServerPlayer player) {
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         if (server == null) {
             return;
         }
@@ -252,7 +252,7 @@ public final class OathboundService {
     }
 
     private static void awardFirstVow(ServerPlayer player) {
-        MinecraftServer server = player.getServer();
+        MinecraftServer server = player.level().getServer();
         if (server == null) {
             return;
         }
