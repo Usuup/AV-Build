@@ -15,7 +15,7 @@
 - Vanilla Husk melee AI remains active.
 - Server-side weapon selection uses the sword at 7.5 blocks or closer and crossbow beyond 7.5 blocks.
 - While target is beyond 7.5 blocks and visible, fire a three-arrow volley every 40 game ticks.
-- Each projectile is ignited for 100 ticks to provide vanilla Flame arrow behavior. Flame is stored on the Crossbow as requested even though vanilla normally restricts Flame compatibility to bows.
+- Each projectile is ignited for 5 seconds (100 ticks) to provide vanilla Flame arrow behavior. Flame is stored on the Crossbow as requested even though vanilla normally restricts Flame compatibility to bows.
 - Oathstrike II Strike Critical applies to direct Remnant melee hits: 75% chance to add 200% of Iron Sword base damage (six points = 12 extra damage). No mob weapon durability surcharge is applied.
 
 ## Global spawn and pity

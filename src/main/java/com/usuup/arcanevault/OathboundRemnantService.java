@@ -219,7 +219,7 @@ public final class OathboundRemnantService {
             AbstractArrow arrow = ProjectileUtil.getMobArrow(husk, arrows, 1.0F, crossbow);
             double dy = target.getY(0.3333333333333333D) - arrow.getY();
             double spread = i * 0.08D;
-            arrow.setSecondsOnFire(100);
+            arrow.igniteForSeconds(5.0F);
             Projectile.spawnProjectileUsingShoot(arrow, level, arrows,
                     dx - dz * spread, dy + horizontal * 0.2D, dz + dx * spread, 1.6F, 0.0F);
         }
@@ -237,7 +237,7 @@ public final class OathboundRemnantService {
     private static long getOverworldDayCount(ServerLevel level) {
         return level.registryAccess().get(Timelines.OVERWORLD_DAY)
                 .map(timeline -> timeline.value().getPeriodCount(level.clockManager()))
-                .orElse(level.getGameTime() / 24_000L);
+                .orElse((int) (level.getGameTime() / 24_000L));
     }
 
     private static void onEntityDeath(Entity entity, DamageSource source) {

@@ -1151,3 +1151,17 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Keep the ranged shot cooldown in a server-runtime UUID map; it is not gameplay progression and resets safely after restart.
 4. **Lesson:** Verify 26.3 Mojang mappings against the target source version; do not port old scoreboard-tag or day-time accessors by memory.
 5. **Verification:** The next CI run must confirm these API changes compile and the new GameTests pass.
+
+---
+
+## ArcaneVault 2.7.0 — AV-009 — Arrow ignition and timeline fallback types
+
+**Status:** Corrected in source; CI re-run pending.  
+**Date:** 2026-12-16  
+**Branch:** `feature/oathbound-stage-2-five-oaths`
+
+1. **Symptom:** `compileJava` reported `AbstractArrow.setSecondsOnFire(int)` missing and a `long cannot be converted to Integer` error in the Full Moon timeline fallback.
+2. **Cause:** Minecraft 26.3 replaced the older fire setter with the entity ignition API and the registered day timeline exposes an Integer period count.
+3. **Fix:** Use `arrow.igniteForSeconds(5.0F)` (100 ticks at normal tick rate) and cast the defensive fallback day count to `int` before passing it to `Optional<Integer>.orElse`.
+4. **Lesson:** For 26.3, use `igniteForSeconds` rather than pre-26.3 fire setters, and match generic Optional fallback types exactly.
+5. **Verification:** Re-run Build and GameTest against the new source SHA.
