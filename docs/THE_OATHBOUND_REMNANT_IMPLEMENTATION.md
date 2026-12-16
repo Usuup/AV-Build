@@ -1,6 +1,6 @@
 # The Oathbound Remnant — Implementation Notes
 
-**Status:** Source implementation added; awaiting Build/GameTest verification.  
+**Status:** Implementation complete; Build passed and all 124 required GameTests passed.\n**Validated mirror commit:** `af081c7155292abe9755220bbbfa930be467ac1e`\n**Build:** [#49830816269](https://github.com/Usuup/AV-Build/actions/runs/49830816269)\n**GameTest:** [#49830815962 — 124/124](https://github.com/Usuup/AV-Build/actions/runs/49830815962)  
 **Branch:** `feature/oathbound-stage-2-five-oaths`
 
 ## Identity and equipment

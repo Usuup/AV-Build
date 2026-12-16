@@ -1165,3 +1165,38 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 3. **Fix:** Use `arrow.igniteForSeconds(5.0F)` (100 ticks at normal tick rate) and cast the defensive fallback day count to `int` before passing it to `Optional<Integer>.orElse`.
 4. **Lesson:** For 26.3, use `igniteForSeconds` rather than pre-26.3 fire setters, and match generic Optional fallback types exactly.
 5. **Verification:** Re-run Build and GameTest against the new source SHA.
+
+
+---
+
+### ArcaneVault 2.7.0 — Oathbound Remnant GameTest integration — 2026-12-16
+
+**Status:** Cause confirmed; tests corrected; final Build and GameTest passed.  
+**Branch:** `feature/oathbound-stage-2-five-oaths`  
+**Environment:** Minecraft 26.3, Fabric Loader 0.20.1, Fabric API 0.167.0+26.3, Java 25, Mojang Official Mappings.
+
+#### Issues found
+
+1. `OathboundRemnantGameTests` implemented `CustomTestMethodInvoker` but omitted the required `invokeTestMethod(GameTestHelper, Method)` override. The GameTest source set therefore failed compilation.
+2. The existing Oathkeeper's Heirloom recipe test still supplied a vanilla Echo Shard after the recipe had been changed to require `arcanevault:damaged_heirloom`. The recipe itself was registered; the test fixture was stale.
+3. The new Targeted Lunge Safe Fall test created a target without orienting the mock player toward it. Target acquisition correctly failed because the fixture did not provide the same clear forward-facing setup used by the existing targeted dash test.
+
+#### Fixes
+
+- Added the required reflection-based `invokeTestMethod` implementation to `OathboundRemnantGameTests`.
+- Updated the recipe fixture to use `DamagedHeirloomItem.createStack()`; ordinary Echo Shards remain invalid ingredients.
+- Rebuilt the Targeted Lunge fixture with a cleared forward corridor, +Z player orientation, line-of-sight assertion, and target acquisition assertion.
+- Updated both ordinary and targeted Safe Fall tests to assert 2.99, 3.0, and 3.01 blocks.
+
+#### Verification
+
+- Build workflow [#49830816269](https://github.com/Usuup/AV-Build/actions/runs/49830816269): success; artifact content/profile verification and upload completed.
+- GameTest workflow [#49830815962](https://github.com/Usuup/AV-Build/actions/runs/49830815962): **124/124 required tests passed**.
+- Earlier failures were confined to the missing test invoker and stale/incorrect test fixtures; no production compile error remained in the final validated snapshot.
+
+#### Prevention
+
+- Every class implementing `CustomTestMethodInvoker` must implement the exact 26.3 interface method.
+- Recipe tests must use the current registered ingredient identity, not a legacy vanilla fixture.
+- Entity-targeting tests must establish player orientation, unobstructed geometry, and target visibility before asserting acquisition.
+- When a gameplay recipe or threshold changes, update every dependent test fixture and boundary assertion in the same source change.
