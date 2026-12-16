@@ -10,6 +10,10 @@
 - Expose a server-side Stage 3 gate that validates all five counters against the same registered Sword UUID and current ownership. Stage 3 and Stage 4 are not implemented.
 
 ### Verification
-- Build, GameTest, JAR inspection, and SHA-256: pending 2.7.0 candidate CI.
-- Manual multiplayer verification: pending owner checklist.
+- **Build #493:** passed on AV-Build (run `49774685931`), release profile, resource validation, packaged-JAR validation and upload passed.
+- **GameTest #339:** **117/117 required tests passed** (run `49774685859`).
+- **JAR:** `arcane-vault-2.7.0.jar`, 281,332 bytes; SHA-256 `cc5d23d6d2bd541178cac6ff324f784e1e2d99bcf94ee1555ff4f504e872be64`.
+- **JAR inspection:** mod ID `arcanevault`, version `2.7.0`, Java 25 / Minecraft 26.3 / Fabric Loader 0.20.1 / Fabric API 0.167.0+26.3, release profile; all Stage 2 quest classes, mixins and five Advancement JSON files are present.
+- **Source runtime commit:** `0d932578446290e01d084ecd8e6ea5804f0c3de6`; **mirror runtime commit:** `8f8e5511c174829f3b5f4534b747ed8e1ec1d220`.
+- Manual multiplayer verification remains pending; CI does not replace a live two-player server test.
 

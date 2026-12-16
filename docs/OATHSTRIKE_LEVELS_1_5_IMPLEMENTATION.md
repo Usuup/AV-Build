@@ -606,3 +606,12 @@ Stage 0 is the only implementation scope currently authorized:
 - Each quest awards its own Advancement milestone at completion. Advancements are presentation only; they are not the progress source of truth. No item or XP rewards are added.
 - The Stage 3 gate is a central server check of registered Sword UUID, current inventory ownership, and all five completed counters for that same UUID. No Void Arena, NBT structure, boss, or Final Forging implementation is included in Stage 2.
 - Build/GameTest/JAR provenance will be appended after the final 2.7.0 mirror CI run.
+
+
+### Stage 2 verification record
+
+- Source runtime commit: `0d932578446290e01d084ecd8e6ea5804f0c3de6`; AV-Build runtime mirror commit: `8f8e5511c174829f3b5f4534b747ed8e1ec1d220`.
+- Build #493 passed (run `49774685931`); GameTest #339 passed with **117/117 required tests** (run `49774685859`).
+- JAR `arcane-vault-2.7.0.jar`, 281,332 bytes; SHA-256 `cc5d23d6d2bd541178cac6ff324f784e1e2d99bcf94ee1555ff4f504e872be64`.
+- JAR inspection confirmed the Stage 2 quest service, client sync, Raid and Zombie Villager mixins, and all five quest Advancement resources.
+- Live multiplayer and in-client gameplay verification remain owner-side acceptance checks.

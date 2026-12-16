@@ -1,4 +1,4 @@
-# ArcaneVault 2.7.0 — Stable
+# ArcaneVault 2.7.0 — Stage 2 Candidate
 
 An enchantment-focused Fabric mod for Minecraft Java Edition 26.3.
 
