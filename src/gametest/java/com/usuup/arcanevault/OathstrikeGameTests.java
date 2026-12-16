@@ -212,7 +212,8 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   state.grantCharge(102);
   h.assertTrue(state.charges()==3,"Kill charge cannot exceed the maximum");
   h.assertTrue(OathstrikeService.isLungeTargetTooClose(2.5D),"Targets at 2.5 blocks or closer are rejected");
-  h.assertTrue(!OathstrikeService.isLungeTargetTooClose(2.51D),"Targets beyond 2.5 blocks may be approached");
+  h.assertTrue(OathstrikeService.isLungeTargetTooClose(2.75D),"Targets at or inside the 2.75-block safe-stop gap are rejected");
+  h.assertTrue(!OathstrikeService.isLungeTargetTooClose(2.7501D),"Targets beyond the 2.75-block safe-stop gap may be approached");
   h.assertTrue(Math.abs(OathstrikeService.getLungeSafeStopGap()-2.75D)<0.001D,"Targeted Lunge stops 2.75 blocks from the target surface");
   h.succeed();
  }
@@ -261,7 +262,8 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
 
  @GameTest public void targetedLungeRangeIsBoundedToSevenBlocks(GameTestHelper h){
   h.assertTrue(!OathstrikeService.isLungeTargetWithinRange(2.5D),"Surface gap at 2.5 blocks is not eligible");
-  h.assertTrue(OathstrikeService.isLungeTargetWithinRange(2.5001D),"Surface gap just above 2.5 is eligible");
+  h.assertTrue(!OathstrikeService.isLungeTargetWithinRange(2.75D),"Surface gap at the 2.75-block safe-stop gap is not eligible");
+  h.assertTrue(OathstrikeService.isLungeTargetWithinRange(2.7501D),"Surface gap just beyond 2.75 is eligible");
   h.assertTrue(OathstrikeService.isLungeTargetWithinRange(7.0D),"Surface gap exactly 7.0 is eligible");
   h.assertTrue(!OathstrikeService.isLungeTargetWithinRange(7.0001D),"Surface gap beyond 7.0 falls back to ordinary dash");
   h.assertTrue(!OathstrikeService.isLungeTargetWithinRange(50.0D),"Distant target cannot be pulled");
@@ -282,7 +284,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   player.level().setBlock(wall,Blocks.STONE.defaultBlockState(),3);
   h.assertTrue(!player.hasLineOfSight(target),"A solid block cancels targeted gap-closing line of sight");
   double surfaceGap=target.distanceTo(player)-(target.getBbWidth()+player.getBbWidth())*0.5D;
-  h.assertTrue(OathstrikeService.isLungeTargetWithinRange(surfaceGap),"LOS test target is inside the 2.5–7.0 range");
+  h.assertTrue(OathstrikeService.isLungeTargetWithinRange(surfaceGap),"LOS test target is inside the 2.75–7.0 range");
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
   Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
   ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
@@ -428,15 +430,13 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   enchantments.set(oathstrike,4);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
   player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
   LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),345,1000);
-  long now=player.level().getGameTime();
   OathstrikeService.requestLunge(player);
   h.assertTrue(OathstrikeService.getLungeChargeCount(player)==2,"Lunge successfully consumes one charge");
   OathstrikeService.onVanillaSweepAttack(player);
   OathstrikeService.onVanillaSweepAttack(player);
-  OathstrikeService.onVanillaSweepAttack(player);
   OathstrikeSavedData.PlayerProgress progress=OathstrikeSavedData.get(player.level().getServer()).get(player.getUUID());
-  h.assertTrue(progress.whirlwindCooldownUntil==now+160,"Whirlwind activates immediately after Lunge with only its own eight-second cooldown");
-  h.assertTrue(progress.sweepAttackCount==0,"Three Sweeping Attacks complete the Whirlwind trigger");
+  h.assertTrue(progress.whirlwindCooldownUntil==0L,"Whirlwind no longer stores or applies an internal cooldown");
+  h.assertTrue(progress.sweepAttackCount==0,"Two Sweeping Attacks complete the Whirlwind trigger immediately after Lunge");
   h.succeed();
  }
 

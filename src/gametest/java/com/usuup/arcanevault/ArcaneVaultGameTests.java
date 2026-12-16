@@ -1588,15 +1588,24 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     public void samsaraExplosionDamagesHostileMobsButNotItsUser(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         float playerHealthBefore = player.getHealth();
-        var zombie = helper.spawn(EntityTypes.ZOMBIE, player.position().add(2.0D, 0.0D, 0.0D));
+        net.minecraft.world.entity.monster.zombie.Zombie zombie =
+                new net.minecraft.world.entity.monster.zombie.Zombie(EntityTypes.ZOMBIE, player.level());
+        zombie.setPos(player.getX() + 2.0D, player.getY(), player.getZ());
+        player.level().addFreshEntity(zombie);
         zombie.setNoAi(true);
         zombie.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);
         float zombieHealthBefore = zombie.getHealth();
 
+        helper.assertTrue(OathstrikeService.isSamsaraEnemyTarget(player, zombie),
+                "A nearby hostile Zombie must pass the Samsara enemy filter");
+        helper.assertTrue(!OathstrikeService.isSamsaraEnemyTarget(player, player),
+                "The Samsara user must fail the area-damage target filter");
         int hitCount = OathstrikeService.applySamsaraExplosion(player, helper.getLevel());
-        helper.assertTrue(hitCount == 1
-                        && Math.abs((zombieHealthBefore - zombie.getHealth()) - 15.0F) < 0.01F,
-                "The server-side Samsara burst must deal exactly fifteen damage to a nearby hostile mob");
+        helper.assertTrue(hitCount == 1,
+                "The server-side Samsara burst must hit exactly one hostile mob; hitCount=" + hitCount);
+        helper.assertTrue(Math.abs((zombieHealthBefore - zombie.getHealth()) - 15.0F) < 0.01F,
+                "The Samsara burst must deal exactly fifteen damage; before=" + zombieHealthBefore
+                        + ", after=" + zombie.getHealth());
         helper.assertTrue(Math.abs(player.getHealth() - playerHealthBefore) < 0.01F,
                 "The Samsara user must never be included in their own area damage");
         helper.succeed();
