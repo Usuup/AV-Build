@@ -1,5 +1,6 @@
 package com.usuup.arcanevault;
 import java.lang.reflect.Method;
+import java.util.UUID;
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.Holder;
@@ -16,8 +17,26 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.phys.Vec3;
 public final class OathstrikeGameTests implements CustomTestMethodInvoker {
+ @GameTest public void oathboundSwordInAnyInventorySlotQualifiesForQuestOwnership(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();
+  UUID weaponId=UUID.randomUUID();
+  OathboundSavedData data=OathboundSavedData.get(player.level().getServer());
+  h.assertTrue(data.registerWeapon(weaponId,"sword",player.level().getGameTime()),"Test sword identity registers");
+  ItemStack sword=new ItemStack(Items.DIAMOND_SWORD);
+  CustomData.update(DataComponents.CUSTOM_DATA,sword,tag->{
+   tag.putBoolean(OathboundService.WEAPON_MARKER,true);
+   tag.putString(OathboundService.WEAPON_UUID,weaponId.toString());
+   tag.putString(OathboundService.WEAPON_STATE,"unawakened");
+  });
+  player.getInventory().setItem(10,sword);
+  h.assertTrue(player.getMainHandItem().isEmpty(),"Test sword is not held in main hand");
+  h.assertTrue(weaponId.equals(OathboundQuestService.getRegisteredSwordUuidInInventory(player)),
+          "Registered Oathbound Sword in an ordinary inventory slot qualifies");
+  h.succeed();
+ }
  @GameTest public void oathstrikeRegistryCapsAtFiveLevels(GameTestHelper h){
   Holder<Enchantment> e=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
   ItemStack sword=new ItemStack(Items.DIAMOND_SWORD);
