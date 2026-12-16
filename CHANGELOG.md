@@ -8,9 +8,13 @@
 - Expand the Samsara tooltip with its title, current stack, cooldown, live status, Karma sources, and XP Orb conversion information.
 
 ### Verification
-- Build and GameTest results: pending current release candidate.
-- JAR inspection and SHA-256: pending current release candidate.
-- Manual client verification: owner checklist pending; CI does not replace in-game testing.
+- **Build #488:** passed on AV-Build (run ID `49771899144`), release profile, resource validation and packaged-JAR validation passed.
+- **GameTest #334:** **108/108 required tests passed** (run ID `49771899182`).
+- **Release JAR:** `arcane-vault-2.6.0.jar`, 257,257 bytes.
+- **SHA-256:** `56cd0eb67a18b4bb22b648d62f1c7fac79e66c753de03dea568d02108a06583d`.
+- **JAR inspection:** mod ID `arcanevault`, version `2.6.0`, Java 25 / Minecraft 26.3 / Fabric Loader 0.20.1 / Fabric API 0.167.0+26.3, release profile. Stage 1 classes and resources are present.
+- **Source snapshot:** `42c4184d1087078b54306bd53b667c41cab789df`; **mirror workflow commit:** `1617c06e33a2c94bf474a1699c5822830c213f5d`.
+- **Manual client verification:** owner checklist remains pending; CI does not replace in-game testing.
 
 ## Unreleased — Oathbound / Oathstrike hotfix
 

@@ -587,5 +587,9 @@ Stage 0 is the only implementation scope currently authorized:
 
 - Stage 1 remains the only Oathbound progression stage implemented in this baseline. Stage 2–4 remain deferred.
 - Lunge safe-fall threshold, forward dash particles, and Samsara tooltip polish are included in the 2.6.0 candidate.
-- Build/GameTest/JAR provenance will be recorded here after CI completes on the final source commit.
+- **Source snapshot:** `42c4184d1087078b54306bd53b667c41cab789df`; **mirror workflow commit:** `1617c06e33a2c94bf474a1699c5822830c213f5d`.
+- **Build #488:** passed (AV-Build run `49771899144`); release profile, resource validation, and packaged-JAR validation passed.
+- **GameTest #334:** **108/108 required tests passed** (AV-Build run `49771899182`).
+- **Artifact:** `arcane-vault-2.6.0.jar`, 257,257 bytes; SHA-256 `56cd0eb67a18b4bb22b648d62f1c7fac79e66c753de03dea568d02108a06583d`.
+- **JAR inspection:** mod ID `arcanevault`, version `2.6.0`, release profile, expected Stage 1 classes and resources present.
 - Owner-side Minecraft client verification remains a separate acceptance step.
