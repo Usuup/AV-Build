@@ -23,6 +23,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -1587,7 +1588,7 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     public void samsaraExplosionDamagesHostileMobsButNotItsUser(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         float playerHealthBefore = player.getHealth();
-        var zombie = helper.spawn(EntityType.ZOMBIE, player.position().add(2.0D, 0.0D, 0.0D));
+        var zombie = helper.spawn(EntityTypes.ZOMBIE, player.position().add(2.0D, 0.0D, 0.0D));
         zombie.setNoAi(true);
         zombie.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);
         float zombieHealthBefore = zombie.getHealth();
