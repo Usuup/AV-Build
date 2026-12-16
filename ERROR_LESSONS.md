@@ -1022,3 +1022,114 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 - Owner's manual in-game client verification remains pending. Automated CI does not replace client verification.
 - Stage 1–4 remain design-only and are not included in this release.
 
+
+
+## Stage 1 First Forging — Minecraft 26.3 ServerPlayer server access
+
+- **Symptom:** CI compilation rejected `ServerPlayer#getServer()` and `ServerPlayer#serverLevel()`; these accessors are not available on the Mojang-mapped Minecraft 26.3 `ServerPlayer`.
+- **Cause:** The implementation used older/common entity access patterns instead of the 26.3 mapped API.
+- **Fix:** Resolve the server through `player.level().getServer()` (null-checked) and game time through `player.level().getGameTime()`. GameTests must use the same level-based access.
+- **Prevention:** Check exact version mappings before relying on a ServerPlayer convenience getter; compile against the project's locked Minecraft 26.3 mappings before mirror promotion.
+
+
+## Stage 1 GameTest — overloaded RecipeManager lookup
+
+- **Symptom:** GameTest compilation reported an ambiguous call to `RecipeManager#getRecipeFor` when the optional recipe hint was passed as an untyped `null`.
+- **Cause:** Minecraft 26.3 exposes overloads whose fourth parameters are `ResourceKey<Recipe<?>>` and `RecipeHolder<T>`; plain null matches both.
+- **Fix:** Cast the absent hint explicitly to `(ResourceKey<Recipe<?>>) null` in the Heirloom crafting GameTest.
+- **Prevention:** When calling overloaded recipe lookup APIs with a nullable hint, use the exact mapped parameter type instead of an untyped null.
+
+
+## Stage 1 GameTest — AnvilMenu cost accessor mapping
+
+- **Symptom:** GameTest server bootstrap failed while applying `AnvilMenuMixin`: the `@Shadow setCost(int)` method was not found in the runtime target class.
+- **Cause:** The mapped method signature exposed by the Javadoc was not a reliable shadow target in the project's Mojang-mapped runtime. The cost and repair-count values are stored as fields on `AnvilMenu`.
+- **Fix:** Replace the method shadow with a dedicated `AnvilMenuAccessor` for the private `cost` DataSlot and `repairItemCountCost` field. Set the DataSlot directly and keep the actual vanilla `onTake` implementation.
+- **Prevention:** Prefer mapped field accessors for menu state where a method shadow is not confirmed against the project's exact runtime mappings; let vanilla result-take logic handle XP, input consumption, and block wear.
+
+
+## Stage 1 GameTest — AnvilMenu result method mapping
+
+- **Symptom:** Runtime Mixin application failed because the target `AnvilMenu` class did not expose `createResultInternal` in the Fabric/Mojang-mapped runtime.
+- **Cause:** The method name from an adjacent loader's 26.3 Javadocs did not match the project's actual Fabric target class.
+- **Fix:** Inject at the mapped `AnvilMenu#createResult()` method, which is present in the project's runtime, and cancel only when the marked Heirloom is in the additional slot.
+- **Prevention:** Validate every injection target against the exact Fabric runtime used by GameTest; do not transfer method names from NeoForge Javadocs without runtime confirmation.
+
+
+## Stage 1 GameTest — new test class not discovered
+
+- **Symptom:** GameTest workflow reported success with only the original 81 tests; the eight new Oathbound tests were compiled but never executed.
+- **Cause:** The repository's Fabric GameTest discovery is wired to the existing `ArcaneVaultGameTests` invoker class. A separate `OathboundGameTests` class was not registered as a test entrypoint.
+- **Fix:** Move the eight Stage 1 methods into the registered `ArcaneVaultGameTests` class and remove the unregistered class. Verify the final runner count is 93, not 81; the eight new methods are included in the registered suite and some pre-existing tests contribute additional cases.
+- **Prevention:** Add GameTests to the established registered invoker class unless the mod's test entrypoint metadata is explicitly extended.
+
+
+## Stage 1 regression — legacy CustomAnvilTransaction API
+
+- **Symptom:** Integrating Stage 1 tests into the registered suite exposed compile errors in pre-existing regression tests that referenced `CustomAnvilTransaction.Tier`, `markCatalyst`, and bound/finalized helpers.
+- **Cause:** The Stage 1 branch had replaced the legacy transaction class with a narrow facade, unintentionally deleting APIs still exercised by the existing 81-test baseline.
+- **Fix:** Restore the legacy class unchanged for regression compatibility. Stage 1 uses `OathboundService` and its dedicated AnvilMenu integration; it does not call the legacy 30/35-level transaction methods.
+- **Prevention:** Do not replace shared legacy test APIs during a feature implementation. Introduce a dedicated service for new progression mechanics and keep unrelated baseline tests compiling.
+
+
+## Stage 1 mirror workflow — source SHA allowlist synchronization
+
+- **Symptom:** A Build workflow rejected a valid feature snapshot before compilation because `UPSTREAM_SOURCE_COMMIT` had advanced but the Build workflow allowlist had not been extended.
+- **Cause:** The mirror pointer, Build allowlist, and GameTest expected SHA were not updated as one atomic mirror change.
+- **Fix:** Update all three values in the same `AV-Build` commit whenever the source branch advances.
+- **Prevention:** Treat upstream pointer, Build allowlist, and GameTest expected SHA as one synchronization unit; verify the exact pointer and allowlist entry before pushing.
+
+## Stage 1 Anvil accessor — stale field reference
+
+- **Symptom:** A follow-up compile still referenced `repairItemCountCost` directly after the Anvil field accessor had been introduced.
+- **Cause:** The Mixin was partially converted from a method/field shadow to accessor-based state but retained one stale direct field assignment.
+- **Fix:** Route both cost and repair-item count writes exclusively through `AnvilMenuAccessor`.
+- **Prevention:** After replacing a Mixin shadow with an accessor, search the entire Mixin for all remaining direct references to the old shadow member before building.
+
+## ArcaneVault hotfix — First Forging Anvil display, Lunge motion, Whirlwind, and Samsara
+
+- **First Forging UI:** The Anvil menu can correctly expose a 200-level cost and allow a Survival pickup while vanilla AnvilScreen still renders its static TOO_EXPENSIVE_TEXT for costs at or above the vanilla threshold. Keep the server-side mayPickup and onTake transaction path authoritative; redirect only the client label for the marked Heirloom + exact 200-level preview. Do not change ordinary Anvil labels or pickup behavior.
+- **Targeted Lunge motion:** A full 3D target vector overwrites the player's vertical velocity and an unclamped initial impulse can cross the 2.75-block safe-stop boundary. Calculate the target direction before spending XP/charges, clamp horizontal velocity to the remaining surface gap, preserve the current Y velocity, and cancel when the target is behind, too close, allied, or no longer visible.
+- **Lunge → Whirlwind:** Resolve hit/miss exactly once when the targeted dash ends. Pre-check the total Leyline XP required for the one-activation miss or two-activation hit outcome to avoid a partial combo. Add one future Sweep credit per successfully paid Lunge-origin Whirlwind; never feed those credits back into the trigger callback.
+- **Whirlwind animation:** Emit the circular sweep sequentially over bounded server ticks rather than sending the full ring in one tick. Bound queued animations per player and randomize rotation direction.
+- **Samsara Karma overflow:** All non-orb Karma sources and XP Orb conversion must share one overflow helper. At 100 Karma, keep accumulating the XP remainder and reduce an active cooldown by two ticks per overflow point, clamped to the current game tick. Do not store overflow for cooldowns that have not started or have already ended.
+- **Samsara AoE and tooltip:** Apply the 15-damage area effect server-side only to living hostile entities and non-allied players within the existing five-block radius. Keep the client tooltip dependent on the existing server status payload and render only the numeric Karma/100 line.
+
+- **Successful Sweep accounting:** Do not infer a Sweep solely from a pre-attack eligibility snapshot. Hook the vanilla attack-visual path after it has classified the actual attack with its `sweepAttack` flag, then count exactly once. This avoids charging Whirlwind progress for ordinary hits or repeated tick callbacks.
+
+- **Minecraft 26.3 entity constants:** Vanilla entity type constants moved from EntityType to EntityTypes. Keep generic EntityType references where needed, but use EntityTypes.ZOMBIE (and the corresponding EntityTypes holder) when spawning vanilla entities in tests.
+
+- **Hotfix regression tests:** When changing a safe-stop threshold, update every pre-existing GameTest expectation as well as the new tests; the approved 2.75-block gap replaces the former 2.5-block eligibility boundary. When lowering Whirlwind from three Sweeps to two and removing its cooldown, update legacy test expectations instead of leaving obsolete three-Sweep/cooldown assertions.
+- **GameTest world coordinates:** GameTestHelper.spawn uses structure-relative coordinates, while makeMockServerPlayerInLevel may place the mock player at world origin. For a target positioned relative to that mock player, instantiate the entity with its EntityTypes factory constructor, set its absolute world position, and add it to the level.
+
+## Stage 1 hotfix — Targeted Lunge fall mitigation expiry boundary
+
+- **Symptom:** The Lunge fall-mitigation state used an inclusive expiry comparison, so a nominal 40-tick window could remain active for 41 tick values.
+- **Cause:** The state was considered active at `now == expiresAt`, and cleanup occurred only after that boundary.
+- **Fix:** Treat expiry as exclusive: active while `now < expiresAt`, and remove the state when `now >= expiresAt`. The configured multiplier remains `0.30F` and the first qualifying fall landing consumes the state.
+- **Verification:** GameTest covers active ticks 100–139 and expiry at tick 140, plus single-landing consumption and the unchanged 70% Lunge-specific reduction.
+- **Damage interpretation:** Vanilla Protection/Feather Falling can reduce fall damage in addition to Lunge. A total observed reduction near 90% can therefore be the combined vanilla + Lunge result, not a second Lunge multiplier. Damage tests that assert the Lunge-specific 70% must isolate vanilla protection or compare against a same-equipment baseline. Do not suppress vanilla protection unless the owner explicitly changes the approved stacking behavior.
+- **Prevention:** Store expiry as an exclusive boundary and keep Lunge-specific mitigation tests separate from unrelated vanilla damage reductions.
+
+## Stage 1 hotfix — Preserve vanilla Anvil additional-slot identity
+
+- **Symptom:** Replacing the Anvil's second input `Slot` after menu construction can produce inconsistent normal-click, shift-click, extraction, or client/server slot behavior.
+- **Cause:** The custom integration replaced a slot object after `ItemCombinerMenu` had already built its menu slot list and vanilla quick-move/synchronization behavior around the original slot definitions.
+- **Fix:** Extend the second input predicate at `AnvilMenu.createInputSlotDefinitions()` by wrapping the second `ItemCombinerMenuSlotDefinition.Builder.withSlot(..., Predicate<ItemStack>)` predicate. Keep the original `Slot` instance and vanilla menu transfer paths.
+- **Verification:** GameTests cover normal cursor placement/removal in input slot 1, shift-click from inventory into input slot 1 while input slot 0 is occupied, and shift-click extraction back into player inventory.
+- **Prevention:** Prefer changing the input predicate at menu slot-definition time; do not replace a live vanilla `Slot` object to add item acceptance.
+
+
+---
+
+## ArcaneVault 2.7.0 — AV-007 — Damaged Heirloom recipe resource validation
+
+**Status:** Cause confirmed; validator updated in AV-Build; full build and GameTest re-run pending.  
+**Date:** 2026-12-16  
+**Branch:** `feature/oathbound-stage-2-five-oaths`
+
+1. **Symptom:** Both Build and GameTest stopped at `tools/validate_resources.py` with `approved Heirloom ingredients changed`. Gradle compilation did not start.
+2. **Cause:** The resource validator still hard-coded `minecraft:echo_shard` as the center ingredient, while the newly approved recipe correctly uses the distinct registry item `arcanevault:damaged_heirloom`.
+3. **Fix:** Updated the mirror validator to expect the custom ingredient and verify its fallback item model resolves to `minecraft:item/echo_shard`.
+4. **Lesson:** Whenever an approved recipe changes to a registered custom item, update both the recipe and project-specific resource validators in the same change. A resource-validation failure is not a Java compile failure.
+5. **Verification:** Validator update committed to AV-Build; the next Build/GameTest run must pass validation before code compilation can be evaluated.
