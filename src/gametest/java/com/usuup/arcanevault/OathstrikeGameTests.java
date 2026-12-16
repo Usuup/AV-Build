@@ -391,6 +391,10 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
  }
  @GameTest public void targetedLungeFallDamageUsesThreeBlockSafeThreshold(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();
+  BlockPos origin=h.absolutePos(new BlockPos(1,1,1));
+  player.setPos(origin.getX()+0.5D,origin.getY(),origin.getZ()+0.5D);
+  for(int z=0;z<=6;z++)for(int y=0;y<=1;y++)player.level().setBlock(origin.offset(0,y,z),Blocks.AIR.defaultBlockState(),3);
+  player.snapTo(player.position(),0.0F,0.0F);
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
   Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
   ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
@@ -399,6 +403,8 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   net.minecraft.world.entity.monster.zombie.Zombie target=new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE,player.level());
   target.setPos(player.getX(),player.getY(),player.getZ()+4.0D);
   player.level().addFreshEntity(target);
+  h.assertTrue(player.hasLineOfSight(target),"Target is visible in the targeted Safe Fall fixture");
+  h.assertTrue(OathstrikeService.findLungeTarget(player,player.getLookAngle().normalize())==target,"Target acquisition selects the in-range entity");
   LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);
   OathstrikeService.requestLunge(player);
   h.assertTrue(OathstrikeService.hasTargetedLungeDash(player),"Eligible visible target starts Targeted Lunge");
