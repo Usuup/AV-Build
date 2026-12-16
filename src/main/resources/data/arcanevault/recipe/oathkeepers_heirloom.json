@@ -10,7 +10,7 @@
     "G": "minecraft:gold_ingot",
     "T": "minecraft:totem_of_undying",
     "S": "minecraft:shield",
-    "E": "minecraft:echo_shard",
+    "E": "arcanevault:damaged_heirloom",
     "I": "minecraft:iron_block"
   },
   "result": {

@@ -18,6 +18,7 @@
   "message.arcanevault.leyline.flex.already_added": "That item is already enabled for Leyline.",
   "message.arcanevault.leyline.flex.not_present": "That item is not currently enabled for Leyline.",
   "item.arcanevault.wellspring_vessel": "Wellspring Vessel",
+  "item.arcanevault.damaged_heirloom": "Damaged Heirloom",
   "message.arcanevault.wellspring.bottle_insufficient_xp": "You need 7 XP points to craft an Experience Bottle.",
   "message.arcanevault.wellspring.bottle_crafted": "Experience Bottle crafted.",
   "message.arcanevault.wellspring.vessel_missing": "You need a Wellspring Vessel in your inventory.",

@@ -26,7 +26,7 @@ Oathstrike is acquired through the dedicated Oathbound forging progression, not 
 | IV | Whirlwind | Triggered by three Sweeping Attacks; costs 8 Leyline XP and has its own 8-second cooldown. Inherits 50% of Sharpness/Smite/Bane damage bonus, Fire Aspect duration, and Knockback strength. Critical effects are excluded. |
 | V | Samsara | Karma-based emergency recovery with its approved cooldown and effects. |
 
-- During the exclusive 40-tick Lunge window, falls of 7 blocks or less deal no fall damage. A fall exceeding 7 blocks consumes the one-use 70% reduction (0.30 multiplier) on the first landing; vanilla Feather Falling/Protection mitigation may still stack. The rule applies to ordinary and Targeted Lunge only.
+- During the exclusive 40-tick Lunge window, falls of `LUNGE_DASH_DISTANCE + 0.5` (currently 3.0 blocks) or less deal no fall damage. A fall exceeding that threshold consumes the one-use 70% reduction (0.30 multiplier) on the first landing; vanilla Feather Falling/Protection mitigation may still stack. The rule applies to ordinary and Targeted Lunge only.
 - Lunge and Whirlwind do not share a cross-skill cooldown; Whirlwind retains its own trigger, cost, and cooldown.
 - Oathstrike remains capped at Level V. Levels VI–X are not part of this release.
 
