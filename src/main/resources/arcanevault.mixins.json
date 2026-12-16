@@ -29,7 +29,8 @@
     "AdvancementWidgetSelectionMixin",
     "AdvancementTabEndGatewayBackgroundMixin",
     "PlayerRendererOathstrikeParryMixin",
-    "MinecraftOathstrikeLungeMixin"
+    "MinecraftOathstrikeLungeMixin",
+    "AnvilScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1

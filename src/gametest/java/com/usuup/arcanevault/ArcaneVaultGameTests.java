@@ -25,6 +25,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.SimpleContainer;
@@ -54,6 +55,7 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     private static final ResourceKey<Enchantment> THERMAL_GLIDE = enchantmentKey("arcanevault", "thermal_glide");
     private static final ResourceKey<Enchantment> TAILWIND = enchantmentKey("arcanevault", "tailwind");
     private static final ResourceKey<Enchantment> PRESERVATION = enchantmentKey("arcanevault", "preservation");
+    private static final ResourceKey<Enchantment> OATHSTRIKE = enchantmentKey("arcanevault", "oathstrike");
     private static final TagKey<Enchantment> PENCHANT_UNIQUE = TagKey.create(
             Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("penchant", "unique"));
     private static final TagKey<Enchantment> PENCHANT_COMMON = TagKey.create(
@@ -1441,6 +1443,163 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
+
+    @GameTest
+    public void whirlwindUsesTwoSweepsNoCooldownAndLungeActivationCounts(GameTestHelper helper) {
+        helper.assertTrue(OathstrikeService.getWhirlwindSweepThreshold() == 2,
+                "Two successful Sweeping Attacks must trigger Whirlwind");
+        helper.assertTrue(OathstrikeService.isWhirlwindReady(0L, Long.MAX_VALUE)
+                        && OathstrikeService.isWhirlwindReady(1_000L, 100_000L),
+                "Whirlwind must not retain an internal or hidden cooldown");
+        helper.assertTrue(OathstrikeService.getWhirlwindXpCost() == 8,
+                "Each Whirlwind activation must still cost eight Leyline XP");
+        helper.assertTrue(OathstrikeService.getLungeWhirlwindActivationCount(false) == 1
+                        && OathstrikeService.getLungeWhirlwindActivationCount(true) == 2,
+                "A missed Targeted Lunge must activate once and a hit must activate twice");
+        helper.assertTrue(OathstrikeService.getLungeWhirlwindSweepCredits(false) == 1
+                        && OathstrikeService.getLungeWhirlwindSweepCredits(true) == 2,
+                "Each Lunge-origin Whirlwind activation must add one future Sweep credit");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void targetedLungeVelocityClampsAtSafeStopAndPreservesVerticalMotion(GameTestHelper helper) {
+        Vec3 nearVelocity = OathstrikeService.getLungeDashVelocity(
+                new Vec3(0.4D, 0.42D, -0.2D), new Vec3(1.0D, 8.0D, 0.0D), 0.25D, 1.15D);
+        helper.assertTrue(Math.abs(nearVelocity.x - 0.25D) < 1.0E-6D
+                        && Math.abs(nearVelocity.y - 0.42D) < 1.0E-6D
+                        && Math.abs(nearVelocity.z) < 1.0E-6D,
+                "Targeted Lunge must clamp horizontal speed to the remaining safe-stop distance and preserve Y velocity");
+
+        Vec3 stoppedVelocity = OathstrikeService.getLungeDashVelocity(
+                new Vec3(0.8D, -0.31D, 0.6D), new Vec3(1.0D, 0.0D, 0.0D), 0.0D, 1.15D);
+        helper.assertTrue(Math.abs(stoppedVelocity.x) < 1.0E-6D
+                        && Math.abs(stoppedVelocity.y + 0.31D) < 1.0E-6D
+                        && Math.abs(stoppedVelocity.z) < 1.0E-6D,
+                "Stopping a dash must cancel horizontal pull without erasing vertical motion");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void samsaraKarmaOverflowReducesCooldownByTwoTicksPerPoint(GameTestHelper helper) {
+        OathstrikeSavedData.PlayerProgress progress = new OathstrikeSavedData.PlayerProgress();
+        progress.karma = 97;
+        progress.samsaraCooldownUntil = 1_000L;
+
+        int overflow = OathstrikeService.applyKarmaGain(progress, 10, 100L);
+        helper.assertTrue(overflow == 7 && progress.karma == 100,
+                "Karma must cap at 100 and report all seven overflow points");
+        helper.assertTrue(progress.samsaraCooldownUntil == 986L,
+                "Seven overflow Karma must reduce the remaining cooldown by fourteen ticks");
+
+        progress.samsaraCooldownUntil = 981L;
+        int additionalOverflow = OathstrikeService.applyKarmaGain(progress, 5, 980L);
+        helper.assertTrue(additionalOverflow == 5 && progress.samsaraCooldownUntil == 980L,
+                "Cooldown reduction must clamp at the current tick and never become negative");
+        helper.assertTrue(OathstrikeService.getSamsaraExplosionDamage() == 15.0F,
+                "Samsara area damage must be exactly fifteen");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void samsaraOrbKarmaKeepsFourPointRemainder(GameTestHelper helper) {
+        helper.assertTrue(OathstrikeService.getSamsaraOrbKarma(4) == 0
+                        && OathstrikeService.getSamsaraOrbRemainder(4) == 4,
+                "Four base XP must remain as a four-point remainder");
+        helper.assertTrue(OathstrikeService.getSamsaraOrbKarma(5) == 1
+                        && OathstrikeService.getSamsaraOrbRemainder(9) == 4,
+                "Every five base XP must grant one Karma and preserve the 0-4 remainder");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void lungeOriginWhirlwindsSpendExactCostAndCreditFutureSweeps(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        addEnchantment(helper, sword, OATHSTRIKE, 5);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+
+        LeylineSavedData bank = LeylineSavedData.get(player.level().getServer());
+        bank.recordExperience(player.getUUID(), 360, 2_000);
+        helper.assertTrue(bank.getBalance(player.getUUID()).bank() == 24,
+                "The fixture must begin with enough Leyline XP for a miss plus a hit combo");
+
+        OathstrikeService.triggerLungeWhirlwinds(player, false);
+        OathstrikeSavedData.PlayerProgress progress = OathstrikeSavedData.get(player.level().getServer())
+                .get(player.getUUID());
+        helper.assertTrue(bank.getBalance(player.getUUID()).bank() == 16
+                        && progress.sweepAttackCount == 1,
+                "A missed Targeted Lunge must pay for one Whirlwind and add one future Sweep credit");
+
+        OathstrikeService.triggerLungeWhirlwinds(player, true);
+        helper.assertTrue(bank.getBalance(player.getUUID()).bank() == 0
+                        && progress.sweepAttackCount == 2,
+                "A hit Targeted Lunge must pay for exactly two Whirlwinds and add two Sweep credits");
+
+        bank.recordExperience(player.getUUID(), 120, 2_000);
+        OathstrikeService.onVanillaSweepAttack(player);
+        helper.assertTrue(bank.getBalance(player.getUUID()).bank() == 0
+                        && progress.sweepAttackCount == 0,
+                "The next ordinary successful Sweep must consume the accumulated Lunge credits without recursion");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void ordinaryWhirlwindTriggersAfterTwoSweepsWithoutCooldown(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        addEnchantment(helper, sword, OATHSTRIKE, 4);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+        LeylineSavedData bank = LeylineSavedData.get(player.level().getServer());
+        bank.recordExperience(player.getUUID(), 240, 2_000);
+
+        OathstrikeService.onVanillaSweepAttack(player);
+        OathstrikeSavedData.PlayerProgress progress = OathstrikeSavedData.get(player.level().getServer())
+                .get(player.getUUID());
+        helper.assertTrue(progress.sweepAttackCount == 1
+                        && bank.getBalance(player.getUUID()).bank() == 16,
+                "One successful Sweep must only accumulate one credit");
+        OathstrikeService.onVanillaSweepAttack(player);
+        helper.assertTrue(progress.sweepAttackCount == 0
+                        && bank.getBalance(player.getUUID()).bank() == 8,
+                "The second successful Sweep must trigger one Whirlwind and spend eight Leyline XP");
+        OathstrikeService.onVanillaSweepAttack(player);
+        OathstrikeService.onVanillaSweepAttack(player);
+        helper.assertTrue(progress.sweepAttackCount == 0
+                        && bank.getBalance(player.getUUID()).bank() == 0,
+                "A second two-Sweep sequence must trigger immediately with no cooldown");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void whirlwindAnimationUsesSequentialClockwiseOrCounterclockwiseAngles(GameTestHelper helper) {
+        double clockwiseStart = OathstrikeService.getWhirlwindAnimationAngle(0, true, 0.0D);
+        double clockwiseNext = OathstrikeService.getWhirlwindAnimationAngle(1, true, 0.0D);
+        double counterclockwiseStart = OathstrikeService.getWhirlwindAnimationAngle(0, false, 0.0D);
+        double counterclockwiseNext = OathstrikeService.getWhirlwindAnimationAngle(1, false, 0.0D);
+        helper.assertTrue(clockwiseNext > clockwiseStart
+                        && counterclockwiseNext < counterclockwiseStart,
+                "Sequential Whirlwind particles must support both randomized rotation directions");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void samsaraExplosionDamagesHostileMobsButNotItsUser(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        float playerHealthBefore = player.getHealth();
+        var zombie = helper.spawn(EntityType.ZOMBIE, player.position().add(2.0D, 0.0D, 0.0D));
+        zombie.setNoAi(true);
+        zombie.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);
+        float zombieHealthBefore = zombie.getHealth();
+
+        int hitCount = OathstrikeService.applySamsaraExplosion(player, helper.getLevel());
+        helper.assertTrue(hitCount == 1
+                        && Math.abs((zombieHealthBefore - zombie.getHealth()) - 15.0F) < 0.01F,
+                "The server-side Samsara burst must deal exactly fifteen damage to a nearby hostile mob");
+        helper.assertTrue(Math.abs(player.getHealth() - playerHealthBefore) < 0.01F,
+                "The Samsara user must never be included in their own area damage");
+        helper.succeed();
+    }
 
     @Override
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {

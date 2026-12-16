@@ -35,49 +35,13 @@ public final class ArcaneVaultClient implements ClientModInitializer {
     }
 
     private static void appendSamsaraTooltip(ItemStack stack, java.util.List<Component> lines) {
-        if (OathstrikeEnchantment.getLevel(stack) < 5) return;
-
-        lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.title")
-                .withStyle(ChatFormatting.DARK_PURPLE));
-        if (!SamsaraClientState.isAvailable()) {
-            lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.sync")
-                    .withStyle(ChatFormatting.DARK_GRAY));
+        if (OathstrikeEnchantment.getLevel(stack) < 5 || !SamsaraClientState.isAvailable()) {
             return;
         }
 
         int karma = SamsaraClientState.getKarma();
-        int filled = Math.max(0, Math.min(10, (int) Math.round(karma / 100.0D * 10.0D)));
-        net.minecraft.network.chat.MutableComponent bar = Component.empty();
-        for (int i = 0; i < 10; i++) {
-            bar.append(Component.literal(i < filled ? "█" : "·").withStyle(
-                    i < filled ? ChatFormatting.DARK_GREEN : ChatFormatting.DARK_GRAY));
-        }
-        lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.karma", bar, karma)
+        lines.add(Component.literal(karma + "/" + OathstrikeService.SAMSARA_MAX_KARMA)
                 .withStyle(ChatFormatting.GOLD));
-
-        int cooldown = SamsaraClientState.getCooldownTicks();
-        if (cooldown > 0) {
-            lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.cooldown",
-                    OathstrikeService.formatSamsaraDuration(cooldown)).withStyle(ChatFormatting.YELLOW));
-        } else {
-            lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.cooldown_ready")
-                    .withStyle(ChatFormatting.GREEN));
-        }
-
-        if (SamsaraClientState.isReady()) {
-            lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.ready")
-                    .withStyle(ChatFormatting.GREEN));
-        } else if (karma >= OathstrikeService.SAMSARA_MAX_KARMA && cooldown > 0) {
-            lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.waiting")
-                    .withStyle(ChatFormatting.YELLOW));
-        } else {
-            lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.charging")
-                    .withStyle(ChatFormatting.GRAY));
-        }
-        lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.gain")
-                .withStyle(ChatFormatting.DARK_GRAY));
-        lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.orb_gain")
-                .withStyle(ChatFormatting.DARK_GRAY));
     }
 
     private static void appendQuarryTooltip(ItemStack stack, java.util.List<Component> lines) {

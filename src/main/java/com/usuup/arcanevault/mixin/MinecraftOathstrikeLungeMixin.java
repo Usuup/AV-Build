@@ -1,6 +1,7 @@
 package com.usuup.arcanevault.mixin;
 import com.usuup.arcanevault.OathstrikeClientInput;
 import com.usuup.arcanevault.OathstrikeEnchantment;
+import com.usuup.arcanevault.OathstrikeService;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -24,6 +25,6 @@ public abstract class MinecraftOathstrikeLungeMixin {
   if(!(client.hitResult instanceof EntityHitResult hit)||client.player==null)return false;
   net.minecraft.world.entity.Entity target=hit.getEntity();
   double surfaceGap=target.distanceTo(client.player)-(target.getBbWidth()+client.player.getBbWidth())*0.5D;
-  return surfaceGap<=2.5D;
+  return OathstrikeService.isLungeTargetTooClose(surfaceGap);
  }
 }

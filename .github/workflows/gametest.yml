@@ -18,7 +18,7 @@ jobs:
       - name: Verify upstream source commit
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$UPSTREAM" = "a8a028fce5f84e5abac6928c8d0a7a62d4a674c9"
+          test "$UPSTREAM" = "6996a9995987abb4b0e222b0920a5115036179cd"
       - name: Set up Temurin Java 25
         uses: actions/setup-java@v4
         with:
