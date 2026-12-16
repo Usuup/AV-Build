@@ -87,6 +87,7 @@ public final class OathboundRemnantService {
         husk.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(40.0D);
         husk.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.45D);
         husk.setHealth(150.0F);
+        husk.addTag("arcanevault:oathbound_remnant");
         husk.setCustomName(Component.literal("The Oathbound Remnant"));
         husk.setCustomNameVisible(true);
         husk.setPersistenceRequired();
