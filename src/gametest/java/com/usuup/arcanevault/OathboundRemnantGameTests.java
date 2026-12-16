@@ -1,5 +1,7 @@
 package com.usuup.arcanevault;
 
+import java.lang.reflect.Method;
+
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.Holder;
@@ -93,4 +95,9 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         h.assertTrue(husk.getMainHandItem().is(Items.IRON_SWORD), "Sword selected at melee range");
         h.succeed();
     }
+    @Override
+    public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
+        method.invoke(this, helper);
+    }
+
 }
