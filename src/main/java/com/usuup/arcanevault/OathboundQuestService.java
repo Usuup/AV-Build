@@ -55,7 +55,7 @@ public final class OathboundQuestService {
  public static void onSuccessfulShieldBlock(ServerPlayer player){
   if(player==null||player.isRemoved())return;
   if(!player.getOffhandItem().is(Items.SHIELD)||PreservationEnchantment.getPreservationLevel(player.getOffhandItem())<3)return;
-  MinecraftServer server=player.level().getServer();UUID id=getRegisteredSwordUuid(player.getMainHandItem(),server);if(id==null)return;
+  MinecraftServer server=player.level().getServer();UUID id=getRegisteredSwordUuidInInventory(player);if(id==null)return;
   if(OathboundSavedData.get(server).incrementQuest(id,OathboundSavedData.Quest.SHIELD))syncPlayer(player);
  }
  public static void onRaidVictory(ServerLevel level,Raid raid,int raidId){
@@ -68,14 +68,14 @@ public final class OathboundQuestService {
   if(!data.claimRaidVictory(dimension,raidId))return;
   Set<UUID> credited=new HashSet<>();
   for(ServerPlayer player:eligible){
-   UUID id=getRegisteredSwordUuid(player.getMainHandItem(),server);
+   UUID id=getRegisteredSwordUuidInInventory(player);
    if(id==null||!credited.add(id))continue;
    if(data.incrementQuest(id,OathboundSavedData.Quest.DEFENDER))syncPlayer(player);
   }
  }
  public static void recordCureStart(ZombieVillager zombie,ServerPlayer player){
   if(zombie==null||player==null||player.isRemoved())return;
-  MinecraftServer server=player.level().getServer();UUID id=getRegisteredSwordUuid(player.getMainHandItem(),server);if(id==null)return;
+  MinecraftServer server=player.level().getServer();UUID id=getRegisteredSwordUuidInInventory(player);if(id==null)return;
   OathboundSavedData.get(server).recordCureStart(zombie.getUUID(),player.getUUID(),id,
    zombie.level().dimension().toString(),zombie.level().getGameTime());
  }
@@ -123,6 +123,15 @@ public final class OathboundQuestService {
   for(int i=0;i<player.getInventory().getContainerSize();i++)
    if(id.equals(OathboundService.getWeaponUuid(player.getInventory().getItem(i))))return true;
   return false;
+ }
+ static UUID getRegisteredSwordUuidInInventory(ServerPlayer player){
+  if(player==null||player.isRemoved())return null;
+  MinecraftServer server=player.level().getServer();if(server==null)return null;
+  for(int slot=0;slot<player.getInventory().getContainerSize();slot++){
+   UUID id=getRegisteredSwordUuid(player.getInventory().getItem(slot),server);
+   if(id!=null)return id;
+  }
+  return null;
  }
  static UUID getRegisteredSwordUuid(ItemStack stack,MinecraftServer server){
   if(server==null)return null;return getRegisteredSwordUuid(OathboundService.getWeaponUuid(stack),OathboundSavedData.get(server));
