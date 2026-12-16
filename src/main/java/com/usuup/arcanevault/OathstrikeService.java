@@ -18,6 +18,7 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
@@ -72,6 +73,16 @@ public final class OathstrikeService {
  public static boolean rollStrikeCritical(float roll){return roll>=0.0F&&roll<0.75F;}
  public static float getStrikeCriticalBonus(float swordBaseDamage){return Math.max(0.0F,swordBaseDamage)*2.0F;}
  public static float applyStrikeCritical(LivingEntity target,ServerLevel level,DamageSource source,float damage){
+  if(source.getEntity() instanceof Husk remnant
+    && OathboundRemnantService.isRemnant(remnant)
+    && source.getDirectEntity()==remnant && target!=remnant && damage>0.0F
+    && OathboundRemnantService.hasOathstrikeII(remnant.getMainHandItem())
+    && rollStrikeCritical(remnant.getRandom().nextFloat())){
+   level.playSound(null,target.blockPosition(),SoundEvents.PLAYER_ATTACK_CRIT,SoundSource.HOSTILE,1.5F,0.9F);
+   level.sendParticles(ParticleTypes.ENCHANTED_HIT,target.getX(),target.getY()+target.getBbHeight()*0.5D,target.getZ(),15,0.3D,0.3D,0.3D,0.08D);
+   level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,target.getX(),target.getY()+target.getBbHeight()*0.5D,target.getZ(),8,0.3D,0.3D,0.3D,0.03D);
+   return damage+OathboundRemnantService.getStrikeCriticalBonus();
+  }
   if(!(source.getEntity() instanceof ServerPlayer p)||source.getDirectEntity()!=p||target==p||damage<=0.0F
     ||OathstrikeEnchantment.getLevel(p.getMainHandItem())<2||!shouldApplyStrikeCritical(WHIRLWIND_DAMAGE.get(),LUNGE_DAMAGE.get())||!rollStrikeCritical(p.getRandom().nextFloat()))return damage;
   ItemStack weapon=p.getMainHandItem();
@@ -121,7 +132,7 @@ public final class OathstrikeService {
  public static boolean shouldApplyStrikeCritical(boolean whirlwindDamage,boolean lungeDamage){return !whirlwindDamage&&!lungeDamage;}
  public static float getLungeFallDamageMultiplier(){return 0.30F;}
  public static boolean isFallMitigationActive(long now,long expiresAt){return now<expiresAt;}
- public static double getLungeSafeFallDistance(){return 7.0D;}
+ public static double getLungeSafeFallDistance(){return LUNGE_DASH_DISTANCE+0.5D;}
  public static boolean shouldSuppressLungeFallDamage(LivingEntity victim,DamageSource source,double fallDistance){
   if(!(victim instanceof ServerPlayer player)||!source.is(DamageTypeTags.IS_FALL))return false;
   FallMitigationState state=FALL_MITIGATIONS.get(player.getUUID());if(state==null)return false;
