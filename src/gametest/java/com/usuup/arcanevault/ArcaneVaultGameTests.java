@@ -1368,7 +1368,7 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     public void heirloomRecipeProducesMarkedEchoShard(GameTestHelper helper) {
         List<ItemStack> grid = List.of(
                 new ItemStack(Items.GOLD_INGOT), new ItemStack(Items.TOTEM_OF_UNDYING), new ItemStack(Items.GOLD_INGOT),
-                new ItemStack(Items.SHIELD), new ItemStack(Items.ECHO_SHARD), new ItemStack(Items.SHIELD),
+                new ItemStack(Items.SHIELD), DamagedHeirloomItem.createStack(), new ItemStack(Items.SHIELD),
                 new ItemStack(Items.GOLD_INGOT), new ItemStack(Items.IRON_BLOCK), new ItemStack(Items.GOLD_INGOT)
         );
         CraftingInput input = CraftingInput.of(3, 3, grid);
