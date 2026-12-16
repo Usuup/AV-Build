@@ -1303,6 +1303,82 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void anvilAdditionalSlotSupportsNormalClickPlacementAndExtraction(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.getLevel().setBlock(pos, Blocks.ANVIL.defaultBlockState(), 3);
+
+        AnvilMenu menu = new AnvilMenu(3, player.getInventory(),
+                ContainerLevelAccess.create(helper.getLevel(), pos));
+        player.containerMenu = menu;
+
+        menu.getSlot(3).set(new ItemStack(Items.DIAMOND_SWORD));
+        menu.clicked(3, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getCarried().is(Items.DIAMOND_SWORD),
+                "Normal pickup must take the target sword from the player inventory");
+        menu.clicked(0, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getCarried().isEmpty()
+                        && menu.getSlot(0).getItem().is(Items.DIAMOND_SWORD),
+                "Normal click must place the target sword in the first Anvil input");
+
+        menu.getSlot(4).set(OathboundService.createHeirloom());
+        menu.clicked(4, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        helper.assertTrue(OathboundService.isMarkedHeirloom(menu.getCarried()),
+                "Normal pickup must preserve the Heirloom marker");
+        menu.clicked(1, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getCarried().isEmpty()
+                        && menu.getSlot(0).getItem().is(Items.DIAMOND_SWORD)
+                        && OathboundService.isMarkedHeirloom(menu.getSlot(1).getItem()),
+                "Clicking the additional input must fill slot 1 without overwriting slot 0");
+
+        menu.clicked(1, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getSlot(1).getItem().isEmpty()
+                        && OathboundService.isMarkedHeirloom(menu.getCarried()),
+                "Normal pickup from the additional input must return the Heirloom to the cursor");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void anvilShiftClickMovesHeirloomIntoAndOutOfAdditionalSlot(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.getLevel().setBlock(pos, Blocks.ANVIL.defaultBlockState(), 3);
+
+        AnvilMenu menu = new AnvilMenu(4, player.getInventory(),
+                ContainerLevelAccess.create(helper.getLevel(), pos));
+        player.containerMenu = menu;
+        menu.getSlot(0).set(new ItemStack(Items.DIAMOND_SWORD));
+        menu.getSlot(4).set(OathboundService.createHeirloom());
+
+        ItemStack shiftedIntoAnvil = menu.quickMoveStack(player, 4);
+        helper.assertTrue(OathboundService.isMarkedHeirloom(shiftedIntoAnvil),
+                "Shift-click from inventory must move the marked Heirloom into the additional input");
+        helper.assertTrue(menu.getSlot(0).getItem().is(Items.DIAMOND_SWORD)
+                        && OathboundService.isMarkedHeirloom(menu.getSlot(1).getItem())
+                        && menu.getSlot(4).getItem().isEmpty(),
+                "Shift-click must keep the first input intact and place the Heirloom in slot 1");
+
+        ItemStack shiftedOutOfAnvil = menu.quickMoveStack(player, 1);
+        helper.assertTrue(OathboundService.isMarkedHeirloom(shiftedOutOfAnvil),
+                "Shift-click from the additional input must return the same marked Heirloom");
+        helper.assertTrue(menu.getSlot(1).getItem().isEmpty(),
+                "Shift-click extraction must clear the additional input slot");
+
+        boolean returnedToInventory = false;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (OathboundService.isMarkedHeirloom(player.getInventory().getItem(i))) {
+                returnedToInventory = true;
+                break;
+            }
+        }
+        helper.assertTrue(returnedToInventory,
+                "The extracted Heirloom must be present in the player's inventory, not stuck in the menu");
+        helper.succeed();
+    }
+
+    @GameTest
     public void firstForgingRejectsInsufficientLevelsWithoutMutatingInputs(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);

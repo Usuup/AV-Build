@@ -3,41 +3,37 @@ package com.usuup.arcanevault.mixin;
 import com.usuup.arcanevault.OathboundService;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AnvilMenu;
-import net.minecraft.world.inventory.ContainerLevelAccess;
-import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import java.util.List;
+import java.util.function.Predicate;
 
 /** Adds a server-authoritative 200-level First Forging path to the vanilla Anvil. */
 @Mixin(AnvilMenu.class)
 public abstract class AnvilMenuMixin {
-    @Inject(method = "<init>(ILnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/world/inventory/ContainerLevelAccess;)V",
-            at = @At("TAIL"))
-    private void arcanevault$allowHeirloomInAdditionalSlot(int containerId, Inventory inventory,
-                                                           ContainerLevelAccess access, CallbackInfo ci) {
-        List<Slot> menuSlots = ((AbstractContainerMenuAccessor) this).arcanevault$getSlots();
-        Container input = ((ItemCombinerMenuAccessor) this).arcanevault$getInputSlots();
-        if (menuSlots.size() <= 1) {
-            return;
-        }
-        Slot original = menuSlots.get(1);
-        int x = ((SlotAccessor) original).arcanevault$getX();
-        int y = ((SlotAccessor) original).arcanevault$getY();
-        menuSlots.set(1, new Slot(input, 1, x, y) {
-            @Override
-            public boolean mayPlace(ItemStack stack) {
-                return OathboundService.isMarkedHeirloom(stack) || original.mayPlace(stack);
-            }
-        });
+    /**
+     * Extend only the vanilla additional-input predicate. Keeping the original Slot instance
+     * preserves ItemCombinerMenu's click, quick-move, extraction, and synchronization behavior.
+     */
+    @ModifyArg(
+            method = "createInputSlotDefinitions",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/inventory/ItemCombinerMenuSlotDefinition$Builder;withSlot(IIILjava/util/function/Predicate;)Lnet/minecraft/world/inventory/ItemCombinerMenuSlotDefinition$Builder;",
+                    ordinal = 1
+            ),
+            index = 3
+    )
+    private static Predicate<ItemStack> arcanevault$allowHeirloomInAdditionalSlot(
+            Predicate<ItemStack> vanillaPredicate) {
+        return stack -> OathboundService.isMarkedHeirloom(stack) || vanillaPredicate.test(stack);
     }
 
     @Inject(method = "createResult", at = @At("HEAD"), cancellable = true)

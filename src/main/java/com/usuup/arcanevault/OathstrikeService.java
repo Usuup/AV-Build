@@ -120,7 +120,7 @@ public final class OathstrikeService {
  public static long getLungeFallMitigationExpiry(long now){return now+getLungeFallMitigationTicks();}
  public static boolean shouldApplyStrikeCritical(boolean whirlwindDamage,boolean lungeDamage){return !whirlwindDamage&&!lungeDamage;}
  public static float getLungeFallDamageMultiplier(){return 0.30F;}
- public static boolean isFallMitigationActive(long now,long expiresAt){return now<=expiresAt;}
+ public static boolean isFallMitigationActive(long now,long expiresAt){return now<expiresAt;}
  public static float applyFallDamageMitigation(LivingEntity victim,DamageSource source,float damage){
   if(!(victim instanceof ServerPlayer player)||!source.is(DamageTypeTags.IS_FALL))return damage;
   FallMitigationState state=FALL_MITIGATIONS.get(player.getUUID());if(state==null)return damage;
@@ -506,7 +506,7 @@ public final class OathstrikeService {
    tickLungeDash(p,now);
    tickWhirlwindAnimations(p);
    FallMitigationState fallState=FALL_MITIGATIONS.get(id);
-   if(fallState!=null&&now>fallState.expiresAt)FALL_MITIGATIONS.remove(id);
+   if(fallState!=null&&now>=fallState.expiresAt)FALL_MITIGATIONS.remove(id);
    boolean showLungeHud=OathstrikeEnchantment.getLevel(p.getMainHandItem())>=3;
    boolean wasVisible=LUNGE_HUD_VISIBLE.getOrDefault(id,false);
    if(showLungeHud){
