@@ -21,7 +21,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Husk;
-import net.minecraft.world.entity.projectile.AbstractArrow;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.Item;
@@ -30,11 +30,13 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.timeline.Timelines;
+import java.util.HashMap;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
+import java.util.UUID;
 
 public final class OathboundRemnantService {
-    public static final String IDENTITY_TAG = "arcanevault:oathbound_remnant";
     public static final int BASE_SPAWN_CHANCE_PERCENT = 10;
     public static final int SPAWN_PITY_INCREMENT_PERCENT = 10;
     public static final int MAX_SPAWN_CHANCE_PERCENT = 100;
@@ -44,7 +46,7 @@ public final class OathboundRemnantService {
     private static final int SPAWN_POSITION_ATTEMPTS = 32;
     private static final double WEAPON_SWITCH_DISTANCE = 7.5D;
     private static final int CROSSBOW_SHOT_INTERVAL_TICKS = 40;
-    private static final String NEXT_SHOT_TAG_PREFIX = "arcanevault:remnant_next_shot:";
+    private static final Map<UUID, Long> NEXT_SHOT_TICK = new HashMap<>();
 
     private OathboundRemnantService() {}
 
@@ -54,7 +56,9 @@ public final class OathboundRemnantService {
     }
 
     public static boolean isRemnant(Entity entity) {
-        return entity instanceof Husk husk && husk.getTags().contains(IDENTITY_TAG);
+        if (!(entity instanceof Husk husk) || !(husk.level() instanceof ServerLevel level)) return false;
+        UUID activeBoss = OathboundRemnantSavedData.get(level.getServer()).getActiveBossUuid();
+        return husk.getUUID().equals(activeBoss);
     }
 
     public static boolean hasOathstrikeII(ItemStack stack) {
@@ -83,7 +87,6 @@ public final class OathboundRemnantService {
         husk.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(40.0D);
         husk.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.45D);
         husk.setHealth(150.0F);
-        husk.addTag(IDENTITY_TAG);
         husk.setCustomName(Component.literal("The Oathbound Remnant"));
         husk.setCustomNameVisible(true);
         husk.setPersistenceRequired();
@@ -134,12 +137,12 @@ public final class OathboundRemnantService {
         if (active != null) {
             Entity entity = level.getEntity(active);
             if (entity instanceof Husk husk && husk.isAlive() && isRemnant(husk)) tickRemnant(husk, level);
-            long activeDay = level.getDayTime() / 24_000L;
+            long activeDay = getOverworldDayCount(level);
             if (isFullMoonDay(activeDay)) data.markFullMoonProcessedWithoutPity(activeDay);
             return;
         }
 
-        long day = level.getDayTime() / 24_000L;
+        long day = getOverworldDayCount(level);
         if (!isFullMoonDay(day) || data.getLastFullMoonDay() == day) return;
         List<ServerPlayer> players = server.getPlayerList().getPlayers().stream()
                 .filter(p -> p.isAlive() && p.level() == level).toList();
@@ -224,19 +227,17 @@ public final class OathboundRemnantService {
     }
 
     private static long getNextShotTick(Husk husk) {
-        for (String tag : husk.getTags()) {
-            if (tag.startsWith(NEXT_SHOT_TAG_PREFIX)) {
-                try { return Long.parseLong(tag.substring(NEXT_SHOT_TAG_PREFIX.length())); }
-                catch (NumberFormatException ignored) { return 0L; }
-            }
-        }
-        return 0L;
+        return NEXT_SHOT_TICK.getOrDefault(husk.getUUID(), 0L);
     }
 
     private static void setNextShotTick(Husk husk, long nextTick) {
-        Set<String> tags = husk.getTags();
-        tags.removeIf(tag -> tag.startsWith(NEXT_SHOT_TAG_PREFIX));
-        husk.addTag(NEXT_SHOT_TAG_PREFIX + nextTick);
+        NEXT_SHOT_TICK.put(husk.getUUID(), nextTick);
+    }
+
+    private static long getOverworldDayCount(ServerLevel level) {
+        return level.registryAccess().get(Timelines.OVERWORLD_DAY)
+                .map(timeline -> timeline.value().getPeriodCount(level.clockManager()))
+                .orElse(level.getGameTime() / 24_000L);
     }
 
     private static void onEntityDeath(Entity entity, DamageSource source) {
@@ -244,6 +245,7 @@ public final class OathboundRemnantService {
                 || !(husk.level() instanceof ServerLevel level)) return;
         OathboundRemnantSavedData data = OathboundRemnantSavedData.get(level.getServer());
         data.clearActiveBoss(husk.getUUID());
+        NEXT_SHOT_TICK.remove(husk.getUUID());
         if (!data.claimDamagedHeirloomDrop(level.getGameTime())) return;
         ItemEntity drop = new ItemEntity(level, husk.getX(), husk.getY() + 0.25D, husk.getZ(),
                 DamagedHeirloomItem.createStack());

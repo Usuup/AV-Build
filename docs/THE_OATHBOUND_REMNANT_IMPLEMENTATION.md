@@ -36,7 +36,7 @@
 - A death during cooldown produces no item and does not extend the cooldown.
 
 ## SavedData
-Separate key `arcanevault:oathbound_remnant_event` keeps existing Stage 1/2 Oathbound SavedData schema untouched. Optional fields persist last Full Moon day, global chance, next global drop tick, and active boss UUID.
+Separate key `arcanevault:oathbound_remnant_event` keeps existing Stage 1/2 Oathbound SavedData schema untouched. Optional fields persist last Full Moon day, global chance, next global drop tick, and active boss UUID. The crossbow shot timer is held in a server-runtime UUID map and safely resets when the server restarts.
 
 ## Scope
 No Void Arena, Fallen Oathkeeper, Sigil, Stage 3 forging or Stage 4 Final Forging is implemented. Stage 1 stable and existing Stage 2 quest requirements remain untouched.

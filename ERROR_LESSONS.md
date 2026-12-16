@@ -1133,3 +1133,21 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 3. **Fix:** Updated the mirror validator to expect the custom ingredient and verify its fallback item model resolves to `minecraft:item/echo_shard`.
 4. **Lesson:** Whenever an approved recipe changes to a registered custom item, update both the recipe and project-specific resource validators in the same change. A resource-validation failure is not a Java compile failure.
 5. **Verification:** Validator update committed to AV-Build; the next Build/GameTest run must pass validation before code compilation can be evaluated.
+
+---
+
+## ArcaneVault 2.7.0 — AV-008 — Minecraft 26.3 Mojang API migration in Remnant service
+
+**Status:** Corrected in source; Build/GameTest re-run pending.  
+**Date:** 2026-12-16  
+**Branch:** `feature/oathbound-stage-2-five-oaths`
+
+1. **Symptom:** `compileJava` reported seven unresolved symbols in `OathboundRemnantService`: `AbstractArrow` package, `Husk.getTags()`, and `ServerLevel.getDayTime()`.
+2. **Cause:** Several older Mojang API assumptions do not match the 26.3 source set.
+3. **Fixes:**
+   - Import `AbstractArrow` from `net.minecraft.world.entity.projectile.arrow`.
+   - Use the persisted active-boss UUID in `OathboundRemnantSavedData` as the authoritative Husk identity instead of scoreboard tags.
+   - Read the Overworld day count through `Timelines.OVERWORLD_DAY` and `level.clockManager()`; use `gameTime` only as a defensive fallback.
+   - Keep the ranged shot cooldown in a server-runtime UUID map; it is not gameplay progression and resets safely after restart.
+4. **Lesson:** Verify 26.3 Mojang mappings against the target source version; do not port old scoreboard-tag or day-time accessors by memory.
+5. **Verification:** The next CI run must confirm these API changes compile and the new GameTests pass.
