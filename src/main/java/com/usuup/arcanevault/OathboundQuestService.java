@@ -13,7 +13,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.monster.illager.AbstractIllager;
 import net.minecraft.world.entity.monster.zombie.ZombieVillager;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.raid.Raid;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -26,7 +26,7 @@ public final class OathboundQuestService {
  public static void register(){
   ServerLivingEntityEvents.AFTER_DEATH.register(OathboundQuestService::onAfterDeath);
   ServerLivingEntityEvents.MOB_CONVERSION.register((previous,converted,context)->{
-   if(previous instanceof ZombieVillager zombie&&converted instanceof Villager){
+   if(previous instanceof ZombieVillager zombie&&converted.getType() == EntityTypes.VILLAGER){
     MinecraftServer server=zombie.level().getServer();if(server!=null)completeCure(server,zombie.getUUID());
    }
   });
@@ -59,7 +59,7 @@ public final class OathboundQuestService {
   if(OathboundSavedData.get(server).incrementQuest(id,OathboundSavedData.Quest.SHIELD))syncPlayer(player);
  }
  public static void onRaidVictory(ServerLevel level,Raid raid,int raidId){
-  String dimension=level.dimension().location().toString();
+  String dimension=level.dimension().toString();
   List<ServerPlayer> eligible=level.getPlayers(p->p.isAlive()&&level.getRaidAt(p.blockPosition())==raid);
   creditRaidVictory(level.getServer(),dimension,raidId,eligible);
  }
@@ -77,7 +77,7 @@ public final class OathboundQuestService {
   if(zombie==null||player==null||player.isRemoved())return;
   MinecraftServer server=player.level().getServer();UUID id=getRegisteredSwordUuid(player.getMainHandItem(),server);if(id==null)return;
   OathboundSavedData.get(server).recordCureStart(zombie.getUUID(),player.getUUID(),id,
-   zombie.level().dimension().location().toString(),zombie.level().getGameTime());
+   zombie.level().dimension().toString(),zombie.level().getGameTime());
  }
  public static void completeCure(MinecraftServer server,UUID zombieId){
   if(server==null||zombieId==null)return;

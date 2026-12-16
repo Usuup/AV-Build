@@ -48,7 +48,7 @@ public final class OathboundSavedData extends SavedData {
  public OathboundSavedData(){this(new HashMap<>(),new HashMap<>(),new HashMap<>(),new HashMap<>(),List.of());}
  private OathboundSavedData(Map<String,WeaponRecord>w,Map<String,List<ItemStack>>p,Map<String,QuestProgress>q,Map<String,CureContext>c,List<String>r){
   weapons=new HashMap<>(w);pendingSoulbound=new HashMap<>();
-  p.forEach((k,v)->pendingSoulbound.put(k,v.stream().filter(x->x!=null&&!x.isEmpty()).map(ItemStack::copy).toList()));
+  p.forEach((k,v)->pendingSoulbound.put(k,new ArrayList<>(v.stream().filter(x->x!=null&&!x.isEmpty()).map(ItemStack::copy).toList())));
   questProgress=new HashMap<>(q);cureContexts=new HashMap<>(c);processedRaidKeys=new HashSet<>(r);
  }
  public static OathboundSavedData get(MinecraftServer server){return server.overworld().getDataStorage().computeIfAbsent(TYPE);}
