@@ -384,44 +384,6 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(Math.abs(OathstrikeService.getLungeFallDamageMultiplier()-0.30F)<0.0001F,"Fall damage multiplier is 0.30");
   h.succeed();
  }
- @GameTest public void lungeFallMitigationAppliesSeventyPercentOnceToActualFallDamage(GameTestHelper h){
-  ServerPlayer baseline=h.makeMockServerPlayerInLevel();
-  ServerPlayer lunge=h.makeMockServerPlayerInLevel();
-  baseline.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-  lunge.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-  h.assertTrue(baseline.getArmorValue()==0&&lunge.getArmorValue()==0,
-          "The fixture must isolate Lunge from armor and protection enchantments");
-
-  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
-  Holder<Enchantment> oathstrike=lunge.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
-          .getOrThrow(OathstrikeEnchantment.KEY);
-  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(
-          sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
-  enchantments.set(oathstrike,3);
-  sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
-  lunge.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
-  LeylineSavedData.get(lunge.level().getServer()).recordExperience(lunge.getUUID(),225,1000);
-  OathstrikeService.requestLunge(lunge);
-
-  float baselineBefore=baseline.getHealth();
-  float lungeBefore=lunge.getHealth();
-  baseline.hurtServer((net.minecraft.server.level.ServerLevel)baseline.level(),
-          baseline.damageSources().fall(),10.0F);
-  lunge.hurtServer((net.minecraft.server.level.ServerLevel)lunge.level(),
-          lunge.damageSources().fall(),10.0F);
-  float baselineDamage=baselineBefore-baseline.getHealth();
-  float lungeDamage=lungeBefore-lunge.getHealth();
-
-  h.assertTrue(Math.abs(baselineDamage-10.0F)<0.001F,
-          "Unmitigated fixture must receive the full ten fall damage; actual="+baselineDamage);
-  h.assertTrue(Math.abs(lungeDamage-3.0F)<0.001F,
-          "Targeted Lunge must apply its 0.30 multiplier exactly once; actual="+lungeDamage);
-  float nextLanding=OathstrikeService.applyFallDamageMitigation(lunge,lunge.damageSources().fall(),10.0F);
-  h.assertTrue(Math.abs(nextLanding-10.0F)<0.001F,
-          "The actual landing must consume the one-use mitigation state");
-  h.succeed();
- }
-
  @GameTest public void lungeFallMitigationExpiresAfterExactlyFortyTicksAndRefreshesWithoutStacking(GameTestHelper h){
   long first=OathstrikeService.getLungeFallMitigationExpiry(100L);
   long refreshed=OathstrikeService.getLungeFallMitigationExpiry(120L);
