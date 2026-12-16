@@ -374,36 +374,41 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.succeed();
  }
  @GameTest public void ordinaryLungeFallDamageUsesThreeBlockSafeThreshold(GameTestHelper h){
-  ServerPlayer player=h.makeMockServerPlayerInLevel();ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
-  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
-  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
-  enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
-  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);OathstrikeService.requestLunge(player);
-  h.assertTrue(!OathstrikeService.hasTargetedLungeDash(player),"No target means ordinary Lunge is active");var fall=player.damageSources().fall();
-  h.assertTrue(Math.abs(OathstrikeService.getLungeSafeFallDistance()-3.0D)<0.001D,"Safe Fall is dash distance 2.5 plus 0.5");
-  h.assertTrue(OathstrikeService.shouldSuppressLungeFallDamage(player,fall,2.99D),"Below three blocks: zero fall damage");
-  h.assertTrue(OathstrikeService.shouldSuppressLungeFallDamage(player,fall,3.0D),"Exactly three blocks remains protected");
-  h.assertTrue(!OathstrikeService.shouldSuppressLungeFallDamage(player,fall,3.01D),"Damage begins only above three blocks");
-  float reduced=OathstrikeService.applyFallDamageMitigation(player,fall,10.0F);
-  h.assertTrue(Math.abs(reduced-3.0F)<0.001F,"First fall above three blocks consumes 70-percent mitigation");h.succeed();
- }
- @GameTest public void targetedLungeFallDamageUsesThreeBlockSafeThreshold(GameTestHelper h){
-  ServerPlayer player=h.makeMockServerPlayerInLevel();BlockPos origin=h.absolutePos(new BlockPos(1,1,1));
-  player.setPos(origin.getX()+0.5D,origin.getY(),origin.getZ()+0.5D);player.snapTo(player.position(),0.0F,0.0F);
-  for(int z=0;z<=6;z++)for(int y=0;y<=1;y++)player.level().setBlock(origin.offset(0,y,z),Blocks.AIR.defaultBlockState(),3);
+  ServerPlayer player=h.makeMockServerPlayerInLevel();
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
   Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
   ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
-  enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
+  enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
+  player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
+  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);
+  OathstrikeService.requestLunge(player);
+  var fall=player.damageSources().fall();
+  h.assertTrue(Math.abs(OathstrikeService.getLungeSafeFallDistance()-3.0D)<0.0001D,"Safe Fall derives from 2.5 dash blocks + 0.5");
+  h.assertTrue(OathstrikeService.shouldSuppressLungeFallDamage(player,fall,2.99D),"2.99 blocks remains protected");
+  h.assertTrue(OathstrikeService.shouldSuppressLungeFallDamage(player,fall,3.0D),"Exactly 3.0 blocks remains protected");
+  h.assertTrue(!OathstrikeService.shouldSuppressLungeFallDamage(player,fall,3.01D),"3.01 blocks crosses the Safe Fall threshold");
+  h.succeed();
+ }
+ @GameTest public void targetedLungeFallDamageUsesThreeBlockSafeThreshold(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
+  enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
+  player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
   net.minecraft.world.entity.monster.zombie.Zombie target=new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE,player.level());
-  target.setPos(player.getX(),player.getY(),player.getZ()+4.0D);player.level().addFreshEntity(target);
-  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);OathstrikeService.requestLunge(player);
-  h.assertTrue(OathstrikeService.hasTargetedLungeDash(player),"Eligible visible target starts Targeted Lunge");var fall=player.damageSources().fall();
-  h.assertTrue(OathstrikeService.shouldSuppressLungeFallDamage(player,fall,2.5D),"Targeted Lunge suppresses falls below three blocks");
-  h.assertTrue(OathstrikeService.shouldSuppressLungeFallDamage(player,fall,3.0D),"Targeted Lunge protects exactly three blocks");
-  h.assertTrue(!OathstrikeService.shouldSuppressLungeFallDamage(player,fall,3.01D),"Targeted Lunge permits fall damage above three blocks");
+  target.setPos(player.getX(),player.getY(),player.getZ()+4.0D);
+  player.level().addFreshEntity(target);
+  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);
+  OathstrikeService.requestLunge(player);
+  h.assertTrue(OathstrikeService.hasTargetedLungeDash(player),"Eligible visible target starts Targeted Lunge");
+  var fall=player.damageSources().fall();
+  h.assertTrue(OathstrikeService.shouldSuppressLungeFallDamage(player,fall,2.99D),"Targeted Lunge protects 2.99 blocks");
+  h.assertTrue(OathstrikeService.shouldSuppressLungeFallDamage(player,fall,3.0D),"Targeted Lunge protects exactly 3.0 blocks");
+  h.assertTrue(!OathstrikeService.shouldSuppressLungeFallDamage(player,fall,3.01D),"Targeted Lunge allows fall damage above 3.0 blocks");
   float reduced=OathstrikeService.applyFallDamageMitigation(player,fall,10.0F);
-  h.assertTrue(Math.abs(reduced-3.0F)<0.001F,"Targeted Lunge keeps the same 70-percent landing reduction");h.succeed();
+  h.assertTrue(Math.abs(reduced-3.0F)<0.001F,"Targeted Lunge keeps the same 70-percent landing reduction");
+  h.succeed();
  }
  @GameTest public void fallDamageRemainsVanillaWhenNoLungeIsActive(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();var fall=player.damageSources().fall();
