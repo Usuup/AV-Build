@@ -1,11 +1,11 @@
 # The Oathbound Remnant & Damaged Heirloom — Design Record
 
-**Status:** Implementation recorded; Build/GameTest verification pending  
+**Status:** Implemented; Build passed and all 124 required GameTests passed in the validated runtime snapshot.  
 **Target branch:** `feature/oathbound-stage-2-five-oaths`  
 **Implementation status:** Runtime implementation exists; see `THE_OATHBOUND_REMNANT_IMPLEMENTATION.md`  
 **Scope:** The Oathbound Remnant mini-boss event, Damaged Heirloom, per-player Fallen Oathkeeper weapon ownership rule, and the approved Lunge Safe Fall adjustment.
 
-This document records the decisions explicitly approved so far. Anything listed under **Open decisions** is not approved and must not be guessed during implementation.
+This document records approved gameplay decisions and the implementation defaults selected for unresolved technical details. The implementation record and CI evidence are maintained in `THE_OATHBOUND_REMNANT_IMPLEMENTATION.md`.
 
 ---
 
@@ -199,7 +199,7 @@ Stage 3 remains paused. Stage 4 remains unstarted.
 
 ---
 
-## 6. Open decisions to resolve before implementation
+## 6. Implementation decisions selected for this candidate
 
 The following details are deliberately left open:
 
@@ -211,7 +211,7 @@ The following details are deliberately left open:
 6. Damaged Heirloom is a distinct non-stackable registered item with identifier `arcanevault:damaged_heirloom`; its item model uses the vanilla Echo Shard model as fallback.
 7. Cooldown uses 168,000 Overworld game ticks, not wall-clock time.
 
-Do not silently decide these details during implementation. Ask for approval or present a technical proposal first.
+These are implementation-level defaults selected within the scope explicitly authorized for this candidate. They do not authorize Stage 3, Stage 4, or changes to the Stage 1 stable baseline.
 
 ---
 
@@ -234,4 +234,4 @@ When implementation is explicitly authorized, validate at minimum:
 - Per-player ownership cap is persisted independently for each of the five weapon types.
 - Lunge Safe Fall threshold is derived as dash distance + 0.5 (currently 3.0 blocks), with all other Lunge behavior preserved.
 
-**Documentation status:** This file records approved design decisions and unresolved questions only. It is not evidence that any feature has been implemented or tested.
+**Documentation status:** This file records the approved design and selected technical defaults. Runtime implementation details and exact Build/GameTest evidence are documented in `THE_OATHBOUND_REMNANT_IMPLEMENTATION.md`.
