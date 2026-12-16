@@ -39,5 +39,14 @@
   "tooltip.arcanevault.oathstrike.samsara.waiting": "Status: Fully charged — waiting for cooldown",
   "tooltip.arcanevault.oathstrike.samsara.charging": "Status: Charging",
   "tooltip.arcanevault.oathstrike.samsara.gain": "Karma: +15 Parry; +10 Strike Critical; +10 per Whirlwind hit; +5 per kill",
-  "tooltip.arcanevault.oathstrike.samsara.orb_gain": "XP Orbs: +1 Karma per 5 base XP (Alveus bonus excluded)"
+  "tooltip.arcanevault.oathstrike.samsara.orb_gain": "XP Orbs: +1 Karma per 5 base XP (Alveus bonus excluded)",
+  "tooltip.arcanevault.oathbound.quests.title": "The Five Oaths",
+  "tooltip.arcanevault.oathbound.quests.sync": "Progress: waiting for server sync",
+  "tooltip.arcanevault.oathbound.quests.defender": "Defender of the Realm: %s/5",
+  "tooltip.arcanevault.oathbound.quests.slayer": "Slayer's Duty: %s/500",
+  "tooltip.arcanevault.oathbound.quests.shield": "Shield of the Realm: %s/100",
+  "tooltip.arcanevault.oathbound.quests.guardian": "Guardian of the Village: %s/100",
+  "tooltip.arcanevault.oathbound.quests.cure": "A Cure for the Plague: %s/50",
+  "tooltip.arcanevault.oathbound.quests.complete": "All five oaths complete — Stage 3 is server-validated",
+  "tooltip.arcanevault.oathbound.quests.locked": "Stage 3: Locked"
 }

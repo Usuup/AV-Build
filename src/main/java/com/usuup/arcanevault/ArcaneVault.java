@@ -44,10 +44,13 @@ public final class ArcaneVault implements ModInitializer {
         OathstrikeSounds.register();
         OathstrikeService.register();
         OathstrikeNetworking.register();
+        OathboundQuestNetworking.register();
+        OathboundQuestService.register();
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
             OathboundService.restoreSoulbound(player);
+            OathboundQuestService.syncPlayer(player);
             PenchantProgressIntegration.onPlayerJoin(player);
             Identifier rootId = Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree/root");
             AdvancementHolder root = server.getAdvancements().get(rootId);
@@ -56,12 +59,15 @@ public final class ArcaneVault implements ModInitializer {
             }
         });
 
-        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) ->
-                OathboundService.restoreSoulbound(newPlayer));
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            OathboundService.restoreSoulbound(newPlayer);
+            OathboundQuestService.syncPlayer(newPlayer);
+        });
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             AlveusRepairService.release(handler.getPlayer());
             OathstrikeService.onDisconnect(handler.getPlayer());
+            OathboundQuestService.onDisconnect(handler.getPlayer());
             PenchantProgressIntegration.onPlayerDisconnect(handler.getPlayer());
         });
 
@@ -76,9 +82,10 @@ public final class ArcaneVault implements ModInitializer {
                 (entity, source, baseDamageTaken, damageTaken, blocked) -> {
                     if (entity instanceof ServerPlayer player && blocked) {
                         PreservationEnchantment.onSuccessfulBlock(player);
+                        OathboundQuestService.onSuccessfulShieldBlock(player);
                     }
                 });
 
-        LOGGER.info("ArcaneVault initialized (Wellspring, Leyline, Alveus, Oathstrike, Oathbound Stage 1).");
+        LOGGER.info("ArcaneVault initialized (Wellspring, Leyline, Alveus, Oathstrike, Oathbound Stages 1-2).");
     }
 }

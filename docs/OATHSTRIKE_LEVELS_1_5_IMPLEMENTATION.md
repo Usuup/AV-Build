@@ -593,3 +593,16 @@ Stage 0 is the only implementation scope currently authorized:
 - **Artifact:** `arcane-vault-2.6.0.jar`, 257,257 bytes; SHA-256 `56cd0eb67a18b4bb22b648d62f1c7fac79e66c753de03dea568d02108a06583d`.
 - **JAR inspection:** mod ID `arcanevault`, version `2.6.0`, release profile, expected Stage 1 classes and resources present.
 - Owner-side Minecraft client verification remains a separate acceptance step.
+
+
+## Stage 2 — The Five Oaths (2.7.0)
+
+- All five quest counters are stored by the unique Oathbound Sword UUID in the world-persistent OathboundSavedData registry. Progress never merges across Sword UUIDs and survives death, disconnect, restart, dimension travel, item transfer, and the existing Smithing Table identity transfer.
+- **Defender of the Realm:** 5 Raid victories. At the Raid victory transition, all online eligible players in the Raid's vanilla participant area with a registered Oathbound Sword in mainhand receive credit. A dimension + Raid ID key is persisted before awarding, preventing duplicate callbacks and restart replay.
+- **Slayer's Duty:** 500 hostile mob final blows from direct player melee while a registered Oathbound Sword is in mainhand. Projectile, pet, and environmental kills do not count.
+- **Shield of the Realm:** 100 successful damage blocks with a Preservation III Shield in offhand and the registered Oathbound Sword in mainhand. Raising the Shield without blocking damage does not count.
+- **Guardian of the Village:** 100 AbstractIllager final blows. Illusioner qualifies through AbstractIllager; Witch and Ravager are excluded. A qualifying Illager death may increment Slayer's Duty and Guardian of the Village once each in the same death callback.
+- **A Cure for the Plague:** 50 completed Zombie Villager conversions. The Sword UUID and initiating player UUID are captured when curing starts; progress is credited only on successful conversion, and completion does not require the initiator to remain online.
+- Each quest awards its own Advancement milestone at completion. Advancements are presentation only; they are not the progress source of truth. No item or XP rewards are added.
+- The Stage 3 gate is a central server check of registered Sword UUID, current inventory ownership, and all five completed counters for that same UUID. No Void Arena, NBT structure, boss, or Final Forging implementation is included in Stage 2.
+- Build/GameTest/JAR provenance will be appended after the final 2.7.0 mirror CI run.

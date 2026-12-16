@@ -17,7 +17,9 @@
     "TalentTreeNodeOrderMixin",
     "TalentTreeVisibilityMixin",
     "LivingEntityOathstrikeMixin",
-    "PlayerOathstrikeAttackMixin"
+    "PlayerOathstrikeAttackMixin",
+    "RaidOathboundMixin",
+    "ZombieVillagerOathboundMixin"
   ],
   "client": [
     "AdvancementTabAccessor",

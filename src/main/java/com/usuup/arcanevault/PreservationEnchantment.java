@@ -88,7 +88,7 @@ public final class PreservationEnchantment {
         refreshUnlessStronger(player, MobEffects.ABSORPTION, amplifier);
     }
 
-    private static int getPreservationLevel(ItemStack shield) {
+    static int getPreservationLevel(ItemStack shield) {
         if (shield == null || shield.isEmpty() || !shield.is(Items.SHIELD)) {
             return 0;
         }

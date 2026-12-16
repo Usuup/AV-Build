@@ -1,4 +1,4 @@
-# ArcaneVault 2.6.0 — Stable
+# ArcaneVault 2.7.0 — Stable
 
 An enchantment-focused Fabric mod for Minecraft Java Edition 26.3.
 
@@ -16,7 +16,7 @@ ArcaneVault 2.0.0 is rebuilt from the `oathbound` gameplay foundation. This rele
 
 ## Oathstrike — Sword progression
 
-Oathstrike is acquired through the dedicated Oathbound forging progression, not Penchant. The complete ACC-approved Stage 1–4 design is recorded in [Oathstrike implementation & master specification](docs/OATHSTRIKE_LEVELS_1_5_IMPLEMENTATION.md) and [ArcaneVault idea](ArcaneVault_idea.md). **Release 2.6.0 includes Oathbound Stage 1 (First Forging). Stage 2 opening quests, The Fallen Oathkeeper, and Final Forging remain unimplemented.**
+Oathstrike is acquired through the dedicated Oathbound forging progression, not Penchant. The complete ACC-approved Stage 1–4 design is recorded in [Oathstrike implementation & master specification](docs/OATHSTRIKE_LEVELS_1_5_IMPLEMENTATION.md) and [ArcaneVault idea](ArcaneVault_idea.md). **Release 2.7.0 includes Oathbound Stage 1 (First Forging) and Stage 2 (The Five Oaths). Stage 3 (Void Arena) and Stage 4 (Final Forging) remain unimplemented.**
 
 | Level | Technique | Core behavior |
 |---|---|---|
@@ -36,7 +36,9 @@ Oathstrike is acquired through the dedicated Oathbound forging progression, not 
 - Craft the marked Oathkeeper's Heirloom using the approved 3×3 recipe and place it with an eligible Diamond or Netherite Sword in a vanilla Anvil.
 - Taking the preview performs First Forging for a fixed 200 XP levels, bypassing the vanilla 39-level cap and prior-work surcharge only for this transaction.
 - The resulting Oathbound Sword receives a unique UUID registered in world-persistent data. Soulbound recovery and Diamond-to-Netherite Smithing transfer preserve that UUID.
-- Stage 2's five opening quests remain design-only in 2.6.0.
+- Stage 2 tracks five parallel quests by the same Oathbound Sword UUID: 5 Raid victories, 500 hostile melee kills, 100 successful Preservation III Shield blocks, 100 Illager kills, and 50 completed Zombie Villager cures.
+- Raid credit is multiplayer-safe and idempotent by dimension + Raid ID. Illager final blows may credit both Slayer's Duty and Guardian of the Village once each; Witch and Ravager are excluded from Guardian. Cure progress is captured at start and credited on successful completion even if the initiator logs out.
+- Stage 3 eligibility is checked on the server against all five counters for one registered Sword UUID and current ownership. Stage 3 and Stage 4 content are not included.
 
 ## Talent
 

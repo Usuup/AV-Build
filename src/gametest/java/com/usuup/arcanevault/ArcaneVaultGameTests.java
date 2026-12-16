@@ -1169,6 +1169,150 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void oathboundQuestProgressIsStoredPerSwordUuidAndClamped(GameTestHelper helper) {
+        OathboundSavedData data = new OathboundSavedData();
+        java.util.UUID first = java.util.UUID.randomUUID(), second = java.util.UUID.randomUUID();
+        data.registerWeapon(first, "sword", 1L); data.registerWeapon(second, "sword", 1L);
+        data.addQuestProgress(first, OathboundSavedData.Quest.SLAYER, 750);
+        data.addQuestProgress(second, OathboundSavedData.Quest.SLAYER, 7);
+        helper.assertTrue(data.getQuestProgress(first).slayersDuty() == 500, "Slayer's Duty caps at 500");
+        helper.assertTrue(data.getQuestProgress(second).slayersDuty() == 7, "Sword UUIDs keep independent progress");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathboundQuestCodecPersistsProgressCureContextsAndRaidKeys(GameTestHelper helper) {
+        OathboundSavedData data = new OathboundSavedData();
+        java.util.UUID swordId = java.util.UUID.randomUUID(), zombieId = java.util.UUID.randomUUID();
+        data.registerWeapon(swordId, "sword", 10L);
+        data.addQuestProgress(swordId, OathboundSavedData.Quest.DEFENDER, 3);
+        data.recordCureStart(zombieId, java.util.UUID.randomUUID(), swordId, "minecraft:overworld", 123L);
+        helper.assertTrue(data.claimRaidVictory("minecraft:overworld", 19), "First Raid claim is accepted");
+        var encoded = OathboundSavedData.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, data).result().orElseThrow();
+        OathboundSavedData restored = OathboundSavedData.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, encoded).result().orElseThrow();
+        helper.assertTrue(restored.getQuestProgress(swordId).defenderOfTheRealm() == 3, "Quest counters survive serialization");
+        helper.assertTrue(restored.getCureContext(zombieId) != null, "Cure context survives serialization and restart");
+        helper.assertTrue(!restored.claimRaidVictory("minecraft:overworld", 19), "Raid idempotency survives reload");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathboundSlayerAndGuardianClassifyIllagersWithoutWitchOrRavager(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack sword = createRegisteredOathboundSword(player);
+        OathboundQuestService.recordHostileKill(player, new net.minecraft.world.entity.monster.illager.Pillager(EntityTypes.PILLAGER, player.level()), true);
+        OathboundQuestService.recordHostileKill(player, new net.minecraft.world.entity.monster.Witch(EntityTypes.WITCH, player.level()), true);
+        OathboundQuestService.recordHostileKill(player, new net.minecraft.world.entity.monster.Ravager(EntityTypes.RAVAGER, player.level()), true);
+        OathboundQuestService.recordHostileKill(player, new net.minecraft.world.entity.monster.illager.Illusioner(EntityTypes.ILLUSIONER, player.level()), true);
+        var p = OathboundSavedData.get(player.level().getServer()).getQuestProgress(OathboundService.getWeaponUuid(sword));
+        helper.assertTrue(p.slayersDuty() == 4, "All four entities count as hostile melee kills");
+        helper.assertTrue(p.guardianOfTheVillage() == 2, "AbstractIllager including Illusioner counts; Witch and Ravager do not");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathboundSlayerRequiresDirectMeleeAndRegisteredMainhandSword(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack sword = createRegisteredOathboundSword(player);
+        var pillager = new net.minecraft.world.entity.monster.illager.Pillager(EntityTypes.PILLAGER, player.level());
+        OathboundQuestService.recordHostileKill(player, pillager, false);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
+        OathboundQuestService.recordHostileKill(player, pillager, true);
+        var data = OathboundSavedData.get(player.level().getServer());
+        helper.assertTrue(data.getQuestProgress(OathboundService.getWeaponUuid(sword)).slayersDuty() == 0, "Projectile and non-Oathbound kills do not count");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+        OathboundQuestService.recordHostileKill(player, pillager, true);
+        helper.assertTrue(data.getQuestProgress(OathboundService.getWeaponUuid(sword)).slayersDuty() == 1, "Direct melee with the registered Sword counts");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathboundShieldQuestRequiresPreservationThreeOffhandAndOathboundMainhand(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack sword = createRegisteredOathboundSword(player), shield = new ItemStack(Items.SHIELD);
+        addEnchantment(helper, shield, PRESERVATION, 2);
+        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, shield);
+        OathboundQuestService.onSuccessfulShieldBlock(player);
+        java.util.UUID id = OathboundService.getWeaponUuid(sword);
+        var data = OathboundSavedData.get(player.level().getServer());
+        helper.assertTrue(data.getQuestProgress(id).shieldOfTheRealm() == 0, "Preservation II is insufficient");
+        addEnchantment(helper, shield, PRESERVATION, 3);
+        OathboundQuestService.onSuccessfulShieldBlock(player);
+        helper.assertTrue(data.getQuestProgress(id).shieldOfTheRealm() == 1, "Preservation III offhand with Oathbound mainhand counts");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
+        OathboundQuestService.onSuccessfulShieldBlock(player);
+        helper.assertTrue(data.getQuestProgress(id).shieldOfTheRealm() == 1, "A non-Oathbound mainhand cannot advance the quest");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathboundRaidVictoryCreditsEligiblePlayersOncePerDimensionAndRaidId(GameTestHelper helper) {
+        ServerPlayer first = helper.makeMockServerPlayerInLevel(), second = helper.makeMockServerPlayerInLevel();
+        ItemStack firstSword = createRegisteredOathboundSword(first), secondSword = createRegisteredOathboundSword(second);
+        var server = helper.getLevel().getServer();
+        OathboundQuestService.creditRaidVictory(server, "minecraft:overworld", 27, List.of(first, second));
+        var data = OathboundSavedData.get(server);
+        java.util.UUID firstId = OathboundService.getWeaponUuid(firstSword), secondId = OathboundService.getWeaponUuid(secondSword);
+        helper.assertTrue(data.getQuestProgress(firstId).defenderOfTheRealm() == 1 && data.getQuestProgress(secondId).defenderOfTheRealm() == 1, "All eligible multiplayer players receive credit");
+        OathboundQuestService.creditRaidVictory(server, "minecraft:overworld", 27, List.of(first, second));
+        helper.assertTrue(data.getQuestProgress(firstId).defenderOfTheRealm() == 1 && data.getQuestProgress(secondId).defenderOfTheRealm() == 1, "Same dimension + Raid ID cannot double-credit");
+        OathboundQuestService.creditRaidVictory(server, "minecraft:the_nether", 27, List.of(first, second));
+        helper.assertTrue(data.getQuestProgress(firstId).defenderOfTheRealm() == 2 && data.getQuestProgress(secondId).defenderOfTheRealm() == 2, "Same Raid ID in another dimension is distinct");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathboundCureCreditCompletesForOfflineInitiatorAndOnlyOnce(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack sword = createRegisteredOathboundSword(player);
+        java.util.UUID swordId = OathboundService.getWeaponUuid(sword), zombieId = java.util.UUID.randomUUID();
+        var data = OathboundSavedData.get(player.level().getServer());
+        data.recordCureStart(zombieId, java.util.UUID.randomUUID(), swordId, "minecraft:overworld", 100L);
+        OathboundQuestService.completeCure(player.level().getServer(), zombieId);
+        helper.assertTrue(data.getQuestProgress(swordId).aCureForThePlague() == 1, "Cure credits Sword UUID even if initiator is offline");
+        OathboundQuestService.completeCure(player.level().getServer(), zombieId);
+        helper.assertTrue(data.getQuestProgress(swordId).aCureForThePlague() == 1, "A cure context is consumed once");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathboundCureStartRequiresRegisteredSwordInMainhand(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack sword = createRegisteredOathboundSword(player);
+        var zombie = new net.minecraft.world.entity.monster.zombie.ZombieVillager(EntityTypes.ZOMBIE_VILLAGER, player.level());
+        OathboundQuestService.recordCureStart(zombie, player);
+        var data = OathboundSavedData.get(player.level().getServer());
+        helper.assertTrue(data.getCureContext(zombie.getUUID()) != null, "Cure start captures the bound Sword UUID");
+        var invalidZombie = new net.minecraft.world.entity.monster.zombie.ZombieVillager(EntityTypes.ZOMBIE_VILLAGER, player.level());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+        OathboundQuestService.recordCureStart(invalidZombie, player);
+        helper.assertTrue(data.getCureContext(invalidZombie.getUUID()) == null, "Non-Oathbound mainhand cannot create cure context");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathboundStageThreeGateRequiresAllFiveQuestsOnSameOwnedSword(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack firstSword = createRegisteredOathboundSword(player), secondSword = createRegisteredOathboundSword(player);
+        player.getInventory().setItem(0, firstSword.copy());
+        player.getInventory().setItem(1, secondSword.copy());
+        java.util.UUID firstId = OathboundService.getWeaponUuid(firstSword), secondId = OathboundService.getWeaponUuid(secondSword);
+        var data = OathboundSavedData.get(player.level().getServer());
+        data.addQuestProgress(firstId, OathboundSavedData.Quest.DEFENDER, 5);
+        data.addQuestProgress(firstId, OathboundSavedData.Quest.SLAYER, 500);
+        data.addQuestProgress(firstId, OathboundSavedData.Quest.SHIELD, 100);
+        data.addQuestProgress(firstId, OathboundSavedData.Quest.GUARDIAN, 100);
+        data.addQuestProgress(firstId, OathboundSavedData.Quest.CURE, 49);
+        data.addQuestProgress(secondId, OathboundSavedData.Quest.CURE, 1);
+        helper.assertTrue(!OathboundQuestService.canUnlockStage3(player, firstSword), "Progress never merges across Sword UUIDs");
+        data.addQuestProgress(firstId, OathboundSavedData.Quest.CURE, 1);
+        helper.assertTrue(OathboundQuestService.canUnlockStage3(player, firstSword), "One owned Sword with all five quests satisfies the gate");
+        player.getInventory().setItem(0, ItemStack.EMPTY);
+        helper.assertTrue(!OathboundQuestService.canUnlockStage3(player, firstSword), "The associated Sword must still be owned");
+        helper.succeed();
+    }
+
+    @GameTest
     public void talentTreeAdvancementsAreRegisteredByMinecraftLoader(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
         List<String> advancementPaths = List.of(
@@ -1212,7 +1356,7 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
             helper.assertTrue(server.getAdvancements().get(id) != null,
                     "Minecraft 26.3 must register advancement " + id);
         }
-        for (String path : List.of("a_remnant_of_an_oath", "the_first_vow")) {
+        for (String path : List.of("a_remnant_of_an_oath", "the_first_vow", "defender_of_the_realm", "slayers_duty", "shield_of_the_realm", "guardian_of_the_village", "a_cure_for_the_plague")) {
             Identifier id = Identifier.fromNamespaceAndPath("arcanevault", path);
             helper.assertTrue(server.getAdvancements().get(id) != null,
                     "Minecraft 26.3 must register Oathbound Stage 1 advancement " + id);
@@ -1691,4 +1835,15 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);
     }
+    private static ItemStack createRegisteredOathboundSword(ServerPlayer player) {
+        player.giveExperienceLevels(200);
+        ItemStack input = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack output = input.copy();
+        if (!OathboundService.commitFirstForging(player, input, OathboundService.createHeirloom(), output)) {
+            throw new IllegalStateException("Failed to create Oathbound Sword for GameTest");
+        }
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, output);
+        return output;
+    }
+
 }
