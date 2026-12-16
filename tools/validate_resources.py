@@ -696,9 +696,15 @@ def validate_oathbound_resources(root: Path) -> None:
                 "G": "minecraft:gold_ingot",
                 "T": "minecraft:totem_of_undying",
                 "S": "minecraft:shield",
-                "E": "minecraft:echo_shard",
+                "E": "arcanevault:damaged_heirloom",
                 "I": "minecraft:iron_block",
             }, f"{recipe_path}: approved Heirloom ingredients changed")
+    damaged_model_path = root / "assets" / "arcanevault" / "items" / "damaged_heirloom.json"
+    damaged_model = require_object(load_json(damaged_model_path), str(damaged_model_path))
+    model = require_object(damaged_model.get("model"), f"{damaged_model_path}.model")
+    require(model.get("type") == "minecraft:model"
+            and model.get("model") == "minecraft:item/echo_shard",
+            f"{damaged_model_path}: Damaged Heirloom must use the Echo Shard fallback model")
     result = require_object(recipe.get("result"), f"{recipe_path}.result")
     require(result.get("id") == "minecraft:echo_shard" and result.get("count") == 1,
             f"{recipe_path}: Heirloom must remain one vanilla Echo Shard")
