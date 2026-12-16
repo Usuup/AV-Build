@@ -6,9 +6,15 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityOathstrikeMixin {
+ @Inject(method="causeFallDamage",at=@At("HEAD"),cancellable=true)
+ private void arcanevault$ignoreSafeLungeFalls(double fallDistance,float damageModifier,DamageSource source,CallbackInfoReturnable<Boolean> cir){
+  if(OathstrikeService.shouldSuppressLungeFallDamage((LivingEntity)(Object)this,source,fallDistance))cir.setReturnValue(false);
+ }
  @ModifyVariable(method="hurtServer",at=@At("HEAD"),argsOnly=true,ordinal=0)
  private float arcanevault$applyStrikeCritical(float damage,@Local(argsOnly=true) ServerLevel level,@Local(argsOnly=true) DamageSource source){
   float mitigated=OathstrikeService.applyFallDamageMitigation((LivingEntity)(Object)this,source,damage);

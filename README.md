@@ -1,4 +1,4 @@
-# ArcaneVault 2.5.0 — Stable
+# ArcaneVault 2.6.0 — Stable
 
 An enchantment-focused Fabric mod for Minecraft Java Edition 26.3.
 
@@ -16,7 +16,7 @@ ArcaneVault 2.0.0 is rebuilt from the `oathbound` gameplay foundation. This rele
 
 ## Oathstrike — Sword progression
 
-Oathstrike is acquired through the dedicated Oathbound forging progression, not Penchant. The complete ACC-approved Stage 1–4 design is recorded in [Oathstrike implementation & master specification](docs/OATHSTRIKE_LEVELS_1_5_IMPLEMENTATION.md) and [ArcaneVault idea](ArcaneVault_idea.md). **Release 2.5.0 implements Stage 0 corrections only; First Forging, opening quests, The Fallen Oathkeeper, and Final Forging remain design-only and are not included in this JAR.**
+Oathstrike is acquired through the dedicated Oathbound forging progression, not Penchant. The complete ACC-approved Stage 1–4 design is recorded in [Oathstrike implementation & master specification](docs/OATHSTRIKE_LEVELS_1_5_IMPLEMENTATION.md) and [ArcaneVault idea](ArcaneVault_idea.md). **Release 2.6.0 includes Oathbound Stage 1 (First Forging). Stage 2 opening quests, The Fallen Oathkeeper, and Final Forging remain unimplemented.**
 
 | Level | Technique | Core behavior |
 |---|---|---|
@@ -26,9 +26,17 @@ Oathstrike is acquired through the dedicated Oathbound forging progression, not 
 | IV | Whirlwind | Triggered by three Sweeping Attacks; costs 8 Leyline XP and has its own 8-second cooldown. Inherits 50% of Sharpness/Smite/Bane damage bonus, Fire Aspect duration, and Knockback strength. Critical effects are excluded. |
 | V | Samsara | Karma-based emergency recovery with its approved cooldown and effects. |
 
-- A successful Lunge grants one landing of 70% fall-damage reduction within 40 ticks. It is not fall immunity and does not reduce other damage.
+- During the exclusive 40-tick Lunge window, falls of 7 blocks or less deal no fall damage. A fall exceeding 7 blocks consumes the one-use 70% reduction (0.30 multiplier) on the first landing; vanilla Feather Falling/Protection mitigation may still stack. The rule applies to ordinary and Targeted Lunge only.
 - Lunge and Whirlwind do not share a cross-skill cooldown; Whirlwind retains its own trigger, cost, and cooldown.
 - Oathstrike remains capped at Level V. Levels VI–X are not part of this release.
+
+
+### Oathbound — Stage 1: First Forging
+
+- Craft the marked Oathkeeper's Heirloom using the approved 3×3 recipe and place it with an eligible Diamond or Netherite Sword in a vanilla Anvil.
+- Taking the preview performs First Forging for a fixed 200 XP levels, bypassing the vanilla 39-level cap and prior-work surcharge only for this transaction.
+- The resulting Oathbound Sword receives a unique UUID registered in world-persistent data. Soulbound recovery and Diamond-to-Netherite Smithing transfer preserve that UUID.
+- Stage 2's five opening quests remain design-only in 2.6.0.
 
 ## Talent
 
@@ -142,3 +150,8 @@ A passing build or GameTest suite is not, by itself, proof of manual in-world or
 ## Rights
 
 ArcaneVault is distributed under **All Rights Reserved**. No permission is granted to redistribute, modify, sublicense, or create derivative works except where the copyright holder gives separate written permission. Third-party dependencies remain subject to their own licenses.
+
+
+### Oathbound → Oathstrike progression
+
+**Stage 1 — First Forging implementation is CI-verified** on `feature/oathbound-stage-1-first-forging`. Build #479 succeeded and GameTest #325 passed all 93 required tests. The test JAR was inspected for its mod metadata, Oathbound classes, Heirloom recipe, and both milestone advancements. Owner-side in-game verification is still pending. Stage 2–4 remain design-only and are not part of this branch's implementation scope; `stable/2.5.0` remains untouched.

@@ -36,7 +36,7 @@ jobs:
         with:
           gradle-version: '9.8.1'
       - name: Configure profile
-        run: python3 tools/configure_profile.py --profile "${{ matrix.profile }}" --display-name "AV-test-Oathbound-Stage1"
+        run: python3 tools/configure_profile.py --profile "${{ matrix.profile }}" --display-name "AV-test-Oathbound-Stage1-Final"
       - name: Validate resources
         run: python3 tools/validate_resources.py --root src/main/resources --loot-profile "${{ matrix.profile }}"
       - name: Build mod JAR
@@ -47,7 +47,7 @@ jobs:
         run: |
           set -euo pipefail
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          JAR=build/libs/arcane-vault-2.5.0.jar
+          JAR=build/libs/arcane-vault-2.6.0.jar
           test -s "$JAR"
           for entry in fabric.mod.json arcanevault-build.properties arcanevault.mixins.json resourcepacks/talent_tree/pack.mcmeta resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/root.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_1.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_2.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_3.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/utility/alveus.json data/arcanevault/recipe/wellspring_vessel.json assets/arcanevault/items/wellspring_vessel.json data/arcanevault/enchantment/quarry.json data/arcanevault/enchantment/thermal_glide.json data/arcanevault/enchantment/tailwind.json data/arcanevault/enchantment/preservation.json data/arcanevault/enchantment/leyline.json data/arcanevault/tags/item/leyline_supported.json data/arcanevault/enchantment/oathstrike.json data/penchant/tags/enchantment/disabled.json data/penchant/tags/enchantment/no_leveling.json assets/arcanevault/sounds.json assets/arcanevault/sounds/enchantment/oathstrike/parry.ogg resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_1.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_2.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_3.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_4.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_5.json data/arcanevault/recipe/oathkeepers_heirloom.json resourcepacks/talent_tree/data/arcanevault/advancement/a_remnant_of_an_oath.json resourcepacks/talent_tree/data/arcanevault/advancement/the_first_vow.json; do
             jar tf "$JAR" | grep -Fxq "$entry"
@@ -101,8 +101,8 @@ jobs:
             fi
           done
           unzip -p "$JAR" fabric.mod.json | grep -q '"id": "arcanevault"'
-          unzip -p "$JAR" fabric.mod.json | grep -q '"version": "2.5.0"'
-          unzip -p "$JAR" fabric.mod.json | grep -q '"name": "AV-test-Oathbound-Stage1"'
+          unzip -p "$JAR" fabric.mod.json | grep -q '"version": "2.6.0"'
+          unzip -p "$JAR" fabric.mod.json | grep -q '"name": "AV-test-Oathbound-Stage1-Final"'
           unzip -p "$JAR" assets/arcanevault/lang/en_us.json | grep -q '"tooltip.arcanevault.oathstrike.samsara.karma"'
           if unzip -p "$JAR" fabric.mod.json | grep -q '"icon"'; then
             echo "JAR metadata declares an icon that is intentionally excluded from this release." >&2
@@ -124,7 +124,7 @@ jobs:
       - name: Upload clearly labeled profile artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AV-test-Oathbound-Stage1
-          path: build/libs/arcane-vault-2.5.0.jar
+          name: AV-test-Oathbound-Stage1-Final
+          path: build/libs/arcane-vault-2.6.0.jar
           if-no-files-found: error
           retention-days: 30

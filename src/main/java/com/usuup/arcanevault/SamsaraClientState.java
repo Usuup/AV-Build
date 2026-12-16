@@ -38,4 +38,15 @@ public final class SamsaraClientState {
     public static boolean isReady() {
         return available && ready;
     }
+
+    public static String formatStackLabel() {
+        return "stack : " + karma + "/" + OathstrikeService.SAMSARA_MAX_KARMA;
+    }
+
+    public static String getTooltipStatusKey() {
+        if (!available) return "tooltip.arcanevault.oathstrike.samsara.sync";
+        if (ready) return "tooltip.arcanevault.oathstrike.samsara.ready";
+        if (karma >= OathstrikeService.SAMSARA_MAX_KARMA && cooldownTicks > 0) return "tooltip.arcanevault.oathstrike.samsara.waiting";
+        return "tooltip.arcanevault.oathstrike.samsara.charging";
+    }
 }

@@ -450,12 +450,13 @@ This is a source-tree presence audit, not a claim that no historical concept or 
 
 # Oathbound → Oathstrike — Final Master Specification (ACC 2026-12-15)
 
-> **Status:** FULL DESIGN ACC by Usuup. This section records the complete Stage 1–4 product specification. It is documentation only until each stage receives its execution turn. Current execution authorization is limited to Stage 0 implementation and release 2.5.0; Stage 1–4 must not be coded or built as part of that work.
+> **Status:** FULL DESIGN ACC by Usuup. Stage 1 is now authorized for implementation on `feature/oathbound-stage-1-first-forging`; Stage 2–4 remain design-only until their own execution turns. `stable/2.5.0` remains an untouched release baseline.
 
 ## Stage 1 — First Forging: Oathkeeper's Heirloom
 
 ### Heirloom item and acquisition
-- Physical carrier: vanilla Echo Shard, carrying a dedicated ArcaneVault marker and approved custom identity/lore. It is not a new registered item.
+- Physical carrier: vanilla Echo Shard, carrying the dedicated `arcanevault:oathkeeper_heirloom` marker and approved identity/lore. It is not a new registered item.
+- Official three lore lines (exact): “A remnant of an oath sworn long ago.” / “The legacy of a knight who once protected the realm.” / “Required for First Forging.”
 - Approved 3×3 recipe: Gold Ingot / Totem of Undying / Gold Ingot; vanilla Shield / Echo Shard / vanilla Shield; Gold Ingot / Iron Block / Gold Ingot.
 - The Heirloom marker, not display name alone, determines validity.
 
@@ -468,7 +469,7 @@ This is a source-tree presence audit, not a claim that no historical concept or 
 
 ### Oathbound identity and visual state
 - Oathbound is a shared pre-awakening **status**, not an enchantment and not a new weapon item. The original vanilla weapon remains the same ItemStack identity with a unique UUID attached; progression follows that UUID, not player, inventory slot, or current holder.
-- Display name is gold (§6) with enchantment glint. Tooltip explicitly shows “Oathbound (Unawakened)” and the weapon UUID.
+- Display name is `Oathbound Sword` in gold (§6) with enchantment glint. Tooltip explicitly shows `Oathbound (Unawakened)` and the weapon UUID.
 - Manual dropping is allowed (Q and drag-out). Do not install a manual-drop lock.
 - As a dropped Item Entity, Oathbound weapon is immune to fire, lava, explosions, and cactus, and never despawns.
 - It is Soulbound on player death: death must not destroy or lose it. It may move through containers or transfer to another player; UUID and progression remain attached.
@@ -538,11 +539,13 @@ Stage 0 is the only implementation scope currently authorized:
 1. Targeted Lunge is eligible only when target surface gap is **>2.5 and ≤7.0 blocks**. A target beyond 7.0 must not be pulled; perform the ordinary short forward dash instead.
 2. Targeted gap-closer requires server-side clear line of sight. A solid-block obstruction cancels targeted pulling; never pull the player through a wall.
 3. Successful Targeted Lunge stops at **2.75-block surface gap** and deals **50% of the weapon's base Sword attack damage** to the targeted enemy at safe-stop completion, with the approved light slash sound/particles. It must not double-hit the target along the travel segment.
-4. Successful Lunge grants **70% fall-damage reduction** for the next landing occurring within **40 ticks**. Only one landing consumes the mitigation; it expires unused after 40 ticks. It affects fall damage only, not other damage sources. Clear state on death/disconnect. Repeated Lunge refreshes/extends deterministically and never stacks beyond 70%.
+4. During the exclusive **40-tick Lunge window**, both ordinary and Targeted Lunge suppress fall damage for falls **at or below 7.0 blocks**. A fall **greater than 7.0 blocks** receives **70% fall-damage reduction** (0.30 multiplier) on the first landing only. Vanilla Feather Falling and Protection mitigation may stack afterward. The rule affects fall damage only, clears on death/disconnect, and repeated Lunge refreshes the window without stacking beyond 70%.
 5. Whirlwind may activate immediately after Lunge when its own requirements are ready. Lunge must not create a shared cross-skill cooldown. Whirlwind retains its own trigger (3 Sweeping Attacks), cost (8 Leyline XP), and cooldown (8 seconds).
 6. Whirlwind inherits **50% of Sword enchantment effects** for Sharpness/Smite/Bane bonus damage, Fire Aspect duration, and Knockback strength. Strike Critical and vanilla critical effects are excluded from Whirlwind.
 7. Preserve existing Oathstrike mechanics outside these corrections, including Lunge XP cost/charges, Samsara, level cap, and unrelated Advancement behavior.
-8. Add GameTests for target range boundaries (2.5, 7.0, just outside), >7.0 fallback, clear/blocked line of sight, safe-stop damage exactly once, fall mitigation duration/expiry/single-use/other-damage isolation/cleanup/refresh, immediate Lunge→Whirlwind availability, enchantment scaling, and critical-effect exclusion.
+8. Add GameTests for target range boundaries (2.5, 7.0, just outside), >7.0 fallback, clear/blocked line of sight, safe-stop damage exactly once, fall suppression at/below 7.0 for both Lunge paths, mitigation above 7.0, normal falls without Lunge, 40-tick expiry/single-use/cleanup/refresh, immediate Lunge→Whirlwind availability, enchantment scaling, and critical-effect exclusion.
+9. Ordinary and Targeted Lunge must emit lightweight server-sent dash particles ahead of the player along the look/dash direction. Keep particle volume bounded and do not alter Whirlwind or Samsara particle systems.
+10. The Samsara tooltip must show the `Samsara` title, `stack : current/maximum`, live cooldown/status, Karma gain sources, and XP Orb conversion details.
 9. No Stage 1–4 code, registry, dimension, boss, quest, forging transaction, item marker, or structure generation may be included in the 2.5.0 implementation.
 
 
@@ -558,3 +561,31 @@ Stage 0 is the only implementation scope currently authorized:
 - **Client verification:** pending owner in-game checklist.
 - **Scope boundary:** Stage 1–4 are fully documented and ACC-approved but remain unimplemented in 2.5.0.
 
+
+
+## Stage 1 — implementation record (feature/oathbound-stage-1-first-forging)
+
+**Status: Stage 1 implementation and automated verification complete; owner-side client verification pending.** The feature branch is `feature/oathbound-stage-1-first-forging`; `stable/2.5.0` remains unchanged.
+
+- Added the marked Echo Shard recipe using the approved 3×3 Gold / Totem / Shield / Echo Shard / Iron Block arrangement. Ordinary Echo Shards are rejected by marker validation.
+- Added the special vanilla Anvil First Forging preview/take path: fixed 200-level cost, bypass only for this marked recipe, no prior-work surcharge, and ordinary Anvil behavior left on the vanilla path.
+- Preview is non-mutating. UUID generation, registry registration, and Oathbound state are committed only when the output is taken; the vanilla Anvil result-take path then debits exactly 200 levels, consumes one Heirloom, and preserves ordinary Anvil wear/sound behavior.
+- Added `OathboundSavedData` as the initial world-persistent identity registry, with a Sword-path record and pending Soulbound recovery storage.
+- Oathbound display uses gold `Oathbound Sword`, enchantment glint, `Oathbound (Unawakened)`, and the unique UUID in lore. It does not grant Oathstrike I.
+- Manual dropping remains allowed. Dropped Oathbound Item Entities are protected from fire, lava, explosions, cactus, and despawn. Death capture removes the Sword from ordinary drops and restores it after respawn or reconnect.
+- Added a narrow Smithing output hook to preserve the identity components when a Diamond Oathbound Sword is upgraded to Netherite, and eight Stage 1 GameTests integrated into the registered `ArcaneVaultGameTests` suite for recipe, marker validation, 200-level Anvil cost / 39-cap bypass, prior-work penalty bypass, UUID registry, item-entity protection, Soulbound recovery, and container / Smithing transfer.
+- **Source snapshot:** `e1ac74abbdf95b9d52b241897ed3f23c5017e717`. **Build mirror snapshot:** `4f96fde699135f52d7f2273f1f217e5ce623f692`.
+- **Build #479:** success, release profile, artifact verification passed ([run 49542871526](https://github.com/Usuup/AV-Build/actions/runs/49542871526)).
+- **GameTest #325:** all **93/93 required tests passed** ([run 49542871605](https://github.com/Usuup/AV-Build/actions/runs/49542871605)).
+- **Test artifact:** `AV-test-Oathbound-Stage1`, JAR `arcane-vault-2.5.0.jar`, 252,826 bytes, SHA-256 `0a8dc133e81d6ebac24ea08b6a3447de6efc92957193cfdc57612cfcb5de98dc`.
+- **JAR inspection:** mod ID `arcanevault`, test display name `AV-test-Oathbound-Stage1`, version `2.5.0`, release build profile; Oathbound Stage 1 classes, recipe, and two advancements are present. No Stage 2–4 runtime classes were found.
+- **Client verification:** pending owner in-game checklist. Automated CI does not replace client verification.
+- Stage 2 quest counters and tooltip progress, Stage 3 boss / arena, and Stage 4 Sigil / Final Forging remain design-only and are not implemented by this Stage 1 change.
+
+
+## 2.6.0 Stage 1 finalization — December 16, 2026
+
+- Stage 1 remains the only Oathbound progression stage implemented in this baseline. Stage 2–4 remain deferred.
+- Lunge safe-fall threshold, forward dash particles, and Samsara tooltip polish are included in the 2.6.0 candidate.
+- Build/GameTest/JAR provenance will be recorded here after CI completes on the final source commit.
+- Owner-side Minecraft client verification remains a separate acceptance step.

@@ -354,6 +354,68 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(Math.abs(target.getHealth()-healthAfter)<0.001F,"The targeted safe-stop hit cannot be applied twice");
   h.succeed();
  }
+ @GameTest public void ordinaryLungeFallDamageUsesSevenBlockSafeThreshold(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
+  enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
+  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);OathstrikeService.requestLunge(player);
+  h.assertTrue(!OathstrikeService.hasTargetedLungeDash(player),"No target means ordinary Lunge is active");var fall=player.damageSources().fall();
+  h.assertTrue(OathstrikeService.shouldSuppressLungeFallDamage(player,fall,6.99D),"Below seven blocks: zero fall damage");
+  h.assertTrue(OathstrikeService.shouldSuppressLungeFallDamage(player,fall,7.0D),"Exactly seven blocks remains protected");
+  h.assertTrue(!OathstrikeService.shouldSuppressLungeFallDamage(player,fall,7.01D),"Damage begins only above seven blocks");
+  float reduced=OathstrikeService.applyFallDamageMitigation(player,fall,10.0F);
+  h.assertTrue(Math.abs(reduced-3.0F)<0.001F,"First fall above seven blocks consumes 70-percent mitigation");h.succeed();
+ }
+
+ @GameTest public void targetedLungeFallDamageUsesSevenBlockSafeThreshold(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();BlockPos origin=h.absolutePos(new BlockPos(1,1,1));
+  player.setPos(origin.getX()+0.5D,origin.getY(),origin.getZ()+0.5D);player.snapTo(player.position(),0.0F,0.0F);
+  for(int z=0;z<=6;z++)for(int y=0;y<=1;y++)player.level().setBlock(origin.offset(0,y,z),Blocks.AIR.defaultBlockState(),3);
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
+  enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
+  net.minecraft.world.entity.monster.zombie.Zombie target=new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE,player.level());
+  target.setPos(player.getX(),player.getY(),player.getZ()+4.0D);player.level().addFreshEntity(target);
+  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);OathstrikeService.requestLunge(player);
+  h.assertTrue(OathstrikeService.hasTargetedLungeDash(player),"Eligible visible target starts Targeted Lunge");var fall=player.damageSources().fall();
+  h.assertTrue(OathstrikeService.shouldSuppressLungeFallDamage(player,fall,6.5D),"Targeted Lunge suppresses falls below seven blocks");
+  h.assertTrue(!OathstrikeService.shouldSuppressLungeFallDamage(player,fall,8.0D),"Targeted Lunge permits fall damage above seven blocks");
+  float reduced=OathstrikeService.applyFallDamageMitigation(player,fall,10.0F);
+  h.assertTrue(Math.abs(reduced-3.0F)<0.001F,"Targeted Lunge keeps the same 70-percent landing reduction");h.succeed();
+ }
+
+ @GameTest public void fallDamageRemainsVanillaWhenNoLungeIsActive(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();var fall=player.damageSources().fall();
+  h.assertTrue(!OathstrikeService.shouldSuppressLungeFallDamage(player,fall,4.0D)
+          &&!OathstrikeService.shouldSuppressLungeFallDamage(player,fall,12.0D),"Threshold is inactive without Lunge");
+  float damage=OathstrikeService.applyFallDamageMitigation(player,fall,10.0F);
+  h.assertTrue(Math.abs(damage-10.0F)<0.001F,"Normal fall damage remains unchanged");h.succeed();
+ }
+
+ @GameTest public void lungeDashParticlesArePlacedAheadOfThePlayer(GameTestHelper h){
+  Vec3 origin=new Vec3(2.0D,3.0D,4.0D),ordinaryLook=new Vec3(0.0D,0.0D,1.0D);
+  Vec3 ordinary=OathstrikeService.getLungeDashParticlePosition(origin,ordinaryLook,0.75D);
+  h.assertTrue(ordinary.subtract(origin).dot(ordinaryLook)>0.70D&&Math.abs(ordinary.distanceTo(origin)-0.75D)<0.001D,
+          "Ordinary Lunge particles are ahead along the player's look direction");
+  Vec3 targetedDirection=new Vec3(0.6D,0.0D,0.8D);Vec3 targeted=OathstrikeService.getLungeDashParticlePosition(origin,targetedDirection,0.65D);
+  h.assertTrue(targeted.subtract(origin).dot(targetedDirection.normalize())>0.64D&&Math.abs(targeted.distanceTo(origin)-0.65D)<0.001D,
+          "Targeted Lunge particles are ahead along the dash direction");h.succeed();
+ }
+
+ @GameTest public void samsaraTooltipUsesStackLabelAndLiveStatus(GameTestHelper h){
+  SamsaraClientState.clear();
+  h.assertTrue(SamsaraClientState.formatStackLabel().equals("stack : 0/100")&&SamsaraClientState.getTooltipStatusKey().endsWith(".sync"),"Tooltip shows stack while awaiting sync");
+  SamsaraClientState.update(new SamsaraStatusSyncPayload(42,200,false));
+  h.assertTrue(SamsaraClientState.formatStackLabel().equals("stack : 42/100")&&SamsaraClientState.getTooltipStatusKey().endsWith(".charging"),"Tooltip shows current stack and charging");
+  SamsaraClientState.update(new SamsaraStatusSyncPayload(100,200,false));
+  h.assertTrue(SamsaraClientState.getTooltipStatusKey().endsWith(".waiting"),"Full stack with cooldown reports waiting");
+  SamsaraClientState.update(new SamsaraStatusSyncPayload(100,0,true));
+  h.assertTrue(SamsaraClientState.getTooltipStatusKey().endsWith(".ready"),"Full stack and completed cooldown reports ready");
+  SamsaraClientState.clear();h.succeed();
+ }
+
  @GameTest public void lungeFallMitigationIsClearedOnDeath(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);

@@ -121,6 +121,13 @@ public final class OathstrikeService {
  public static boolean shouldApplyStrikeCritical(boolean whirlwindDamage,boolean lungeDamage){return !whirlwindDamage&&!lungeDamage;}
  public static float getLungeFallDamageMultiplier(){return 0.30F;}
  public static boolean isFallMitigationActive(long now,long expiresAt){return now<expiresAt;}
+ public static double getLungeSafeFallDistance(){return 7.0D;}
+ public static boolean shouldSuppressLungeFallDamage(LivingEntity victim,DamageSource source,double fallDistance){
+  if(!(victim instanceof ServerPlayer player)||!source.is(DamageTypeTags.IS_FALL))return false;
+  FallMitigationState state=FALL_MITIGATIONS.get(player.getUUID());if(state==null)return false;
+  if(!isFallMitigationActive(player.level().getGameTime(),state.expiresAt)){FALL_MITIGATIONS.remove(player.getUUID());return false;}
+  return !(fallDistance>getLungeSafeFallDistance());
+ }
  public static float applyFallDamageMitigation(LivingEntity victim,DamageSource source,float damage){
   if(!(victim instanceof ServerPlayer player)||!source.is(DamageTypeTags.IS_FALL))return damage;
   FallMitigationState state=FALL_MITIGATIONS.get(player.getUUID());if(state==null)return damage;
@@ -147,6 +154,11 @@ public final class OathstrikeService {
   if(horizontal.lengthSqr()<=1.0E-8D)return new Vec3(0.0D,current.y,0.0D);
   horizontal=horizontal.normalize().scale(Math.min(remaining,maxSpeed));
   return new Vec3(horizontal.x,current.y,horizontal.z);
+ }
+ public static Vec3 getLungeDashParticlePosition(Vec3 origin,Vec3 direction,double forwardOffset){
+  if(origin==null)return Vec3.ZERO;
+  if(direction==null||direction.lengthSqr()<=1.0E-8D||!Double.isFinite(forwardOffset))return origin;
+  return origin.add(direction.normalize().scale(Math.max(0.0D,forwardOffset)));
  }
  static int getLungeChargeCount(ServerPlayer player){if(player==null)return 0;LungeChargeState state=LUNGE_CHARGES.get(player.getUUID());return state==null?LUNGE_MAX_CHARGES:state.charges();}
  public static boolean isLungeTargetTooClose(double surfaceDistance){return !Double.isFinite(surfaceDistance)||surfaceDistance<=LUNGE_MIN_TARGET_DISTANCE;}
@@ -233,11 +245,13 @@ public final class OathstrikeService {
   }
   p.connection.send(new ClientboundSetEntityMotionPacket(p));
   if(p.level() instanceof ServerLevel l){
-   for(int i=0;i<9;i++){
-    double x=p.getX()-look.x*(0.35D+i*0.18D),y=p.getY()+0.25D-look.y*(0.35D+i*0.18D),z=p.getZ()-look.z*(0.35D+i*0.18D);
-    l.sendParticles(ParticleTypes.CLOUD,x,y,z,1,0.08D,0.06D,0.08D,0.04D);
+   Vec3 particleOrigin=p.position().add(0.0D,p.getBbHeight()*0.55D,0.0D);
+   for(int i=0;i<7;i++){
+    Vec3 particlePos=getLungeDashParticlePosition(particleOrigin,look,0.55D+i*0.20D);
+    l.sendParticles(ParticleTypes.CRIT,particlePos.x,particlePos.y,particlePos.z,1,0.025D,0.025D,0.025D,0.015D);
    }
-   l.sendParticles(ParticleTypes.SWEEP_ATTACK,p.getX()+look.x,p.getY()+p.getBbHeight()*0.55D+look.y,p.getZ()+look.z,1,0,0,0,0);
+   Vec3 slashPos=getLungeDashParticlePosition(particleOrigin,look,0.9D);
+   l.sendParticles(ParticleTypes.SWEEP_ATTACK,slashPos.x,slashPos.y,slashPos.z,1,0.0D,0.0D,0.0D,0.0D);
    l.playSound(null,p.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,1.2F,1.5F);
    l.playSound(null,p.blockPosition(),SoundEvents.EXPERIENCE_ORB_PICKUP,SoundSource.PLAYERS,0.75F,getLungeSuccessPitch(streak));
   }
@@ -373,6 +387,11 @@ public final class OathstrikeService {
   if(surfaceGap<=LUNGE_SAFE_STOP_GAP+0.02D){finishTargetedLunge(player,level,target,true);return;}
   double remaining=Math.max(0.0D,surfaceGap-LUNGE_SAFE_STOP_GAP);
   player.setDeltaMovement(getLungeDashVelocity(player.getDeltaMovement(),toTarget,remaining,LUNGE_TARGET_SPEED));
+  if((now&1L)==0L){
+   Vec3 particleOrigin=player.position().add(0.0D,player.getBbHeight()*0.55D,0.0D);
+   Vec3 particlePos=getLungeDashParticlePosition(particleOrigin,dash.direction,0.65D);
+   level.sendParticles(ParticleTypes.CRIT,particlePos.x,particlePos.y,particlePos.z,1,0.02D,0.02D,0.02D,0.015D);
+  }
   player.connection.send(new ClientboundSetEntityMotionPacket(player));
  }
  private static void finishTargetedLunge(ServerPlayer player,ServerLevel level,LivingEntity target,boolean attemptHit){

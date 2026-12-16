@@ -1,3 +1,34 @@
+## 2.6.0 Stable — Oathbound Stage 1 & Lunge finalization (2026-12-16)
+
+### Included
+- Finalize Oathbound Stage 1: marked Oathkeeper's Heirloom recipe, First Forging for 200 XP levels, UUID-backed Oathbound identity, Soulbound recovery, and Smithing Table identity transfer.
+- Apply the seven-block safe-fall threshold to both ordinary and Targeted Lunge during the exclusive 40-tick Lunge window: falls at or below seven blocks deal no fall damage; falls above seven blocks receive the one-use 70% reduction on the first landing.
+- Keep vanilla Feather Falling and Protection mitigation stackable after Lunge's 0.30 damage multiplier.
+- Move ordinary Lunge dash particles to the forward path and add a light, rate-limited forward particle cue during Targeted Lunge.
+- Expand the Samsara tooltip with its title, current stack, cooldown, live status, Karma sources, and XP Orb conversion information.
+
+### Verification
+- Build and GameTest results: pending current release candidate.
+- JAR inspection and SHA-256: pending current release candidate.
+- Manual client verification: owner checklist pending; CI does not replace in-game testing.
+
+## Unreleased — Oathbound / Oathstrike hotfix
+
+- First Forging keeps its fixed 200-level server-authoritative Anvil transaction and now replaces the misleading vanilla Too Expensive! client label only for the marked Heirloom preview.
+- Targeted Lunge clamps horizontal movement to the remaining 2.75-block safe-stop gap, preserves vertical velocity, and resolves a single hit/miss result.
+- Whirlwind now triggers after two successful Sweeping Attacks, has no internal cooldown, and can activate once on a Lunge miss or twice on a Lunge hit. Lunge-origin activations add future Sweep credit. The sweep visual rotates sequentially in a randomized direction.
+- Samsara adds a 15-damage enemy-only area burst, routes all Karma gains through overflow-aware cooldown reduction (2 ticks per overflow point), preserves XP Orb remainder, and shows only synchronized Karma/100 in the tooltip.
+- Six new GameTests cover Whirlwind trigger rules, Lunge velocity preservation, Karma overflow/cooldown clamping, and XP Orb remainder. Build/GameTest verification is pending.
+
+## Oathbound Stage 1 — CI verified; client verification pending
+
+- Added the Oathkeeper's Heirloom Echo Shard recipe with its ArcaneVault marker and approved three-line lore.
+- Added the dedicated 200-level First Forging transaction in the vanilla Anvil, including the narrow 39-level-cap bypass and prior-work-penalty bypass.
+- Added unique Oathbound Sword UUIDs, world-persistent identity records, gold name/glint/status tooltip, Soulbound death recovery, protected no-despawn item entities, and Smithing identity transfer.
+- Added eight Stage 1 GameTest methods to the registered suite; final GameTest #325 passed all 93 required tests.
+- Build #479 passed release-profile compilation and artifact verification. Test JAR metadata and packaged resources were inspected.
+- Manual in-game verification by the owner remains pending. No Stage 2–4 runtime features are included.
+
 ## 2.5.0 Stable — Oathstrike Stage 0 (2026-12-15)
 
 ### Included

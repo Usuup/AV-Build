@@ -35,13 +35,24 @@ public final class ArcaneVaultClient implements ClientModInitializer {
     }
 
     private static void appendSamsaraTooltip(ItemStack stack, java.util.List<Component> lines) {
-        if (OathstrikeEnchantment.getLevel(stack) < 5 || !SamsaraClientState.isAvailable()) {
-            return;
+        if (OathstrikeEnchantment.getLevel(stack) < 5) return;
+        lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.title").withStyle(ChatFormatting.GOLD));
+        lines.add(Component.literal(SamsaraClientState.formatStackLabel()).withStyle(ChatFormatting.GOLD));
+        if (SamsaraClientState.isAvailable()) {
+            int cooldownTicks = SamsaraClientState.getCooldownTicks();
+            if (cooldownTicks > 0) {
+                lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.cooldown",
+                        OathstrikeService.formatSamsaraDuration(cooldownTicks)).withStyle(ChatFormatting.YELLOW));
+            } else {
+                lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.cooldown_ready").withStyle(ChatFormatting.GREEN));
+            }
         }
-
-        int karma = SamsaraClientState.getKarma();
-        lines.add(Component.literal(karma + "/" + OathstrikeService.SAMSARA_MAX_KARMA)
-                .withStyle(ChatFormatting.GOLD));
+        ChatFormatting statusColor = !SamsaraClientState.isAvailable() ? ChatFormatting.DARK_GRAY
+                : SamsaraClientState.isReady() ? ChatFormatting.GREEN
+                : SamsaraClientState.getKarma() >= OathstrikeService.SAMSARA_MAX_KARMA ? ChatFormatting.YELLOW : ChatFormatting.AQUA;
+        lines.add(Component.translatable(SamsaraClientState.getTooltipStatusKey()).withStyle(statusColor));
+        lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.gain").withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.orb_gain").withStyle(ChatFormatting.DARK_GRAY));
     }
 
     private static void appendQuarryTooltip(ItemStack stack, java.util.List<Component> lines) {
