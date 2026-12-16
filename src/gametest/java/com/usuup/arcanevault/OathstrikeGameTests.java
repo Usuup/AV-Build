@@ -191,6 +191,8 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
   player.setHealth(player.getMaxHealth()*0.1F);
   player.getFoodData().setFoodLevel(2);player.getFoodData().setSaturation(0.0F);
+  player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class,player.getBoundingBox().inflate(8.0D))
+    .forEach(net.minecraft.world.entity.Mob::discard);
   OathstrikeSavedData.PlayerProgress progress=OathstrikeSavedData.get(player.level().getServer()).get(player.getUUID());
   progress.karma=100;progress.samsaraCooldownUntil=0;
   long now=player.level().getGameTime();
@@ -200,7 +202,9 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(Math.abs(player.getFoodData().getSaturationLevel()-20.0F)<0.001F,"Samsara fills saturation");
   net.minecraft.world.effect.MobEffectInstance resistance=player.getEffect(net.minecraft.world.effect.MobEffects.RESISTANCE);
   h.assertTrue(resistance!=null&&resistance.getAmplifier()==4&&resistance.getDuration()==40,"Samsara grants Resistance V for exactly 40 ticks");
-  h.assertTrue(progress.karma==0&&progress.samsaraCooldownUntil==now+1800,"Activation consumes Karma and starts the 90-second cooldown");
+  h.assertTrue(progress.karma==0&&progress.samsaraCooldownUntil==now+1800,
+    "Activation consumes Karma and starts the 90-second cooldown; karma="+progress.karma
+      +", cooldown="+progress.samsaraCooldownUntil+", expected="+(now+1800));
   h.succeed();
  }
  @GameTest public void lungeKillChargeAndSafeStopAreBounded(GameTestHelper h){
