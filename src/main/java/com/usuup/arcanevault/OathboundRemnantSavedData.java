@@ -34,6 +34,9 @@ public final class OathboundRemnantSavedData extends SavedData {
             Codec.LONG.optionalFieldOf("next_damaged_heirloom_drop_tick", 0L).forGetter(d -> 0L),
             Codec.LONG.optionalFieldOf("next_damaged_heirloom_drop_at_millis", 0L).forGetter(d -> d.nextDropAtMillis),
             Codec.STRING.optionalFieldOf("active_boss_uuid", "").forGetter(d -> d.activeBossUuid),
+            Codec.INT.optionalFieldOf("boss_origin_x", 0).forGetter(d -> d.bossOriginX),
+            Codec.INT.optionalFieldOf("boss_origin_y", 0).forGetter(d -> d.bossOriginY),
+            Codec.INT.optionalFieldOf("boss_origin_z", 0).forGetter(d -> d.bossOriginZ),
             Codec.list(TemporaryFluidBlock.CODEC).optionalFieldOf("temporary_basalt_blocks", List.of())
                     .forGetter(d -> d.temporaryFluidBlocks)
     ).apply(i, OathboundRemnantSavedData::new));
@@ -46,14 +49,16 @@ public final class OathboundRemnantSavedData extends SavedData {
     private int spawnChancePercent;
     private long nextDropAtMillis;
     private String activeBossUuid;
+    private int bossOriginX, bossOriginY, bossOriginZ;
     private final List<TemporaryFluidBlock> temporaryFluidBlocks = new ArrayList<>();
 
     public OathboundRemnantSavedData() {
-        this(-1L, 10, 0L, 0L, "", List.of());
+        this(-1L, 10, 0L, 0L, "", 0, 0, 0, List.of());
     }
 
     private OathboundRemnantSavedData(long lastDay, int chance, long legacyDropTick,
                                       long nextDropMillis, String bossUuid,
+                                      int originX, int originY, int originZ,
                                       List<TemporaryFluidBlock> temporaryBlocks) {
         lastFullMoonDay = lastDay;
         spawnChancePercent = Math.max(10, Math.min(100, chance));
@@ -62,6 +67,9 @@ public final class OathboundRemnantSavedData extends SavedData {
             nextDropAtMillis = System.currentTimeMillis() + LEGACY_DROP_COOLDOWN_MILLIS;
         }
         activeBossUuid = bossUuid == null ? "" : bossUuid;
+        bossOriginX = originX;
+        bossOriginY = originY;
+        bossOriginZ = originZ;
         if (temporaryBlocks != null) {
             for (TemporaryFluidBlock entry : temporaryBlocks) {
                 if (entry != null && entry.fluidLevel() >= 0 && entry.fluidLevel() <= 15) {
@@ -83,6 +91,19 @@ public final class OathboundRemnantSavedData extends SavedData {
         if (activeBossUuid.isBlank()) return null;
         try { return UUID.fromString(activeBossUuid); }
         catch (IllegalArgumentException ignored) { activeBossUuid = ""; setDirty(); return null; }
+    }
+
+    public BlockPos getBossOrigin() { return new BlockPos(bossOriginX, bossOriginY, bossOriginZ); }
+
+    public void setBossOrigin(BlockPos pos) {
+        if (pos == null) return;
+        bossOriginX = pos.getX(); bossOriginY = pos.getY(); bossOriginZ = pos.getZ();
+        setDirty();
+    }
+
+    public void clearBossOrigin() {
+        bossOriginX = 0; bossOriginY = 0; bossOriginZ = 0;
+        setDirty();
     }
 
     public void setActiveBoss(UUID uuid) {

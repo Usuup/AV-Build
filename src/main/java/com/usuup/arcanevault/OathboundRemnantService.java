@@ -13,6 +13,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
@@ -76,8 +77,7 @@ public final class OathboundRemnantService {
         CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
                 registerCommands(dispatcher));
         ServerTickEvents.END_SERVER_TICK.register(OathboundRemnantService::tickServer);
-        ServerTickEvents.START_WORLD_TICK.register(OathboundRemnantService::tickLiquidWalker);
-        ServerLivingEntityEvents.AFTER_DEATH.register(OathboundRemnantService::onEntityDeath);
+                ServerLivingEntityEvents.AFTER_DEATH.register(OathboundRemnantService::onEntityDeath);
     }
 
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -93,7 +93,8 @@ public final class OathboundRemnantService {
     private static int summonFromExecutor(CommandSourceStack source)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
-        return summonAt(source, player.serverLevel(), player.position());
+        if (!(player.level() instanceof ServerLevel level)) return 0;
+        return summonAt(source, level, player.position());
     }
 
     private static int summonAtCoordinates(CommandContext<CommandSourceStack> context) {
@@ -131,7 +132,7 @@ public final class OathboundRemnantService {
     public static boolean isRemnant(Entity entity) {
         if (!(entity instanceof Husk husk) || !(husk.level() instanceof ServerLevel level)) return false;
         UUID activeBoss = OathboundRemnantSavedData.get(level.getServer()).getActiveBossUuid();
-        return husk.getUUID().equals(activeBoss) && husk.getTags().contains(REMNANT_TAG);
+        return husk.getUUID().equals(activeBoss);
     }
 
     public static boolean hasOathstrikeIII(ItemStack stack) {
@@ -256,7 +257,8 @@ public final class OathboundRemnantService {
         server.getPlayerList().broadcastSystemMessage(
                 Component.literal("The Oathbound Remnant has fallen to this world at " + coordinates), false);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            player.playNotifySound(SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 2.0F, 0.75F);
+            player.connection.send(new ClientboundSoundPacket(SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE,
+                    player.getX(), player.getY(), player.getZ(), 2.0F, 0.75F, husk.level().getRandom().nextLong()));
         }
     }
 
@@ -266,6 +268,7 @@ public final class OathboundRemnantService {
 
     private static void tickServer(MinecraftServer server) {
         ServerLevel level = server.overworld();
+        tickLiquidWalker(level);
         OathboundRemnantSavedData data = OathboundRemnantSavedData.get(server);
         UUID active = data.getActiveBossUuid();
 
@@ -278,6 +281,7 @@ public final class OathboundRemnantService {
                 return;
             }
             data.clearActiveBoss(active);
+            data.clearBossOrigin();
             NEXT_SHOT_TICK.remove(active);
             BOSS_COMBAT.remove(active);
         }
@@ -383,28 +387,11 @@ public final class OathboundRemnantService {
     }
 
     private static void setTerritoryOrigin(Husk husk, BlockPos pos) {
-        for (String tag : List.copyOf(husk.getTags())) {
-            if (tag.startsWith(ORIGIN_TAG_PREFIX)) husk.removeTag(tag);
-        }
-        husk.addTag(ORIGIN_TAG_PREFIX + pos.getX() + ":" + pos.getY() + ":" + pos.getZ());
+        OathboundRemnantSavedData.get(husk.level().getServer()).setBossOrigin(pos);
     }
 
     private static BlockPos getTerritoryOrigin(Husk husk) {
-        for (String tag : husk.getTags()) {
-            if (!tag.startsWith(ORIGIN_TAG_PREFIX)) continue;
-            String[] parts = tag.split(":");
-            if (parts.length == 5) {
-                try {
-                    return new BlockPos(Integer.parseInt(parts[2]),
-                            Integer.parseInt(parts[3]), Integer.parseInt(parts[4]));
-                } catch (NumberFormatException ignored) {
-                    break;
-                }
-            }
-        }
-        BlockPos fallback = husk.blockPosition();
-        setTerritoryOrigin(husk, fallback);
-        return fallback;
+        return OathboundRemnantSavedData.get(husk.level().getServer()).getBossOrigin();
     }
 
     static void selectWeaponForDistance(Husk husk, double distance) {
@@ -502,6 +489,7 @@ public final class OathboundRemnantService {
         OathboundRemnantSavedData data = OathboundRemnantSavedData.get(level.getServer());
         restoreTemporaryBasalt(level, data, Set.of(), true);
         data.clearActiveBoss(husk.getUUID());
+        data.clearBossOrigin();
         NEXT_SHOT_TICK.remove(husk.getUUID());
         BOSS_COMBAT.remove(husk.getUUID());
         OathstrikeService.clearBossLungeState(husk);
