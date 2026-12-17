@@ -135,15 +135,15 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         Husk husk = EntityTypes.HUSK.create(h.getLevel(), EntitySpawnReason.EVENT);
         if (husk == null) throw new AssertionError("Could not create Husk for speed test");
         OathboundRemnantService.prepareRemnant(husk, h.getLevel());
-        h.assertTrue(Math.abs(husk.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue() - 0.08D) < 0.000001D,
-                "Remnant base movement speed is exactly 0.08");
-        h.assertTrue(Math.abs(OathboundRemnantService.getBossChaseSpeedModifier() - 1.35D) < 0.000001D,
-                "Aggressive chase speed modifier is 1.35");
-        h.assertTrue(OathboundRemnantService.isBossChaseLungeRange(6.0D)
-                && OathboundRemnantService.isBossChaseLungeRange(28.0D)
-                && !OathboundRemnantService.isBossChaseLungeRange(5.99D)
-                && !OathboundRemnantService.isBossChaseLungeRange(28.01D),
-                "Distance Lunge is available from 6 through 28 blocks");
+        h.assertTrue(Math.abs(husk.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue() - 0.065D) < 0.000001D,
+                "Remnant base movement speed is exactly 0.065");
+        h.assertTrue(Math.abs(OathboundRemnantService.getBossChaseSpeedModifier() - 1.20D) < 0.000001D,
+                "Aggressive chase speed modifier is 1.20");
+        h.assertTrue(OathboundRemnantService.isBossChaseLungeRange(8.0D)
+                && OathboundRemnantService.isBossChaseLungeRange(22.0D)
+                && !OathboundRemnantService.isBossChaseLungeRange(7.99D)
+                && !OathboundRemnantService.isBossChaseLungeRange(22.01D),
+                "Distance Lunge is available from 8 through 22 blocks");
         h.succeed();
     }
 
@@ -305,7 +305,6 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
     }
 
     @GameTest
-    // Regression coverage for the Stage 2 Remnant ranged-combat balance. (CI invariant path corrected.)
     public void remnantSkyfallAndRapidFireTuningIsApplied(GameTestHelper h) {
         h.assertTrue(OathvolleyService.getBossSkyfallArrowCount() == 24, "Boss Skyfall launches twenty-four arrows");
         h.assertTrue(OathvolleyService.getSkyfallScatterRadius() == 10.0D, "Skyfall scatter radius is ten blocks");
