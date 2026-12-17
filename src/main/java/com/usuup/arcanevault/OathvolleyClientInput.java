@@ -5,10 +5,9 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Items;
 public final class OathvolleyClientInput {
- private static final KeyMapping.Category CATEGORY=KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,"oathstrike"));
+ private static final KeyMapping.Category CATEGORY=OathstrikeClientInput.OATHSTRIKE_CATEGORY;
  private static KeyMapping rapid,skyfall,pinning;
  private OathvolleyClientInput(){}
  public static void register(){
