@@ -210,13 +210,13 @@ public final class OathboundRemnantService {
     }
 
     public static double getRemnantMovementSpeed(double vanillaHuskSpeed) {
-        return 0.08D;
+        return 0.065D;
     }
 
-    public static double getBossChaseSpeedModifier() { return 1.35D; }
+    public static double getBossChaseSpeedModifier() { return 1.20D; }
 
     public static boolean isBossChaseLungeRange(double distance) {
-        return Double.isFinite(distance) && distance >= 6.0D && distance <= 28.0D;
+        return Double.isFinite(distance) && distance >= 8.0D && distance <= 22.0D;
     }
 
     public static boolean isBossGapCloseRange(double surfaceGap) {
@@ -411,6 +411,7 @@ public final class OathboundRemnantService {
         updateBossBar(husk);
         OathstrikeService.tickLungeFallTracking(husk, now);
         OathstrikeService.tickBossLunge(husk, level, now);
+        OathvolleyService.tickBossRapidFire(husk, level, now);
         if (OathstrikeService.hasBossLungeDash(husk)) return;
 
         BossCombatState state = BOSS_COMBAT.computeIfAbsent(husk.getUUID(), ignored -> new BossCombatState());
@@ -459,19 +460,25 @@ public final class OathboundRemnantService {
                 * (aggressiveChase ? getBossChaseSpeedModifier() : 1.0D));
         if (rangedMode) {
             // Keep the Crossbow equipped while relentlessly closing the gap.
-            husk.getNavigation().moveTo(target, getBossChaseSpeedModifier());
+            if (now >= state.nextNavigationUpdateTick || husk.getNavigation().isDone()) {
+                husk.getNavigation().moveTo(target, getBossChaseSpeedModifier());
+                state.nextNavigationUpdateTick = now + 10L;
+            }
         } else {
             Vec3 toward = new Vec3(target.getX() - husk.getX(), 0.0D, target.getZ() - husk.getZ());
             if (toward.lengthSqr() < 1.0E-6D) toward = new Vec3(1.0D, 0.0D, 0.0D);
             toward = toward.normalize();
             double strafeSign = (now / 30L % 2L == 0L) ? 1.0D : -1.0D;
             Vec3 strafe = new Vec3(-toward.z, 0.0D, toward.x).scale(strafeSign * 1.8D);
-            husk.getNavigation().moveTo(target.getX() + strafe.x, target.getY(), target.getZ() + strafe.z, getBossChaseSpeedModifier());
+            if (now >= state.nextNavigationUpdateTick || husk.getNavigation().isDone()) {
+                husk.getNavigation().moveTo(target.getX() + strafe.x, target.getY(), target.getZ() + strafe.z, getBossChaseSpeedModifier());
+                state.nextNavigationUpdateTick = now + 10L;
+            }
         }
         boolean lowHealth = husk.getHealth() <= husk.getMaxHealth() * 0.40F;
         boolean pressured = state.recentCloseHits >= 2 && now - state.lastHitTick <= 40L;
         if (now >= state.nextLungeDecisionTick && husk.hasLineOfSight(target)) {
-            state.nextLungeDecisionTick = now + 22L;
+            state.nextLungeDecisionTick = now + 40L;
             if (isBossChaseLungeRange(distance)) {
                 equipSwordForLunge(husk);
                 Vec3 chaseDirection = new Vec3(target.getX() - husk.getX(), 0.0D, target.getZ() - husk.getZ());
@@ -810,6 +817,7 @@ public final class OathboundRemnantService {
         private int stuckTicks;
         private long lostTargetSince;
         private long nextMeleeAttackTick;
+        private long nextNavigationUpdateTick;
         private double lastX,lastY,lastZ;
     }
 }

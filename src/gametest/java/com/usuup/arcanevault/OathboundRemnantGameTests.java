@@ -304,6 +304,21 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         h.succeed();
     }
 
+    @GameTest
+    public void remnantSkyfallAndRapidFireTuningIsApplied(GameTestHelper h) {
+        h.assertTrue(OathvolleyService.getBossSkyfallArrowCount() == 24, "Boss Skyfall launches twenty-four arrows");
+        h.assertTrue(OathvolleyService.getSkyfallScatterRadius() == 10.0D, "Skyfall scatter radius is ten blocks");
+        h.assertTrue(OathvolleyService.getSkyfallMinimumArrowSpacing() == 0.5D, "Skyfall arrows keep at least half a block of horizontal spacing");
+        h.assertTrue(OathvolleyService.getBossSkyfallDamageMultiplier() == 1.25F, "Boss Skyfall damage multiplier is 1.25");
+        h.assertTrue(OathvolleyService.getBossRapidFireShotCount() == 5, "Boss Rapid Fire launches five successive arrows");
+        h.assertTrue(OathvolleyService.getBossRapidFireIntervalTicks() == 4, "Boss Rapid Fire fires one arrow every four ticks");
+        h.assertTrue(OathboundRemnantService.getRemnantMovementSpeed(0.23D) == 0.065D, "Remnant movement speed is reduced but remains nonzero");
+        h.assertTrue(OathboundRemnantService.getBossChaseSpeedModifier() == 1.20D, "Chase modifier is 1.20");
+        h.assertTrue(OathboundRemnantService.isBossChaseLungeRange(8.0D) && OathboundRemnantService.isBossChaseLungeRange(22.0D), "Lunge range includes eight to twenty-two blocks");
+        h.assertTrue(!OathboundRemnantService.isBossChaseLungeRange(7.99D) && !OathboundRemnantService.isBossChaseLungeRange(22.01D), "Lunge range excludes distances outside the new bounds");
+        h.succeed();
+    }
+
     @Override
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);
