@@ -1,6 +1,7 @@
 package com.usuup.arcanevault;
 
 import java.lang.reflect.Method;
+import java.util.UUID;
 
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -21,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.gametest.framework.GameTestHelper;
 
@@ -93,6 +95,7 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         OathboundRemnantService.prepareRemnant(husk, h.getLevel());
         h.assertTrue(Math.abs(husk.getAttributeValue(Attributes.MAX_HEALTH) - 150.0D) < 0.001D, "Remnant has 150 max health");
         h.assertTrue(OathstrikeEnchantment.getLevel(husk.getMainHandItem()) == 5, "Iron Sword has Oathstrike V");
+        h.assertTrue(level(h, husk.getMainHandItem(), key("sharpness")) == 5, "Iron Sword also has Sharpness V");
         h.assertTrue(OathvolleyService.getMaxCharges() == 500, "Oathvolley capacity is 500");
         h.assertTrue(OathvolleyService.getRapidFireDurationTicks() == 100, "Rapid Fire lasts 100 ticks");
         h.assertTrue(OathvolleyService.getSkyfallCooldownTicks() == 400, "Skyfall cooldown is 400 ticks");
@@ -224,6 +227,47 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         OathboundRemnantService.selectWeaponForDistance(husk, 6.0D);
         h.assertTrue(husk.getMainHandItem().is(Items.IRON_SWORD), "Sword selected at melee range");
         h.assertTrue(husk.getOffhandItem().isEmpty(), "Melee swap keeps offhand empty");
+        h.succeed();
+    }
+
+    @GameTest
+    public void remnantReturnTimerWaitsExactlyOneThousandTicks(GameTestHelper h) {
+        h.assertTrue(!OathboundRemnantService.hasReturnTimerElapsed(1099L, 100L), "Return timer is not ready at 999 elapsed ticks");
+        h.assertTrue(OathboundRemnantService.hasReturnTimerElapsed(1100L, 100L), "Return timer is ready at exactly 1,000 elapsed ticks");
+        h.assertTrue(OathboundRemnantService.RETURN_HOME_DELAY_TICKS == 1000L, "Persisted return timer duration remains 1,000 ticks");
+        h.succeed();
+    }
+
+    @GameTest
+    public void remnantAiStateSurvivesSavedDataRoundTrip(GameTestHelper h) {
+        OathboundRemnantSavedData data = OathboundRemnantSavedData.get(h.getLevel().getServer());
+        UUID bossId = UUID.randomUUID();
+        String snapshot = "12,64,-8,100,150,175,90,99,220,80,300,2,true,450,7,11111111-1111-1111-1111-111111111111,22222222-2222-2222-2222-222222222222,true,500";
+        OathboundRemnantSavedData.BossAiState before = new OathboundRemnantSavedData.BossAiState(bossId.toString(), snapshot);
+        data.putBossAiState(before);
+        OathboundRemnantSavedData.BossAiState after = data.getBossAiState(bossId);
+        h.assertTrue(after != null && after.equals(before), "SavedData retains home position, return timer, phase, skill cooldowns, HurtBy and aggro state");
+        h.succeed();
+    }
+
+    @GameTest
+    public void remnantLowHealthTargetLungeUsesEightyFivePercentWindow(GameTestHelper h) {
+        h.assertTrue(OathboundRemnantService.shouldBossAggressiveLunge(4.0F, 10.0F, 7.0D, 0.8499F), "A target at 40 percent health and seven blocks qualifies below 85 percent roll");
+        h.assertTrue(OathboundRemnantService.shouldBossAggressiveLunge(4.0F, 10.0F, 20.0D, 0.0F), "Twenty-block upper bound qualifies");
+        h.assertTrue(!OathboundRemnantService.shouldBossAggressiveLunge(4.0F, 10.0F, 20.0D, 0.85F), "Roll at 85 percent fails");
+        h.assertTrue(!OathboundRemnantService.shouldBossAggressiveLunge(4.01F, 10.0F, 10.0D, 0.0F), "Target above 40 percent health does not trigger aggressive Lunge");
+        h.assertTrue(!OathboundRemnantService.shouldBossAggressiveLunge(4.0F, 10.0F, 6.99D, 0.0F), "Distance below seven blocks does not qualify");
+        h.succeed();
+    }
+
+    @GameTest
+    public void phaseTwoDeathRewardGrantsTwentyLevelsOnlyAfterFinalDeath(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        int before = player.experienceLevel;
+        OathboundRemnantService.awardPhaseTwoDeathReward(player, h.getLevel(), Vec3.ZERO, false);
+        h.assertTrue(player.experienceLevel == before, "Phase-one transition or non-phase-two death grants no level bonus");
+        OathboundRemnantService.awardPhaseTwoDeathReward(player, h.getLevel(), Vec3.ZERO, true);
+        h.assertTrue(player.experienceLevel == before + 20, "Final phase-two death grants exactly twenty XP levels");
         h.succeed();
     }
 

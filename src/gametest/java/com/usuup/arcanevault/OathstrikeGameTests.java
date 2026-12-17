@@ -573,5 +573,16 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.succeed();
  }
 
+ @GameTest public void zzzTelegraphUsesThreeConsecutiveServerTicks(GameTestHelper h){
+  int remaining=OathstrikeService.getAttackTelegraphDurationTicks();
+  h.assertTrue(remaining==3,"Telegraph starts with three server ticks");
+  remaining=OathstrikeService.advanceTelegraphSchedule(remaining);
+  h.assertTrue(remaining==2,"First server tick emits one batch and leaves two");
+  remaining=OathstrikeService.advanceTelegraphSchedule(remaining);
+  h.assertTrue(remaining==1,"Second server tick emits one batch and leaves one");
+  remaining=OathstrikeService.advanceTelegraphSchedule(remaining);
+  h.assertTrue(remaining==0,"Third server tick emits the final batch and completes the queue");
+  h.succeed();
+ }
  @Override public void invokeTestMethod(GameTestHelper h,Method m)throws ReflectiveOperationException{m.invoke(this,h);}
 }

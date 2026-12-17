@@ -27,6 +27,13 @@ public final class OathboundRemnantSavedData extends SavedData {
         }
     }
 
+    public record BossAiState(String bossUuid, String stateData) {
+        private static final Codec<BossAiState> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.STRING.fieldOf("boss_uuid").forGetter(BossAiState::bossUuid),
+                Codec.STRING.fieldOf("state_data").forGetter(BossAiState::stateData)
+        ).apply(i, BossAiState::new));
+    }
+
     private static final long LEGACY_DROP_COOLDOWN_MILLIS = 604_800_000L;
     private static final Codec<OathboundRemnantSavedData> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.LONG.optionalFieldOf("last_full_moon_day", -1L).forGetter(d -> d.lastFullMoonDay),
@@ -38,7 +45,9 @@ public final class OathboundRemnantSavedData extends SavedData {
             Codec.INT.optionalFieldOf("boss_origin_y", 0).forGetter(d -> d.bossOriginY),
             Codec.INT.optionalFieldOf("boss_origin_z", 0).forGetter(d -> d.bossOriginZ),
             Codec.list(TemporaryFluidBlock.CODEC).optionalFieldOf("temporary_basalt_blocks", List.of())
-                    .forGetter(d -> d.temporaryFluidBlocks)
+                    .forGetter(d -> d.temporaryFluidBlocks),
+            Codec.list(BossAiState.CODEC).optionalFieldOf("boss_ai_states", List.of())
+                    .forGetter(d -> d.bossAiStates)
     ).apply(i, OathboundRemnantSavedData::new));
 
     public static final SavedDataType<OathboundRemnantSavedData> TYPE = new SavedDataType<>(
@@ -51,15 +60,16 @@ public final class OathboundRemnantSavedData extends SavedData {
     private String activeBossUuid;
     private int bossOriginX, bossOriginY, bossOriginZ;
     private final List<TemporaryFluidBlock> temporaryFluidBlocks = new ArrayList<>();
+    private final List<BossAiState> bossAiStates = new ArrayList<>();
 
     public OathboundRemnantSavedData() {
-        this(-1L, 10, 0L, 0L, "", 0, 0, 0, List.of());
+        this(-1L, 10, 0L, 0L, "", 0, 0, 0, List.of(), List.of());
     }
 
     private OathboundRemnantSavedData(long lastDay, int chance, long legacyDropTick,
                                       long nextDropMillis, String bossUuid,
                                       int originX, int originY, int originZ,
-                                      List<TemporaryFluidBlock> temporaryBlocks) {
+                                      List<TemporaryFluidBlock> temporaryBlocks, List<BossAiState> savedBossAiStates) {
         lastFullMoonDay = lastDay;
         spawnChancePercent = Math.max(10, Math.min(100, chance));
         nextDropAtMillis = Math.max(0L, nextDropMillis);
@@ -72,11 +82,10 @@ public final class OathboundRemnantSavedData extends SavedData {
         bossOriginZ = originZ;
         if (temporaryBlocks != null) {
             for (TemporaryFluidBlock entry : temporaryBlocks) {
-                if (entry != null && entry.fluidLevel() >= 0 && entry.fluidLevel() <= 15) {
-                    temporaryFluidBlocks.add(entry);
-                }
+                if (entry != null && entry.fluidLevel() >= 0 && entry.fluidLevel() <= 15) temporaryFluidBlocks.add(entry);
             }
         }
+        if (savedBossAiStates != null) bossAiStates.addAll(savedBossAiStates);
     }
 
     public static OathboundRemnantSavedData get(MinecraftServer server) {
@@ -139,6 +148,26 @@ public final class OathboundRemnantSavedData extends SavedData {
 
     public static boolean isDropReady(long nowMillis, long nextAvailableMillis) {
         return nowMillis >= nextAvailableMillis;
+    }
+
+    public BossAiState getBossAiState(UUID bossId) {
+        if (bossId == null) return null;
+        return bossAiStates.stream().filter(state -> bossId.toString().equals(state.bossUuid())).findFirst().orElse(null);
+    }
+
+    public void putBossAiState(BossAiState state) {
+        if (state == null || state.bossUuid() == null || state.bossUuid().isBlank()) return;
+        for (int i = 0; i < bossAiStates.size(); i++) {
+            if (bossAiStates.get(i).bossUuid().equals(state.bossUuid())) {
+                if (!bossAiStates.get(i).equals(state)) { bossAiStates.set(i, state); setDirty(); }
+                return;
+            }
+        }
+        bossAiStates.add(state); setDirty();
+    }
+
+    public void removeBossAiState(UUID bossId) {
+        if (bossId != null && bossAiStates.removeIf(state -> bossId.toString().equals(state.bossUuid()))) setDirty();
     }
 
     public List<TemporaryFluidBlock> getTemporaryFluidBlocks() {

@@ -38,3 +38,11 @@
 - Task 4 source update: Mob goal-selector accessor, vanilla goal removal, 34-block player acquisition, 1,000-tick idle return timer, two-layer 120-point territory ring, phase-two death XP reward.
 - Task 5 adds regression GameTests for selector removal, Rapid Fire tuning, enchantment timing and uncharged Crossbow behavior.
 - Stage 3 and Stage 4 remain untouched. Build and GameTest verification for this snapshot are pending CI.
+
+
+## 2.7.0 — Stage 2 combat follow-up verification (17 December 2026)
+- Source snapshot: `7248af3921f38803b0d41e267d8126de9c7eec48`.
+- Added a real three-server-tick ZZZ telegraph queue; each tick sends one forced target-only particle batch.
+- Added Sharpness V, HurtBy retaliation tracking with 2× melee/Whirlwind damage, 85% low-health player Lunge in the 7–20 block window, and SavedData persistence for home/aggro/phase/cooldown state.
+- Added regression GameTests for telegraph tick progression, SavedData state round-trip, 1,000-tick return threshold, +20 XP levels, Sharpness V and low-health Lunge odds.
+- CI verification for this exact source snapshot is pending.

@@ -52,6 +52,7 @@ public final class OathstrikeService {
  private static final int[] SAMSARA_AURA_COLORS={0xE53935,0x145A32,0x8E44AD};
  private static final Map<UUID,Long> REQUESTS=new HashMap<>(),COOLDOWNS=new HashMap<>();
  private static final Map<TelegraphKey,Long> TELEGRAPH_COOLDOWNS=new HashMap<>();
+ private static final Map<TelegraphKey,ScheduledTelegraph> TELEGRAPH_QUEUE=new HashMap<>();
  private static final Map<UUID,LungeChargeState> LUNGE_CHARGES=new HashMap<>();
  private static final Map<UUID,LungeChargeState> BOSS_LUNGE_CHARGES=new HashMap<>();
  private static final Map<UUID,BossLungeDashState> BOSS_LUNGE_DASHES=new HashMap<>();
@@ -315,7 +316,7 @@ public final class OathstrikeService {
   }
   Entity found=level.getEntity(dash.targetId);if(!(found instanceof LivingEntity target)||!target.isAlive()||!remnant.hasLineOfSight(target)){BOSS_LUNGE_DASHES.remove(remnant.getUUID());return;}
   double gap=target.distanceTo(remnant)-(target.getBbWidth()+remnant.getBbWidth())*0.5D;
-  if(gap<=2.77D){float damage=getBossLungeDamage(getLungeDashDamage(remnant.getMainHandItem()));if(damage>0.0F){LUNGE_DAMAGE.set(true);try{target.hurtServer(level,remnant.damageSources().mobAttack(remnant),damage);}finally{LUNGE_DAMAGE.set(false);}}level.sendParticles(ParticleTypes.SWEEP_ATTACK,target.getX(),target.getY()+target.getBbHeight()*0.55D,target.getZ(),1,0.0D,0.0D,0.0D,0.0D);level.playSound(null,target.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.HOSTILE,0.9F,1.25F);BOSS_LUNGE_DASHES.remove(remnant.getUUID());return;}
+  if(gap<=2.77D){float damage=getBossLungeDamage(getLungeDashDamage(remnant.getMainHandItem()));if(damage>0.0F){LUNGE_DAMAGE.set(true);try{target.hurtServer(level,remnant.damageSources().mobAttack(remnant),damage*OathboundRemnantService.getHurtByDamageMultiplier(remnant,target));}finally{LUNGE_DAMAGE.set(false);}}level.sendParticles(ParticleTypes.SWEEP_ATTACK,target.getX(),target.getY()+target.getBbHeight()*0.55D,target.getZ(),1,0.0D,0.0D,0.0D,0.0D);level.playSound(null,target.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.HOSTILE,0.9F,1.25F);BOSS_LUNGE_DASHES.remove(remnant.getUUID());return;}
   if(gap>14.0D){BOSS_LUNGE_DASHES.remove(remnant.getUUID());return;}
   Vec3 toTarget=new Vec3(target.getX()-remnant.getX(),target.getY()-remnant.getY(),target.getZ()-remnant.getZ());remnant.setDeltaMovement(getLungeDashVelocity(remnant.getDeltaMovement(),toTarget,Math.max(0.0D,gap-2.75D),LUNGE_TARGET_SPEED));
   if((now&1L)==0L)level.sendParticles(ParticleTypes.CRIT,remnant.getX(),remnant.getY()+remnant.getBbHeight()*0.55D,remnant.getZ(),1,0.02D,0.02D,0.02D,0.015D);
@@ -587,7 +588,7 @@ public final class OathstrikeService {
   static void executeBossWhirlwind(Husk boss,ServerLevel level){
    if(boss==null||level==null||!OathboundRemnantService.isRemnant(boss)||OathstrikeEnchantment.getLevel(boss.getMainHandItem())<5)return;
    float damage=getBossLungeDamage(getLungeWeaponBaseDamage(boss.getMainHandItem())*0.6F);
-   for(LivingEntity target:level.getEntitiesOfClass(LivingEntity.class,boss.getBoundingBox().inflate(3.4D),e->e!=boss&&e.isAlive()&&!boss.isAlliedTo(e))){WHIRLWIND_DAMAGE.set(true);try{target.hurtServer(level,boss.damageSources().mobAttack(boss),damage);}finally{WHIRLWIND_DAMAGE.set(false);}}
+   for(LivingEntity target:level.getEntitiesOfClass(LivingEntity.class,boss.getBoundingBox().inflate(3.4D),e->e!=boss&&e.isAlive()&&!boss.isAlliedTo(e))){WHIRLWIND_DAMAGE.set(true);try{target.hurtServer(level,boss.damageSources().mobAttack(boss),damage*OathboundRemnantService.getHurtByDamageMultiplier(boss,target));}finally{WHIRLWIND_DAMAGE.set(false);}}
    level.sendParticles(ParticleTypes.SWEEP_ATTACK,boss.getX(),boss.getY()+boss.getBbHeight()*0.55D,boss.getZ(),12,2.5D,0.15D,2.5D,0.0D);
    level.playSound(null,boss.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.HOSTILE,1.5F,0.65F);
   }
@@ -683,6 +684,7 @@ public final class OathstrikeService {
   }
  }
  private record TelegraphKey(UUID playerId,UUID threatId){}
+ private record ScheduledTelegraph(Entity threat,Vec3 fallbackPosition,int ticksRemaining){}
  private static void tickAttackTelegraphs(MinecraftServer server){
   for(ServerPlayer player:server.getPlayerList().getPlayers()){
    if(!player.isAlive()||OathstrikeEnchantment.getLevel(player.getMainHandItem())<=0||!(player.level() instanceof ServerLevel level))continue;
@@ -690,11 +692,12 @@ public final class OathstrikeService {
    for(LivingEntity mob:level.getEntitiesOfClass(LivingEntity.class,player.getBoundingBox().inflate(3.8D),
      entity->entity instanceof Mob candidate&&candidate instanceof Enemy&&entity.isAlive()&&candidate.getTarget()==player)){
     TelegraphKey key=new TelegraphKey(player.getUUID(),mob.getUUID());
-    if(now-TELEGRAPH_COOLDOWNS.getOrDefault(key,Long.MIN_VALUE/2)<8L)continue;
-    TELEGRAPH_COOLDOWNS.put(key,now);
-    mob.addEffect(new MobEffectInstance(MobEffects.GLOWING,8,0,false,false,false));
-    Vec3 towardTarget=player.position().add(0.0D,player.getBbHeight()*0.5D,0.0D).subtract(mob.getEyePosition()).normalize();
-    emitAttackTelegraph(player,level,mob.getEyePosition().add(towardTarget.scale(0.8D)));
+    if(!TELEGRAPH_QUEUE.containsKey(key)&&now-TELEGRAPH_COOLDOWNS.getOrDefault(key,Long.MIN_VALUE/2)>=8L){
+     TELEGRAPH_COOLDOWNS.put(key,now);
+     mob.addEffect(new MobEffectInstance(MobEffects.GLOWING,8,0,false,false,false));
+     Vec3 towardTarget=player.position().add(0.0D,player.getBbHeight()*0.5D,0.0D).subtract(mob.getEyePosition()).normalize();
+     scheduleAttackTelegraph(player,level,key,mob,mob.getEyePosition().add(towardTarget.scale(0.8D)));
+    }
    }
    for(Projectile projectile:level.getEntitiesOfClass(Projectile.class,player.getBoundingBox().inflate(6.5D))){
     if(projectile.getOwner()==player)continue;
@@ -702,20 +705,41 @@ public final class OathstrikeService {
     Vec3 relative=target.subtract(projectile.position());
     if(!isIncomingProjectileTrajectory(relative,projectile.getDeltaMovement(),1.25D,7.0D))continue;
     TelegraphKey key=new TelegraphKey(player.getUUID(),projectile.getUUID());
-    if(now-TELEGRAPH_COOLDOWNS.getOrDefault(key,Long.MIN_VALUE/2)<8L)continue;
-    TELEGRAPH_COOLDOWNS.put(key,now);
-    emitAttackTelegraph(player,level,projectile.position());
+    if(!TELEGRAPH_QUEUE.containsKey(key)&&now-TELEGRAPH_COOLDOWNS.getOrDefault(key,Long.MIN_VALUE/2)>=8L){
+     TELEGRAPH_COOLDOWNS.put(key,now);
+     scheduleAttackTelegraph(player,level,key,projectile,projectile.position());
+    }
    }
+  }
+  Iterator<Map.Entry<TelegraphKey,ScheduledTelegraph>> queue=TELEGRAPH_QUEUE.entrySet().iterator();
+  while(queue.hasNext()){
+   Map.Entry<TelegraphKey,ScheduledTelegraph> entry=queue.next();
+   ServerPlayer player=server.getPlayerList().getPlayer(entry.getKey().playerId());
+   ScheduledTelegraph scheduled=entry.getValue();
+   if(player==null||!player.isAlive()||!(player.level() instanceof ServerLevel level)){queue.remove();continue;}
+   Entity threat=scheduled.threat();
+   Vec3 position=scheduled.fallbackPosition();
+   if(threat!=null&&threat.isAlive()){
+    if(threat instanceof LivingEntity living){
+     Vec3 toward=player.position().add(0.0D,player.getBbHeight()*0.5D,0.0D).subtract(living.getEyePosition()).normalize();
+     position=living.getEyePosition().add(toward.scale(0.8D));
+    }else position=threat.position();
+   }
+   emitAttackTelegraphTick(player,level,position);
+   int remaining=advanceTelegraphSchedule(scheduled.ticksRemaining());
+   if(remaining<=0)queue.remove();else entry.setValue(new ScheduledTelegraph(threat,position,remaining));
   }
   TELEGRAPH_COOLDOWNS.entrySet().removeIf(entry->{ServerPlayer owner=server.getPlayerList().getPlayer(entry.getKey().playerId());return owner==null||owner.level().getGameTime()-entry.getValue()>40L;});
  }
- private static void emitAttackTelegraph(ServerPlayer player,ServerLevel level,Vec3 position){
-  // Target-only, forced particles for the threatened player.
-  for(int tick=0;tick<3;tick++){
-   level.sendParticles(player,ParticleTypes.END_ROD,true,true,position.x,position.y,position.z,16,0.035D,0.035D,0.035D,0.001D);
-   level.sendParticles(player,ParticleTypes.SOUL_FIRE_FLAME,true,true,position.x,position.y,position.z,16,0.045D,0.045D,0.045D,0.002D);
-   level.sendParticles(player,ColorParticleOption.create(ParticleTypes.FLASH,0xFFFFFFFF),true,true,position.x,position.y,position.z,1,0.0D,0.0D,0.0D,0.0D);
-  }
+ static int getAttackTelegraphDurationTicks(){return 3;}
+ static int advanceTelegraphSchedule(int remaining){return Math.max(0,remaining-1);}
+ private static void scheduleAttackTelegraph(ServerPlayer player,ServerLevel level,TelegraphKey key,Entity threat,Vec3 position){
+  TELEGRAPH_QUEUE.put(key,new ScheduledTelegraph(threat,position,getAttackTelegraphDurationTicks()));
   player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(Holder.direct(SoundEvents.ANVIL_PLACE),SoundSource.HOSTILE,position.x,position.y,position.z,1.4F,2.0F,level.getRandom().nextLong()));
+ }
+ private static void emitAttackTelegraphTick(ServerPlayer player,ServerLevel level,Vec3 position){
+  level.sendParticles(player,ParticleTypes.END_ROD,true,true,position.x,position.y,position.z,16,0.035D,0.035D,0.035D,0.001D);
+  level.sendParticles(player,ParticleTypes.SOUL_FIRE_FLAME,true,true,position.x,position.y,position.z,16,0.045D,0.045D,0.045D,0.002D);
+  level.sendParticles(player,ColorParticleOption.create(ParticleTypes.FLASH,0xFFFFFFFF),true,true,position.x,position.y,position.z,1,0.0D,0.0D,0.0D,0.0D);
  }
 }

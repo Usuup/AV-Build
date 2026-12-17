@@ -69,6 +69,7 @@ public final class OathboundRemnantService {
     private static final int SPAWN_POSITION_ATTEMPTS = 32;
     private static final double WEAPON_SWITCH_DISTANCE = 7.5D;
     private static final int CROSSBOW_SHOT_INTERVAL_TICKS = 40;
+    static final long RETURN_HOME_DELAY_TICKS = 1000L;
     private static final int TERRITORY_RADIUS = 20;
     private static final int TERRITORY_PARTICLE_INTERVAL_TICKS = 20;
     private static final int TERRITORY_PARTICLE_POINTS = 120;
@@ -88,7 +89,7 @@ public final class OathboundRemnantService {
                 ServerLivingEntityEvents.AFTER_DEATH.register(OathboundRemnantService::onEntityDeath);
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
             if (entity instanceof Husk husk && isRemnant(husk) && !blocked && damageTaken > 0.0F) {
-                onBossDamaged(husk, husk.level().getGameTime());
+                onBossDamaged(husk, husk.level().getGameTime(), source.getEntity() instanceof LivingEntity living ? living : null);
             }
         });
     }
@@ -187,6 +188,7 @@ public final class OathboundRemnantService {
 
         ItemStack sword = new ItemStack(Items.IRON_SWORD);
         addEnchantment(level, sword, OathstrikeEnchantment.KEY, 5);
+        addEnchantment(level, sword, vanillaEnchantment("sharpness"), 5);
         ItemStack crossbow = new ItemStack(Items.CROSSBOW);
         addEnchantment(level, crossbow, OathvolleyEnchantment.KEY, 3);
         // Deliberately no Piercing: the Remnant crossbow loadout must not inherit player Piercing.
@@ -226,7 +228,7 @@ public final class OathboundRemnantService {
         state.parryWindowEnd = now + OathstrikeService.PARRY_WINDOW_TICKS;
     }
 
-    private static void onBossDamaged(Husk husk, long now) {
+    private static void onBossDamaged(Husk husk, long now, LivingEntity attacker) {
         BossCombatState state = BOSS_COMBAT.computeIfAbsent(husk.getUUID(), ignored -> new BossCombatState());
         boolean playerIsClose = husk.level().getEntitiesOfClass(ServerPlayer.class, husk.getBoundingBox().inflate(4.5D),
                 player -> player.isAlive() && husk.distanceTo(player) <= 4.5D).size() > 0;
@@ -236,6 +238,10 @@ public final class OathboundRemnantService {
         } else {
             state.recentCloseHits = 0;
             state.lastHitTick = Long.MIN_VALUE;
+        }
+        if (attacker instanceof net.minecraft.world.entity.Mob mob && mob.isAlive()) {
+            state.hurtByTargetUuid = mob.getUUID(); state.aggroTargetUuid = mob.getUUID().toString();
+            state.aggro = true; state.lostTargetSince = 0L; husk.setTarget(mob);
         }
         armBossParry(state, now);
         state.nextReactiveParryTick = now + 35L;
@@ -342,6 +348,7 @@ public final class OathboundRemnantService {
             }
             if (entity instanceof Husk husk && husk.isAlive() && isRemnant(husk)) {
                 tickRemnant(husk, level);
+                persistBossCombatState(husk);
                 long activeDay = getOverworldDayCount(level);
                 if (isFullMoonDay(activeDay)) data.markFullMoonProcessedWithoutPity(activeDay);
                 return;
@@ -389,26 +396,37 @@ public final class OathboundRemnantService {
 
     private static void tickRemnant(Husk husk, ServerLevel level) {
         long now = level.getGameTime();
+        restoreBossCombatState(husk, now);
         tickBossCombatState(husk, now);
         updateBossBar(husk);
         OathstrikeService.tickLungeFallTracking(husk, now);
         OathstrikeService.tickBossLunge(husk, level, now);
         if (OathstrikeService.hasBossLungeDash(husk)) return;
 
-        ServerPlayer target = husk.getTarget() instanceof ServerPlayer current && current.isAlive() ? current : null;
+        BossCombatState state = BOSS_COMBAT.computeIfAbsent(husk.getUUID(), ignored -> new BossCombatState());
+        LivingEntity target = husk.getTarget() instanceof LivingEntity current && current.isAlive()
+                && ((current instanceof ServerPlayer player && !player.getAbilities().instabuild && !player.isSpectator()) || isHurtByTarget(husk, current)) ? current : null;
         if (target == null) {
             if (husk.getTarget() != null) husk.setTarget(null);
+            state.aggro = false; state.aggroTargetUuid = "";
+            if (state.hurtByTargetUuid != null) {
+                Entity attacker = level.getEntity(state.hurtByTargetUuid);
+                if (!(attacker instanceof LivingEntity living) || !living.isAlive()) state.hurtByTargetUuid = null;
+            }
             target = level.getEntitiesOfClass(ServerPlayer.class, husk.getBoundingBox().inflate(34.0D),
                     player -> player.isAlive() && !player.getAbilities().instabuild && !player.isSpectator()
                             && player.distanceToSqr(husk) <= 34.0D * 34.0D)
                     .stream().min(java.util.Comparator.comparingDouble(husk::distanceTo)).orElse(null);
+            if (target == null && state.hurtByTargetUuid != null) {
+                Entity attacker = level.getEntity(state.hurtByTargetUuid);
+                if (attacker instanceof LivingEntity living && living.isAlive()) target = living;
+            }
             if (target != null) {
-                husk.setTarget(target);
-                BOSS_COMBAT.computeIfAbsent(husk.getUUID(), id -> new BossCombatState()).lostTargetSince = 0L;
+                husk.setTarget(target); state.aggro = true; state.aggroTargetUuid = target.getUUID().toString(); state.lostTargetSince = 0L;
             } else {
                 BossCombatState idle = BOSS_COMBAT.computeIfAbsent(husk.getUUID(), id -> new BossCombatState());
                 if (idle.lostTargetSince == 0L) idle.lostTargetSince = now;
-                if (now - idle.lostTargetSince >= 1000L) returnToSpawn(husk, level, now);
+                if (hasReturnTimerElapsed(now, idle.lostTargetSince)) { idle.aggro = false; idle.aggroTargetUuid = ""; returnToSpawn(husk, level, now); }
                 else husk.getNavigation().stop();
                 return;
             }
@@ -418,7 +436,6 @@ public final class OathboundRemnantService {
         husk.getLookControl().setLookAt(target, 30.0F, 30.0F);
         double baseSpeed = BOSS_BASE_SPEED.getOrDefault(husk.getUUID(), 0.23D);
         double surfaceGap = target.distanceTo(husk) - (target.getBbWidth() + husk.getBbWidth()) * 0.5D;
-        BossCombatState state = BOSS_COMBAT.computeIfAbsent(husk.getUUID(), ignored -> new BossCombatState());
         if (surfaceGap <= 4.5D && now >= state.nextReactiveParryTick) {
             armBossParry(state, now);
             state.nextReactiveParryTick = now + 60L;
@@ -460,8 +477,11 @@ public final class OathboundRemnantService {
                     return;
                 }
             }
-            if (isBossGapCloseRange(surfaceGap)
-                    && husk.getRandom().nextFloat() < 0.55F) {
+            boolean lowHealthPlayerLunge = target instanceof ServerPlayer player
+                    && shouldBossAggressiveLunge(player.getHealth(), player.getMaxHealth(), distance, husk.getRandom().nextFloat());
+            boolean ordinaryGapLunge = !(target instanceof ServerPlayer)
+                    && isBossGapCloseRange(surfaceGap) && husk.getRandom().nextFloat() < 0.55F;
+            if (lowHealthPlayerLunge || ordinaryGapLunge) {
                 equipSwordForLunge(husk);
                 Vec3 toward = new Vec3(target.getX() - husk.getX(), 0.0D, target.getZ() - husk.getZ());
                 if (OathstrikeService.executeBossLunge(husk, target, level, toward, false)) return;
@@ -575,8 +595,38 @@ public final class OathboundRemnantService {
         husk.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
     }
 
-    private static void fireCrossbowVolley(Husk husk, ServerPlayer target, ServerLevel level) {
-        OathvolleyService.fireBossVolley(husk, target, level, husk.getMainHandItem());
+    private static void fireCrossbowVolley(Husk husk, LivingEntity target, ServerLevel level) {
+        if (target instanceof ServerPlayer player) OathvolleyService.fireBossVolley(husk, player, level, husk.getMainHandItem());
+    }
+
+    static boolean hasReturnTimerElapsed(long now, long lostTargetSince) {
+        return lostTargetSince > 0L && now - lostTargetSince >= RETURN_HOME_DELAY_TICKS;
+    }
+
+    static void awardPhaseTwoDeathReward(ServerPlayer killer, ServerLevel level, Vec3 bossPosition, boolean phaseTwo) {
+        if (!phaseTwo || level == null || bossPosition == null) return;
+        if (killer != null) {
+            killer.giveExperienceLevels(20);
+            level.playSound(null, killer.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 1.0F);
+        } else {
+            net.minecraft.world.entity.ExperienceOrb.award(level, bossPosition, 550);
+        }
+    }
+
+    static boolean shouldBossAggressiveLunge(float health, float maxHealth, double distance, float roll) {
+        return maxHealth > 0.0F && health > 0.0F && health <= maxHealth * 0.40F
+                && Double.isFinite(distance) && distance >= 7.0D && distance <= 20.0D
+                && Float.isFinite(roll) && roll >= 0.0F && roll < 0.85F;
+    }
+
+    static boolean isHurtByTarget(Husk husk, LivingEntity target) {
+        if (husk == null || target == null || !target.isAlive()) return false;
+        BossCombatState state = BOSS_COMBAT.get(husk.getUUID());
+        return state != null && target.getUUID().equals(state.hurtByTargetUuid);
+    }
+
+    static float getHurtByDamageMultiplier(Husk husk, LivingEntity target) {
+        return isHurtByTarget(husk, target) ? 2.0F : 1.0F;
     }
 
     private static long getNextShotTick(Husk husk) {
@@ -646,14 +696,8 @@ public final class OathboundRemnantService {
         OathboundRemnantSavedData data = OathboundRemnantSavedData.get(level.getServer());
         restoreTemporaryBasalt(level, data, Set.of(), true);
         BossCombatState finalState = BOSS_COMBAT.get(husk.getUUID());
-        if (finalState != null && finalState.phaseTwo) {
-            if (source.getEntity() instanceof ServerPlayer killer) {
-                killer.giveExperienceLevels(20);
-                level.playSound(null, killer.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 1.0F);
-            } else {
-                net.minecraft.world.entity.ExperienceOrb.award(level, husk.position(), 550);
-            }
-        }
+        awardPhaseTwoDeathReward(source.getEntity() instanceof ServerPlayer killer ? killer : null,
+                level, husk.position(), finalState != null && finalState.phaseTwo);
         data.clearActiveBoss(husk.getUUID());
         data.clearBossOrigin();
         removeBossBar(husk);
@@ -661,6 +705,7 @@ public final class OathboundRemnantService {
         BOSS_BASE_SPEED.remove(husk.getUUID());
         NEXT_SHOT_TICK.remove(husk.getUUID());
         BOSS_COMBAT.remove(husk.getUUID());
+        data.removeBossAiState(husk.getUUID());
         BOSS_WEAPONS.remove(husk.getUUID());
         OathstrikeService.clearBossLungeState(husk);
         if (!data.claimDamagedHeirloomDrop(System.currentTimeMillis())) return;
@@ -672,7 +717,51 @@ public final class OathboundRemnantService {
 
     private record BossWeaponLoadout(ItemStack sword, ItemStack crossbow) {}
 
+    private static void restoreBossCombatState(Husk husk, long now) {
+        if (BOSS_COMBAT.containsKey(husk.getUUID())) return;
+        OathboundRemnantSavedData data = OathboundRemnantSavedData.get(husk.level().getServer());
+        OathboundRemnantSavedData.BossAiState saved = data.getBossAiState(husk.getUUID());
+        BossCombatState state = new BossCombatState();
+        if (saved != null) {
+            String[] v = saved.stateData().split(",", -1);
+            try {
+                int i=0; int hx=Integer.parseInt(v[i++]), hy=Integer.parseInt(v[i++]), hz=Integer.parseInt(v[i++]);
+                state.lostTargetSince=Long.parseLong(v[i++]); state.nextParryTick=Long.parseLong(v[i++]);
+                state.nextReactiveParryTick=Long.parseLong(v[i++]); state.parryWindowStart=Long.parseLong(v[i++]);
+                state.parryWindowEnd=Long.parseLong(v[i++]); state.nextLungeDecisionTick=Long.parseLong(v[i++]);
+                state.lastHitTick=Long.parseLong(v[i++]); state.preferCrossbowUntilTick=Long.parseLong(v[i++]);
+                state.recentCloseHits=Integer.parseInt(v[i++]); state.phaseTwo=Boolean.parseBoolean(v[i++]);
+                state.nextWhirlwindTick=Long.parseLong(v[i++]); state.stuckTicks=Integer.parseInt(v[i++]);
+                String hurt=v[i++], aggroTarget=v[i++]; state.aggro=Boolean.parseBoolean(v[i++]);
+                NEXT_SHOT_TICK.put(husk.getUUID(),Long.parseLong(v[i]));
+                if (!hurt.isBlank()) state.hurtByTargetUuid=UUID.fromString(hurt);
+                state.aggroTargetUuid=aggroTarget; data.setBossOrigin(new BlockPos(hx,hy,hz));
+                if (state.aggro && !aggroTarget.isBlank()) {
+                    Entity target=husk.level().getEntity(UUID.fromString(aggroTarget));
+                    if (target instanceof LivingEntity living && living.isAlive()) husk.setTarget(living);
+                }
+            } catch (RuntimeException ignored) { state.lostTargetSince=now; state.nextParryTick=now+50L; state.nextReactiveParryTick=now+35L; state.nextLungeDecisionTick=now+20L; }
+        } else { state.nextParryTick=now+50L; state.nextReactiveParryTick=now+35L; state.nextLungeDecisionTick=now+20L; }
+        BOSS_COMBAT.put(husk.getUUID(),state);
+    }
+
+    private static void persistBossCombatState(Husk husk) {
+        BossCombatState state=BOSS_COMBAT.get(husk.getUUID()); if(state==null)return;
+        BlockPos home=getTerritoryOrigin(husk);
+        String encoded=String.join(",",Integer.toString(home.getX()),Integer.toString(home.getY()),Integer.toString(home.getZ()),
+                Long.toString(state.lostTargetSince),Long.toString(state.nextParryTick),Long.toString(state.nextReactiveParryTick),
+                Long.toString(state.parryWindowStart),Long.toString(state.parryWindowEnd),Long.toString(state.nextLungeDecisionTick),
+                Long.toString(state.lastHitTick),Long.toString(state.preferCrossbowUntilTick),Integer.toString(state.recentCloseHits),
+                Boolean.toString(state.phaseTwo),Long.toString(state.nextWhirlwindTick),Integer.toString(state.stuckTicks),
+                state.hurtByTargetUuid==null?"":state.hurtByTargetUuid.toString(),state.aggroTargetUuid==null?"":state.aggroTargetUuid,
+                Boolean.toString(state.aggro),Long.toString(getNextShotTick(husk)));
+        OathboundRemnantSavedData.get(husk.level().getServer()).putBossAiState(new OathboundRemnantSavedData.BossAiState(husk.getUUID().toString(),encoded));
+    }
+
     private static final class BossCombatState {
+        private UUID hurtByTargetUuid;
+        private String aggroTargetUuid = "";
+        private boolean aggro;
         private long nextParryTick;
         private long nextReactiveParryTick;
         private long parryWindowStart = Long.MAX_VALUE;
