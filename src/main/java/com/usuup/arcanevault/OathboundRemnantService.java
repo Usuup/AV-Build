@@ -23,6 +23,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.component.SwingAnimation;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BiomeTags;
@@ -506,8 +507,8 @@ public final class OathboundRemnantService {
         selectWeaponForDistance(husk, distance, preferRanged);
         if (distance <= WEAPON_SWITCH_DISTANCE) {
             if (distance <= 3.8D && now >= state.nextMeleeAttackTick) {
-                husk.swing(InteractionHand.MAIN_HAND);
-                husk.doHurtTarget(target);
+                husk.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
+                husk.doHurtTarget(level, target);
                 state.nextMeleeAttackTick = now + 10L + husk.getRandom().nextInt(3);
             }
             if (distance <= 4.2D && now >= state.nextWhirlwindTick) {
