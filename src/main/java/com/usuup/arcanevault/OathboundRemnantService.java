@@ -442,7 +442,9 @@ public final class OathboundRemnantService {
             state.nextReactiveParryTick = now + 60L;
         }
 
-        boolean rangedMode = distance > WEAPON_SWITCH_DISTANCE;
+        boolean retaliating = isHurtByTarget(husk, target);
+        boolean rangedMode = distance > WEAPON_SWITCH_DISTANCE && !retaliating;
+        if (retaliating) equipSwordForLunge(husk);
         husk.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(getRemnantMovementSpeed(baseSpeed) * (rangedMode ? 0.65D : 1.0D));
         if (rangedMode) {
             Vec3 away = new Vec3(husk.getX() - target.getX(), 0.0D, husk.getZ() - target.getZ());
@@ -618,6 +620,13 @@ public final class OathboundRemnantService {
         return maxHealth > 0.0F && health > 0.0F && health <= maxHealth * 0.40F
                 && Double.isFinite(distance) && distance >= 7.0D && distance <= 20.0D
                 && Float.isFinite(roll) && roll >= 0.0F && roll < 0.85F;
+    }
+
+    static void rememberHurtByTarget(Husk husk, LivingEntity attacker) {
+        if (husk == null || !(attacker instanceof net.minecraft.world.entity.Mob mob) || !mob.isAlive()) return;
+        BossCombatState state = BOSS_COMBAT.computeIfAbsent(husk.getUUID(), ignored -> new BossCombatState());
+        state.hurtByTargetUuid = mob.getUUID(); state.aggroTargetUuid = mob.getUUID().toString();
+        state.aggro = true; state.lostTargetSince = 0L; husk.setTarget(mob);
     }
 
     static boolean isHurtByTarget(Husk husk, LivingEntity target) {

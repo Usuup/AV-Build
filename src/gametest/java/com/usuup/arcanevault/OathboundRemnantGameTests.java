@@ -283,6 +283,19 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         h.succeed();
     }
 
+    @GameTest
+    public void remnantRetaliatesAgainstHurtByMobAtDoubleDamage(GameTestHelper h) {
+        Husk husk = EntityTypes.HUSK.create(h.getLevel(), EntitySpawnReason.EVENT);
+        var attacker = EntityTypes.ZOMBIE.create(h.getLevel(), EntitySpawnReason.EVENT);
+        if (husk == null || attacker == null) throw new AssertionError("Could not create HurtBy test entities");
+        OathboundRemnantService.rememberHurtByTarget(husk, attacker);
+        h.assertTrue(husk.getTarget() == attacker, "The attacking mob becomes the temporary retaliation target");
+        h.assertTrue(OathboundRemnantService.getHurtByDamageMultiplier(husk, attacker) == 2.0F, "Retaliation damage is doubled while the attacker is alive");
+        attacker.discard();
+        h.assertTrue(OathboundRemnantService.getHurtByDamageMultiplier(husk, attacker) == 1.0F, "Retaliation multiplier ends after the attacker dies");
+        h.succeed();
+    }
+
     @Override
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);

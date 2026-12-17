@@ -65,3 +65,5 @@
 - **Build #557:** SUCCESS — [run 50028213407](https://github.com/Usuup/AV-Build/actions/runs/50028213407).
 - **GameTest #403:** SUCCESS — **142/142 required tests passed** — [run 50028213275](https://github.com/Usuup/AV-Build/actions/runs/50028213275).
 - Release artifact `AV-test-Oathbound-Stage2-Five-Oaths`: 311,991 bytes; packaged-JAR validation and upload passed.
+
+- HurtBy mob retaliation now forces melee pursuit with the 2× multiplier until the attacker dies; regression coverage added. Upstream source: `929702df848a8d29a687c481bc7f9108983ccc5a`.
