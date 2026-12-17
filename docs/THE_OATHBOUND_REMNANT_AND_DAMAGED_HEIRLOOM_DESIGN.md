@@ -284,3 +284,30 @@ This section supersedes earlier Remnant and Lunge tuning defaults wherever they 
 ### Active-boss persistence guard
 
 The active boss UUID remains reserved while the entity is not currently loaded (for example, because its chunk is unloaded). This prevents the global Full Moon event or an admin summon from creating a duplicate boss. The lock is released when the entity is loaded and confirmed dead/removed through the normal lifecycle.
+
+
+## 9. Universal Parry and tactical combat polish — 17 December 2026
+
+### Universal Parry
+- Nine-tick (0.45-second) input window.
+- Blocks all positive incoming damage sources except sources tagged as bypassing invulnerability and starvation.
+- Includes melee, projectiles, explosions, magic and area damage. Parried projectiles are discarded; living attackers/owners are stunned and knocked back.
+- Successful Parry cooldown is four ticks; a whiff uses the normal attack-speed-based cooldown (seven ticks at attack speed 1.6).
+- Boss Parry uses the same server-side interception/resolution and can arm reactively after damage or at close range.
+
+### Universal Attack Telegraph
+- Oathstrike holders receive telegraphs only.
+- Hostile Mob targeting the player within 3.8 blocks: five-tick Glowing attacker cue, target-only End Rod particles and Amethyst Block Chime.
+- Incoming projectile: detected within 6.5 blocks when trajectory predicts intersection within 1.25 blocks and seven ticks; target-only particles and chime.
+- Eight-tick per-player/per-threat rate limit. Melee is a target-and-proximity wind-up heuristic; projectile cues are trajectory-based.
+
+### Lunge landing and boss behavior
+- Lunge captures immutable originY at activation and tracks apex while vertical velocity is positive.
+- Landing at/above originY − 3.5 blocks is completely safe regardless of ascent height. Below the boundary, effective fall distance is only originY − landingY, with the existing 0.30 multiplier applied once.
+- Boss gap-close Lunge: 4.5–14 blocks, line of sight, randomized 55% decision chance.
+- Boss evasion Lunge: low health (≤40%) or repeated close hits; 70% decision chance at 1.5–7.5 blocks, moves backward/sideways, then favors Crossbow for 60 ticks.
+- Boss retains three charges, 20-tick use delay and 60-tick recharge.
+
+### Presentation
+- Damaged Heirloom has a red non-italic name and three non-italic lore lines in gray, gray and gold.
+- Spawn announcement uses dark red message text and aqua bold coordinates.

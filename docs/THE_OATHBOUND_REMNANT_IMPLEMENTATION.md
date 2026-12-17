@@ -1,6 +1,6 @@
 # The Oathbound Remnant — Implementation Notes
 
-**Status:** Pre-playtest tuning implementation; Build and all 131 required GameTests passed. Manual playtest has not been performed by the owner.  
+**Status:** Stage 2 combat polish candidate; Build and all 134 required GameTests passed on the runtime snapshot. The user has not supplied manual playtest observations for this update.  
 **Branch:** `feature/oathbound-stage-2-five-oaths`
 **Validated source SHA:** `00681c99e1af4b7f1ea912509de2512c5634be94`
 **Validated mirror commit:** `72a60a2923754e315cf22271ec97a1f1ec0fcdbe`
@@ -19,9 +19,9 @@
 - Fire Resistance is applied as a Liquid Walker safety measure.
 
 ## Oathstrike III combat
-- Parry uses the shared server-side player/boss parry resolution: three-tick window, 40-tick stun, knockback, particles, and sound. Boss parry windows are randomized by its AI.
+- Parry uses the shared server-side player/boss parry resolution: nine-tick window, 40-tick stun, knockback, particles, and sound. Boss parry windows are randomized by its AI.
 - Boss Strike Critical chance: 50%. Bonus damage: 50% of the normal player Strike Critical bonus. Player Oathstrike behavior remains unchanged.
-- Boss Lunge: three charges, 20-tick use delay, 60-tick recharge. AI attempts are randomized and use the shared dash velocity/damage helpers. Boss charges are internal; no Leyline XP bank is required.
+- Boss Lunge: three charges, 20-tick use delay, 60-tick recharge. Gap-close decisions use 4.5–14.0 blocks; low-health (≤40%) or repeated close hits can trigger a backward/sideways evasive Lunge and temporary Crossbow preference. Boss charges are internal; no Leyline XP bank is required.
 - Crossbow is selected beyond 7.5 blocks; Iron Sword is selected at or inside 7.5 blocks. Three-arrow volleys fire every 40 ticks with line of sight.
 
 ## Territory
@@ -55,11 +55,38 @@
 ## Lunge Safe Fall
 - Track vertical position from Lunge activation and capture the apex when vertical velocity becomes non-positive.
 - Ascent does not accumulate fall distance.
-- Descent of 3.5 blocks or less from the apex is suppressed; a greater descent consumes the existing one-use 70% damage reduction.
+- Landing at or above originY − 3.5 blocks is fully safe regardless of apex height. Below that boundary, effective fall distance is measured only from originY to landingY, then the one-use 70% damage reduction is applied.
 - Ordinary and targeted Lunge use the same apex-tracking state.
 
 ## Verification boundaries
 - Build/GameTest evidence must be recorded against the exact source SHA and mirror pin.
 - Automated GameTests do not establish manual survival or multiplayer behavior.
-- The owner has not yet performed manual playtesting on the prior 2.7.0 candidate or this pre-playtest tuning snapshot.
+- Automated GameTests do not establish manual survival or multiplayer behavior; the user has not provided specific in-game observations for this update.
 - Stage 1 stable `v2.6.0` is not modified. Stage 3 and Stage 4 remain out of scope.
+
+
+## Post-playtest update — Universal Parry, telegraph and tactical AI
+
+### Player and boss Parry
+- Player input window: 9 ticks (0.45 seconds).
+- Eligible damage: every non-bypass-invulnerability source except starvation, including melee, projectiles, explosions, magic and area damage.
+- Successful projectile Parry discards the projectile. Living attacker/owner receives the existing 40-tick high-amplifier Slowness stun and knockback.
+- Success cooldown: 4 ticks. Whiff cooldown remains attack-speed-based; at 1.6 attack speed it is 7 ticks.
+- Boss uses the same server-side damage interception and resolution. It can arm Parry after taking a hit and when its target is within 4.5 blocks.
+
+### Threat telegraph
+- Oathstrike holder only.
+- Melee: hostile Mob targeting the player within 3.8 blocks; attacker receives 5 ticks of Glowing, while only the threatened player receives End Rod particles and Amethyst Block Chime.
+- Projectiles: current range 6.5 blocks; predicted collision within 1.25 blocks and seven ticks; particles and chime are target-only.
+- Threat cue rate limit: eight ticks per player/threat. Melee detection is proximity/target based; projectile detection uses a forward trajectory projection.
+
+### Tactical boss Lunge
+- Gap closer: target surface gap 4.5–14.0 blocks with line of sight; 55% decision chance at randomized 20–60 tick decision intervals.
+- Evasion: at or below 40% health, or after at least two hits within 40 ticks while a player is close; at a surface gap above 1.5 and up to 7.5 blocks, a 70% decision chance triggers a backward/sideways dash.
+- Evasion dash lasts eight ticks and biases Crossbow use for 60 ticks.
+- Boss Lunge still has three charges, 20-tick use delay, and 60-tick recharge. Crossbow remains Flame I + Multishot I beyond 7.5 blocks.
+
+### Item and broadcast polish
+- Damaged Heirloom custom name is red and non-italic.
+- Lore contains the three requested non-italic lines (gray, gray, gold).
+- Spawn broadcast uses dark red text with aqua bold coordinates.

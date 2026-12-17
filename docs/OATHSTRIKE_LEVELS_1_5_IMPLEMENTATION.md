@@ -615,3 +615,28 @@ Stage 0 is the only implementation scope currently authorized:
 - JAR `arcane-vault-2.7.0.jar`, 281,332 bytes; SHA-256 `cc5d23d6d2bd541178cac6ff324f784e1e2d99bcf94ee1555ff4f504e872be64`.
 - JAR inspection confirmed the Stage 2 quest service, client sync, Raid and Zombie Villager mixins, and all five quest Advancement resources.
 - Live multiplayer and in-client gameplay verification remain owner-side acceptance checks.
+
+
+## 2.7.0 Stage 2 post-playtest update — 17 December 2026
+
+This candidate updates only the shared Oathstrike Parry and threat-telegraph behavior permitted by the Stage 1 boundary, plus Stage 2 Remnant combat, Lunge landing logic, and Damaged Heirloom presentation. Stage 1 v2.6.0 remains unchanged outside the explicitly authorized shared Parry/telegraph path.
+
+### Universal Parry
+- Parry input window is 9 ticks (0.45 seconds from input).
+- Any positive incoming DamageSource is eligible unless it has the bypass-invulnerability damage tag or is starvation.
+- Covers melee, projectiles, explosions, magic, and area damage. A successfully parried projectile is discarded; a living attacker/owner is stunned and knocked back when available.
+- Successful Parry cooldown is 4 ticks. A whiff applies the normal attack-speed-based cooldown; at attack speed 1.6 this is 7 ticks.
+- The same server-side resolution is used for the Remnant's active/reactive boss Parry windows.
+
+### Universal Attack Telegraph
+- Only players currently holding an Oathstrike weapon receive threat cues.
+- Hostile Mob target lock within 3.8 blocks triggers target-only End Rod particles and Amethyst Block Chime, with a five-tick Glowing cue on the attacker.
+- Projectiles are checked within 6.5 blocks. A trajectory predicted to intersect a 1.25-block player-centered radius within seven ticks triggers target-only particles and sound.
+- Per player/threat rate limit is eight ticks to prevent cue spam. Melee detection is a target-and-proximity wind-up heuristic; projectile detection uses predicted trajectory.
+
+### Lunge originY landing
+- The immutable originY is captured at activation; upward travel continues to track the apex until vertical velocity becomes non-positive.
+- A landing at or above originY − 3.5 blocks suppresses all Lunge fall damage regardless of apex height.
+- Below that boundary, vanilla fall distance is replaced with max(0, originY − landingY), then the one-use 0.30 damage multiplier is applied.
+
+Automated verification for the runtime snapshot is recorded in the AV-Build Actions history. Owner-side in-game and multiplayer behavior remains a separate acceptance check.

@@ -171,3 +171,12 @@ Damaged Heirloom global drop cooldown is **7 real-life days (604,800,000 ms)**. 
 **Pre-playtest CI snapshot (17 December 2026):** Build #522 succeeded, the release-profile JAR content/resource checks passed, and GameTest #368 passed all 131 required tests. See [Build #519](https://github.com/Usuup/AV-Build/actions/runs/49958592333) and [GameTest #365](https://github.com/Usuup/AV-Build/actions/runs/49958592351). The owner has not yet performed manual gameplay or multiplayer playtesting.
 
 The active Remnant UUID lock is retained while its entity is in an unloaded chunk, preventing duplicate natural or admin spawns.
+
+
+### Stage 2 — Universal Parry & combat polish (17 December 2026)
+
+The latest 2.7.0 candidate adds a nine-tick Universal Parry window, four-tick cooldown after a successful deflection, and the normal attack-speed cooldown after a whiff. Parry accepts every non-bypass-invulnerability damage source except starvation, including melee, projectiles, explosions, magic and area damage.
+
+Oathstrike holders receive a target-specific attack telegraph for hostile mobs and incoming projectiles. The Remnant now uses reactive Parry, a 4.5–14 block gap-closing Lunge, and a low-health / repeated-hit evasive Lunge before preferring its Flame + Multishot Crossbow. Lunge Safe Fall now uses activation originY: landing within 3.5 blocks below originY is fully safe, independent of apex height; deeper falls use only the distance below originY and retain the 70% reduction.
+
+Damaged Heirloom now has a red non-italic name and three requested lore lines. Spawn chat highlights coordinates in aqua bold. Stage 1 v2.6.0 is unchanged except the authorized shared Parry and telegraph path; Stage 3 and Stage 4 remain unimplemented. Automated tests passed 134/134 on the validated runtime snapshot. Manual playtest observations for this update have not yet been supplied.
