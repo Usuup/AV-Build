@@ -712,9 +712,9 @@ public final class OathstrikeService {
  private static void emitAttackTelegraph(ServerPlayer player,ServerLevel level,Vec3 position){
   // Target-only, forced particles for the threatened player.
   for(int tick=0;tick<3;tick++){
-   level.sendParticles(player,ParticleTypes.END_ROD,true,position.x,position.y,position.z,16,0.035D,0.035D,0.035D,0.001D);
-   level.sendParticles(player,ParticleTypes.SOUL_FIRE_FLAME,true,position.x,position.y,position.z,16,0.045D,0.045D,0.045D,0.002D);
-   level.sendParticles(player,ParticleTypes.FLASH,true,position.x,position.y,position.z,1,0.0D,0.0D,0.0D,0.0D);
+   level.sendParticles(player,ParticleTypes.END_ROD,true,true,position.x,position.y,position.z,16,0.035D,0.035D,0.035D,0.001D);
+   level.sendParticles(player,ParticleTypes.SOUL_FIRE_FLAME,true,true,position.x,position.y,position.z,16,0.045D,0.045D,0.045D,0.002D);
+   level.sendParticles(player,ParticleTypes.FLASH,true,true,position.x,position.y,position.z,1,0.0D,0.0D,0.0D,0.0D);
   }
   player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(Holder.direct(SoundEvents.ANVIL_PLACE),SoundSource.HOSTILE,position.x,position.y,position.z,1.4F,2.0F,level.getRandom().nextLong()));
  }

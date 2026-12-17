@@ -8,6 +8,9 @@ import net.minecraft.world.item.ItemStack;
 public final class OathvolleyClientInput {
     private OathvolleyClientInput() {}
 
+    public static void register() {
+        // Mouse input is intercepted by MinecraftOathstrikeLungeMixin.
+
     public static boolean tryHandleRapidFire(Minecraft client) {
         if (!isChargedOathvolleyCrossbow(client) || !client.hasShiftDown()) {
             return false;

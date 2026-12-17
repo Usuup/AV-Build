@@ -79,7 +79,7 @@ public final class OathvolleyService {
  }
  private static void applyCrossbowEnchantments(AbstractArrow arrow,ItemStack crossbow,ServerLevel level){
   int piercing=enchantmentLevel(crossbow,level,Enchantments.PIERCING);
-  if(piercing>0)arrow.setPierceLevel((byte)Math.min(127,piercing));
+  if(piercing>0)((com.usuup.arcanevault.mixin.AbstractArrowAccessor)arrow).arcanevault$setPierceLevel((byte)Math.min(127,piercing));
   if(enchantmentLevel(crossbow,level,Enchantments.FLAME)>0)arrow.igniteForSeconds(100);
  }
  private static void fireRapid(ServerPlayer p,LivingEntity target,ServerLevel level){
@@ -97,12 +97,6 @@ public final class OathvolleyService {
    Vec3 direction=rotateYaw(aim,spread);
    Projectile.spawnProjectileUsingShoot(arrow,level,new ItemStack(Items.ARROW),direction.x,direction.y,direction.z,getRapidFireVelocity(),getRapidFireInaccuracy());
   }
- }
- private static void fireRapid(ServerPlayer p,LivingEntity target,ServerLevel level){
-  ItemStack bow=p.getMainHandItem();AbstractArrow a=createArrow(p,bow,level);double flight=Math.max(1.0D,p.distanceTo(target)/3.2D);
-  Vec3 predicted=target.position().add(target.getDeltaMovement().scale(flight)).add(0,target.getBbHeight()*0.45D,0),origin=p.getEyePosition(),aim=predicted.subtract(origin).normalize();
-  a.setPos(origin.x,origin.y-0.1D,origin.z);a.setBaseDamage(2.5D);a.pickup=AbstractArrow.Pickup.DISALLOWED;
-  Projectile.spawnProjectileUsingShoot(a,level,new ItemStack(Items.ARROW),aim.x,aim.y,aim.z,3.2F,0.0F);
  }
  private static void fireSkyfall(LivingEntity shooter,LivingEntity target,ServerLevel level,float scale){
   ItemStack arrows=new ItemStack(Items.ARROW);
