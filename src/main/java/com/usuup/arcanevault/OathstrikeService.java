@@ -693,7 +693,7 @@ public final class OathstrikeService {
     if(now-TELEGRAPH_COOLDOWNS.getOrDefault(key,Long.MIN_VALUE/2)<8L)continue;
     TELEGRAPH_COOLDOWNS.put(key,now);
     mob.addEffect(new MobEffectInstance(MobEffects.GLOWING,7,0,false,false,false));
-    emitAttackTelegraph(player,level,mob.position().add(0.0D,mob.getBbHeight()*0.65D,0.0D),mob.position());
+    emitAttackTelegraph(player,level,mob.position().add(0.0D,mob.getBbHeight()*0.65D,0.0D));
    }
    for(Projectile projectile:level.getEntitiesOfClass(Projectile.class,player.getBoundingBox().inflate(6.5D))){
     if(projectile.getOwner()==player)continue;
@@ -703,23 +703,19 @@ public final class OathstrikeService {
     TelegraphKey key=new TelegraphKey(player.getUUID(),projectile.getUUID());
     if(now-TELEGRAPH_COOLDOWNS.getOrDefault(key,Long.MIN_VALUE/2)<8L)continue;
     TELEGRAPH_COOLDOWNS.put(key,now);
-    Vec3 velocity=projectile.getDeltaMovement();
-    double t=relative.dot(velocity)/Math.max(1.0E-8D,velocity.lengthSqr());
-    Vec3 impact=projectile.position().add(velocity.scale(Math.max(0.0D,t)));
-    emitAttackTelegraph(player,level,impact,projectile.position());
+    emitAttackTelegraph(player,level,projectile.position());
    }
   }
   TELEGRAPH_COOLDOWNS.entrySet().removeIf(entry->{ServerPlayer owner=server.getPlayerList().getPlayer(entry.getKey().playerId());return owner==null||owner.level().getGameTime()-entry.getValue()>40L;});
  }
- private static void emitAttackTelegraph(ServerPlayer player,ServerLevel level,Vec3 position,Vec3 threatPosition){
-  Vec3 toward=threatPosition.subtract(player.position()).normalize(); Vec3 forward=player.getLookAngle().normalize();
-  double facing=forward.dot(toward); double side=forward.x*toward.z-forward.z*toward.x;
-  String glyph; net.minecraft.ChatFormatting color=net.minecraft.ChatFormatting.WHITE;
-  if(facing < -0.25D){glyph="▼ ✦ ▼";color=net.minecraft.ChatFormatting.RED;} else if(Math.abs(side)<0.30D)glyph="✦"; else if(side>0.0D)glyph="◀ ✦"; else glyph="✦ ▶";
-  player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(0,4,2));
-  player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(Component.empty()));
-  player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(Component.literal(glyph).withStyle(color)));
+ private static void emitAttackTelegraph(ServerPlayer player,ServerLevel level,Vec3 position){
+  // Keep the telegraph entirely in world space: no title/subtitle packets or HUD glyphs.
   level.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH,0xFFFFFFFF),position.x,position.y,position.z,1,0.0D,0.0D,0.0D,0.0D);
-  level.playSound(player,net.minecraft.core.BlockPos.containing(player.position()),SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.PLAYERS,1.2F,2.0F);
+  level.sendParticles(ParticleTypes.END_ROD,position.x,position.y,position.z,4,0.025D,0.025D,0.025D,0.0001D);
+  level.sendParticles(ParticleTypes.WAX_ON,position.x,position.y,position.z,2,0.015D,0.015D,0.015D,0.0001D);
+  // Send directly to the threatened player; ServerLevel.playSound(except, ...) would exclude them.
+  player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
+    Holder.direct(SoundEvents.AMETHYST_BLOCK_CHIME),SoundSource.PLAYERS,
+    player.getX(),player.getY(),player.getZ(),1.2F,2.0F,level.getRandom().nextLong()));
  }
 }
