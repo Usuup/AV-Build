@@ -47,6 +47,7 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
@@ -515,7 +516,7 @@ public final class OathboundRemnantService {
                     double x = centerX + Math.cos(angle) * TERRITORY_RADIUS;
                     double z = centerZ + Math.sin(angle) * TERRITORY_RADIUS;
                     level.sendParticles(viewer, net.minecraft.core.particles.ParticleTypes.SOUL_FIRE_FLAME,
-                            true, x, y, z, 1, 0.0D, 0.06D, 0.0D, 0.0D);
+                            true, true, x, y, z, 1, 0.0D, 0.06D, 0.0D, 0.0D);
                 }
             }
         }
@@ -582,7 +583,7 @@ public final class OathboundRemnantService {
         if (husk.getMainHandItem().is(selected.getItem())) {
             if (ranged) {
                 ItemStack charged = husk.getMainHandItem().copy();
-                charged.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.of(List.of(new ItemStack(Items.ARROW))));
+                charged.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.of(new ItemStackTemplate(Items.ARROW)));
                 husk.setItemSlot(EquipmentSlot.MAINHAND, charged);
             }
             if (!husk.getOffhandItem().isEmpty()) husk.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
