@@ -12,9 +12,9 @@ public final class OathvolleyClientInput {
  private static KeyMapping rapid,skyfall,pinning;
  private OathvolleyClientInput(){}
  public static void register(){
-  rapid=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.oathvolley_rapid_fire",InputConstants.Type.KEYSYM,InputConstants.KEY_H,CATEGORY));
-  skyfall=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.oathvolley_skyfall",InputConstants.Type.KEYSYM,InputConstants.KEY_J,CATEGORY));
-  pinning=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.oathvolley_pinning",InputConstants.Type.KEYSYM,InputConstants.KEY_K,CATEGORY));
+  rapid=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.oathvolley_rapid_fire",InputConstants.Type.KEYBOARD,InputConstants.KEY_H,CATEGORY));
+  skyfall=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.oathvolley_skyfall",InputConstants.Type.KEYBOARD,InputConstants.KEY_J,CATEGORY));
+  pinning=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.oathvolley_pinning",InputConstants.Type.KEYBOARD,InputConstants.KEY_K,CATEGORY));
   ClientTickEvents.END_CLIENT_TICK.register(mc->{while(rapid.consumeClick())request(mc,0);while(skyfall.consumeClick())request(mc,1);while(pinning.consumeClick())request(mc,2);});
  }
  private static void request(Minecraft mc,int ability){

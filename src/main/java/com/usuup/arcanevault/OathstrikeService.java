@@ -719,7 +719,7 @@ public final class OathstrikeService {
   player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(0,4,2));
   player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(Component.empty()));
   player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(Component.literal(glyph).withStyle(color)));
-  level.sendParticles(player,ParticleTypes.FLASH,false,false,position.x,position.y,position.z,1,0.0D,0.0D,0.0D,0.0D);
+  level.sendParticles(ParticleTypes.FLASH,position.x,position.y,position.z,1,0.0D,0.0D,0.0D,0.0D);
   level.playSound(player,net.minecraft.core.BlockPos.containing(player.position()),SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.PLAYERS,1.2F,2.0F);
  }
 }

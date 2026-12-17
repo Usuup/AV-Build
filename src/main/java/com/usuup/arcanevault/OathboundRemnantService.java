@@ -473,7 +473,7 @@ public final class OathboundRemnantService {
     }
 
     private static void updateBossBar(Husk husk) {
-        ServerBossEvent bar = BOSS_BARS.computeIfAbsent(husk.getUUID(), id -> new ServerBossEvent(Component.literal("The Oathbound Remnant"), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS));
+        ServerBossEvent bar = BOSS_BARS.computeIfAbsent(husk.getUUID(), id -> new ServerBossEvent(husk.getUUID(), Component.literal("The Oathbound Remnant"), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS));
         BossCombatState state = BOSS_COMBAT.computeIfAbsent(husk.getUUID(), id -> new BossCombatState());
         bar.setProgress(Math.max(0.0F, Math.min(1.0F, husk.getHealth() / husk.getMaxHealth())));
         bar.setColor(state.phaseTwo ? BossEvent.BossBarColor.PURPLE : BossEvent.BossBarColor.RED);

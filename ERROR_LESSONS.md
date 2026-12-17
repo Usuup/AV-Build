@@ -1287,3 +1287,18 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 5. **Verifikasi:** Build #530 gagal pada langkah Validate resources; hasil perbaikan akan diverifikasi oleh run berikutnya.
 6. **Dampak:** Tidak mengubah resource Oathstrike, gameplay, save data, atau Stage 1. Hanya memperbaiki pemeriksaan validator agar konsisten dengan resource Level V.
 7. **Referensi:** [Build #530](https://github.com/Usuup/AV-Build/actions/runs/49990493677).
+
+
+---
+
+### ArcaneVault 2.7.0 — Kesalahan AV-010 — 17/12/2026
+
+**Status:** API mismatches corrected; CI rebuild pending.
+
+1. **Gejala:** Build #531 dan GameTest #377 gagal pada compileJava.
+2. **Penyebab:** Empat signature Minecraft 26.3 berbeda dari asumsi awal: AbstractArrow berada pada package `projectile.arrow`; input keyboard memakai `InputConstants.Type.KEYBOARD`; ServerBossEvent membutuhkan UUID sebagai argumen pertama; dan ServerLevel.sendParticles tidak menerima ServerPlayer pada overload yang dipakai.
+3. **Perbaikan:** Sesuaikan import, tipe input, konstruktor BossEvent, dan gunakan overload sendParticles yang didukung target. Efek suara TING tetap dikirim khusus ke pemain target.
+4. **Pencegahan:** Ikuti signature dari compiler Minecraft 26.3, bukan contoh API dari versi lain.
+5. **Verifikasi:** Build #531 dan GameTest #377 gagal pada compileJava; snapshot perbaikan akan diuji ulang melalui CI.
+6. **Dampak:** Tidak mengubah balancing atau desain fitur; hanya koreksi pemanggilan API.
+7. **Referensi:** [Build #531](https://github.com/Usuup/AV-Build/actions/runs/49990767288) — [GameTest #377](https://github.com/Usuup/AV-Build/actions/runs/49990767266).
