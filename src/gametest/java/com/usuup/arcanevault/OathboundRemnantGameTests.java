@@ -100,7 +100,7 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         h.assertTrue(husk.getOffhandItem().isEmpty(), "Boss keeps its backup crossbow internal and leaves offhand empty");
         ItemStack backupCrossbow = OathboundRemnantService.getInternalBackupWeapon(husk);
         h.assertTrue(backupCrossbow.is(Items.CROSSBOW), "Crossbow is stored in the internal boss loadout");
-        h.assertTrue(level(h, backupCrossbow, key("piercing")) == 4, "Internal backup has Piercing IV");
+        h.assertTrue(level(h, backupCrossbow, key("piercing")) == 0, "Internal backup must not have Piercing");
         h.assertTrue(level(h, backupCrossbow, ResourceKey.create(Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("arcanevault", "oathvolley"))) == 3, "Internal backup has Oathvolley III");
         h.assertTrue(level(h, backupCrossbow, key("flame")) == 1, "Internal backup has Flame I");
         h.assertTrue(husk.hasEffect(MobEffects.FIRE_RESISTANCE), "Fire Resistance protects the boss while Liquid Walker updates");
