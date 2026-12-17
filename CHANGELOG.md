@@ -46,3 +46,5 @@
 - Added Sharpness V, HurtBy retaliation tracking with 2× melee/Whirlwind damage, 85% low-health player Lunge in the 7–20 block window, and SavedData persistence for home/aggro/phase/cooldown state.
 - Added regression GameTests for telegraph tick progression, SavedData state round-trip, 1,000-tick return threshold, +20 XP levels, Sharpness V and low-health Lunge odds.
 - CI verification for this exact source snapshot is pending.
+
+- Compile correction for the new Remnant XP regression fixture: added its missing `ServerPlayer` import; source snapshot advanced to `305f8ec8ceb1ce29391d0defbc22662ed5ee344d`.
