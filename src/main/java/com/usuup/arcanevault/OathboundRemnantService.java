@@ -590,7 +590,7 @@ public final class OathboundRemnantService {
             return;
         }
         ItemStack equipped = selected.copy();
-        if (ranged) equipped.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.of(List.of(new ItemStack(Items.ARROW))));
+        if (ranged) equipped.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.of(new ItemStackTemplate(Items.ARROW)));
         husk.setItemSlot(EquipmentSlot.MAINHAND, equipped);
         husk.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
     }
