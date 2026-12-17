@@ -18,7 +18,22 @@ jobs:
       - name: Verify upstream source commit
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$UPSTREAM" = "b91b8e779c8b4da1a90be2b1c9a8343d9f04eb22"
+          test "$UPSTREAM" = "50e64b4a0f2facd6455b7c4140995141eb67471a"
+      - name: Validate client input and telegraph invariants
+        shell: bash
+        run: |
+          set -euo pipefail
+          CATEGORY_REGISTRATIONS="$(grep -R --include='*.java' -F 'KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,"oathstrike"))' src/main/java | wc -l)"
+          test "$CATEGORY_REGISTRATIONS" -eq 1
+          grep -Fq 'OathstrikeClientInput.OATHSTRIKE_CATEGORY' src/main/java/com/usuup/arcanevault/OathvolleyClientInput.java
+          if grep -nE 'ClientboundSet(Subtitle|Title)TextPacket' src/main/java/com/usuup/arcanevault/OathstrikeService.java; then
+            echo "Telegraph must not send HUD title/subtitle packets." >&2
+            exit 1
+          fi
+          grep -Fq 'ParticleTypes.END_ROD' src/main/java/com/usuup/arcanevault/OathstrikeService.java
+          grep -Fq 'ParticleTypes.WAX_ON' src/main/java/com/usuup/arcanevault/OathstrikeService.java
+          grep -Fq 'ClientboundSoundPacket' src/main/java/com/usuup/arcanevault/OathstrikeService.java
+          grep -Fq 'MobEffects.GLOWING,7' src/main/java/com/usuup/arcanevault/OathstrikeService.java
       - name: Set up Temurin Java 25
         uses: actions/setup-java@v4
         with:
