@@ -275,23 +275,33 @@ public final class OathstrikeService {
  static int getBossLungeChargeCount(Husk husk,long now){if(husk==null)return 0;LungeChargeState state=BOSS_LUNGE_CHARGES.computeIfAbsent(husk.getUUID(),ignored->createBossLungeChargeState());state.update(now);return state.charges();}
  static int getBossLungeRefillTicks(Husk husk,long now){if(husk==null)return 0;LungeChargeState state=BOSS_LUNGE_CHARGES.computeIfAbsent(husk.getUUID(),ignored->createBossLungeChargeState());state.update(now);return state.refillTicks(now);}
  static boolean executeBossLunge(Husk remnant,LivingEntity target,ServerLevel level){
-  if(remnant==null||target==null||level==null||!remnant.isAlive()||!target.isAlive()||!OathboundRemnantService.isRemnant(remnant)||!OathboundRemnantService.hasOathstrikeIII(remnant.getMainHandItem()))return false;
+  if(remnant==null||target==null)return false;
+  Vec3 direction=target.position().subtract(remnant.position());
+  return executeBossLunge(remnant,target,level,direction,false);
+ }
+ static boolean executeBossLunge(Husk remnant,LivingEntity target,ServerLevel level,Vec3 direction,boolean evasion){
+  if(remnant==null||target==null||level==null||direction==null||!remnant.isAlive()||!target.isAlive()||!OathboundRemnantService.isRemnant(remnant)||!OathboundRemnantService.hasOathstrikeIII(remnant.getMainHandItem()))return false;
   long now=level.getGameTime();LungeChargeState charges=BOSS_LUNGE_CHARGES.computeIfAbsent(remnant.getUUID(),ignored->createBossLungeChargeState());charges.update(now);
   if(!charges.canUse(now)||charges.charges()<=0)return false;
-  Vec3 direction=target.position().subtract(remnant.position());if(direction.lengthSqr()<=1.0E-8D)return false;direction=direction.normalize();
-  charges.consume(now);beginFallTracking(remnant,now);BOSS_LUNGE_DASHES.put(remnant.getUUID(),new BossLungeDashState(target.getUUID(),now+40L,direction));
-  remnant.setDeltaMovement(remnant.getDeltaMovement().scale(0.15D).add(direction.scale(1.25D)));
+  Vec3 horizontal=new Vec3(direction.x,0.0D,direction.z);if(horizontal.lengthSqr()<=1.0E-8D)return false;horizontal=horizontal.normalize();
+  charges.consume(now);beginFallTracking(remnant,now);BOSS_LUNGE_DASHES.put(remnant.getUUID(),new BossLungeDashState(target.getUUID(),now+(evasion?8L:40L),horizontal,evasion));
+  remnant.setDeltaMovement(remnant.getDeltaMovement().scale(0.15D).add(horizontal.scale(evasion?1.35D:1.25D)));
   level.sendParticles(ParticleTypes.CRIT,remnant.getX(),remnant.getY()+remnant.getBbHeight()*0.55D,remnant.getZ(),10,0.25D,0.25D,0.25D,0.03D);
   level.sendParticles(ParticleTypes.SWEEP_ATTACK,remnant.getX(),remnant.getY()+remnant.getBbHeight()*0.55D,remnant.getZ(),1,0.0D,0.0D,0.0D,0.0D);
-  level.playSound(null,remnant.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.HOSTILE,1.2F,1.1F);return true;
+  level.playSound(null,remnant.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.HOSTILE,1.2F,evasion?1.45F:1.1F);return true;
  }
+ static boolean hasBossLungeDash(Husk remnant){return remnant!=null&&BOSS_LUNGE_DASHES.containsKey(remnant.getUUID());}
  static void tickBossLunge(Husk remnant,ServerLevel level,long now){
   BossLungeDashState dash=BOSS_LUNGE_DASHES.get(remnant.getUUID());if(dash==null)return;
   if(now>=dash.expiresAt){BOSS_LUNGE_DASHES.remove(remnant.getUUID());return;}
+  if(dash.evasion){
+   if((now&1L)==0L)level.sendParticles(ParticleTypes.CRIT,remnant.getX(),remnant.getY()+remnant.getBbHeight()*0.55D,remnant.getZ(),1,0.02D,0.02D,0.02D,0.015D);
+   return;
+  }
   Entity found=level.getEntity(dash.targetId);if(!(found instanceof LivingEntity target)||!target.isAlive()||!remnant.hasLineOfSight(target)){BOSS_LUNGE_DASHES.remove(remnant.getUUID());return;}
   double gap=target.distanceTo(remnant)-(target.getBbWidth()+remnant.getBbWidth())*0.5D;
   if(gap<=2.77D){float damage=getLungeDashDamage(remnant.getMainHandItem());if(damage>0.0F){LUNGE_DAMAGE.set(true);try{target.hurtServer(level,remnant.damageSources().mobAttack(remnant),damage);}finally{LUNGE_DAMAGE.set(false);}}level.sendParticles(ParticleTypes.SWEEP_ATTACK,target.getX(),target.getY()+target.getBbHeight()*0.55D,target.getZ(),1,0.0D,0.0D,0.0D,0.0D);level.playSound(null,target.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.HOSTILE,0.9F,1.25F);BOSS_LUNGE_DASHES.remove(remnant.getUUID());return;}
-  if(gap>7.0D){BOSS_LUNGE_DASHES.remove(remnant.getUUID());return;}
+  if(gap>14.0D){BOSS_LUNGE_DASHES.remove(remnant.getUUID());return;}
   Vec3 toTarget=new Vec3(target.getX()-remnant.getX(),target.getY()-remnant.getY(),target.getZ()-remnant.getZ());remnant.setDeltaMovement(getLungeDashVelocity(remnant.getDeltaMovement(),toTarget,Math.max(0.0D,gap-2.75D),LUNGE_TARGET_SPEED));
   if((now&1L)==0L)level.sendParticles(ParticleTypes.CRIT,remnant.getX(),remnant.getY()+remnant.getBbHeight()*0.55D,remnant.getZ(),1,0.02D,0.02D,0.02D,0.015D);
  }
@@ -590,7 +600,7 @@ public final class OathstrikeService {
   }
  }
  static final class FallMitigationState{private final long expiresAt;private double apexY;private boolean apexReached;FallMitigationState(long expiresAt,double startY,boolean reached){this.expiresAt=expiresAt;this.apexY=startY;this.apexReached=reached;}double apexY(){return apexY;}boolean apexReached(){return apexReached;}}
- private static final class BossLungeDashState{private final UUID targetId;private final long expiresAt;private final Vec3 direction;private BossLungeDashState(UUID targetId,long expiresAt,Vec3 direction){this.targetId=targetId;this.expiresAt=expiresAt;this.direction=direction;}}
+ private static final class BossLungeDashState{private final UUID targetId;private final long expiresAt;private final Vec3 direction;private final boolean evasion;private BossLungeDashState(UUID targetId,long expiresAt,Vec3 direction,boolean evasion){this.targetId=targetId;this.expiresAt=expiresAt;this.direction=direction;this.evasion=evasion;}}
  static final class LungeChargeState{
   private final int maxCharges,useDelayTicks,rechargeTicks;private int charges;private long lastUseTick=Long.MIN_VALUE,nextRechargeTick;
   LungeChargeState(){this(LUNGE_MAX_CHARGES,LUNGE_USE_DELAY_TICKS,LUNGE_RECHARGE_TICKS);}

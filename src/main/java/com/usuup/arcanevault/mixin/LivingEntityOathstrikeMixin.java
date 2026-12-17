@@ -15,6 +15,10 @@ public abstract class LivingEntityOathstrikeMixin {
  private void arcanevault$ignoreSafeLungeFalls(double fallDistance,float damageModifier,DamageSource source,CallbackInfoReturnable<Boolean> cir){
   if(OathstrikeService.shouldSuppressLungeFallDamage((LivingEntity)(Object)this,source,fallDistance))cir.setReturnValue(false);
  }
+ @ModifyVariable(method="causeFallDamage",at=@At("HEAD"),argsOnly=true,ordinal=0)
+ private double arcanevault$useOriginBasedLungeFallDistance(double fallDistance){
+  return OathstrikeService.getEffectiveLungeFallDistance((LivingEntity)(Object)this,fallDistance);
+ }
  @ModifyVariable(method="hurtServer",at=@At("HEAD"),argsOnly=true,ordinal=0)
  private float arcanevault$applyStrikeCritical(float damage,@Local(argsOnly=true) ServerLevel level,@Local(argsOnly=true) DamageSource source){
   float mitigated=OathstrikeService.applyFallDamageMitigation((LivingEntity)(Object)this,source,damage);

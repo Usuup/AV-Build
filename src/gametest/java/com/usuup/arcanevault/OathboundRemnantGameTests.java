@@ -79,6 +79,10 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         h.assertTrue(damaged.is(DamagedHeirloomItem.INSTANCE), "Uses custom registered item identity");
         h.assertTrue(!damaged.is(Items.ECHO_SHARD), "Is not a vanilla Echo Shard");
         h.assertTrue(DamagedHeirloomItem.isDamagedHeirloom(damaged), "Custom item predicate accepts it");
+        var name = damaged.get(DataComponents.CUSTOM_NAME);
+        h.assertTrue(name != null && name.getString().equals("Damaged Heirloom"), "Custom display name is present");
+        var lore = damaged.get(DataComponents.LORE);
+        h.assertTrue(lore != null && lore.lines().size() == 3, "Damaged Heirloom has exactly three lore lines");
         h.succeed();
     }
 
@@ -97,6 +101,18 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
             h.assertTrue(level(h, armor, key("protection")) == 5, slot + " has Protection V");
             h.assertTrue(level(h, armor, key("unbreaking")) == 5, slot + " has Unbreaking V");
         }
+        h.succeed();
+    }
+
+    @GameTest
+    public void remnantSituationalLungeRangesAreBounded(GameTestHelper h) {
+        h.assertTrue(OathboundRemnantService.isBossGapCloseRange(4.5D), "Gap-close Lunge starts at 4.5 blocks");
+        h.assertTrue(OathboundRemnantService.isBossGapCloseRange(14.0D), "Gap-close Lunge reaches 14 blocks");
+        h.assertTrue(!OathboundRemnantService.isBossGapCloseRange(4.49D)
+                && !OathboundRemnantService.isBossGapCloseRange(14.01D), "Gap-close Lunge rejects distances outside its range");
+        h.assertTrue(OathboundRemnantService.shouldBossEvade(true, false, 4.0D), "Low-health boss may evade at close range");
+        h.assertTrue(OathboundRemnantService.shouldBossEvade(false, true, 4.0D), "Boss may evade after consecutive close hits");
+        h.assertTrue(!OathboundRemnantService.shouldBossEvade(false, false, 4.0D), "Boss does not evade without a tactical trigger");
         h.succeed();
     }
 

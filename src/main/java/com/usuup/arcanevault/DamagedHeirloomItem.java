@@ -5,11 +5,14 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemLore;
+import java.util.List;
 
 /** Distinct, non-stackable crafting ingredient; ordinary Echo Shards cannot match it. */
 public final class DamagedHeirloomItem extends Item {
@@ -26,7 +29,17 @@ public final class DamagedHeirloomItem extends Item {
     public static ItemStack createStack() {
         ItemStack stack = new ItemStack(INSTANCE);
         CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putBoolean(MARKER, true));
-        stack.set(DataComponents.CUSTOM_NAME, Component.literal("Damaged Heirloom"));
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal("Damaged Heirloom")
+                .withStyle(ChatFormatting.RED)
+                .withStyle(style -> style.withItalic(false)));
+        stack.set(DataComponents.LORE, new ItemLore(List.of(
+                Component.literal("A fractured relic once borne by an ancient Oathkeeper.")
+                        .withStyle(ChatFormatting.GRAY).withStyle(style -> style.withItalic(false)),
+                Component.literal("Its shattered core still echoes with a forgotten vow.")
+                        .withStyle(ChatFormatting.GRAY).withStyle(style -> style.withItalic(false)),
+                Component.literal("Restore its form at a Crafting Table before forging.")
+                        .withStyle(ChatFormatting.GOLD).withStyle(style -> style.withItalic(false))
+        )));
         return stack;
     }
 

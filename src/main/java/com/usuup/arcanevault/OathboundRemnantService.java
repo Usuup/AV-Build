@@ -13,6 +13,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.ChatFormatting;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -77,6 +78,11 @@ public final class OathboundRemnantService {
                 registerCommands(dispatcher));
         ServerTickEvents.END_SERVER_TICK.register(OathboundRemnantService::tickServer);
                 ServerLivingEntityEvents.AFTER_DEATH.register(OathboundRemnantService::onEntityDeath);
+        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
+            if (entity instanceof Husk husk && isRemnant(husk) && !blocked && damageTaken > 0.0F) {
+                onBossDamaged(husk, husk.level().getGameTime());
+            }
+        });
     }
 
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -187,14 +193,44 @@ public final class OathboundRemnantService {
         return Math.max(0.0D, vanillaHuskSpeed) * 0.8D;
     }
 
+    public static boolean isBossGapCloseRange(double surfaceGap) {
+        return Double.isFinite(surfaceGap) && surfaceGap >= 4.5D && surfaceGap <= 14.0D;
+    }
+
+    public static boolean shouldBossEvade(boolean lowHealth, boolean recentCloseHits, double surfaceGap) {
+        return (lowHealth || recentCloseHits) && Double.isFinite(surfaceGap)
+                && surfaceGap > 1.5D && surfaceGap <= 7.5D;
+    }
+
     static boolean isBossParryWindowActive(Husk husk, long now) {
         BossCombatState state = BOSS_COMBAT.get(husk.getUUID());
         return state != null && now >= state.parryWindowStart && now <= state.parryWindowEnd;
     }
 
+    private static void armBossParry(BossCombatState state, long now) {
+        state.parryWindowStart = now;
+        state.parryWindowEnd = now + OathstrikeService.PARRY_WINDOW_TICKS;
+    }
+
+    private static void onBossDamaged(Husk husk, long now) {
+        BossCombatState state = BOSS_COMBAT.computeIfAbsent(husk.getUUID(), ignored -> new BossCombatState());
+        boolean playerIsClose = husk.level().getEntitiesOfClass(ServerPlayer.class, husk.getBoundingBox().inflate(4.5D),
+                player -> player.isAlive() && husk.distanceTo(player) <= 4.5D).size() > 0;
+        if (playerIsClose) {
+            state.recentCloseHits = now - state.lastHitTick <= 40L ? state.recentCloseHits + 1 : 1;
+            state.lastHitTick = now;
+        } else {
+            state.recentCloseHits = 0;
+            state.lastHitTick = Long.MIN_VALUE;
+        }
+        armBossParry(state, now);
+        state.nextReactiveParryTick = now + 35L;
+    }
+
     private static void initializeBossCombatState(Husk husk, long now) {
         BossCombatState state = new BossCombatState();
         state.nextParryTick = now + 50L + husk.getRandom().nextInt(41);
+        state.nextReactiveParryTick = now + 25L + husk.getRandom().nextInt(26);
         state.nextLungeDecisionTick = now + 20L + husk.getRandom().nextInt(41);
         BOSS_COMBAT.put(husk.getUUID(), state);
     }
@@ -203,6 +239,7 @@ public final class OathboundRemnantService {
         BossCombatState state = BOSS_COMBAT.computeIfAbsent(husk.getUUID(), ignored -> {
             BossCombatState created = new BossCombatState();
             created.nextParryTick = now + 50L + husk.getRandom().nextInt(41);
+            created.nextReactiveParryTick = now + 25L + husk.getRandom().nextInt(26);
             created.nextLungeDecisionTick = now + 20L + husk.getRandom().nextInt(41);
             return created;
         });
@@ -255,7 +292,9 @@ public final class OathboundRemnantService {
         BlockPos pos = husk.blockPosition();
         String coordinates = formatCoordinates(pos);
         server.getPlayerList().broadcastSystemMessage(
-                Component.literal("The Oathbound Remnant has fallen to this world at " + coordinates), false);
+                Component.literal("The Oathbound Remnant has fallen to this world at ")
+                        .withStyle(ChatFormatting.DARK_RED)
+                        .append(Component.literal(coordinates).withStyle(ChatFormatting.AQUA, ChatFormatting.BOLD)), false);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             player.connection.send(new ClientboundSoundPacket(Holder.direct(SoundEvents.WITHER_SPAWN), SoundSource.HOSTILE,
                     player.getX(), player.getY(), player.getZ(), 2.0F, 0.75F, husk.level().getRandom().nextLong()));
@@ -329,6 +368,7 @@ public final class OathboundRemnantService {
         tickBossCombatState(husk, now);
         OathstrikeService.tickLungeFallTracking(husk, now);
         OathstrikeService.tickBossLunge(husk, level, now);
+        if (OathstrikeService.hasBossLungeDash(husk)) return;
 
         if (!(husk.getTarget() instanceof ServerPlayer target) || !target.isAlive()) {
             if (husk.getTarget() != null) husk.setTarget(null);
@@ -337,24 +377,53 @@ public final class OathboundRemnantService {
         }
 
         double distance = Math.sqrt(husk.distanceToSqr(target));
-        selectWeaponForDistance(husk, distance);
-        if (distance <= WEAPON_SWITCH_DISTANCE) {
-            BossCombatState state = BOSS_COMBAT.get(husk.getUUID());
-            if (state != null && now >= state.nextLungeDecisionTick) {
-                state.nextLungeDecisionTick = now + 20L + husk.getRandom().nextInt(41);
-                double surfaceGap = target.distanceTo(husk) - (target.getBbWidth() + husk.getBbWidth()) * 0.5D;
-                if (surfaceGap > 2.75D && surfaceGap <= 7.0D && husk.hasLineOfSight(target)
-                        && husk.getRandom().nextFloat() < 0.45F) {
-                    OathstrikeService.executeBossLunge(husk, target, level);
-                }
-            }
-            return;
+        double surfaceGap = target.distanceTo(husk) - (target.getBbWidth() + husk.getBbWidth()) * 0.5D;
+        BossCombatState state = BOSS_COMBAT.computeIfAbsent(husk.getUUID(), ignored -> new BossCombatState());
+        if (surfaceGap <= 4.5D && now >= state.nextReactiveParryTick) {
+            armBossParry(state, now);
+            state.nextReactiveParryTick = now + 60L;
         }
 
-        if (!husk.hasLineOfSight(target)) return;
-        if (now < getNextShotTick(husk)) return;
+        boolean lowHealth = husk.getHealth() <= husk.getMaxHealth() * 0.40F;
+        boolean pressured = state.recentCloseHits >= 2 && now - state.lastHitTick <= 40L;
+        if (now >= state.nextLungeDecisionTick && husk.hasLineOfSight(target)) {
+            state.nextLungeDecisionTick = now + 20L + husk.getRandom().nextInt(41);
+            if (OathboundRemnantService.shouldBossEvade(lowHealth, pressured, surfaceGap)
+                    && husk.getRandom().nextFloat() < 0.70F) {
+                equipSwordForLunge(husk);
+                Vec3 away = new Vec3(husk.getX() - target.getX(), 0.0D, husk.getZ() - target.getZ());
+                if (away.lengthSqr() < 1.0E-6D) away = new Vec3(1.0D, 0.0D, 0.0D);
+                away = away.normalize();
+                double side = husk.getRandom().nextBoolean() ? 0.35D : -0.35D;
+                Vec3 evasive = away.add(-away.z * side, 0.0D, away.x * side).normalize();
+                if (OathstrikeService.executeBossLunge(husk, target, level, evasive, true)) {
+                    state.preferCrossbowUntilTick = now + 60L;
+                    state.recentCloseHits = 0;
+                    return;
+                }
+            }
+            if (isBossGapCloseRange(surfaceGap)
+                    && husk.getRandom().nextFloat() < 0.55F) {
+                equipSwordForLunge(husk);
+                Vec3 toward = new Vec3(target.getX() - husk.getX(), 0.0D, target.getZ() - husk.getZ());
+                if (OathstrikeService.executeBossLunge(husk, target, level, toward, false)) return;
+            }
+        }
+
+        boolean preferRanged = distance > WEAPON_SWITCH_DISTANCE || now < state.preferCrossbowUntilTick;
+        selectWeaponForDistance(husk, distance, preferRanged);
+        if (distance <= WEAPON_SWITCH_DISTANCE) return;
+        if (!husk.hasLineOfSight(target) || now < getNextShotTick(husk)) return;
         fireCrossbowVolley(husk, target, level);
         setNextShotTick(husk, now + CROSSBOW_SHOT_INTERVAL_TICKS);
+    }
+
+    private static void equipSwordForLunge(Husk husk) {
+        if (husk.getMainHandItem().is(Items.CROSSBOW) && husk.getOffhandItem().is(Items.IRON_SWORD)) {
+            ItemStack crossbow = husk.getMainHandItem();
+            husk.setItemSlot(EquipmentSlot.MAINHAND, husk.getOffhandItem());
+            husk.setItemSlot(EquipmentSlot.OFFHAND, crossbow);
+        }
     }
 
     private static void enforceTerritory(Husk husk, ServerLevel level, long now) {
@@ -404,8 +473,11 @@ public final class OathboundRemnantService {
     }
 
     static void selectWeaponForDistance(Husk husk, double distance) {
+        selectWeaponForDistance(husk, distance, distance > WEAPON_SWITCH_DISTANCE);
+    }
+
+    private static void selectWeaponForDistance(Husk husk, double distance, boolean ranged) {
         ItemStack main = husk.getMainHandItem(), off = husk.getOffhandItem();
-        boolean ranged = distance > WEAPON_SWITCH_DISTANCE;
         if (ranged && main.is(Items.IRON_SWORD) && off.is(Items.CROSSBOW)) {
             husk.setItemSlot(EquipmentSlot.MAINHAND, off);
             husk.setItemSlot(EquipmentSlot.OFFHAND, main);
@@ -511,8 +583,12 @@ public final class OathboundRemnantService {
 
     private static final class BossCombatState {
         private long nextParryTick;
+        private long nextReactiveParryTick;
         private long parryWindowStart = Long.MAX_VALUE;
         private long parryWindowEnd = Long.MIN_VALUE;
         private long nextLungeDecisionTick;
+        private long lastHitTick = Long.MIN_VALUE;
+        private long preferCrossbowUntilTick;
+        private int recentCloseHits;
     }
 }
