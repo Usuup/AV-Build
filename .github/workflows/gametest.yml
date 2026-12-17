@@ -18,7 +18,7 @@ jobs:
       - name: Verify upstream source commit
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$UPSTREAM" = "e83e5991475ab4adc92e9e0d5b4355893865355c"
+          test "$UPSTREAM" = "e345646b09e238511f96fe838abdc378fb9b96c6"
       - name: Validate client input and telegraph invariants
         shell: bash
         run: |
