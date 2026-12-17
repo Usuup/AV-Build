@@ -48,3 +48,11 @@
 - CI verification for this exact source snapshot is pending.
 
 - Compile correction for the new Remnant XP regression fixture: added its missing `ServerPlayer` import; source snapshot advanced to `305f8ec8ceb1ce29391d0defbc22662ed5ee344d`.
+
+
+### Final follow-up verification
+- Upstream source commit: `305f8ec8ceb1ce29391d0defbc22662ed5ee344d`.
+- **Build #555:** SUCCESS — [workflow run 50027263958](https://github.com/Usuup/AV-Build/actions/runs/50027263958).
+- **GameTest #401:** SUCCESS — **141/141 required tests passed** — [workflow run 50027263967](https://github.com/Usuup/AV-Build/actions/runs/50027263967).
+- Artifact `AV-test-Oathbound-Stage2-Five-Oaths`: 310,328 bytes; release resource and packaged-JAR validation passed.
+- The earlier #553/#399 and #554/#400 attempts are retained in Actions history; the final verified pair is #555/#401.
