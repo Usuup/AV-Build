@@ -1,7 +1,13 @@
 # The Oathbound Remnant — Implementation Notes
 
-**Status:** Pre-playtest tuning implementation; automated validation pending. Manual playtest has not been performed by the owner.  
-**Branch:** `feature/oathbound-stage-2-five-oaths`  
+**Status:** Pre-playtest tuning implementation; Build and all 130 required GameTests passed. Manual playtest has not been performed by the owner.  
+**Branch:** `feature/oathbound-stage-2-five-oaths`
+**Validated source SHA:** `d4e781a13ac9969fe9d235c9fd261092d9125e3e`
+**Validated mirror commit:** `4216f7be7b81fcbd9e6f4c6822a8104f040ed890`
+**Build #519:** [successful](https://github.com/Usuup/AV-Build/actions/runs/49957939764)
+**GameTest #365:** [130/130 passed](https://github.com/Usuup/AV-Build/actions/runs/49957939781)
+**Artifact:** `AV-test-Oathbound-Stage2-Five-Oaths` (ID `17072886481`, 274,048 bytes; expires 16 January 2027)
+**JAR:** `build/libs/arcane-vault-2.7.0.jar` · ZIP SHA-256: `0697070de479830cbf21f89d6c61ec1f308dd17622b9b2804654c56f9f14968d`  
 **Minecraft:** 26.3 · Fabric Loader 0.20.1 · Fabric API 0.167.0+26.3 · Java 25
 
 ## Identity and equipment

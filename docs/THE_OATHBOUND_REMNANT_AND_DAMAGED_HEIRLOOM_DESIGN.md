@@ -1,6 +1,6 @@
 # The Oathbound Remnant & Damaged Heirloom — Design Record
 
-**Status:** Implemented; Build passed and all 124 required GameTests passed in the validated runtime snapshot.  
+**Status:** Pre-playtest tuning implemented; Build #519 passed and GameTest #365 passed all 130 required tests. Owner manual playtest remains pending.  
 **Target branch:** `feature/oathbound-stage-2-five-oaths`  
 **Implementation status:** Runtime implementation exists; see `THE_OATHBOUND_REMNANT_IMPLEMENTATION.md`  
 **Scope:** The Oathbound Remnant mini-boss event, Damaged Heirloom, per-player Fallen Oathkeeper weapon ownership rule, and the approved Lunge Safe Fall adjustment.
@@ -270,3 +270,12 @@ This section supersedes earlier Remnant and Lunge tuning defaults wherever they 
 ### Drop cooldown and migration
 - Damaged Heirloom drop cooldown is exactly 604,800,000 milliseconds (7 real-life days), persisted as a wall-clock timestamp.
 - Legacy worlds containing the previous in-game-tick cooldown field migrate conservatively to a fresh seven-day real-time cooldown once, preventing an immediate reward after upgrading.
+
+
+### Automated validation evidence — 17 December 2026
+
+- Source commit: `d4e781a13ac9969fe9d235c9fd261092d9125e3e`
+- Build #519: https://github.com/Usuup/AV-Build/actions/runs/49957939764
+- GameTest #365: 130/130 passed — https://github.com/Usuup/AV-Build/actions/runs/49957939781
+- Artifact: `AV-test-Oathbound-Stage2-Five-Oaths`, ID `17072886481`.
+- This is automated CI evidence only. The owner has not yet performed manual in-game playtesting.

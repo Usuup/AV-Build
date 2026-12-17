@@ -166,3 +166,6 @@ The Remnant tuning candidate uses Oathstrike III, 0.8× vanilla Husk movement sp
 Liquid Walker temporarily converts Water/Lava in a 5×5 footprint (feet and support layers) to tracked Basalt and restores the original fluid when the boss moves away or dies. Spawn events broadcast coordinates and a global Wither-spawn sound. OP level 2 manual testing commands are `/arcanevault summon remnant` and `/arcanevault summon remnant <x> <y> <z>`.
 
 Damaged Heirloom global drop cooldown is **7 real-life days (604,800,000 ms)**. Manual gameplay and multiplayer playtesting remain pending; CI success must not be described as manual verification.
+
+
+**Pre-playtest CI snapshot (17 December 2026):** Build #519 succeeded, the release-profile JAR content/resource checks passed, and GameTest #365 passed all 130 required tests. See [Build #519](https://github.com/Usuup/AV-Build/actions/runs/49957939764) and [GameTest #365](https://github.com/Usuup/AV-Build/actions/runs/49957939781). The owner has not yet performed manual gameplay or multiplayer playtesting.
