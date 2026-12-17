@@ -464,6 +464,9 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
   LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);
   OathstrikeService.requestLunge(player);
+  player.setDeltaMovement(0.0D,0.0D,0.0D);
+  OathstrikeService.tickLungeFallTracking(player,player.level().getGameTime());
+  player.setPos(player.getX(),player.getY()-4.0D,player.getZ());
   float otherDamage=OathstrikeService.applyFallDamageMitigation(player,player.damageSources().playerAttack(player),10.0F);
   float firstFall=OathstrikeService.applyFallDamageMitigation(player,player.damageSources().fall(),10.0F);
   float secondFall=OathstrikeService.applyFallDamageMitigation(player,player.damageSources().fall(),10.0F);

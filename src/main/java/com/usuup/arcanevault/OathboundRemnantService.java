@@ -67,7 +67,6 @@ public final class OathboundRemnantService {
     private static final int TERRITORY_PARTICLE_INTERVAL_TICKS = 20;
     private static final int TERRITORY_PARTICLE_POINTS = 64;
     private static final String REMNANT_TAG = "arcanevault:oathbound_remnant";
-    private static final String ORIGIN_TAG_PREFIX = "arcanevault:origin:";
     private static final Map<UUID, Long> NEXT_SHOT_TICK = new HashMap<>();
     private static final Map<UUID, BossCombatState> BOSS_COMBAT = new HashMap<>();
 
@@ -257,7 +256,7 @@ public final class OathboundRemnantService {
         server.getPlayerList().broadcastSystemMessage(
                 Component.literal("The Oathbound Remnant has fallen to this world at " + coordinates), false);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            player.connection.send(new ClientboundSoundPacket(SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE,
+            player.connection.send(new ClientboundSoundPacket(Holder.direct(SoundEvents.WITHER_SPAWN), SoundSource.HOSTILE,
                     player.getX(), player.getY(), player.getZ(), 2.0F, 0.75F, husk.level().getRandom().nextLong()));
         }
     }

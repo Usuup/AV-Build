@@ -19,12 +19,12 @@
 - Crossbow is selected beyond 7.5 blocks; Iron Sword is selected at or inside 7.5 blocks. Three-arrow volleys fire every 40 ticks with line of sight.
 
 ## Territory
-- Spawn origin is persisted on the Husk using scoreboard tags.
+- Spawn origin is persisted in OathboundRemnantSavedData alongside the active boss UUID; the entity retains its Remnant scoreboard marker.
 - Without a living player target, the boss is confined to a 20-block horizontal radius. Boundary particles form a 64-point ring every 20 ticks.
 - With a living player target, territorial clamping is removed.
 
 ## Liquid Walker
-- Runs at START_WORLD_TICK in the Overworld, before entity movement.
+- Runs once per END_SERVER_TICK in the Overworld. The boss also receives Fire Resistance so it remains protected between fluid conversion updates.
 - Replaces Water/Lava within a 5×5 horizontal footprint across the feet and support layers with Basalt.
 - SavedData records each original fluid type and LiquidBlock level. Blocks are restored when outside the boss's current footprint or after death.
 - Restore only occurs if the block remains Basalt; player modifications are not overwritten. Unloaded chunks retain pending restore records.

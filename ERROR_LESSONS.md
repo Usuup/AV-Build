@@ -1223,3 +1223,8 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 ### Verification language
 - A successful Build and GameTest run verifies compilation and the automated scenarios only. It does not verify boss balance, spawn feel, crossbow readability, or multiplayer sound/AI behavior.
 - Keep the owner's manual playtest status explicitly pending until the owner confirms an in-game run.
+
+
+### Global sound packet on Minecraft 26.3
+- `ClientboundSoundPacket` expects a `Holder<SoundEvent>` in this target mapping, while `SoundEvents.WITHER_SPAWN` is exposed as a `SoundEvent`. Wrap the event with `Holder.direct(...)` before constructing the packet.
+- To make a broadcast sound audible globally, send one packet per player with the sound origin at that player's position; a single world-position packet remains distance-attenuated.

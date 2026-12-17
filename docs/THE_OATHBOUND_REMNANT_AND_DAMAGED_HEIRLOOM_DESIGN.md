@@ -244,7 +244,7 @@ This section supersedes earlier Remnant and Lunge tuning defaults wherever they 
 
 ### Remnant territory and movement
 - Husk base movement speed is multiplied by 0.8 (20% slower than a vanilla Husk).
-- Spawn position is stored as persistent scoreboard tags on the entity.
+- Spawn position is persisted in OathboundRemnantSavedData alongside the active boss UUID; the entity keeps its Remnant scoreboard marker.
 - With no living player target, the Remnant is confined to a 20-block horizontal radius around its spawn point. At the boundary it navigates inward and is clamped to the radius; a 64-point Soul Fire Flame ring marks the boundary every 20 ticks.
 - While a living player is its target, territorial clamping is disabled and it can pursue freely.
 
@@ -257,7 +257,7 @@ This section supersedes earlier Remnant and Lunge tuning defaults wherever they 
 - Crossbow behavior remains Flame I + Multishot I, switching at 7.5 blocks and firing three arrows every 40 ticks when line of sight is clear.
 
 ### Liquid Walker
-- Before entity movement each Overworld tick, inspect a 5×5 horizontal footprint in two layers: the block beneath the boss's feet and the feet-level block.
+- At END_SERVER_TICK in the Overworld, inspect a 5×5 horizontal footprint in two layers: the block beneath the boss's feet and the feet-level block. Fire Resistance protects the boss between updates.
 - Exact Water/Lava block states are temporarily replaced by Basalt. Original fluid kind and LiquidBlock level are persisted in OathboundRemnantSavedData.
 - Blocks that leave the moving footprint are restored. On boss death, all loaded tracked blocks are restored; unloaded positions remain tracked until their chunks load.
 - A tracked position is restored only if it is still Basalt, so player edits are never overwritten. Fire Resistance is an additional safety measure against lava damage during conversion.
