@@ -288,6 +288,21 @@ public final class OathstrikeService {
  }
 
  static LungeChargeState createBossLungeChargeState(){return new LungeChargeState(3,20,60);}
+ static record BossLungeChargeSnapshot(int charges,long lastUseTick,long nextRechargeTick){}
+ static BossLungeChargeSnapshot snapshotBossLungeCharges(Husk husk,long now){
+  if(husk==null)return new BossLungeChargeSnapshot(0,Long.MIN_VALUE,0L);
+  LungeChargeState state=BOSS_LUNGE_CHARGES.computeIfAbsent(husk.getUUID(),ignored->createBossLungeChargeState());
+  state.update(now);
+  return new BossLungeChargeSnapshot(state.charges,state.lastUseTick,state.nextRechargeTick);
+ }
+ static void restoreBossLungeCharges(Husk husk,BossLungeChargeSnapshot snapshot){
+  if(husk==null||snapshot==null)return;
+  LungeChargeState state=createBossLungeChargeState();
+  state.charges=Math.max(0,Math.min(state.maxCharges,snapshot.charges()));
+  state.lastUseTick=snapshot.lastUseTick();
+  state.nextRechargeTick=snapshot.nextRechargeTick();
+  BOSS_LUNGE_CHARGES.put(husk.getUUID(),state);
+ }
  static int getBossLungeChargeCount(Husk husk,long now){if(husk==null)return 0;LungeChargeState state=BOSS_LUNGE_CHARGES.computeIfAbsent(husk.getUUID(),ignored->createBossLungeChargeState());state.update(now);return state.charges();}
  static int getBossLungeRefillTicks(Husk husk,long now){if(husk==null)return 0;LungeChargeState state=BOSS_LUNGE_CHARGES.computeIfAbsent(husk.getUUID(),ignored->createBossLungeChargeState());state.update(now);return state.refillTicks(now);}
  static boolean executeBossLunge(Husk remnant,LivingEntity target,ServerLevel level){

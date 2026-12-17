@@ -243,7 +243,7 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
     public void remnantAiStateSurvivesSavedDataRoundTrip(GameTestHelper h) {
         OathboundRemnantSavedData data = OathboundRemnantSavedData.get(h.getLevel().getServer());
         UUID bossId = UUID.randomUUID();
-        String snapshot = "12,64,-8,100,150,175,90,99,220,80,300,2,true,450,7,11111111-1111-1111-1111-111111111111,22222222-2222-2222-2222-222222222222,true,500";
+        String snapshot = "12,64,-8,100,150,175,90,99,220,80,300,2,true,450,7,11111111-1111-1111-1111-111111111111,22222222-2222-2222-2222-222222222222,true,500,2,100,160";
         OathboundRemnantSavedData.BossAiState before = new OathboundRemnantSavedData.BossAiState(bossId.toString(), snapshot);
         data.putBossAiState(before);
         OathboundRemnantSavedData.BossAiState after = data.getBossAiState(bossId);
@@ -269,6 +269,17 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         h.assertTrue(player.experienceLevel == before, "Phase-one transition or non-phase-two death grants no level bonus");
         OathboundRemnantService.awardPhaseTwoDeathReward(player, h.getLevel(), Vec3.ZERO, true);
         h.assertTrue(player.experienceLevel == before + 20, "Final phase-two death grants exactly twenty XP levels");
+        h.succeed();
+    }
+
+    @GameTest
+    public void remnantLungeChargeCooldownSurvivesAiStateRestore(GameTestHelper h) {
+        Husk husk = EntityTypes.HUSK.create(h.getLevel(), EntitySpawnReason.EVENT);
+        if (husk == null) throw new AssertionError("Could not create Husk for Lunge persistence test");
+        OathstrikeService.restoreBossLungeCharges(husk, new OathstrikeService.BossLungeChargeSnapshot(1, 100L, 160L));
+        h.assertTrue(OathstrikeService.getBossLungeChargeCount(husk, 150L) == 1, "Restored Lunge charge count is preserved");
+        h.assertTrue(OathstrikeService.getBossLungeRefillTicks(husk, 150L) == 10, "Restored internal recharge cooldown has ten ticks remaining");
+        h.assertTrue(OathstrikeService.getBossLungeChargeCount(husk, 160L) == 2, "Saved recharge deadline restores the next charge at its exact tick");
         h.succeed();
     }
 

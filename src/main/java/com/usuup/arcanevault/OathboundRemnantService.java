@@ -694,6 +694,7 @@ public final class OathboundRemnantService {
     private static void onEntityDeath(Entity entity, DamageSource source) {
         if (!(entity instanceof Husk husk) || !isRemnant(husk)
                 || !(husk.level() instanceof ServerLevel level)) return;
+        restoreBossCombatState(husk, level.getGameTime());
         OathboundRemnantSavedData data = OathboundRemnantSavedData.get(level.getServer());
         restoreTemporaryBasalt(level, data, Set.of(), true);
         BossCombatState finalState = BOSS_COMBAT.get(husk.getUUID());
@@ -734,7 +735,11 @@ public final class OathboundRemnantService {
                 state.recentCloseHits=Integer.parseInt(v[i++]); state.phaseTwo=Boolean.parseBoolean(v[i++]);
                 state.nextWhirlwindTick=Long.parseLong(v[i++]); state.stuckTicks=Integer.parseInt(v[i++]);
                 String hurt=v[i++], aggroTarget=v[i++]; state.aggro=Boolean.parseBoolean(v[i++]);
-                NEXT_SHOT_TICK.put(husk.getUUID(),Long.parseLong(v[i]));
+                NEXT_SHOT_TICK.put(husk.getUUID(),Long.parseLong(v[i++]));
+                int savedCharges = v.length > i ? Integer.parseInt(v[i++]) : 3;
+                long savedLastLungeUse = v.length > i ? Long.parseLong(v[i++]) : Long.MIN_VALUE;
+                long savedNextLungeRecharge = v.length > i ? Long.parseLong(v[i]) : 0L;
+                OathstrikeService.restoreBossLungeCharges(husk, new OathstrikeService.BossLungeChargeSnapshot(savedCharges, savedLastLungeUse, savedNextLungeRecharge));
                 if (!hurt.isBlank()) state.hurtByTargetUuid=UUID.fromString(hurt);
                 state.aggroTargetUuid=aggroTarget; data.setBossOrigin(new BlockPos(hx,hy,hz));
                 if (state.aggro && !aggroTarget.isBlank()) {
@@ -756,6 +761,8 @@ public final class OathboundRemnantService {
                 Boolean.toString(state.phaseTwo),Long.toString(state.nextWhirlwindTick),Integer.toString(state.stuckTicks),
                 state.hurtByTargetUuid==null?"":state.hurtByTargetUuid.toString(),state.aggroTargetUuid==null?"":state.aggroTargetUuid,
                 Boolean.toString(state.aggro),Long.toString(getNextShotTick(husk)));
+        OathstrikeService.BossLungeChargeSnapshot lunge = OathstrikeService.snapshotBossLungeCharges(husk, husk.level().getGameTime());
+        encoded += "," + lunge.charges() + "," + lunge.lastUseTick() + "," + lunge.nextRechargeTick();
         OathboundRemnantSavedData.get(husk.level().getServer()).putBossAiState(new OathboundRemnantSavedData.BossAiState(husk.getUUID().toString(),encoded));
     }
 

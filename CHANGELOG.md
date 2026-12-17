@@ -56,3 +56,5 @@
 - **GameTest #401:** SUCCESS — **141/141 required tests passed** — [workflow run 50027263967](https://github.com/Usuup/AV-Build/actions/runs/50027263967).
 - Artifact `AV-test-Oathbound-Stage2-Five-Oaths`: 310,328 bytes; release resource and packaged-JAR validation passed.
 - The earlier #553/#399 and #554/#400 attempts are retained in Actions history; the final verified pair is #555/#401.
+
+- Full Remnant AI persistence now also includes internal Lunge charges, last-use tick and next recharge tick; source snapshot: `2cfe22aa904e3be37a98b76e87ee0477c7b1eb8d`.
