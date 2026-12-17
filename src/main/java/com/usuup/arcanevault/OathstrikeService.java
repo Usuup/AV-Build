@@ -19,7 +19,9 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.monster.zombie.Husk;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
@@ -43,11 +45,13 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.Locale;
 public final class OathstrikeService {
- public static final int PARRY_WINDOW_TICKS=3,PARRY_STUN_TICKS=40;
+ public static final int PARRY_WINDOW_TICKS=9,PARRY_STUN_TICKS=40;
+ public static final int PARRY_SUCCESS_COOLDOWN_TICKS=4;
  public static final int SAMSARA_MAX_KARMA=100,SAMSARA_PARRY_KARMA=15,SAMSARA_STRIKE_KARMA=10,SAMSARA_WHIRLWIND_KARMA=10,SAMSARA_KILL_KARMA=5,SAMSARA_ORB_XP_PER_KARMA=5,SAMSARA_COOLDOWN_TICKS=1800;
  private static final int SAMSARA_STATUS_SYNC_INTERVAL_TICKS=5,SAMSARA_AURA_INTERVAL_TICKS=4;
  private static final int[] SAMSARA_AURA_COLORS={0xE53935,0x145A32,0x8E44AD};
  private static final Map<UUID,Long> REQUESTS=new HashMap<>(),COOLDOWNS=new HashMap<>();
+ private static final Map<TelegraphKey,Long> TELEGRAPH_COOLDOWNS=new HashMap<>();
  private static final Map<UUID,LungeChargeState> LUNGE_CHARGES=new HashMap<>();
  private static final Map<UUID,LungeChargeState> BOSS_LUNGE_CHARGES=new HashMap<>();
  private static final Map<UUID,BossLungeDashState> BOSS_LUNGE_DASHES=new HashMap<>();
@@ -73,6 +77,14 @@ public final class OathstrikeService {
  public static void onDisconnect(ServerPlayer p){if(p!=null){UUID id=p.getUUID();REQUESTS.remove(id);COOLDOWNS.remove(id);LUNGE_CHARGES.remove(id);LUNGE_DASHES.remove(id);FALL_MITIGATIONS.remove(id);LUNGE_HUD_VISIBLE.remove(id);WHIRLWIND_ANIMATIONS.remove(id);}}
  public static boolean isWithinParryWindow(long now,long start){return now>=start&&now-start<=PARRY_WINDOW_TICKS;}
  public static int getParryCooldownTicks(double speed){if(!Double.isFinite(speed)||speed<=0)return 1;return Math.max(1,(int)Math.ceil(10.0D/speed));}
+ public static int getParrySuccessCooldownTicks(){return PARRY_SUCCESS_COOLDOWN_TICKS;}
+ public static boolean shouldParryDamageSource(boolean bypassInvulnerability,boolean starvation){return !bypassInvulnerability&&!starvation;}
+ public static boolean isIncomingProjectileTrajectory(Vec3 relativeToTarget,Vec3 velocity,double radius,double horizonTicks){
+  if(relativeToTarget==null||velocity==null||!Double.isFinite(radius)||!Double.isFinite(horizonTicks)||radius<0.0D||horizonTicks<0.0D||velocity.lengthSqr()<=1.0E-8D)return false;
+  double t=relativeToTarget.dot(velocity)/velocity.lengthSqr();
+  if(t<0.0D||t>horizonTicks)return false;
+  return relativeToTarget.subtract(velocity.scale(t)).lengthSqr()<=radius*radius;
+ }
  public static boolean rollStrikeCritical(float roll){return roll>=0.0F&&roll<0.75F;}
  public static boolean rollBossStrikeCritical(float roll){return roll>=0.0F&&roll<0.50F;}
  public static float getStrikeCriticalBonus(float swordBaseDamage){return Math.max(0.0F,swordBaseDamage)*2.0F;}
@@ -141,12 +153,15 @@ public final class OathstrikeService {
  public static double getLungeSafeFallDistance(){return 3.5D;}
  public static double getApexFallDistance(double apexY,double currentY){if(!Double.isFinite(apexY)||!Double.isFinite(currentY))return 0.0D;return Math.max(0.0D,apexY-currentY);}
  public static boolean isWithinLungeSafeFallDistance(double distance){return Double.isFinite(distance)&&distance<=getLungeSafeFallDistance();}
- static FallMitigationState createFallMitigationState(long expiresAt,double startY,double startVelocityY){return new FallMitigationState(expiresAt,startY,startVelocityY<=0.0D);}
+ static FallMitigationState createFallMitigationState(long expiresAt,double originY,double startVelocityY){return new FallMitigationState(expiresAt,originY,startVelocityY<=0.0D);}
  static void updateFallApexState(FallMitigationState state,double currentY,double velocityY){if(state==null||state.apexReached)return;if(Double.isFinite(currentY))state.apexY=Math.max(state.apexY,currentY);if(velocityY<=0.0D){state.apexY=Math.max(state.apexY,currentY);state.apexReached=true;}}
  private static void beginFallTracking(LivingEntity entity,long now){FALL_MITIGATIONS.put(entity.getUUID(),createFallMitigationState(getLungeFallMitigationExpiry(now),entity.getY(),entity.getDeltaMovement().y));}
  public static void tickLungeFallTracking(LivingEntity entity,long now){if(entity==null)return;FallMitigationState state=FALL_MITIGATIONS.get(entity.getUUID());if(state==null)return;if(!isFallMitigationActive(now,state.expiresAt)){FALL_MITIGATIONS.remove(entity.getUUID());return;}updateFallApexState(state,entity.getY(),entity.getDeltaMovement().y);}
- public static boolean shouldSuppressLungeFallDamage(LivingEntity victim,DamageSource source,double ignoredFallDistance){if(victim==null||!source.is(DamageTypeTags.IS_FALL))return false;FallMitigationState state=FALL_MITIGATIONS.get(victim.getUUID());if(state==null)return false;if(!isFallMitigationActive(victim.level().getGameTime(),state.expiresAt)){FALL_MITIGATIONS.remove(victim.getUUID());return false;}if(!state.apexReached)return true;return isWithinLungeSafeFallDistance(getApexFallDistance(state.apexY,victim.getY()));}
- public static float applyFallDamageMitigation(LivingEntity victim,DamageSource source,float damage){if(victim==null||!source.is(DamageTypeTags.IS_FALL))return damage;FallMitigationState state=FALL_MITIGATIONS.get(victim.getUUID());if(state==null)return damage;if(!isFallMitigationActive(victim.level().getGameTime(),state.expiresAt)){FALL_MITIGATIONS.remove(victim.getUUID());return damage;}if(!state.apexReached||isWithinLungeSafeFallDistance(getApexFallDistance(state.apexY,victim.getY())))return damage;FALL_MITIGATIONS.remove(victim.getUUID());return Math.max(0.0F,damage*getLungeFallDamageMultiplier());}
+ public static boolean isSafeOriginLanding(double originY,double landingY){return Double.isFinite(originY)&&Double.isFinite(landingY)&&landingY>=originY-getLungeSafeFallDistance();}
+ public static double getOriginBasedLungeFallDistance(double originY,double landingY){if(!Double.isFinite(originY)||!Double.isFinite(landingY))return 0.0D;return Math.max(0.0D,originY-landingY);}
+ public static double getEffectiveLungeFallDistance(LivingEntity victim,double vanillaFallDistance){if(victim==null)return vanillaFallDistance;FallMitigationState state=FALL_MITIGATIONS.get(victim.getUUID());if(state==null||!isFallMitigationActive(victim.level().getGameTime(),state.expiresAt)||!state.apexReached)return vanillaFallDistance;return getOriginBasedLungeFallDistance(state.originY,victim.getY());}
+ public static boolean shouldSuppressLungeFallDamage(LivingEntity victim,DamageSource source,double ignoredFallDistance){if(victim==null||!source.is(DamageTypeTags.IS_FALL))return false;FallMitigationState state=FALL_MITIGATIONS.get(victim.getUUID());if(state==null)return false;if(!isFallMitigationActive(victim.level().getGameTime(),state.expiresAt)){FALL_MITIGATIONS.remove(victim.getUUID());return false;}return !state.apexReached||isSafeOriginLanding(state.originY,victim.getY());}
+ public static float applyFallDamageMitigation(LivingEntity victim,DamageSource source,float damage){if(victim==null||!source.is(DamageTypeTags.IS_FALL))return damage;FallMitigationState state=FALL_MITIGATIONS.get(victim.getUUID());if(state==null)return damage;if(!isFallMitigationActive(victim.level().getGameTime(),state.expiresAt)){FALL_MITIGATIONS.remove(victim.getUUID());return damage;}if(!state.apexReached||isSafeOriginLanding(state.originY,victim.getY()))return damage;FALL_MITIGATIONS.remove(victim.getUUID());return Math.max(0.0F,damage*getLungeFallDamageMultiplier());}
  static float getWhirlwindEnchantmentDamageBonus(float baseDamage,float enchantedDamage){return Math.max(0.0F,enchantedDamage-baseDamage)*0.5F;}
  public static int getWhirlwindFireAspectDurationTicks(int level){return Math.max(0,level)*40;}
  public static double getWhirlwindKnockbackStrength(int level){return Math.max(0,level)*0.25D;}
@@ -570,6 +585,7 @@ public final class OathstrikeService {
  }
  private static void tickServer(MinecraftServer server){
   expireRequests(server);
+  tickAttackTelegraphs(server);
   for(ServerPlayer p:server.getPlayerList().getPlayers()){
    long now=p.level().getGameTime();UUID id=p.getUUID();
    tickLungeDash(p,now);tickLungeFallTracking(p,now);
@@ -599,8 +615,8 @@ public final class OathstrikeService {
    if(progress.activeCycleDeadline>0&&now>progress.activeCycleDeadline){progress.activeCycleDeadline=0;progress.activeCycleKills=0;OathstrikeSavedData.get(server).markDirty();}
   }
  }
- static final class FallMitigationState{private final long expiresAt;private double apexY;private boolean apexReached;FallMitigationState(long expiresAt,double startY,boolean reached){this.expiresAt=expiresAt;this.apexY=startY;this.apexReached=reached;}double apexY(){return apexY;}boolean apexReached(){return apexReached;}}
- private static final class BossLungeDashState{private final UUID targetId;private final long expiresAt;private final Vec3 direction;private final boolean evasion;private BossLungeDashState(UUID targetId,long expiresAt,Vec3 direction,boolean evasion){this.targetId=targetId;this.expiresAt=expiresAt;this.direction=direction;this.evasion=evasion;}}
+ static final class FallMitigationState{private final long expiresAt;private final double originY;private double apexY;private boolean apexReached;FallMitigationState(long expiresAt,double originY,boolean reached){this.expiresAt=expiresAt;this.originY=originY;this.apexY=originY;this.apexReached=reached;}double originY(){return originY;}double apexY(){return apexY;}boolean apexReached(){return apexReached;}}
+ private static final class BossLungeDashState{private final UUID targetId;private final long expiresAt;private final Vec3 direction;private BossLungeDashState(UUID targetId,long expiresAt,Vec3 direction){this.targetId=targetId;this.expiresAt=expiresAt;this.direction=direction;}}
  static final class LungeChargeState{
   private final int maxCharges,useDelayTicks,rechargeTicks;private int charges;private long lastUseTick=Long.MIN_VALUE,nextRechargeTick;
   LungeChargeState(){this(LUNGE_MAX_CHARGES,LUNGE_USE_DELAY_TICKS,LUNGE_RECHARGE_TICKS);}
@@ -615,30 +631,80 @@ public final class OathstrikeService {
   void update(long now){while(charges<maxCharges&&nextRechargeTick>0&&now>=nextRechargeTick){charges++;if(charges<maxCharges)nextRechargeTick+=rechargeTicks;else nextRechargeTick=0;}}
  }
  
- private static void expireRequests(MinecraftServer s){Iterator<Map.Entry<UUID,Long>> i=REQUESTS.entrySet().iterator();while(i.hasNext()){Map.Entry<UUID,Long> e=i.next();ServerPlayer p=s.getPlayerList().getPlayer(e.getKey());if(p==null||p.level().getGameTime()-e.getValue()>PARRY_WINDOW_TICKS)i.remove();}}
+ private static void expireRequests(MinecraftServer s){Iterator<Map.Entry<UUID,Long>> i=REQUESTS.entrySet().iterator();while(i.hasNext()){Map.Entry<UUID,Long> e=i.next();ServerPlayer p=s.getPlayerList().getPlayer(e.getKey());if(p==null){i.remove();continue;}long now=p.level().getGameTime();if(now-e.getValue()>PARRY_WINDOW_TICKS){COOLDOWNS.put(e.getKey(),now+getParryCooldownTicks(p.getAttributeValue(Attributes.ATTACK_SPEED)));i.remove();}}}
  private static boolean allowDamage(LivingEntity victim,DamageSource src,float amount){
-  if(!(src.getEntity() instanceof LivingEntity attacker)||src.getDirectEntity()!=attacker||attacker==victim||!attacker.isAlive())return true;
-  if(victim instanceof Husk remnant&&OathboundRemnantService.isRemnant(remnant)&&OathstrikeEnchantment.getLevel(remnant.getMainHandItem())>=1&&OathboundRemnantService.isBossParryWindowActive(remnant,remnant.level().getGameTime())){performParry(victim,attacker,src,amount,null);return false;}
+  if(amount<=0.0F||!isParryableDamage(src))return true;
+  LivingEntity attacker=src.getEntity() instanceof LivingEntity living&&living!=victim&&living.isAlive()?living:null;
+  if(victim instanceof Husk remnant&&OathboundRemnantService.isRemnant(remnant)
+    &&(OathstrikeEnchantment.getLevel(remnant.getMainHandItem())>=1||OathstrikeEnchantment.getLevel(remnant.getOffhandItem())>=1)
+    &&OathboundRemnantService.isBossParryWindowActive(remnant,remnant.level().getGameTime())){
+   performParry(victim,attacker,src,amount,null);return false;
+  }
   if(!(victim instanceof ServerPlayer player)||OathstrikeEnchantment.getLevel(player.getMainHandItem())<=0)return true;
-  long now=player.level().getGameTime();Long start=REQUESTS.get(player.getUUID());if(start==null||!isWithinParryWindow(now,start)||COOLDOWNS.getOrDefault(player.getUUID(),Long.MIN_VALUE)>now)return true;
-  REQUESTS.remove(player.getUUID());COOLDOWNS.put(player.getUUID(),now+getParryCooldownTicks(player.getAttributeValue(Attributes.ATTACK_SPEED)));performParry(victim,attacker,src,amount,player);return false;
+  long now=player.level().getGameTime();Long start=REQUESTS.get(player.getUUID());
+  if(start==null||!isWithinParryWindow(now,start)||COOLDOWNS.getOrDefault(player.getUUID(),Long.MIN_VALUE)>now)return true;
+  REQUESTS.remove(player.getUUID());COOLDOWNS.put(player.getUUID(),now+getParrySuccessCooldownTicks());
+  performParry(victim,attacker,src,amount,player);return false;
+ }
+ private static boolean isParryableDamage(DamageSource source){
+  if(source==null||source.is(DamageTypeTags.BYPASSES_INVULNERABILITY))return false;
+  return !"starve".equals(source.type().value().msgId());
  }
  private static void performParry(LivingEntity defender,LivingEntity attacker,DamageSource source,float incomingDamage,ServerPlayer parryingPlayer){
-  attacker.addEffect(new MobEffectInstance(MobEffects.SLOWNESS,PARRY_STUN_TICKS,255,false,true,true));
-  attacker.knockback(1.0D,defender.getX()-attacker.getX(),defender.getZ()-attacker.getZ(),source,incomingDamage);
+  if(source.getDirectEntity() instanceof Projectile projectile)projectile.discard();
+  if(attacker!=null){
+   attacker.addEffect(new MobEffectInstance(MobEffects.SLOWNESS,PARRY_STUN_TICKS,255,false,true,true));
+   attacker.knockback(1.0D,defender.getX()-attacker.getX(),defender.getZ()-attacker.getZ(),source,incomingDamage);
+  }
   if(defender.level() instanceof ServerLevel level){
-   double x=(defender.getX()+attacker.getX())*.5D,y=(defender.getY()+attacker.getY()+attacker.getBbHeight()*.5D)*.5D,z=(defender.getZ()+attacker.getZ())*.5D;
+   double x=attacker==null?defender.getX():(defender.getX()+attacker.getX())*.5D;
+   double y=attacker==null?defender.getY()+defender.getBbHeight()*.5D:(defender.getY()+attacker.getY()+attacker.getBbHeight()*.5D)*.5D;
+   double z=attacker==null?defender.getZ():(defender.getZ()+attacker.getZ())*.5D;
    level.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH,0xFFFFFFFF),x,y,z,1,0.0D,0.0D,0.0D,0.0D);
    level.sendParticles(ParticleTypes.CRIT,x,y,z,15,.35D,.35D,.35D,.12D);
-   level.sendParticles(ParticleTypes.WAX_OFF,attacker.getX(),attacker.getY()+attacker.getBbHeight()+.25D,attacker.getZ(),1,0.0D,0.0D,0.0D,0.0D);
+   if(attacker!=null)level.sendParticles(ParticleTypes.WAX_OFF,attacker.getX(),attacker.getY()+attacker.getBbHeight()+.25D,attacker.getZ(),1,0.0D,0.0D,0.0D,0.0D);
    SoundSource category=parryingPlayer==null?SoundSource.HOSTILE:SoundSource.PLAYERS;
    level.playSound(null,defender.blockPosition(),OathstrikeSounds.PARRY,category,1.6F,.95F+defender.getRandom().nextFloat()*.10F);
    level.playSound(null,defender.blockPosition(),SoundEvents.ANVIL_PLACE,category,.65F,1.8F);
   }
   if(parryingPlayer!=null){
-   parryingPlayer.sendSystemMessage(Component.literal("PARRY!"),true);PARRY_STUN_OWNERS.put(attacker.getUUID(),parryingPlayer.getUUID());
+   parryingPlayer.sendSystemMessage(Component.literal("PARRY!"),true);
+   if(attacker!=null)PARRY_STUN_OWNERS.put(attacker.getUUID(),parryingPlayer.getUUID());
    OathstrikeSavedData data=OathstrikeSavedData.get(parryingPlayer.level().getServer());OathstrikeSavedData.PlayerProgress progress=data.get(parryingPlayer.getUUID());progress.parryCount++;
    if(OathstrikeEnchantment.getLevel(parryingPlayer.getMainHandItem())>=5)addKarma(parryingPlayer,SAMSARA_PARRY_KARMA);data.markDirty();
   }
+ }
+ private record TelegraphKey(UUID playerId,UUID threatId){}
+ private static void tickAttackTelegraphs(MinecraftServer server){
+  for(ServerPlayer player:server.getPlayerList().getPlayers()){
+   if(!player.isAlive()||OathstrikeEnchantment.getLevel(player.getMainHandItem())<=0||!(player.level() instanceof ServerLevel level))continue;
+   long now=level.getGameTime();
+   for(LivingEntity mob:level.getEntitiesOfClass(LivingEntity.class,player.getBoundingBox().inflate(3.8D),
+     entity->entity instanceof Mob candidate&&candidate instanceof Enemy&&entity.isAlive()&&candidate.getTarget()==player)){
+    TelegraphKey key=new TelegraphKey(player.getUUID(),mob.getUUID());
+    if(now-TELEGRAPH_COOLDOWNS.getOrDefault(key,Long.MIN_VALUE/2)<8L)continue;
+    TELEGRAPH_COOLDOWNS.put(key,now);
+    mob.addEffect(new MobEffectInstance(MobEffects.GLOWING,5,0,false,false,false));
+    emitAttackTelegraph(player,level,mob.position().add(0.0D,mob.getBbHeight()*0.65D,0.0D));
+   }
+   for(Projectile projectile:level.getEntitiesOfClass(Projectile.class,player.getBoundingBox().inflate(6.5D))){
+    if(projectile.getOwner()==player)continue;
+    Vec3 target=player.position().add(0.0D,player.getBbHeight()*0.5D,0.0D);
+    Vec3 relative=target.subtract(projectile.position());
+    if(!isIncomingProjectileTrajectory(relative,projectile.getDeltaMovement(),1.25D,7.0D))continue;
+    TelegraphKey key=new TelegraphKey(player.getUUID(),projectile.getUUID());
+    if(now-TELEGRAPH_COOLDOWNS.getOrDefault(key,Long.MIN_VALUE/2)<8L)continue;
+    TELEGRAPH_COOLDOWNS.put(key,now);
+    Vec3 velocity=projectile.getDeltaMovement();
+    double t=relative.dot(velocity)/Math.max(1.0E-8D,velocity.lengthSqr());
+    Vec3 impact=projectile.position().add(velocity.scale(Math.max(0.0D,t)));
+    emitAttackTelegraph(player,level,impact);
+   }
+  }
+  TELEGRAPH_COOLDOWNS.entrySet().removeIf(entry->{ServerPlayer owner=server.getPlayerList().getPlayer(entry.getKey().playerId());return owner==null||owner.level().getGameTime()-entry.getValue()>40L;});
+ }
+ private static void emitAttackTelegraph(ServerPlayer player,ServerLevel level,Vec3 position){
+  level.sendParticles(player,ParticleTypes.END_ROD,false,position.x,position.y,position.z,6,0.08D,0.08D,0.08D,0.02D);
+  level.playSound(player,net.minecraft.core.BlockPos.containing(position),SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.PLAYERS,0.75F,1.7F);
  }
 }

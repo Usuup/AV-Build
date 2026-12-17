@@ -1228,3 +1228,28 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 ### Global sound packet on Minecraft 26.3
 - `ClientboundSoundPacket` expects a `Holder<SoundEvent>` in this target mapping, while `SoundEvents.WITHER_SPAWN` is exposed as a `SoundEvent`. Wrap the event with `Holder.direct(...)` before constructing the packet.
 - To make a broadcast sound audible globally, send one packet per player with the sound origin at that player's position; a single world-position packet remains distance-attenuated.
+
+
+---
+
+### ArcaneVault — 2.7.0 — Kesalahan ke-AV-008 — 17/12/2026
+
+**Status:** Root cause identified; corrected source snapshot is being rebuilt.  
+**Tahap:** Compile Java pada CI build mirror.
+
+1. **Apa yang salah?**
+   - Build awal untuk update Universal Parry / Attack Telegraph / Remnant AI gagal pada LivingEntityOathstrikeMixin: method OathstrikeService.getEffectiveLungeFallDistance(LivingEntity, double) tidak ditemukan.
+
+2. **Mengapa salah?**
+   - **Akar penyebab: Confirmed.** Dua rangkaian perubahan pada OathstrikeService digabung dari snapshot berbeda. Perubahan boss Lunge dibuat dari file branch lama, lalu menimpa helper originY/fall-damage dan universal Parry yang telah dibuat pada snapshot lebih baru.
+   - Ini adalah kesalahan integrasi perubahan file, bukan API Minecraft atau Mixin.
+
+3. **Bagaimana memperbaikinya?**
+   - Gabungkan perubahan boss Lunge ke blob OathstrikeService yang sudah memuat universal Parry, telegraph, dan originY tracking.
+   - Verifikasi kembali keberadaan getEffectiveLungeFallDistance, isParryableDamage, tickAttackTelegraphs, hasBossLungeDash, serta satu deklarasi import Mob.
+   - Jalankan ulang Build dan GameTest dari source SHA baru.
+
+4. **Pencegahan**
+   - Jangan membuat perubahan file yang sama dari snapshot branch yang berbeda.
+   - Gunakan blob SHA terbaru sebagai satu-satunya basis perubahan; gabungkan semua fitur pada satu konten file sebelum membuat commit.
+   - Sebelum commit, lakukan pemeriksaan simbol lintas file dan import duplikat; CI compile tetap menjadi gerbang akhir.
