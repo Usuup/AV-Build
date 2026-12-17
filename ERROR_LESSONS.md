@@ -1332,3 +1332,18 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 5. **Verifikasi:** Build #533 dan GameTest #379 gagal compileJava; commit koreksi akan diuji oleh CI berikutnya.
 6. **Dampak:** Tidak mengubah damage atau cooldown; memperbaiki penandaan boss projectile.
 7. **Referensi:** [Build #533](https://github.com/Usuup/AV-Build/actions/runs/49991455551) — [GameTest #379](https://github.com/Usuup/AV-Build/actions/runs/49991455588).
+
+
+---
+
+### ArcaneVault 2.7.0 — Kesalahan AV-013 — 17/12/2026
+
+**Status:** Legacy GameTest assertions updated to the approved Stage 2 boss tuning; CI rerun pending.
+
+1. **Gejala:** GameTest #380 menjalankan 134 tes dan gagal pada dua tes lama: movement speed Remnant 0.8x dan Strike Critical 50%/0.5x.
+2. **Penyebab:** Assertion test masih merepresentasikan balancing sebelum permintaan final 2.7.0, sedangkan implementasi sudah dinaikkan menjadi 0.9x movement dan 65% critical dengan 1.5x bonus pemain.
+3. **Perbaikan:** Perbarui nama dan ekspektasi tes movement speed menjadi 0.9x, critical menjadi 65%, bonus critical menjadi 1.5x, dan tambahkan assertion Lunge damage 1.5x.
+4. **Pencegahan:** Saat mengubah angka balancing, cari dan perbarui seluruh test yang mengunci nilai lama; jangan mengubah implementasi agar cocok dengan tes yang sudah usang.
+5. **Verifikasi:** GameTest #380: 132/134 passed, dua tes balancing lama gagal; commit tes baru akan diverifikasi lewat CI berikutnya.
+6. **Dampak:** Hanya nama dan assertion GameTest; gameplay tetap sesuai spesifikasi 2.7.0.
+7. **Referensi:** [GameTest #380](https://github.com/Usuup/AV-Build/actions/runs/49991737430).

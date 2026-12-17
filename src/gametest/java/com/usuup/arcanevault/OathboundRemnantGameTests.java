@@ -125,23 +125,24 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
     }
 
     @GameTest
-    public void remnantMovementSpeedIsEightyPercentOfVanillaHusk(GameTestHelper h) {
+    public void remnantMovementSpeedIsNinetyPercentOfVanillaHusk(GameTestHelper h) {
         Husk husk = EntityTypes.HUSK.create(h.getLevel(), EntitySpawnReason.EVENT);
         if (husk == null) throw new AssertionError("Could not create Husk for speed test");
         double vanilla = husk.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue();
         OathboundRemnantService.prepareRemnant(husk, h.getLevel());
-        h.assertTrue(Math.abs(husk.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue() - vanilla * 0.8D) < 0.000001D,
-                "Remnant speed is exactly 0.8x the vanilla Husk base speed");
+        h.assertTrue(Math.abs(husk.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue() - vanilla * 0.9D) < 0.000001D,
+                "Remnant speed is exactly 0.9x the vanilla Husk base speed");
         h.succeed();
     }
 
     @GameTest
-    public void bossStrikeCriticalUsesHalfChanceAndHalfNormalBonus(GameTestHelper h) {
+    public void bossStrikeCriticalUsesSixtyFivePercentChanceAndOnePointFiveBonus(GameTestHelper h) {
         h.assertTrue(OathstrikeService.rollBossStrikeCritical(0.0F), "Zero roll triggers boss Strike Critical");
-        h.assertTrue(OathstrikeService.rollBossStrikeCritical(0.4999F), "Roll below 50 percent triggers boss Strike Critical");
-        h.assertTrue(!OathstrikeService.rollBossStrikeCritical(0.5F), "Roll at 50 percent does not trigger");
-        h.assertTrue(Math.abs(OathstrikeService.getBossStrikeCriticalBonus(6.0F) - 6.0F) < 0.001F,
-                "Boss critical bonus is half the normal 200-percent bonus");
+        h.assertTrue(OathstrikeService.rollBossStrikeCritical(0.6499F), "Roll below 65 percent triggers boss Strike Critical");
+        h.assertTrue(!OathstrikeService.rollBossStrikeCritical(0.65F), "Roll at 65 percent does not trigger");
+        h.assertTrue(Math.abs(OathstrikeService.getBossStrikeCriticalBonus(6.0F) - 18.0F) < 0.001F,
+                "Boss critical bonus is 1.5x the player's 200-percent bonus");
+        h.assertTrue(Math.abs(OathstrikeService.getBossLungeDamage(10.0F) - 15.0F) < 0.001F, "Boss Lunge damage is 1.5x player Lunge damage");
         h.assertTrue(Math.abs(OathstrikeService.getStrikeCriticalBonus(6.0F) - 12.0F) < 0.001F,
                 "Player Strike Critical remains unchanged");
         h.succeed();
