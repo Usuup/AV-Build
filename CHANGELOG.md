@@ -17,3 +17,9 @@
 - **Source runtime commit:** `0d932578446290e01d084ecd8e6ea5804f0c3de6`; **mirror runtime commit:** `8f8e5511c174829f3b5f4534b747ed8e1ec1d220`.
 - Manual multiplayer verification remains pending; CI does not replace a live two-player server test.
 
+
+
+## 2.7.0 — Stage 2 combat update (17 December 2026)
+- Remnant now uses Oathstrike V and switches between its sword and backup crossbow through an internal single-hand loadout; offhand remains empty.
+- Parry sound event volume increased to 1.45 while retaining the existing sound asset.
+- Stage 3 and Stage 4 remain out of scope.

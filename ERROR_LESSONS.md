@@ -1256,3 +1256,19 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 
 **Catatan validasi lanjutan AV-008:** Build berikutnya mengungkap tiga ketidaksesuaian compile tambahan pada gabungan patch: `BossLungeDashState` belum menyimpan flag `evasion`; pada mappings target `DamageSource.type()` mengembalikan `DamageType` langsung sehingga accessor yang benar adalah `source.type().msgId()`; dan overload targeted `ServerLevel.sendParticles` memerlukan dua boolean (`force`, `longDistance`) setelah player. Ketiganya diperbaiki berdasarkan signature yang ditunjukkan compiler Minecraft 26.3. Pencegahan: jangan mengasumsikan return type Holder atau overload particle API; gunakan signature yang dikonfirmasi compiler target.
+
+
+---
+
+### ArcaneVault 2.7.0 — Oathbound Remnant internal weapon test fixture — 17/12/2026
+
+**Status:** Cause confirmed; fixture corrected; CI verification pending.  
+**Branch:** `feature/oathbound-stage-2-five-oaths`
+
+1. **Gejala:** GameTest `remnantHasApprovedHealthEquipmentAndOathstrikeV` gagal pada assertion Multishot I karena test masih membaca Crossbow dari offhand.
+2. **Penyebab:** Perubahan desain boss memindahkan Crossbow cadangan dari offhand ke loadout internal, tetapi dua assertion test masih memakai fixture lama. Build Java dan resource validation tetap lulus.
+3. **Perbaikan:** Tambahkan accessor package-private yang hanya mengembalikan salinan backup Crossbow internal untuk pengujian; ubah test untuk memeriksa item, Multishot I, Flame I, dan offhand kosong.
+4. **Pencegahan:** Saat equipment storage berubah, audit semua GameTest yang memeriksa EquipmentSlot, bukan hanya test weapon-swap. Test harus memvalidasi representasi penyimpanan baru, bukan asumsi slot lama.
+5. **Verifikasi:** Build #528 berhasil dan menghasilkan artifact. GameTest #374 gagal pada satu assertion stale; hasil perbaikan akan diverifikasi melalui run baru.
+6. **Dampak:** Tidak ada perubahan pada recipe, save schema, atau gameplay Stage 1. Hanya test fixture dan akses internal untuk verifikasi yang ditambahkan.
+7. **Referensi:** [Build #528](https://github.com/Usuup/AV-Build/actions/runs/49986775438) — [GameTest #374](https://github.com/Usuup/AV-Build/actions/runs/49986775416).

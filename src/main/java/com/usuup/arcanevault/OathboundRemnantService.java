@@ -421,6 +421,11 @@ public final class OathboundRemnantService {
         setNextShotTick(husk, now + CROSSBOW_SHOT_INTERVAL_TICKS);
     }
 
+    static ItemStack getInternalBackupWeapon(Husk husk) {
+        BossWeaponLoadout loadout = husk == null ? null : BOSS_WEAPONS.get(husk.getUUID());
+        return loadout == null ? ItemStack.EMPTY : loadout.crossbow().copy();
+    }
+
     private static void equipSwordForLunge(Husk husk) {
         selectWeaponForDistance(husk, 0.0D, false);
     }

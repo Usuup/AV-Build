@@ -87,15 +87,17 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
     }
 
     @GameTest
-    public void remnantHasApprovedHealthEquipmentAndOathstrikeIII(GameTestHelper h) {
+    public void remnantHasApprovedHealthEquipmentAndOathstrikeV(GameTestHelper h) {
         Husk husk = EntityTypes.HUSK.create(h.getLevel(), EntitySpawnReason.EVENT);
         if (husk == null) throw new AssertionError("Could not create Husk for Remnant test");
         OathboundRemnantService.prepareRemnant(husk, h.getLevel());
         h.assertTrue(Math.abs(husk.getAttributeValue(Attributes.MAX_HEALTH) - 150.0D) < 0.001D, "Remnant has 150 max health");
         h.assertTrue(OathstrikeEnchantment.getLevel(husk.getMainHandItem()) == 5, "Iron Sword has Oathstrike V");
         h.assertTrue(husk.getOffhandItem().isEmpty(), "Boss keeps its backup crossbow internal and leaves offhand empty");
-        h.assertTrue(level(h, husk.getOffhandItem(), key("multishot")) == 1, "Crossbow has Multishot I");
-        h.assertTrue(level(h, husk.getOffhandItem(), key("flame")) == 1, "Crossbow has Flame I");
+        ItemStack backupCrossbow = OathboundRemnantService.getInternalBackupWeapon(husk);
+        h.assertTrue(backupCrossbow.is(Items.CROSSBOW), "Crossbow is stored in the internal boss loadout");
+        h.assertTrue(level(h, backupCrossbow, key("multishot")) == 1, "Internal backup has Multishot I");
+        h.assertTrue(level(h, backupCrossbow, key("flame")) == 1, "Internal backup has Flame I");
         h.assertTrue(husk.hasEffect(MobEffects.FIRE_RESISTANCE), "Fire Resistance protects the boss while Liquid Walker updates");
         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
             ItemStack armor = husk.getItemBySlot(slot);
