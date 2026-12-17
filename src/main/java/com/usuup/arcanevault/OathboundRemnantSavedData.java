@@ -34,7 +34,7 @@ public final class OathboundRemnantSavedData extends SavedData {
         ).apply(i, BossAiState::new));
     }
 
-    private static final long LEGACY_DROP_COOLDOWN_MILLIS = 604_800_000L;
+    private static final long LEGACY_DROP_COOLDOWN_MILLIS = 86_400_000L;
     private static final Codec<OathboundRemnantSavedData> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.LONG.optionalFieldOf("last_full_moon_day", -1L).forGetter(d -> d.lastFullMoonDay),
             Codec.INT.optionalFieldOf("spawn_chance_percent", 10).forGetter(d -> d.spawnChancePercent),

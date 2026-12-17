@@ -1,3 +1,21 @@
+## [Unreleased] — Stage 2 Remnant Simplification & Parry Finalization
+
+### Changed
+- Archive the former two-phase aggressive Remnant AI in private source documentation for future Stage 3 design; no active Stage 3 code is introduced.
+- Reduce The Oathbound Remnant to a single 90 HP phase with Iron Sword (Oathstrike II + Sharpness II) and Crossbow (Oathvolley I + Flame I + Quick Charge II).
+- Replace health-aware evasion and multi-charge Lunge decisions with lightweight target-distance AI, 18–22 tick melee cadence, one talent decision every 60 ticks, and a single Lunge cooldown.
+- Add three-arrow Rapid Fire at five-tick intervals, charged-arrow crossbow hand visual, permanent Glowing reapplication, idle roaming, and a vertical Soul Fire Flame ring around the spawn territory.
+- Make Parry explicitly accept Thorns reflection damage, remove Parry movement-speed modifiers and the Weak Point damage mixin hook, and retain Parry quest kill attribution.
+- Set the global Damaged Heirloom drop cooldown to 24 hours.
+
+### Regression coverage
+- Replace legacy phase/Weak Point/health-aware-AI assertions with tests for 90 HP, mid-tier loadout, 24-hour cooldown, target validation, charged crossbow visual, glow, roaming/ring geometry, single-phase XP reward, and v2 lightweight SavedData state.
+- Keep player Oathstrike and Samsara progression tests intact.
+
+### Verification
+- Upstream private source snapshot: `cf990936aaae4842811f11169e4020f5b2a83a9c` on `feature/oathbound-stage-2-parry-weakpoints`.
+- AV-Build Build and GameTest verification: pending after this snapshot sync.
+
 ## [Unreleased] — Better Advancements selected-node interaction
 
 ### Changed

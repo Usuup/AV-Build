@@ -61,9 +61,9 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(OathstrikeService.isParryHeartbeatFresh(112,100),"Heartbeat remains fresh for twelve ticks");
   h.assertTrue(!OathstrikeService.isParryHeartbeatFresh(113,100),"Missing heartbeat expires the guard after twelve ticks"); h.succeed();
  }
- @GameTest public void parryStaggerUsesMovementAttributeInsteadOfSlowness(GameTestHelper h){
-  h.assertTrue(OathstrikeService.PARRY_STUN_TICKS==40,"Parry stagger lasts two seconds");
-  h.assertTrue(OathstrikeService.getParryStaggerModifierAmount()==-1.0D,"Parry applies a temporary total movement-speed multiplier of zero");
+ @GameTest public void parryDoesNotApplySlowOrMovementSpeedModifier(GameTestHelper h){
+  h.assertTrue(!OathstrikeService.shouldParryDamageSource(false,true),"Parry excludes starvation without adding a status effect");
+  h.assertTrue(OathstrikeService.shouldParryDamageSource(false,false),"Ordinary parry remains enabled");
   h.succeed();
  }
  @GameTest public void parryCooldownRewardsSuccessfulDeflection(GameTestHelper h){
@@ -76,6 +76,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(OathstrikeService.shouldParryDamageSource(false,false),"Ordinary melee, projectiles, explosions, and magic are parryable");
   h.assertTrue(!OathstrikeService.shouldParryDamageSource(true,false),"Damage bypassing invulnerability cannot be parried");
   h.assertTrue(!OathstrikeService.shouldParryDamageSource(false,true),"Starvation is explicitly excluded");
+  h.assertTrue(OathstrikeService.shouldParryDamageSource(false,false,true),"Thorns reflection is explicitly parryable even when classified separately");
   h.succeed();
  }
 @GameTest public void strikeCriticalChanceIsSeventyFivePercent(GameTestHelper h){

@@ -81,8 +81,8 @@ public final class OathvolleyService {
  public static double getSkyfallScatterRadius(){return 10.0D;}
  public static double getSkyfallMinimumArrowSpacing(){return 0.5D;}
  public static float getBossSkyfallDamageMultiplier(){return 1.25F;}
- public static int getBossRapidFireShotCount(){return 5;}
- public static int getBossRapidFireIntervalTicks(){return 4;}
+ public static int getBossRapidFireShotCount(){return 3;}
+ public static int getBossRapidFireIntervalTicks(){return 5;}
  public static float getRapidFireInaccuracy(){return 0.25F;}
  public static int getRapidFireInterval(int quickChargeLevel){return Math.max(2,4-Math.max(0,quickChargeLevel));}
  public static int getRapidFireShotCount(int multishotLevel){return multishotLevel>0?3:1;}
@@ -151,6 +151,19 @@ public final class OathvolleyService {
   target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS,40,3,false,true,true));
   target.hurtServer(level,target.damageSources().magic(),bossPinning?2.0F:4.5F);
  }
+ public static void fireBossSingleShot(Husk boss,LivingEntity target,ServerLevel level,ItemStack crossbow){
+  if(boss==null||target==null||level==null||crossbow==null||crossbow.isEmpty()||target==boss||!target.isAlive())return;
+  Vec3 origin=boss.getEyePosition(),aim=target.getBoundingBox().getCenter().subtract(origin).normalize();
+  AbstractArrow arrow=createArrow(boss,crossbow,level);arrow.setPos(origin.x,origin.y-0.1D,origin.z);
+  arrow.setBaseDamage(4.0D);arrow.pickup=AbstractArrow.Pickup.DISALLOWED;
+  applyCrossbowEnchantments(arrow,crossbow,level);
+  Projectile.spawnProjectileUsingShoot(arrow,level,new ItemStack(Items.ARROW),aim.x,aim.y,aim.z,getPrecisionArrowVelocity(),0.0F);
+  level.playSound(null,boss.blockPosition(),SoundEvents.CROSSBOW_SHOOT,SoundSource.HOSTILE,0.9F,1.0F);
+ }
+ public static void startBossLightRapidFire(Husk boss,LivingEntity target,ServerLevel level,ItemStack crossbow){
+  if(boss==null||target==null||level==null||crossbow==null||crossbow.isEmpty()||target==boss||!target.isAlive())return;
+  BOSS_RAPID_FIRE.put(boss.getUUID(),new BossRapidFireState(target.getUUID(),crossbow.copy(),3,level.getGameTime()));
+ }
  public static void fireBossVolley(Husk boss,ServerPlayer target,ServerLevel level,ItemStack crossbow){
   if(boss==null||target==null||level==null||crossbow==null||crossbow.isEmpty())return;long now=level.getGameTime();UUID id=boss.getUUID();
   if(now>=BOSS_SKYFALL.getOrDefault(id,0L)){BOSS_SKYFALL.put(id,now+SKYFALL_COOLDOWN_TICKS);fireSkyfall(boss,target,level,getBossSkyfallDamageMultiplier());return;}
@@ -160,7 +173,7 @@ public final class OathvolleyService {
  }
  public static void tickBossRapidFire(Husk boss,ServerLevel level,long now){
   if(boss==null||level==null)return;BossRapidFireState state=BOSS_RAPID_FIRE.get(boss.getUUID());if(state==null||now<state.nextShotTick)return;
-  net.minecraft.world.entity.Entity entity=level.getEntity(state.targetId);if(!(entity instanceof LivingEntity target)||!target.isAlive()){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
+  net.minecraft.world.entity.Entity entity=level.getEntity(state.targetId);if(!(entity instanceof LivingEntity target)||target==boss||!target.isAlive()){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
   Vec3 origin=boss.getEyePosition();Vec3 aim=predictAim(boss,target,getRapidFireVelocity());AbstractArrow arrow=createArrow(boss,state.crossbow,level);
   arrow.setPos(origin.x,origin.y-0.1D,origin.z);arrow.setBaseDamage(3.0D);arrow.pickup=AbstractArrow.Pickup.DISALLOWED;applyCrossbowEnchantments(arrow,state.crossbow,level);
   Projectile.spawnProjectileUsingShoot(arrow,level,new ItemStack(Items.ARROW),aim.x,aim.y,aim.z,getRapidFireVelocity(),getRapidFireInaccuracy());
