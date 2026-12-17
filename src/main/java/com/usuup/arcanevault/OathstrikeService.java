@@ -616,7 +616,7 @@ public final class OathstrikeService {
   }
  }
  static final class FallMitigationState{private final long expiresAt;private final double originY;private double apexY;private boolean apexReached;FallMitigationState(long expiresAt,double originY,boolean reached){this.expiresAt=expiresAt;this.originY=originY;this.apexY=originY;this.apexReached=reached;}double originY(){return originY;}double apexY(){return apexY;}boolean apexReached(){return apexReached;}}
- private static final class BossLungeDashState{private final UUID targetId;private final long expiresAt;private final Vec3 direction;private BossLungeDashState(UUID targetId,long expiresAt,Vec3 direction){this.targetId=targetId;this.expiresAt=expiresAt;this.direction=direction;}}
+ private static final class BossLungeDashState{private final UUID targetId;private final long expiresAt;private final Vec3 direction;private final boolean evasion;private BossLungeDashState(UUID targetId,long expiresAt,Vec3 direction,boolean evasion){this.targetId=targetId;this.expiresAt=expiresAt;this.direction=direction;this.evasion=evasion;}}
  static final class LungeChargeState{
   private final int maxCharges,useDelayTicks,rechargeTicks;private int charges;private long lastUseTick=Long.MIN_VALUE,nextRechargeTick;
   LungeChargeState(){this(LUNGE_MAX_CHARGES,LUNGE_USE_DELAY_TICKS,LUNGE_RECHARGE_TICKS);}
@@ -648,7 +648,7 @@ public final class OathstrikeService {
  }
  private static boolean isParryableDamage(DamageSource source){
   if(source==null||source.is(DamageTypeTags.BYPASSES_INVULNERABILITY))return false;
-  return !"starve".equals(source.type().value().msgId());
+  return !"starve".equals(source.type().msgId());
  }
  private static void performParry(LivingEntity defender,LivingEntity attacker,DamageSource source,float incomingDamage,ServerPlayer parryingPlayer){
   if(source.getDirectEntity() instanceof Projectile projectile)projectile.discard();
@@ -704,7 +704,7 @@ public final class OathstrikeService {
   TELEGRAPH_COOLDOWNS.entrySet().removeIf(entry->{ServerPlayer owner=server.getPlayerList().getPlayer(entry.getKey().playerId());return owner==null||owner.level().getGameTime()-entry.getValue()>40L;});
  }
  private static void emitAttackTelegraph(ServerPlayer player,ServerLevel level,Vec3 position){
-  level.sendParticles(player,ParticleTypes.END_ROD,false,position.x,position.y,position.z,6,0.08D,0.08D,0.08D,0.02D);
+  level.sendParticles(player,ParticleTypes.END_ROD,false,false,position.x,position.y,position.z,6,0.08D,0.08D,0.08D,0.02D);
   level.playSound(player,net.minecraft.core.BlockPos.containing(position),SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.PLAYERS,0.75F,1.7F);
  }
 }

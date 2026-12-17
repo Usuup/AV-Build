@@ -1253,3 +1253,6 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Jangan membuat perubahan file yang sama dari snapshot branch yang berbeda.
    - Gunakan blob SHA terbaru sebagai satu-satunya basis perubahan; gabungkan semua fitur pada satu konten file sebelum membuat commit.
    - Sebelum commit, lakukan pemeriksaan simbol lintas file dan import duplikat; CI compile tetap menjadi gerbang akhir.
+
+
+**Catatan validasi lanjutan AV-008:** Build berikutnya mengungkap tiga ketidaksesuaian compile tambahan pada gabungan patch: `BossLungeDashState` belum menyimpan flag `evasion`; pada mappings target `DamageSource.type()` mengembalikan `DamageType` langsung sehingga accessor yang benar adalah `source.type().msgId()`; dan overload targeted `ServerLevel.sendParticles` memerlukan dua boolean (`force`, `longDistance`) setelah player. Ketiganya diperbaiki berdasarkan signature yang ditunjukkan compiler Minecraft 26.3. Pencegahan: jangan mengasumsikan return type Holder atau overload particle API; gunakan signature yang dikonfirmasi compiler target.
