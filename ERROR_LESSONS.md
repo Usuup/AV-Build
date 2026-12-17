@@ -1200,3 +1200,26 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 - Recipe tests must use the current registered ingredient identity, not a legacy vanilla fixture.
 - Entity-targeting tests must establish player orientation, unobstructed geometry, and target visibility before asserting acquisition.
 - When a gameplay recipe or threshold changes, update every dependent test fixture and boundary assertion in the same source change.
+
+
+## Stage 2 pre-playtest tuning — Apex, Remnant AI, and temporary fluids (2026-12-17)
+
+### GameTest invoker contract
+- When a class implements `CustomTestMethodInvoker`, every `@GameTest` method invoked through that class must accept the expected `GameTestHelper` parameter and complete with `helper.succeed()` (or an explicit failure).
+- Do not annotate a no-argument assertion helper as `@GameTest`; the custom invoker calls test methods with the helper argument and otherwise fails reflectively.
+
+### Apex-based Lunge Safe Fall
+- The fall-distance argument passed to `causeFallDamage` is not the authoritative value after a Lunge that changes vertical velocity.
+- Record the highest Y while vertical velocity is positive; only mark the apex after velocity reaches or crosses zero. Compare the landing Y to that apex.
+- Test ascent and descent separately. A positive-velocity sample must not mark the apex; exactly 3.5 blocks below apex is safe, while any greater descent uses the one-use 0.30 damage multiplier.
+- Keep the existing 40-tick mitigation expiry and the player Lunge's ordinary/targeted paths aligned.
+
+### Temporary Liquid Walker blocks
+- Persist original fluid kind and LiquidBlock level before replacing Water/Lava with Basalt.
+- Restore only if the current block is still Basalt; never overwrite a player-placed block or another system's replacement.
+- Do not discard pending restoration entries for unloaded chunks. Restore them once the relevant chunk is loaded.
+- Restore all loaded temporary blocks when the boss dies, and keep unloaded entries pending.
+
+### Verification language
+- A successful Build and GameTest run verifies compilation and the automated scenarios only. It does not verify boss balance, spawn feel, crossbow readability, or multiplayer sound/AI behavior.
+- Keep the owner's manual playtest status explicitly pending until the owner confirms an in-game run.

@@ -16,7 +16,7 @@ This document records approved gameplay decisions and the implementation default
 - Name: **The Oathbound Remnant**.
 - Entity basis: **Husk**.
 - This is a mini-boss/event enemy, not The Fallen Oathkeeper Stage 3 boss.
-- Its special combat behavior is based on **Oathstrike II talents/abilities**, not the proposed signature skills of The Fallen Oathkeeper.
+- Its special combat behavior is based on **Oathstrike III talents/abilities**, not the proposed signature skills of The Fallen Oathkeeper.
 - It may fight using both an Iron Sword and a Crossbow.
 
 ### 1.2 Approved base attributes and equipment
@@ -26,7 +26,7 @@ This document records approved gameplay decisions and the implementation default
 | Health | 150 HP |
 | Armor | Full Iron Armor |
 | Armor enchantments | Unbreaking V and Protection V |
-| Melee weapon | Iron Sword with Oathstrike II |
+| Melee weapon | Iron Sword with Oathstrike III |
 | Ranged weapon | Crossbow |
 | Crossbow enchantments | Flame I and Multishot I |
 | Future enchantment/ability | A future Oath-related level II enchantment/ability is intended, but its name and mechanics are not defined yet. Do not invent or implement it. |
@@ -105,12 +105,12 @@ The Damaged Heirloom is the special reward associated with The Oathbound Remnant
 
 Approved reward rules:
 
-- **Only one Damaged Heirloom may drop globally per server every 7 in-game days (168,000 Overworld game ticks).**
+- **Only one Damaged Heirloom may drop globally per server every 7 in-game days (604,800,000 milliseconds).**
 - This is a server-wide cooldown, **not** a per-player cooldown.
 - When eligible, the boss drops exactly one item into the world as a normal ground item.
 - There is no automatic distribution to participants, no final-blow ownership, and no personal reward assignment.
 - **Any player may pick up the dropped item.**
-- The server records the next eligible Overworld game tick in persistent SavedData so the cooldown persists through restarts.
+- The server records the next eligible wall-clock timestamp in persistent SavedData so the cooldown persists through restarts.
 - If the boss is defeated while the global 168,000-tick cooldown is still active, it drops no Damaged Heirloom. The boss may still spawn and be defeated.
 
 The weekly reward cooldown is independent of the global Full Moon spawn-chance progression.
@@ -166,10 +166,11 @@ This section records the ownership policy only. It does **not** authorize implem
 
 Approved change for the active Stage 2 development branch:
 
-- Replace the previous fixed Safe Fall threshold of 7 blocks.
-- New threshold: **Lunge dash distance + 0.5 blocks**.
-- The current configured Lunge dash distance is 2.5 blocks, so the resulting threshold is **3.0 blocks**.
-- Prefer deriving the threshold from the dash-distance constant plus 0.5, rather than duplicating a hard-coded 3.0 value.
+- Replace the previous fixed Safe Fall threshold with **3.5 blocks measured from the tracked vertical apex**.
+- Start tracking when Lunge is activated.
+- While vertical velocity is positive, keep updating the highest Y and do not count ascent as fall distance.
+- The apex is captured when vertical velocity reaches or crosses zero.
+- From the apex, a descent of 3.5 blocks or less is fully suppressed; a greater descent receives the existing 70% mitigation.
 
 Keep all other existing Lunge behavior unchanged:
 
@@ -209,7 +210,7 @@ The following details are deliberately left open:
 4. Flame I is stored on the Crossbow and fired arrows are explicitly ignited for five seconds.
 5. The Remnant's Iron Sword has no custom durability surcharge.
 6. Damaged Heirloom is a distinct non-stackable registered item with identifier `arcanevault:damaged_heirloom`; its item model uses the vanilla Echo Shard model as fallback.
-7. Cooldown uses 168,000 Overworld game ticks, not wall-clock time.
+7. Cooldown uses 604,800,000 milliseconds, not wall-clock time.
 
 These are implementation-level defaults selected within the scope explicitly authorized for this candidate. They do not authorize Stage 3, Stage 4, or changes to the Stage 1 stable baseline.
 
@@ -226,7 +227,7 @@ When implementation is explicitly authorized, validate at minimum:
 - Boss identity, 150 HP, armor, enchantments, sword, and crossbow are correct.
 - Strike Critical follows the Oathstrike II 75% chance and 200%-of-base-sword-damage bonus without multiplying unrelated damage.
 - The Remnant can actually use both melee and ranged attacks.
-- A Damaged Heirloom drop is exactly one ground item and occurs no more than once globally per 168,000 Overworld game ticks.
+- A Damaged Heirloom drop is exactly one ground item and occurs no more than once globally per 604,800,000 milliseconds.
 - Any player can pick up the item; pickup does not change the server cooldown.
 - During cooldown, defeating the boss yields no Damaged Heirloom.
 - Ordinary Echo Shards cannot satisfy the Damaged Heirloom recipe ingredient.
@@ -235,3 +236,37 @@ When implementation is explicitly authorized, validate at minimum:
 - Lunge Safe Fall threshold is derived as dash distance + 0.5 (currently 3.0 blocks), with all other Lunge behavior preserved.
 
 **Documentation status:** This file records the approved design and selected technical defaults. Runtime implementation details and exact Build/GameTest evidence are documented in `THE_OATHBOUND_REMNANT_IMPLEMENTATION.md`.
+
+
+## 8. Pre-playtest tuning update — 17 December 2026
+
+This section supersedes earlier Remnant and Lunge tuning defaults wherever they conflict.
+
+### Remnant territory and movement
+- Husk base movement speed is multiplied by 0.8 (20% slower than a vanilla Husk).
+- Spawn position is stored as persistent scoreboard tags on the entity.
+- With no living player target, the Remnant is confined to a 20-block horizontal radius around its spawn point. At the boundary it navigates inward and is clamped to the radius; a 64-point Soul Fire Flame ring marks the boundary every 20 ticks.
+- While a living player is its target, territorial clamping is disabled and it can pursue freely.
+
+### Oathstrike III boss combat
+- Iron Sword carries Oathstrike III.
+- Parry reuses the player server-side parry resolution: a three-tick window, 40-tick maximum Slowness stun, knockback, particles, and sound. The boss opens randomized parry windows through its combat AI.
+- Boss Strike Critical chance is 50%. Its added critical bonus is 50% of the normal player Strike Critical bonus (the player remains at 75% chance and 200% of sword base damage).
+- Boss Lunge has three charges, a 20-tick reuse delay, and a 60-tick recharge interval. It uses the shared Lunge dash helpers and server-side damage path. The AI makes randomized tactical decisions rather than lunging on every eligible tick.
+- The boss has no Leyline XP bank; its internal three-charge state is its Lunge resource.
+- Crossbow behavior remains Flame I + Multishot I, switching at 7.5 blocks and firing three arrows every 40 ticks when line of sight is clear.
+
+### Liquid Walker
+- Before entity movement each Overworld tick, inspect a 5×5 horizontal footprint in two layers: the block beneath the boss's feet and the feet-level block.
+- Exact Water/Lava block states are temporarily replaced by Basalt. Original fluid kind and LiquidBlock level are persisted in OathboundRemnantSavedData.
+- Blocks that leave the moving footprint are restored. On boss death, all loaded tracked blocks are restored; unloaded positions remain tracked until their chunks load.
+- A tracked position is restored only if it is still Basalt, so player edits are never overwritten. Fire Resistance is an additional safety measure against lava damage during conversion.
+
+### Spawn announcement and admin testing
+- Natural and command summons broadcast the exact spawn coordinates to every player and play the Wither spawn sound to each player.
+- OP level 2 command: `/arcanevault summon remnant` at the executing player's position, or `/arcanevault summon remnant <x> <y> <z>` at coordinates.
+- Manual summon is Overworld-only, matching the global event and SavedData ownership model. It does not consume or reset Full Moon pity.
+
+### Drop cooldown and migration
+- Damaged Heirloom drop cooldown is exactly 604,800,000 milliseconds (7 real-life days), persisted as a wall-clock timestamp.
+- Legacy worlds containing the previous in-game-tick cooldown field migrate conservatively to a fresh seven-day real-time cooldown once, preventing an immediate reward after upgrading.

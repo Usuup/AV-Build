@@ -1,7 +1,13 @@
 package com.usuup.arcanevault;
 
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.context.CommandContext;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
@@ -13,10 +19,14 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -29,43 +39,108 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.timeline.Timelines;
+
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 public final class OathboundRemnantService {
     public static final int BASE_SPAWN_CHANCE_PERCENT = 10;
     public static final int SPAWN_PITY_INCREMENT_PERCENT = 10;
     public static final int MAX_SPAWN_CHANCE_PERCENT = 100;
-    public static final long DAMAGED_HEIRLOOM_COOLDOWN_TICKS = 168_000L;
+    public static final long DAMAGED_HEIRLOOM_COOLDOWN_MILLIS = 604_800_000L;
     private static final int FULL_MOON_PERIOD_DAYS = 8;
     private static final double MIN_SPAWN_RADIUS = 12.0D, MAX_SPAWN_RADIUS = 24.0D;
     private static final int SPAWN_POSITION_ATTEMPTS = 32;
     private static final double WEAPON_SWITCH_DISTANCE = 7.5D;
     private static final int CROSSBOW_SHOT_INTERVAL_TICKS = 40;
+    private static final int TERRITORY_RADIUS = 20;
+    private static final int TERRITORY_PARTICLE_INTERVAL_TICKS = 20;
+    private static final int TERRITORY_PARTICLE_POINTS = 64;
+    private static final String REMNANT_TAG = "arcanevault:oathbound_remnant";
+    private static final String ORIGIN_TAG_PREFIX = "arcanevault:origin:";
     private static final Map<UUID, Long> NEXT_SHOT_TICK = new HashMap<>();
+    private static final Map<UUID, BossCombatState> BOSS_COMBAT = new HashMap<>();
 
     private OathboundRemnantService() {}
 
     public static void register() {
+        CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
+                registerCommands(dispatcher));
         ServerTickEvents.END_SERVER_TICK.register(OathboundRemnantService::tickServer);
+        ServerTickEvents.START_WORLD_TICK.register(OathboundRemnantService::tickLiquidWalker);
         ServerLivingEntityEvents.AFTER_DEATH.register(OathboundRemnantService::onEntityDeath);
+    }
+
+    private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("arcanevault")
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .then(Commands.literal("summon")
+                        .then(Commands.literal("remnant")
+                                .executes(context -> summonFromExecutor(context.getSource()))
+                                .then(Commands.argument("pos", Vec3Argument.vec3())
+                                        .executes(OathboundRemnantService::summonAtCoordinates)))));
+    }
+
+    private static int summonFromExecutor(CommandSourceStack source)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        return summonAt(source, player.serverLevel(), player.position());
+    }
+
+    private static int summonAtCoordinates(CommandContext<CommandSourceStack> context) {
+        Vec3 position = Vec3Argument.getVec3(context, "pos");
+        return summonAt(context.getSource(), context.getSource().getLevel(), position);
+    }
+
+    private static int summonAt(CommandSourceStack source, ServerLevel level, Vec3 position) {
+        if (level != level.getServer().overworld()) {
+            source.sendFailure(Component.literal("The Oathbound Remnant can only be summoned in the Overworld."));
+            return 0;
+        }
+        OathboundRemnantSavedData data = OathboundRemnantSavedData.get(level.getServer());
+        UUID active = data.getActiveBossUuid();
+        if (active != null) {
+            Entity existing = level.getEntity(active);
+            if (existing instanceof Husk husk && husk.isAlive()) {
+                source.sendFailure(Component.literal("The Oathbound Remnant is already active."));
+                return 0;
+            }
+            data.clearActiveBoss(active);
+        }
+
+        BlockPos spawnBlock = BlockPos.containing(position);
+        Husk husk = spawnRemnantAt(level, spawnBlock, data);
+        if (husk == null) {
+            source.sendFailure(Component.literal("Could not summon The Oathbound Remnant at that position."));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("Summoned The Oathbound Remnant at "
+                + formatCoordinates(husk.blockPosition()) + "."), true);
+        return 1;
     }
 
     public static boolean isRemnant(Entity entity) {
         if (!(entity instanceof Husk husk) || !(husk.level() instanceof ServerLevel level)) return false;
         UUID activeBoss = OathboundRemnantSavedData.get(level.getServer()).getActiveBossUuid();
-        return husk.getUUID().equals(activeBoss);
+        return husk.getUUID().equals(activeBoss) && husk.getTags().contains(REMNANT_TAG);
     }
 
-    public static boolean hasOathstrikeII(ItemStack stack) {
-        return OathstrikeEnchantment.getLevel(stack) >= 2;
+    public static boolean hasOathstrikeIII(ItemStack stack) {
+        return OathstrikeEnchantment.getLevel(stack) >= 3;
     }
 
-    public static float getStrikeCriticalBonus() { return 12.0F; }
+    public static long getNextDropAvailableMillis(long nowMillis) {
+        return Math.max(0L, nowMillis) + DAMAGED_HEIRLOOM_COOLDOWN_MILLIS;
+    }
 
     public static int getNextSpawnChance(int current, boolean spawned) {
         if (spawned) return BASE_SPAWN_CHANCE_PERCENT;
@@ -77,24 +152,22 @@ public final class OathboundRemnantService {
         return day >= 0L && Math.floorMod(day, FULL_MOON_PERIOD_DAYS) == 0L;
     }
 
-    public static long getNextDropAvailableGameTime(long now) {
-        return Math.max(0L, now) + DAMAGED_HEIRLOOM_COOLDOWN_TICKS;
-    }
-
     static void prepareRemnant(Husk husk, ServerLevel level) {
+        double vanillaSpeed = husk.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue();
         husk.getAttribute(Attributes.MAX_HEALTH).setBaseValue(150.0D);
-        husk.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.28D);
+        husk.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(getRemnantMovementSpeed(vanillaSpeed));
         husk.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(40.0D);
         husk.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.45D);
         husk.setHealth(150.0F);
-        husk.addTag("arcanevault:oathbound_remnant");
+        husk.addTag(REMNANT_TAG);
         husk.setCustomName(Component.literal("The Oathbound Remnant"));
         husk.setCustomNameVisible(true);
         husk.setPersistenceRequired();
         husk.setCanPickUpLoot(false);
+        husk.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, Integer.MAX_VALUE, 0, true, false, false));
 
         ItemStack sword = new ItemStack(Items.IRON_SWORD);
-        addEnchantment(level, sword, OathstrikeEnchantment.KEY, 2);
+        addEnchantment(level, sword, OathstrikeEnchantment.KEY, 3);
         ItemStack crossbow = new ItemStack(Items.CROSSBOW);
         addEnchantment(level, crossbow, vanillaEnchantment("multishot"), 1);
         addEnchantment(level, crossbow, vanillaEnchantment("flame"), 1);
@@ -107,6 +180,36 @@ public final class OathboundRemnantService {
         equipArmor(level, husk, EquipmentSlot.CHEST, Items.IRON_CHESTPLATE);
         equipArmor(level, husk, EquipmentSlot.LEGS, Items.IRON_LEGGINGS);
         equipArmor(level, husk, EquipmentSlot.FEET, Items.IRON_BOOTS);
+    }
+
+    public static double getRemnantMovementSpeed(double vanillaHuskSpeed) {
+        return Math.max(0.0D, vanillaHuskSpeed) * 0.8D;
+    }
+
+    static boolean isBossParryWindowActive(Husk husk, long now) {
+        BossCombatState state = BOSS_COMBAT.get(husk.getUUID());
+        return state != null && now >= state.parryWindowStart && now <= state.parryWindowEnd;
+    }
+
+    private static void initializeBossCombatState(Husk husk, long now) {
+        BossCombatState state = new BossCombatState();
+        state.nextParryTick = now + 50L + husk.getRandom().nextInt(41);
+        state.nextLungeDecisionTick = now + 20L + husk.getRandom().nextInt(41);
+        BOSS_COMBAT.put(husk.getUUID(), state);
+    }
+
+    private static void tickBossCombatState(Husk husk, long now) {
+        BossCombatState state = BOSS_COMBAT.computeIfAbsent(husk.getUUID(), ignored -> {
+            BossCombatState created = new BossCombatState();
+            created.nextParryTick = now + 50L + husk.getRandom().nextInt(41);
+            created.nextLungeDecisionTick = now + 20L + husk.getRandom().nextInt(41);
+            return created;
+        });
+        if (now >= state.nextParryTick) {
+            state.parryWindowStart = now;
+            state.parryWindowEnd = now + OathstrikeService.PARRY_WINDOW_TICKS;
+            state.nextParryTick = now + 60L + husk.getRandom().nextInt(41);
+        }
     }
 
     private static void equipArmor(ServerLevel level, Husk husk, EquipmentSlot slot, Item item) {
@@ -130,17 +233,53 @@ public final class OathboundRemnantService {
         stack.set(DataComponents.ENCHANTMENTS, mutable.toImmutable());
     }
 
+    private static Husk spawnRemnantAt(ServerLevel level, BlockPos pos, OathboundRemnantSavedData data) {
+        Husk husk = EntityTypes.HUSK.create(level, EntitySpawnReason.EVENT);
+        if (husk == null) return null;
+        husk.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
+        husk.setYRot(level.getRandom().nextFloat() * 360.0F);
+        prepareRemnant(husk, level);
+        setTerritoryOrigin(husk, pos);
+        initializeBossCombatState(husk, level.getGameTime());
+        if (!level.addFreshEntity(husk)) {
+            BOSS_COMBAT.remove(husk.getUUID());
+            return null;
+        }
+        data.setActiveBoss(husk.getUUID());
+        announceSpawn(level.getServer(), husk);
+        return husk;
+    }
+
+    private static void announceSpawn(MinecraftServer server, Husk husk) {
+        BlockPos pos = husk.blockPosition();
+        String coordinates = formatCoordinates(pos);
+        server.getPlayerList().broadcastSystemMessage(
+                Component.literal("The Oathbound Remnant has fallen to this world at " + coordinates), false);
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            player.playNotifySound(SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 2.0F, 0.75F);
+        }
+    }
+
+    private static String formatCoordinates(BlockPos pos) {
+        return "[" + pos.getX() + ", " + pos.getY() + ", " + pos.getZ() + "]";
+    }
+
     private static void tickServer(MinecraftServer server) {
         ServerLevel level = server.overworld();
         OathboundRemnantSavedData data = OathboundRemnantSavedData.get(server);
-        java.util.UUID active = data.getActiveBossUuid();
+        UUID active = data.getActiveBossUuid();
 
         if (active != null) {
             Entity entity = level.getEntity(active);
-            if (entity instanceof Husk husk && husk.isAlive() && isRemnant(husk)) tickRemnant(husk, level);
-            long activeDay = getOverworldDayCount(level);
-            if (isFullMoonDay(activeDay)) data.markFullMoonProcessedWithoutPity(activeDay);
-            return;
+            if (entity instanceof Husk husk && husk.isAlive() && isRemnant(husk)) {
+                tickRemnant(husk, level);
+                long activeDay = getOverworldDayCount(level);
+                if (isFullMoonDay(activeDay)) data.markFullMoonProcessedWithoutPity(activeDay);
+                return;
+            }
+            data.clearActiveBoss(active);
+            NEXT_SHOT_TICK.remove(active);
+            BOSS_COMBAT.remove(active);
         }
 
         long day = getOverworldDayCount(level);
@@ -153,18 +292,7 @@ public final class OathboundRemnantService {
         boolean spawned = false;
         if (level.getRandom().nextInt(100) < data.getSpawnChancePercent()) {
             BlockPos pos = findSurfaceLandPosition(level, anchor);
-            if (pos != null) {
-                Husk husk = net.minecraft.world.entity.EntityTypes.HUSK.create(level, EntitySpawnReason.EVENT);
-                if (husk != null) {
-                    husk.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
-                    husk.setYRot(level.getRandom().nextFloat() * 360.0F);
-                    prepareRemnant(husk, level);
-                    if (level.addFreshEntity(husk)) {
-                        data.setActiveBoss(husk.getUUID());
-                        spawned = true;
-                    }
-                }
-            }
+            if (pos != null) spawned = spawnRemnantAt(level, pos, data) != null;
         }
         data.recordFullMoonAttempt(day, spawned);
     }
@@ -188,15 +316,95 @@ public final class OathboundRemnantService {
     }
 
     private static void tickRemnant(Husk husk, ServerLevel level) {
-        var target = husk.getTarget();
-        if (target == null || !target.isAlive()) return;
+        long now = level.getGameTime();
+        tickBossCombatState(husk, now);
+        OathstrikeService.tickLungeFallTracking(husk, now);
+        OathstrikeService.tickBossLunge(husk, level, now);
+
+        if (!(husk.getTarget() instanceof ServerPlayer target) || !target.isAlive()) {
+            if (husk.getTarget() != null) husk.setTarget(null);
+            enforceTerritory(husk, level, now);
+            return;
+        }
+
         double distance = Math.sqrt(husk.distanceToSqr(target));
         selectWeaponForDistance(husk, distance);
-        if (distance <= WEAPON_SWITCH_DISTANCE || !husk.hasLineOfSight(target)) return;
-        long now = level.getGameTime();
+        if (distance <= WEAPON_SWITCH_DISTANCE) {
+            BossCombatState state = BOSS_COMBAT.get(husk.getUUID());
+            if (state != null && now >= state.nextLungeDecisionTick) {
+                state.nextLungeDecisionTick = now + 20L + husk.getRandom().nextInt(41);
+                double surfaceGap = target.distanceTo(husk) - (target.getBbWidth() + husk.getBbWidth()) * 0.5D;
+                if (surfaceGap > 2.75D && surfaceGap <= 7.0D && husk.hasLineOfSight(target)
+                        && husk.getRandom().nextFloat() < 0.45F) {
+                    OathstrikeService.executeBossLunge(husk, target, level);
+                }
+            }
+            return;
+        }
+
+        if (!husk.hasLineOfSight(target)) return;
         if (now < getNextShotTick(husk)) return;
         fireCrossbowVolley(husk, target, level);
         setNextShotTick(husk, now + CROSSBOW_SHOT_INTERVAL_TICKS);
+    }
+
+    private static void enforceTerritory(Husk husk, ServerLevel level, long now) {
+        BlockPos origin = getTerritoryOrigin(husk);
+        double centerX = origin.getX() + 0.5D;
+        double centerZ = origin.getZ() + 0.5D;
+        double dx = husk.getX() - centerX;
+        double dz = husk.getZ() - centerZ;
+        double distance = Math.sqrt(dx * dx + dz * dz);
+
+        if (distance > 17.5D) {
+            husk.getNavigation().moveTo(centerX, origin.getY(), centerZ, 1.0D);
+        }
+        if (!isWithinTerritoryRadius(distance)) {
+            double scale = (TERRITORY_RADIUS - 0.25D) / distance;
+            husk.setPos(centerX + dx * scale, husk.getY(), centerZ + dz * scale);
+            Vec3 motion = husk.getDeltaMovement();
+            husk.setDeltaMovement(0.0D, motion.y, 0.0D);
+        }
+
+        if (now % TERRITORY_PARTICLE_INTERVAL_TICKS == 0L) {
+            double y = origin.getY() + 0.08D;
+            for (int i = 0; i < TERRITORY_PARTICLE_POINTS; i++) {
+                double angle = Math.PI * 2.0D * i / TERRITORY_PARTICLE_POINTS;
+                double x = centerX + Math.cos(angle) * TERRITORY_RADIUS;
+                double z = centerZ + Math.sin(angle) * TERRITORY_RADIUS;
+                level.sendParticles(net.minecraft.core.particles.ParticleTypes.SOUL_FIRE_FLAME,
+                        x, y, z, 1, 0.0D, 0.015D, 0.0D, 0.0D);
+            }
+        }
+    }
+
+    public static boolean isWithinTerritoryRadius(double horizontalDistance) {
+        return Double.isFinite(horizontalDistance) && horizontalDistance <= TERRITORY_RADIUS;
+    }
+
+    private static void setTerritoryOrigin(Husk husk, BlockPos pos) {
+        for (String tag : List.copyOf(husk.getTags())) {
+            if (tag.startsWith(ORIGIN_TAG_PREFIX)) husk.removeTag(tag);
+        }
+        husk.addTag(ORIGIN_TAG_PREFIX + pos.getX() + ":" + pos.getY() + ":" + pos.getZ());
+    }
+
+    private static BlockPos getTerritoryOrigin(Husk husk) {
+        for (String tag : husk.getTags()) {
+            if (!tag.startsWith(ORIGIN_TAG_PREFIX)) continue;
+            String[] parts = tag.split(":");
+            if (parts.length == 5) {
+                try {
+                    return new BlockPos(Integer.parseInt(parts[2]),
+                            Integer.parseInt(parts[3]), Integer.parseInt(parts[4]));
+                } catch (NumberFormatException ignored) {
+                    break;
+                }
+            }
+        }
+        BlockPos fallback = husk.blockPosition();
+        setTerritoryOrigin(husk, fallback);
+        return fallback;
     }
 
     static void selectWeaponForDistance(Husk husk, double distance) {
@@ -211,7 +419,7 @@ public final class OathboundRemnantService {
         }
     }
 
-    private static void fireCrossbowVolley(Husk husk, net.minecraft.world.entity.LivingEntity target, ServerLevel level) {
+    private static void fireCrossbowVolley(Husk husk, ServerPlayer target, ServerLevel level) {
         ItemStack crossbow = husk.getMainHandItem();
         ItemStack arrows = new ItemStack(Items.ARROW);
         double dx = target.getX() - husk.getX(), dz = target.getZ() - husk.getZ();
@@ -241,16 +449,73 @@ public final class OathboundRemnantService {
                 .orElse((int) (level.getGameTime() / 24_000L));
     }
 
+    static void tickLiquidWalker(ServerLevel level) {
+        if (level != level.getServer().overworld()) return;
+        OathboundRemnantSavedData data = OathboundRemnantSavedData.get(level.getServer());
+        Husk boss = null;
+        UUID active = data.getActiveBossUuid();
+        if (active != null) {
+            Entity entity = level.getEntity(active);
+            if (entity instanceof Husk husk && husk.isAlive() && isRemnant(husk)) boss = husk;
+        }
+
+        Set<BlockPos> footprint = new HashSet<>();
+        if (boss != null) {
+            BlockPos center = boss.blockPosition();
+            for (int dx = -2; dx <= 2; dx++) {
+                for (int dz = -2; dz <= 2; dz++) {
+                    for (int dy = -1; dy <= 0; dy++) {
+                        BlockPos pos = center.offset(dx, dy, dz);
+                        footprint.add(pos);
+                        if (!level.hasChunkAt(pos)) continue;
+                        var state = level.getBlockState(pos);
+                        if (!state.is(Blocks.WATER) && !state.is(Blocks.LAVA)) continue;
+                        boolean lava = state.is(Blocks.LAVA);
+                        int fluidLevel = state.getValue(LiquidBlock.LEVEL);
+                        data.trackTemporaryFluid(pos, lava, fluidLevel);
+                        level.setBlock(pos, Blocks.BASALT.defaultBlockState(), 3);
+                    }
+                }
+            }
+        }
+        restoreTemporaryBasalt(level, data, footprint, boss == null);
+    }
+
+    private static void restoreTemporaryBasalt(ServerLevel level, OathboundRemnantSavedData data,
+                                               Set<BlockPos> footprint, boolean restoreAll) {
+        for (OathboundRemnantSavedData.TemporaryFluidBlock entry : data.getTemporaryFluidBlocks()) {
+            BlockPos pos = entry.pos();
+            if (!restoreAll && footprint.contains(pos)) continue;
+            if (!level.hasChunkAt(pos)) continue;
+            if (level.getBlockState(pos).is(Blocks.BASALT)) {
+                var fluid = (entry.lava() ? Blocks.LAVA : Blocks.WATER).defaultBlockState()
+                        .setValue(LiquidBlock.LEVEL, entry.fluidLevel());
+                level.setBlock(pos, fluid, 3);
+            }
+            data.removeTemporaryFluid(pos);
+        }
+    }
+
     private static void onEntityDeath(Entity entity, DamageSource source) {
         if (!(entity instanceof Husk husk) || !isRemnant(husk)
                 || !(husk.level() instanceof ServerLevel level)) return;
         OathboundRemnantSavedData data = OathboundRemnantSavedData.get(level.getServer());
+        restoreTemporaryBasalt(level, data, Set.of(), true);
         data.clearActiveBoss(husk.getUUID());
         NEXT_SHOT_TICK.remove(husk.getUUID());
-        if (!data.claimDamagedHeirloomDrop(level.getGameTime())) return;
+        BOSS_COMBAT.remove(husk.getUUID());
+        OathstrikeService.clearBossLungeState(husk);
+        if (!data.claimDamagedHeirloomDrop(System.currentTimeMillis())) return;
         ItemEntity drop = new ItemEntity(level, husk.getX(), husk.getY() + 0.25D, husk.getZ(),
                 DamagedHeirloomItem.createStack());
         drop.setDefaultPickUpDelay();
         level.addFreshEntity(drop);
+    }
+
+    private static final class BossCombatState {
+        private long nextParryTick;
+        private long parryWindowStart = Long.MAX_VALUE;
+        private long parryWindowEnd = Long.MIN_VALUE;
+        private long nextLungeDecisionTick;
     }
 }

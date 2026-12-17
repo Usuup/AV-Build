@@ -373,49 +373,43 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(Math.abs(target.getHealth()-healthAfter)<0.001F,"The targeted safe-stop hit cannot be applied twice");
   h.succeed();
  }
- @GameTest public void ordinaryLungeFallDamageUsesThreeBlockSafeThreshold(GameTestHelper h){
-  ServerPlayer player=h.makeMockServerPlayerInLevel();
-  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
+ @GameTest public void ordinaryLungeFallDamageUsesApexBasedThreePointFiveBlockThreshold(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
   Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
-  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
-  enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
-  player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
-  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);
-  OathstrikeService.requestLunge(player);
-  var fall=player.damageSources().fall();
-  h.assertTrue(Math.abs(OathstrikeService.getLungeSafeFallDistance()-3.0D)<0.0001D,"Safe Fall derives from 2.5 dash blocks + 0.5");
-  h.assertTrue(OathstrikeService.shouldSuppressLungeFallDamage(player,fall,2.99D),"2.99 blocks remains protected");
-  h.assertTrue(OathstrikeService.shouldSuppressLungeFallDamage(player,fall,3.0D),"Exactly 3.0 blocks remains protected");
-  h.assertTrue(!OathstrikeService.shouldSuppressLungeFallDamage(player,fall,3.01D),"3.01 blocks crosses the Safe Fall threshold");
+  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
+  player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);OathstrikeService.requestLunge(player);
+  double apex=player.getY();player.setPos(player.getX(),apex-3.5D,player.getZ());
+  h.assertTrue(Math.abs(OathstrikeService.getLungeSafeFallDistance()-3.5D)<0.0001D,"Safe Fall threshold is exactly 3.5 blocks from the tracked apex");
+  h.assertTrue(OathstrikeService.shouldSuppressLungeFallDamage(player,player.damageSources().fall(),999.0D),"Exactly 3.5 blocks below apex is protected");
+  player.setPos(player.getX(),apex-3.51D,player.getZ());
+  h.assertTrue(!OathstrikeService.shouldSuppressLungeFallDamage(player,player.damageSources().fall(),0.0D),"More than 3.5 blocks below apex receives mitigation");
   h.succeed();
  }
- @GameTest public void targetedLungeFallDamageUsesThreeBlockSafeThreshold(GameTestHelper h){
-  ServerPlayer player=h.makeMockServerPlayerInLevel();
-  BlockPos origin=h.absolutePos(new BlockPos(1,1,1));
-  player.setPos(origin.getX()+0.5D,origin.getY(),origin.getZ()+0.5D);
-  for(int z=0;z<=6;z++)for(int y=0;y<=1;y++)player.level().setBlock(origin.offset(0,y,z),Blocks.AIR.defaultBlockState(),3);
-  player.snapTo(player.position(),0.0F,0.0F);
-  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
-  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
-  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
-  enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
-  player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
-  net.minecraft.world.entity.monster.zombie.Zombie target=new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE,player.level());
-  target.setPos(player.getX(),player.getY(),player.getZ()+4.0D);
-  player.level().addFreshEntity(target);
-  h.assertTrue(player.hasLineOfSight(target),"Target is visible in the targeted Safe Fall fixture");
-  h.assertTrue(OathstrikeService.findLungeTarget(player,player.getLookAngle().normalize())==target,"Target acquisition selects the in-range entity");
-  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);
-  OathstrikeService.requestLunge(player);
-  h.assertTrue(OathstrikeService.hasTargetedLungeDash(player),"Eligible visible target starts Targeted Lunge");
-  var fall=player.damageSources().fall();
-  h.assertTrue(OathstrikeService.shouldSuppressLungeFallDamage(player,fall,2.99D),"Targeted Lunge protects 2.99 blocks");
-  h.assertTrue(OathstrikeService.shouldSuppressLungeFallDamage(player,fall,3.0D),"Targeted Lunge protects exactly 3.0 blocks");
-  h.assertTrue(!OathstrikeService.shouldSuppressLungeFallDamage(player,fall,3.01D),"Targeted Lunge allows fall damage above 3.0 blocks");
-  float reduced=OathstrikeService.applyFallDamageMitigation(player,fall,10.0F);
-  h.assertTrue(Math.abs(reduced-3.0F)<0.001F,"Targeted Lunge keeps the same 70-percent landing reduction");
+ @GameTest public void targetedLungeFallDamageUsesThreePointFiveBlockApexThreshold(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();BlockPos origin=h.absolutePos(new BlockPos(1,1,1));player.setPos(origin.getX()+0.5D,origin.getY(),origin.getZ()+0.5D);
+  for(int z=0;z<=6;z++)for(int y=0;y<=1;y++)player.level().setBlock(origin.offset(0,y,z),Blocks.AIR.defaultBlockState(),3);player.snapTo(player.position(),0.0F,0.0F);
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
+  net.minecraft.world.entity.monster.zombie.Zombie target=new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE,player.level());target.setPos(player.getX(),player.getY(),player.getZ()+4.0D);player.level().addFreshEntity(target);
+  h.assertTrue(player.hasLineOfSight(target),"Target is visible in the targeted Safe Fall fixture");h.assertTrue(OathstrikeService.findLungeTarget(player,player.getLookAngle().normalize())==target,"Target acquisition selects the in-range entity");
+  LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);OathstrikeService.requestLunge(player);h.assertTrue(OathstrikeService.hasTargetedLungeDash(player),"Eligible visible target starts Targeted Lunge");
+  double apex=player.getY();player.setPos(player.getX(),apex-3.5D,player.getZ());
+  h.assertTrue(OathstrikeService.shouldSuppressLungeFallDamage(player,player.damageSources().fall(),0.0D),"Targeted Lunge protects exactly 3.5 blocks below its apex");
+  player.setPos(player.getX(),apex-3.51D,player.getZ());h.assertTrue(!OathstrikeService.shouldSuppressLungeFallDamage(player,player.damageSources().fall(),0.0D),"Targeted Lunge permits mitigation above the 3.5-block threshold");
+  float reduced=OathstrikeService.applyFallDamageMitigation(player,player.damageSources().fall(),10.0F);h.assertTrue(Math.abs(reduced-3.0F)<0.001F,"Targeted Lunge keeps the same 70-percent landing reduction");h.succeed();
+ }
+
+ @GameTest public void upwardLungeTracksEightBlockApexWithoutCountingAscent(GameTestHelper h){
+  OathstrikeService.FallMitigationState state=OathstrikeService.createFallMitigationState(100L,64.0D,1.0D);
+  OathstrikeService.updateFallApexState(state,68.0D,0.5D);
+  h.assertTrue(!state.apexReached(),"Positive vertical velocity means the player is still ascending");
+  OathstrikeService.updateFallApexState(state,72.0D,0.0D);
+  h.assertTrue(state.apexReached()&&Math.abs(state.apexY()-72.0D)<0.0001D,"Apex is captured after an eight-block ascent when vertical velocity reaches zero");
+  h.assertTrue(OathstrikeService.isWithinLungeSafeFallDistance(OathstrikeService.getApexFallDistance(state.apexY(),68.5D)),"A 3.5-block descent from the apex is safe");
+  h.assertTrue(!OathstrikeService.isWithinLungeSafeFallDistance(OathstrikeService.getApexFallDistance(state.apexY(),68.49D)),"A descent greater than 3.5 blocks crosses the mitigation threshold");
   h.succeed();
  }
+
  @GameTest public void fallDamageRemainsVanillaWhenNoLungeIsActive(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();var fall=player.damageSources().fall();
   h.assertTrue(!OathstrikeService.shouldSuppressLungeFallDamage(player,fall,4.0D)

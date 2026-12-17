@@ -1,42 +1,59 @@
 # The Oathbound Remnant — Implementation Notes
 
-**Status:** Implementation complete; Build passed and all 124 required GameTests passed.\n**Validated mirror commit:** `af081c7155292abe9755220bbbfa930be467ac1e`\n**Build:** [#49830816269](https://github.com/Usuup/AV-Build/actions/runs/49830816269)\n**GameTest:** [#49830815962 — 124/124](https://github.com/Usuup/AV-Build/actions/runs/49830815962)  
-**Branch:** `feature/oathbound-stage-2-five-oaths`
+**Status:** Pre-playtest tuning implementation; automated validation pending. Manual playtest has not been performed by the owner.  
+**Branch:** `feature/oathbound-stage-2-five-oaths`  
+**Minecraft:** 26.3 · Fabric Loader 0.20.1 · Fabric API 0.167.0+26.3 · Java 25
 
 ## Identity and equipment
-- A vanilla Husk receives the persistent scoreboard tag `arcanevault:oathbound_remnant` and visible custom name **The Oathbound Remnant**. No custom EntityType or renderer is added.
-- Max health: 150.0.
-- Full Iron Armor; each piece has Protection V and Unbreaking V.
-- Iron Sword with Oathstrike II.
-- Crossbow with Multishot I and Flame I.
-- Entity persistence is enabled and item pickup is disabled.
+- Vanilla Husk with persistent scoreboard identity `arcanevault:oathbound_remnant` and visible name **The Oathbound Remnant**.
+- 150 HP, full Iron Armor with Protection V + Unbreaking V.
+- Iron Sword with Oathstrike III.
+- Crossbow with Flame I + Multishot I; server-fired arrows are ignited for five seconds.
+- Husk base movement speed is 0.8× its vanilla base value.
+- Fire Resistance is applied as a Liquid Walker safety measure.
 
-## Combat
-- Vanilla Husk melee AI remains active.
-- Server-side weapon selection uses the sword at 7.5 blocks or closer and crossbow beyond 7.5 blocks.
-- While target is beyond 7.5 blocks and visible, fire a three-arrow volley every 40 game ticks.
-- Each projectile is ignited for 5 seconds (100 ticks) to provide vanilla Flame arrow behavior. Flame is stored on the Crossbow as requested even though vanilla normally restricts Flame compatibility to bows.
-- Oathstrike II Strike Critical applies to direct Remnant melee hits: 75% chance to add 200% of Iron Sword base damage (six points = 12 extra damage). No mob weapon durability surcharge is applied.
+## Oathstrike III combat
+- Parry uses the shared server-side player/boss parry resolution: three-tick window, 40-tick stun, knockback, particles, and sound. Boss parry windows are randomized by its AI.
+- Boss Strike Critical chance: 50%. Bonus damage: 50% of the normal player Strike Critical bonus. Player Oathstrike behavior remains unchanged.
+- Boss Lunge: three charges, 20-tick use delay, 60-tick recharge. AI attempts are randomized and use the shared dash velocity/damage helpers. Boss charges are internal; no Leyline XP bank is required.
+- Crossbow is selected beyond 7.5 blocks; Iron Sword is selected at or inside 7.5 blocks. Three-arrow volleys fire every 40 ticks with line of sight.
 
-## Global spawn and pity
-- Overworld only; Full Moon phase uses `floorMod(dayTime / 24000, 8) == 0`.
-- One global attempt per Full Moon day.
-- Initial chance 10%; each failed roll or failed safe-position/entity spawn adds 10 percentage points; cap 100%; successful spawn resets to 10%.
-- No online Overworld player means no attempt is consumed.
-- Random living Overworld player is spawn anchor; candidate surface positions are 12–24 blocks away.
-- Ocean biomes, wet/blocked spaces and cave positions are rejected. Surface height uses `MOTION_BLOCKING_NO_LEAVES`.
-- Persisted active-boss UUID prevents duplicate bosses across players/restarts. An active boss marks that Full Moon processed without increasing pity.
+## Territory
+- Spawn origin is persisted on the Husk using scoreboard tags.
+- Without a living player target, the boss is confined to a 20-block horizontal radius. Boundary particles form a 64-point ring every 20 ticks.
+- With a living player target, territorial clamping is removed.
+
+## Liquid Walker
+- Runs at START_WORLD_TICK in the Overworld, before entity movement.
+- Replaces Water/Lava within a 5×5 horizontal footprint across the feet and support layers with Basalt.
+- SavedData records each original fluid type and LiquidBlock level. Blocks are restored when outside the boss's current footprint or after death.
+- Restore only occurs if the block remains Basalt; player modifications are not overwritten. Unloaded chunks retain pending restore records.
+
+## Global spawn
+- Overworld Full Moon only; one global attempt per Full Moon cycle.
+- Initial chance 10%; failed attempt adds 10 percentage points, capped at 100%; successful spawn resets to 10%.
+- Candidate surface position is 12–24 blocks from a randomly selected living Overworld player; up to 32 positions are checked.
+- Natural and admin summons share spawn initialization, coordinate broadcast, and global Wither-spawn sound.
+- OP level 2 manual command:
+  - `/arcanevault summon remnant`
+  - `/arcanevault summon remnant <x> <y> <z>`
+- Manual command is Overworld-only and does not alter Full Moon pity.
 
 ## Damaged Heirloom
-- `arcanevault:damaged_heirloom` is a distinct non-stackable registry item using the vanilla Echo Shard model as visual fallback.
-- Oathkeeper's Heirloom recipe now requires this item in the center slot; plain Echo Shard no longer matches.
-- Recipe output remains the existing marked Oathkeeper's Heirloom. First Forging validation and 200-level cost are unchanged.
-- On Remnant death, exactly one item drops to the ground if the global cooldown is ready; any player may pick it up.
-- Cooldown: 168,000 Overworld game ticks (seven in-game days), stored globally in Overworld SavedData, not per-player or wall-clock based.
-- A death during cooldown produces no item and does not extend the cooldown.
+- Distinct non-stackable item `arcanevault:damaged_heirloom`; plain Echo Shard is not interchangeable.
+- Oathkeeper's Heirloom recipe requires the custom Damaged Heirloom; First Forging and its 200-level XP requirement are unchanged.
+- One global ground-item drop may occur when the boss dies and the seven-real-life-day cooldown is ready.
+- Cooldown duration: **604,800,000 milliseconds**, stored using `System.currentTimeMillis()` in Overworld SavedData.
+- Existing worlds with the previous tick-based cooldown field migrate conservatively to a fresh real-time cooldown once.
 
-## SavedData
-Separate key `arcanevault:oathbound_remnant_event` keeps existing Stage 1/2 Oathbound SavedData schema untouched. Optional fields persist last Full Moon day, global chance, next global drop tick, and active boss UUID. The crossbow shot timer is held in a server-runtime UUID map and safely resets when the server restarts.
+## Lunge Safe Fall
+- Track vertical position from Lunge activation and capture the apex when vertical velocity becomes non-positive.
+- Ascent does not accumulate fall distance.
+- Descent of 3.5 blocks or less from the apex is suppressed; a greater descent consumes the existing one-use 70% damage reduction.
+- Ordinary and targeted Lunge use the same apex-tracking state.
 
-## Scope
-No Void Arena, Fallen Oathkeeper, Sigil, Stage 3 forging or Stage 4 Final Forging is implemented. Stage 1 stable and existing Stage 2 quest requirements remain untouched.
+## Verification boundaries
+- Build/GameTest evidence must be recorded against the exact source SHA and mirror pin.
+- Automated GameTests do not establish manual survival or multiplayer behavior.
+- The owner has not yet performed manual playtesting on the prior 2.7.0 candidate or this pre-playtest tuning snapshot.
+- Stage 1 stable `v2.6.0` is not modified. Stage 3 and Stage 4 remain out of scope.

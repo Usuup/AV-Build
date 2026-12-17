@@ -4,20 +4,24 @@ import java.lang.reflect.Method;
 
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 public final class OathboundRemnantGameTests implements CustomTestMethodInvoker {
@@ -29,6 +33,17 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         Holder<Enchantment> holder = helper.getLevel().registryAccess()
                 .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
         return stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).getLevel(holder);
+    }
+
+    private static Husk createRemnant(GameTestHelper helper, BlockPos pos) {
+        ServerLevel level = helper.getLevel();
+        Husk husk = EntityTypes.HUSK.create(level, EntitySpawnReason.EVENT);
+        if (husk == null) throw new AssertionError("Could not create Husk for Remnant test");
+        husk.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
+        OathboundRemnantService.prepareRemnant(husk, level);
+        if (!level.addFreshEntity(husk)) throw new AssertionError("Could not add Remnant test entity");
+        OathboundRemnantSavedData.get(level.getServer()).setActiveBoss(husk.getUUID());
+        return husk;
     }
 
     @GameTest
@@ -50,11 +65,11 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
     }
 
     @GameTest
-    public void damagedHeirloomCooldownIsGlobalSevenInGameDays(GameTestHelper h) {
-        long next = OathboundRemnantService.getNextDropAvailableGameTime(1_000L);
-        h.assertTrue(next == 169_000L, "Global cooldown is exactly 168,000 world ticks");
-        h.assertTrue(!OathboundRemnantSavedData.isDropReady(168_999L, next), "Not ready one tick early");
-        h.assertTrue(OathboundRemnantSavedData.isDropReady(169_000L, next), "Ready at cooldown expiry");
+    public void damagedHeirloomCooldownUsesSevenRealLifeDays(GameTestHelper h) {
+        long next = OathboundRemnantService.getNextDropAvailableMillis(1_000L);
+        h.assertTrue(next == 604_801_000L, "Drop cooldown is exactly 604,800,000 milliseconds");
+        h.assertTrue(!OathboundRemnantSavedData.isDropReady(next - 1L, next), "Drop is unavailable one millisecond early");
+        h.assertTrue(OathboundRemnantSavedData.isDropReady(next, next), "Drop is ready at the seven-day expiry");
         h.succeed();
     }
 
@@ -68,19 +83,97 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
     }
 
     @GameTest
-    public void remnantHasApprovedHealthAndEquipment(GameTestHelper h) {
+    public void remnantHasApprovedHealthEquipmentAndOathstrikeIII(GameTestHelper h) {
         Husk husk = EntityTypes.HUSK.create(h.getLevel(), EntitySpawnReason.EVENT);
         if (husk == null) throw new AssertionError("Could not create Husk for Remnant test");
         OathboundRemnantService.prepareRemnant(husk, h.getLevel());
         h.assertTrue(Math.abs(husk.getAttributeValue(Attributes.MAX_HEALTH) - 150.0D) < 0.001D, "Remnant has 150 max health");
-        h.assertTrue(OathstrikeEnchantment.getLevel(husk.getMainHandItem()) == 2, "Iron Sword has Oathstrike II");
+        h.assertTrue(OathstrikeEnchantment.getLevel(husk.getMainHandItem()) == 3, "Iron Sword has Oathstrike III");
         h.assertTrue(level(h, husk.getOffhandItem(), key("multishot")) == 1, "Crossbow has Multishot I");
         h.assertTrue(level(h, husk.getOffhandItem(), key("flame")) == 1, "Crossbow has Flame I");
+        h.assertTrue(husk.hasEffect(MobEffects.FIRE_RESISTANCE), "Fire Resistance protects the boss while Liquid Walker updates");
         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
             ItemStack armor = husk.getItemBySlot(slot);
             h.assertTrue(level(h, armor, key("protection")) == 5, slot + " has Protection V");
             h.assertTrue(level(h, armor, key("unbreaking")) == 5, slot + " has Unbreaking V");
         }
+        h.succeed();
+    }
+
+    @GameTest
+    public void remnantMovementSpeedIsEightyPercentOfVanillaHusk(GameTestHelper h) {
+        Husk husk = EntityTypes.HUSK.create(h.getLevel(), EntitySpawnReason.EVENT);
+        if (husk == null) throw new AssertionError("Could not create Husk for speed test");
+        double vanilla = husk.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue();
+        OathboundRemnantService.prepareRemnant(husk, h.getLevel());
+        h.assertTrue(Math.abs(husk.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue() - vanilla * 0.8D) < 0.000001D,
+                "Remnant speed is exactly 0.8x the vanilla Husk base speed");
+        h.succeed();
+    }
+
+    @GameTest
+    public void bossStrikeCriticalUsesHalfChanceAndHalfNormalBonus(GameTestHelper h) {
+        h.assertTrue(OathstrikeService.rollBossStrikeCritical(0.0F), "Zero roll triggers boss Strike Critical");
+        h.assertTrue(OathstrikeService.rollBossStrikeCritical(0.4999F), "Roll below 50 percent triggers boss Strike Critical");
+        h.assertTrue(!OathstrikeService.rollBossStrikeCritical(0.5F), "Roll at 50 percent does not trigger");
+        h.assertTrue(Math.abs(OathstrikeService.getBossStrikeCriticalBonus(6.0F) - 6.0F) < 0.001F,
+                "Boss critical bonus is half the normal 200-percent bonus");
+        h.assertTrue(Math.abs(OathstrikeService.getStrikeCriticalBonus(6.0F) - 12.0F) < 0.001F,
+                "Player Strike Critical remains unchanged");
+        h.succeed();
+    }
+
+    @GameTest
+    public void bossLungeHasThreeChargesTwentyTickUseDelayAndSixtyTickRecharge(GameTestHelper h) {
+        OathstrikeService.LungeChargeState state = OathstrikeService.createBossLungeChargeState();
+        h.assertTrue(state.charges() == 3, "Boss begins with three Lunge charges");
+        h.assertTrue(state.useDelayTicks() == 20, "Boss Lunge use delay is one second");
+        h.assertTrue(state.rechargeTicks() == 60, "Boss recharge is twice the 30-tick player recharge");
+        state.consume(100L);
+        h.assertTrue(!state.canUse(119L) && state.canUse(120L), "Boss cannot Lunge again before 20 ticks");
+        state.consume(120L);
+        state.consume(140L);
+        h.assertTrue(state.charges() == 0, "Three uses consume all charges");
+        state.update(159L);
+        h.assertTrue(state.charges() == 0, "No charge returns before 60 ticks");
+        state.update(160L);
+        h.assertTrue(state.charges() == 1, "First charge returns after 60 ticks");
+        state.update(220L);
+        h.assertTrue(state.charges() == 2, "Second charge returns after another 60 ticks");
+        state.update(280L);
+        h.assertTrue(state.charges() == 3, "Third charge returns after another 60 ticks");
+        h.succeed();
+    }
+
+    @GameTest
+    public void territorialRadiusIsTwentyBlocks(GameTestHelper h) {
+        h.assertTrue(OathboundRemnantService.isWithinTerritoryRadius(20.0D), "Exactly 20 blocks is within territory");
+        h.assertTrue(OathboundRemnantService.isWithinTerritoryRadius(19.99D), "Inside 20 blocks is within territory");
+        h.assertTrue(!OathboundRemnantService.isWithinTerritoryRadius(20.01D), "Beyond 20 blocks is outside territory");
+        h.succeed();
+    }
+
+    @GameTest
+    public void liquidWalkerConvertsFiveByFiveAndRestoresOriginalFluids(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos origin = h.absolutePos(new BlockPos(3, 2, 3));
+        Husk husk = createRemnant(h, origin);
+        BlockPos waterEdge = origin.offset(2, -1, 2);
+        BlockPos lavaNearFeet = origin.offset(-2, 0, -2);
+        BlockPos outside = origin.offset(3, -1, 0);
+        level.setBlock(waterEdge, Blocks.WATER.defaultBlockState(), 3);
+        level.setBlock(lavaNearFeet, Blocks.LAVA.defaultBlockState(), 3);
+        level.setBlock(outside, Blocks.WATER.defaultBlockState(), 3);
+
+        OathboundRemnantService.tickLiquidWalker(level);
+        h.assertTrue(level.getBlockState(waterEdge).is(Blocks.BASALT), "Water inside the 5x5 footprint becomes temporary Basalt");
+        h.assertTrue(level.getBlockState(lavaNearFeet).is(Blocks.BASALT), "Lava inside the 5x5 footprint becomes temporary Basalt");
+        h.assertTrue(level.getBlockState(outside).is(Blocks.WATER), "Blocks outside the 5x5 footprint are untouched");
+
+        husk.setPos(origin.getX() + 10.5D, origin.getY(), origin.getZ() + 0.5D);
+        OathboundRemnantService.tickLiquidWalker(level);
+        h.assertTrue(level.getBlockState(waterEdge).is(Blocks.WATER), "Water is restored after the boss leaves its footprint");
+        h.assertTrue(level.getBlockState(lavaNearFeet).is(Blocks.LAVA), "Lava is restored after the boss leaves its footprint");
         h.succeed();
     }
 
@@ -95,9 +188,9 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         h.assertTrue(husk.getMainHandItem().is(Items.IRON_SWORD), "Sword selected at melee range");
         h.succeed();
     }
+
     @Override
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);
     }
-
 }

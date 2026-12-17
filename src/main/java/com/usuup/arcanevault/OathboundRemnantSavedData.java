@@ -2,18 +2,40 @@ package com.usuup.arcanevault;
 
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
+
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 public final class OathboundRemnantSavedData extends SavedData {
+    public record TemporaryFluidBlock(int x, int y, int z, boolean lava, int fluidLevel) {
+        private static final Codec<TemporaryFluidBlock> CODEC = RecordCodecBuilder.create(i -> i.group(
+                Codec.INT.fieldOf("x").forGetter(TemporaryFluidBlock::x),
+                Codec.INT.fieldOf("y").forGetter(TemporaryFluidBlock::y),
+                Codec.INT.fieldOf("z").forGetter(TemporaryFluidBlock::z),
+                Codec.BOOL.fieldOf("lava").forGetter(TemporaryFluidBlock::lava),
+                Codec.INT.fieldOf("fluid_level").forGetter(TemporaryFluidBlock::fluidLevel)
+        ).apply(i, TemporaryFluidBlock::new));
+
+        public BlockPos pos() {
+            return new BlockPos(x, y, z);
+        }
+    }
+
+    private static final long LEGACY_DROP_COOLDOWN_MILLIS = 604_800_000L;
     private static final Codec<OathboundRemnantSavedData> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.LONG.optionalFieldOf("last_full_moon_day", -1L).forGetter(d -> d.lastFullMoonDay),
             Codec.INT.optionalFieldOf("spawn_chance_percent", 10).forGetter(d -> d.spawnChancePercent),
-            Codec.LONG.optionalFieldOf("next_damaged_heirloom_drop_tick", 0L).forGetter(d -> d.nextDropTick),
-            Codec.STRING.optionalFieldOf("active_boss_uuid", "").forGetter(d -> d.activeBossUuid)
+            Codec.LONG.optionalFieldOf("next_damaged_heirloom_drop_tick", 0L).forGetter(d -> 0L),
+            Codec.LONG.optionalFieldOf("next_damaged_heirloom_drop_at_millis", 0L).forGetter(d -> d.nextDropAtMillis),
+            Codec.STRING.optionalFieldOf("active_boss_uuid", "").forGetter(d -> d.activeBossUuid),
+            Codec.list(TemporaryFluidBlock.CODEC).optionalFieldOf("temporary_basalt_blocks", List.of())
+                    .forGetter(d -> d.temporaryFluidBlocks)
     ).apply(i, OathboundRemnantSavedData::new));
 
     public static final SavedDataType<OathboundRemnantSavedData> TYPE = new SavedDataType<>(
@@ -22,16 +44,31 @@ public final class OathboundRemnantSavedData extends SavedData {
 
     private long lastFullMoonDay;
     private int spawnChancePercent;
-    private long nextDropTick;
+    private long nextDropAtMillis;
     private String activeBossUuid;
+    private final List<TemporaryFluidBlock> temporaryFluidBlocks = new ArrayList<>();
 
-    public OathboundRemnantSavedData() { this(-1L, 10, 0L, ""); }
+    public OathboundRemnantSavedData() {
+        this(-1L, 10, 0L, 0L, "", List.of());
+    }
 
-    private OathboundRemnantSavedData(long lastDay, int chance, long nextDrop, String bossUuid) {
+    private OathboundRemnantSavedData(long lastDay, int chance, long legacyDropTick,
+                                      long nextDropMillis, String bossUuid,
+                                      List<TemporaryFluidBlock> temporaryBlocks) {
         lastFullMoonDay = lastDay;
         spawnChancePercent = Math.max(10, Math.min(100, chance));
-        nextDropTick = Math.max(0L, nextDrop);
+        nextDropAtMillis = Math.max(0L, nextDropMillis);
+        if (nextDropAtMillis == 0L && legacyDropTick > 0L) {
+            nextDropAtMillis = System.currentTimeMillis() + LEGACY_DROP_COOLDOWN_MILLIS;
+        }
         activeBossUuid = bossUuid == null ? "" : bossUuid;
+        if (temporaryBlocks != null) {
+            for (TemporaryFluidBlock entry : temporaryBlocks) {
+                if (entry != null && entry.fluidLevel() >= 0 && entry.fluidLevel() <= 15) {
+                    temporaryFluidBlocks.add(entry);
+                }
+            }
+        }
     }
 
     public static OathboundRemnantSavedData get(MinecraftServer server) {
@@ -40,7 +77,7 @@ public final class OathboundRemnantSavedData extends SavedData {
 
     public long getLastFullMoonDay() { return lastFullMoonDay; }
     public int getSpawnChancePercent() { return spawnChancePercent; }
-    public long getNextDropTick() { return nextDropTick; }
+    public long getNextDropAtMillis() { return nextDropAtMillis; }
 
     public UUID getActiveBossUuid() {
         if (activeBossUuid.isBlank()) return null;
@@ -72,14 +109,41 @@ public final class OathboundRemnantSavedData extends SavedData {
         if (day != lastFullMoonDay) { lastFullMoonDay = day; setDirty(); }
     }
 
-    public boolean claimDamagedHeirloomDrop(long now) {
-        if (!isDropReady(now, nextDropTick)) return false;
-        nextDropTick = OathboundRemnantService.getNextDropAvailableGameTime(now);
+    public boolean claimDamagedHeirloomDrop(long nowMillis) {
+        if (!isDropReady(nowMillis, nextDropAtMillis)) return false;
+        nextDropAtMillis = OathboundRemnantService.getNextDropAvailableMillis(nowMillis);
         setDirty();
         return true;
     }
 
-    public static boolean isDropReady(long now, long nextAvailable) {
-        return now >= nextAvailable;
+    public static boolean isDropReady(long nowMillis, long nextAvailableMillis) {
+        return nowMillis >= nextAvailableMillis;
+    }
+
+    public List<TemporaryFluidBlock> getTemporaryFluidBlocks() {
+        return List.copyOf(temporaryFluidBlocks);
+    }
+
+    public void trackTemporaryFluid(BlockPos pos, boolean lava, int fluidLevel) {
+        if (pos == null || fluidLevel < 0 || fluidLevel > 15) return;
+        for (int i = 0; i < temporaryFluidBlocks.size(); i++) {
+            TemporaryFluidBlock existing = temporaryFluidBlocks.get(i);
+            if (existing.x() == pos.getX() && existing.y() == pos.getY() && existing.z() == pos.getZ()) {
+                if (existing.lava() != lava || existing.fluidLevel() != fluidLevel) {
+                    temporaryFluidBlocks.set(i, new TemporaryFluidBlock(pos.getX(), pos.getY(), pos.getZ(), lava, fluidLevel));
+                    setDirty();
+                }
+                return;
+            }
+        }
+        temporaryFluidBlocks.add(new TemporaryFluidBlock(pos.getX(), pos.getY(), pos.getZ(), lava, fluidLevel));
+        setDirty();
+    }
+
+    public void removeTemporaryFluid(BlockPos pos) {
+        if (pos == null) return;
+        boolean changed = temporaryFluidBlocks.removeIf(entry ->
+                entry.x() == pos.getX() && entry.y() == pos.getY() && entry.z() == pos.getZ());
+        if (changed) setDirty();
     }
 }

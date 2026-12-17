@@ -26,7 +26,7 @@ Oathstrike is acquired through the dedicated Oathbound forging progression, not 
 | IV | Whirlwind | Triggered by three Sweeping Attacks; costs 8 Leyline XP and has its own 8-second cooldown. Inherits 50% of Sharpness/Smite/Bane damage bonus, Fire Aspect duration, and Knockback strength. Critical effects are excluded. |
 | V | Samsara | Karma-based emergency recovery with its approved cooldown and effects. |
 
-- During the exclusive 40-tick Lunge window, falls of `LUNGE_DASH_DISTANCE + 0.5` (currently 3.0 blocks) or less deal no fall damage. A fall exceeding that threshold consumes the one-use 70% reduction (0.30 multiplier) on the first landing; vanilla Feather Falling/Protection mitigation may still stack. The rule applies to ordinary and Targeted Lunge only.
+- During the 40-tick Lunge mitigation window, vertical ascent is excluded until the apex is reached (vertical velocity becomes non-positive). A descent of 3.5 blocks or less from the tracked apex deals no fall damage; a greater descent consumes the one-use 70% reduction (0.30 multiplier) on the first landing. The rule applies to ordinary and Targeted Lunge.
 - Lunge and Whirlwind do not share a cross-skill cooldown; Whirlwind retains its own trigger, cost, and cooldown.
 - Oathstrike remains capped at Level V. Levels VI–X are not part of this release.
 
@@ -157,3 +157,12 @@ ArcaneVault is distributed under **All Rights Reserved**. No permission is grant
 ### Oathbound → Oathstrike progression
 
 **Stage 1 — First Forging implementation is CI-verified** on `feature/oathbound-stage-1-first-forging`. Build #479 succeeded and GameTest #325 passed all 93 required tests. The test JAR was inspected for its mod metadata, Oathbound classes, Heirloom recipe, and both milestone advancements. Owner-side in-game verification is still pending. Stage 2–4 remain design-only and are not part of this branch's implementation scope; `stable/2.5.0` remains untouched.
+
+
+### Stage 2 pre-playtest tuning (17 December 2026)
+
+The Remnant tuning candidate uses Oathstrike III, 0.8× vanilla Husk movement speed, a 20-block spawn-centered territory with a visible Soul Fire Flame boundary ring when not aggroed, randomized Parry/Lunge behavior, and the existing 7.5-block Crossbow switch. Its Lunge uses three charges, a 20-tick use delay, and 60-tick recharge.
+
+Liquid Walker temporarily converts Water/Lava in a 5×5 footprint (feet and support layers) to tracked Basalt and restores the original fluid when the boss moves away or dies. Spawn events broadcast coordinates and a global Wither-spawn sound. OP level 2 manual testing commands are `/arcanevault summon remnant` and `/arcanevault summon remnant <x> <y> <z>`.
+
+Damaged Heirloom global drop cooldown is **7 real-life days (604,800,000 ms)**. Manual gameplay and multiplayer playtesting remain pending; CI success must not be described as manual verification.
