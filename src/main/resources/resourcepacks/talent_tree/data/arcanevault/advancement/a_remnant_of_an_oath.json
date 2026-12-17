@@ -1,0 +1,42 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:echo_shard",
+      "components": {
+        "minecraft:custom_data": {
+          "arcanevault:oathkeeper_heirloom": true
+        }
+      }
+    },
+    "title": {
+      "text": "A Remnant of an Oath",
+      "color": "gold"
+    },
+    "description": {
+      "text": "Obtain the marked Oathkeeper's Heirloom.",
+      "color": "gray"
+    },
+    "background": "arcanevault:gui/advancements/talent_tree",
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "obtain_marked_heirloom": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": ["minecraft:echo_shard"],
+            "components": {
+              "minecraft:custom_data": {
+                "arcanevault:oathkeeper_heirloom": true
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

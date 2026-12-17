@@ -1,0 +1,25 @@
+{
+  "parent": "arcanevault:a_remnant_of_an_oath",
+  "display": {
+    "icon": {
+      "id": "minecraft:diamond_sword"
+    },
+    "title": {
+      "text": "The First Vow",
+      "color": "gold"
+    },
+    "description": {
+      "text": "Take the Oathbound Sword output after the First Forging.",
+      "color": "gray"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "first_forging_committed": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

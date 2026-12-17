@@ -2,6 +2,8 @@ package com.usuup.arcanevault;
 
 import java.lang.reflect.Method;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.stream.StreamSupport;
 
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
@@ -21,10 +23,23 @@ import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.npc.wanderingtrader.WanderingTrader;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.inventory.SmithingMenu;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Recipe;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -41,6 +56,7 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     private static final ResourceKey<Enchantment> THERMAL_GLIDE = enchantmentKey("arcanevault", "thermal_glide");
     private static final ResourceKey<Enchantment> TAILWIND = enchantmentKey("arcanevault", "tailwind");
     private static final ResourceKey<Enchantment> PRESERVATION = enchantmentKey("arcanevault", "preservation");
+    private static final ResourceKey<Enchantment> OATHSTRIKE = enchantmentKey("arcanevault", "oathstrike");
     private static final TagKey<Enchantment> PENCHANT_UNIQUE = TagKey.create(
             Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("penchant", "unique"));
     private static final TagKey<Enchantment> PENCHANT_COMMON = TagKey.create(
@@ -743,6 +759,114 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void customAnvilTierOneChargesThirtyLevelsAndConsumesOneCatalyst(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.giveExperienceLevels(30);
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack catalyst = new ItemStack(Items.ECHO_SHARD, 2);
+        CustomAnvilTransaction.markCatalyst(catalyst, CustomAnvilTransaction.Tier.TIER_1);
+
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        player, sword, catalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 transaction should accept exactly 30 XP levels");
+        helper.assertTrue(player.experienceLevel == 0,
+                "Tier-1 must deduct exactly 30 XP levels");
+        helper.assertTrue(catalyst.getCount() == 1,
+                "Tier-1 must consume exactly one Custom Catalyst");
+        helper.assertTrue(CustomAnvilTransaction.isBoundItem(sword),
+                "Tier-1 must assign the Bound Item State");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void customAnvilTierTwoChargesThirtyFiveLevelsAndConsumesOneCatalyst(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.giveExperienceLevels(65);
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack tierOneCatalyst = new ItemStack(Items.ECHO_SHARD);
+        CustomAnvilTransaction.markCatalyst(tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1);
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        player, sword, tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 setup transaction must succeed");
+
+        ItemStack finalCatalyst = new ItemStack(Items.ENCHANTED_BOOK, 2);
+        CustomAnvilTransaction.markCatalyst(finalCatalyst, CustomAnvilTransaction.Tier.TIER_2);
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        player, sword, finalCatalyst, CustomAnvilTransaction.Tier.TIER_2),
+                "Tier-2 transaction should accept exactly 35 XP levels");
+        helper.assertTrue(player.experienceLevel == 0,
+                "Tier-1 plus Tier-2 must deduct exactly 65 XP levels total");
+        helper.assertTrue(finalCatalyst.getCount() == 1,
+                "Tier-2 must consume exactly one Custom Catalyst");
+        helper.assertTrue(CustomAnvilTransaction.isFinalized(sword),
+                "Tier-2 must transition the Bound Item State to finalized");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void customAnvilRejectsUnmarkedCatalystWithoutChangingInputs(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.giveExperienceLevels(40);
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack ordinaryEchoShard = new ItemStack(Items.ECHO_SHARD, 2);
+        int initialLevel = player.experienceLevel;
+        int initialCount = ordinaryEchoShard.getCount();
+
+        helper.assertTrue(!CustomAnvilTransaction.execute(
+                        player, sword, ordinaryEchoShard, CustomAnvilTransaction.Tier.TIER_1),
+                "An ordinary Echo Shard without the ArcaneVault marker must be rejected");
+        helper.assertTrue(player.experienceLevel == initialLevel,
+                "Rejected transaction must not charge XP");
+        helper.assertTrue(ordinaryEchoShard.getCount() == initialCount,
+                "Rejected transaction must not consume the catalyst");
+        helper.assertTrue(!CustomAnvilTransaction.isBoundItem(sword),
+                "Rejected transaction must not change the target item");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void customAnvilEnforcesThirtyAndThirtyFiveLevelBoundaries(GameTestHelper helper) {
+        ServerPlayer tierOnePlayer = helper.makeMockServerPlayerInLevel();
+        tierOnePlayer.setGameMode(GameType.SURVIVAL);
+        tierOnePlayer.giveExperienceLevels(29);
+        ItemStack tierOneSword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack tierOneCatalyst = new ItemStack(Items.ECHO_SHARD);
+        CustomAnvilTransaction.markCatalyst(tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1);
+
+        helper.assertTrue(!CustomAnvilTransaction.execute(
+                        tierOnePlayer, tierOneSword, tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 must reject a player with 29 levels");
+        helper.assertTrue(tierOnePlayer.experienceLevel == 29 && tierOneCatalyst.getCount() == 1,
+                "Tier-1 rejection at 29 levels must preserve XP and catalyst");
+
+        ServerPlayer tierTwoPlayer = helper.makeMockServerPlayerInLevel();
+        tierTwoPlayer.setGameMode(GameType.SURVIVAL);
+        tierTwoPlayer.giveExperienceLevels(30);
+        ItemStack tierTwoSword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack firstCatalyst = new ItemStack(Items.ECHO_SHARD);
+        CustomAnvilTransaction.markCatalyst(firstCatalyst, CustomAnvilTransaction.Tier.TIER_1);
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        tierTwoPlayer, tierTwoSword, firstCatalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 setup must succeed at 30 levels");
+        tierTwoPlayer.giveExperienceLevels(34);
+
+        ItemStack tierTwoCatalyst = new ItemStack(Items.ENCHANTED_BOOK);
+        CustomAnvilTransaction.markCatalyst(tierTwoCatalyst, CustomAnvilTransaction.Tier.TIER_2);
+        helper.assertTrue(!CustomAnvilTransaction.execute(
+                        tierTwoPlayer, tierTwoSword, tierTwoCatalyst, CustomAnvilTransaction.Tier.TIER_2),
+                "Tier-2 must reject a player with 34 levels");
+        helper.assertTrue(tierTwoPlayer.experienceLevel == 34 && tierTwoCatalyst.getCount() == 1,
+                "Tier-2 rejection at 34 levels must preserve XP and catalyst");
+        helper.succeed();
+    }
+
+    @GameTest
     public void leylineCapacityScalesAndKeepsXpRemainder(GameTestHelper helper) {
         helper.assertTrue(LeylineEnchantment.capacityForCount(0) == 0,
                 "No eligible Leyline stacks must disable capacity");
@@ -1045,6 +1169,150 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void oathboundQuestProgressIsStoredPerSwordUuidAndClamped(GameTestHelper helper) {
+        OathboundSavedData data = new OathboundSavedData();
+        java.util.UUID first = java.util.UUID.randomUUID(), second = java.util.UUID.randomUUID();
+        data.registerWeapon(first, "sword", 1L); data.registerWeapon(second, "sword", 1L);
+        data.addQuestProgress(first, OathboundSavedData.Quest.SLAYER, 750);
+        data.addQuestProgress(second, OathboundSavedData.Quest.SLAYER, 7);
+        helper.assertTrue(data.getQuestProgress(first).slayersDuty() == 500, "Slayer's Duty caps at 500");
+        helper.assertTrue(data.getQuestProgress(second).slayersDuty() == 7, "Sword UUIDs keep independent progress");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathboundQuestCodecPersistsProgressCureContextsAndRaidKeys(GameTestHelper helper) {
+        OathboundSavedData data = new OathboundSavedData();
+        java.util.UUID swordId = java.util.UUID.randomUUID(), zombieId = java.util.UUID.randomUUID();
+        data.registerWeapon(swordId, "sword", 10L);
+        data.addQuestProgress(swordId, OathboundSavedData.Quest.DEFENDER, 3);
+        data.recordCureStart(zombieId, java.util.UUID.randomUUID(), swordId, "minecraft:overworld", 123L);
+        helper.assertTrue(data.claimRaidVictory("minecraft:overworld", 19), "First Raid claim is accepted");
+        var encoded = OathboundSavedData.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, data).result().orElseThrow();
+        OathboundSavedData restored = OathboundSavedData.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, encoded).result().orElseThrow();
+        helper.assertTrue(restored.getQuestProgress(swordId).defenderOfTheRealm() == 3, "Quest counters survive serialization");
+        helper.assertTrue(restored.getCureContext(zombieId) != null, "Cure context survives serialization and restart");
+        helper.assertTrue(!restored.claimRaidVictory("minecraft:overworld", 19), "Raid idempotency survives reload");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathboundSlayerAndGuardianClassifyIllagersWithoutWitchOrRavager(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack sword = createRegisteredOathboundSword(player);
+        OathboundQuestService.recordHostileKill(player, new net.minecraft.world.entity.monster.illager.Pillager(EntityTypes.PILLAGER, player.level()), true);
+        OathboundQuestService.recordHostileKill(player, new net.minecraft.world.entity.monster.Witch(EntityTypes.WITCH, player.level()), true);
+        OathboundQuestService.recordHostileKill(player, new net.minecraft.world.entity.monster.Ravager(EntityTypes.RAVAGER, player.level()), true);
+        OathboundQuestService.recordHostileKill(player, new net.minecraft.world.entity.monster.illager.Illusioner(EntityTypes.ILLUSIONER, player.level()), true);
+        var p = OathboundSavedData.get(player.level().getServer()).getQuestProgress(OathboundService.getWeaponUuid(sword));
+        helper.assertTrue(p.slayersDuty() == 4, "All four entities count as hostile melee kills");
+        helper.assertTrue(p.guardianOfTheVillage() == 2, "AbstractIllager including Illusioner counts; Witch and Ravager do not");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathboundSlayerRequiresDirectMeleeAndRegisteredMainhandSword(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack sword = createRegisteredOathboundSword(player);
+        var pillager = new net.minecraft.world.entity.monster.illager.Pillager(EntityTypes.PILLAGER, player.level());
+        OathboundQuestService.recordHostileKill(player, pillager, false);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
+        OathboundQuestService.recordHostileKill(player, pillager, true);
+        var data = OathboundSavedData.get(player.level().getServer());
+        helper.assertTrue(data.getQuestProgress(OathboundService.getWeaponUuid(sword)).slayersDuty() == 0, "Projectile and non-Oathbound kills do not count");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+        OathboundQuestService.recordHostileKill(player, pillager, true);
+        helper.assertTrue(data.getQuestProgress(OathboundService.getWeaponUuid(sword)).slayersDuty() == 1, "Direct melee with the registered Sword counts");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathboundShieldQuestRequiresPreservationThreeOffhandAndOathboundMainhand(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack sword = createRegisteredOathboundSword(player), shield = new ItemStack(Items.SHIELD);
+        addEnchantment(helper, shield, PRESERVATION, 2);
+        player.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, shield);
+        OathboundQuestService.onSuccessfulShieldBlock(player);
+        java.util.UUID id = OathboundService.getWeaponUuid(sword);
+        var data = OathboundSavedData.get(player.level().getServer());
+        helper.assertTrue(data.getQuestProgress(id).shieldOfTheRealm() == 0, "Preservation II is insufficient");
+        addEnchantment(helper, shield, PRESERVATION, 3);
+        OathboundQuestService.onSuccessfulShieldBlock(player);
+        helper.assertTrue(data.getQuestProgress(id).shieldOfTheRealm() == 1, "Preservation III offhand with Oathbound mainhand counts");
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
+        OathboundQuestService.onSuccessfulShieldBlock(player);
+        helper.assertTrue(data.getQuestProgress(id).shieldOfTheRealm() == 1, "A non-Oathbound mainhand cannot advance the quest");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathboundRaidVictoryCreditsEligiblePlayersOncePerDimensionAndRaidId(GameTestHelper helper) {
+        ServerPlayer first = helper.makeMockServerPlayerInLevel(), second = helper.makeMockServerPlayerInLevel();
+        ItemStack firstSword = createRegisteredOathboundSword(first), secondSword = createRegisteredOathboundSword(second);
+        var server = helper.getLevel().getServer();
+        OathboundQuestService.creditRaidVictory(server, "minecraft:overworld", 27, List.of(first, second));
+        var data = OathboundSavedData.get(server);
+        java.util.UUID firstId = OathboundService.getWeaponUuid(firstSword), secondId = OathboundService.getWeaponUuid(secondSword);
+        helper.assertTrue(data.getQuestProgress(firstId).defenderOfTheRealm() == 1 && data.getQuestProgress(secondId).defenderOfTheRealm() == 1, "All eligible multiplayer players receive credit");
+        OathboundQuestService.creditRaidVictory(server, "minecraft:overworld", 27, List.of(first, second));
+        helper.assertTrue(data.getQuestProgress(firstId).defenderOfTheRealm() == 1 && data.getQuestProgress(secondId).defenderOfTheRealm() == 1, "Same dimension + Raid ID cannot double-credit");
+        OathboundQuestService.creditRaidVictory(server, "minecraft:the_nether", 27, List.of(first, second));
+        helper.assertTrue(data.getQuestProgress(firstId).defenderOfTheRealm() == 2 && data.getQuestProgress(secondId).defenderOfTheRealm() == 2, "Same Raid ID in another dimension is distinct");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathboundCureCreditCompletesForOfflineInitiatorAndOnlyOnce(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack sword = createRegisteredOathboundSword(player);
+        java.util.UUID swordId = OathboundService.getWeaponUuid(sword), zombieId = java.util.UUID.randomUUID();
+        var data = OathboundSavedData.get(player.level().getServer());
+        data.recordCureStart(zombieId, java.util.UUID.randomUUID(), swordId, "minecraft:overworld", 100L);
+        OathboundQuestService.completeCure(player.level().getServer(), zombieId);
+        helper.assertTrue(data.getQuestProgress(swordId).aCureForThePlague() == 1, "Cure credits Sword UUID even if initiator is offline");
+        OathboundQuestService.completeCure(player.level().getServer(), zombieId);
+        helper.assertTrue(data.getQuestProgress(swordId).aCureForThePlague() == 1, "A cure context is consumed once");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathboundCureStartRequiresRegisteredSwordInMainhand(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack sword = createRegisteredOathboundSword(player);
+        var zombie = new net.minecraft.world.entity.monster.zombie.ZombieVillager(EntityTypes.ZOMBIE_VILLAGER, player.level());
+        OathboundQuestService.recordCureStart(zombie, player);
+        var data = OathboundSavedData.get(player.level().getServer());
+        helper.assertTrue(data.getCureContext(zombie.getUUID()) != null, "Cure start captures the bound Sword UUID");
+        var invalidZombie = new net.minecraft.world.entity.monster.zombie.ZombieVillager(EntityTypes.ZOMBIE_VILLAGER, player.level());
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+        OathboundQuestService.recordCureStart(invalidZombie, player);
+        helper.assertTrue(data.getCureContext(invalidZombie.getUUID()) == null, "Non-Oathbound mainhand cannot create cure context");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathboundStageThreeGateRequiresAllFiveQuestsOnSameOwnedSword(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack firstSword = createRegisteredOathboundSword(player), secondSword = createRegisteredOathboundSword(player);
+        player.getInventory().setItem(0, firstSword.copy());
+        player.getInventory().setItem(1, secondSword.copy());
+        java.util.UUID firstId = OathboundService.getWeaponUuid(firstSword), secondId = OathboundService.getWeaponUuid(secondSword);
+        var data = OathboundSavedData.get(player.level().getServer());
+        data.addQuestProgress(firstId, OathboundSavedData.Quest.DEFENDER, 5);
+        data.addQuestProgress(firstId, OathboundSavedData.Quest.SLAYER, 500);
+        data.addQuestProgress(firstId, OathboundSavedData.Quest.SHIELD, 100);
+        data.addQuestProgress(firstId, OathboundSavedData.Quest.GUARDIAN, 100);
+        data.addQuestProgress(firstId, OathboundSavedData.Quest.CURE, 49);
+        data.addQuestProgress(secondId, OathboundSavedData.Quest.CURE, 1);
+        helper.assertTrue(!OathboundQuestService.canUnlockStage3(player, firstSword), "Progress never merges across Sword UUIDs");
+        data.addQuestProgress(firstId, OathboundSavedData.Quest.CURE, 1);
+        helper.assertTrue(OathboundQuestService.canUnlockStage3(player, firstSword), "One owned Sword with all five quests satisfies the gate");
+        player.getInventory().setItem(0, ItemStack.EMPTY);
+        helper.assertTrue(!OathboundQuestService.canUnlockStage3(player, firstSword), "The associated Sword must still be owned");
+        helper.succeed();
+    }
+
+    @GameTest
     public void talentTreeAdvancementsAreRegisteredByMinecraftLoader(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
         List<String> advancementPaths = List.of(
@@ -1088,6 +1356,478 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
             helper.assertTrue(server.getAdvancements().get(id) != null,
                     "Minecraft 26.3 must register advancement " + id);
         }
+        for (String path : List.of("a_remnant_of_an_oath", "the_first_vow", "defender_of_the_realm", "slayers_duty", "shield_of_the_realm", "guardian_of_the_village", "a_cure_for_the_plague")) {
+            Identifier id = Identifier.fromNamespaceAndPath("arcanevault", path);
+            helper.assertTrue(server.getAdvancements().get(id) != null,
+                    "Minecraft 26.3 must register Oathbound Stage 1 advancement " + id);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void heirloomRecipeProducesMarkedEchoShard(GameTestHelper helper) {
+        List<ItemStack> grid = List.of(
+                new ItemStack(Items.GOLD_INGOT), new ItemStack(Items.TOTEM_OF_UNDYING), new ItemStack(Items.GOLD_INGOT),
+                new ItemStack(Items.SHIELD), DamagedHeirloomItem.createStack(), new ItemStack(Items.SHIELD),
+                new ItemStack(Items.GOLD_INGOT), new ItemStack(Items.IRON_BLOCK), new ItemStack(Items.GOLD_INGOT)
+        );
+        CraftingInput input = CraftingInput.of(3, 3, grid);
+        Optional<RecipeHolder<CraftingRecipe>> recipe = helper.getLevel().getServer().getRecipeManager()
+                .getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel(), (ResourceKey<Recipe<?>>) null);
+        helper.assertTrue(recipe.isPresent(), "The 3x3 Oathkeeper's Heirloom recipe must be registered");
+        if (recipe.isPresent()) {
+            ItemStack result = recipe.get().value().assemble(input);
+            helper.assertTrue(OathboundService.isMarkedHeirloom(result),
+                    "The recipe output must carry the ArcaneVault Heirloom marker");
+            helper.assertTrue(result.is(Items.ECHO_SHARD), "The Heirloom must remain a vanilla Echo Shard");
+            List<String> expectedLore = List.of(
+                    "A remnant of an oath sworn long ago.",
+                    "The legacy of a knight who once protected the realm.",
+                    "Required for First Forging.");
+            List<String> recipeLore = result.get(DataComponents.LORE).lines().stream()
+                    .map(line -> line.getString()).toList();
+            List<String> serviceLore = OathboundService.createHeirloom().get(DataComponents.LORE).lines().stream()
+                    .map(line -> line.getString()).toList();
+            helper.assertTrue(recipeLore.equals(expectedLore) && serviceLore.equals(expectedLore),
+                    "Crafting recipe and service-created Heirloom must share the three exact official lore lines");
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void ordinaryEchoShardCannotForgeOathboundSword(GameTestHelper helper) {
+        ItemStack ordinaryShard = new ItemStack(Items.ECHO_SHARD);
+        helper.assertTrue(!OathboundService.isMarkedHeirloom(ordinaryShard),
+                "An ordinary Echo Shard must not satisfy the Heirloom marker check");
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.giveExperienceLevels(200);
+        helper.assertTrue(!OathboundService.canTakeFirstForging(
+                        player, new ItemStack(Items.DIAMOND_SWORD), ordinaryShard),
+                "An ordinary Echo Shard must not satisfy the First Forging input validation");
+        helper.assertTrue(OathboundService.canTakeFirstForging(
+                        player, new ItemStack(Items.DIAMOND_SWORD), OathboundService.createHeirloom()),
+                "Only the marked Heirloom may satisfy the First Forging input validation");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void anvilShowsTwoHundredLevelCostAndCommitsOnlyOnTake(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.giveExperienceLevels(200);
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.getLevel().setBlock(pos, Blocks.ANVIL.defaultBlockState(), 3);
+
+        AnvilMenu menu = new AnvilMenu(1, player.getInventory(),
+                ContainerLevelAccess.create(helper.getLevel(), pos));
+        player.containerMenu = menu;
+        Slot targetSlot = menu.getSlot(0);
+        Slot heirloomSlot = menu.getSlot(1);
+        helper.assertTrue(heirloomSlot.mayPlace(OathboundService.createHeirloom()),
+                "The vanilla Anvil additional slot must accept a marked Oathkeeper's Heirloom");
+        ItemStack priorWorkSword = new ItemStack(Items.DIAMOND_SWORD);
+        priorWorkSword.set(DataComponents.REPAIR_COST, 127);
+        targetSlot.set(priorWorkSword);
+        heirloomSlot.set(OathboundService.createHeirloom());
+        menu.createResult();
+
+        helper.assertTrue(menu.getCost() == 200, "First Forging preview must show exactly 200 levels");
+        helper.assertTrue(!menu.getSlot(2).getItem().isEmpty(), "The Anvil must show the Oathbound Sword output");
+        helper.assertTrue(menu.getSlot(2).mayPickup(player),
+                "The output must be takeable at 200 levels despite vanilla's 39-level limit");
+
+        menu.clicked(2, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        ItemStack carried = menu.getCarried();
+        helper.assertTrue(OathboundService.isOathbound(carried),
+                "Taking the output must commit an Oathbound Sword with a UUID");
+        helper.assertTrue(player.experienceLevel == 0, "Exactly 200 XP levels must be charged");
+        helper.assertTrue(menu.getSlot(0).getItem().isEmpty(), "The original sword input must be consumed");
+        helper.assertTrue(menu.getSlot(1).getItem().isEmpty(), "Exactly one Heirloom must be consumed");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void anvilAdditionalSlotSupportsNormalClickPlacementAndExtraction(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.getLevel().setBlock(pos, Blocks.ANVIL.defaultBlockState(), 3);
+
+        AnvilMenu menu = new AnvilMenu(3, player.getInventory(),
+                ContainerLevelAccess.create(helper.getLevel(), pos));
+        player.containerMenu = menu;
+
+        menu.getSlot(3).set(new ItemStack(Items.DIAMOND_SWORD));
+        menu.clicked(3, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getCarried().is(Items.DIAMOND_SWORD),
+                "Normal pickup must take the target sword from the player inventory");
+        menu.clicked(0, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getCarried().isEmpty()
+                        && menu.getSlot(0).getItem().is(Items.DIAMOND_SWORD),
+                "Normal click must place the target sword in the first Anvil input");
+
+        menu.getSlot(4).set(OathboundService.createHeirloom());
+        menu.clicked(4, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        helper.assertTrue(OathboundService.isMarkedHeirloom(menu.getCarried()),
+                "Normal pickup must preserve the Heirloom marker");
+        menu.clicked(1, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getCarried().isEmpty()
+                        && menu.getSlot(0).getItem().is(Items.DIAMOND_SWORD)
+                        && OathboundService.isMarkedHeirloom(menu.getSlot(1).getItem()),
+                "Clicking the additional input must fill slot 1 without overwriting slot 0");
+
+        menu.clicked(1, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        helper.assertTrue(menu.getSlot(1).getItem().isEmpty()
+                        && OathboundService.isMarkedHeirloom(menu.getCarried()),
+                "Normal pickup from the additional input must return the Heirloom to the cursor");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void anvilShiftClickMovesHeirloomIntoAndOutOfAdditionalSlot(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        BlockPos pos = helper.absolutePos(new BlockPos(1, 1, 1));
+        helper.getLevel().setBlock(pos, Blocks.ANVIL.defaultBlockState(), 3);
+
+        AnvilMenu menu = new AnvilMenu(4, player.getInventory(),
+                ContainerLevelAccess.create(helper.getLevel(), pos));
+        player.containerMenu = menu;
+        menu.getSlot(0).set(new ItemStack(Items.DIAMOND_SWORD));
+        menu.getSlot(4).set(OathboundService.createHeirloom());
+
+        ItemStack shiftedIntoAnvil = menu.quickMoveStack(player, 4);
+        helper.assertTrue(OathboundService.isMarkedHeirloom(shiftedIntoAnvil),
+                "Shift-click from inventory must move the marked Heirloom into the additional input");
+        helper.assertTrue(menu.getSlot(0).getItem().is(Items.DIAMOND_SWORD)
+                        && OathboundService.isMarkedHeirloom(menu.getSlot(1).getItem())
+                        && menu.getSlot(4).getItem().isEmpty(),
+                "Shift-click must keep the first input intact and place the Heirloom in slot 1");
+
+        ItemStack shiftedOutOfAnvil = menu.quickMoveStack(player, 1);
+        helper.assertTrue(OathboundService.isMarkedHeirloom(shiftedOutOfAnvil),
+                "Shift-click from the additional input must return the same marked Heirloom");
+        helper.assertTrue(menu.getSlot(1).getItem().isEmpty(),
+                "Shift-click extraction must clear the additional input slot");
+
+        boolean returnedToInventory = false;
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (OathboundService.isMarkedHeirloom(player.getInventory().getItem(i))) {
+                returnedToInventory = true;
+                break;
+            }
+        }
+        helper.assertTrue(returnedToInventory,
+                "The extracted Heirloom must be present in the player's inventory, not stuck in the menu");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void firstForgingRejectsInsufficientLevelsWithoutMutatingInputs(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.giveExperienceLevels(199);
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack heirloom = OathboundService.createHeirloom();
+        ItemStack output = OathboundService.createFirstForgingPreview(sword);
+        int catalystCount = heirloom.getCount();
+
+        helper.assertTrue(!OathboundService.canTakeFirstForging(player, sword, heirloom),
+                "199 levels must be rejected");
+        helper.assertTrue(player.experienceLevel == 199 && heirloom.getCount() == catalystCount,
+                "Rejected First Forging must not charge XP or consume the Heirloom");
+        helper.assertTrue(!OathboundService.isOathbound(output),
+                "A preview must not receive an authoritative UUID before output is taken");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void firstForgingCreatesUniqueUuidAndWorldRegistryEntry(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.giveExperienceLevels(200);
+        ItemStack sword = new ItemStack(Items.NETHERITE_SWORD);
+        ItemStack heirloom = OathboundService.createHeirloom();
+        ItemStack output = sword.copy();
+
+        helper.assertTrue(OathboundService.commitFirstForging(player, sword, heirloom, output),
+                "A valid Netherite Sword and marked Heirloom should commit");
+        UUID id = OathboundService.getWeaponUuid(output);
+        helper.assertTrue(id != null, "A unique UUID must be written to the forged weapon");
+        helper.assertTrue(OathboundSavedData.get(player.level().getServer()).containsWeapon(id),
+                "The UUID must be registered in World Persistent Registry");
+        player.giveExperienceLevels(200);
+        ItemStack secondSword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack secondOutput = secondSword.copy();
+        helper.assertTrue(OathboundService.commitFirstForging(
+                        player, secondSword, OathboundService.createHeirloom(), secondOutput),
+                "A second valid forging must also commit");
+        helper.assertTrue(!id.equals(OathboundService.getWeaponUuid(secondOutput)),
+                "Two separately forged swords must never share a UUID");
+        helper.assertTrue(output.get(DataComponents.ENCHANTMENTS) == null
+                        || output.get(DataComponents.ENCHANTMENTS).isEmpty(),
+                "First Forging must not grant Oathstrike I or any enchantment");
+        helper.assertTrue("Oathbound Sword".equals(output.getHoverName().getString()),
+                "The forged item must use the Oathbound Sword name");
+        var firstVow = player.level().getServer().getAdvancements().get(
+                Identifier.fromNamespaceAndPath("arcanevault", "the_first_vow"));
+        helper.assertTrue(firstVow != null
+                        && player.getAdvancements().getOrStartProgress(firstVow).isDone(),
+                "A successful First Forging must award The First Vow advancement");
+        helper.assertTrue(output.hasFoil(), "The Oathbound Sword must display enchantment glint");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathboundItemEntitySurvivesFireLavaExplosionCactusAndDespawn(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.giveExperienceLevels(200);
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack output = sword.copy();
+        helper.assertTrue(OathboundService.commitFirstForging(
+                        player, sword, OathboundService.createHeirloom(), output),
+                "Test setup must create a valid Oathbound Sword");
+
+        ItemEntity entity = new ItemEntity(helper.getLevel(), 1.5, 2.0, 1.5, output);
+        helper.getLevel().addFreshEntity(entity);
+        entity.tick();
+        helper.assertTrue(entity.getAge() == -32768, "Oathbound ItemEntity must use unlimited lifetime");
+        helper.assertTrue(entity.fireImmune(), "Oathbound ItemEntity must be fire immune on client and server");
+        helper.assertTrue(!entity.hurtServer(helper.getLevel(), helper.getLevel().damageSources().inFire(), 20.0F),
+                "Fire damage must not destroy the Oathbound ItemEntity");
+        helper.assertTrue(!entity.hurtServer(helper.getLevel(), helper.getLevel().damageSources().lava(), 20.0F),
+                "Lava damage must not destroy the Oathbound ItemEntity");
+        helper.assertTrue(!entity.hurtServer(helper.getLevel(), helper.getLevel().damageSources().cactus(), 20.0F),
+                "Cactus damage must not destroy the Oathbound ItemEntity");
+        helper.assertTrue(entity.ignoreExplosion(null), "Explosions must ignore the Oathbound ItemEntity");
+        helper.assertTrue(entity.isAlive(), "The protected Oathbound ItemEntity must remain alive");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathboundSoulboundItemIsStashedAndRestoredOnRespawn(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.giveExperienceLevels(200);
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack output = sword.copy();
+        helper.assertTrue(OathboundService.commitFirstForging(
+                        player, sword, OathboundService.createHeirloom(), output),
+                "Test setup must create an Oathbound Sword");
+        player.getInventory().setItem(0, output);
+
+        OathboundService.captureSoulbound(player);
+        helper.assertTrue(player.getInventory().getItem(0).isEmpty(),
+                "Soulbound capture must remove the sword from ordinary death drops");
+        OathboundService.restoreSoulbound(player);
+        helper.assertTrue(OathboundService.isOathbound(player.getInventory().getItem(0)),
+                "Soulbound restore must return the same Oathbound identity to the player");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void uuidSurvivesContainerTransferAndDiamondToNetheriteSmithingCopy(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.giveExperienceLevels(200);
+        ItemStack diamond = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack bound = diamond.copy();
+        helper.assertTrue(OathboundService.commitFirstForging(
+                        player, diamond, OathboundService.createHeirloom(), bound),
+                "Test setup must create an Oathbound Diamond Sword");
+        UUID originalId = OathboundService.getWeaponUuid(bound);
+
+        SimpleContainer chest = new SimpleContainer(9);
+        chest.setItem(4, bound.copy());
+        ItemStack transferred = chest.getItem(4);
+        helper.assertTrue(originalId.equals(OathboundService.getWeaponUuid(transferred)),
+                "Container storage must preserve the exact Sword UUID");
+
+        BlockPos pos = helper.absolutePos(new BlockPos(2, 1, 1));
+        helper.getLevel().setBlock(pos, Blocks.SMITHING_TABLE.defaultBlockState(), 3);
+        SmithingMenu menu = new SmithingMenu(2, player.getInventory(),
+                ContainerLevelAccess.create(helper.getLevel(), pos));
+        player.containerMenu = menu;
+        menu.getSlot(0).set(new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE));
+        menu.getSlot(1).set(transferred.copy());
+        menu.getSlot(2).set(new ItemStack(Items.NETHERITE_INGOT));
+        menu.createResult();
+        helper.assertTrue(menu.getSlot(3).getItem().is(Items.NETHERITE_SWORD),
+                "Vanilla Smithing must produce a Netherite Sword");
+        menu.clicked(3, 0, net.minecraft.world.inventory.ContainerInput.PICKUP, player);
+        ItemStack netherite = menu.getCarried();
+        helper.assertTrue(originalId.equals(OathboundService.getWeaponUuid(netherite)),
+                "The actual Smithing output transaction must preserve the same UUID");
+        helper.assertTrue(OathboundService.isOathbound(netherite),
+                "The Netherite upgrade must remain Oathbound");
+        helper.succeed();
+    }
+
+
+    @GameTest
+    public void whirlwindUsesTwoSweepsNoCooldownAndLungeActivationCounts(GameTestHelper helper) {
+        helper.assertTrue(OathstrikeService.getWhirlwindSweepThreshold() == 2,
+                "Two successful Sweeping Attacks must trigger Whirlwind");
+        helper.assertTrue(OathstrikeService.isWhirlwindReady(0L, Long.MAX_VALUE)
+                        && OathstrikeService.isWhirlwindReady(1_000L, 100_000L),
+                "Whirlwind must not retain an internal or hidden cooldown");
+        helper.assertTrue(OathstrikeService.getWhirlwindXpCost() == 8,
+                "Each Whirlwind activation must still cost eight Leyline XP");
+        helper.assertTrue(OathstrikeService.getLungeWhirlwindActivationCount(false) == 1
+                        && OathstrikeService.getLungeWhirlwindActivationCount(true) == 2,
+                "A missed Targeted Lunge must activate once and a hit must activate twice");
+        helper.assertTrue(OathstrikeService.getLungeWhirlwindSweepCredits(false) == 1
+                        && OathstrikeService.getLungeWhirlwindSweepCredits(true) == 2,
+                "Each Lunge-origin Whirlwind activation must add one future Sweep credit");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void targetedLungeVelocityClampsAtSafeStopAndPreservesVerticalMotion(GameTestHelper helper) {
+        Vec3 nearVelocity = OathstrikeService.getLungeDashVelocity(
+                new Vec3(0.4D, 0.42D, -0.2D), new Vec3(1.0D, 8.0D, 0.0D), 0.25D, 1.15D);
+        helper.assertTrue(Math.abs(nearVelocity.x - 0.25D) < 1.0E-6D
+                        && Math.abs(nearVelocity.y - 0.42D) < 1.0E-6D
+                        && Math.abs(nearVelocity.z) < 1.0E-6D,
+                "Targeted Lunge must clamp horizontal speed to the remaining safe-stop distance and preserve Y velocity");
+
+        Vec3 stoppedVelocity = OathstrikeService.getLungeDashVelocity(
+                new Vec3(0.8D, -0.31D, 0.6D), new Vec3(1.0D, 0.0D, 0.0D), 0.0D, 1.15D);
+        helper.assertTrue(Math.abs(stoppedVelocity.x) < 1.0E-6D
+                        && Math.abs(stoppedVelocity.y + 0.31D) < 1.0E-6D
+                        && Math.abs(stoppedVelocity.z) < 1.0E-6D,
+                "Stopping a dash must cancel horizontal pull without erasing vertical motion");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void samsaraKarmaOverflowReducesCooldownByTwoTicksPerPoint(GameTestHelper helper) {
+        OathstrikeSavedData.PlayerProgress progress = new OathstrikeSavedData.PlayerProgress();
+        progress.karma = 97;
+        progress.samsaraCooldownUntil = 1_000L;
+
+        int overflow = OathstrikeService.applyKarmaGain(progress, 10, 100L);
+        helper.assertTrue(overflow == 7 && progress.karma == 100,
+                "Karma must cap at 100 and report all seven overflow points");
+        helper.assertTrue(progress.samsaraCooldownUntil == 986L,
+                "Seven overflow Karma must reduce the remaining cooldown by fourteen ticks");
+
+        progress.samsaraCooldownUntil = 981L;
+        int additionalOverflow = OathstrikeService.applyKarmaGain(progress, 5, 980L);
+        helper.assertTrue(additionalOverflow == 5 && progress.samsaraCooldownUntil == 980L,
+                "Cooldown reduction must clamp at the current tick and never become negative");
+        helper.assertTrue(OathstrikeService.getSamsaraExplosionDamage() == 15.0F,
+                "Samsara area damage must be exactly fifteen");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void samsaraOrbKarmaKeepsFourPointRemainder(GameTestHelper helper) {
+        helper.assertTrue(OathstrikeService.getSamsaraOrbKarma(4) == 0
+                        && OathstrikeService.getSamsaraOrbRemainder(4) == 4,
+                "Four base XP must remain as a four-point remainder");
+        helper.assertTrue(OathstrikeService.getSamsaraOrbKarma(5) == 1
+                        && OathstrikeService.getSamsaraOrbRemainder(9) == 4,
+                "Every five base XP must grant one Karma and preserve the 0-4 remainder");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void lungeOriginWhirlwindsSpendExactCostAndCreditFutureSweeps(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        addEnchantment(helper, sword, OATHSTRIKE, 5);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+
+        LeylineSavedData bank = LeylineSavedData.get(player.level().getServer());
+        bank.recordExperience(player.getUUID(), 360, 2_000);
+        helper.assertTrue(bank.getBalance(player.getUUID()).bank() == 24,
+                "The fixture must begin with enough Leyline XP for a miss plus a hit combo");
+
+        OathstrikeService.triggerLungeWhirlwinds(player, false);
+        OathstrikeSavedData.PlayerProgress progress = OathstrikeSavedData.get(player.level().getServer())
+                .get(player.getUUID());
+        helper.assertTrue(bank.getBalance(player.getUUID()).bank() == 16
+                        && progress.sweepAttackCount == 1,
+                "A missed Targeted Lunge must pay for one Whirlwind and add one future Sweep credit");
+
+        OathstrikeService.triggerLungeWhirlwinds(player, true);
+        helper.assertTrue(bank.getBalance(player.getUUID()).bank() == 0
+                        && progress.sweepAttackCount == 2,
+                "A hit Targeted Lunge must pay for exactly two Whirlwinds and add two Sweep credits");
+
+        bank.recordExperience(player.getUUID(), 120, 2_000);
+        OathstrikeService.onVanillaSweepAttack(player);
+        helper.assertTrue(bank.getBalance(player.getUUID()).bank() == 0
+                        && progress.sweepAttackCount == 0,
+                "The next ordinary successful Sweep must consume the accumulated Lunge credits without recursion");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void ordinaryWhirlwindTriggersAfterTwoSweepsWithoutCooldown(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        addEnchantment(helper, sword, OATHSTRIKE, 4);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+        LeylineSavedData bank = LeylineSavedData.get(player.level().getServer());
+        bank.recordExperience(player.getUUID(), 240, 2_000);
+
+        OathstrikeService.onVanillaSweepAttack(player);
+        OathstrikeSavedData.PlayerProgress progress = OathstrikeSavedData.get(player.level().getServer())
+                .get(player.getUUID());
+        helper.assertTrue(progress.sweepAttackCount == 1
+                        && bank.getBalance(player.getUUID()).bank() == 16,
+                "One successful Sweep must only accumulate one credit");
+        OathstrikeService.onVanillaSweepAttack(player);
+        helper.assertTrue(progress.sweepAttackCount == 0
+                        && bank.getBalance(player.getUUID()).bank() == 8,
+                "The second successful Sweep must trigger one Whirlwind and spend eight Leyline XP");
+        OathstrikeService.onVanillaSweepAttack(player);
+        OathstrikeService.onVanillaSweepAttack(player);
+        helper.assertTrue(progress.sweepAttackCount == 0
+                        && bank.getBalance(player.getUUID()).bank() == 0,
+                "A second two-Sweep sequence must trigger immediately with no cooldown");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void whirlwindAnimationUsesSequentialClockwiseOrCounterclockwiseAngles(GameTestHelper helper) {
+        double clockwiseStart = OathstrikeService.getWhirlwindAnimationAngle(0, true, 0.0D);
+        double clockwiseNext = OathstrikeService.getWhirlwindAnimationAngle(1, true, 0.0D);
+        double counterclockwiseStart = OathstrikeService.getWhirlwindAnimationAngle(0, false, 0.0D);
+        double counterclockwiseNext = OathstrikeService.getWhirlwindAnimationAngle(1, false, 0.0D);
+        helper.assertTrue(clockwiseNext > clockwiseStart
+                        && counterclockwiseNext < counterclockwiseStart,
+                "Sequential Whirlwind particles must support both randomized rotation directions");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void samsaraExplosionDamagesHostileMobsButNotItsUser(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        float playerHealthBefore = player.getHealth();
+        net.minecraft.world.entity.monster.zombie.Zombie zombie =
+                new net.minecraft.world.entity.monster.zombie.Zombie(EntityTypes.ZOMBIE, player.level());
+        zombie.setPos(player.getX() + 2.0D, player.getY(), player.getZ());
+        player.level().addFreshEntity(zombie);
+        zombie.setNoAi(true);
+        zombie.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);
+        float zombieHealthBefore = zombie.getHealth();
+
+        helper.assertTrue(OathstrikeService.isSamsaraEnemyTarget(player, zombie),
+                "A nearby hostile Zombie must pass the Samsara enemy filter");
+        helper.assertTrue(!OathstrikeService.isSamsaraEnemyTarget(player, player),
+                "The Samsara user must fail the area-damage target filter");
+        int hitCount = OathstrikeService.applySamsaraExplosion(player, helper.getLevel());
+        helper.assertTrue(hitCount == 1,
+                "The server-side Samsara burst must hit exactly one hostile mob; hitCount=" + hitCount);
+        helper.assertTrue(Math.abs((zombieHealthBefore - zombie.getHealth()) - 15.0F) < 0.01F,
+                "The Samsara burst must deal exactly fifteen damage; before=" + zombieHealthBefore
+                        + ", after=" + zombie.getHealth());
+        helper.assertTrue(Math.abs(player.getHealth() - playerHealthBefore) < 0.01F,
+                "The Samsara user must never be included in their own area damage");
         helper.succeed();
     }
 
@@ -1095,4 +1835,15 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);
     }
+    private static ItemStack createRegisteredOathboundSword(ServerPlayer player) {
+        player.giveExperienceLevels(200);
+        ItemStack input = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack output = input.copy();
+        if (!OathboundService.commitFirstForging(player, input, OathboundService.createHeirloom(), output)) {
+            throw new IllegalStateException("Failed to create Oathbound Sword for GameTest");
+        }
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, output);
+        return output;
+    }
+
 }

@@ -13,10 +13,17 @@ import java.util.Locale;
 public final class ArcaneVaultClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { OathstrikeHudState.clear(); OathvolleyHudState.clear(); SamsaraClientState.clear(); OathboundQuestClientState.clear(); });
         com.usuup.arcanevault.client.TalentScreenMouseEvents.register();
         LeylineClientNetworking.register();
         LeylineClientInput.register();
         OathstrikeClientInput.register();
+        OathstrikeClientNetworking.register();
+        OathvolleyClientNetworking.register();
+        OathvolleyClientInput.register();
+        OathboundQuestClientNetworking.register();
+        OathstrikeHud.register();
+        OathvolleyHud.register();
         LeylineHud.register();
         QuarryHud.register();
         ItemTooltipCallback.EVENT.register((stack, context, tooltipType, lines) -> {
@@ -26,8 +33,49 @@ public final class ArcaneVaultClient implements ClientModInitializer {
 
             WellspringVesselService.appendTooltip(stack, lines);
             appendQuarryTooltip(stack, lines);
+            appendSamsaraTooltip(stack, lines);
+            appendOathboundQuestTooltip(stack, lines);
 
         });
+    }
+
+    private static void appendOathboundQuestTooltip(ItemStack stack, java.util.List<Component> lines) {
+        java.util.UUID weaponId = OathboundService.getWeaponUuid(stack);
+        if (weaponId == null) return;
+        lines.add(Component.translatable("tooltip.arcanevault.oathbound.quests.title").withStyle(ChatFormatting.GOLD));
+        OathboundQuestClientState.Progress p = OathboundQuestClientState.get(weaponId);
+        if (p == null) {
+            lines.add(Component.translatable("tooltip.arcanevault.oathbound.quests.sync").withStyle(ChatFormatting.DARK_GRAY));
+            return;
+        }
+        lines.add(Component.translatable("tooltip.arcanevault.oathbound.quests.defender", p.defenderOfTheRealm()).withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("tooltip.arcanevault.oathbound.quests.slayer", p.slayersDuty()).withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("tooltip.arcanevault.oathbound.quests.shield", p.shieldOfTheRealm()).withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("tooltip.arcanevault.oathbound.quests.guardian", p.guardianOfTheVillage()).withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("tooltip.arcanevault.oathbound.quests.cure", p.aCureForThePlague()).withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable(p.isComplete() ? "tooltip.arcanevault.oathbound.quests.complete"
+                : "tooltip.arcanevault.oathbound.quests.locked").withStyle(p.isComplete() ? ChatFormatting.GREEN : ChatFormatting.DARK_GRAY));
+    }
+
+    private static void appendSamsaraTooltip(ItemStack stack, java.util.List<Component> lines) {
+        if (OathstrikeEnchantment.getLevel(stack) < 5) return;
+        lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.title").withStyle(ChatFormatting.GOLD));
+        lines.add(Component.literal(SamsaraClientState.formatStackLabel()).withStyle(ChatFormatting.GOLD));
+        if (SamsaraClientState.isAvailable()) {
+            int cooldownTicks = SamsaraClientState.getCooldownTicks();
+            if (cooldownTicks > 0) {
+                lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.cooldown",
+                        OathstrikeService.formatSamsaraDuration(cooldownTicks)).withStyle(ChatFormatting.YELLOW));
+            } else {
+                lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.cooldown_ready").withStyle(ChatFormatting.GREEN));
+            }
+        }
+        ChatFormatting statusColor = !SamsaraClientState.isAvailable() ? ChatFormatting.DARK_GRAY
+                : SamsaraClientState.isReady() ? ChatFormatting.GREEN
+                : SamsaraClientState.getKarma() >= OathstrikeService.SAMSARA_MAX_KARMA ? ChatFormatting.YELLOW : ChatFormatting.AQUA;
+        lines.add(Component.translatable(SamsaraClientState.getTooltipStatusKey()).withStyle(statusColor));
+        lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.gain").withStyle(ChatFormatting.GRAY));
+        lines.add(Component.translatable("tooltip.arcanevault.oathstrike.samsara.orb_gain").withStyle(ChatFormatting.DARK_GRAY));
     }
 
     private static void appendQuarryTooltip(ItemStack stack, java.util.List<Component> lines) {
@@ -83,8 +131,7 @@ public final class ArcaneVaultClient implements ClientModInitializer {
                         .withStyle(ChatFormatting.RED));
             } else {
                 double remainingSeconds = remainingTicks / 20.0D;
-                lines.add(Component.literal(String.format(Locale.ROOT,
-                                "Next stack decay: %.1fs", remainingSeconds))
+                lines.add(Component.literal(String.format(Locale.ROOT, "Next stack decay: %.1fs", remainingSeconds))
                         .withStyle(ChatFormatting.YELLOW));
             }
         }

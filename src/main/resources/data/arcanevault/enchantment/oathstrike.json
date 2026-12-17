@@ -19,7 +19,7 @@
     "minecraft:netherite_sword"
   ],
   "weight": 1,
-  "max_level": 10,
+  "max_level": 5,
   "min_cost": {
     "base": 1,
     "per_level_above_first": 1

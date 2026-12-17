@@ -3,7 +3,7 @@
     "sounds": [
       {
         "name": "arcanevault:enchantment/oathstrike/parry",
-        "volume": 1
+        "volume": 1.45
       }
     ]
   }

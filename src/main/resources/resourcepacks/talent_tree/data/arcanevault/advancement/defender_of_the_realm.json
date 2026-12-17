@@ -1,0 +1,24 @@
+{
+  "parent": "arcanevault:the_first_vow",
+  "display": {
+    "icon": {
+      "id": "minecraft:bell"
+    },
+    "title": {
+      "text": "Defender of the Realm"
+    },
+    "description": {
+      "text": "Win five Raids while wielding an Oathbound Sword.",
+      "color": "gray"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": {
+    "complete": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

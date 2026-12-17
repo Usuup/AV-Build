@@ -5,6 +5,7 @@ import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
 import net.fabricmc.loader.api.FabricLoader;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.advancements.AdvancementHolder;
@@ -21,13 +22,10 @@ public final class ArcaneVault implements ModInitializer {
 
     @Override
     public void onInitialize() {
-        // Register the Talent Tree as a real built-in data pack, following Penchant's
-        // ResourceLoader registration pattern. Keeping it in a dedicated resourcepacks/
-        // folder makes its advancements visible to the server's data-pack loader.
         ResourceLoader.registerBuiltinPack(
                 Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree"),
                 FabricLoader.getInstance().getModContainer(MOD_ID).orElseThrow(),
-                Component.literal("ArcaneVault Talent Tree"),
+                Component.literal("ArcaneVault Talent Tree & Oathbound"),
                 PackActivationType.DEFAULT_ENABLED
         );
 
@@ -46,10 +44,16 @@ public final class ArcaneVault implements ModInitializer {
         OathstrikeSounds.register();
         OathstrikeService.register();
         OathstrikeNetworking.register();
+        OathvolleyService.register();
+        OathboundQuestNetworking.register();
+        OathboundQuestService.register();
+        DamagedHeirloomItem.register();
+        OathboundRemnantService.register();
 
-        // Unlock the vanilla Talent Tree tab when a player joins the world.
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
+            OathboundService.restoreSoulbound(player);
+            OathboundQuestService.syncPlayer(player);
             PenchantProgressIntegration.onPlayerJoin(player);
             Identifier rootId = Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree/root");
             AdvancementHolder root = server.getAdvancements().get(rootId);
@@ -58,13 +62,19 @@ public final class ArcaneVault implements ModInitializer {
             }
         });
 
+        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            OathboundService.restoreSoulbound(newPlayer);
+            OathboundQuestService.syncPlayer(newPlayer);
+        });
+
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             AlveusRepairService.release(handler.getPlayer());
             OathstrikeService.onDisconnect(handler.getPlayer());
+            OathvolleyService.onDisconnect(handler.getPlayer());
+            OathboundQuestService.onDisconnect(handler.getPlayer());
             PenchantProgressIntegration.onPlayerDisconnect(handler.getPlayer());
         });
 
-        // Quarry progresses only after a successfully completed block break.
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
             if (player instanceof ServerPlayer serverPlayer
                     && level instanceof ServerLevel serverLevel) {
@@ -72,14 +82,14 @@ public final class ArcaneVault implements ModInitializer {
             }
         });
 
-        // Preservation reacts only to an attack that was actually blocked.
         ServerLivingEntityEvents.AFTER_DAMAGE.register(
                 (entity, source, baseDamageTaken, damageTaken, blocked) -> {
                     if (entity instanceof ServerPlayer player && blocked) {
                         PreservationEnchantment.onSuccessfulBlock(player);
+                        OathboundQuestService.onSuccessfulShieldBlock(player);
                     }
                 });
 
-        LOGGER.info("ArcaneVault initialized (Thermal Glide, Tailwind, Quarry, Preservation, Leyline, Wellspring, Alveus, Oathstrike).");
+        LOGGER.info("ArcaneVault initialized (Wellspring, Leyline, Alveus, Oathstrike, Oathbound Stages 1-2).");
     }
 }

@@ -11,6 +11,7 @@ import java.util.UUID;
 public final class OathstrikeSavedData extends SavedData {
  private static final Codec<PlayerProgress> PROGRESS_CODEC=RecordCodecBuilder.create(i->i.group(
   Codec.INT.optionalFieldOf("karma",0).forGetter(p->p.karma),
+  Codec.INT.optionalFieldOf("samsaraOrbXpRemainder",0).forGetter(p->p.samsaraOrbXpRemainder),
   Codec.INT.optionalFieldOf("parryCount",0).forGetter(p->p.parryCount),
   Codec.INT.optionalFieldOf("parryStunKills",0).forGetter(p->p.parryStunKills),
   Codec.INT.optionalFieldOf("strikeCritKills",0).forGetter(p->p.strikeCritKills),
@@ -34,11 +35,11 @@ public final class OathstrikeSavedData extends SavedData {
  public PlayerProgress get(UUID id){String key=id.toString();PlayerProgress p=players.get(key);if(p==null){p=new PlayerProgress();players.put(key,p);setDirty();}return p;}
  public void markDirty(){setDirty();}
  public static final class PlayerProgress {
-  public int karma,parryCount,parryStunKills,strikeCritKills,lungeStreak,bestLungeStreak,sweepAttackCount,whirlwindMastery,samsaraQuestCycles,activeCycleKills;
+  public int karma,samsaraOrbXpRemainder,parryCount,parryStunKills,strikeCritKills,lungeStreak,bestLungeStreak,sweepAttackCount,whirlwindMastery,samsaraQuestCycles,activeCycleKills;
   public long whirlwindCooldownUntil,samsaraCooldownUntil,activeCycleDeadline;
   public PlayerProgress(){}
-  public PlayerProgress(int karma,int parryCount,int parryStunKills,int strikeCritKills,int lungeStreak,int bestLungeStreak,int sweepAttackCount,long whirlwindCooldownUntil,int whirlwindMastery,long samsaraCooldownUntil,int samsaraQuestCycles,int activeCycleKills,long activeCycleDeadline){
-   this.karma=Math.max(0,Math.min(100,karma));this.parryCount=Math.max(0,parryCount);this.parryStunKills=Math.max(0,parryStunKills);this.strikeCritKills=Math.max(0,strikeCritKills);this.lungeStreak=Math.max(0,lungeStreak);this.bestLungeStreak=Math.max(0,bestLungeStreak);this.sweepAttackCount=Math.max(0,sweepAttackCount);this.whirlwindCooldownUntil=whirlwindCooldownUntil;this.whirlwindMastery=Math.max(0,whirlwindMastery);this.samsaraCooldownUntil=samsaraCooldownUntil;this.samsaraQuestCycles=Math.max(0,samsaraQuestCycles);this.activeCycleKills=Math.max(0,activeCycleKills);this.activeCycleDeadline=activeCycleDeadline;
+  public PlayerProgress(int karma,int samsaraOrbXpRemainder,int parryCount,int parryStunKills,int strikeCritKills,int lungeStreak,int bestLungeStreak,int sweepAttackCount,long whirlwindCooldownUntil,int whirlwindMastery,long samsaraCooldownUntil,int samsaraQuestCycles,int activeCycleKills,long activeCycleDeadline){
+   this.karma=Math.max(0,Math.min(100,karma));this.samsaraOrbXpRemainder=Math.max(0,Math.min(4,samsaraOrbXpRemainder));this.parryCount=Math.max(0,parryCount);this.parryStunKills=Math.max(0,parryStunKills);this.strikeCritKills=Math.max(0,strikeCritKills);this.lungeStreak=Math.max(0,lungeStreak);this.bestLungeStreak=Math.max(0,bestLungeStreak);this.sweepAttackCount=Math.max(0,sweepAttackCount);this.whirlwindCooldownUntil=whirlwindCooldownUntil;this.whirlwindMastery=Math.max(0,whirlwindMastery);this.samsaraCooldownUntil=samsaraCooldownUntil;this.samsaraQuestCycles=Math.max(0,samsaraQuestCycles);this.activeCycleKills=Math.max(0,activeCycleKills);this.activeCycleDeadline=activeCycleDeadline;
   }
  }
 }

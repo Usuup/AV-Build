@@ -23,7 +23,8 @@ QUARRY_ENCHANTMENT = "quarry"
 PRESERVATION_ENCHANTMENT = "preservation"
 LEYLINE_ENCHANTMENT = "leyline"
 OATHSTRIKE_ENCHANTMENT = "oathstrike"
-ALL_ENCHANTMENTS = {*ELYTRA_ENCHANTMENTS, QUARRY_ENCHANTMENT, PRESERVATION_ENCHANTMENT, LEYLINE_ENCHANTMENT, OATHSTRIKE_ENCHANTMENT}
+OATHVOLLEY_ENCHANTMENT = "oathvolley"
+ALL_ENCHANTMENTS = {*ELYTRA_ENCHANTMENTS, QUARRY_ENCHANTMENT, PRESERVATION_ENCHANTMENT, LEYLINE_ENCHANTMENT, OATHSTRIKE_ENCHANTMENT, OATHVOLLEY_ENCHANTMENT}
 EXPECTED_UNIQUE = {f"arcanevault:{name}" for name in ELYTRA_ENCHANTMENTS} | {
     "arcanevault:leyline"
 }
@@ -376,14 +377,33 @@ def validate_oathstrike_enchantment(root: Path) -> None:
     for field in ("weight", "max_level", "anvil_cost"):
         require_non_negative_int(data.get(field), f"{path}.{field}")
     require(data["weight"] > 0, f"{path}.weight: must be greater than zero")
-    require(data["max_level"] == 10,
-            f"{path}.max_level: Oathstrike must retain the undecided Level X ceiling")
+    require(data["max_level"] == 5,
+            f"{path}.max_level: Stage 2 Oathstrike must remain capped at Level V")
     validate_cost(data.get("min_cost"), f"{path}.min_cost")
     validate_cost(data.get("max_cost"), f"{path}.max_cost")
     require(data["max_cost"]["base"] >= data["min_cost"]["base"],
             f"{path}: max_cost.base must not be less than min_cost.base")
     require(isinstance(data.get("slots"), list) and "mainhand" in data["slots"],
             f"{path}.slots: Oathstrike must include mainhand")
+    require_object(data.get("effects"), f"{path}.effects")
+
+
+def validate_oathvolley_enchantment(root: Path) -> None:
+    """Validate Oathvolley's native crossbow enchantment definition."""
+    path = root / "data" / "arcanevault" / "enchantment" / "oathvolley.json"
+    data = require_object(load_json(path), str(path))
+    description = require_object(data.get("description"), f"{path}.description")
+    require(description.get("translate") == "enchantment.arcanevault.oathvolley", f"{path}: unexpected translation key")
+    require(data.get("supported_items") == "#minecraft:enchantable/crossbow", f"{path}: Oathvolley must support crossbows only")
+    require(data.get("primary_items") == "#minecraft:enchantable/crossbow", f"{path}: Oathvolley primary items must match supported crossbows")
+    require(data.get("max_level") == 3, f"{path}: Oathvolley must be Level III")
+    for field in ("weight", "max_level", "anvil_cost"):
+        require_non_negative_int(data.get(field), f"{path}.{field}")
+    require(data["weight"] > 0, f"{path}.weight: must be greater than zero")
+    validate_cost(data.get("min_cost"), f"{path}.min_cost")
+    validate_cost(data.get("max_cost"), f"{path}.max_cost")
+    require(data["max_cost"]["base"] >= data["min_cost"]["base"], f"{path}: max_cost.base must not be less than min_cost.base")
+    require(data.get("slots") == ["mainhand"], f"{path}.slots: Oathvolley must include mainhand")
     require_object(data.get("effects"), f"{path}.effects")
 
 
@@ -714,6 +734,7 @@ def main() -> int:
     validate_preservation_enchantment(root)
     validate_leyline_enchantment(root)
     validate_oathstrike_enchantment(root)
+    validate_oathvolley_enchantment(root)
     validate_tags(root)
     validate_language(root)
     validate_oathstrike_sounds(root)
@@ -721,7 +742,7 @@ def main() -> int:
     validate_talent_tree(root)
 
     print(f"Validated JSON syntax for {len(json_files)} resource files.")
-    print(f"Validated Minecraft enchantment structure including Oathstrike, Penchant definitions/exclusions, Parry sound resources, loot profile={profile}, embedded build profile, tags, and en_us translations.")
+    print(f"Validated Minecraft enchantment structure including Oathstrike and Oathvolley, Penchant definitions/exclusions, Parry sound resources, loot profile={profile}, embedded build profile, tags, and en_us translations.")
     return 0
 
 

@@ -1,15 +1,89 @@
 package com.usuup.arcanevault.mixin;
 
+import com.usuup.arcanevault.OathboundService;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AnvilMenu;
+import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyArg;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/**
- * Common-side AnvilMenu integration point.
- *
- * Transaction rules currently live in CustomAnvilTransaction; menu injections
- * are intentionally not declared until the exact 26.3 AnvilMenu take/preview
- * path has been verified.
- */
+import java.util.function.Predicate;
+
+/** Adds a server-authoritative 200-level First Forging path to the vanilla Anvil. */
 @Mixin(AnvilMenu.class)
 public abstract class AnvilMenuMixin {
+    /**
+     * Extend only the vanilla additional-input predicate. Keeping the original Slot instance
+     * preserves ItemCombinerMenu's click, quick-move, extraction, and synchronization behavior.
+     */
+    @ModifyArg(
+            method = "createInputSlotDefinitions",
+            at = @At(
+                    value = "INVOKE",
+                    target = "Lnet/minecraft/world/inventory/ItemCombinerMenuSlotDefinition$Builder;withSlot(IIILjava/util/function/Predicate;)Lnet/minecraft/world/inventory/ItemCombinerMenuSlotDefinition$Builder;",
+                    ordinal = 1
+            ),
+            index = 3
+    )
+    private static Predicate<ItemStack> arcanevault$allowHeirloomInAdditionalSlot(
+            Predicate<ItemStack> vanillaPredicate) {
+        return stack -> OathboundService.isMarkedHeirloom(stack) || vanillaPredicate.test(stack);
+    }
+
+    @Inject(method = "createResult", at = @At("HEAD"), cancellable = true)
+    private void arcanevault$createFirstForgingPreview(CallbackInfo ci) {
+        Container input = ((ItemCombinerMenuAccessor) this).arcanevault$getInputSlots();
+        ItemStack target = input.getItem(0);
+        ItemStack heirloom = input.getItem(1);
+        if (!OathboundService.isMarkedHeirloom(heirloom)) {
+            return;
+        }
+
+        ItemStack preview = OathboundService.createFirstForgingPreview(target);
+        ((ItemCombinerMenuAccessor) this).arcanevault$getResultSlots().setItem(0, preview);
+        ((AnvilMenuAccessor) this).arcanevault$getCostDataSlot()
+                .set(preview.isEmpty() ? 0 : OathboundService.FIRST_FORGING_XP_COST);
+        ((AnvilMenuAccessor) this).arcanevault$setRepairItemCountCost(preview.isEmpty() ? 0 : 1);
+        ci.cancel();
+    }
+
+    @Inject(method = "mayPickup", at = @At("HEAD"), cancellable = true)
+    private void arcanevault$validateFirstForgingPickup(Player player, boolean hasItem,
+                                                        CallbackInfoReturnable<Boolean> cir) {
+        Container input = ((ItemCombinerMenuAccessor) this).arcanevault$getInputSlots();
+        if (!OathboundService.isMarkedHeirloom(input.getItem(1))) {
+            return;
+        }
+        cir.setReturnValue(hasItem && OathboundService.canTakeFirstForging(
+                player, input.getItem(0), input.getItem(1)));
+    }
+
+    @Inject(method = "onTake", at = @At("HEAD"), cancellable = true)
+    private void arcanevault$commitFirstForging(Player player, ItemStack carried, CallbackInfo ci) {
+        Container input = ((ItemCombinerMenuAccessor) this).arcanevault$getInputSlots();
+        ItemStack heirloom = input.getItem(1);
+        if (!OathboundService.isMarkedHeirloom(heirloom)) {
+            return;
+        }
+
+        // Client prediction must follow vanilla; only the server commits identity.
+        if (!(player instanceof ServerPlayer serverPlayer)) {
+            return;
+        }
+        if (!OathboundService.commitFirstForging(serverPlayer, input.getItem(0), heirloom, carried)) {
+            carried.setCount(0);
+            ci.cancel();
+            return;
+        }
+
+        // Let vanilla AnvilMenu.onTake apply the fixed 200-level cost,
+        // consume the target plus one Heirloom, and retain normal Anvil wear/sound.
+        ((AnvilMenuAccessor) this).arcanevault$setRepairItemCountCost(1);
+    }
 }
