@@ -453,10 +453,10 @@ public final class OathboundRemnantService {
                 state.nextMeleeAttackTick = now + 18L + husk.getRandom().nextInt(5);
             }
             if (now >= state.nextTalentTick) {
-                boolean whirlwind = husk.getRandom().nextBoolean();
-                if (whirlwind) {
+                BossMeleeTalent talent = chooseBossMeleeTalent(husk.getRandom().nextBoolean(), distance);
+                if (talent == BossMeleeTalent.WHIRLWIND) {
                     OathstrikeService.executeBossWhirlwind(husk, level);
-                } else if (distance >= 6.0D && distance <= 14.0D) {
+                } else if (talent == BossMeleeTalent.LUNGE) {
                     OathstrikeService.executeBossLunge(husk, target, level);
                 }
                 state.nextTalentTick = now + 60L;
@@ -477,7 +477,7 @@ public final class OathboundRemnantService {
         }
     }
 
-    private static void maintainRemnantGlow(Husk husk) {
+    static void maintainRemnantGlow(Husk husk) {
         husk.setGlowingTag(true);
         if (!husk.hasEffect(MobEffects.GLOWING)) {
             husk.addEffect(new MobEffectInstance(MobEffects.GLOWING, -1, 0, false, false, false));
@@ -494,6 +494,14 @@ public final class OathboundRemnantService {
         int y = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         husk.getNavigation().moveTo(x + 0.5D, y, z + 0.5D, 0.065D);
         state.nextRoamTick = now + 60L + husk.getRandom().nextInt(41);
+    }
+
+    enum BossMeleeTalent { WHIRLWIND, LUNGE, NONE }
+
+    static BossMeleeTalent chooseBossMeleeTalent(boolean whirlwindRoll, double distance) {
+        if (whirlwindRoll) return BossMeleeTalent.WHIRLWIND;
+        return Double.isFinite(distance) && distance >= 6.0D && distance <= 14.0D
+                ? BossMeleeTalent.LUNGE : BossMeleeTalent.NONE;
     }
 
     static double getRoamRadius(double randomValue) {

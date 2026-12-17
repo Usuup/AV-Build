@@ -669,12 +669,12 @@ public final class OathstrikeService {
   REQUESTS.remove(player.getUUID());PARRY_HEARTBEATS.remove(player.getUUID());COOLDOWNS.put(player.getUUID(),now+getParrySuccessCooldownTicks());
   performParry(victim,attacker,src,amount,player);return false;
  }
- private static boolean isParryableDamage(DamageSource source){
+ static boolean isParryableDamage(DamageSource source){
   if(source==null)return false;
   return shouldParryDamageSource(source.is(DamageTypeTags.BYPASSES_INVULNERABILITY),
     "starve".equals(source.type().msgId()),source.is(DamageTypes.THORNS));
  }
- private static void performParry(LivingEntity defender,LivingEntity attacker,DamageSource source,float incomingDamage,ServerPlayer parryingPlayer){
+ static void performParry(LivingEntity defender,LivingEntity attacker,DamageSource source,float incomingDamage,ServerPlayer parryingPlayer){
   if(source.getDirectEntity() instanceof Projectile projectile)projectile.discard();
   if(attacker!=null){
    attacker.knockback(0.35D,defender.getX()-attacker.getX(),defender.getZ()-attacker.getZ(),source,incomingDamage);

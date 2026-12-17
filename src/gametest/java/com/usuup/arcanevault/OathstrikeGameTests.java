@@ -7,6 +7,10 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.monster.zombie.Husk;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -62,7 +66,15 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(!OathstrikeService.isParryHeartbeatFresh(113,100),"Missing heartbeat expires the guard after twelve ticks"); h.succeed();
  }
  @GameTest public void parryDoesNotApplySlowOrMovementSpeedModifier(GameTestHelper h){
-  h.assertTrue(!OathstrikeService.shouldParryDamageSource(false,true),"Parry excludes starvation without adding a status effect");
+  Husk defender=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  Husk attacker=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  if(defender==null||attacker==null)throw new AssertionError("Could not create Parry test entities");
+  defender.setPos(2,2,2);attacker.setPos(3,2,2);
+  h.getLevel().addFreshEntity(defender);h.getLevel().addFreshEntity(attacker);
+  double speedBefore=attacker.getAttributeValue(Attributes.MOVEMENT_SPEED);
+  OathstrikeService.performParry(defender,attacker,h.getLevel().damageSources().mobAttack(defender),4.0F,null);
+  h.assertTrue(Math.abs(attacker.getAttributeValue(Attributes.MOVEMENT_SPEED)-speedBefore)<0.000001D,"Successful Parry does not modify movement speed");
+  h.assertTrue(!attacker.hasEffect(MobEffects.SLOWNESS),"Successful Parry does not apply Slowness");
   h.assertTrue(OathstrikeService.shouldParryDamageSource(false,false),"Ordinary parry remains enabled");
   h.succeed();
  }
@@ -77,6 +89,8 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(!OathstrikeService.shouldParryDamageSource(true,false),"Damage bypassing invulnerability cannot be parried");
   h.assertTrue(!OathstrikeService.shouldParryDamageSource(false,true),"Starvation is explicitly excluded");
   h.assertTrue(OathstrikeService.shouldParryDamageSource(false,false,true),"Thorns reflection is explicitly parryable even when classified separately");
+  ServerPlayer holder=h.makeMockServerPlayerInLevel();
+  h.assertTrue(OathstrikeService.isParryableDamage(h.getLevel().damageSources().thorns(holder)),"Actual Thorns DamageSource is accepted by the Parry filter");
   h.succeed();
  }
 @GameTest public void strikeCriticalChanceIsSeventyFivePercent(GameTestHelper h){

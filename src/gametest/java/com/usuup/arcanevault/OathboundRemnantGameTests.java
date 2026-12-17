@@ -69,6 +69,9 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         if (husk == null) throw new AssertionError("Could not create Remnant");
         OathboundRemnantService.prepareRemnant(husk, h.getLevel());
         h.assertTrue(husk.hasEffect(MobEffects.GLOWING), "Remnant receives the permanent Glowing effect at spawn");
+        husk.removeEffect(MobEffects.GLOWING);
+        OathboundRemnantService.maintainRemnantGlow(husk);
+        h.assertTrue(husk.hasEffect(MobEffects.GLOWING), "Glowing is reapplied after milk or dispel on the next server tick");
         h.assertTrue(husk.getAttributeValue(Attributes.MAX_HEALTH) == 90.0D, "One-phase boss health is fixed");
         h.succeed();
     }
@@ -91,6 +94,9 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
     @GameTest public void remnantRoamingAndPillarGeometryStayWithinSpecification(GameTestHelper h) {
         h.assertTrue(OathboundRemnantService.getRoamRadius(0.0D) == 8.0D, "Roaming radius starts at eight blocks");
         h.assertTrue(OathboundRemnantService.getRoamRadius(1.0D) == 12.0D, "Roaming radius ends at twelve blocks");
+        h.assertTrue(OathboundRemnantService.chooseBossMeleeTalent(true, 6.5D) == OathboundRemnantService.BossMeleeTalent.WHIRLWIND, "Random melee choice can select Whirlwind");
+        h.assertTrue(OathboundRemnantService.chooseBossMeleeTalent(false, 6.5D) == OathboundRemnantService.BossMeleeTalent.LUNGE, "Random melee choice can select one Lunge in its range");
+        h.assertTrue(OathboundRemnantService.chooseBossMeleeTalent(false, 5.9D) == OathboundRemnantService.BossMeleeTalent.NONE, "Lunge is excluded below six blocks");
         h.assertTrue(OathboundRemnantService.getSpawnPillarPointCount() == 120, "Pillar ring uses 120 points per layer");
         h.assertTrue(OathboundRemnantService.getSpawnPillarLayerCount() == 9, "Pillar ring uses nine vertical layers");
         h.assertTrue(OathboundRemnantService.getSpawnPillarTopY() == 12.3D, "Pillar rises to home Y plus 12.3 blocks");

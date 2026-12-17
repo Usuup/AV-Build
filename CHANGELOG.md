@@ -13,7 +13,7 @@
 - Keep player Oathstrike and Samsara progression tests intact.
 
 ### Verification
-- Upstream private source snapshot: `9c80f516def4c5bd8fa5a8d9fa4041d090da52ff` on `feature/oathbound-stage-2-parry-weakpoints`.
+- Upstream private source snapshot: `b60c982d96e11a71c1dfcc5330eaf46428837e4b` on `feature/oathbound-stage-2-parry-weakpoints`.
 - AV-Build Build and GameTest verification: pending after API correction and snapshot resync.
 
 ## [Unreleased] — Better Advancements selected-node interaction
