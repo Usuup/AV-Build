@@ -1317,3 +1317,18 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 5. **Verifikasi:** Build #532 dan GameTest #378 gagal pada compileJava; snapshot koreksi diuji lewat CI berikutnya.
 6. **Dampak:** Damage, cooldown, dan perilaku tetap sama; hanya implementasi marker proyektil dan tipe partikel yang berubah.
 7. **Referensi:** [Build #532](https://github.com/Usuup/AV-Build/actions/runs/49991135671) — [GameTest #378](https://github.com/Usuup/AV-Build/actions/runs/49991135676).
+
+
+---
+
+### ArcaneVault 2.7.0 — Kesalahan AV-012 — 17/12/2026
+
+**Status:** Sisa marker scoreboard pada boss volley dibersihkan; CI rerun pending.
+
+1. **Gejala:** Build #533 dan GameTest #379 gagal compileJava pada satu referensi `PINNING_TAG` yang tertinggal di jalur boss volley.
+2. **Penyebab:** Refactor marker panah dari entity tags ke set UUID server-side sudah memperbarui jalur pemain, tetapi satu jalur proyektil boss masih menggunakan konstanta lama.
+3. **Perbaikan:** Tandai UUID proyektil boss pada `PINNING_PROJECTILES`, sehingga event damage mengonsumsi marker yang sama dengan jalur Pinning Bolt pemain.
+4. **Pencegahan:** Setelah refactor state lintas jalur, cari semua penggunaan konstanta lama sebelum push.
+5. **Verifikasi:** Build #533 dan GameTest #379 gagal compileJava; commit koreksi akan diuji oleh CI berikutnya.
+6. **Dampak:** Tidak mengubah damage atau cooldown; memperbaiki penandaan boss projectile.
+7. **Referensi:** [Build #533](https://github.com/Usuup/AV-Build/actions/runs/49991455551) — [GameTest #379](https://github.com/Usuup/AV-Build/actions/runs/49991455588).

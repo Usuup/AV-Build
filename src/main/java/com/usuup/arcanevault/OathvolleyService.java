@@ -88,7 +88,7 @@ public final class OathvolleyService {
   if(now>=BOSS_SKYFALL.getOrDefault(id,0L)){BOSS_SKYFALL.put(id,now+SKYFALL_COOLDOWN_TICKS);fireSkyfall(boss,target,level,1.5F);return;}
   if(now>=BOSS_PINNING.getOrDefault(id,0L)){BOSS_PINNING.put(id,now+PINNING_COOLDOWN_TICKS);firePinning(boss,target,level,1.5F);return;}
   ItemStack arrows=new ItemStack(Items.ARROW);Vec3 aim=target.position().add(target.getDeltaMovement().scale(Math.max(1.0D,boss.distanceTo(target)/3.0D))).add(0,target.getBbHeight()*0.45D,0).subtract(boss.getEyePosition()).normalize();
-  for(int i=-1;i<=1;i++){AbstractArrow a=createArrow(boss,crossbow,level);a.setBaseDamage(4.5D*1.5D);a.pickup=AbstractArrow.Pickup.DISALLOWED;a.addTag(PINNING_TAG);Vec3 d=new Vec3(aim.x-aim.z*i*0.035D,aim.y,aim.z+aim.x*i*0.035D).normalize();Projectile.spawnProjectileUsingShoot(a,level,arrows,d.x,d.y,d.z,3.0F,0.0F);}
+  for(int i=-1;i<=1;i++){AbstractArrow a=createArrow(boss,crossbow,level);a.setBaseDamage(4.5D*1.5D);a.pickup=AbstractArrow.Pickup.DISALLOWED;PINNING_PROJECTILES.add(a.getUUID());Vec3 d=new Vec3(aim.x-aim.z*i*0.035D,aim.y,aim.z+aim.x*i*0.035D).normalize();Projectile.spawnProjectileUsingShoot(a,level,arrows,d.x,d.y,d.z,3.0F,0.0F);}
   level.playSound(null,boss.blockPosition(),SoundEvents.CROSSBOW_SHOOT,SoundSource.HOSTILE,1.2F,0.8F);
  }
  private static void tickServer(MinecraftServer server){
