@@ -27,7 +27,11 @@ jobs:
           test "$CATEGORY_REGISTRATIONS" -eq 1
           grep -Fq 'ChargedProjectiles charged = stack.get(DataComponents.CHARGED_PROJECTILES);' src/main/java/com/usuup/arcanevault/OathvolleyClientInput.java
           grep -Fq 'ChargedProjectiles charged=p.getMainHandItem().get(DataComponents.CHARGED_PROJECTILES);' src/main/java/com/usuup/arcanevault/OathvolleyService.java
-          grep -Fq 'return 0.08D;' src/main/java/com/usuup/arcanevault/OathboundRemnantService.java
+          grep -Fq 'return 0.065D;'
+          grep -Fq 'getBossSkyfallArrowCount(){return 24;}' src/main/java/com/usuup/arcanevault/OathvolleyService.java
+          grep -Fq 'getBossSkyfallDamageMultiplier(){return 1.25F;}' src/main/java/com/usuup/arcanevault/OathvolleyService.java
+          grep -Fq 'getBossRapidFireShotCount(){return 5;}' src/main/java/com/usuup/arcanevault/OathvolleyService.java
+          grep -Fq 'tickBossRapidFire(husk, level, now)' src/main/java/com/usuup/arcanevault/OathboundRemnantService.java src/main/java/com/usuup/arcanevault/OathboundRemnantService.java
           grep -Fq 'vanillaEnchantment("quick_charge"), 5' src/main/java/com/usuup/arcanevault/OathboundRemnantService.java
           if grep -nE 'ClientboundSet(Subtitle|Title)TextPacket' src/main/java/com/usuup/arcanevault/OathstrikeService.java; then
             echo "Telegraph must not send HUD title/subtitle packets." >&2
