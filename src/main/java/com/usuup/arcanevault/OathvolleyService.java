@@ -20,11 +20,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.Vec3;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.Map;
 import java.util.UUID;
 public final class OathvolleyService {
  public static final int MAX_CHARGES=500,RAPID_FIRE_TICKS=100,CHARGE_REGEN_TICKS=20,SKYFALL_COOLDOWN_TICKS=400,PINNING_COOLDOWN_TICKS=240;
- private static final String PINNING_TAG="arcanevault:oathvolley_pinning";
+ private static final Set<UUID> PINNING_PROJECTILES=new HashSet<>();
  private static final Map<UUID,PlayerState> PLAYERS=new HashMap<>();
  private static final Map<UUID,Long> BOSS_SKYFALL=new HashMap<>(),BOSS_PINNING=new HashMap<>();
  private static final Map<UUID,Boolean> HUD_VISIBLE=new HashMap<>();
@@ -55,7 +57,7 @@ public final class OathvolleyService {
  private static void fireRapid(ServerPlayer p,LivingEntity target,ServerLevel level){
   ItemStack bow=p.getMainHandItem();AbstractArrow a=createArrow(p,bow,level);double flight=Math.max(1.0D,p.distanceTo(target)/3.2D);
   Vec3 predicted=target.position().add(target.getDeltaMovement().scale(flight)).add(0,target.getBbHeight()*0.45D,0),origin=p.getEyePosition(),aim=predicted.subtract(origin).normalize();
-  a.setPos(origin.x,origin.y-0.1D,origin.z);a.setBaseDamage(2.5D);a.pickup=AbstractArrow.Pickup.DISALLOWED;a.addTag("arcanevault:oathvolley_rapid");
+  a.setPos(origin.x,origin.y-0.1D,origin.z);a.setBaseDamage(2.5D);a.pickup=AbstractArrow.Pickup.DISALLOWED;
   Projectile.spawnProjectileUsingShoot(a,level,new ItemStack(Items.ARROW),aim.x,aim.y,aim.z,3.2F,0.0F);
  }
  private static void fireSkyfall(LivingEntity shooter,LivingEntity target,ServerLevel level,float scale){
@@ -63,7 +65,7 @@ public final class OathvolleyService {
   for(int i=0;i<12;i++){
    double angle=level.getRandom().nextDouble()*Math.PI*2,radius=Math.sqrt(level.getRandom().nextDouble())*10;
    double x=target.getX()+Math.cos(angle)*radius,z=target.getZ()+Math.sin(angle)*radius,y=target.getY()+10+level.getRandom().nextDouble()*2;
-   AbstractArrow a=createArrow(shooter,shooter.getMainHandItem(),level);a.setPos(x,y,z);a.setBaseDamage(5.0D*scale);a.pickup=AbstractArrow.Pickup.DISALLOWED;a.addTag("arcanevault:oathvolley_skyfall");
+   AbstractArrow a=createArrow(shooter,shooter.getMainHandItem(),level);a.setPos(x,y,z);a.setBaseDamage(5.0D*scale);a.pickup=AbstractArrow.Pickup.DISALLOWED;
    Vec3 aim=new Vec3(target.getX()-x,target.getY()+target.getBbHeight()*0.45D-y,target.getZ()-z).normalize();
    Projectile.spawnProjectileUsingShoot(a,level,arrows,aim.x,aim.y,aim.z,3.6F,0.0F);
   }
@@ -72,12 +74,12 @@ public final class OathvolleyService {
  private static void firePinning(LivingEntity shooter,LivingEntity target,ServerLevel level,float scale){
   ItemStack arrows=new ItemStack(Items.ARROW);AbstractArrow a=createArrow(shooter,shooter.getMainHandItem(),level);
   Vec3 origin=shooter.getEyePosition(),predicted=target.position().add(target.getDeltaMovement().scale(Math.max(1.0D,shooter.distanceTo(target)/3.0D))).add(0,target.getBbHeight()*0.45D,0),aim=predicted.subtract(origin).normalize();
-  a.setPos(origin.x,origin.y-0.1D,origin.z);a.setBaseDamage(7.0D*scale);a.pickup=AbstractArrow.Pickup.DISALLOWED;a.addTag(PINNING_TAG);
+  a.setPos(origin.x,origin.y-0.1D,origin.z);a.setBaseDamage(7.0D*scale);a.pickup=AbstractArrow.Pickup.DISALLOWED;PINNING_PROJECTILES.add(a.getUUID());
   Projectile.spawnProjectileUsingShoot(a,level,arrows,aim.x,aim.y,aim.z,3.8F,0.0F);
   level.playSound(null,target.blockPosition(),SoundEvents.CROSSBOW_SHOOT,SoundSource.PLAYERS,1.2F,0.8F);
  }
  private static void onArrowDamage(LivingEntity target,DamageSource source,float base,float taken,boolean blocked){
-  if(blocked||!(source.getDirectEntity() instanceof AbstractArrow arrow)||!arrow.getTags().contains(PINNING_TAG)||!(target.level() instanceof ServerLevel level))return;
+  if(blocked||!(source.getDirectEntity() instanceof AbstractArrow arrow)||!PINNING_PROJECTILES.remove(arrow.getUUID())||!(target.level() instanceof ServerLevel level))return;
   target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS,40,3,false,true,true));
   target.hurtServer(level,target.damageSources().magic(),4.5F);
  }

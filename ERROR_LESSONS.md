@@ -1302,3 +1302,18 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 5. **Verifikasi:** Build #531 dan GameTest #377 gagal pada compileJava; snapshot perbaikan akan diuji ulang melalui CI.
 6. **Dampak:** Tidak mengubah balancing atau desain fitur; hanya koreksi pemanggilan API.
 7. **Referensi:** [Build #531](https://github.com/Usuup/AV-Build/actions/runs/49990767288) — [GameTest #377](https://github.com/Usuup/AV-Build/actions/runs/49990767266).
+
+
+---
+
+### ArcaneVault 2.7.0 — Kesalahan AV-011 — 17/12/2026
+
+**Status:** API corrections applied; CI rerun pending.
+
+1. **Gejala:** Build #532 dan GameTest #378 gagal pada compileJava setelah koreksi sebelumnya.
+2. **Penyebab:** Minecraft 26.3 memakai `ColorParticleOption` untuk FLASH (bukan ParticleType langsung pada overload biasa) dan Entity tidak mengekspos `getTags()` pada AbstractArrow.
+3. **Perbaikan:** Buat FLASH melalui `ColorParticleOption.create`; tandai proyektil Pinning melalui set UUID server-side dan konsumsi penanda satu kali pada event damage.
+4. **Pencegahan:** Hindari membaca scoreboard tags dari entity untuk state proyektil; simpan state khusus di service server dan hapus saat dipakai.
+5. **Verifikasi:** Build #532 dan GameTest #378 gagal pada compileJava; snapshot koreksi diuji lewat CI berikutnya.
+6. **Dampak:** Damage, cooldown, dan perilaku tetap sama; hanya implementasi marker proyektil dan tipe partikel yang berubah.
+7. **Referensi:** [Build #532](https://github.com/Usuup/AV-Build/actions/runs/49991135671) — [GameTest #378](https://github.com/Usuup/AV-Build/actions/runs/49991135676).
