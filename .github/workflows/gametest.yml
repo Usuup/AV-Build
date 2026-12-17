@@ -25,7 +25,7 @@ jobs:
           set -euo pipefail
           CATEGORY_REGISTRATIONS="$(grep -R --include='*.java' -F 'KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,"oathstrike"))' src/main/java | wc -l)"
           test "$CATEGORY_REGISTRATIONS" -eq 1
-          grep -Fq 'OathstrikeClientInput.OATHSTRIKE_CATEGORY' src/main/java/com/usuup/arcanevault/OathvolleyClientInput.java
+          grep -Fq 'CrossbowItem.isCharged(stack)' src/main/java/com/usuup/arcanevault/OathvolleyClientInput.java
           if grep -nE 'ClientboundSet(Subtitle|Title)TextPacket' src/main/java/com/usuup/arcanevault/OathstrikeService.java; then
             echo "Telegraph must not send HUD title/subtitle packets." >&2
             exit 1
