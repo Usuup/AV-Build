@@ -92,7 +92,8 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         if (husk == null) throw new AssertionError("Could not create Husk for Remnant test");
         OathboundRemnantService.prepareRemnant(husk, h.getLevel());
         h.assertTrue(Math.abs(husk.getAttributeValue(Attributes.MAX_HEALTH) - 150.0D) < 0.001D, "Remnant has 150 max health");
-        h.assertTrue(OathstrikeEnchantment.getLevel(husk.getMainHandItem()) == 3, "Iron Sword has Oathstrike III");
+        h.assertTrue(OathstrikeEnchantment.getLevel(husk.getMainHandItem()) == 5, "Iron Sword has Oathstrike V");
+        h.assertTrue(husk.getOffhandItem().isEmpty(), "Boss keeps its backup crossbow internal and leaves offhand empty");
         h.assertTrue(level(h, husk.getOffhandItem(), key("multishot")) == 1, "Crossbow has Multishot I");
         h.assertTrue(level(h, husk.getOffhandItem(), key("flame")) == 1, "Crossbow has Flame I");
         h.assertTrue(husk.hasEffect(MobEffects.FIRE_RESISTANCE), "Fire Resistance protects the boss while Liquid Walker updates");
@@ -211,8 +212,10 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         OathboundRemnantService.prepareRemnant(husk, h.getLevel());
         OathboundRemnantService.selectWeaponForDistance(husk, 12.0D);
         h.assertTrue(husk.getMainHandItem().is(Items.CROSSBOW), "Crossbow selected beyond 7.5 blocks");
+        h.assertTrue(husk.getOffhandItem().isEmpty(), "Ranged swap keeps offhand empty");
         OathboundRemnantService.selectWeaponForDistance(husk, 6.0D);
         h.assertTrue(husk.getMainHandItem().is(Items.IRON_SWORD), "Sword selected at melee range");
+        h.assertTrue(husk.getOffhandItem().isEmpty(), "Melee swap keeps offhand empty");
         h.succeed();
     }
 

@@ -70,6 +70,7 @@ public final class OathboundRemnantService {
     private static final String REMNANT_TAG = "arcanevault:oathbound_remnant";
     private static final Map<UUID, Long> NEXT_SHOT_TICK = new HashMap<>();
     private static final Map<UUID, BossCombatState> BOSS_COMBAT = new HashMap<>();
+    private static final Map<UUID, BossWeaponLoadout> BOSS_WEAPONS = new HashMap<>();
 
     private OathboundRemnantService() {}
 
@@ -174,12 +175,13 @@ public final class OathboundRemnantService {
         husk.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, Integer.MAX_VALUE, 0, true, false, false));
 
         ItemStack sword = new ItemStack(Items.IRON_SWORD);
-        addEnchantment(level, sword, OathstrikeEnchantment.KEY, 3);
+        addEnchantment(level, sword, OathstrikeEnchantment.KEY, 5);
         ItemStack crossbow = new ItemStack(Items.CROSSBOW);
         addEnchantment(level, crossbow, vanillaEnchantment("multishot"), 1);
         addEnchantment(level, crossbow, vanillaEnchantment("flame"), 1);
+        BOSS_WEAPONS.put(husk.getUUID(), new BossWeaponLoadout(sword.copy(), crossbow.copy()));
         husk.setItemSlot(EquipmentSlot.MAINHAND, sword);
-        husk.setItemSlot(EquipmentSlot.OFFHAND, crossbow);
+        husk.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
         husk.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
         husk.setDropChance(EquipmentSlot.OFFHAND, 0.0F);
 
@@ -328,6 +330,7 @@ public final class OathboundRemnantService {
             data.clearBossOrigin();
             NEXT_SHOT_TICK.remove(active);
             BOSS_COMBAT.remove(active);
+            BOSS_WEAPONS.remove(active);
         }
 
         long day = getOverworldDayCount(level);
@@ -419,11 +422,7 @@ public final class OathboundRemnantService {
     }
 
     private static void equipSwordForLunge(Husk husk) {
-        if (husk.getMainHandItem().is(Items.CROSSBOW) && husk.getOffhandItem().is(Items.IRON_SWORD)) {
-            ItemStack crossbow = husk.getMainHandItem();
-            husk.setItemSlot(EquipmentSlot.MAINHAND, husk.getOffhandItem());
-            husk.setItemSlot(EquipmentSlot.OFFHAND, crossbow);
-        }
+        selectWeaponForDistance(husk, 0.0D, false);
     }
 
     private static void enforceTerritory(Husk husk, ServerLevel level, long now) {
@@ -477,14 +476,15 @@ public final class OathboundRemnantService {
     }
 
     private static void selectWeaponForDistance(Husk husk, double distance, boolean ranged) {
-        ItemStack main = husk.getMainHandItem(), off = husk.getOffhandItem();
-        if (ranged && main.is(Items.IRON_SWORD) && off.is(Items.CROSSBOW)) {
-            husk.setItemSlot(EquipmentSlot.MAINHAND, off);
-            husk.setItemSlot(EquipmentSlot.OFFHAND, main);
-        } else if (!ranged && main.is(Items.CROSSBOW) && off.is(Items.IRON_SWORD)) {
-            husk.setItemSlot(EquipmentSlot.MAINHAND, off);
-            husk.setItemSlot(EquipmentSlot.OFFHAND, main);
+        BossWeaponLoadout loadout = BOSS_WEAPONS.get(husk.getUUID());
+        if (loadout == null) return;
+        ItemStack selected = ranged ? loadout.crossbow() : loadout.sword();
+        if (husk.getMainHandItem().is(selected.getItem())) {
+            if (!husk.getOffhandItem().isEmpty()) husk.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
+            return;
         }
+        husk.setItemSlot(EquipmentSlot.MAINHAND, selected.copy());
+        husk.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY);
     }
 
     private static void fireCrossbowVolley(Husk husk, ServerPlayer target, ServerLevel level) {
@@ -573,6 +573,7 @@ public final class OathboundRemnantService {
         data.clearBossOrigin();
         NEXT_SHOT_TICK.remove(husk.getUUID());
         BOSS_COMBAT.remove(husk.getUUID());
+        BOSS_WEAPONS.remove(husk.getUUID());
         OathstrikeService.clearBossLungeState(husk);
         if (!data.claimDamagedHeirloomDrop(System.currentTimeMillis())) return;
         ItemEntity drop = new ItemEntity(level, husk.getX(), husk.getY() + 0.25D, husk.getZ(),
@@ -580,6 +581,8 @@ public final class OathboundRemnantService {
         drop.setDefaultPickUpDelay();
         level.addFreshEntity(drop);
     }
+
+    private record BossWeaponLoadout(ItemStack sword, ItemStack crossbow) {}
 
     private static final class BossCombatState {
         private long nextParryTick;

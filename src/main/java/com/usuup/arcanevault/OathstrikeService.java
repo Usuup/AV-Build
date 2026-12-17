@@ -636,7 +636,7 @@ public final class OathstrikeService {
   if(amount<=0.0F||!isParryableDamage(src))return true;
   LivingEntity attacker=src.getEntity() instanceof LivingEntity living&&living!=victim&&living.isAlive()?living:null;
   if(victim instanceof Husk remnant&&OathboundRemnantService.isRemnant(remnant)
-    &&(OathstrikeEnchantment.getLevel(remnant.getMainHandItem())>=1||OathstrikeEnchantment.getLevel(remnant.getOffhandItem())>=1)
+    &&OathstrikeEnchantment.getLevel(remnant.getMainHandItem())>=1
     &&OathboundRemnantService.isBossParryWindowActive(remnant,remnant.level().getGameTime())){
    performParry(victim,attacker,src,amount,null);return false;
   }
@@ -664,7 +664,7 @@ public final class OathstrikeService {
    level.sendParticles(ParticleTypes.CRIT,x,y,z,15,.35D,.35D,.35D,.12D);
    if(attacker!=null)level.sendParticles(ParticleTypes.WAX_OFF,attacker.getX(),attacker.getY()+attacker.getBbHeight()+.25D,attacker.getZ(),1,0.0D,0.0D,0.0D,0.0D);
    SoundSource category=parryingPlayer==null?SoundSource.HOSTILE:SoundSource.PLAYERS;
-   level.playSound(null,defender.blockPosition(),OathstrikeSounds.PARRY,category,1.6F,.95F+defender.getRandom().nextFloat()*.10F);
+   level.playSound(null,defender.blockPosition(),OathstrikeSounds.PARRY,category,1.0F,.95F+defender.getRandom().nextFloat()*.10F);
    level.playSound(null,defender.blockPosition(),SoundEvents.ANVIL_PLACE,category,.65F,1.8F);
   }
   if(parryingPlayer!=null){
