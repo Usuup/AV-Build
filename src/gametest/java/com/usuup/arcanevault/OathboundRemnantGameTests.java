@@ -104,9 +104,11 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         h.assertTrue(husk.getOffhandItem().isEmpty(), "Boss keeps its backup crossbow internal and leaves offhand empty");
         ItemStack backupCrossbow = OathboundRemnantService.getInternalBackupWeapon(husk);
         h.assertTrue(backupCrossbow.is(Items.CROSSBOW), "Crossbow is stored in the internal boss loadout");
-        h.assertTrue(level(h, backupCrossbow, key("piercing")) == 0, "Internal backup must not have Piercing");
+        h.assertTrue(level(h, backupCrossbow, key("piercing")) == 2, "Internal backup has Piercing II");
         h.assertTrue(level(h, backupCrossbow, ResourceKey.create(Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("arcanevault", "oathvolley"))) == 3, "Internal backup has Oathvolley III");
         h.assertTrue(level(h, backupCrossbow, key("flame")) == 1, "Internal backup has Flame I");
+        h.assertTrue(level(h, backupCrossbow, key("quick_charge")) == 5, "Internal backup has Quick Charge V");
+        h.assertTrue(level(h, backupCrossbow, key("multishot")) == 0, "Internal backup does not have Multishot");
         h.assertTrue(husk.hasEffect(MobEffects.FIRE_RESISTANCE), "Fire Resistance protects the boss while Liquid Walker updates");
         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
             ItemStack armor = husk.getItemBySlot(slot);
@@ -129,13 +131,19 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
     }
 
     @GameTest
-    public void remnantMovementSpeedIsNinetyPercentOfVanillaHusk(GameTestHelper h) {
+    public void remnantMovementSpeedIsFixedAtPointZeroEight(GameTestHelper h) {
         Husk husk = EntityTypes.HUSK.create(h.getLevel(), EntitySpawnReason.EVENT);
         if (husk == null) throw new AssertionError("Could not create Husk for speed test");
-        double vanilla = husk.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue();
         OathboundRemnantService.prepareRemnant(husk, h.getLevel());
-        h.assertTrue(Math.abs(husk.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue() - vanilla * 0.9D) < 0.000001D,
-                "Remnant speed is exactly 0.9x the vanilla Husk base speed");
+        h.assertTrue(Math.abs(husk.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue() - 0.08D) < 0.000001D,
+                "Remnant base movement speed is exactly 0.08");
+        h.assertTrue(Math.abs(OathboundRemnantService.getBossChaseSpeedModifier() - 1.35D) < 0.000001D,
+                "Aggressive chase speed modifier is 1.35");
+        h.assertTrue(OathboundRemnantService.isBossChaseLungeRange(6.0D)
+                && OathboundRemnantService.isBossChaseLungeRange(28.0D)
+                && !OathboundRemnantService.isBossChaseLungeRange(5.99D)
+                && !OathboundRemnantService.isBossChaseLungeRange(28.01D),
+                "Distance Lunge is available from 6 through 28 blocks");
         h.succeed();
     }
 

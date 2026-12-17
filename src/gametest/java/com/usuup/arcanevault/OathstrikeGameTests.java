@@ -567,6 +567,17 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(OathvolleyService.getRapidFireShotCount(0)==1&&OathvolleyService.getRapidFireShotCount(1)==3,"Multishot fires three arrows per charge");
   h.succeed();
  }
+ @GameTest public void oathvolleyPrecisionAimingUsesCenteredClampedLead(GameTestHelper h){
+  net.minecraft.world.entity.monster.zombie.Zombie target=new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE,h.getLevel());
+  target.setPos(2.0D,3.0D,4.0D);target.setDeltaMovement(10.0D,0.0D,0.0D);
+  Vec3 center=target.getBoundingBox().getCenter();Vec3 predicted=OathvolleyService.getPredictedTargetPoint(target,10.0D);
+  h.assertTrue(Math.abs(predicted.distanceTo(center)-1.5D)<0.0001D,"Predictive lead is clamped to 1.5 blocks from hitbox center");
+  target.setDeltaMovement(Vec3.ZERO);
+  h.assertTrue(OathvolleyService.getPredictedTargetPoint(target,10.0D).distanceTo(center)<0.0001D,"Zero target velocity aims at exact hitbox center");
+  h.assertTrue(Math.abs(OathvolleyService.getPrecisionArrowVelocity()-3.2F)<0.0001F
+          &&OathvolleyService.getPrecisionArrowInaccuracy()==0.0F,"Pinning and boss precision arrows use velocity 3.2 and zero inaccuracy");
+  h.succeed();
+ }
  @GameTest public void oathvolleyRequiresAChargedCrossbowForVanillaInput(GameTestHelper h){
   ItemStack crossbow=new ItemStack(Items.CROSSBOW);
   h.assertTrue(!CrossbowItem.isCharged(crossbow),"An uncharged Crossbow must remain available for vanilla loading");

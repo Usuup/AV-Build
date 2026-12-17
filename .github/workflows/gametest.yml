@@ -18,14 +18,17 @@ jobs:
       - name: Verify upstream source commit
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$UPSTREAM" = "929702df848a8d29a687c481bc7f9108983ccc5a"
+          test "$UPSTREAM" = "31e158140b9cfddfca2da9cdedfbce46cb036d1c"
       - name: Validate client input and telegraph invariants
         shell: bash
         run: |
           set -euo pipefail
           CATEGORY_REGISTRATIONS="$(grep -R --include='*.java' -F 'KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,"oathstrike"))' src/main/java | wc -l)"
           test "$CATEGORY_REGISTRATIONS" -eq 1
-          grep -Fq 'CrossbowItem.isCharged(stack)' src/main/java/com/usuup/arcanevault/OathvolleyClientInput.java
+          grep -Fq 'ChargedProjectiles charged = stack.get(DataComponents.CHARGED_PROJECTILES);' src/main/java/com/usuup/arcanevault/OathvolleyClientInput.java
+          grep -Fq 'ChargedProjectiles charged=p.getMainHandItem().get(DataComponents.CHARGED_PROJECTILES);' src/main/java/com/usuup/arcanevault/OathvolleyService.java
+          grep -Fq 'return 0.08D;' src/main/java/com/usuup/arcanevault/OathboundRemnantService.java
+          grep -Fq 'vanillaEnchantment("quick_charge"), 5' src/main/java/com/usuup/arcanevault/OathboundRemnantService.java
           if grep -nE 'ClientboundSet(Subtitle|Title)TextPacket' src/main/java/com/usuup/arcanevault/OathstrikeService.java; then
             echo "Telegraph must not send HUD title/subtitle packets." >&2
             exit 1

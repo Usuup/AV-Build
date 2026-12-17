@@ -2,7 +2,8 @@ package com.usuup.arcanevault;
 
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.ChargedProjectiles;
 import net.minecraft.world.item.ItemStack;
 
 public final class OathvolleyClientInput {
@@ -13,7 +14,7 @@ public final class OathvolleyClientInput {
     }
 
     public static boolean tryHandleRapidFire(Minecraft client) {
-        if (!isChargedOathvolleyCrossbow(client) || !client.hasShiftDown()) {
+        if (!isChargedOathvolleyCrossbow(client) || !client.player.isShiftKeyDown()) {
             return false;
         }
         if (!ClientPlayNetworking.canSend(OathvolleyActivationPayload.TYPE)) {
@@ -51,8 +52,10 @@ public final class OathvolleyClientInput {
         }
 
         ItemStack stack = client.player.getMainHandItem();
-        return stack.getItem() instanceof CrossbowItem
-                && CrossbowItem.isCharged(stack)
+        ChargedProjectiles charged = stack.get(DataComponents.CHARGED_PROJECTILES);
+        boolean isCharged = charged != null && !charged.isEmpty();
+        return stack.getItem() instanceof net.minecraft.world.item.CrossbowItem
+                && isCharged
                 && OathvolleyEnchantment.getLevel(stack) >= 1;
     }
 }

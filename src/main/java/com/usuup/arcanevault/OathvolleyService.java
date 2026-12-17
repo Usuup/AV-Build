@@ -16,6 +16,9 @@ import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.ChargedProjectiles;
+import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.core.Holder;
@@ -42,7 +45,10 @@ public final class OathvolleyService {
  public static int getMaxCharges(){return MAX_CHARGES;} public static int getRapidFireDurationTicks(){return RAPID_FIRE_TICKS;} public static int getSkyfallCooldownTicks(){return SKYFALL_COOLDOWN_TICKS;} public static int getPinningCooldownTicks(){return PINNING_COOLDOWN_TICKS;}
  public static boolean isCooldownReady(long now,long until){return now>=until;}
  public static void activate(ServerPlayer p,int ability){
-  if(p==null||!p.isAlive()||ability<0||ability>2||!p.getMainHandItem().is(Items.CROSSBOW))return;
+  if(p==null||!p.isAlive()||ability<0||ability>2||!(p.getMainHandItem().getItem() instanceof CrossbowItem))return;
+  ChargedProjectiles charged=p.getMainHandItem().get(DataComponents.CHARGED_PROJECTILES);
+  boolean isCharged=charged!=null&&!charged.isEmpty();
+  if(!isCharged)return;
   int level=OathvolleyEnchantment.getLevel(p.getMainHandItem());if(level<1||(ability==1&&level<2)||(ability==2&&level<3))return;
   long now=p.level().getGameTime();PlayerState s=PLAYERS.computeIfAbsent(p.getUUID(),id->new PlayerState(now));s.regenerate(now);
   ServerLevel levelServer=(ServerLevel)p.level();
@@ -63,6 +69,12 @@ public final class OathvolleyService {
   Holder<Enchantment> holder=level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).get(key).orElse(null);
   return holder==null?0:EnchantmentHelper.getItemEnchantmentLevel(holder,stack);
  }
+ public static float getPrecisionArrowVelocity(){return 3.2F;}
+ public static float getPrecisionArrowInaccuracy(){return 0.0F;}
+ static Vec3 getPredictedTargetPoint(LivingEntity target,double flightTicks){
+  Vec3 center=target.getBoundingBox().getCenter();Vec3 lead=target.getDeltaMovement().scale(Math.max(0.0D,flightTicks)*0.22D);
+  if(lead.lengthSqr()>2.25D)lead=lead.normalize().scale(1.5D);return center.add(lead);
+ }
  public static float getRapidFireVelocity(){return 3.15F;}
  public static float getRapidFireInaccuracy(){return 0.25F;}
  public static int getRapidFireInterval(int quickChargeLevel){return Math.max(2,4-Math.max(0,quickChargeLevel));}
@@ -70,8 +82,7 @@ public final class OathvolleyService {
  private static Vec3 predictAim(LivingEntity shooter,LivingEntity target,double speed){
   Vec3 origin=shooter.getEyePosition();
   double flight=Math.max(1.0D,shooter.distanceTo(target)/Math.max(0.1D,speed));
-  Vec3 predicted=target.position().add(target.getDeltaMovement().scale(flight)).add(0,target.getBbHeight()*0.45D,0);
-  return predicted.subtract(origin).normalize();
+  return getPredictedTargetPoint(target,flight).subtract(origin).normalize();
  }
  private static Vec3 rotateYaw(Vec3 direction,double degrees){
   double radians=Math.toRadians(degrees),cos=Math.cos(radians),sin=Math.sin(radians);
@@ -104,17 +115,18 @@ public final class OathvolleyService {
    double angle=level.getRandom().nextDouble()*Math.PI*2,radius=Math.sqrt(level.getRandom().nextDouble())*10;
    double x=target.getX()+Math.cos(angle)*radius,z=target.getZ()+Math.sin(angle)*radius,y=target.getY()+10+level.getRandom().nextDouble()*2;
    AbstractArrow a=createArrow(shooter,shooter.getMainHandItem(),level);a.setPos(x,y,z);a.setBaseDamage(5.0D*scale);a.pickup=AbstractArrow.Pickup.DISALLOWED;
-   Vec3 aim=new Vec3(target.getX()-x,target.getY()+target.getBbHeight()*0.45D-y,target.getZ()-z).normalize();
+   Vec3 center=target.getBoundingBox().getCenter();Vec3 aim=center.subtract(x,y,z).normalize();
    Projectile.spawnProjectileUsingShoot(a,level,arrows,aim.x,aim.y,aim.z,3.6F,0.0F);
   }
   level.playSound(null,target.blockPosition(),SoundEvents.CROSSBOW_SHOOT,SoundSource.PLAYERS,1.0F,0.65F);
  }
  private static void firePinning(LivingEntity shooter,LivingEntity target,ServerLevel level,float scale){
   ItemStack arrows=new ItemStack(Items.ARROW);AbstractArrow a=createArrow(shooter,shooter.getMainHandItem(),level);
-  Vec3 origin=shooter.getEyePosition(),predicted=target.position().add(target.getDeltaMovement().scale(Math.max(1.0D,shooter.distanceTo(target)/3.0D))).add(0,target.getBbHeight()*0.45D,0),aim=predicted.subtract(origin).normalize();
+  Vec3 origin=shooter.getEyePosition();double flight=Math.max(1.0D,shooter.distanceTo(target)/getPrecisionArrowVelocity());
+  Vec3 aim=getPredictedTargetPoint(target,flight).subtract(origin).normalize();
   a.setPos(origin.x,origin.y-0.1D,origin.z);a.setBaseDamage(7.0D*scale);a.pickup=AbstractArrow.Pickup.DISALLOWED;PINNING_PROJECTILES.add(a.getUUID());
   applyCrossbowEnchantments(a,shooter.getMainHandItem(),level);
-  Projectile.spawnProjectileUsingShoot(a,level,arrows,aim.x,aim.y,aim.z,3.15F,0.25F);
+  Projectile.spawnProjectileUsingShoot(a,level,arrows,aim.x,aim.y,aim.z,getPrecisionArrowVelocity(),getPrecisionArrowInaccuracy());
   level.playSound(null,target.blockPosition(),SoundEvents.CROSSBOW_SHOOT,SoundSource.PLAYERS,1.2F,0.8F);
  }
  private static void onArrowDamage(LivingEntity target,DamageSource source,float base,float taken,boolean blocked){
@@ -126,8 +138,9 @@ public final class OathvolleyService {
   if(boss==null||target==null||level==null||crossbow==null||crossbow.isEmpty())return;long now=level.getGameTime();UUID id=boss.getUUID();
   if(now>=BOSS_SKYFALL.getOrDefault(id,0L)){BOSS_SKYFALL.put(id,now+SKYFALL_COOLDOWN_TICKS);fireSkyfall(boss,target,level,1.5F);return;}
   if(now>=BOSS_PINNING.getOrDefault(id,0L)){BOSS_PINNING.put(id,now+PINNING_COOLDOWN_TICKS);firePinning(boss,target,level,1.5F);return;}
-  ItemStack arrows=new ItemStack(Items.ARROW);Vec3 aim=target.position().add(target.getDeltaMovement().scale(Math.max(1.0D,boss.distanceTo(target)/3.0D))).add(0,target.getBbHeight()*0.45D,0).subtract(boss.getEyePosition()).normalize();
-  for(int i=-1;i<=1;i++){AbstractArrow a=createArrow(boss,crossbow,level);a.setBaseDamage(4.5D*1.5D);a.pickup=AbstractArrow.Pickup.DISALLOWED;PINNING_PROJECTILES.add(a.getUUID());Vec3 d=new Vec3(aim.x-aim.z*i*0.035D,aim.y,aim.z+aim.x*i*0.035D).normalize();Projectile.spawnProjectileUsingShoot(a,level,arrows,d.x,d.y,d.z,3.0F,0.0F);}
+  ItemStack arrows=new ItemStack(Items.ARROW);double flight=Math.max(1.0D,boss.distanceTo(target)/getPrecisionArrowVelocity());
+  Vec3 aim=getPredictedTargetPoint(target,flight).subtract(boss.getEyePosition()).normalize();
+  for(int i=-1;i<=1;i++){AbstractArrow a=createArrow(boss,crossbow,level);a.setBaseDamage(4.5D*1.5D);a.pickup=AbstractArrow.Pickup.DISALLOWED;PINNING_PROJECTILES.add(a.getUUID());Vec3 d=new Vec3(aim.x-aim.z*i*0.035D,aim.y,aim.z+aim.x*i*0.035D).normalize();Projectile.spawnProjectileUsingShoot(a,level,arrows,d.x,d.y,d.z,3.2F,0.0F);}
   level.playSound(null,boss.blockPosition(),SoundEvents.CROSSBOW_SHOOT,SoundSource.HOSTILE,1.2F,0.8F);
  }
  private static void tickServer(MinecraftServer server){
