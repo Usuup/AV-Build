@@ -1353,7 +1353,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 ### ArcaneVault 2.7.0 — Kesalahan AV-014 — 17/12/2026
 
-**Status:** Hotfix source applied; public Build/GameTest and manual client startup verification pending.
+**Status:** Source hotfix committed; Build #542 succeeded; GameTest #388 passed 134/134; manual client startup verification pending.
 **Repository:** https://github.com/Usuup/ArcaneVault
 **Branch:** `feature/oathbound-stage-2-five-oaths`
 **Tahap error:** Client startup / key mapping registration / combat telegraph rendering
@@ -1380,8 +1380,10 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 5. **Hasil aktual?**
    - Source patch diterapkan pada `OathstrikeClientInput.java`, `OathvolleyClientInput.java`, dan `OathstrikeService.java`.
-   - Build/GameTest publik dan startup client manual belum diverifikasi pada saat entri ini dibuat.
-   - CI harus memeriksa bahwa hanya satu registrasi kategori Oathstrike yang ada, Oathvolley memakai konstanta bersama, dan service telegraph tidak mengandung title/subtitle packet.
+   - Build #542 sukses: kompilasi, resource validation, JAR/profile/content verification, dan artifact upload lulus ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50002641504)).
+   - GameTest #388 sukses: **134/134 required tests passed** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50002641510)). Source invariant checks untuk kategori tunggal, pemakaian ulang instance, world-space particles, GLOWING, sound packet target, dan ketiadaan title/subtitle packet lulus pada kedua workflow.
+   - Artifact: [AV-test-Oathbound-Stage2-Five-Oaths.zip](https://github.com/Usuup/AV-Build/actions/runs/50002641504/artifacts/17092435657), SHA-256 ZIP `813a63e5118201c12459331ad23f6892b8e5b660619d81896a5d0a5c9baaedc5`. JAR di dalam artifact adalah `arcane-vault-2.7.0.jar`.
+   - Startup client manual masih menunggu uji langsung Minecraft 26.3; CI server GameTest bukan bukti client startup.
 
 6. **Kalau tidak sesuai?**
    - Ambil crash report/latest.log dari client 26.3 dan pastikan JAR hotfix yang dipakai bukan artifact lama.
