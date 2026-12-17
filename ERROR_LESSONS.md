@@ -1347,3 +1347,49 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 5. **Verifikasi:** GameTest #380: 132/134 passed, dua tes balancing lama gagal; commit tes baru akan diverifikasi lewat CI berikutnya.
 6. **Dampak:** Hanya nama dan assertion GameTest; gameplay tetap sesuai spesifikasi 2.7.0.
 7. **Referensi:** [GameTest #380](https://github.com/Usuup/AV-Build/actions/runs/49991737430).
+
+
+---
+
+### ArcaneVault 2.7.0 — Kesalahan AV-014 — 17/12/2026
+
+**Status:** Hotfix source applied; public Build/GameTest and manual client startup verification pending.
+**Repository:** https://github.com/Usuup/ArcaneVault
+**Branch:** `feature/oathbound-stage-2-five-oaths`
+**Tahap error:** Client startup / key mapping registration / combat telegraph rendering
+
+1. **Apa yang salah?**
+   - Client startup melempar `ExceptionInInitializerError` ketika `OathvolleyClientInput.<clinit>` mendaftarkan kategori `arcanevault:oathstrike` yang sudah didaftarkan oleh `OathstrikeClientInput`.
+   - Telegraph serangan masih mengirim title/subtitle glyph ke layar. Kilatan FLASH tunggal berada di world position, tetapi belum memiliki percikan bintang 3D yang terfokus.
+
+2. **Mengapa salah?**
+   - **Akar penyebab crash: Confirmed.** Dua class input membuat registrasi `KeyMapping.Category` dengan identifier yang sama. Registry menolak identifier duplikat saat class kedua diinisialisasi.
+   - **Akar penyebab visual: Confirmed.** `emitAttackTelegraph` mengirim `ClientboundSetTitleTextPacket` dan `ClientboundSetSubtitleTextPacket`, sehingga glyph muncul sebagai overlay layar, bukan indikator world-space.
+   - Panggilan `ServerLevel.playSound(player, ...)` mengecualikan pemain yang diberikan dari broadcast; itu bukan cara yang tepat untuk mengirim bunyi khusus kepada pemain target.
+
+3. **Bagaimana memperbaikinya?**
+   - Ekspos satu instance kategori sebagai `OathstrikeClientInput.OATHSTRIKE_CATEGORY`; Oathvolley memakai instance itu dan tidak memanggil `Category.register` lagi.
+   - Hapus semua pengiriman title/subtitle dari telegraph. Mob tetap menerima GLOWING selama 7 tick.
+   - Tempatkan FLASH, END_ROD, dan WAX_ON di posisi dada mob atau posisi proyektil saat ini. Kirim bunyi AMETHYST_BLOCK_CHIME langsung melalui `ClientboundSoundPacket` ke koneksi pemain target dengan volume 1.2 dan pitch 2.0.
+   - Tambahkan pemeriksaan source invariant pada Build dan GameTest workflow agar registrasi kategori ganda dan packet teks telegraph tidak kembali.
+
+4. **Hasil yang seharusnya?**
+   - `ArcaneVaultClient.onInitializeClient()` dapat mendaftarkan kedua input tanpa kategori duplikat.
+   - Tidak ada glyph/title/subtitle telegraph di HUD.
+   - Serangan mob/proyektil ditandai kilatan dan percikan bintang 3D pada threat, mob penyerang mendapat GLOWING 7 tick, dan bunyi TING hanya diterima pemain target.
+
+5. **Hasil aktual?**
+   - Source patch diterapkan pada `OathstrikeClientInput.java`, `OathvolleyClientInput.java`, dan `OathstrikeService.java`.
+   - Build/GameTest publik dan startup client manual belum diverifikasi pada saat entri ini dibuat.
+   - CI harus memeriksa bahwa hanya satu registrasi kategori Oathstrike yang ada, Oathvolley memakai konstanta bersama, dan service telegraph tidak mengandung title/subtitle packet.
+
+6. **Kalau tidak sesuai?**
+   - Ambil crash report/latest.log dari client 26.3 dan pastikan JAR hotfix yang dipakai bukan artifact lama.
+   - Jika crash kategori masih muncul, cari seluruh pemanggilan `KeyMapping.Category.register` pada namespace ArcaneVault dan periksa urutan inisialisasi.
+   - Jika efek tidak terlihat, periksa apakah posisi partikel berada pada entity/proyektil yang benar dan apakah client menerima partikel world-space.
+   - Jika bunyi tidak eksklusif, periksa jalur pengiriman packet suara dan jangan menggantinya dengan broadcast yang mengecualikan target.
+
+7. **Pencegahan**
+   - Satu identifier registry hanya boleh didaftarkan sekali; class fitur lain harus menggunakan ulang instance yang sama.
+   - Untuk telegraph combat, pisahkan world-space feedback dari HUD text. Tambahkan pemeriksaan source-level untuk melarang packet title/subtitle pada jalur telegraph.
+   - Build/GameTest lulus tidak menggantikan smoke test client startup; status manual harus dicatat terpisah.
