@@ -1,13 +1,13 @@
 # The Oathbound Remnant — Implementation Notes
 
-**Status:** Pre-playtest tuning implementation; Build and all 130 required GameTests passed. Manual playtest has not been performed by the owner.  
+**Status:** Pre-playtest tuning implementation; Build and all 131 required GameTests passed. Manual playtest has not been performed by the owner.  
 **Branch:** `feature/oathbound-stage-2-five-oaths`
-**Validated source SHA:** `d4e781a13ac9969fe9d235c9fd261092d9125e3e`
-**Validated mirror commit:** `4216f7be7b81fcbd9e6f4c6822a8104f040ed890`
-**Build #519:** [successful](https://github.com/Usuup/AV-Build/actions/runs/49957939764)
-**GameTest #365:** [130/130 passed](https://github.com/Usuup/AV-Build/actions/runs/49957939781)
-**Artifact:** `AV-test-Oathbound-Stage2-Five-Oaths` (ID `17072886481`, 274,048 bytes; expires 16 January 2027)
-**JAR:** `build/libs/arcane-vault-2.7.0.jar` · ZIP SHA-256: `0697070de479830cbf21f89d6c61ec1f308dd17622b9b2804654c56f9f14968d`  
+**Validated source SHA:** `00681c99e1af4b7f1ea912509de2512c5634be94`
+**Validated mirror commit:** `72a60a2923754e315cf22271ec97a1f1ec0fcdbe`
+**Build #522:** [successful](https://github.com/Usuup/AV-Build/actions/runs/49958592333)
+**GameTest #368:** [131/131 passed](https://github.com/Usuup/AV-Build/actions/runs/49958592351)
+**Artifact:** `AV-test-Oathbound-Stage2-Five-Oaths` (ID `17072117923`, 274,228 bytes; expires 16 January 2027)
+**JAR:** `build/libs/arcane-vault-2.7.0.jar` · ZIP SHA-256: `80468951d731eb38b52cf5df277a52af296371b4f66ff6fcceef2e604827e135`  
 **Minecraft:** 26.3 · Fabric Loader 0.20.1 · Fabric API 0.167.0+26.3 · Java 25
 
 ## Identity and equipment

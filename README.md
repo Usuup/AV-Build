@@ -168,4 +168,6 @@ Liquid Walker temporarily converts Water/Lava in a 5×5 footprint (feet and supp
 Damaged Heirloom global drop cooldown is **7 real-life days (604,800,000 ms)**. Manual gameplay and multiplayer playtesting remain pending; CI success must not be described as manual verification.
 
 
-**Pre-playtest CI snapshot (17 December 2026):** Build #519 succeeded, the release-profile JAR content/resource checks passed, and GameTest #365 passed all 130 required tests. See [Build #519](https://github.com/Usuup/AV-Build/actions/runs/49957939764) and [GameTest #365](https://github.com/Usuup/AV-Build/actions/runs/49957939781). The owner has not yet performed manual gameplay or multiplayer playtesting.
+**Pre-playtest CI snapshot (17 December 2026):** Build #522 succeeded, the release-profile JAR content/resource checks passed, and GameTest #368 passed all 131 required tests. See [Build #519](https://github.com/Usuup/AV-Build/actions/runs/49958592333) and [GameTest #365](https://github.com/Usuup/AV-Build/actions/runs/49958592351). The owner has not yet performed manual gameplay or multiplayer playtesting.
+
+The active Remnant UUID lock is retained while its entity is in an unloaded chunk, preventing duplicate natural or admin spawns.

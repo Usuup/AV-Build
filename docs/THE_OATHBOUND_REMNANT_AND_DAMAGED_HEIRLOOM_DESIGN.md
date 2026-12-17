@@ -1,6 +1,6 @@
 # The Oathbound Remnant & Damaged Heirloom — Design Record
 
-**Status:** Pre-playtest tuning implemented; Build #519 passed and GameTest #365 passed all 130 required tests. Owner manual playtest remains pending.  
+**Status:** Pre-playtest tuning implemented; Build #522 passed and GameTest #368 passed all 131 required tests. Owner manual playtest remains pending.  
 **Target branch:** `feature/oathbound-stage-2-five-oaths`  
 **Implementation status:** Runtime implementation exists; see `THE_OATHBOUND_REMNANT_IMPLEMENTATION.md`  
 **Scope:** The Oathbound Remnant mini-boss event, Damaged Heirloom, per-player Fallen Oathkeeper weapon ownership rule, and the approved Lunge Safe Fall adjustment.
@@ -274,8 +274,13 @@ This section supersedes earlier Remnant and Lunge tuning defaults wherever they 
 
 ### Automated validation evidence — 17 December 2026
 
-- Source commit: `d4e781a13ac9969fe9d235c9fd261092d9125e3e`
-- Build #519: https://github.com/Usuup/AV-Build/actions/runs/49957939764
-- GameTest #365: 130/130 passed — https://github.com/Usuup/AV-Build/actions/runs/49957939781
-- Artifact: `AV-test-Oathbound-Stage2-Five-Oaths`, ID `17072886481`.
+- Source commit: `00681c99e1af4b7f1ea912509de2512c5634be94`
+- Build #519: https://github.com/Usuup/AV-Build/actions/runs/49958592333
+- GameTest #365: 131/131 passed — https://github.com/Usuup/AV-Build/actions/runs/49958592351
+- Artifact: `AV-test-Oathbound-Stage2-Five-Oaths`, ID `17072117923`.
 - This is automated CI evidence only. The owner has not yet performed manual in-game playtesting.
+
+
+### Active-boss persistence guard
+
+The active boss UUID remains reserved while the entity is not currently loaded (for example, because its chunk is unloaded). This prevents the global Full Moon event or an admin summon from creating a duplicate boss. The lock is released when the entity is loaded and confirmed dead/removed through the normal lifecycle.
