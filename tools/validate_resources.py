@@ -377,8 +377,8 @@ def validate_oathstrike_enchantment(root: Path) -> None:
     for field in ("weight", "max_level", "anvil_cost"):
         require_non_negative_int(data.get(field), f"{path}.{field}")
     require(data["weight"] > 0, f"{path}.weight: must be greater than zero")
-    require(data["max_level"] == 10,
-            f"{path}.max_level: Oathstrike must retain the undecided Level X ceiling")
+    require(data["max_level"] == 5,
+            f"{path}.max_level: Stage 2 Oathstrike must remain capped at Level V")
     validate_cost(data.get("min_cost"), f"{path}.min_cost")
     validate_cost(data.get("max_cost"), f"{path}.max_cost")
     require(data["max_cost"]["base"] >= data["min_cost"]["base"],

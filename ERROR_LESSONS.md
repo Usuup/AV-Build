@@ -1272,3 +1272,18 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 5. **Verifikasi:** Build #528 berhasil dan menghasilkan artifact. GameTest #374 gagal pada satu assertion stale; hasil perbaikan akan diverifikasi melalui run baru.
 6. **Dampak:** Tidak ada perubahan pada recipe, save schema, atau gameplay Stage 1. Hanya test fixture dan akses internal untuk verifikasi yang ditambahkan.
 7. **Referensi:** [Build #528](https://github.com/Usuup/AV-Build/actions/runs/49986775438) — [GameTest #374](https://github.com/Usuup/AV-Build/actions/runs/49986775416).
+
+
+---
+
+### ArcaneVault 2.7.0 — Kesalahan AV-009 — 17/12/2026
+
+**Status:** Root cause confirmed; validator expectation corrected; CI rerun pending.
+
+1. **Gejala:** Build #530 berhenti pada resource validation sebelum kompilasi, karena validator menuntut Oathstrike Level X sementara resource Stage 2 hanya mendaftarkan Level V.
+2. **Penyebab:** File validator source dan resource enchantment tidak sinkron. Batas Level V adalah batas yang benar untuk Stage 2; Level VI–X tidak termasuk scope yang disetujui.
+3. **Perbaikan:** Ubah validator agar memeriksa `max_level == 5` dan menyebut batas Stage 2 Level V secara eksplisit.
+4. **Pencegahan:** Setiap perubahan validator harus dibandingkan dengan resource aktual dan batas stage sebelum sinkronisasi mirror.
+5. **Verifikasi:** Build #530 gagal pada langkah Validate resources; hasil perbaikan akan diverifikasi oleh run berikutnya.
+6. **Dampak:** Tidak mengubah resource Oathstrike, gameplay, save data, atau Stage 1. Hanya memperbaiki pemeriksaan validator agar konsisten dengan resource Level V.
+7. **Referensi:** [Build #530](https://github.com/Usuup/AV-Build/actions/runs/49990493677).

@@ -23,3 +23,10 @@
 - Remnant now uses Oathstrike V and switches between its sword and backup crossbow through an internal single-hand loadout; offhand remains empty.
 - Parry sound event volume increased to 1.45 while retaining the existing sound asset.
 - Stage 3 and Stage 4 remain out of scope.
+
+
+## 2.7.0 — Oathvolley & Remnant final tuning
+- Added Oathvolley I–III for crossbows, with server-authoritative Rapid Fire, predictive aiming, Skyfall Volley, Pinning Bolt, cooldown/charge HUD sync, and dedicated keybinds.
+- Added directional ZZZ-style Oathstrike attack telegraph, short Glowing/FLASH feedback, and targeted high-pitch chime.
+- Tuned The Oathbound Remnant to Oathstrike V + Oathvolley III, 1.5x boss ability scaling, phase-based boss bar, strafing/ranged retreat, melee strafe, and return-to-spawn behavior.
+- Kept Stage 3 and Stage 4 out of scope.
