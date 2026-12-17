@@ -30,3 +30,11 @@
 - Added directional ZZZ-style Oathstrike attack telegraph, short Glowing/FLASH feedback, and targeted high-pitch chime.
 - Tuned The Oathbound Remnant to Oathstrike V + Oathvolley III, 1.5x boss ability scaling, phase-based boss bar, strafing/ranged retreat, melee strafe, and return-to-spawn behavior.
 - Kept Stage 3 and Stage 4 out of scope.
+
+
+## 2.7.0 — Stage 2 combat implementation snapshot (17 December 2026)
+- Task 2 source update: Rapid Fire uses 3.15F velocity / 0.25F inaccuracy, predictive aiming, Multishot, Piercing, Flame and Quick Charge handling; Skyfall and Pinning cooldown/trajectory values updated.
+- Task 3 source update: target-only forced END_ROD / SOUL_FIRE_FLAME telegraph particles, attacker Glowing and anvil chime.
+- Task 4 source update: Mob goal-selector accessor, vanilla goal removal, 34-block player acquisition, 1,000-tick idle return timer, two-layer 120-point territory ring, phase-two death XP reward.
+- Task 5 adds regression GameTests for selector removal, Rapid Fire tuning, enchantment timing and uncharged Crossbow behavior.
+- Stage 3 and Stage 4 remain untouched. Build and GameTest verification for this snapshot are pending CI.

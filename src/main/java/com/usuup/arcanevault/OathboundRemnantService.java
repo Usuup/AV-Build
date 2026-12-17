@@ -33,6 +33,8 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.ai.goal.GoalSelector;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
@@ -68,7 +70,7 @@ public final class OathboundRemnantService {
     private static final int CROSSBOW_SHOT_INTERVAL_TICKS = 40;
     private static final int TERRITORY_RADIUS = 20;
     private static final int TERRITORY_PARTICLE_INTERVAL_TICKS = 20;
-    private static final int TERRITORY_PARTICLE_POINTS = 64;
+    private static final int TERRITORY_PARTICLE_POINTS = 120;
     private static final String REMNANT_TAG = "arcanevault:oathbound_remnant";
     private static final Map<UUID, Long> NEXT_SHOT_TICK = new HashMap<>();
     private static final Map<UUID, BossCombatState> BOSS_COMBAT = new HashMap<>();
@@ -176,6 +178,9 @@ public final class OathboundRemnantService {
         husk.setCustomName(Component.literal("The Oathbound Remnant"));
         husk.setCustomNameVisible(true);
         husk.setPersistenceRequired();
+        MobGoalSelectorAccessor goals = (MobGoalSelectorAccessor) husk;
+        goals.arcanevault$getGoalSelector().removeAllGoals(goal -> true);
+        goals.arcanevault$getTargetSelector().removeAllGoals(goal -> true);
         husk.setCanPickUpLoot(false);
         husk.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, Integer.MAX_VALUE, 0, true, false, false));
 
@@ -183,7 +188,7 @@ public final class OathboundRemnantService {
         addEnchantment(level, sword, OathstrikeEnchantment.KEY, 5);
         ItemStack crossbow = new ItemStack(Items.CROSSBOW);
         addEnchantment(level, crossbow, OathvolleyEnchantment.KEY, 3);
-        addEnchantment(level, crossbow, vanillaEnchantment("piercing"), 4);
+        // Deliberately no Piercing: the Remnant crossbow loadout must not inherit player Piercing.
         addEnchantment(level, crossbow, vanillaEnchantment("flame"), 1);
         BOSS_WEAPONS.put(husk.getUUID(), new BossWeaponLoadout(sword.copy(), crossbow.copy()));
         husk.setItemSlot(EquipmentSlot.MAINHAND, sword);
@@ -389,10 +394,23 @@ public final class OathboundRemnantService {
         OathstrikeService.tickBossLunge(husk, level, now);
         if (OathstrikeService.hasBossLungeDash(husk)) return;
 
-        if (!(husk.getTarget() instanceof ServerPlayer target) || !target.isAlive()) {
+        ServerPlayer target = husk.getTarget() instanceof ServerPlayer current && current.isAlive() ? current : null;
+        if (target == null) {
             if (husk.getTarget() != null) husk.setTarget(null);
-            returnToSpawn(husk, level, now);
-            return;
+            target = level.getEntitiesOfClass(ServerPlayer.class, husk.getBoundingBox().inflate(34.0D),
+                    player -> player.isAlive() && !player.getAbilities().instabuild && !player.isSpectator()
+                            && player.distanceToSqr(husk) <= 34.0D * 34.0D)
+                    .stream().min(java.util.Comparator.comparingDouble(husk::distanceTo)).orElse(null);
+            if (target != null) {
+                husk.setTarget(target);
+                BOSS_COMBAT.computeIfAbsent(husk.getUUID(), id -> new BossCombatState()).lostTargetSince = 0L;
+            } else {
+                BossCombatState idle = BOSS_COMBAT.computeIfAbsent(husk.getUUID(), id -> new BossCombatState());
+                if (idle.lostTargetSince == 0L) idle.lostTargetSince = now;
+                if (now - idle.lostTargetSince >= 1000L) returnToSpawn(husk, level, now);
+                else husk.getNavigation().stop();
+                return;
+            }
         }
 
         double distance = Math.sqrt(husk.distanceToSqr(target));
@@ -626,6 +644,15 @@ public final class OathboundRemnantService {
                 || !(husk.level() instanceof ServerLevel level)) return;
         OathboundRemnantSavedData data = OathboundRemnantSavedData.get(level.getServer());
         restoreTemporaryBasalt(level, data, Set.of(), true);
+        BossCombatState finalState = BOSS_COMBAT.get(husk.getUUID());
+        if (finalState != null && finalState.phaseTwo) {
+            if (source.getEntity() instanceof ServerPlayer killer) {
+                killer.giveExperienceLevels(20);
+                level.playSound(null, killer.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 1.0F);
+            } else {
+                net.minecraft.world.entity.ExperienceOrb.award(level, husk.position(), 550);
+            }
+        }
         data.clearActiveBoss(husk.getUUID());
         data.clearBossOrigin();
         removeBossBar(husk);
@@ -656,6 +683,7 @@ public final class OathboundRemnantService {
         private boolean phaseTwo;
         private long nextWhirlwindTick;
         private int stuckTicks;
+        private long lostTargetSince;
         private double lastX,lastY,lastZ;
     }
 }

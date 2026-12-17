@@ -17,6 +17,7 @@
     "TalentTreeNodeOrderMixin",
     "TalentTreeVisibilityMixin",
     "LivingEntityOathstrikeMixin",
+    "MobGoalSelectorAccessor",
     "PlayerOathstrikeAttackMixin",
     "RaidOathboundMixin",
     "ZombieVillagerOathboundMixin"

@@ -18,6 +18,11 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.phys.Vec3;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -54,6 +59,45 @@ public final class OathvolleyService {
  private static AbstractArrow createArrow(LivingEntity shooter,ItemStack crossbow,ServerLevel level){
   return ProjectileUtil.getMobArrow(shooter,new ItemStack(Items.ARROW),1.0F,crossbow);
  }
+ private static int enchantmentLevel(ItemStack stack, ServerLevel level, net.minecraft.resources.ResourceKey<Enchantment> key){
+  Holder<Enchantment> holder=level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).get(key).orElse(null);
+  return holder==null?0:EnchantmentHelper.getItemEnchantmentLevel(holder,stack);
+ }
+ public static float getRapidFireVelocity(){return 3.15F;}
+ public static float getRapidFireInaccuracy(){return 0.25F;}
+ public static int getRapidFireInterval(int quickChargeLevel){return Math.max(2,4-Math.max(0,quickChargeLevel));}
+ public static int getRapidFireShotCount(int multishotLevel){return multishotLevel>0?3:1;}
+ private static Vec3 predictAim(LivingEntity shooter,LivingEntity target,double speed){
+  Vec3 origin=shooter.getEyePosition();
+  double flight=Math.max(1.0D,shooter.distanceTo(target)/Math.max(0.1D,speed));
+  Vec3 predicted=target.position().add(target.getDeltaMovement().scale(flight)).add(0,target.getBbHeight()*0.45D,0);
+  return predicted.subtract(origin).normalize();
+ }
+ private static Vec3 rotateYaw(Vec3 direction,double degrees){
+  double radians=Math.toRadians(degrees),cos=Math.cos(radians),sin=Math.sin(radians);
+  return new Vec3(direction.x*cos-direction.z*sin,direction.y,direction.x*sin+direction.z*cos).normalize();
+ }
+ private static void applyCrossbowEnchantments(AbstractArrow arrow,ItemStack crossbow,ServerLevel level){
+  int piercing=enchantmentLevel(crossbow,level,Enchantments.PIERCING);
+  if(piercing>0)arrow.setPierceLevel((byte)Math.min(127,piercing));
+  if(enchantmentLevel(crossbow,level,Enchantments.FLAME)>0)arrow.igniteForSeconds(100);
+ }
+ private static void fireRapid(ServerPlayer p,LivingEntity target,ServerLevel level){
+  ItemStack bow=p.getMainHandItem();
+  Vec3 origin=p.getEyePosition(),aim=predictAim(p,target,getRapidFireVelocity());
+  int multishot=enchantmentLevel(bow,level,Enchantments.MULTISHOT);
+  int shots=getRapidFireShotCount(multishot);
+  for(int i=0;i<shots;i++){
+   double spread=shots==1?0.0D:(i-1)*10.0D;
+   AbstractArrow arrow=createArrow(p,bow,level);
+   arrow.setPos(origin.x,origin.y-0.1D,origin.z);
+   arrow.setBaseDamage(2.5D);
+   arrow.pickup=AbstractArrow.Pickup.DISALLOWED;
+   applyCrossbowEnchantments(arrow,bow,level);
+   Vec3 direction=rotateYaw(aim,spread);
+   Projectile.spawnProjectileUsingShoot(arrow,level,new ItemStack(Items.ARROW),direction.x,direction.y,direction.z,getRapidFireVelocity(),getRapidFireInaccuracy());
+  }
+ }
  private static void fireRapid(ServerPlayer p,LivingEntity target,ServerLevel level){
   ItemStack bow=p.getMainHandItem();AbstractArrow a=createArrow(p,bow,level);double flight=Math.max(1.0D,p.distanceTo(target)/3.2D);
   Vec3 predicted=target.position().add(target.getDeltaMovement().scale(flight)).add(0,target.getBbHeight()*0.45D,0),origin=p.getEyePosition(),aim=predicted.subtract(origin).normalize();
@@ -75,11 +119,12 @@ public final class OathvolleyService {
   ItemStack arrows=new ItemStack(Items.ARROW);AbstractArrow a=createArrow(shooter,shooter.getMainHandItem(),level);
   Vec3 origin=shooter.getEyePosition(),predicted=target.position().add(target.getDeltaMovement().scale(Math.max(1.0D,shooter.distanceTo(target)/3.0D))).add(0,target.getBbHeight()*0.45D,0),aim=predicted.subtract(origin).normalize();
   a.setPos(origin.x,origin.y-0.1D,origin.z);a.setBaseDamage(7.0D*scale);a.pickup=AbstractArrow.Pickup.DISALLOWED;PINNING_PROJECTILES.add(a.getUUID());
-  Projectile.spawnProjectileUsingShoot(a,level,arrows,aim.x,aim.y,aim.z,3.8F,0.0F);
+  applyCrossbowEnchantments(a,shooter.getMainHandItem(),level);
+  Projectile.spawnProjectileUsingShoot(a,level,arrows,aim.x,aim.y,aim.z,3.15F,0.25F);
   level.playSound(null,target.blockPosition(),SoundEvents.CROSSBOW_SHOOT,SoundSource.PLAYERS,1.2F,0.8F);
  }
  private static void onArrowDamage(LivingEntity target,DamageSource source,float base,float taken,boolean blocked){
-  if(blocked||!(source.getDirectEntity() instanceof AbstractArrow arrow)||!PINNING_PROJECTILES.remove(arrow.getUUID())||!(target.level() instanceof ServerLevel level))return;
+  if(!(source.getDirectEntity() instanceof AbstractArrow arrow)||!PINNING_PROJECTILES.remove(arrow.getUUID())||!(target.level() instanceof ServerLevel level))return;
   target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS,40,3,false,true,true));
   target.hurtServer(level,target.damageSources().magic(),4.5F);
  }
@@ -95,7 +140,7 @@ public final class OathvolleyService {
   for(ServerPlayer p:server.getPlayerList().getPlayers()){
    UUID id=p.getUUID();long now=p.level().getGameTime();int level=OathvolleyEnchantment.getLevel(p.getMainHandItem());boolean visible=p.isAlive()&&p.getMainHandItem().is(Items.CROSSBOW)&&level>0;
    PlayerState s=PLAYERS.computeIfAbsent(id,ignored->new PlayerState(now));s.regenerate(now);
-   if(visible&&s.rapidUntil>now&&now>=s.nextRapid){LivingEntity target=findTarget(p,(ServerLevel)p.level());if(target!=null&&s.charges>0){fireRapid(p,target,(ServerLevel)p.level());s.charges--;s.nextRapid=now+2;}else s.nextRapid=now+4;}
+   if(visible&&s.rapidUntil>now&&now>=s.nextRapid){LivingEntity target=findTarget(p,(ServerLevel)p.level());if(target!=null&&s.charges>0){fireRapid(p,target,(ServerLevel)p.level());s.charges--;s.nextRapid=now+getRapidFireInterval(enchantmentLevel(p.getMainHandItem(),(ServerLevel)p.level(),Enchantments.QUICK_CHARGE));}else s.nextRapid=now+getRapidFireInterval(enchantmentLevel(p.getMainHandItem(),(ServerLevel)p.level(),Enchantments.QUICK_CHARGE));}
    if(visible){ServerPlayNetworking.send(p,new OathvolleyHudSyncPayload(true,level,s.charges,cooldown(s.skyfallUntil,now),cooldown(s.pinningUntil,now)));HUD_VISIBLE.put(id,true);}
    else if(HUD_VISIBLE.getOrDefault(id,false)){ServerPlayNetworking.send(p,new OathvolleyHudSyncPayload(false,0,0,0,0));HUD_VISIBLE.put(id,false);}
    if(!p.isAlive())PLAYERS.remove(id);

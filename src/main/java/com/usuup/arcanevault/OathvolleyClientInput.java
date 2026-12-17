@@ -1,23 +1,54 @@
 package com.usuup.arcanevault;
-import com.mojang.blaze3d.platform.InputConstants;
-import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
-import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
+
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
-import net.minecraft.world.item.Items;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.ItemStack;
+
 public final class OathvolleyClientInput {
- private static final KeyMapping.Category CATEGORY=OathstrikeClientInput.OATHSTRIKE_CATEGORY;
- private static KeyMapping rapid,skyfall,pinning;
- private OathvolleyClientInput(){}
- public static void register(){
-  rapid=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.oathvolley_rapid_fire",InputConstants.Type.KEYBOARD,InputConstants.KEY_H,CATEGORY));
-  skyfall=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.oathvolley_skyfall",InputConstants.Type.KEYBOARD,InputConstants.KEY_J,CATEGORY));
-  pinning=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.oathvolley_pinning",InputConstants.Type.KEYBOARD,InputConstants.KEY_K,CATEGORY));
-  ClientTickEvents.END_CLIENT_TICK.register(mc->{while(rapid.consumeClick())request(mc,0);while(skyfall.consumeClick())request(mc,1);while(pinning.consumeClick())request(mc,2);});
- }
- private static void request(Minecraft mc,int ability){
-  if(mc.player==null||mc.level==null||mc.gui==null||mc.gui.screen()!=null||!mc.player.getMainHandItem().is(Items.CROSSBOW)||OathvolleyEnchantment.getLevel(mc.player.getMainHandItem())<=0||!ClientPlayNetworking.canSend(OathvolleyActivationPayload.TYPE))return;
-  ClientPlayNetworking.send(new OathvolleyActivationPayload(ability));
- }
+    private OathvolleyClientInput() {}
+
+    public static boolean tryHandleRapidFire(Minecraft client) {
+        if (!isChargedOathvolleyCrossbow(client) || !client.hasShiftDown()) {
+            return false;
+        }
+        if (!ClientPlayNetworking.canSend(OathvolleyActivationPayload.TYPE)) {
+            return false;
+        }
+        ClientPlayNetworking.send(new OathvolleyActivationPayload(0));
+        return true;
+    }
+
+    public static boolean tryHandleDirectionalAbility(Minecraft client) {
+        if (!isChargedOathvolleyCrossbow(client) || !client.hasShiftDown()) {
+            return false;
+        }
+
+        if (ClientPlayNetworking.canSend(OathvolleyActivationPayload.TYPE)) {
+            int level = OathvolleyEnchantment.getLevel(client.player.getMainHandItem());
+            if (client.player.getXRot() <= -45.0F) {
+                if (level >= 2) {
+                    ClientPlayNetworking.send(new OathvolleyActivationPayload(1));
+                }
+            } else if (level >= 3) {
+                ClientPlayNetworking.send(new OathvolleyActivationPayload(2));
+            }
+        }
+
+        // A charged Oathvolley crossbow uses Shift + right-click as an ability
+        // input; never also consume its loaded projectile as a vanilla shot.
+        return true;
+    }
+
+    private static boolean isChargedOathvolleyCrossbow(Minecraft client) {
+        if (client.player == null || client.level == null || client.gui == null
+                || client.gui.screen() != null) {
+            return false;
+        }
+
+        ItemStack stack = client.player.getMainHandItem();
+        return stack.getItem() instanceof CrossbowItem
+                && CrossbowItem.isCharged(stack)
+                && OathvolleyEnchantment.getLevel(stack) >= 1;
+    }
 }

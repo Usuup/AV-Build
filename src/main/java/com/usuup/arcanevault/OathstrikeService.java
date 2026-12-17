@@ -692,8 +692,9 @@ public final class OathstrikeService {
     TelegraphKey key=new TelegraphKey(player.getUUID(),mob.getUUID());
     if(now-TELEGRAPH_COOLDOWNS.getOrDefault(key,Long.MIN_VALUE/2)<8L)continue;
     TELEGRAPH_COOLDOWNS.put(key,now);
-    mob.addEffect(new MobEffectInstance(MobEffects.GLOWING,7,0,false,false,false));
-    emitAttackTelegraph(player,level,mob.position().add(0.0D,mob.getBbHeight()*0.65D,0.0D));
+    mob.addEffect(new MobEffectInstance(MobEffects.GLOWING,8,0,false,false,false));
+    Vec3 towardTarget=player.position().add(0.0D,player.getBbHeight()*0.5D,0.0D).subtract(mob.getEyePosition()).normalize();
+    emitAttackTelegraph(player,level,mob.getEyePosition().add(towardTarget.scale(0.8D)));
    }
    for(Projectile projectile:level.getEntitiesOfClass(Projectile.class,player.getBoundingBox().inflate(6.5D))){
     if(projectile.getOwner()==player)continue;
@@ -709,13 +710,12 @@ public final class OathstrikeService {
   TELEGRAPH_COOLDOWNS.entrySet().removeIf(entry->{ServerPlayer owner=server.getPlayerList().getPlayer(entry.getKey().playerId());return owner==null||owner.level().getGameTime()-entry.getValue()>40L;});
  }
  private static void emitAttackTelegraph(ServerPlayer player,ServerLevel level,Vec3 position){
-  // Keep the telegraph entirely in world space: no title/subtitle packets or HUD glyphs.
-  level.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH,0xFFFFFFFF),position.x,position.y,position.z,1,0.0D,0.0D,0.0D,0.0D);
-  level.sendParticles(ParticleTypes.END_ROD,position.x,position.y,position.z,4,0.025D,0.025D,0.025D,0.0001D);
-  level.sendParticles(ParticleTypes.WAX_ON,position.x,position.y,position.z,2,0.015D,0.015D,0.015D,0.0001D);
-  // Send directly to the threatened player; ServerLevel.playSound(except, ...) would exclude them.
-  player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(
-    Holder.direct(SoundEvents.AMETHYST_BLOCK_CHIME),SoundSource.PLAYERS,
-    player.getX(),player.getY(),player.getZ(),1.2F,2.0F,level.getRandom().nextLong()));
+  // Target-only, forced particles for the threatened player.
+  for(int tick=0;tick<3;tick++){
+   level.sendParticles(player,ParticleTypes.END_ROD,true,position.x,position.y,position.z,16,0.035D,0.035D,0.035D,0.001D);
+   level.sendParticles(player,ParticleTypes.SOUL_FIRE_FLAME,true,position.x,position.y,position.z,16,0.045D,0.045D,0.045D,0.002D);
+   level.sendParticles(player,ParticleTypes.FLASH,true,position.x,position.y,position.z,1,0.0D,0.0D,0.0D,0.0D);
+  }
+  player.connection.send(new net.minecraft.network.protocol.game.ClientboundSoundPacket(Holder.direct(SoundEvents.ANVIL_PLACE),SoundSource.HOSTILE,position.x,position.y,position.z,1.4F,2.0F,level.getRandom().nextLong()));
  }
 }

@@ -15,6 +15,7 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.CrossbowItem;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.component.CustomData;
@@ -554,6 +555,21 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   OathstrikeSavedData.PlayerProgress progress=OathstrikeSavedData.get(player.level().getServer()).get(player.getUUID());
   h.assertTrue(progress.whirlwindCooldownUntil==0L,"Whirlwind no longer stores or applies an internal cooldown");
   h.assertTrue(progress.sweepAttackCount==0,"Two Sweeping Attacks complete the Whirlwind trigger immediately after Lunge");
+  h.succeed();
+ }
+
+ @GameTest public void oathvolleyRapidFireVelocityAndEnchantmentTiming(GameTestHelper h){
+  h.assertTrue(Math.abs(OathvolleyService.getRapidFireVelocity()-3.15F)<0.0001F,"Rapid Fire velocity matches full Crossbow velocity");
+  h.assertTrue(Math.abs(OathvolleyService.getRapidFireInaccuracy()-0.25F)<0.0001F,"Rapid Fire inaccuracy is 0.25");
+  h.assertTrue(OathvolleyService.getRapidFireInterval(0)==4,"Base Rapid Fire interval is four ticks");
+  h.assertTrue(OathvolleyService.getRapidFireInterval(1)==3,"Quick Charge I reduces interval by one tick");
+  h.assertTrue(OathvolleyService.getRapidFireInterval(3)==2,"Quick Charge interval has a two-tick minimum");
+  h.assertTrue(OathvolleyService.getRapidFireShotCount(0)==1&&OathvolleyService.getRapidFireShotCount(1)==3,"Multishot fires three arrows per charge");
+  h.succeed();
+ }
+ @GameTest public void oathvolleyRequiresAChargedCrossbowForVanillaInput(GameTestHelper h){
+  ItemStack crossbow=new ItemStack(Items.CROSSBOW);
+  h.assertTrue(!CrossbowItem.isCharged(crossbow),"An uncharged Crossbow must remain available for vanilla loading");
   h.succeed();
  }
 

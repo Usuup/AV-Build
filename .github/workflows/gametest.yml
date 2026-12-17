@@ -18,7 +18,7 @@ jobs:
       - name: Verify upstream source commit
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$UPSTREAM" = "accff44f57de5e976316bae451ea9277f64f5deb"
+          test "$UPSTREAM" = "38221d8cd1cc40dbc0a672f6ecfee35856adf9b5"
       - name: Validate client input and telegraph invariants
         shell: bash
         run: |
@@ -31,9 +31,11 @@ jobs:
             exit 1
           fi
           grep -Fq 'ParticleTypes.END_ROD' src/main/java/com/usuup/arcanevault/OathstrikeService.java
-          grep -Fq 'ParticleTypes.WAX_ON' src/main/java/com/usuup/arcanevault/OathstrikeService.java
+          grep -Fq 'ParticleTypes.SOUL_FIRE_FLAME' src/main/java/com/usuup/arcanevault/OathstrikeService.java
           grep -Fq 'ClientboundSoundPacket' src/main/java/com/usuup/arcanevault/OathstrikeService.java
-          grep -Fq 'MobEffects.GLOWING,7' src/main/java/com/usuup/arcanevault/OathstrikeService.java
+          grep -Fq 'getRapidFireVelocity(){return 3.15F;}' src/main/java/com/usuup/arcanevault/OathvolleyService.java
+          grep -Fq 'Enchantments.MULTISHOT' src/main/java/com/usuup/arcanevault/OathvolleyService.java
+          grep -Fq 'MobEffects.GLOWING,8' src/main/java/com/usuup/arcanevault/OathstrikeService.java
       - name: Set up Temurin Java 25
         uses: actions/setup-java@v4
         with:
