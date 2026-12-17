@@ -305,6 +305,7 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
     }
 
     @GameTest
+    // Regression coverage for the Stage 2 Remnant ranged-combat balance.
     public void remnantSkyfallAndRapidFireTuningIsApplied(GameTestHelper h) {
         h.assertTrue(OathvolleyService.getBossSkyfallArrowCount() == 24, "Boss Skyfall launches twenty-four arrows");
         h.assertTrue(OathvolleyService.getSkyfallScatterRadius() == 10.0D, "Skyfall scatter radius is ten blocks");
