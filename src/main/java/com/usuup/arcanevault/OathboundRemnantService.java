@@ -390,7 +390,9 @@ public final class OathboundRemnantService {
         tickBossCombatState(husk, now);
         maintainRemnantGlow(husk);
         OathstrikeService.tickWhirlwindAnimations(husk);
+        OathstrikeService.tickBossLunge(husk, level, now);
         OathvolleyService.tickBossRapidFire(husk, level, now);
+        if (OathstrikeService.hasBossLungeDash(husk)) return;
         updateBossBar(husk);
         BossCombatState state = BOSS_COMBAT.computeIfAbsent(husk.getUUID(), ignored -> new BossCombatState());
 
