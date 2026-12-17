@@ -49,5 +49,9 @@
   "tooltip.arcanevault.oathbound.quests.guardian": "Guardian of the Village: %s/100",
   "tooltip.arcanevault.oathbound.quests.cure": "A Cure for the Plague: %s/50",
   "tooltip.arcanevault.oathbound.quests.complete": "All five oaths complete — Stage 3 is server-validated",
-  "tooltip.arcanevault.oathbound.quests.locked": "Stage 3: Locked"
+  "tooltip.arcanevault.oathbound.quests.locked": "Stage 3: Locked",
+  "enchantment.arcanevault.oathvolley": "Oathvolley",
+  "key.arcanevault.oathvolley_rapid_fire": "Oathvolley: Rapid Fire",
+  "key.arcanevault.oathvolley_skyfall": "Oathvolley: Skyfall Volley",
+  "key.arcanevault.oathvolley_pinning": "Oathvolley: Pinning Bolt"
 }

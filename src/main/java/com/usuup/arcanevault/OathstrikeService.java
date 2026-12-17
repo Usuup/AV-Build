@@ -86,14 +86,14 @@ public final class OathstrikeService {
   return relativeToTarget.subtract(velocity.scale(t)).lengthSqr()<=radius*radius;
  }
  public static boolean rollStrikeCritical(float roll){return roll>=0.0F&&roll<0.75F;}
- public static boolean rollBossStrikeCritical(float roll){return roll>=0.0F&&roll<0.50F;}
+ public static boolean rollBossStrikeCritical(float roll){return roll>=0.0F&&roll<0.65F;}
  public static float getStrikeCriticalBonus(float swordBaseDamage){return Math.max(0.0F,swordBaseDamage)*2.0F;}
- public static float getBossStrikeCriticalBonus(float swordBaseDamage){return getStrikeCriticalBonus(swordBaseDamage)*0.5F;}
+ public static float getBossStrikeCriticalBonus(float swordBaseDamage){return getStrikeCriticalBonus(swordBaseDamage)*1.5F;}
  public static float applyStrikeCritical(LivingEntity target,ServerLevel level,DamageSource source,float damage){
   if(source.getEntity() instanceof Husk remnant
    && OathboundRemnantService.isRemnant(remnant)
    && source.getDirectEntity()==remnant && target!=remnant && damage>0.0F
-   && OathboundRemnantService.hasOathstrikeIII(remnant.getMainHandItem())
+   && OathstrikeEnchantment.getLevel(remnant.getMainHandItem())>=5
    && rollBossStrikeCritical(remnant.getRandom().nextFloat())){
    float baseDamage=getLungeWeaponBaseDamage(remnant.getMainHandItem());
    level.playSound(null,target.blockPosition(),SoundEvents.PLAYER_ATTACK_CRIT,SoundSource.HOSTILE,1.5F,0.9F);
@@ -315,7 +315,7 @@ public final class OathstrikeService {
   }
   Entity found=level.getEntity(dash.targetId);if(!(found instanceof LivingEntity target)||!target.isAlive()||!remnant.hasLineOfSight(target)){BOSS_LUNGE_DASHES.remove(remnant.getUUID());return;}
   double gap=target.distanceTo(remnant)-(target.getBbWidth()+remnant.getBbWidth())*0.5D;
-  if(gap<=2.77D){float damage=getLungeDashDamage(remnant.getMainHandItem());if(damage>0.0F){LUNGE_DAMAGE.set(true);try{target.hurtServer(level,remnant.damageSources().mobAttack(remnant),damage);}finally{LUNGE_DAMAGE.set(false);}}level.sendParticles(ParticleTypes.SWEEP_ATTACK,target.getX(),target.getY()+target.getBbHeight()*0.55D,target.getZ(),1,0.0D,0.0D,0.0D,0.0D);level.playSound(null,target.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.HOSTILE,0.9F,1.25F);BOSS_LUNGE_DASHES.remove(remnant.getUUID());return;}
+  if(gap<=2.77D){float damage=getBossLungeDamage(getLungeDashDamage(remnant.getMainHandItem()));if(damage>0.0F){LUNGE_DAMAGE.set(true);try{target.hurtServer(level,remnant.damageSources().mobAttack(remnant),damage);}finally{LUNGE_DAMAGE.set(false);}}level.sendParticles(ParticleTypes.SWEEP_ATTACK,target.getX(),target.getY()+target.getBbHeight()*0.55D,target.getZ(),1,0.0D,0.0D,0.0D,0.0D);level.playSound(null,target.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.HOSTILE,0.9F,1.25F);BOSS_LUNGE_DASHES.remove(remnant.getUUID());return;}
   if(gap>14.0D){BOSS_LUNGE_DASHES.remove(remnant.getUUID());return;}
   Vec3 toTarget=new Vec3(target.getX()-remnant.getX(),target.getY()-remnant.getY(),target.getZ()-remnant.getZ());remnant.setDeltaMovement(getLungeDashVelocity(remnant.getDeltaMovement(),toTarget,Math.max(0.0D,gap-2.75D),LUNGE_TARGET_SPEED));
   if((now&1L)==0L)level.sendParticles(ParticleTypes.CRIT,remnant.getX(),remnant.getY()+remnant.getBbHeight()*0.55D,remnant.getZ(),1,0.02D,0.02D,0.02D,0.015D);
@@ -583,7 +583,15 @@ public final class OathstrikeService {
   }
   p.sendSystemMessage(Component.literal("SAMSARA — rebirth activated!"),true);
  }
- private static void tickServer(MinecraftServer server){
+ static float getBossLungeDamage(float playerDamage){return Math.max(0.0F,playerDamage)*1.5F;}
+  static void executeBossWhirlwind(Husk boss,ServerLevel level){
+   if(boss==null||level==null||!OathboundRemnantService.isRemnant(boss)||OathstrikeEnchantment.getLevel(boss.getMainHandItem())<5)return;
+   float damage=getBossLungeDamage(getLungeWeaponBaseDamage(boss.getMainHandItem())*0.6F);
+   for(LivingEntity target:level.getEntitiesOfClass(LivingEntity.class,boss.getBoundingBox().inflate(3.4D),e->e!=boss&&e.isAlive()&&!boss.isAlliedTo(e))){WHIRLWIND_DAMAGE.set(true);try{target.hurtServer(level,boss.damageSources().mobAttack(boss),damage);}finally{WHIRLWIND_DAMAGE.set(false);}}
+   level.sendParticles(ParticleTypes.SWEEP_ATTACK,boss.getX(),boss.getY()+boss.getBbHeight()*0.55D,boss.getZ(),12,2.5D,0.15D,2.5D,0.0D);
+   level.playSound(null,boss.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.HOSTILE,1.5F,0.65F);
+  }
+  private static void tickServer(MinecraftServer server){
   expireRequests(server);
   tickAttackTelegraphs(server);
   for(ServerPlayer p:server.getPlayerList().getPlayers()){
@@ -664,7 +672,7 @@ public final class OathstrikeService {
    level.sendParticles(ParticleTypes.CRIT,x,y,z,15,.35D,.35D,.35D,.12D);
    if(attacker!=null)level.sendParticles(ParticleTypes.WAX_OFF,attacker.getX(),attacker.getY()+attacker.getBbHeight()+.25D,attacker.getZ(),1,0.0D,0.0D,0.0D,0.0D);
    SoundSource category=parryingPlayer==null?SoundSource.HOSTILE:SoundSource.PLAYERS;
-   level.playSound(null,defender.blockPosition(),OathstrikeSounds.PARRY,category,1.0F,.95F+defender.getRandom().nextFloat()*.10F);
+   level.playSound(null,defender.blockPosition(),OathstrikeSounds.PARRY,category,1.45F,.95F+defender.getRandom().nextFloat()*.10F);
    level.playSound(null,defender.blockPosition(),SoundEvents.ANVIL_PLACE,category,.65F,1.8F);
   }
   if(parryingPlayer!=null){
@@ -684,8 +692,8 @@ public final class OathstrikeService {
     TelegraphKey key=new TelegraphKey(player.getUUID(),mob.getUUID());
     if(now-TELEGRAPH_COOLDOWNS.getOrDefault(key,Long.MIN_VALUE/2)<8L)continue;
     TELEGRAPH_COOLDOWNS.put(key,now);
-    mob.addEffect(new MobEffectInstance(MobEffects.GLOWING,5,0,false,false,false));
-    emitAttackTelegraph(player,level,mob.position().add(0.0D,mob.getBbHeight()*0.65D,0.0D));
+    mob.addEffect(new MobEffectInstance(MobEffects.GLOWING,7,0,false,false,false));
+    emitAttackTelegraph(player,level,mob.position().add(0.0D,mob.getBbHeight()*0.65D,0.0D),mob.position());
    }
    for(Projectile projectile:level.getEntitiesOfClass(Projectile.class,player.getBoundingBox().inflate(6.5D))){
     if(projectile.getOwner()==player)continue;
@@ -698,13 +706,20 @@ public final class OathstrikeService {
     Vec3 velocity=projectile.getDeltaMovement();
     double t=relative.dot(velocity)/Math.max(1.0E-8D,velocity.lengthSqr());
     Vec3 impact=projectile.position().add(velocity.scale(Math.max(0.0D,t)));
-    emitAttackTelegraph(player,level,impact);
+    emitAttackTelegraph(player,level,impact,projectile.position());
    }
   }
   TELEGRAPH_COOLDOWNS.entrySet().removeIf(entry->{ServerPlayer owner=server.getPlayerList().getPlayer(entry.getKey().playerId());return owner==null||owner.level().getGameTime()-entry.getValue()>40L;});
  }
- private static void emitAttackTelegraph(ServerPlayer player,ServerLevel level,Vec3 position){
-  level.sendParticles(player,ParticleTypes.END_ROD,false,false,position.x,position.y,position.z,6,0.08D,0.08D,0.08D,0.02D);
-  level.playSound(player,net.minecraft.core.BlockPos.containing(position),SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.PLAYERS,0.75F,1.7F);
+ private static void emitAttackTelegraph(ServerPlayer player,ServerLevel level,Vec3 position,Vec3 threatPosition){
+  Vec3 toward=threatPosition.subtract(player.position()).normalize(); Vec3 forward=player.getLookAngle().normalize();
+  double facing=forward.dot(toward); double side=forward.x*toward.z-forward.z*toward.x;
+  String glyph; net.minecraft.ChatFormatting color=net.minecraft.ChatFormatting.WHITE;
+  if(facing < -0.25D){glyph="▼ ✦ ▼";color=net.minecraft.ChatFormatting.RED;} else if(Math.abs(side)<0.30D)glyph="✦"; else if(side>0.0D)glyph="◀ ✦"; else glyph="✦ ▶";
+  player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(0,4,2));
+  player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket(Component.empty()));
+  player.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(Component.literal(glyph).withStyle(color)));
+  level.sendParticles(player,ParticleTypes.FLASH,false,false,position.x,position.y,position.z,1,0.0D,0.0D,0.0D,0.0D);
+  level.playSound(player,net.minecraft.core.BlockPos.containing(player.position()),SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.PLAYERS,1.2F,2.0F);
  }
 }

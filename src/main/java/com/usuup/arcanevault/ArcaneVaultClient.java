@@ -13,14 +13,17 @@ import java.util.Locale;
 public final class ArcaneVaultClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { OathstrikeHudState.clear(); SamsaraClientState.clear(); OathboundQuestClientState.clear(); });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { OathstrikeHudState.clear(); OathvolleyHudState.clear(); SamsaraClientState.clear(); OathboundQuestClientState.clear(); });
         com.usuup.arcanevault.client.TalentScreenMouseEvents.register();
         LeylineClientNetworking.register();
         LeylineClientInput.register();
         OathstrikeClientInput.register();
         OathstrikeClientNetworking.register();
+        OathvolleyClientNetworking.register();
+        OathvolleyClientInput.register();
         OathboundQuestClientNetworking.register();
         OathstrikeHud.register();
+        OathvolleyHud.register();
         LeylineHud.register();
         QuarryHud.register();
         ItemTooltipCallback.EVENT.register((stack, context, tooltipType, lines) -> {

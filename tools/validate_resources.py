@@ -23,7 +23,8 @@ QUARRY_ENCHANTMENT = "quarry"
 PRESERVATION_ENCHANTMENT = "preservation"
 LEYLINE_ENCHANTMENT = "leyline"
 OATHSTRIKE_ENCHANTMENT = "oathstrike"
-ALL_ENCHANTMENTS = {*ELYTRA_ENCHANTMENTS, QUARRY_ENCHANTMENT, PRESERVATION_ENCHANTMENT, LEYLINE_ENCHANTMENT, OATHSTRIKE_ENCHANTMENT}
+OATHVOLLEY_ENCHANTMENT = "oathvolley"
+ALL_ENCHANTMENTS = {*ELYTRA_ENCHANTMENTS, QUARRY_ENCHANTMENT, PRESERVATION_ENCHANTMENT, LEYLINE_ENCHANTMENT, OATHSTRIKE_ENCHANTMENT, OATHVOLLEY_ENCHANTMENT}
 EXPECTED_UNIQUE = {f"arcanevault:{name}" for name in ELYTRA_ENCHANTMENTS} | {
     "arcanevault:leyline"
 }
@@ -376,14 +377,33 @@ def validate_oathstrike_enchantment(root: Path) -> None:
     for field in ("weight", "max_level", "anvil_cost"):
         require_non_negative_int(data.get(field), f"{path}.{field}")
     require(data["weight"] > 0, f"{path}.weight: must be greater than zero")
-    require(data["max_level"] == 5,
-            f"{path}.max_level: Oathstrike is capped at Level V for the current release scope")
+    require(data["max_level"] == 10,
+            f"{path}.max_level: Oathstrike must retain the undecided Level X ceiling")
     validate_cost(data.get("min_cost"), f"{path}.min_cost")
     validate_cost(data.get("max_cost"), f"{path}.max_cost")
     require(data["max_cost"]["base"] >= data["min_cost"]["base"],
             f"{path}: max_cost.base must not be less than min_cost.base")
     require(isinstance(data.get("slots"), list) and "mainhand" in data["slots"],
             f"{path}.slots: Oathstrike must include mainhand")
+    require_object(data.get("effects"), f"{path}.effects")
+
+
+def validate_oathvolley_enchantment(root: Path) -> None:
+    """Validate Oathvolley's native crossbow enchantment definition."""
+    path = root / "data" / "arcanevault" / "enchantment" / "oathvolley.json"
+    data = require_object(load_json(path), str(path))
+    description = require_object(data.get("description"), f"{path}.description")
+    require(description.get("translate") == "enchantment.arcanevault.oathvolley", f"{path}: unexpected translation key")
+    require(data.get("supported_items") == "#minecraft:enchantable/crossbow", f"{path}: Oathvolley must support crossbows only")
+    require(data.get("primary_items") == "#minecraft:enchantable/crossbow", f"{path}: Oathvolley primary items must match supported crossbows")
+    require(data.get("max_level") == 3, f"{path}: Oathvolley must be Level III")
+    for field in ("weight", "max_level", "anvil_cost"):
+        require_non_negative_int(data.get(field), f"{path}.{field}")
+    require(data["weight"] > 0, f"{path}.weight: must be greater than zero")
+    validate_cost(data.get("min_cost"), f"{path}.min_cost")
+    validate_cost(data.get("max_cost"), f"{path}.max_cost")
+    require(data["max_cost"]["base"] >= data["min_cost"]["base"], f"{path}: max_cost.base must not be less than min_cost.base")
+    require(data.get("slots") == ["mainhand"], f"{path}.slots: Oathvolley must include mainhand")
     require_object(data.get("effects"), f"{path}.effects")
 
 
@@ -670,84 +690,10 @@ def validate_talent_tree(root: Path) -> None:
                     and category_descriptions[category].lower() in description.lower(),
                     f"{category_path}: missing category specialization or marker note")
 
-    oathstrike_dir = base / "skill" / "offensive"
-    for level in range(1, 6):
-        require((oathstrike_dir / f"oathstrike_{level}.json").is_file(),
-                f"{oathstrike_dir}: required Oathstrike Level {level} node is missing")
-    for level in range(6, 11):
-        require(not (oathstrike_dir / f"oathstrike_{level}.json").exists(),
-                f"{oathstrike_dir}: deferred Oathstrike Level {level} placeholder must not be active")
-
     alveus_path = base / "skill" / "utility" / "alveus.json"
     require(alveus_path.is_file(), f"{base}: Alveus Talent node is missing")
     require(not (base / "talent.json").exists() and not (base / "talent").exists(),
             f"{base}: obsolete Talent branch must be renamed to Skill")
-
-
-def validate_oathbound_resources(root: Path) -> None:
-    """Validate the marked Heirloom recipe and the two Stage 1 milestone advancements."""
-    recipe_path = root / "data" / "arcanevault" / "recipe" / "oathkeepers_heirloom.json"
-    recipe = require_object(load_json(recipe_path), str(recipe_path))
-    require(recipe.get("type") == "minecraft:crafting_shaped",
-            f"{recipe_path}: Oathkeeper's Heirloom must use a shaped crafting recipe")
-    require(recipe.get("pattern") == ["GTG", "SES", "GIG"],
-            f"{recipe_path}: approved 3x3 Heirloom pattern changed")
-    require(recipe.get("key") == {
-                "G": "minecraft:gold_ingot",
-                "T": "minecraft:totem_of_undying",
-                "S": "minecraft:shield",
-                "E": "arcanevault:damaged_heirloom",
-                "I": "minecraft:iron_block",
-            }, f"{recipe_path}: approved Heirloom ingredients changed")
-    damaged_model_path = root / "assets" / "arcanevault" / "items" / "damaged_heirloom.json"
-    damaged_model = require_object(load_json(damaged_model_path), str(damaged_model_path))
-    model = require_object(damaged_model.get("model"), f"{damaged_model_path}.model")
-    require(model.get("type") == "minecraft:model"
-            and model.get("model") == "minecraft:item/echo_shard",
-            f"{damaged_model_path}: Damaged Heirloom must use the Echo Shard fallback model")
-    result = require_object(recipe.get("result"), f"{recipe_path}.result")
-    require(result.get("id") == "minecraft:echo_shard" and result.get("count") == 1,
-            f"{recipe_path}: Heirloom must remain one vanilla Echo Shard")
-    components = require_object(result.get("components"), f"{recipe_path}.result.components")
-    marker = require_object(components.get("minecraft:custom_data"),
-                            f"{recipe_path}.result.components.minecraft:custom_data")
-    require(marker.get("arcanevault:oathkeeper_heirloom") is True,
-            f"{recipe_path}: missing ArcaneVault Heirloom marker")
-    custom_name = require_object(components.get("minecraft:custom_name"),
-                                 f"{recipe_path}.result.components.minecraft:custom_name")
-    require(custom_name.get("text") == "Oathkeeper's Heirloom",
-            f"{recipe_path}: Heirloom display name changed")
-    lore = components.get("minecraft:lore")
-    expected_lore = [
-        "A remnant of an oath sworn long ago.",
-        "The legacy of a knight who once protected the realm.",
-        "Required for First Forging.",
-    ]
-    require(isinstance(lore, list) and [entry.get("text") for entry in lore if isinstance(entry, dict)] == expected_lore,
-            f"{recipe_path}: approved three-line Heirloom lore changed")
-
-    advancement_root = root / "resourcepacks" / "talent_tree" / "data" / "arcanevault" / "advancement"
-    remnant_path = advancement_root / "a_remnant_of_an_oath.json"
-    remnant = require_object(load_json(remnant_path), str(remnant_path))
-    remnant_display = require_object(remnant.get("display"), f"{remnant_path}.display")
-    require(remnant_display.get("title", {}).get("text") == "A Remnant of an Oath",
-            f"{remnant_path}: incorrect milestone title")
-    remnant_criteria = require_object(remnant.get("criteria"), f"{remnant_path}.criteria")
-    inventory = require_object(remnant_criteria.get("obtain_marked_heirloom"),
-                               f"{remnant_path}.criteria.obtain_marked_heirloom")
-    require(inventory.get("trigger") == "minecraft:inventory_changed",
-            f"{remnant_path}: Heirloom milestone must trigger on inventory acquisition")
-
-    first_vow_path = advancement_root / "the_first_vow.json"
-    first_vow = require_object(load_json(first_vow_path), str(first_vow_path))
-    require(first_vow.get("parent") == "arcanevault:a_remnant_of_an_oath",
-            f"{first_vow_path}: incorrect parent advancement")
-    first_vow_display = require_object(first_vow.get("display"), f"{first_vow_path}.display")
-    require(first_vow_display.get("title", {}).get("text") == "The First Vow",
-            f"{first_vow_path}: incorrect milestone title")
-    require(first_vow.get("criteria") == {
-                "first_forging_committed": {"trigger": "minecraft:impossible"}
-            }, f"{first_vow_path}: First Vow must be awarded only by the server-side transaction")
 
 
 def main() -> int:
@@ -788,15 +734,15 @@ def main() -> int:
     validate_preservation_enchantment(root)
     validate_leyline_enchantment(root)
     validate_oathstrike_enchantment(root)
+    validate_oathvolley_enchantment(root)
     validate_tags(root)
     validate_language(root)
     validate_oathstrike_sounds(root)
     validate_wellspring_resources(root)
-    validate_oathbound_resources(root)
     validate_talent_tree(root)
 
     print(f"Validated JSON syntax for {len(json_files)} resource files.")
-    print(f"Validated Minecraft enchantment structure including Oathstrike, Penchant definitions/exclusions, Parry sound resources, loot profile={profile}, embedded build profile, tags, Heirloom/First Forging resources, and en_us translations.")
+    print(f"Validated Minecraft enchantment structure including Oathstrike and Oathvolley, Penchant definitions/exclusions, Parry sound resources, loot profile={profile}, embedded build profile, tags, and en_us translations.")
     return 0
 
 

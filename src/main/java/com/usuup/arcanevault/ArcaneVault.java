@@ -44,6 +44,7 @@ public final class ArcaneVault implements ModInitializer {
         OathstrikeSounds.register();
         OathstrikeService.register();
         OathstrikeNetworking.register();
+        OathvolleyService.register();
         OathboundQuestNetworking.register();
         OathboundQuestService.register();
         DamagedHeirloomItem.register();
@@ -69,6 +70,7 @@ public final class ArcaneVault implements ModInitializer {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             AlveusRepairService.release(handler.getPlayer());
             OathstrikeService.onDisconnect(handler.getPlayer());
+            OathvolleyService.onDisconnect(handler.getPlayer());
             OathboundQuestService.onDisconnect(handler.getPlayer());
             PenchantProgressIntegration.onPlayerDisconnect(handler.getPlayer());
         });
