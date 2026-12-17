@@ -58,3 +58,10 @@
 - The earlier #553/#399 and #554/#400 attempts are retained in Actions history; the final verified pair is #555/#401.
 
 - Full Remnant AI persistence now also includes internal Lunge charges, last-use tick and next recharge tick; source snapshot: `2cfe22aa904e3be37a98b76e87ee0477c7b1eb8d`.
+
+
+### Final persistence completion verification
+- Upstream source: `2cfe22aa904e3be37a98b76e87ee0477c7b1eb8d`.
+- **Build #557:** SUCCESS — [run 50028213407](https://github.com/Usuup/AV-Build/actions/runs/50028213407).
+- **GameTest #403:** SUCCESS — **142/142 required tests passed** — [run 50028213275](https://github.com/Usuup/AV-Build/actions/runs/50028213275).
+- Release artifact `AV-test-Oathbound-Stage2-Five-Oaths`: 311,991 bytes; packaged-JAR validation and upload passed.
