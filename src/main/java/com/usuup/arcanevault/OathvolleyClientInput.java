@@ -10,6 +10,7 @@ public final class OathvolleyClientInput {
 
     public static void register() {
         // Mouse input is intercepted by MinecraftOathstrikeLungeMixin.
+    }
 
     public static boolean tryHandleRapidFire(Minecraft client) {
         if (!isChargedOathvolleyCrossbow(client) || !client.hasShiftDown()) {
