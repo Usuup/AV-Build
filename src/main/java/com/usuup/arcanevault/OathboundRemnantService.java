@@ -110,11 +110,12 @@ public final class OathboundRemnantService {
         UUID active = data.getActiveBossUuid();
         if (active != null) {
             Entity existing = level.getEntity(active);
-            if (existing instanceof Husk husk && husk.isAlive()) {
-                source.sendFailure(Component.literal("The Oathbound Remnant is already active."));
+            if (shouldKeepActiveBossLock(existing != null, existing != null && existing.isAlive())) {
+                source.sendFailure(Component.literal("The Oathbound Remnant is already registered (it may be in an unloaded chunk)."));
                 return 0;
             }
             data.clearActiveBoss(active);
+            data.clearBossOrigin();
         }
 
         BlockPos spawnBlock = BlockPos.containing(position);
@@ -273,6 +274,11 @@ public final class OathboundRemnantService {
 
         if (active != null) {
             Entity entity = level.getEntity(active);
+            if (entity == null) {
+                long activeDay = getOverworldDayCount(level);
+                if (isFullMoonDay(activeDay)) data.markFullMoonProcessedWithoutPity(activeDay);
+                return;
+            }
             if (entity instanceof Husk husk && husk.isAlive() && isRemnant(husk)) {
                 tickRemnant(husk, level);
                 long activeDay = getOverworldDayCount(level);
@@ -383,6 +389,10 @@ public final class OathboundRemnantService {
 
     public static boolean isWithinTerritoryRadius(double horizontalDistance) {
         return Double.isFinite(horizontalDistance) && horizontalDistance <= TERRITORY_RADIUS;
+    }
+
+    static boolean shouldKeepActiveBossLock(boolean entityLoaded, boolean entityAlive) {
+        return !entityLoaded || entityAlive;
     }
 
     private static void setTerritoryOrigin(Husk husk, BlockPos pos) {

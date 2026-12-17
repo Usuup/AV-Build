@@ -146,6 +146,17 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
     }
 
     @GameTest
+    public void unloadedBossKeepsTheGlobalActiveLock(GameTestHelper h) {
+        h.assertTrue(OathboundRemnantService.shouldKeepActiveBossLock(false, false),
+                "An unloaded active boss must keep its global UUID lock");
+        h.assertTrue(OathboundRemnantService.shouldKeepActiveBossLock(true, true),
+                "A loaded living boss keeps its global UUID lock");
+        h.assertTrue(!OathboundRemnantService.shouldKeepActiveBossLock(true, false),
+                "A loaded dead entity may release the active lock");
+        h.succeed();
+    }
+
+    @GameTest
     public void territorialRadiusIsTwentyBlocks(GameTestHelper h) {
         h.assertTrue(OathboundRemnantService.isWithinTerritoryRadius(20.0D), "Exactly 20 blocks is within territory");
         h.assertTrue(OathboundRemnantService.isWithinTerritoryRadius(19.99D), "Inside 20 blocks is within territory");
