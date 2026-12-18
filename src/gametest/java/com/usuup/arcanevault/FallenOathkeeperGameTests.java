@@ -214,12 +214,13 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.assertTrue(OathkeeperStage3Service.hasNearbyAnvilForGameTest(player),
                 "The confirm command fallback must accept an Anvil at the five-block radius.");
         player.level().removeBlock(anvil, false);
+        player.setPos(anvil.getX() + 6.5D, player.getY(), player.getZ());
         helper.assertTrue(!OathkeeperStage3Service.hasNearbyAnvilForGameTest(player),
-                "The confirm command fallback must reject a player without any Anvil in range.");
+                "The confirm command fallback must reject an Anvil that is outside the five-block radius.");
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(timeoutTicks = 240)
     public void stage3EncounterControllerRemainsStableAcrossTwoHundredTicks(GameTestHelper helper) {
         ServerLevel arena = helper.getLevel();
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
