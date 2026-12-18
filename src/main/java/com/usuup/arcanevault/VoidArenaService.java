@@ -169,13 +169,13 @@ public final class VoidArenaService {
 
         var redstoneBlock = Blocks.REDSTONE_BLOCK.defaultBlockState();
         var litLamp = Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT, true);
-        var floorGlass = Blocks.BLACK_STAINED_GLASS.defaultBlockState();
+        var floorGlass = Blocks.STAINED_GLASS.black().defaultBlockState();
         for (int x = origin.getX(); x < origin.getX() + 98; x += 7) {
             for (int z = origin.getZ(); z < origin.getZ() + 98; z += 7) {
                 if (x * x + z * z <= 36) continue;
 
                 BlockPos floorPos = new BlockPos(x, FLOOR_Y, z);
-                if (!level.getBlockState(floorPos).isSolidRender(level, floorPos)
+                if (!level.getBlockState(floorPos).isSolidRender()
                         || !level.getBlockState(floorPos.above()).isAir()) {
                     continue;
                 }

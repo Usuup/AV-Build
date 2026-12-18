@@ -92,11 +92,11 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
         var lamp = arena.getBlockState(new BlockPos(7, 63, 0));
         helper.assertTrue(lamp.is(Blocks.REDSTONE_LAMP) && lamp.getValue(RedstoneLampBlock.LIT),
                 "A qualifying grid point must receive a lit Redstone Lamp at Y=63.");
-        helper.assertTrue(arena.getBlockState(gridFloor).is(Blocks.BLACK_STAINED_GLASS),
+        helper.assertTrue(arena.getBlockState(gridFloor).is(Blocks.STAINED_GLASS.black()),
                 "A qualifying grid point must receive flush Black Stained Glass at Y=64.");
         helper.assertTrue(arena.getBlockState(new BlockPos(7, 62, 7)).is(Blocks.REDSTONE_BLOCK)
                         && arena.getBlockState(new BlockPos(7, 63, 7)).is(Blocks.REDSTONE_LAMP)
-                        && arena.getBlockState(new BlockPos(7, 64, 7)).is(Blocks.BLACK_STAINED_GLASS),
+                        && arena.getBlockState(new BlockPos(7, 64, 7)).is(Blocks.STAINED_GLASS.black()),
                 "The second grid point must use the same seven-block interval on both axes.");
         helper.assertTrue(arena.getBlockState(offGridFloor).is(Blocks.STONE)
                         && arena.getBlockState(new BlockPos(8, 63, 0)).isAir(),
