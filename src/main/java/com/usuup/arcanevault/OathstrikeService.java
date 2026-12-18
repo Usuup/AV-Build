@@ -68,6 +68,9 @@ public final class OathstrikeService {
  private static final double LUNGE_DASH_DISTANCE=2.5D,LUNGE_DASH_HIT_RADIUS=0.45D,LUNGE_TARGET_RANGE=7.0D,LUNGE_MIN_TARGET_DISTANCE=2.75D,LUNGE_SAFE_STOP_GAP=2.75D,LUNGE_TARGET_SPEED=1.15D;
  private static final Map<UUID,List<WhirlwindAnimationState>> WHIRLWIND_ANIMATIONS=new HashMap<>();
  private static final Map<UUID,UUID> PARRY_STUN_OWNERS=new HashMap<>(),STRIKE_CRIT_OWNERS=new HashMap<>();
+ private static final Map<UUID,Long> PARRY_VULNERABLE_UNTIL=new HashMap<>();
+ public static final int PARRY_COUNTER_TICKS=30;
+ public static final float PARRY_VULNERABILITY_MULTIPLIER=1.5F;
  private static final ThreadLocal<Boolean> WHIRLWIND_DAMAGE=ThreadLocal.withInitial(()->false);
  private static final ThreadLocal<Boolean> LUNGE_DAMAGE=ThreadLocal.withInitial(()->false);
  private OathstrikeService(){}
@@ -81,6 +84,8 @@ public final class OathstrikeService {
  public static boolean isParryHeartbeatFresh(long now,long lastHeartbeat){return now>=lastHeartbeat&&now-lastHeartbeat<=PARRY_HEARTBEAT_TIMEOUT_TICKS;}
  public static int getParryCooldownTicks(double speed){if(!Double.isFinite(speed)||speed<=0)return 1;return Math.max(1,(int)Math.ceil(10.0D/speed));}
  public static int getParrySuccessCooldownTicks(){return PARRY_SUCCESS_COOLDOWN_TICKS;}
+ public static boolean isParryVulnerabilityActive(LivingEntity entity){if(entity==null)return false;Long expiry=PARRY_VULNERABLE_UNTIL.get(entity.getUUID());if(expiry==null)return false;long now=entity.level().getGameTime();if(now>=expiry){PARRY_VULNERABLE_UNTIL.remove(entity.getUUID());return false;}return true;}
+ public static float applyParryVulnerability(LivingEntity victim,float damage){return damage>0.0F&&isParryVulnerabilityActive(victim)?damage*PARRY_VULNERABILITY_MULTIPLIER:damage;}
  public static boolean shouldParryDamageSource(boolean bypassInvulnerability,boolean starvation){return shouldParryDamageSource(bypassInvulnerability,starvation,false);}
  public static boolean shouldParryDamageSource(boolean bypassInvulnerability,boolean starvation,boolean thorns){return thorns||(!bypassInvulnerability&&!starvation);}
  public static boolean isIncomingProjectileTrajectory(Vec3 relativeToTarget,Vec3 velocity,double radius,double horizonTicks){
@@ -677,6 +682,8 @@ public final class OathstrikeService {
  static void performParry(LivingEntity defender,LivingEntity attacker,DamageSource source,float incomingDamage,ServerPlayer parryingPlayer){
   if(source.getDirectEntity() instanceof Projectile projectile)projectile.discard();
   if(attacker!=null){
+   attacker.addEffect(new MobEffectInstance(MobEffects.BLINDNESS,PARRY_COUNTER_TICKS,0));
+   PARRY_VULNERABLE_UNTIL.put(attacker.getUUID(),attacker.level().getGameTime()+PARRY_COUNTER_TICKS);
    attacker.knockback(0.35D,defender.getX()-attacker.getX(),defender.getZ()-attacker.getZ(),source,incomingDamage);
   }
   if(defender.level() instanceof ServerLevel level){

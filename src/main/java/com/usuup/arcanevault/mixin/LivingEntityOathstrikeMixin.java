@@ -23,6 +23,7 @@ public abstract class LivingEntityOathstrikeMixin {
  private float arcanevault$applyStrikeCritical(float damage,@Local(argsOnly=true) ServerLevel level,@Local(argsOnly=true) DamageSource source){
   LivingEntity target=(LivingEntity)(Object)this;
   float mitigated=OathstrikeService.applyFallDamageMitigation(target,source,damage);
-  return OathstrikeService.applyStrikeCritical(target,level,source,mitigated);
+  float criticalDamage=OathstrikeService.applyStrikeCritical(target,level,source,mitigated);
+  return OathstrikeService.applyParryVulnerability(target,criticalDamage);
  }
 }
