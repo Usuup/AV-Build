@@ -69,7 +69,7 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(arena.getBlockState(new BlockPos(0, 64, 0))
                         .is(Blocks.CHISELED_POLISHED_BLACKSTONE),
                 "The altar center must use chiseled polished blackstone");
-        helper.assertTrue(arena.getBlockState(new BlockPos(6, 64, 0))
+        helper.assertTrue(arena.getBlockState(new BlockPos(3, 64, 0))
                         .is(Blocks.CRYING_OBSIDIAN),
                 "The altar outer ring must use crying obsidian");
         helper.assertTrue(arena.getBlockState(new BlockPos(15, 64, 0))
