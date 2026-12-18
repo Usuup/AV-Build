@@ -5,7 +5,9 @@
   "mixins": [
     "AnvilMenuMixin",
     "BeaconPaymentSlotMixin",
-    "FurnaceSigilSlotMixin",
+    "AbstractFurnaceMenuAccessor",
+    "AbstractFurnaceMenuSigilMixin",
+    "FurnaceIngredientSlotMixin",
     "FurnaceFuelSlotMixin",
     "ResultSlotAccessor",
     "CraftingResultSlotMixin",
