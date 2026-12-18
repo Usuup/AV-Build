@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Guards slot zero only when it belongs to a registered vanilla furnace menu. */
+/** Guards small vanilla transaction inputs (furnace, anvil, grindstone) from consuming a protected Sigil. */
 @Mixin(Slot.class)
 public abstract class FurnaceIngredientSlotMixin {
     @Shadow @Final public Container container;
@@ -19,7 +19,7 @@ public abstract class FurnaceIngredientSlotMixin {
 
     @Inject(method = "mayPlace", at = @At("HEAD"), cancellable = true)
     private void arcanevault$rejectOathkeeperSigil(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
-        if (index == 0 && OathkeeperFinalForgingService.isFurnaceContainer(container)
+        if (container.getContainerSize() <= 3 && index < container.getContainerSize()
                 && OathkeeperFinalForgingService.isProtectedSigil(stack)) {
             cir.setReturnValue(false);
         }
