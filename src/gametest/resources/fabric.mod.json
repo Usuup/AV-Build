@@ -10,7 +10,8 @@
       "com.usuup.arcanevault.WellspringGameTests",
       "com.usuup.arcanevault.OathstrikeGameTests",
       "com.usuup.arcanevault.VoidArenaGameTests",
-      "com.usuup.arcanevault.FallenOathkeeperGameTests"
+      "com.usuup.arcanevault.FallenOathkeeperGameTests",
+      "com.usuup.arcanevault.OathkeeperFinalForgingGameTests"
     ]
   },
   "depends": {
