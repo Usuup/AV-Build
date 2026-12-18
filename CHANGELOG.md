@@ -1,3 +1,13 @@
+## Stage 4.3 — Final Mirror Pin & CI Verification (18 December 2026)
+
+- Final ArcaneVault source commit pinned by `Usuup/AV-Build/UPSTREAM_SOURCE_COMMIT`: `4c567924ed029e99eb1728f6f3b8a28b1c6663aa`. The later ArcaneVault branch-head changes are documentation-only; the mirrored code snapshot remains this exact source commit.
+- AV-Build mirror/workflow commit at verification: `dcfdddba6869865518c0e3199e977a5e89a35969`; `UPSTREAM_SOURCE_COMMIT` matches the source SHA above.
+- Latest verified Build **#788 — SUCCESS**: https://github.com/Usuup/AV-Build/actions/runs/50323275857
+- Latest verified GameTest **#634 — SUCCESS, 157/157 required tests passed**: https://github.com/Usuup/AV-Build/actions/runs/50323275557
+- Release artifact: `AV-test-Oathbound-Stage2-Combat-Revision`, containing `arcane-vault-2.7.0.jar`; artifact page: https://github.com/Usuup/AV-Build/actions/runs/50323275857/artifacts/17238641667
+- Final checks: upstream pin validation, custom arena payload restoration, release resource validation, combat invariants, Build, artifact contents/profile, and 157 GameTests all passed.
+- The mirror keeps workflow files only in AV-Build and excludes `CustomAnvilTransaction.java`.
+
 ## Stage 4.3 — Oathkeeper Combat Finalization & Authored Arena (18 December 2026)
 
 - Commit and activate `src/main/resources/data/arcanevault/structure/oathkeeper_arena.nbt` (98 × 135 × 98; 3,832,792 bytes). The template origin is (-49, -56, -49), player spawn (0.5, 65, 21.5), and boss spawn (0.5, 65, 8.5); Circular Sanctum remains the fallback only when the authored template is unavailable.
