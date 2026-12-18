@@ -519,7 +519,7 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
     @GameTest
     public void oathreapSummonsBoundedUndeadAndCleansThemAtDuelEnd(GameTestHelper helper) {
         ServerPlayer challenger = helper.makeMockServerPlayerInLevel();
-        challenger.getAbilities().invulnerable = true;
+        challenger.getAbilities().invulnerable = false;
         Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(helper.getLevel(), challenger);
         OathkeeperStage3Service.summonUndeadForGameTest(helper.getLevel(), boss, challenger, 2, 0);
         helper.assertTrue(OathkeeperStage3Service.summonCountForBossForGameTest(boss.getUUID()) == 2,
