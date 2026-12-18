@@ -13,6 +13,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -41,12 +42,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.component.ChargedProjectiles;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.SwordItem;
-import net.minecraft.world.item.AxeItem;
-import net.minecraft.world.item.HoeItem;
-import net.minecraft.world.item.BowItem;
-import net.minecraft.world.item.CrossbowItem;
-import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.component.CustomData;
@@ -67,9 +62,6 @@ public final class OathkeeperStage3Service {
     private static final String TRIAL_FLAG = "TrialOathstrike";
     private static final String TRIAL_WEAPON = "TrialOathstrikeWeapon";
     private static final String TRIAL_ORIGINAL = "TrialOathstrikeOriginal";
-    private static final String BOSS_TAG = "arcanevault:fallen_oathkeeper";
-    private static final String BOSS_PROJECTILE_TAG = "arcanevault:fallen_oathkeeper_projectile";
-    private static final String BOSS_SUMMON_TAG = "arcanevault:fallen_oathkeeper_summon";
     private static final AABB BOSS_CLEANUP_BOUNDS = new AABB(-40.0D, 24.0D, -40.0D, 40.0D, 112.0D, 40.0D);
     private static final String SIGIL_MARKER = "arcanevault:oathkeeper_sigil";
     private static final int MAX_HEALTH = 300;
@@ -309,7 +301,6 @@ public final class OathkeeperStage3Service {
         Skeleton boss = EntityTypes.SKELETON.create(level, EntitySpawnReason.EVENT);
         if (boss == null) return null;
         boss.setPos(0.5D, 65.0D, 0.5D);
-        boss.addTag(BOSS_TAG);
         boss.setCustomName(Component.literal("The Fallen Oathkeeper").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD));
         boss.setCustomNameVisible(true);
         boss.setPersistenceRequired();
@@ -624,13 +615,14 @@ public final class OathkeeperStage3Service {
 
 
     private static Weapon identifyPlayerWeapon(ServerPlayer player) {
-        ItemStack main = player.getMainHandItem();
-        if (main.getItem() instanceof ShieldItem) return Weapon.SHIELD;
-        if (main.getItem() instanceof BowItem || main.getItem() instanceof CrossbowItem) return Weapon.CROSSBOW;
-        if (main.getItem() instanceof AxeItem) return Weapon.AXE;
-        if (main.getItem() instanceof HoeItem) return Weapon.HOE;
-        if (main.getItem() instanceof SwordItem) return Weapon.SWORD;
-        return player.getOffhandItem().getItem() instanceof ShieldItem ? Weapon.SHIELD : null;
+        String main = BuiltInRegistries.ITEM.getKey(player.getMainHandItem().getItem()).getPath();
+        if ("shield".equals(main)) return Weapon.SHIELD;
+        if ("bow".equals(main) || "crossbow".equals(main)) return Weapon.CROSSBOW;
+        if (main.endsWith("_axe")) return Weapon.AXE;
+        if (main.endsWith("_hoe")) return Weapon.HOE;
+        if (main.endsWith("_sword")) return Weapon.SWORD;
+        String offhand = BuiltInRegistries.ITEM.getKey(player.getOffhandItem().getItem()).getPath();
+        return "shield".equals(offhand) ? Weapon.SHIELD : null;
     }
 
     private static Weapon mostUsedPlayerWeapon(CombatState state) {
@@ -772,7 +764,6 @@ public final class OathkeeperStage3Service {
         AbstractArrow arrow = ProjectileUtil.getMobArrow(boss, new ItemStack(Items.ARROW), 1.0F, crossbow);
         arrow.setPos(origin.x, origin.y, origin.z);
         arrow.setBaseDamage(damage);
-        arrow.addTag(BOSS_PROJECTILE_TAG);
         arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
         Projectile.spawnProjectileUsingShoot(arrow, level, new ItemStack(Items.ARROW),
                 aim.x, aim.y, aim.z, speed, inaccuracy);
@@ -833,12 +824,7 @@ public final class OathkeeperStage3Service {
     private static int cleanupArenaArtifacts(ServerLevel arena) {
         if (arena == null) return 0;
         List<Entity> stale = arena.getEntitiesOfClass(Entity.class, BOSS_CLEANUP_BOUNDS, entity ->
-                entity.getTags().contains(BOSS_TAG)
-                        || entity.getTags().contains(BOSS_PROJECTILE_TAG)
-                        || entity.getTags().contains(BOSS_SUMMON_TAG)
-                        || entity instanceof Projectile projectile
-                        && projectile.getOwner() instanceof Skeleton owner
-                        && owner.getTags().contains(BOSS_TAG));
+                entity instanceof Projectile || entity instanceof LivingEntity && !(entity instanceof ServerPlayer));
         int removed = 0;
         for (Entity entity : stale) {
             if (entity instanceof Skeleton skeleton) {
@@ -859,8 +845,7 @@ public final class OathkeeperStage3Service {
 
     static int countBossArtifactsForGameTest(ServerLevel arena) {
         return arena.getEntitiesOfClass(Entity.class, BOSS_CLEANUP_BOUNDS, entity ->
-                entity.getTags().contains(BOSS_TAG) || entity.getTags().contains(BOSS_PROJECTILE_TAG)
-                        || entity.getTags().contains(BOSS_SUMMON_TAG)).size();
+                entity instanceof Projectile || entity instanceof LivingEntity && !(entity instanceof ServerPlayer)).size();
     }
 
     static void spawnTestProjectileForGameTest(ServerLevel level, Skeleton boss, ServerPlayer target) {

@@ -309,12 +309,12 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.assertTrue(first != null && first.isAlive(), "The first encounter boss must spawn.");
         OathkeeperStage3Service.spawnTestProjectileForGameTest(arena, first, challenger);
         helper.assertTrue(OathkeeperStage3Service.countBossArtifactsForGameTest(arena) >= 2,
-                "The arena must contain the boss and its tagged projectile before cleanup.");
+                "The arena must contain the boss and its projectile before cleanup.");
         Skeleton second = OathkeeperStage3Service.spawnBossForGameTest(arena, challenger);
         helper.assertTrue(second != null && second.isAlive(), "The replacement encounter boss must spawn.");
         helper.assertTrue(first.isRemoved(), "The previous boss must be discarded before a new boss is spawned.");
         helper.assertTrue(OathkeeperStage3Service.countBossArtifactsForGameTest(arena) == 1,
-                "Only the new boss may remain; old projectiles and summons must be gone.");
+                "Only the new boss may remain; old projectiles and summon mobs must be gone.");
         OathkeeperStage3Service.cleanupBossForGameTest(second);
         Skeleton idleBoss = OathkeeperStage3Service.spawnBossForGameTest(arena, challenger);
         helper.assertTrue(idleBoss != null, "An idle leftover boss fixture must spawn.");
@@ -322,7 +322,7 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         OathkeeperStage3Service.spawnTestProjectileForGameTest(arena, idleBoss, challenger);
         int idleCleanup = OathkeeperStage3Service.cleanupArenaArtifactsForGameTest(arena);
         helper.assertTrue(idleCleanup >= 2 && OathkeeperStage3Service.countBossArtifactsForGameTest(arena) == 0,
-                "Idle-arena cleanup must remove a leftover boss and all of its tagged projectiles/summons.");
+                "Idle-arena cleanup must remove a leftover boss and all projectiles/summon mobs in the arena bounds.");
         helper.succeed();
     }
 
