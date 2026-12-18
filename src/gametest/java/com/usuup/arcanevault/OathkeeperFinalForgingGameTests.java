@@ -14,6 +14,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.BeaconMenu;
 import net.minecraft.world.inventory.CraftingMenu;
+import net.minecraft.world.inventory.FurnaceMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -79,6 +80,11 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
                 "Crafting input inspection must detect the protected Sigil.");
         helper.assertTrue(!crafting.getSlot(0).mayPickup(player),
                 "A vanilla crafting result must not be extractable while the Sigil is in the grid.");
+        FurnaceMenu furnace = new FurnaceMenu(2, player.getInventory());
+        helper.assertTrue(!furnace.getSlot(0).mayPlace(sigil),
+                "The furnace ingredient slot must reject the protected Sigil.");
+        helper.assertTrue(!furnace.getSlot(1).mayPlace(sigil),
+                "The furnace fuel slot must reject the protected Sigil.");
         helper.succeed();
     }
 
