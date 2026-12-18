@@ -49,6 +49,7 @@ public final class ArcaneVault implements ModInitializer {
         OathboundQuestService.register();
         DamagedHeirloomItem.register();
         OathboundRemnantService.register();
+        VoidArenaService.register();
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();

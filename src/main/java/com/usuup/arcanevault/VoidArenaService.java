@@ -1,0 +1,283 @@
+package com.usuup.arcanevault;
+
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Relative;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+
+import java.util.Optional;
+import java.util.Set;
+
+/**
+ * Creates the Stage 3 arena once per Void Arena dimension and exposes
+ * temporary operator-only visit/leave commands for administrative review.
+ */
+public final class VoidArenaService {
+    private static final int CENTER_X = 0;
+    private static final int FLOOR_Y = 64;
+    private static final int CENTER_Z = 0;
+    private static final int ARENA_RADIUS = 28;
+    private static final int ARENA_RADIUS_SQUARED = ARENA_RADIUS * ARENA_RADIUS;
+    private static final Identifier TEMPLATE_ID = Identifier.fromNamespaceAndPath(
+            ArcaneVault.MOD_ID, "oathkeeper_arena");
+
+    private VoidArenaService() {
+    }
+
+    public static void register() {
+        CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
+                registerCommands(dispatcher));
+    }
+
+    public static boolean ensureArenaGenerated(ServerLevel level) {
+        if (level == null || !level.dimension().equals(VoidArenaDimensions.VOID_ARENA)) {
+            return false;
+        }
+
+        VoidArenaSavedData savedData = VoidArenaSavedData.get(level);
+        if (savedData.isArenaGenerated()) {
+            return false;
+        }
+
+        if (!tryPlaceTemplate(level)) {
+            buildCircularSanctum(level);
+            ArcaneVault.LOGGER.info("Built the fallback Circular Sanctum in arcanevault:void_arena.");
+        } else {
+            ArcaneVault.LOGGER.info("Placed data/arcanevault/structure/oathkeeper_arena.nbt in arcanevault:void_arena.");
+        }
+
+        savedData.markArenaGenerated();
+        return true;
+    }
+
+    private static boolean tryPlaceTemplate(ServerLevel level) {
+        StructureTemplateManager manager = level.getServer().getStructureTemplateManager();
+        Optional<StructureTemplate> optional = manager.get(TEMPLATE_ID);
+        if (optional.isEmpty()) return false;
+
+        StructureTemplate template = optional.get();
+        var size = template.getSize();
+        BlockPos origin = new BlockPos(
+                CENTER_X - size.getX() / 2,
+                FLOOR_Y,
+                CENTER_Z - size.getZ() / 2
+        );
+
+        // The template is centered on the arena origin. No rotation or mirror
+        // is applied, so a symmetric source template stays symmetric.
+        return template.placeInWorld(
+                level,
+                origin,
+                origin,
+                new StructurePlaceSettings(),
+                level.getRandom(),
+                3
+        );
+    }
+
+    private static void buildCircularSanctum(ServerLevel level) {
+        buildFloor(level);
+        buildPillars(level);
+        buildOuterWall(level);
+        buildHiddenLighting(level);
+    }
+
+    private static void buildFloor(ServerLevel level) {
+        for (int x = -ARENA_RADIUS; x <= ARENA_RADIUS; x++) {
+            for (int z = -ARENA_RADIUS; z <= ARENA_RADIUS; z++) {
+                int distanceSquared = x * x + z * z;
+                if (distanceSquared > ARENA_RADIUS_SQUARED) continue;
+
+                var floor = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+                if (distanceSquared <= 16) {
+                    floor = distanceSquared <= 4
+                            ? Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState()
+                            : Blocks.CRYING_OBSIDIAN.defaultBlockState();
+                } else if (distanceSquared >= 14 * 14 && distanceSquared <= 18 * 18) {
+                    floor = Blocks.DEEPSLATE_TILES.defaultBlockState();
+                }
+
+                level.setBlock(new BlockPos(x, FLOOR_Y, z), floor, 3);
+            }
+        }
+    }
+
+    private static void buildHiddenLighting(ServerLevel level) {
+        int[][] lights = {
+                {22, 0}, {16, 16}, {0, 22}, {-16, 16},
+                {-22, 0}, {-16, -16}, {0, -22}, {16, -16}
+        };
+        for (int[] light : lights) {
+            level.setBlock(new BlockPos(light[0], FLOOR_Y - 1, light[1]),
+                    Blocks.SEA_LANTERN.defaultBlockState(), 3);
+            level.setBlock(new BlockPos(light[0], FLOOR_Y, light[1]),
+                    Blocks.BLACK_STAINED_GLASS.defaultBlockState(), 3);
+        }
+    }
+
+    private static void buildPillars(ServerLevel level) {
+        int[][] pillars = {
+                {16, 0}, {11, 11}, {0, 16}, {-11, 11},
+                {-16, 0}, {-11, -11}, {0, -16}, {11, -11}
+        };
+
+        var pillarState = Blocks.POLISHED_BLACKSTONE.defaultBlockState();
+        var chainState = Blocks.CHAIN.defaultBlockState();
+        var lanternState = Blocks.SOUL_LANTERN.defaultBlockState()
+                .setValue(LanternBlock.HANGING, true);
+
+        for (int[] pillar : pillars) {
+            int minX = pillar[0] - 1;
+            int minZ = pillar[1] - 1;
+            for (int dx = 0; dx < 2; dx++) {
+                for (int dz = 0; dz < 2; dz++) {
+                    for (int y = FLOOR_Y + 1; y <= FLOOR_Y + 7; y++) {
+                        level.setBlock(new BlockPos(minX + dx, y, minZ + dz), pillarState, 3);
+                    }
+                }
+            }
+            level.setBlock(new BlockPos(pillar[0], FLOOR_Y + 8, pillar[1]), chainState, 3);
+            level.setBlock(new BlockPos(pillar[0], FLOOR_Y + 9, pillar[1]), lanternState, 3);
+        }
+    }
+
+    private static void buildOuterWall(ServerLevel level) {
+        var wallState = Blocks.POLISHED_BLACKSTONE_WALL.defaultBlockState();
+        for (int x = -ARENA_RADIUS; x <= ARENA_RADIUS; x++) {
+            for (int z = -ARENA_RADIUS; z <= ARENA_RADIUS; z++) {
+                int distanceSquared = x * x + z * z;
+                if (distanceSquared < 27 * 27 || distanceSquared > ARENA_RADIUS_SQUARED) continue;
+                for (int y = FLOOR_Y + 1; y <= FLOOR_Y + 3; y++) {
+                    level.setBlock(new BlockPos(x, y, z), wallState, 3);
+                }
+            }
+        }
+
+        // Approximately eight blocks of arc length between obsidian supports.
+        int supportCount = 22;
+        for (int i = 0; i < supportCount; i++) {
+            double angle = (Math.PI * 2.0D * i) / supportCount;
+            int x = (int) Math.round(Math.cos(angle) * ARENA_RADIUS);
+            int z = (int) Math.round(Math.sin(angle) * ARENA_RADIUS);
+            for (int y = FLOOR_Y + 1; y <= FLOOR_Y + 4; y++) {
+                level.setBlock(new BlockPos(x, y, z), Blocks.OBSIDIAN.defaultBlockState(), 3);
+            }
+        }
+    }
+
+    private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
+        dispatcher.register(Commands.literal("arcanevault")
+                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .then(Commands.literal("arena")
+                        .then(Commands.literal("visit")
+                                .executes(context -> visitArena(context.getSource())))
+                        .then(Commands.literal("leave")
+                                .executes(context -> leaveArena(context.getSource())))));
+    }
+
+    private static int visitArena(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        if (player.level().dimension().equals(VoidArenaDimensions.VOID_ARENA)) {
+            source.sendFailure(Component.literal("You are already in the Void Arena."));
+            return 0;
+        }
+
+        ServerLevel arena = source.getServer().getLevel(VoidArenaDimensions.VOID_ARENA);
+        if (arena == null) {
+            source.sendFailure(Component.literal("The Void Arena dimension is not available in this world."));
+            return 0;
+        }
+
+        ensureArenaGenerated(arena);
+        VoidArenaSavedData savedData = VoidArenaSavedData.get(arena);
+        if (!savedData.hasReturnLocation(player.getUUID())) {
+            savedData.putReturnLocation(player.getUUID(), new VoidArenaSavedData.ReturnLocation(
+                    player.level().dimension().identifier().toString(),
+                    player.getX(),
+                    player.getY(),
+                    player.getZ(),
+                    player.getYRot(),
+                    player.getXRot()
+            ));
+        }
+
+        boolean teleported = player.teleportTo(
+                arena, 0.0D, 65.0D, 22.0D, Set.of(), 180.0F, 0.0F, true);
+        if (!teleported) {
+            source.sendFailure(Component.literal("Could not teleport you to the Void Arena."));
+            return 0;
+        }
+
+        source.sendSuccess(() -> Component.literal("Entered the Void Arena. Use /arcanevault arena leave to return."), false);
+        return 1;
+    }
+
+    private static int leaveArena(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        if (!player.level().dimension().equals(VoidArenaDimensions.VOID_ARENA)) {
+            source.sendFailure(Component.literal("You must be in the Void Arena to use this command."));
+            return 0;
+        }
+
+        ServerLevel arena = source.getServer().getLevel(VoidArenaDimensions.VOID_ARENA);
+        if (arena == null) {
+            source.sendFailure(Component.literal("The Void Arena dimension is not available."));
+            return 0;
+        }
+
+        VoidArenaSavedData savedData = VoidArenaSavedData.get(arena);
+        VoidArenaSavedData.ReturnLocation destination = savedData.getReturnLocation(player.getUUID());
+        if (destination == null) {
+            source.sendFailure(Component.literal("No saved return location was found for you."));
+            return 0;
+        }
+
+        final ResourceKey<Level> destinationKey;
+        try {
+            destinationKey = ResourceKey.create(Registries.DIMENSION, Identifier.parse(destination.dimension()));
+        } catch (IllegalArgumentException exception) {
+            source.sendFailure(Component.literal("The saved return dimension is invalid."));
+            return 0;
+        }
+
+        ServerLevel destinationLevel = source.getServer().getLevel(destinationKey);
+        if (destinationLevel == null) {
+            source.sendFailure(Component.literal("Your saved return dimension is not available."));
+            return 0;
+        }
+
+        boolean teleported = player.teleportTo(
+                destinationLevel,
+                destination.x(),
+                destination.y(),
+                destination.z(),
+                Set.of(),
+                destination.yaw(),
+                destination.pitch(),
+                true
+        );
+        if (!teleported) {
+            source.sendFailure(Component.literal("Could not return you to your saved location."));
+            return 0;
+        }
+
+        savedData.removeReturnLocation(player.getUUID());
+        source.sendSuccess(() -> Component.literal("Returned to your saved location."), false);
+        return 1;
+    }
+}

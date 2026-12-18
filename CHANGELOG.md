@@ -1,3 +1,11 @@
+## [Unreleased] — Stage 3 Circular Sanctum arena foundation
+
+- Add one-time arena generation in the `arcanevault:void_arena` dimension, persisted by dimension-local `SavedData`.
+- Prefer `data/arcanevault/structure/oathkeeper_arena.nbt` when present; otherwise build the symmetric Circular Sanctum fallback with concentric floor rings, hidden lighting, eight guardian pillars, and a reinforced perimeter.
+- Add operator-only `/arcanevault arena visit` and `/arcanevault arena leave` commands with UUID-keyed persistent return locations.
+- Source commit: `c7af07ca72a40a85401464404c666efbd473702c`.
+- Build and GameTest verification: pending for this snapshot. No Anvil portal, Trial Oathstrike V, or Fallen Oathkeeper entity is included.
+
 ## [Unreleased] — Stage 3 Void Arena dimension foundation
 
 - Register the data-driven `arcanevault:void_arena` dimension with an air-only flat generator and the vanilla `minecraft:the_void` biome.
