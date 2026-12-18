@@ -16,6 +16,7 @@ import net.minecraft.world.item.component.ItemLore;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /** Server-authoritative Stage 1 Oathbound identity, forging, and Soulbound rules. */
@@ -117,19 +118,22 @@ public final class OathboundService {
         }
         ItemStack stack = player.getMainHandItem();
         OathboundSavedData registry = OathboundSavedData.get(server);
+        claimLegacyOathboundInInventory(player, registry);
         if (isOathbound(stack)) {
             UUID existing = getWeaponUuid(stack);
             OathboundSavedData.WeaponRecord record = registry.getWeapon(existing);
-            return record != null && "sword".equals(record.weaponType()) ? existing : null;
+            return record != null && "sword".equals(record.weaponType())
+                    && registry.claimLegacyWeapon(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, existing) ? existing
+                    : registry.isWeaponOwnedBy(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, existing) ? existing : null;
         }
-        if (hasOathboundState(stack)) {
+        if (hasOathboundState(stack) || registry.hasForgedWeapon(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD)) {
             return null;
         }
         UUID weaponId;
         do {
             weaponId = UUID.randomUUID();
         } while (registry.containsWeapon(weaponId));
-        if (!registry.registerWeapon(weaponId, "sword", player.level().getGameTime())) {
+        if (!registry.registerWeapon(weaponId, OathboundSavedData.WeaponCategory.SWORD, player.getUUID(), player.level().getGameTime())) {
             return null;
         }
         final UUID assignedId = weaponId;
@@ -141,6 +145,101 @@ public final class OathboundService {
         applyOathboundVisual(stack, assignedId);
         registry.markDirty();
         return assignedId;
+    }
+
+ 
+    private static void claimLegacyOathboundInInventory(ServerPlayer player, OathboundSavedData registry) {
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            claimLegacySword(player, player.getInventory().getItem(slot), registry);
+        }
+        for (int slot = 0; slot < player.getEnderChestInventory().getContainerSize(); slot++) {
+            claimLegacySword(player, player.getEnderChestInventory().getItem(slot), registry);
+        }
+    }
+
+    private static void claimLegacySword(ServerPlayer player, ItemStack candidate, OathboundSavedData registry) {
+        UUID id = getWeaponUuid(candidate);
+        if (id == null) return;
+        OathboundSavedData.WeaponRecord record = registry.getWeapon(id);
+        if (record != null && "sword".equals(record.weaponType())) {
+            registry.claimLegacyWeapon(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, id);
+        }
+    }
+
+    public static boolean isOwnedSword(ServerPlayer player, ItemStack stack) {
+        if (player == null || player.isRemoved() || !isOathbound(stack)) return false;
+        UUID id = getWeaponUuid(stack);
+        if (id == null) return false;
+        OathboundSavedData registry = OathboundSavedData.get(player.level().getServer());
+        OathboundSavedData.WeaponRecord record = registry.getWeapon(id);
+        if (record == null || !"sword".equals(record.weaponType())) return false;
+        boolean inInventory = false;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            if (id.equals(getWeaponUuid(player.getInventory().getItem(slot)))) {
+                inInventory = true;
+                break;
+            }
+        }
+        if (!inInventory) return false;
+        if (!registry.isWeaponOwnedBy(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, id)
+                && !registry.claimLegacyWeapon(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, id)) return false;
+        return registry.isWeaponOwnedBy(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, id);
+    }
+
+    public static boolean hasOwnedSwordInInventory(ServerPlayer player, UUID weaponId) {
+        if (player == null || weaponId == null) return false;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (weaponId.equals(getWeaponUuid(stack)) && isOwnedSword(player, stack)) return true;
+        }
+        return false;
+    }
+
+    public static int resetForgeHistory(ServerPlayer player) {
+        if (player == null || player.isRemoved()) return 0;
+        OathboundSavedData registry = OathboundSavedData.get(player.level().getServer());
+        claimLegacyOathboundInInventory(player, registry);
+        Set<UUID> owned = new java.util.HashSet<>();
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            UUID id = getWeaponUuid(stack);
+            if (id != null && registry.isWeaponOwnedBy(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, id)) {
+                owned.add(id);
+                stripOathboundIdentity(stack);
+            }
+        }
+        for (int slot = 0; slot < player.getEnderChestInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getEnderChestInventory().getItem(slot);
+            UUID id = getWeaponUuid(stack);
+            if (id != null && registry.isWeaponOwnedBy(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, id)) {
+                owned.add(id);
+                stripOathboundIdentity(stack);
+            }
+        }
+        int removed = registry.resetForgeHistory(player.getUUID());
+        player.getInventory().setChanged();
+        player.getEnderChestInventory().setChanged();
+        return Math.max(removed, owned.size());
+    }
+
+    private static void stripOathboundIdentity(ItemStack stack) {
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+            tag.remove(WEAPON_MARKER);
+            tag.remove(WEAPON_UUID);
+            tag.remove(WEAPON_STATE);
+        });
+        Component name = stack.get(DataComponents.CUSTOM_NAME);
+        if (name != null && "Oathbound Sword".equals(name.getString())) stack.remove(DataComponents.CUSTOM_NAME);
+        ItemLore oldLore = stack.get(DataComponents.LORE);
+        if (oldLore != null) {
+            List<Component> retained = oldLore.lines().stream()
+                    .filter(line -> !line.getString().startsWith("Oathbound (Unawakened)")
+                            && !line.getString().startsWith("UUID: "))
+                    .toList();
+            if (retained.isEmpty()) stack.remove(DataComponents.LORE);
+            else stack.set(DataComponents.LORE, new ItemLore(retained));
+        }
+        stack.remove(DataComponents.ENCHANTMENT_GLINT_OVERRIDE);
     }
 
     public static ItemStack createFirstForgingPreview(ItemStack target) {
@@ -158,6 +257,17 @@ public final class OathboundService {
                 || !isEligibleSword(target) || hasOathboundState(target)
                 || !isMarkedHeirloom(heirloom)) {
             return false;
+        }
+        if (player instanceof ServerPlayer serverPlayer) {
+            MinecraftServer server = serverPlayer.level().getServer();
+            if (server == null) return false;
+            OathboundSavedData registry = OathboundSavedData.get(server);
+            claimLegacyOathboundInInventory(serverPlayer, registry);
+            if (registry.hasForgedWeapon(serverPlayer.getUUID(), OathboundSavedData.WeaponCategory.SWORD)) {
+                serverPlayer.sendSystemMessage(Component.literal(
+                        "You have already forged your one Oathbound Sword. Use /arcanevault oathbound reset only for admin testing."));
+                return false;
+            }
         }
         return player.getAbilities().instabuild || player.experienceLevel >= FIRST_FORGING_XP_COST;
     }
@@ -185,7 +295,7 @@ public final class OathboundService {
             weaponId = UUID.randomUUID();
         } while (registry.containsWeapon(weaponId));
 
-        if (!registry.registerWeapon(weaponId, "sword", player.level().getGameTime())) {
+        if (!registry.registerWeapon(weaponId, OathboundSavedData.WeaponCategory.SWORD, player.getUUID(), player.level().getGameTime())) {
             return false;
         }
 

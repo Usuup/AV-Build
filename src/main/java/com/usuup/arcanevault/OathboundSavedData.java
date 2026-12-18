@@ -36,7 +36,8 @@ public final class OathboundSavedData extends SavedData {
   PENDING_CODEC.optionalFieldOf("pending_soulbound",Map.of()).forGetter(d->d.pendingSoulbound),
   QUEST_CODEC.optionalFieldOf("quest_progress",Map.of()).forGetter(d->d.questProgress),
   CURE_CODEC.optionalFieldOf("cure_contexts",Map.of()).forGetter(d->d.cureContexts),
-  Codec.STRING.listOf().optionalFieldOf("processed_raid_keys",List.of()).forGetter(d->new ArrayList<>(d.processedRaidKeys))
+  Codec.STRING.listOf().optionalFieldOf("processed_raid_keys",List.of()).forGetter(d->new ArrayList<>(d.processedRaidKeys)),
+  Codec.unboundedMap(Codec.STRING,Codec.STRING).optionalFieldOf("forge_ownership",Map.of()).forGetter(d->d.forgeOwnership)
  ).apply(i,OathboundSavedData::new));
  public static final SavedDataType<OathboundSavedData> TYPE=new SavedDataType<>(
   Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,"oathbound_registry"),OathboundSavedData::new,CODEC,null);
@@ -45,20 +46,75 @@ public final class OathboundSavedData extends SavedData {
  private final Map<String,QuestProgress> questProgress;
  private final Map<String,CureContext> cureContexts;
  private final Set<String> processedRaidKeys;
- public OathboundSavedData(){this(new HashMap<>(),new HashMap<>(),new HashMap<>(),new HashMap<>(),List.of());}
- private OathboundSavedData(Map<String,WeaponRecord>w,Map<String,List<ItemStack>>p,Map<String,QuestProgress>q,Map<String,CureContext>c,List<String>r){
+ private final Map<String,String> forgeOwnership;
+ public OathboundSavedData(){this(new HashMap<>(),new HashMap<>(),new HashMap<>(),new HashMap<>(),List.of(),new HashMap<>());}
+ private OathboundSavedData(Map<String,WeaponRecord>w,Map<String,List<ItemStack>>p,Map<String,QuestProgress>q,Map<String,CureContext>c,List<String>r,Map<String,String>ownership){
   weapons=new HashMap<>(w);pendingSoulbound=new HashMap<>();
   p.forEach((k,v)->pendingSoulbound.put(k,new ArrayList<>(v.stream().filter(x->x!=null&&!x.isEmpty()).map(ItemStack::copy).toList())));
-  questProgress=new HashMap<>(q);cureContexts=new HashMap<>(c);processedRaidKeys=new HashSet<>(r);
+  questProgress=new HashMap<>(q);cureContexts=new HashMap<>(c);processedRaidKeys=new HashSet<>(r);forgeOwnership=new HashMap<>(ownership);
  }
  public static OathboundSavedData get(MinecraftServer server){return server.overworld().getDataStorage().computeIfAbsent(TYPE);}
+ public enum WeaponCategory { SWORD, AXE, SHIELD, HOE, CROSSBOW; }
+
  public boolean registerWeapon(UUID id,String type,long createdAt){
   String key=id.toString();if(weapons.containsKey(key))return false;
   weapons.put(key,new WeaponRecord(type,"oathbound_unawakened",createdAt));setDirty();return true;
  }
+ public boolean registerWeapon(UUID id,String type,UUID owner,long createdAt){
+  if(id==null||owner==null||type==null||type.isBlank()||hasForgedWeapon(owner,type))return false;
+  if(!registerWeapon(id,type,createdAt))return false;
+  forgeOwnership.put(forgeKey(owner,type),id.toString());setDirty();return true;
+ }
+ public boolean registerWeapon(UUID id,WeaponCategory category,UUID owner,long createdAt){
+  return category!=null&&registerWeapon(id,category.name().toLowerCase(Locale.ROOT),owner,createdAt);
+ }
+ public boolean hasForgedWeapon(UUID player,WeaponCategory category){
+  return category!=null&&hasForgedWeapon(player,category.name());
+ }
+ public UUID getForgedWeapon(UUID player,WeaponCategory category){
+  return category==null?null:getForgedWeapon(player,category.name());
+ }
+ public boolean isWeaponOwnedBy(UUID player,WeaponCategory category,UUID weapon){
+  return category!=null&&isWeaponOwnedBy(player,category.name(),weapon);
+ }
+ public boolean claimLegacyWeapon(UUID player,WeaponCategory category,UUID weapon){
+  return category!=null&&claimLegacyWeapon(player,category.name(),weapon);
+ }
  public boolean containsWeapon(UUID id){return id!=null&&weapons.containsKey(id.toString());}
  public WeaponRecord getWeapon(UUID id){return id==null?null:weapons.get(id.toString());}
  public int getWeaponCount(){return weapons.size();}
+ private static String forgeKey(UUID player,String category){return player+"|"+category.toUpperCase(Locale.ROOT);}
+ public boolean hasForgedWeapon(UUID player,String category){return player!=null&&category!=null&&forgeOwnership.containsKey(forgeKey(player,category));}
+ public UUID getForgedWeapon(UUID player,String category){
+  if(player==null||category==null)return null;
+  try{return UUID.fromString(forgeOwnership.getOrDefault(forgeKey(player,category),""));}
+  catch(IllegalArgumentException ignored){return null;}
+ }
+ public boolean isWeaponOwnedBy(UUID player,String category,UUID weapon){
+  return weapon!=null&&weapon.equals(getForgedWeapon(player,category));
+ }
+ public boolean claimLegacyWeapon(UUID player,String category,UUID weapon){
+  if(player==null||category==null||weapon==null)return false;
+  WeaponRecord record=getWeapon(weapon);
+  if(record==null||!category.equalsIgnoreCase(record.weaponType()))return false;
+  String key=forgeKey(player,category), value=weapon.toString();
+  String existing=forgeOwnership.get(key);
+  if(existing!=null)return existing.equals(value);
+  for(Map.Entry<String,String> entry:forgeOwnership.entrySet()){
+   if(value.equals(entry.getValue())&&!entry.getKey().equals(key))return false;
+  }
+  forgeOwnership.put(key,value);setDirty();return true;
+ }
+ public int resetForgeHistory(UUID player){
+  if(player==null)return 0;
+  String prefix=player+"|";
+  Set<String> weaponIds=new HashSet<>();
+  forgeOwnership.entrySet().removeIf(entry->{if(entry.getKey().startsWith(prefix)){weaponIds.add(entry.getValue());return true;}return false;});
+  for(String id:weaponIds){weapons.remove(id);questProgress.remove(id);}
+  cureContexts.entrySet().removeIf(entry->weaponIds.contains(entry.getValue().weaponUuid()));
+  if(!weaponIds.isEmpty()){setDirty();return weaponIds.size();}
+  return 0;
+ }
  public void queueSoulbound(UUID playerId,ItemStack stack){
   if(stack==null||stack.isEmpty())return;
   pendingSoulbound.computeIfAbsent(playerId.toString(),k->new ArrayList<>()).add(stack.copy());setDirty();

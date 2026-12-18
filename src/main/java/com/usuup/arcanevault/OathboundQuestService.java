@@ -5,6 +5,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.network.chat.Component;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -53,7 +54,8 @@ public final class OathboundQuestService {
   boolean hostile=victim instanceof Enemy,illager=victim instanceof AbstractIllager;
   if(!hostile&&!illager)return;
   MinecraftServer server=player.level().getServer();
-  UUID weaponId=getRegisteredSwordUuid(player.getMainHandItem(),server);if(weaponId==null)return;
+  UUID weaponId=OathboundService.isOwnedSword(player,player.getMainHandItem())
+   ? OathboundService.getWeaponUuid(player.getMainHandItem()):null;if(weaponId==null)return;
   OathboundSavedData data=OathboundSavedData.get(server);boolean changed=false;
   if(hostile)changed|=data.incrementQuest(weaponId,OathboundSavedData.Quest.SLAYER);
   if(illager)changed|=data.incrementQuest(weaponId,OathboundSavedData.Quest.GUARDIAN);
@@ -62,7 +64,7 @@ public final class OathboundQuestService {
  public static void onSuccessfulShieldBlock(ServerPlayer player){
   if(player==null||player.isRemoved())return;
   if(!player.getOffhandItem().is(Items.SHIELD)||PreservationEnchantment.getPreservationLevel(player.getOffhandItem())<3)return;
-  MinecraftServer server=player.level().getServer();UUID id=getRegisteredSwordUuidInInventory(player);if(id==null)return;
+  MinecraftServer server=player.level().getServer();UUID id=getHeldRegisteredSwordUuid(player);if(id==null)return;
   if(OathboundSavedData.get(server).incrementQuest(id,OathboundSavedData.Quest.SHIELD))syncPlayer(player);
  }
  public static void onRaidVictory(ServerLevel level,Raid raid,int raidId){
@@ -75,14 +77,14 @@ public final class OathboundQuestService {
   if(!data.claimRaidVictory(dimension,raidId))return;
   Set<UUID> credited=new HashSet<>();
   for(ServerPlayer player:eligible){
-   UUID id=getRegisteredSwordUuidInInventory(player);
+   UUID id=getHeldRegisteredSwordUuid(player);
    if(id==null||!credited.add(id))continue;
    if(data.incrementQuest(id,OathboundSavedData.Quest.DEFENDER))syncPlayer(player);
   }
  }
  public static void recordCureStart(ZombieVillager zombie,ServerPlayer player){
   if(zombie==null||player==null||player.isRemoved())return;
-  MinecraftServer server=player.level().getServer();UUID id=getRegisteredSwordUuidInInventory(player);if(id==null)return;
+  MinecraftServer server=player.level().getServer();UUID id=getHeldRegisteredSwordUuid(player);if(id==null)return;
   OathboundSavedData.get(server).recordCureStart(zombie.getUUID(),player.getUUID(),id,
    zombie.level().dimension().toString(),zombie.level().getGameTime());
  }
@@ -91,7 +93,9 @@ public final class OathboundQuestService {
   OathboundSavedData data=OathboundSavedData.get(server);OathboundSavedData.CureContext context=data.takeCureContext(zombieId);
   if(context==null)return;UUID id;
   try{id=UUID.fromString(context.weaponUuid());}catch(IllegalArgumentException e){return;}
-  if(getRegisteredSwordUuid(id,data)==null)return;
+  UUID owner;
+  try{owner=UUID.fromString(context.playerUuid());}catch(IllegalArgumentException e){return;}
+  if(getRegisteredSwordUuid(id,data)==null||!data.isWeaponOwnedBy(owner,OathboundSavedData.WeaponCategory.SWORD,id))return;
   if(data.incrementQuest(id,OathboundSavedData.Quest.CURE)){
    try{ServerPlayer initiator=server.getPlayerList().getPlayer(UUID.fromString(context.playerUuid()));if(initiator!=null)syncPlayer(initiator);}
    catch(IllegalArgumentException ignored){ }
@@ -116,6 +120,12 @@ public final class OathboundQuestService {
      .then(addQuestCommand("shield",OathboundSavedData.Quest.SHIELD,100))
      .then(addQuestCommand("guardian",OathboundSavedData.Quest.GUARDIAN,100))
      .then(addQuestCommand("cure",OathboundSavedData.Quest.CURE,50)))));
+  dispatcher.register(Commands.literal("arcanevault")
+   .then(Commands.literal("oathbound").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+    .then(Commands.literal("reset")
+     .executes(c->resetForgeHistory(c.getSource()))
+     .then(Commands.argument("player",EntityArgument.player())
+      .executes(c->resetForgeHistory(c.getSource(),EntityArgument.getPlayer(c,"player")))))));
  }
  private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> setQuestCommand(
    String name,OathboundSavedData.Quest quest,int maximum){
@@ -126,6 +136,19 @@ public final class OathboundQuestService {
    String name,OathboundSavedData.Quest quest,int maximum){
   return Commands.literal(name).then(Commands.argument("amount",IntegerArgumentType.integer(1,maximum))
    .executes(c->addHeldQuestProgress(c.getSource(),quest,IntegerArgumentType.getInteger(c,"amount"))));
+ }
+ private static int resetForgeHistory(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException{
+  return resetForgeHistory(source,source.getPlayerOrException());
+ }
+ private static int resetForgeHistory(CommandSourceStack source,ServerPlayer target){
+  if(OathkeeperStage3SavedData.get(source.getServer()).get(target.getUUID())!=null){
+   source.sendFailure(Component.literal("Cannot reset forge history while this player has an active Stage 3 Trial."));
+   return 0;
+  }
+  int removed=OathboundService.resetForgeHistory(target);
+  source.sendSuccess(()->Component.literal("Reset Oathbound forge history for "+target.getName().getString()
+   +". Removed "+removed+" registered weapon record(s); held legacy swords were unmarked for testing."),true);
+  return 1;
  }
  private static int completeHeldSword(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException{
   ServerPlayer player=source.getPlayerOrException();
@@ -170,18 +193,17 @@ public final class OathboundQuestService {
   source.sendSuccess(()->Component.literal("Added "+amount+" to "+quest.name()+" progress: "+value+"/"+quest.maximum()+"."),false);return 1;
  }
  private static UUID getHeldRegisteredSwordUuid(ServerPlayer player){
-  if(player==null||player.isRemoved())return null;
-  UUID id=OathboundService.getWeaponUuid(player.getMainHandItem());
-  if(id==null)return null;
-  OathboundSavedData.WeaponRecord record=OathboundSavedData.get(player.level().getServer()).getWeapon(id);
-  return record!=null&&"sword".equals(record.weaponType())?id:null;
+  if(player==null||player.isRemoved()||!OathboundService.isOwnedSword(player,player.getMainHandItem()))return null;
+  return OathboundService.getWeaponUuid(player.getMainHandItem());
  }
  public static void syncPlayer(ServerPlayer player){
   if(player==null||player.isRemoved())return;MinecraftServer server=player.level().getServer();if(server==null)return;
   OathboundSavedData data=OathboundSavedData.get(server);
   Map<UUID,OathboundSavedData.QuestProgress> sent=LAST_SENT.computeIfAbsent(player.getUUID(),k->new HashMap<>());
   for(int slot=0;slot<player.getInventory().getContainerSize();slot++){
-   UUID id=getRegisteredSwordUuid(player.getInventory().getItem(slot),server);if(id==null)continue;
+   ItemStack ownedStack=player.getInventory().getItem(slot);
+   UUID id=OathboundService.isOwnedSword(player,ownedStack)?OathboundService.getWeaponUuid(ownedStack):null;
+   if(id==null)continue;
    OathboundSavedData.QuestProgress p=data.getQuestProgress(id);
    if(player.connection!=null&&!p.equals(sent.get(id))){
     ServerPlayNetworking.send(player,new OathboundQuestSyncPayload(id,p.defenderOfTheRealm(),p.slayersDuty(),
@@ -204,6 +226,7 @@ public final class OathboundQuestService {
  }
  public static boolean canUnlockStage3(ServerPlayer player,ItemStack stack){
   if(player==null||player.isRemoved())return false;
+  if(!OathboundService.isOwnedSword(player,stack))return false;
   UUID id=OathboundService.getWeaponUuid(stack);if(id==null)return false;
   MinecraftServer server=player.level().getServer();if(server==null||!OathboundSavedData.get(server).isStage3Ready(id))return false;
   for(int i=0;i<player.getInventory().getContainerSize();i++)
@@ -212,10 +235,9 @@ public final class OathboundQuestService {
  }
  static UUID getRegisteredSwordUuidInInventory(ServerPlayer player){
   if(player==null||player.isRemoved())return null;
-  MinecraftServer server=player.level().getServer();if(server==null)return null;
   for(int slot=0;slot<player.getInventory().getContainerSize();slot++){
-   UUID id=getRegisteredSwordUuid(player.getInventory().getItem(slot),server);
-   if(id!=null)return id;
+   ItemStack stack=player.getInventory().getItem(slot);
+   if(OathboundService.isOwnedSword(player,stack))return OathboundService.getWeaponUuid(stack);
   }
   return null;
  }

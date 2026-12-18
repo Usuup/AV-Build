@@ -144,6 +144,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                 "The command must fill all five Stage 2 quest counters to their exact caps.");
         helper.assertTrue(data.isStage3Ready(weaponId),
                 "The completed sword UUID must pass OathboundSavedData.isStage3Ready.");
+        helper.assertTrue(data.isWeaponOwnedBy(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, weaponId),
+                "Stage 2 quest completion must remain bound to the forging player's Sword category UUID.");
         helper.succeed();
     }
 
@@ -170,6 +172,9 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         boolean denied = isQuestCommandDenied(player, "arcanevault quest reset",
                 LevelBasedPermissionSet.forLevel(PermissionLevel.MODERATORS));
         helper.assertTrue(denied, "Quest testing commands must reject permission level 1.");
+        helper.assertTrue(isQuestCommandDenied(player, "arcanevault oathbound reset",
+                        LevelBasedPermissionSet.forLevel(PermissionLevel.MODERATORS)),
+                "Oathbound forge reset must also reject permission level 1.");
         helper.succeed();
     }
 
@@ -183,6 +188,10 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.assertTrue(weaponId != null, "The test sword must receive a registered Oathbound UUID.");
         OathboundSavedData data = OathboundSavedData.get(player.level().getServer());
         helper.assertTrue(data.completeAllQuestProgress(weaponId), "All five Stage 2 quests must be completable.");
+        ServerPlayer thief = helper.makeMockServerPlayerInLevel();
+        thief.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword.copy());
+        helper.assertTrue(!OathboundQuestService.canUnlockStage3(thief, thief.getMainHandItem()),
+                "A copied Oathbound UUID must not let a different player enter the Stage 3 portal.");
         BlockPos anvil = player.blockPosition().offset(1, 0, 0);
         player.level().setBlock(anvil, net.minecraft.world.level.block.Blocks.ANVIL.defaultBlockState(), 3);
         player.setShiftKeyDown(true);
@@ -237,6 +246,188 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.assertTrue(boss.isAlive(),
                 "The active encounter controller must remain stable after 200 bounded iterations and projectile spawns.");
         OathkeeperStage3Service.cleanupBossForGameTest(boss);
+        helper.succeed();
+    }
+
+
+    @GameTest
+    public void oneOathboundSwordPerPlayerAndAdminResetWorks(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack first = new ItemStack(Items.DIAMOND_SWORD);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, first);
+        UUID firstId = OathboundService.initializeOathboundForAdmin(player);
+        helper.assertTrue(firstId != null, "The first Oathbound Sword must forge successfully.");
+        player.getInventory().setItem(1, first.copy());
+
+        ItemStack second = new ItemStack(Items.NETHERITE_SWORD);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, second);
+        UUID duplicate = OathboundService.initializeOathboundForAdmin(player);
+        helper.assertTrue(duplicate == null,
+                "The same player must not forge a second Sword category UUID.");
+        OathboundSavedData registry = OathboundSavedData.get(player.level().getServer());
+        helper.assertTrue(registry.isWeaponOwnedBy(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, firstId)
+                        && registry.getForgedWeapon(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD).equals(firstId),
+                "The player's typed Sword category must point to the original UUID.");
+        UUID axeId = UUID.randomUUID();
+        helper.assertTrue(registry.registerWeapon(axeId, OathboundSavedData.WeaponCategory.AXE,
+                        player.getUUID(), player.level().getGameTime()),
+                "A player may independently register one weapon in another category.");
+        helper.assertTrue(!registry.registerWeapon(UUID.randomUUID(), OathboundSavedData.WeaponCategory.AXE,
+                        player.getUUID(), player.level().getGameTime()),
+                "The same player may not register a second Axe category UUID.");
+        ServerPlayer otherPlayer = helper.makeMockServerPlayerInLevel();
+        otherPlayer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+        UUID otherPlayerSword = OathboundService.initializeOathboundForAdmin(otherPlayer);
+        helper.assertTrue(otherPlayerSword != null && !otherPlayerSword.equals(firstId),
+                "A different player may forge their own Sword category independently.");
+
+        int reset = executeQuestCommand(player, "arcanevault oathbound reset", LevelBasedPermissionSet.GAMEMASTER);
+        helper.assertTrue(reset > 0, "The OP2 oathbound reset command must execute.");
+        helper.assertTrue(!registry.hasForgedWeapon(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD),
+                "Reset must clear the player's Sword forge mapping.");
+        helper.assertTrue(registry.isWeaponOwnedBy(otherPlayer.getUUID(),
+                        OathboundSavedData.WeaponCategory.SWORD, otherPlayerSword),
+                "Resetting one player must not clear another player's forge ownership.");
+        helper.assertTrue(OathboundService.getWeaponUuid(player.getInventory().getItem(1)) == null,
+                "Reset must remove the old registered identity from the player's inventory item.");
+        UUID reforged = OathboundService.initializeOathboundForAdmin(player);
+        helper.assertTrue(reforged != null && !reforged.equals(firstId),
+                "After reset, the player may forge a fresh Sword UUID.");
+        helper.assertTrue(executeQuestCommand(player, "arcanevault oathbound reset @s",
+                        LevelBasedPermissionSet.GAMEMASTER) > 0,
+                "The optional [player] argument must resolve an online target.");
+        helper.assertTrue(!registry.hasForgedWeapon(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD),
+                "The explicit-player reset form must clear the same mapping.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fallenOathkeeperSpawnCleansPreviousBossAndProjectiles(GameTestHelper helper) {
+        ServerLevel arena = helper.getLevel();
+        ServerPlayer challenger = helper.makeMockServerPlayerInLevel();
+        Skeleton first = OathkeeperStage3Service.spawnBossForGameTest(arena, challenger);
+        helper.assertTrue(first != null && first.isAlive(), "The first encounter boss must spawn.");
+        OathkeeperStage3Service.spawnTestProjectileForGameTest(arena, first, challenger);
+        helper.assertTrue(OathkeeperStage3Service.countBossArtifactsForGameTest(arena) >= 2,
+                "The arena must contain the boss and its tagged projectile before cleanup.");
+        Skeleton second = OathkeeperStage3Service.spawnBossForGameTest(arena, challenger);
+        helper.assertTrue(second != null && second.isAlive(), "The replacement encounter boss must spawn.");
+        helper.assertTrue(first.isRemoved(), "The previous boss must be discarded before a new boss is spawned.");
+        helper.assertTrue(OathkeeperStage3Service.countBossArtifactsForGameTest(arena) == 1,
+                "Only the new boss may remain; old projectiles and summons must be gone.");
+        OathkeeperStage3Service.cleanupBossForGameTest(second);
+        Skeleton idleBoss = OathkeeperStage3Service.spawnBossForGameTest(arena, challenger);
+        helper.assertTrue(idleBoss != null, "An idle leftover boss fixture must spawn.");
+        if (idleBoss == null) return;
+        OathkeeperStage3Service.spawnTestProjectileForGameTest(arena, idleBoss, challenger);
+        int idleCleanup = OathkeeperStage3Service.cleanupArenaArtifactsForGameTest(arena);
+        helper.assertTrue(idleCleanup >= 2 && OathkeeperStage3Service.countBossArtifactsForGameTest(arena) == 0,
+                "Idle-arena cleanup must remove a leftover boss and all of its tagged projectiles/summons.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fallenOathkeeperUsesContextualWeaponSkillsAndApprovedLoadouts(GameTestHelper helper) {
+        helper.assertTrue(OathkeeperStage3Service.chooseContextualWeaponForGameTest(
+                        9.0D, true, false, false, false, false).equals("CROSSBOW"),
+                "Beyond eight blocks with line of sight, the boss selects Crossbow.");
+        helper.assertTrue(OathkeeperStage3Service.chooseContextualWeaponForGameTest(
+                        9.0D, false, false, false, false, false).equals("SWORD"),
+                "Beyond eight blocks without line of sight, the boss selects Sword for a lunge.");
+        helper.assertTrue(OathkeeperStage3Service.chooseContextualWeaponForGameTest(
+                        6.0D, true, false, false, false, false).equals("CROSSBOW"),
+                "At medium range with line of sight, the boss may choose a quick Crossbow attack.");
+        helper.assertTrue(OathkeeperStage3Service.chooseContextualWeaponForGameTest(
+                        4.6D, true, false, false, false, false).equals("HOE"),
+                "At close-medium range, the boss selects Hoe for Reap and pull pressure.");
+        helper.assertTrue(OathkeeperStage3Service.chooseContextualWeaponForGameTest(
+                        3.0D, true, true, false, false, false).equals("AXE")
+                        && OathkeeperStage3Service.chooseContextualWeaponForGameTest(
+                        3.0D, true, false, true, false, false).equals("CROSSBOW")
+                        && OathkeeperStage3Service.chooseContextualWeaponForGameTest(
+                        3.0D, true, false, false, true, false).equals("SHIELD")
+                        && OathkeeperStage3Service.chooseContextualWeaponForGameTest(
+                        3.0D, true, false, false, false, true).equals("HOE"),
+                "Adaptive Counter must still override distance for shield, ranged, pressure, and passive-player responses.");
+        helper.assertTrue(OathkeeperStage3Service.chooseAdaptiveWeaponForGameTest(
+                        0, false, 0, false, "SWORD", 3).equals("SHIELD")
+                        && OathkeeperStage3Service.chooseAdaptiveWeaponForGameTest(
+                        0, false, 0, false, "AXE", 3).equals("SHIELD")
+                        && OathkeeperStage3Service.chooseAdaptiveWeaponForGameTest(
+                        0, false, 0, false, "SHIELD", 3).equals("AXE")
+                        && OathkeeperStage3Service.chooseAdaptiveWeaponForGameTest(
+                        0, false, 0, false, "CROSSBOW", 3).equals("CROSSBOW")
+                        && OathkeeperStage3Service.chooseAdaptiveWeaponForGameTest(
+                        0, false, 0, false, "HOE", 3).equals("SWORD"),
+                "Adaptive Counter must counter the player's most-used weapon category.");
+
+        helper.assertTrue(OathkeeperStage3Service.chooseSkillForGameTest("SWORD", 8.0D, false, 0).equals("OATHBOUND_DASH")
+                        && OathkeeperStage3Service.chooseSkillForGameTest("SWORD", 3.0D, false, 4).equals("TWIN_OATH")
+                        && OathkeeperStage3Service.chooseSkillForGameTest("SWORD", 3.0D, false, 0).equals("FALLEN_RETINUE"),
+                "Sword skill choice must adapt between Lunge, Combo, and Whirlwind.");
+        helper.assertTrue(OathkeeperStage3Service.chooseSkillForGameTest("AXE", 3.0D, true, 0).equals("SHATTER_GUARD")
+                        && OathkeeperStage3Service.chooseSkillForGameTest("AXE", 3.0D, false, 0).equals("IRON_CLEAVE")
+                        && OathkeeperStage3Service.chooseSkillForGameTest("AXE", 7.0D, false, 0).equals("EARTH_SLAM"),
+                "Axe skills must adapt to shields and range.");
+        helper.assertTrue(OathkeeperStage3Service.chooseSkillForGameTest("CROSSBOW", 14.0D, false, 0).equals("SCATTER_BOLT")
+                        && OathkeeperStage3Service.chooseSkillForGameTest("CROSSBOW", 10.0D, false, 0).equals("PIERCING_VOLLEY")
+                        && OathkeeperStage3Service.chooseSkillForGameTest("CROSSBOW", 6.0D, false, 0).equals("SUPPRESSING_SHOT"),
+                "Crossbow skills must select Skyfall, Rapid Fire, or Pinning Bolt by range.");
+        helper.assertTrue(OathkeeperStage3Service.chooseSkillForGameTest("SHIELD", 2.0D, false, 4).equals("DEFLECT_STANCE")
+                        && OathkeeperStage3Service.chooseSkillForGameTest("SHIELD", 2.0D, false, 0).equals("AEGIS_BASH")
+                        && OathkeeperStage3Service.chooseSkillForGameTest("SHIELD", 5.0D, false, 0).equals("OATH_WALL"),
+                "Shield skills must respond to pressure and proximity.");
+        helper.assertTrue(OathkeeperStage3Service.chooseSkillForGameTest("HOE", 6.0D, false, 0).equals("REAPERS_PULL")
+                        && OathkeeperStage3Service.chooseSkillForGameTest("HOE", 4.5D, false, 0).equals("ROOT_SNARE")
+                        && OathkeeperStage3Service.chooseSkillForGameTest("HOE", 3.0D, false, 0).equals("HARVEST_STRIKE"),
+                "Hoe skills must select Reap, Root Snare, and Harvest Strike by range.");
+        helper.assertTrue(OathkeeperStage3Service.getTelegraphTicksForGameTest() == 20
+                        && OathkeeperStage3Service.getNextSkillDelayForGameTest(false, 0) == 35
+                        && OathkeeperStage3Service.getNextSkillDelayForGameTest(false, 10) == 45
+                        && OathkeeperStage3Service.getNextSkillDelayForGameTest(true, 0) == 20
+                        && OathkeeperStage3Service.getNextSkillDelayForGameTest(true, 10) == 30,
+                "Heavy attacks retain a 20-tick telegraph with faster Phase 1/2 skill pacing.");
+
+        Skeleton boss = EntityTypes.SKELETON.create(helper.getLevel(), net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        if (boss == null) throw new AssertionError("Could not create test boss for loadout inspection.");
+        OathkeeperStage3Service.equipWeaponForGameTest(helper.getLevel(), boss, "SWORD");
+        helper.assertTrue(OathstrikeEnchantment.getLevel(boss.getMainHandItem()) == 5
+                        && level(helper, boss.getMainHandItem(), key("sharpness")) == 5
+                        && level(helper, boss.getMainHandItem(), key("sweeping_edge")) == 3
+                        && level(helper, boss.getMainHandItem(), key("fire_aspect")) == 2,
+                "Sword loadout must have Oathstrike V, Sharpness V, Sweeping Edge III, Fire Aspect II.");
+        OathkeeperStage3Service.equipWeaponForGameTest(helper.getLevel(), boss, "AXE");
+        helper.assertTrue(level(helper, boss.getMainHandItem(), key("sharpness")) == 5
+                        && level(helper, boss.getMainHandItem(), key("efficiency")) == 5,
+                "Axe loadout must have Sharpness V and Efficiency V.");
+        OathkeeperStage3Service.equipWeaponForGameTest(helper.getLevel(), boss, "CROSSBOW");
+        var charged = boss.getMainHandItem().get(DataComponents.CHARGED_PROJECTILES);
+        helper.assertTrue(OathvolleyEnchantment.getLevel(boss.getMainHandItem()) == OathvolleyEnchantment.MAX_LEVEL
+                        && level(helper, boss.getMainHandItem(), key("quick_charge")) == 5
+                        && level(helper, boss.getMainHandItem(), key("piercing")) == 4
+                        && level(helper, boss.getMainHandItem(), key("flame")) == 1
+                        && charged != null && !charged.isEmpty(),
+                "Crossbow loadout must have Oathvolley, Quick Charge V, Piercing IV, Flame, and a visible loaded arrow.");
+        OathkeeperStage3Service.equipWeaponForGameTest(helper.getLevel(), boss, "SHIELD");
+        helper.assertTrue(level(helper, boss.getMainHandItem(), key("unbreaking")) == 10
+                        && level(helper, boss.getOffhandItem(), key("unbreaking")) == 10,
+                "Shield loadout must use Unbreaking X in both hands.");
+        OathkeeperStage3Service.equipWeaponForGameTest(helper.getLevel(), boss, "HOE");
+        helper.assertTrue(level(helper, boss.getMainHandItem(), key("sharpness")) == 5,
+                "Hoe loadout must have Sharpness V.");
+
+        ServerPlayer distantTarget = helper.makeMockServerPlayerInLevel();
+        distantTarget.setPos(12.5D, 65.0D, 0.5D);
+        distantTarget.getAbilities().invulnerable = true;
+        Skeleton liveBoss = OathkeeperStage3Service.spawnBossForGameTest(helper.getLevel(), distantTarget);
+        helper.assertTrue(liveBoss != null, "A live boss must spawn for the distance AI test.");
+        OathkeeperStage3Service.tickBossForGameTest(helper.getLevel(), liveBoss, distantTarget);
+        helper.assertTrue(liveBoss.getMainHandItem().is(Items.CROSSBOW),
+                "The live boss controller must switch to Crossbow for a distant visible target.");
+        var liveCharged = liveBoss.getMainHandItem().get(DataComponents.CHARGED_PROJECTILES);
+        helper.assertTrue(liveCharged != null && !liveCharged.isEmpty(),
+                "The live distant-range Crossbow must visibly carry a loaded arrow.");
+        OathkeeperStage3Service.cleanupBossForGameTest(liveBoss);
         helper.succeed();
     }
 

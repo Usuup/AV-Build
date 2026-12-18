@@ -38,7 +38,15 @@ import net.minecraft.world.entity.monster.skeleton.Skeleton;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.component.ChargedProjectiles;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SwordItem;
+import net.minecraft.world.item.AxeItem;
+import net.minecraft.world.item.HoeItem;
+import net.minecraft.world.item.BowItem;
+import net.minecraft.world.item.CrossbowItem;
+import net.minecraft.world.item.ShieldItem;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.component.CustomData;
@@ -60,6 +68,9 @@ public final class OathkeeperStage3Service {
     private static final String TRIAL_WEAPON = "TrialOathstrikeWeapon";
     private static final String TRIAL_ORIGINAL = "TrialOathstrikeOriginal";
     private static final String BOSS_TAG = "arcanevault:fallen_oathkeeper";
+    private static final String BOSS_PROJECTILE_TAG = "arcanevault:fallen_oathkeeper_projectile";
+    private static final String BOSS_SUMMON_TAG = "arcanevault:fallen_oathkeeper_summon";
+    private static final AABB BOSS_CLEANUP_BOUNDS = new AABB(-40.0D, 24.0D, -40.0D, 40.0D, 112.0D, 40.0D);
     private static final String SIGIL_MARKER = "arcanevault:oathkeeper_sigil";
     private static final int MAX_HEALTH = 300;
     private static final double AGGRO_RANGE = 32.0D;
@@ -67,6 +78,7 @@ public final class OathkeeperStage3Service {
     private static final Set<UUID> BOSS_IDS = new HashSet<>();
     private static final Map<UUID, CombatState> STATES = new HashMap<>();
     private static final Map<UUID, Long> LAST_DIMENSION_TICK = new HashMap<>();
+    private static long lastIdleCleanupTick = -20L;
 
     private enum Weapon { SWORD, AXE, CROSSBOW, SHIELD, HOE }
     private enum Skill {
@@ -80,8 +92,11 @@ public final class OathkeeperStage3Service {
         Weapon weapon = Weapon.SWORD;
         long nextSwitch, nextSkill, phaseSince, heavyTelegraphUntil, lastTargetAttack, pendingSkillAt, rangedSince;
         Skill pendingSkill;
-        long lastMovementSample;
+        long lastMovementSample, nextNavigationUpdate, comboFollowupAt, adaptiveUntil, dashImpactAt;
         double sampleX, sampleZ;
+        Weapon adaptiveWeapon;
+        boolean comboFollowupPending, dashImpactPending;
+        final EnumMap<Weapon, Integer> playerWeaponUsage = new EnumMap<>(Weapon.class);
         int attacksInWindow, shieldBlocks;
         long attackWindowStart, blockWindowStart;
         boolean phaseTwo;
@@ -101,6 +116,11 @@ public final class OathkeeperStage3Service {
             }
             if (world.isClientSide()) return InteractionResult.SUCCESS;
             if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
+            if (!OathboundService.isOwnedSword(serverPlayer, serverPlayer.getMainHandItem())) {
+                serverPlayer.sendSystemMessage(Component.literal(
+                        "This Oathbound Sword is not registered to you. The forge owner must carry the registered blade."));
+                return InteractionResult.SUCCESS;
+            }
             if (!OathboundQuestService.canUnlockStage3(serverPlayer, serverPlayer.getMainHandItem())) {
                 serverPlayer.sendSystemMessage(Component.literal(
                         "The anvil recognizes your Oathbound blade, but all five Stage 2 oaths must be complete first."));
@@ -121,9 +141,13 @@ public final class OathkeeperStage3Service {
                 if (state != null && blocked) state.shieldBlocks++;
             }
             if (entity instanceof Skeleton boss && isBoss(boss)
-                    && source.getEntity() instanceof ServerPlayer) {
+                    && source.getEntity() instanceof ServerPlayer attacker) {
                 CombatState state = STATES.get(boss.getUUID());
-                if (state != null) state.attacksInWindow++;
+                if (state != null) {
+                    state.attacksInWindow++;
+                    Weapon used = identifyPlayerWeapon(attacker);
+                    if (used != null) state.playerWeaponUsage.merge(used, 1, Integer::sum);
+                }
             }
         });
     }
@@ -191,7 +215,12 @@ public final class OathkeeperStage3Service {
             source.sendFailure(Component.literal("A Stage 3 duel is already registered for you."));
             return 0;
         }
+        if (hasOtherDuelPlayerInArena(server, player)) {
+            source.sendFailure(Component.literal("The Void Arena already has an active challenger. Wait until that duel ends."));
+            return 0;
+        }
         VoidArenaService.ensureArenaGenerated(arena);
+        cleanupArenaArtifacts(arena);
         int original = OathstrikeEnchantment.getLevel(sword);
         OathkeeperStage3SavedData.DuelRecord record = new OathkeeperStage3SavedData.DuelRecord(
                 player.getUUID().toString(), weaponId.toString(), player.level().dimension().identifier().toString(),
@@ -257,6 +286,9 @@ public final class OathkeeperStage3Service {
 
     private static void restoreTrialForPlayer(ServerPlayer player, OathkeeperStage3SavedData.DuelRecord record, MinecraftServer server) {
         UUID weapon = record.weaponId();
+        OathboundSavedData registry = OathboundSavedData.get(server);
+        if (!registry.isWeaponOwnedBy(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, weapon)
+                && !registry.claimLegacyWeapon(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, weapon)) return;
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) restoreTrialStack(player.getInventory().getItem(i), (ServerLevel) player.level(), weapon);
         restoreTrialStack(player.getOffhandItem(), (ServerLevel) player.level(), weapon);
         restoreTrialStack(player.getMainHandItem(), (ServerLevel) player.level(), weapon);
@@ -273,6 +305,7 @@ public final class OathkeeperStage3Service {
     }
 
     static Skeleton spawnBoss(ServerLevel level, ServerPlayer challenger, OathkeeperStage3SavedData.DuelRecord record) {
+        cleanupArenaArtifacts(level);
         Skeleton boss = EntityTypes.SKELETON.create(level, EntitySpawnReason.EVENT);
         if (boss == null) return null;
         boss.setPos(0.5D, 65.0D, 0.5D);
@@ -295,7 +328,7 @@ public final class OathkeeperStage3Service {
         bar.addPlayer(challenger);
         BARS.put(boss.getUUID(), bar);
         CombatState state = new CombatState();
-        state.nextSwitch = level.getGameTime() + 120;
+        state.nextSwitch = level.getGameTime();
         state.nextSkill = level.getGameTime() + 35;
         state.attackWindowStart = level.getGameTime();
         state.blockWindowStart = level.getGameTime();
@@ -318,10 +351,10 @@ public final class OathkeeperStage3Service {
             armor[i].set(DataComponents.ENCHANTMENTS, ench.toImmutable());
             boss.setItemSlot(slots[i], armor[i]); boss.setDropChance(slots[i], 0.0F);
         }
-        setWeapon(boss, Weapon.SWORD);
+        setWeapon(level, boss, Weapon.SWORD);
     }
 
-    private static void setWeapon(Skeleton boss, Weapon weapon) {
+    private static void setWeapon(ServerLevel level, Skeleton boss, Weapon weapon) {
         ItemStack stack = switch (weapon) {
             case SWORD -> new ItemStack(Items.NETHERITE_SWORD);
             case AXE -> new ItemStack(Items.NETHERITE_AXE);
@@ -329,10 +362,47 @@ public final class OathkeeperStage3Service {
             case SHIELD -> new ItemStack(Items.SHIELD);
             case HOE -> new ItemStack(Items.NETHERITE_HOE);
         };
+        switch (weapon) {
+            case SWORD -> {
+                addBossEnchantment(level, stack, OathstrikeEnchantment.KEY, OathstrikeEnchantment.MAX_LEVEL);
+                addBossEnchantment(level, stack, vanillaEnchantment("sharpness"), 5);
+                addBossEnchantment(level, stack, vanillaEnchantment("sweeping_edge"), 3);
+                addBossEnchantment(level, stack, vanillaEnchantment("fire_aspect"), 2);
+            }
+            case AXE -> {
+                addBossEnchantment(level, stack, vanillaEnchantment("sharpness"), 5);
+                addBossEnchantment(level, stack, vanillaEnchantment("efficiency"), 5);
+            }
+            case CROSSBOW -> {
+                addBossEnchantment(level, stack, OathvolleyEnchantment.KEY, OathvolleyEnchantment.MAX_LEVEL);
+                addBossEnchantment(level, stack, vanillaEnchantment("quick_charge"), 5);
+                addBossEnchantment(level, stack, vanillaEnchantment("piercing"), 4);
+                addBossEnchantment(level, stack, vanillaEnchantment("flame"), 1);
+                stack.set(DataComponents.CHARGED_PROJECTILES,
+                        ChargedProjectiles.of(new ItemStackTemplate(Items.ARROW)));
+            }
+            case SHIELD -> addBossEnchantment(level, stack, vanillaEnchantment("unbreaking"), 10);
+            case HOE -> addBossEnchantment(level, stack, vanillaEnchantment("sharpness"), 5);
+        }
         boss.setItemSlot(EquipmentSlot.MAINHAND, stack);
-        boss.setItemSlot(EquipmentSlot.OFFHAND, weapon == Weapon.SHIELD ? new ItemStack(Items.SHIELD) : ItemStack.EMPTY);
+        ItemStack offhand = weapon == Weapon.SHIELD ? new ItemStack(Items.SHIELD) : ItemStack.EMPTY;
+        if (weapon == Weapon.SHIELD) addBossEnchantment(level, offhand, vanillaEnchantment("unbreaking"), 10);
+        boss.setItemSlot(EquipmentSlot.OFFHAND, offhand);
         boss.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
         boss.setDropChance(EquipmentSlot.OFFHAND, 0.0F);
+    }
+
+    private static ResourceKey<Enchantment> vanillaEnchantment(String path) {
+        return ResourceKey.create(Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("minecraft", path));
+    }
+
+    private static void addBossEnchantment(ServerLevel level, ItemStack stack,
+                                           ResourceKey<Enchantment> key, int enchantmentLevel) {
+        Holder<Enchantment> holder = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
+        ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(
+                stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
+        enchantments.set(holder, enchantmentLevel);
+        stack.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
     }
 
     private static boolean isBoss(Skeleton boss) {
@@ -355,7 +425,8 @@ public final class OathkeeperStage3Service {
             if (player.tickCount % 10 == 0) {
                 boolean found = false;
                 for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-                    if (duel.weaponId().equals(OathboundService.getWeaponUuid(player.getInventory().getItem(i)))) {
+                    if (OathboundService.isOwnedSword(player, player.getInventory().getItem(i))
+                            && duel.weaponId().equals(OathboundService.getWeaponUuid(player.getInventory().getItem(i)))) {
                         found = true;
                         break;
                     }
@@ -372,6 +443,11 @@ public final class OathkeeperStage3Service {
                     tickBoss(arena, boss, data);
                 }
             }
+        }
+        if (arena != null && !hasOnlineDuelPlayerInArena(server, arena, data)
+                && arena.getGameTime() - lastIdleCleanupTick >= 20L) {
+            cleanupArenaArtifacts(arena);
+            lastIdleCleanupTick = arena.getGameTime();
         }
     }
 
@@ -461,6 +537,27 @@ public final class OathkeeperStage3Service {
             if (!bar.getPlayers().contains(target)) bar.addPlayer(target);
         }
         updateAdaptiveCounter(level, boss, target, s, now);
+        double distance = boss.distanceTo(target);
+        if (s.pendingSkill == null) {
+            Weapon contextual = chooseContextualWeapon(distance, target, s, boss.hasLineOfSight(target), now);
+            switchWeapon(boss, s, contextual, now);
+            if (now >= s.nextNavigationUpdate && distance > 2.8D) {
+                boss.getNavigation().moveTo(target, s.phaseTwo ? 1.18D : 0.98D);
+                s.nextNavigationUpdate = now + 8L;
+            }
+        }
+        if (s.dashImpactPending && now >= s.dashImpactAt) {
+            s.dashImpactPending = false;
+            damageIfNear(level, boss, target, 12.0F, 3.5D);
+            level.sendParticles(ParticleTypes.SWEEP_ATTACK, boss.getX(), boss.getY() + 0.5D, boss.getZ(),
+                    14, 0.5D, 0.35D, 0.5D, 0.02D);
+        }
+        if (s.comboFollowupPending && now >= s.comboFollowupAt) {
+            s.comboFollowupPending = false;
+            if (target.isAlive()) damageIfNear(level, boss, target, 8.0F, 3.2D);
+            level.sendParticles(ParticleTypes.SWEEP_ATTACK, boss.getX(), boss.getY() + 0.6D, boss.getZ(),
+                    10, 0.45D, 0.35D, 0.45D, 0.02D);
+        }
         if (s.pendingSkill != null) {
             if (now >= s.pendingSkillAt) {
                 Skill pending = s.pendingSkill;
@@ -470,13 +567,14 @@ public final class OathkeeperStage3Service {
             return;
         }
         if (now < s.nextSkill) return;
-        s.nextSkill = now + (s.phaseTwo ? 42 : 65);
+        s.nextSkill = now + (s.phaseTwo ? 20L + boss.getRandom().nextInt(11)
+                : 35L + boss.getRandom().nextInt(11));
         performSkill(level, boss, target, s, now);
     }
 
     static int skillCountForGameTest() { return Skill.values().length; }
     static boolean phaseTwoForGameTest(float health) { return health <= MAX_HEALTH * 0.5F; }
-    static void cleanupBossForGameTest(Skeleton boss) { if (boss != null) { ServerBossEvent bar=BARS.remove(boss.getUUID()); if(bar!=null)bar.removeAllPlayers(); STATES.remove(boss.getUUID()); boss.discard(); } }
+    static void cleanupBossForGameTest(Skeleton boss) { if (boss != null) { ServerBossEvent bar=BARS.remove(boss.getUUID()); if(bar!=null)bar.removeAllPlayers(); STATES.remove(boss.getUUID()); BOSS_IDS.remove(boss.getUUID()); boss.discard(); } }
     static int weaponCountForGameTest() { return Weapon.values().length; }
     static String chooseAdaptiveWeaponForGameTest(int shieldBlocks, boolean ranged, int attacks, boolean passive) {
         if (shieldBlocks >= 2) return "AXE";
@@ -496,7 +594,11 @@ public final class OathkeeperStage3Service {
         return spawnBoss(level, challenger, record);
     }
     private static void updateAdaptiveCounter(ServerLevel level, Skeleton boss, ServerPlayer p, CombatState s, long now) {
-        if (now - s.attackWindowStart > 60) { s.attackWindowStart = now; s.attacksInWindow = 0; }
+        if (now - s.attackWindowStart > 60) {
+            s.attackWindowStart = now;
+            s.attacksInWindow = 0;
+            s.playerWeaponUsage.clear();
+        }
         if (now - s.blockWindowStart > 100) { s.blockWindowStart = now; s.shieldBlocks = 0; }
         double moved = Math.hypot(p.getX() - s.sampleX, p.getZ() - s.sampleZ);
         boolean passive = false;
@@ -508,25 +610,121 @@ public final class OathkeeperStage3Service {
         boolean far = p.distanceTo(boss) > 7.0D;
         if (far) { if (s.rangedSince == 0L) s.rangedSince = now; } else s.rangedSince = 0L;
         boolean ranged = usingRanged || (s.rangedSince != 0L && now - s.rangedSince >= 60L);
-        String desired = chooseAdaptiveWeaponForGameTest(s.shieldBlocks, ranged, s.attacksInWindow, passive);
-        switchWeapon(boss, s, Weapon.valueOf(desired), now);
+        Weapon mostUsed = mostUsedPlayerWeapon(s);
+        int mostUsedCount = mostUsed == null ? 0 : s.playerWeaponUsage.getOrDefault(mostUsed, 0);
+        String desired = chooseAdaptiveWeaponForGameTest(s.shieldBlocks, ranged, s.attacksInWindow,
+                passive, mostUsed == null ? null : mostUsed.name(), mostUsedCount);
+        if (!"SWORD".equals(desired)) {
+            s.adaptiveWeapon = Weapon.valueOf(desired);
+            s.adaptiveUntil = now + 100L;
+        } else if (now >= s.adaptiveUntil) {
+            s.adaptiveWeapon = null;
+        }
+    }
+
+
+    private static Weapon identifyPlayerWeapon(ServerPlayer player) {
+        ItemStack main = player.getMainHandItem();
+        if (main.getItem() instanceof ShieldItem) return Weapon.SHIELD;
+        if (main.getItem() instanceof BowItem || main.getItem() instanceof CrossbowItem) return Weapon.CROSSBOW;
+        if (main.getItem() instanceof AxeItem) return Weapon.AXE;
+        if (main.getItem() instanceof HoeItem) return Weapon.HOE;
+        if (main.getItem() instanceof SwordItem) return Weapon.SWORD;
+        return player.getOffhandItem().getItem() instanceof ShieldItem ? Weapon.SHIELD : null;
+    }
+
+    private static Weapon mostUsedPlayerWeapon(CombatState state) {
+        Weapon selected = null;
+        int highest = 0;
+        for (Weapon weapon : Weapon.values()) {
+            int count = state.playerWeaponUsage.getOrDefault(weapon, 0);
+            if (count > highest) {
+                highest = count;
+                selected = weapon;
+            }
+        }
+        return selected;
+    }
+
+    static String chooseAdaptiveWeaponForGameTest(int shieldBlocks, boolean ranged, int attacks,
+                                                    boolean passive, String mostUsedWeapon, int usageCount) {
+        if (shieldBlocks >= 2) return "AXE";
+        if (ranged) return "CROSSBOW";
+        if (usageCount >= 3 && mostUsedWeapon != null) {
+            return switch (mostUsedWeapon) {
+                case "SWORD", "AXE" -> "SHIELD";
+                case "SHIELD" -> "AXE";
+                case "CROSSBOW" -> "CROSSBOW";
+                case "HOE" -> "SWORD";
+                default -> attacks >= 4 ? "SHIELD" : passive ? "HOE" : "SWORD";
+            };
+        }
+        if (attacks >= 4) return "SHIELD";
+        if (passive) return "HOE";
+        return "SWORD";
+    }
+
+    private static Weapon chooseContextualWeapon(double distance, ServerPlayer target, CombatState state,
+                                                  boolean lineOfSight, long now) {
+        boolean targetHasShield = target.getMainHandItem().is(Items.SHIELD)
+                || target.getOffhandItem().is(Items.SHIELD);
+        boolean targetUsesRanged = target.getMainHandItem().is(Items.BOW)
+                || target.getMainHandItem().is(Items.CROSSBOW);
+        return chooseContextualWeapon(distance, lineOfSight, state.adaptiveWeapon, state.adaptiveUntil,
+                targetHasShield, targetUsesRanged, state.shieldBlocks, state.attacksInWindow, now);
+    }
+
+    private static Weapon chooseContextualWeapon(double distance, boolean lineOfSight, Weapon adaptive,
+                                                  long adaptiveUntil, boolean targetHasShield,
+                                                  boolean targetUsesRanged, int shieldBlocks,
+                                                  int attacksInWindow, long now) {
+        if (adaptive != null && now < adaptiveUntil) return adaptive;
+        if (distance > 8.0D) return lineOfSight ? Weapon.CROSSBOW : Weapon.SWORD;
+        if (distance >= 4.0D) {
+            if (targetHasShield && shieldBlocks >= 2) return Weapon.AXE;
+            if (targetUsesRanged && lineOfSight) return Weapon.CROSSBOW;
+            if (distance > 6.5D || !lineOfSight) return Weapon.SWORD;
+            if (distance >= 5.2D && lineOfSight) return Weapon.CROSSBOW;
+            return Weapon.HOE;
+        }
+        if (attacksInWindow >= 4) return Weapon.SHIELD;
+        if (targetHasShield || shieldBlocks >= 2) return Weapon.AXE;
+        return Weapon.SWORD;
     }
 
     private static void switchWeapon(Skeleton boss, CombatState s, Weapon weapon, long now) {
         if (s.weapon == weapon || now < s.nextSwitch) return;
-        s.weapon = weapon; s.nextSwitch = now + (s.phaseTwo ? 80 : 120);
-        setWeapon(boss, weapon);
-        boss.level().playSound(null, boss.blockPosition(), SoundEvents.ARMOR_EQUIP_NETHERITE.value(), SoundSource.HOSTILE, 1.0F, 0.8F + boss.getRandom().nextFloat()*0.3F);
+        s.weapon = weapon;
+        s.nextSwitch = now + (s.phaseTwo ? 7L : 10L);
+        setWeapon((ServerLevel) boss.level(), boss, weapon);
+        boss.level().playSound(null, boss.blockPosition(), SoundEvents.ARMOR_EQUIP_NETHERITE.value(),
+                SoundSource.HOSTILE, 1.0F, 0.8F + boss.getRandom().nextFloat() * 0.3F);
+    }
+
+    private static Skill chooseSkill(Weapon weapon, double distance, ServerPlayer target, CombatState state) {
+        boolean targetHasShield = target.getMainHandItem().is(Items.SHIELD)
+                || target.getOffhandItem().is(Items.SHIELD);
+        return chooseSkillForSituation(weapon, distance, targetHasShield, state.attacksInWindow);
+    }
+
+    private static Skill chooseSkillForSituation(Weapon weapon, double distance,
+                                                  boolean targetHasShield, int recentAttacks) {
+        return switch (weapon) {
+            case SWORD -> distance > 4.0D ? Skill.OATHBOUND_DASH
+                    : recentAttacks >= 3 ? Skill.TWIN_OATH : Skill.FALLEN_RETINUE;
+            case AXE -> targetHasShield ? Skill.SHATTER_GUARD
+                    : distance <= 4.5D ? Skill.IRON_CLEAVE : Skill.EARTH_SLAM;
+            case CROSSBOW -> distance > 12.0D ? Skill.SCATTER_BOLT
+                    : distance > 8.0D ? Skill.PIERCING_VOLLEY : Skill.SUPPRESSING_SHOT;
+            case SHIELD -> recentAttacks >= 4 ? Skill.DEFLECT_STANCE
+                    : distance <= 3.0D ? Skill.AEGIS_BASH : Skill.OATH_WALL;
+            case HOE -> distance >= 5.0D ? Skill.REAPERS_PULL
+                    : distance > 4.0D ? Skill.ROOT_SNARE : Skill.HARVEST_STRIKE;
+        };
     }
 
     private static void performSkill(ServerLevel level, Skeleton boss, ServerPlayer p, CombatState s, long now) {
-        Skill skill = switch (s.weapon) {
-            case SWORD -> Skill.values()[boss.getRandom().nextInt(3)];
-            case AXE -> Skill.values()[3 + boss.getRandom().nextInt(3)];
-            case CROSSBOW -> Skill.values()[6 + boss.getRandom().nextInt(3)];
-            case SHIELD -> Skill.values()[9 + boss.getRandom().nextInt(3)];
-            case HOE -> Skill.values()[12 + boss.getRandom().nextInt(3)];
-        };
+        Skill skill = chooseSkill(s.weapon, boss.distanceTo(p), p, s);
         s.lastSkill = skill;
         s.pendingSkill = skill;
         s.pendingSkillAt = now + 20L;
@@ -538,16 +736,28 @@ public final class OathkeeperStage3Service {
     private static void executeSkill(ServerLevel level, Skeleton boss, ServerPlayer p, CombatState s, Skill skill, long now) {
         Vec3 direction = p.position().subtract(boss.position()).normalize();
         switch (skill) {
-            case OATHBOUND_DASH -> { boss.setDeltaMovement(direction.scale(s.phaseTwo ? 1.7 : 1.3).add(0,0.15,0)); damageIfNear(level,boss,p,12,3.0); }
-            case TWIN_OATH -> { damageIfNear(level,boss,p,9,3.0); damageIfNear(level,boss,p,9,3.0); }
+            case OATHBOUND_DASH -> {
+                boss.setDeltaMovement(direction.scale(s.phaseTwo ? 1.9D : 1.5D).add(0.0D, 0.16D, 0.0D));
+                s.dashImpactPending = true;
+                s.dashImpactAt = now + 5L;
+            }
+            case TWIN_OATH -> {
+                damageIfNear(level, boss, p, 8.0F, 3.0D);
+                s.comboFollowupPending = true;
+                s.comboFollowupAt = now + 8L;
+            }
             case FALLEN_RETINUE -> radialDamage(level,boss,p,10,5.0);
             case SHATTER_GUARD -> { damageIfNear(level,boss,p,14,3.2); p.getCooldowns().addCooldown(new ItemStack(Items.SHIELD),80); }
-            case IRON_CLEAVE -> damageIfNear(level,boss,p,16,3.2);
+            case IRON_CLEAVE -> {
+                damageIfNear(level, boss, p, 16.0F, 3.2D);
+                p.getCooldowns().addCooldown(new ItemStack(Items.SHIELD), 100);
+                radialDamage(level, boss, p, 4.0F, 3.6D);
+            }
             case EARTH_SLAM -> { radialDamage(level,boss,p,12,5.5); p.setDeltaMovement(p.getDeltaMovement().add(0,0.9,0)); }
             case PIERCING_VOLLEY -> firePiercingVolley(level, boss, p);
             case SUPPRESSING_SHOT -> { fireSuppressingShot(level, boss, p); p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS,50,1)); }
             case SCATTER_BOLT -> fireScatterBolt(level, boss, p);
-            case AEGIS_BASH -> { damageIfNear(level,boss,p,10,2.5); p.setDeltaMovement(direction.scale(-1.1).add(0,0.3,0)); }
+            case AEGIS_BASH -> { damageIfNear(level,boss,p,10.0F,2.5D); p.setDeltaMovement(direction.scale(1.1D).add(0,0.3D,0)); }
             case OATH_WALL -> { s.guarding=true; s.guardUntil=now+40L; boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE,40,2)); }
             case DEFLECT_STANCE -> { s.guarding=true; s.guardUntil=now+35L; boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE,35,1)); }
             case REAPERS_PULL -> { p.setDeltaMovement(direction.scale(-0.8).add(0,0.15,0)); damageIfNear(level,boss,p,6,14.0); }
@@ -562,6 +772,7 @@ public final class OathkeeperStage3Service {
         AbstractArrow arrow = ProjectileUtil.getMobArrow(boss, new ItemStack(Items.ARROW), 1.0F, crossbow);
         arrow.setPos(origin.x, origin.y, origin.z);
         arrow.setBaseDamage(damage);
+        arrow.addTag(BOSS_PROJECTILE_TAG);
         arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
         Projectile.spawnProjectileUsingShoot(arrow, level, new ItemStack(Items.ARROW),
                 aim.x, aim.y, aim.z, speed, inaccuracy);
@@ -602,6 +813,88 @@ public final class OathkeeperStage3Service {
         level.sendParticles(ParticleTypes.SWEEP_ATTACK,boss.getX(),boss.getY()+0.3,boss.getZ(),24,radius/3,0.2,radius/3,0.02);
     }
 
+    private static boolean hasOtherDuelPlayerInArena(MinecraftServer server, ServerPlayer challenger) {
+        OathkeeperStage3SavedData data = OathkeeperStage3SavedData.get(server);
+        for (ServerPlayer candidate : server.getPlayerList().getPlayers()) {
+            if (candidate != challenger && candidate.level().dimension().equals(VoidArenaDimensions.VOID_ARENA)
+                    && data.get(candidate.getUUID()) != null) return true;
+        }
+        return false;
+    }
+
+    private static boolean hasOnlineDuelPlayerInArena(MinecraftServer server, ServerLevel arena,
+                                                        OathkeeperStage3SavedData data) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            if (player.level() == arena && data.get(player.getUUID()) != null) return true;
+        }
+        return false;
+    }
+
+    private static int cleanupArenaArtifacts(ServerLevel arena) {
+        if (arena == null) return 0;
+        List<Entity> stale = arena.getEntitiesOfClass(Entity.class, BOSS_CLEANUP_BOUNDS, entity ->
+                entity.getTags().contains(BOSS_TAG)
+                        || entity.getTags().contains(BOSS_PROJECTILE_TAG)
+                        || entity.getTags().contains(BOSS_SUMMON_TAG)
+                        || entity instanceof Projectile projectile
+                        && projectile.getOwner() instanceof Skeleton owner
+                        && owner.getTags().contains(BOSS_TAG));
+        int removed = 0;
+        for (Entity entity : stale) {
+            if (entity instanceof Skeleton skeleton) {
+                BOSS_IDS.remove(skeleton.getUUID());
+                STATES.remove(skeleton.getUUID());
+                ServerBossEvent bar = BARS.remove(skeleton.getUUID());
+                if (bar != null) bar.removeAllPlayers();
+            }
+            entity.discard();
+            removed++;
+        }
+        return removed;
+    }
+
+    static int cleanupArenaArtifactsForGameTest(ServerLevel arena) {
+        return cleanupArenaArtifacts(arena);
+    }
+
+    static int countBossArtifactsForGameTest(ServerLevel arena) {
+        return arena.getEntitiesOfClass(Entity.class, BOSS_CLEANUP_BOUNDS, entity ->
+                entity.getTags().contains(BOSS_TAG) || entity.getTags().contains(BOSS_PROJECTILE_TAG)
+                        || entity.getTags().contains(BOSS_SUMMON_TAG)).size();
+    }
+
+    static void spawnTestProjectileForGameTest(ServerLevel level, Skeleton boss, ServerPlayer target) {
+        createBossArrow(level, boss, boss.getEyePosition(), target.getEyePosition().subtract(boss.getEyePosition()),
+                1.0D, 2.0F, 0.0F);
+    }
+
+    static void equipWeaponForGameTest(ServerLevel level, Skeleton boss, String weapon) {
+        setWeapon(level, boss, Weapon.valueOf(weapon));
+    }
+
+    static String chooseContextualWeaponForGameTest(double distance, boolean lineOfSight,
+                                                     boolean adaptiveShieldCounter, boolean adaptiveRangedCounter,
+                                                     boolean adaptivePressureCounter, boolean adaptivePassiveCounter) {
+        Weapon adaptive = adaptiveShieldCounter ? Weapon.AXE
+                : adaptiveRangedCounter ? Weapon.CROSSBOW
+                : adaptivePressureCounter ? Weapon.SHIELD
+                : adaptivePassiveCounter ? Weapon.HOE : null;
+        return chooseContextualWeapon(distance, lineOfSight, adaptive, 100L,
+                false, false, adaptiveShieldCounter ? 2 : 0,
+                adaptivePressureCounter ? 4 : 0, 0L).name();
+    }
+
+    static String chooseSkillForGameTest(String weapon, double distance, boolean targetShield,
+                                         int recentAttacks) {
+        return chooseSkillForSituation(Weapon.valueOf(weapon), distance, targetShield, recentAttacks).name();
+    }
+
+    static int getTelegraphTicksForGameTest() { return 20; }
+    static int getNextSkillDelayForGameTest(boolean phaseTwo, int roll) {
+        int boundedRoll = Math.max(0, Math.min(10, roll));
+        return phaseTwo ? 20 + boundedRoll : 35 + boundedRoll;
+    }
+
     private static void onDeath(LivingEntity entity) {
         if (entity instanceof ServerPlayer deadPlayer) {
             OathkeeperStage3SavedData.DuelRecord active = OathkeeperStage3SavedData.get(deadPlayer.level().getServer()).get(deadPlayer.getUUID());
@@ -634,6 +927,8 @@ public final class OathkeeperStage3Service {
 
     private static void awardSigil(ServerPlayer player, OathkeeperStage3SavedData.DuelRecord duel, ServerLevel level) {
         OathkeeperStage3SavedData data = OathkeeperStage3SavedData.get(level.getServer());
+        if (!OathboundService.hasOwnedSwordInInventory(player, duel.weaponId())) return;
+        if (!OathboundSavedData.get(level.getServer()).isStage3Ready(duel.weaponId())) return;
         if (!data.claimSigil(duel.weaponId())) return;
         ItemStack sigil = new ItemStack(Items.NETHER_STAR);
         sigil.set(DataComponents.CUSTOM_NAME, Component.literal("Oathkeeper's Sigil").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
@@ -673,6 +968,8 @@ public final class OathkeeperStage3Service {
         }
         if (returnToOrigin) returnPlayer(player, duel, server);
         data.remove(player.getUUID());
+        ServerLevel arena = server.getLevel(VoidArenaDimensions.VOID_ARENA);
+        if (arena != null && !hasOnlineDuelPlayerInArena(server, arena, data)) cleanupArenaArtifacts(arena);
         player.sendSystemMessage(Component.literal(message));
     }
 
@@ -700,6 +997,8 @@ public final class OathkeeperStage3Service {
         if (duel.victory()) awardSigil(player, duel, (ServerLevel) player.level());
         returnPlayer(player, duel, player.level().getServer());
         data.remove(player.getUUID());
+        ServerLevel arena = player.level().getServer().getLevel(VoidArenaDimensions.VOID_ARENA);
+        if (arena != null && !hasOnlineDuelPlayerInArena(player.level().getServer(), arena, data)) cleanupArenaArtifacts(arena);
         player.sendSystemMessage(Component.literal("Your unfinished Knight's Trial was safely closed after reconnecting."));
     }
 }
