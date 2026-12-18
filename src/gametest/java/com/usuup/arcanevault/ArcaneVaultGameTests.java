@@ -1279,9 +1279,9 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
                     "The recipe output must carry the ArcaneVault Heirloom marker");
             helper.assertTrue(result.is(OathkeepersHeirloomItem.INSTANCE), "The Heirloom recipe must output arcanevault:oathkeepers_heirloom.");
             List<String> expectedLore = List.of(
-                    "A remnant of an oath sworn long ago.",
-                    "The legacy of a knight who once protected the realm.",
-                    "Required for First Forging.");
+                    "A relic restored from a Damaged Heirloom.",
+                    "Its maker's vow is waiting to be awakened.",
+                    "Place it in an Anvil's additional slot for First Forging.");
             List<String> recipeLore = result.get(DataComponents.LORE).lines().stream()
                     .map(line -> line.getString()).toList();
             List<String> serviceLore = OathboundService.createHeirloom().get(DataComponents.LORE).lines().stream()
