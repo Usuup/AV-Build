@@ -5,6 +5,8 @@ import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
+import net.minecraft.util.TypedActionResult;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -131,6 +133,19 @@ public final class OathkeeperStage3Service {
                     "The anvil recognizes your Oathbound blade. Use /arcanevault arena confirm to accept the Knight's Trial."));
             return InteractionResult.SUCCESS;
         });
+        UseItemCallback.EVENT.register((player, world, hand) -> {
+            if (hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown()
+                    || !OathboundService.isOathbound(player.getMainHandItem())) {
+                return TypedActionResult.pass(player.getItemInHand(hand));
+            }
+            if (world.isClientSide()) return TypedActionResult.pass(player.getItemInHand(hand));
+            if (!(player instanceof ServerPlayer serverPlayer) || !hasNearbyAnvil(serverPlayer)
+                    || !OathboundQuestService.canUnlockStage3(serverPlayer, serverPlayer.getMainHandItem())) {
+                return TypedActionResult.pass(player.getItemInHand(hand));
+            }
+            sendTrialConfirmation(serverPlayer);
+            return TypedActionResult.success(player.getItemInHand(hand));
+        });
         CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> registerCommands(dispatcher));
         ServerTickEvents.END_SERVER_TICK.register(OathkeeperStage3Service::tick);
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> onDeath(entity));
@@ -180,8 +195,30 @@ public final class OathkeeperStage3Service {
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("arcanevault")
                 .then(Commands.literal("arena")
+                        .then(Commands.literal("enter").executes(c -> enterArenaConfirmation(c.getSource())))
                         .then(Commands.literal("confirm").executes(c -> confirm(c.getSource())))
                         .then(Commands.literal("surrender").executes(c -> surrender(c.getSource())))));
+    }
+
+    private static int enterArenaConfirmation(CommandSourceStack source)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        if (!hasNearbyAnvil(player)) {
+            source.sendFailure(Component.literal("Stand within 5 blocks of an Anvil to invoke the Knight's Trial."));
+            return 0;
+        }
+        if (!OathboundQuestService.canUnlockStage3(player, player.getMainHandItem())) {
+            source.sendFailure(Component.literal("Hold your registered Stage 3-ready Oathbound Sword after completing all five Stage 2 oaths."));
+            return 0;
+        }
+        sendTrialConfirmation(player);
+        return 1;
+    }
+
+    private static void sendTrialConfirmation(ServerPlayer player) {
+        player.sendSystemMessage(Component.literal(
+                "The anvil recognizes your Oathbound blade. Use /arcanevault arena confirm to accept the Knight's Trial.")
+                .withStyle(ChatFormatting.GOLD));
     }
 
     private static int confirm(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
@@ -232,7 +269,7 @@ public final class OathkeeperStage3Service {
                 original, "", false);
         data.put(record);
         applyTrial(sword, arena);
-        if (!player.teleportTo(arena, 0.0D, 65.0D, 22.0D, Set.of(), 180.0F, 0.0F, true)) {
+        if (!player.teleportTo(arena, 0.5D, 65.0D, 21.5D, Set.of(), 180.0F, 0.0F, true)) {
             restoreTrialForPlayer(player, record, server);
             data.remove(player.getUUID());
             source.sendFailure(Component.literal("Could not enter the Void Arena."));
@@ -300,9 +337,8 @@ public final class OathkeeperStage3Service {
         for (ServerLevel level : server.getAllLevels()) {
             Iterator<Entity> entities = level.getAllEntities().iterator();
             int scanned = 0;
-            while (entities.hasNext() && scanned < 4096) {
+            while (entities.hasNext()) {
                 Entity entity = entities.next();
-                scanned++;
                 if (entity instanceof ItemEntity item) restoreTrialStack(item.getItem(), level, weapon);
             }
         }
@@ -312,13 +348,14 @@ public final class OathkeeperStage3Service {
         cleanupArenaArtifacts(level);
         Skeleton boss = EntityTypes.SKELETON.create(level, EntitySpawnReason.EVENT);
         if (boss == null) return null;
-        boss.setPos(0.5D, 65.0D, 0.5D);
+        boss.setPos(0.5D, 65.0D, 8.5D);
+        boss.setYRot(0.0F);
         boss.setCustomName(Component.literal("The Fallen Oathkeeper").withStyle(ChatFormatting.DARK_RED, ChatFormatting.BOLD));
         boss.setCustomNameVisible(true);
         boss.setPersistenceRequired();
         boss.setCanPickUpLoot(false);
         boss.getAttribute(Attributes.MAX_HEALTH).setBaseValue(MAX_HEALTH);
-        boss.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.32D);
+        boss.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.26D);
         boss.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(AGGRO_RANGE);
         boss.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.7D);
         boss.setHealth(MAX_HEALTH);
@@ -633,7 +670,7 @@ public final class OathkeeperStage3Service {
         boolean phaseTwo = phaseTwoForGameTest(boss.getHealth());
         if (phaseTwo != s.phaseTwo) {
             s.phaseTwo = phaseTwo;
-            boss.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(phaseTwo ? 0.43D : 0.32D);
+            boss.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(phaseTwo ? 0.32D : 0.26D);
             ServerBossEvent bar = BARS.get(boss.getUUID());
             if (bar != null) bar.setName(Component.literal("The Fallen Oathkeeper — Phase " + (phaseTwo ? "2" : "1")));
             level.playSound(null, boss.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 1.4F, phaseTwo ? 0.75F : 1.0F);
@@ -651,7 +688,7 @@ public final class OathkeeperStage3Service {
             Weapon contextual = chooseContextualWeapon(distance, target, s, boss.hasLineOfSight(target), now);
             switchWeapon(boss, s, contextual, now);
             if (now >= s.nextNavigationUpdate && distance > 2.8D) {
-                boss.getNavigation().moveTo(target, s.phaseTwo ? 1.18D : 0.98D);
+                boss.getNavigation().moveTo(target, s.phaseTwo ? 0.98D : 0.85D);
                 s.nextNavigationUpdate = now + 8L;
             }
         }
@@ -791,7 +828,12 @@ public final class OathkeeperStage3Service {
                                                   long adaptiveUntil, boolean targetHasShield,
                                                   boolean targetUsesRanged, int shieldBlocks,
                                                   int attacksInWindow, long now) {
-        if (adaptive != null && now < adaptiveUntil) return adaptive;
+        boolean adaptiveActive = adaptive != null && now < adaptiveUntil;
+        if (distance <= 4.0D) {
+            return targetHasShield && ((adaptiveActive && adaptive == Weapon.AXE) || shieldBlocks >= 2)
+                    ? Weapon.AXE : Weapon.SWORD;
+        }
+        if (adaptiveActive) return adaptive;
         if (distance > 8.0D) return lineOfSight ? Weapon.CROSSBOW : Weapon.SWORD;
         if (distance >= 4.0D) {
             if (targetHasShield && shieldBlocks >= 2) return Weapon.AXE;
@@ -800,8 +842,7 @@ public final class OathkeeperStage3Service {
             if (distance >= 5.2D && lineOfSight) return Weapon.CROSSBOW;
             return Weapon.HOE;
         }
-        if (attacksInWindow >= 4) return Weapon.SHIELD;
-        if (targetHasShield || shieldBlocks >= 2) return Weapon.AXE;
+        if (targetHasShield && shieldBlocks >= 2) return Weapon.AXE;
         return Weapon.SWORD;
     }
 
@@ -809,7 +850,6 @@ public final class OathkeeperStage3Service {
         ItemStack shield = new ItemStack(Items.SHIELD);
         addBossEnchantment(level, shield, vanillaEnchantment("unbreaking"), 5);
         addBossEnchantment(level, shield, vanillaEnchantment("thorns"), 5);
-        addBossEnchantment(level, shield, PreservationEnchantment.PRESERVATION_KEY, 5);
         return shield;
     }
 

@@ -3,6 +3,9 @@ package com.usuup.arcanevault;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
+import net.fabricmc.fabric.api.event.player.UseItemCallback;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -14,6 +17,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Relative;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.BucketItem;
+import net.minecraft.util.TypedActionResult;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
@@ -42,6 +48,20 @@ public final class VoidArenaService {
     public static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
                 registerCommands(dispatcher));
+        PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) ->
+                !world.dimension().equals(VoidArenaDimensions.VOID_ARENA));
+        UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+            if (!world.dimension().equals(VoidArenaDimensions.VOID_ARENA)) return net.minecraft.world.InteractionResult.PASS;
+            var item = player.getItemInHand(hand).getItem();
+            return item instanceof BlockItem || item instanceof BucketItem
+                    ? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS;
+        });
+        UseItemCallback.EVENT.register((player, world, hand) -> {
+            if (!world.dimension().equals(VoidArenaDimensions.VOID_ARENA)) return TypedActionResult.pass(player.getItemInHand(hand));
+            var item = player.getItemInHand(hand).getItem();
+            return item instanceof BlockItem || item instanceof BucketItem
+                    ? TypedActionResult.fail(player.getItemInHand(hand)) : TypedActionResult.pass(player.getItemInHand(hand));
+        });
     }
 
     public static boolean ensureArenaGenerated(ServerLevel level) {
@@ -84,11 +104,12 @@ public final class VoidArenaService {
 
         StructureTemplate template = optional.get();
         var size = template.getSize();
-        BlockPos origin = new BlockPos(
-                CENTER_X - size.getX() / 2,
-                FLOOR_Y,
-                CENTER_Z - size.getZ() / 2
-        );
+        // Authored 98x135x98 template: local courtyard Y=120 maps to world Y=64.
+        if (size.getX() != 98 || size.getY() != 135 || size.getZ() != 98) {
+            ArcaneVault.LOGGER.warn("Ignoring oathkeeper_arena template with unexpected size {}.", size);
+            return false;
+        }
+        BlockPos origin = new BlockPos(-49, -56, -49);
 
         // The template is centered on the arena origin. No rotation or mirror
         // is applied, so a symmetric source template stays symmetric.
@@ -228,7 +249,7 @@ public final class VoidArenaService {
         }
 
         boolean teleported = player.teleportTo(
-                arena, 0.0D, 65.0D, 22.0D, Set.of(), 180.0F, 0.0F, true);
+                arena, 0.5D, 65.0D, 21.5D, Set.of(), 180.0F, 0.0F, true);
         if (!teleported) {
             source.sendFailure(Component.literal("Could not teleport you to the Void Arena."));
             return 0;

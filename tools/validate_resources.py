@@ -546,6 +546,20 @@ def validate_wellspring_resources(root: Path) -> None:
     require(recipe.get("result") == {"id": "arcanevault:wellspring_vessel", "count": 1},
             f"{recipe_path}: expected one non-stackable Wellspring Vessel result")
 
+    egapple_path = root / "data" / "arcanevault" / "recipe" / "egapple.json"
+    egapple = require_object(load_json(egapple_path), str(egapple_path))
+    require(egapple.get("type") == "minecraft:crafting_shaped",
+            f"{egapple_path}: E'Gapple must use a shaped crafting recipe")
+    require(egapple.get("pattern") == ["GGG", "GAG", "GGG"],
+            f"{egapple_path}: eight gold ingots must surround a golden apple")
+    require(egapple.get("key") == {"G": "minecraft:gold_ingot", "A": "minecraft:golden_apple"},
+            f"{egapple_path}: E'Gapple ingredients changed")
+    result = require_object(egapple.get("result"), f"{egapple_path}.result")
+    require(result.get("id") == "minecraft:enchanted_golden_apple" and result.get("count") == 1,
+            f"{egapple_path}: expected one enchanted golden apple")
+    require(result.get("components", {}).get("minecraft:custom_name") == '{"text":"E\'Gapple"}',
+            f"{egapple_path}: result must be named E'Gapple")
+
     model_path = root / "assets" / "arcanevault" / "items" / "wellspring_vessel.json"
     model = require_object(load_json(model_path), str(model_path))
     require(model.get("model") == {

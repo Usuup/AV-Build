@@ -733,13 +733,16 @@ public final class OathstrikeService {
   double y=(defenderY+attackerY)*.5D;
   double z=attacker==null?defender.getZ():(defender.getZ()+attacker.getZ())*.5D;
   net.minecraft.core.BlockPos impactPos=net.minecraft.core.BlockPos.containing(x,y,z);
-  level.playSound(null,impactPos,OathstrikeSounds.PARRY,category,1.8F,.92F+defender.getRandom().nextFloat()*.10F);
-  level.playSound(null,impactPos,SoundEvents.ANVIL_LAND,category,1.15F,1.35F+defender.getRandom().nextFloat()*.16F);
-  level.playSound(null,impactPos,SoundEvents.ANVIL_USE,category,1.25F,1.65F+defender.getRandom().nextFloat()*.18F);
-  level.sendParticles(ParticleTypes.CRIT,x,y,z,40,.28D,.25D,.28D,.12D);
-  level.sendParticles(ParticleTypes.ENCHANTED_HIT,x,y,z,28,.22D,.22D,.22D,.08D);
-  level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,x,y,z,18,.20D,.22D,.20D,.045D);
-  level.sendParticles(ParticleTypes.SWEEP_ATTACK,x,y,z,3,.04D,.02D,.04D,0.0D);
+  level.playSound(null,impactPos,OathstrikeSounds.PARRY,category,1.8F,.98F);
+  level.playSound(null,impactPos,SoundEvents.ANVIL_LAND,category,0.8F,1.55F);
+  level.sendParticles(ParticleTypes.FLASH,x,y,z,1,0.0D,0.0D,0.0D,0.0D);
+  for(int i=0;i<10;i++){
+   double angle=(Math.PI*2.0D*i)/10.0D;
+   double dx=Math.cos(angle)*.32D,dz=Math.sin(angle)*.32D;
+   level.sendParticles(ParticleTypes.END_ROD,x+dx,y,z+dz,1,0.0D,0.0D,0.0D,0.0D);
+  }
+  level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,x,y,z,8,.10D,.12D,.10D,.015D);
+  level.sendParticles(ParticleTypes.SWEEP_ATTACK,x,y,z,1,0.0D,0.0D,0.0D,0.0D);
  }
  static void performParry(LivingEntity defender,LivingEntity attacker,DamageSource source,float incomingDamage,ServerPlayer parryingPlayer){
   if(source.getDirectEntity() instanceof Projectile projectile)projectile.discard();
