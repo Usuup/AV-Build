@@ -34,8 +34,10 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
                 "The Overworld must not inherit Void Arena protection.");
         ServerPlayer creative = helper.makeMockServerPlayerInLevel();
         creative.setGameMode(GameType.CREATIVE);
+        creative.getAbilities().instabuild = true;
         ServerPlayer survival = helper.makeMockServerPlayerInLevel();
         survival.setGameMode(GameType.SURVIVAL);
+        survival.getAbilities().instabuild = false;
         helper.assertTrue(VoidArenaService.isCreativeModificationAllowed(creative),
                 "Creative players must be allowed to edit the protected Void Arena.");
         helper.assertTrue(!VoidArenaService.isCreativeModificationAllowed(survival),
@@ -71,9 +73,13 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
         BlockPos offGridFloor = new BlockPos(8, 64, 0);
         arena.setBlock(offGridFloor, Blocks.STONE.defaultBlockState(), 3);
         arena.setBlock(offGridFloor.above(), Blocks.AIR.defaultBlockState(), 3);
+        arena.setBlock(new BlockPos(8, 63, 0), Blocks.AIR.defaultBlockState(), 3);
+        arena.setBlock(new BlockPos(8, 62, 0), Blocks.AIR.defaultBlockState(), 3);
         BlockPos obstructedFloor = new BlockPos(14, 64, 0);
         arena.setBlock(obstructedFloor, Blocks.STONE.defaultBlockState(), 3);
         arena.setBlock(obstructedFloor.above(), Blocks.STONE.defaultBlockState(), 3);
+        arena.setBlock(new BlockPos(14, 63, 0), Blocks.AIR.defaultBlockState(), 3);
+        arena.setBlock(new BlockPos(14, 62, 0), Blocks.AIR.defaultBlockState(), 3);
 
         BlockPos altar = new BlockPos(0, 64, 0);
         arena.setBlock(altar, Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState(), 3);
