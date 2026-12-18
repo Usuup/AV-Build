@@ -10,6 +10,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.dimension.LevelStem;
+import net.minecraft.world.level.levelgen.presets.WorldPreset;
 import net.minecraft.world.level.block.Blocks;
 
 /**
@@ -29,7 +30,7 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
         );
         var stems = server.registryAccess().lookupOrThrow(Registries.LEVEL_STEM);
         helper.assertTrue(stems.containsKey(stemKey),
-                "The data-driven LevelStem must be registered. Available stems: " + stems.keySet() + "; dimension types: " + server.registryAccess().lookupOrThrow(Registries.DIMENSION_TYPE).keySet() + "; selected data packs: " + server.getPackRepository().getSelectedIds());
+                "The data-driven LevelStem must be registered. Available stems: " + stems.keySet() + "; dimension types: " + server.registryAccess().lookupOrThrow(Registries.DIMENSION_TYPE).keySet() + "; normal preset dimensions: " + server.registryAccess().lookupOrThrow(Registries.WORLD_PRESET).getValue(ResourceKey.create(Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath("minecraft", "normal"))).dimensions().keySet() + "; selected data packs: " + server.getPackRepository().getSelectedIds());
 
         ServerLevel arena = server.getLevel(VoidArenaDimensions.VOID_ARENA);
         helper.assertTrue(arena != null,
