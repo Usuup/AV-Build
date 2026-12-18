@@ -1,3 +1,18 @@
+## Stage 4.3 — Oathkeeper Combat Finalization & Authored Arena (18 December 2026)
+
+- Commit and activate `src/main/resources/data/arcanevault/structure/oathkeeper_arena.nbt` (98 × 135 × 98; 3,832,792 bytes). The template origin is (-49, -56, -49), player spawn (0.5, 65, 21.5), and boss spawn (0.5, 65, 8.5); Circular Sanctum remains the fallback only when the authored template is unavailable.
+- Finalize Oathvolley Rapid Fire at 100 ticks / 2-tick interval for players and The Fallen Oathkeeper. The boss fires 50 cycles; Multishot X fans each Crossbow cycle into three arrows. Preserve the Stage 2 Oathbound Remnant's legacy 3-shot / 5-tick volley.
+- Add Smart Ballistic aiming for boss basic ranged shots, Rapid Fire, and Pinning Bolt: hitbox-center aim, velocity-based lead from distance/projectile speed, and gravity compensation 0.05.
+- Mark every skill/boss-Crossbow arrow `CREATIVE_ONLY` and discard it after 40 in-ground ticks. Apply Piercing IV and Flame I; the boss Crossbow loadout is Oathvolley III, Multishot X, Quick Charge III, Piercing IV, Flame I.
+- Restore the original approved Oathreap summon concept from repository history: 2 adult Zombies (25s cooldown), 2 adult Skeletons (25s), or 2 Zombies + 2 Skeletons (60s). Each summon has 0.5 max HP and an Iron Helmet; Skeletons use a vanilla Bow; all target the challenger. Enforce a shared 20-summon cap and remove the retinue on duel end/reset.
+- Preserve all 15 boss skills and the five weapon identities. Axe values are Shatter Guard 9, Iron Cleave 10 + 3 cleave, and Earth Slam 8. Oathaegis remains offhand-only (never in MAIN_HAND), with Unbreaking V + Thorns V and no Preservation.
+- Add regression tests for arena template presence, axe values, summon composition/cooldowns/cap/cleanup, Rapid Fire cadence, Smart Ballistic, Multishot/Piercing/Flame/Oathvolley behavior, and arrow pickup/despawn.
+- AV-Build Build #733: **SUCCESS**. GameTest #579: **SUCCESS — 157/157 required tests passed**.
+- ArcaneVault code snapshot: `16479c3fc830dd7276e39fe4f7b706318a6ac5f7`. AV-Build code snapshot: `780f6b9349068b0556949f94e69e59d45112d06d`; current workflow-pinned mirror head: `0faefc51f515030499fda6c772e35cc634761087`.
+- Build run: https://github.com/Usuup/AV-Build/actions/runs/50317139276. GameTest run: https://github.com/Usuup/AV-Build/actions/runs/50317139204.
+- AV-Build restores the NBT from repository-stored Base64 parts before resource validation and GameTests; `.github/workflows` remains only in AV-Build, and `CustomAnvilTransaction.java` remains excluded from the mirror.
+- Automated CI does not replace dedicated-server, multiplayer, and client-side visual testing.
+
 ## Stage 4.2 — ArcaneVault Arena, Anvil Forging & Boss Balance Mirror (18 December 2026)
 
 - Mirror ArcaneVault source commit a1708a15d06c1d96054cc4872be54dce14cc4654 and its Stage 4.2 changelog.
