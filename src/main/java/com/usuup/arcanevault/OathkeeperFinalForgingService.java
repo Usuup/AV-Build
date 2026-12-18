@@ -278,15 +278,17 @@ public final class OathkeeperFinalForgingService {
 
     public static boolean canTakeFinalForging(Player player, ItemStack target, ItemStack sigil) {
         if (!(player instanceof ServerPlayer serverPlayer) || serverPlayer.isRemoved()
-                || serverPlayer.isSpectator() || !OathboundService.isOwnedSword(serverPlayer, target)
-                || !matchesBoundSigil(serverPlayer.getUUID(), OathboundService.getWeaponUuid(target), sigil)
+                || serverPlayer.isSpectator() || !OathboundService.isOathbound(target)
                 || OathstrikeEnchantment.getLevel(target) != OathstrikeEnchantment.MAX_LEVEL - 1
-                || isStage4Forged(serverPlayer, target)) return false;
+                || !matchesBoundSigil(serverPlayer.getUUID(), OathboundService.getWeaponUuid(target), sigil)) return false;
         UUID weapon = OathboundService.getWeaponUuid(target);
         MinecraftServer server = serverPlayer.level().getServer();
         if (server == null || weapon == null) return false;
-        if (!OathboundSavedData.get(server).isStage3Ready(weapon)
-                || !OathkeeperStage3SavedData.get(server).hasClaimedSigil(weapon)) return false;
+        OathboundSavedData saved = OathboundSavedData.get(server);
+        if (!saved.isWeaponOwnedBy(serverPlayer.getUUID(), OathboundSavedData.WeaponCategory.SWORD, weapon)
+                || !saved.isStage3Ready(weapon)
+                || !OathkeeperStage3SavedData.get(server).hasClaimedSigil(weapon)
+                || saved.isStage4Forged(weapon)) return false;
         return serverPlayer.getAbilities().instabuild || serverPlayer.experienceLevel >= 30;
     }
 
