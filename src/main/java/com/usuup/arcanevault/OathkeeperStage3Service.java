@@ -36,6 +36,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.projectile.Projectile;
@@ -790,7 +791,7 @@ public final class OathkeeperStage3Service {
             if (!(entity instanceof Mob mob) || mob.getTarget() != target) return false;
             if (Math.abs(mob.getAttribute(Attributes.MAX_HEALTH).getBaseValue() - 0.5D) > 0.0001D) return false;
             if (!mob.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET)) return false;
-            if (mob instanceof net.minecraft.world.entity.monster.Zombie
+            if (mob instanceof net.minecraft.world.entity.monster.zombie.Zombie
                     && !mob.getItemBySlot(EquipmentSlot.MAINHAND).isEmpty()) return false;
             if (mob instanceof Skeleton
                     && !mob.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.BOW)) return false;
