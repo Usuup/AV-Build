@@ -195,6 +195,7 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         UUID weapon = UUID.randomUUID();
         completeStage2(player, weapon);
+        player.experienceLevel = 30;
         ItemStack sword = createOathboundSword(player, weapon);
         ItemStack sigil = createSigil(weapon, player.getUUID());
 

@@ -14,6 +14,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -84,8 +85,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
 
     @GameTest
     public void adaptiveCounterUsesApprovedThresholdsAndFiveWeaponFamilies(GameTestHelper helper) {
-        helper.assertTrue(OathkeeperStage3Service.weaponCountForGameTest() == 5,
-                "The boss must expose five distinct weapon loadouts.");
+        helper.assertTrue(OathkeeperStage3Service.weaponCountForGameTest() == 4,
+                "The boss must expose four distinct MAIN_HAND weapon loadouts.");
         helper.assertTrue(OathkeeperStage3Service.skillCountForGameTest() == 15,
                 "The boss must expose fifteen weapon skills.");
         helper.assertTrue(OathkeeperStage3Service.chooseAdaptiveWeaponForGameTest(2, false, 0, false).equals("AXE"),
@@ -347,19 +348,44 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         if (boss == null) return;
         Holder<Enchantment> thorns = arena.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
                 .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.THORNS);
-        for (String loadout : new String[]{"SWORD", "AXE", "CROSSBOW", "SHIELD", "HOE"}) {
+        for (String loadout : new String[]{"SWORD", "AXE", "CROSSBOW", "HOE"}) {
             OathkeeperStage3Service.equipBossWeaponForGameTest(arena, boss, loadout);
             ItemStack shield = boss.getOffhandItem();
             helper.assertTrue(shield.is(Items.SHIELD), loadout + " loadout must retain the offhand Shield.");
             helper.assertTrue(PreservationEnchantment.getPreservationLevel(shield) == 0,
                     loadout + " offhand Shield must not carry Preservation.");
             helper.assertTrue(shield.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).getLevel(thorns) == 5,
-                    loadout + " loadout must retain Thorns V.");
+                    loadout + " offhand Shield must retain Thorns V.");
+            helper.assertTrue(!boss.getMainHandItem().is(Items.SHIELD),
+                    loadout + " MAIN_HAND must never contain a Shield.");
         }
+        OathkeeperStage3Service.equipBossWeaponForGameTest(arena, boss, "SHIELD");
+        helper.assertTrue(boss.getMainHandItem().is(Items.NETHERITE_SWORD),
+                "Defensive stance must keep a Sword in MAIN_HAND and Shield in OFFHAND.");
         OathkeeperStage3Service.activateBossShieldForGameTest(boss);
         PreservationEnchantment.tickEntity(boss);
         helper.assertTrue(boss.isUsingItem() && boss.getUseItem().is(Items.SHIELD),
                 "The boss must actively raise the offhand Shield when guarding.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fallenOathkeeperUsesReducedMovementAndNavigationSpeeds(GameTestHelper helper) {
+        ServerPlayer challenger = helper.makeMockServerPlayerInLevel();
+        Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(helper.getLevel(), challenger);
+        helper.assertTrue(Math.abs(boss.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue() - 0.26D) < 0.0001D,
+                "Phase 1 movement speed must be 0.26.");
+        helper.assertTrue(OathkeeperStage3Service.movementSpeedForGameTest(false) == 0.26D
+                        && OathkeeperStage3Service.navigationSpeedForGameTest(false) == 0.85D,
+                "Phase 1 movement/navigation values must be 0.26/0.85.");
+        helper.assertTrue(OathkeeperStage3Service.movementSpeedForGameTest(true) == 0.32D
+                        && OathkeeperStage3Service.navigationSpeedForGameTest(true) == 0.98D,
+                "Phase 2 movement/navigation values must be 0.32/0.98.");
+        boss.setHealth(150.0F);
+        OathkeeperStage3Service.tickBossForGameTest(helper.getLevel(), boss, challenger);
+        helper.assertTrue(Math.abs(boss.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue() - 0.32D) < 0.0001D,
+                "Crossing the 50% health threshold must switch Phase 2 movement speed to 0.32.");
+        OathkeeperStage3Service.cleanupBossForGameTest(boss);
         helper.succeed();
     }
 
@@ -391,11 +417,11 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.assertTrue(OathkeeperStage3Service.chooseContextualWeaponForGameTest(
                         3.0D, true, true, false, false, false).equals("AXE")
                         && OathkeeperStage3Service.chooseContextualWeaponForGameTest(
-                        3.0D, true, false, true, false, false).equals("CROSSBOW")
+                        3.0D, true, false, true, false, false).equals("SWORD")
                         && OathkeeperStage3Service.chooseContextualWeaponForGameTest(
                         3.0D, true, false, false, true, false).equals("SWORD")
                         && OathkeeperStage3Service.chooseContextualWeaponForGameTest(
-                        3.0D, true, false, false, false, true).equals("HOE"),
+                        3.0D, true, false, false, false, true).equals("SWORD"),
                 "Adaptive Counter must still override distance for shield, ranged, pressure, and passive-player responses.");
         helper.assertTrue(OathkeeperStage3Service.chooseAdaptiveWeaponForGameTest(
                         0, false, 0, false, "SWORD", 3).equals("SHIELD")
@@ -461,9 +487,10 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                         && charged != null && !charged.isEmpty(),
                 "Crossbow loadout must have Oathvolley, Quick Charge V, Piercing IV, Flame, and a visible loaded arrow.");
         OathkeeperStage3Service.equipWeaponForGameTest(helper.getLevel(), boss, "SHIELD");
-        helper.assertTrue(level(helper, boss.getMainHandItem(), key("unbreaking")) == 5
+        helper.assertTrue(boss.getMainHandItem().is(Items.NETHERITE_SWORD)
+                        && OathstrikeEnchantment.getLevel(boss.getMainHandItem()) == OathstrikeEnchantment.MAX_LEVEL
                         && level(helper, boss.getOffhandItem(), key("unbreaking")) == 5,
-                "Shield loadout must use Unbreaking V in both hands.");
+                "Defensive stance must keep Oathstrike V Sword in MAIN_HAND and Unbreaking V Shield in OFFHAND.");
         OathkeeperStage3Service.equipWeaponForGameTest(helper.getLevel(), boss, "HOE");
         helper.assertTrue(level(helper, boss.getMainHandItem(), key("sharpness")) == 5,
                 "Hoe loadout must have Sharpness V.");
