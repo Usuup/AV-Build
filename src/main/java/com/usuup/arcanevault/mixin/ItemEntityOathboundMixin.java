@@ -1,6 +1,7 @@
 package com.usuup.arcanevault.mixin;
 
 import com.usuup.arcanevault.OathboundService;
+import com.usuup.arcanevault.OathkeeperStage3Service;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
@@ -17,7 +18,7 @@ public abstract class ItemEntityOathboundMixin {
     @Inject(method = "tick", at = @At("HEAD"))
     private void arcanevault$preventOathboundDespawn(CallbackInfo ci) {
         ItemEntity entity = (ItemEntity) (Object) this;
-        if (OathboundService.isOathbound(entity.getItem())) {
+        if (OathboundService.isOathbound(entity.getItem()) || OathkeeperStage3Service.isProtectedSigil(entity.getItem())) {
             entity.setUnlimitedLifetime();
         }
     }
@@ -38,7 +39,7 @@ public abstract class ItemEntityOathboundMixin {
                 && (source.is(DamageTypeTags.IS_FIRE)
                 || source.is(DamageTypeTags.IS_EXPLOSION)
                 || source.is(net.minecraft.world.damagesource.DamageTypes.CACTUS)
-                || (OathkeeperStage3Service.isProtectedSigil(entity.getItem()) && source.is(net.minecraft.world.damagesource.DamageTypes.OUT_OF_WORLD)))) {
+                || (OathkeeperStage3Service.isProtectedSigil(entity.getItem()) && source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)))) {
             cir.setReturnValue(false);
         }
     }
@@ -47,10 +48,11 @@ public abstract class ItemEntityOathboundMixin {
     private void arcanevault$protectOathboundFromEnvironmentalDamage(ServerLevel level, DamageSource source,
                                                                      float amount, CallbackInfoReturnable<Boolean> cir) {
         ItemEntity entity = (ItemEntity) (Object) this;
-        if (OathboundService.isOathbound(entity.getItem())
+        if ((OathboundService.isOathbound(entity.getItem()) || OathkeeperStage3Service.isProtectedSigil(entity.getItem()))
                 && (source.is(DamageTypeTags.IS_FIRE)
                 || source.is(DamageTypeTags.IS_EXPLOSION)
-                || source.is(net.minecraft.world.damagesource.DamageTypes.CACTUS))) {
+                || source.is(net.minecraft.world.damagesource.DamageTypes.CACTUS)
+                || (OathkeeperStage3Service.isProtectedSigil(entity.getItem()) && source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)))) {
             cir.setReturnValue(false);
         }
     }
@@ -58,7 +60,7 @@ public abstract class ItemEntityOathboundMixin {
     @Inject(method = "ignoreExplosion", at = @At("HEAD"), cancellable = true)
     private void arcanevault$ignoreOathboundExplosion(Explosion explosion, CallbackInfoReturnable<Boolean> cir) {
         ItemEntity entity = (ItemEntity) (Object) this;
-        if (OathboundService.isOathbound(entity.getItem())) {
+        if (OathboundService.isOathbound(entity.getItem()) || OathkeeperStage3Service.isProtectedSigil(entity.getItem())) {
             cir.setReturnValue(true);
         }
     }

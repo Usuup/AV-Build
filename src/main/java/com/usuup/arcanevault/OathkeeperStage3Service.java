@@ -60,6 +60,7 @@ public final class OathkeeperStage3Service {
     private static final int MAX_HEALTH = 300;
     private static final double AGGRO_RANGE = 32.0D;
     private static final Map<UUID, ServerBossEvent> BARS = new HashMap<>();
+    private static final Set<UUID> BOSS_IDS = new HashSet<>();
     private static final Map<UUID, CombatState> STATES = new HashMap<>();
     private static final Map<UUID, Long> LAST_DIMENSION_TICK = new HashMap<>();
 
@@ -101,11 +102,11 @@ public final class OathkeeperStage3Service {
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> onDeath(entity));
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
             if (entity instanceof ServerPlayer player && source.getEntity() instanceof Skeleton boss
-                    && boss.getTags().contains(BOSS_TAG)) {
+                    && isBoss(boss)) {
                 CombatState state = STATES.get(boss.getUUID());
                 if (state != null && blocked) state.shieldBlocks++;
             }
-            if (entity instanceof Skeleton boss && boss.getTags().contains(BOSS_TAG)
+            if (entity instanceof Skeleton boss && isBoss(boss)
                     && source.getEntity() instanceof ServerPlayer) {
                 CombatState state = STATES.get(boss.getUUID());
                 if (state != null) state.attacksInWindow++;
@@ -242,6 +243,7 @@ public final class OathkeeperStage3Service {
         equipBoss(level, boss);
         boss.setTarget(challenger);
         if (!level.addFreshEntity(boss)) return null;
+        BOSS_IDS.add(boss.getUUID());
         ServerBossEvent bar = new ServerBossEvent(boss.getUUID(), Component.literal("The Fallen Oathkeeper — Phase 1"), BossEvent.BossBarColor.RED, BossEvent.BossBarOverlay.PROGRESS);
         bar.addPlayer(challenger);
         BARS.put(boss.getUUID(), bar);
@@ -286,6 +288,12 @@ public final class OathkeeperStage3Service {
         boss.setDropChance(EquipmentSlot.OFFHAND, 0.0F);
     }
 
+    private static boolean isBoss(Skeleton boss) {
+        if (boss == null) return false;
+        if (BOSS_IDS.contains(boss.getUUID())) return true;
+        return OathkeeperStage3SavedData.get(boss.level().getServer()).findByBoss(boss.getUUID()) != null;
+    }
+
     private static void tick(MinecraftServer server) {
         OathkeeperStage3SavedData data = OathkeeperStage3SavedData.get(server);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -305,7 +313,7 @@ public final class OathkeeperStage3Service {
         }
         for (ServerLevel level : server.getAllLevels()) {
             for (Entity entity : level.getAllEntities()) {
-                if (!(entity instanceof Skeleton boss) || !boss.getTags().contains(BOSS_TAG) || !boss.isAlive()) continue;
+                if (!(entity instanceof Skeleton boss) || !isBoss(boss) || !boss.isAlive()) continue;
                 tickBoss(level, boss, data);
             }
         }
@@ -389,7 +397,7 @@ public final class OathkeeperStage3Service {
         if (s.weapon == weapon || now < s.nextSwitch) return;
         s.weapon = weapon; s.nextSwitch = now + (s.phaseTwo ? 80 : 120);
         setWeapon(boss, weapon);
-        boss.level().playSound(null, boss.blockPosition(), SoundEvents.ARMOR_EQUIP_NETHERITE, SoundSource.HOSTILE, 1.0F, 0.8F + boss.getRandom().nextFloat()*0.3F);
+        boss.level().playSound(null, boss.blockPosition(), SoundEvents.ARMOR_EQUIP_NETHERITE.value(), SoundSource.HOSTILE, 1.0F, 0.8F + boss.getRandom().nextFloat()*0.3F);
     }
 
     private static void performSkill(ServerLevel level, Skeleton boss, ServerPlayer p, CombatState s, long now) {
@@ -444,11 +452,12 @@ public final class OathkeeperStage3Service {
             if (active != null) endDuel(deadPlayer, false, "You fell in the Knight's Trial.", true);
             return;
         }
-        if (!(entity instanceof Skeleton boss) || !boss.getTags().contains(BOSS_TAG)) return;
+        if (!(entity instanceof Skeleton boss) || !isBoss(boss)) return;
         ServerLevel level = (ServerLevel) boss.level();
         ServerBossEvent bar = BARS.remove(boss.getUUID());
         if (bar != null) bar.removeAllPlayers();
         STATES.remove(boss.getUUID());
+        BOSS_IDS.remove(boss.getUUID());
         MinecraftServer server = level.getServer();
         OathkeeperStage3SavedData data = OathkeeperStage3SavedData.get(server);
         OathkeeperStage3SavedData.DuelRecord duel = null;
@@ -498,6 +507,7 @@ public final class OathkeeperStage3Service {
         if (duel == null) return;
         restoreTrialForPlayer(player, duel, server);
         UUID bossId = duel.bossId();
+        if (bossId != null) BOSS_IDS.remove(bossId);
         if (bossId != null) for (ServerLevel level : server.getAllLevels()) {
             Entity entity = level.getEntity(bossId);
             if (entity != null) entity.discard();

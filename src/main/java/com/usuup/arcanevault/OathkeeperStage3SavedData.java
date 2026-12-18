@@ -65,6 +65,11 @@ public final class OathkeeperStage3SavedData extends SavedData {
         return server.overworld().getDataStorage().computeIfAbsent(TYPE);
     }
     public DuelRecord get(UUID player) { return player == null ? null : duels.get(player.toString()); }
+    public DuelRecord findByBoss(UUID boss) {
+        if (boss == null) return null;
+        for (DuelRecord record : duels.values()) if (boss.toString().equals(record.bossUuid())) return record;
+        return null;
+    }
     public void put(DuelRecord record) { if (record != null) { duels.put(record.playerUuid(), record); setDirty(); } }
     public DuelRecord remove(UUID player) {
         if (player == null) return null;
