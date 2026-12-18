@@ -2,6 +2,7 @@ package com.usuup.arcanevault;
 
 import java.lang.reflect.Method;
 import java.util.UUID;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -127,8 +128,7 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
-        int result = player.level().getServer().getCommands().performPrefixedCommand(
-                player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER), "arcanevault quest complete");
+        int result = executeQuestCommand(player, "arcanevault quest complete", LevelBasedPermissionSet.GAMEMASTER);
         helper.assertTrue(result > 0, "The OP2 quest complete command must execute successfully.");
         UUID weaponId = OathboundService.getWeaponUuid(player.getMainHandItem());
         helper.assertTrue(weaponId != null, "The command must initialize an Oathbound UUID on an unmarked held sword.");
@@ -149,27 +149,45 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
     public void questAdminTestingCommandSuiteIsRegisteredAndPermissionGated(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
-        var commands = player.level().getServer().getCommands();
-        var admin = player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.GAMEMASTER);
-        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest complete") > 0, "complete command");
-        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest reset") > 0, "reset command");
-        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest set defender 5") > 0, "set defender command");
-        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest add defender 1") > 0, "add defender command");
-        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest set slayer 500") > 0, "set slayer command");
-        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest add slayer 1") > 0, "add slayer command");
-        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest set shield 100") > 0, "set shield command");
-        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest add shield 1") > 0, "add shield command");
-        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest set guardian 100") > 0, "set guardian command");
-        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest add guardian 1") > 0, "add guardian command");
-        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest set cure 50") > 0, "set cure command");
-        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest add cure 1") > 0, "add cure command");
-        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest status") > 0, "status command");
-        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest ready") > 0, "ready command");
-        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest complete") > 0, "complete is idempotent");
-        int denied = commands.performPrefixedCommand(player.createCommandSourceStack().withPermission(LevelBasedPermissionSet.forLevel(PermissionLevel.MODERATORS)),
-                "arcanevault quest reset");
-        helper.assertTrue(denied == 0, "Quest testing commands must reject permission level 1.");
+        var admin = LevelBasedPermissionSet.GAMEMASTER;
+        helper.assertTrue(executeQuestCommand(player, "arcanevault quest complete", admin) > 0, "complete command");
+        helper.assertTrue(executeQuestCommand(player, "arcanevault quest reset", admin) > 0, "reset command");
+        helper.assertTrue(executeQuestCommand(player, "arcanevault quest set defender 5", admin) > 0, "set defender command");
+        helper.assertTrue(executeQuestCommand(player, "arcanevault quest add defender 1", admin) > 0, "add defender command");
+        helper.assertTrue(executeQuestCommand(player, "arcanevault quest set slayer 500", admin) > 0, "set slayer command");
+        helper.assertTrue(executeQuestCommand(player, "arcanevault quest add slayer 1", admin) > 0, "add slayer command");
+        helper.assertTrue(executeQuestCommand(player, "arcanevault quest set shield 100", admin) > 0, "set shield command");
+        helper.assertTrue(executeQuestCommand(player, "arcanevault quest add shield 1", admin) > 0, "add shield command");
+        helper.assertTrue(executeQuestCommand(player, "arcanevault quest set guardian 100", admin) > 0, "set guardian command");
+        helper.assertTrue(executeQuestCommand(player, "arcanevault quest add guardian 1", admin) > 0, "add guardian command");
+        helper.assertTrue(executeQuestCommand(player, "arcanevault quest set cure 50", admin) > 0, "set cure command");
+        helper.assertTrue(executeQuestCommand(player, "arcanevault quest add cure 1", admin) > 0, "add cure command");
+        helper.assertTrue(executeQuestCommand(player, "arcanevault quest status", admin) > 0, "status command");
+        helper.assertTrue(executeQuestCommand(player, "arcanevault quest ready", admin) > 0, "ready command");
+        helper.assertTrue(executeQuestCommand(player, "arcanevault quest complete", admin) > 0, "complete is idempotent");
+        boolean denied = isQuestCommandDenied(player, "arcanevault quest reset",
+                LevelBasedPermissionSet.forLevel(PermissionLevel.MODERATORS));
+        helper.assertTrue(denied, "Quest testing commands must reject permission level 1.");
         helper.succeed();
+    }
+
+    private static int executeQuestCommand(ServerPlayer player, String command, LevelBasedPermissionSet permissions) {
+        try {
+            return player.level().getServer().getCommands().getDispatcher().execute(
+                    command, player.createCommandSourceStack().withPermission(permissions));
+        } catch (CommandSyntaxException exception) {
+            throw new AssertionError("Quest test command failed: " + command, exception);
+        }
+    }
+
+    private static boolean isQuestCommandDenied(ServerPlayer player, String command, LevelBasedPermissionSet permissions) {
+        try {
+            player.level().getServer().getCommands().getDispatcher().execute(
+                    command, player.createCommandSourceStack().withPermission(permissions));
+            return false;
+        } catch (CommandSyntaxException expected) {
+            return true;
+        }
     }
 
     @Override
