@@ -1,3 +1,10 @@
+## [Unreleased] — Stage 3 Void Arena dimension foundation
+
+- Register the data-driven `arcanevault:void_arena` dimension with an air-only flat generator and the vanilla `minecraft:the_void` biome.
+- Add the dedicated dimension type and the `VoidArenaDimensions.VOID_ARENA` resource key.
+- Source commit: `28e1d26401b3af2b492723fadae1f8fd5fe18a0d`.
+- Build and GameTest verification: pending for this snapshot; no Stage 3 portal, Trial Oathstrike V, or boss code is included.
+
 ## 2.7.0 Stable — Stage 2 Final Parry Counter (18 December 2026)
 
 - Successful player Hold Parry applies 30 ticks of Blindness and a 30-tick Parry Vulnerable state to the attacker; positive incoming damage is multiplied by 1.5× during that state.
