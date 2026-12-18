@@ -80,8 +80,9 @@ public final class OathboundService {
             return false;
         }
         CompoundTag tag = data.copyTag();
+        String state = tag.getStringOr(WEAPON_STATE, "");
         if (!tag.getBooleanOr(WEAPON_MARKER, false)
-                || !OATHBOUND_STATE.equals(tag.getStringOr(WEAPON_STATE, ""))) {
+                || !(OATHBOUND_STATE.equals(state) || "ascended".equals(state))) {
             return false;
         }
         try {
