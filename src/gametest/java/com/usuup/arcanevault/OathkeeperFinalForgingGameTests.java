@@ -78,8 +78,14 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
         helper.assertTrue(OathkeeperFinalForgingService.containsProtectedSigil(
                         ((com.usuup.arcanevault.mixin.ResultSlotAccessor) crafting.getSlot(0)).arcanevault$getCraftSlots()),
                 "Crafting input inspection must detect the protected Sigil.");
-        helper.assertTrue(!crafting.getSlot(0).mayPickup(player),
+        crafting.getSlot(0).set(new ItemStack(Items.BEACON));
+        helper.assertTrue(crafting.getSlot(0).remove(1).isEmpty(),
                 "A vanilla crafting result must not be extractable while the Sigil is in the grid.");
+        crafting.getSlot(0).onTake(player, new ItemStack(Items.BEACON));
+        helper.assertTrue(OathkeeperFinalForgingService.containsProtectedSigil(
+                        ((com.usuup.arcanevault.mixin.ResultSlotAccessor) crafting.getSlot(0)).arcanevault$getCraftSlots()),
+                "Crafting output handling must not consume the protected Sigil.");
+
         FurnaceMenu furnace = new FurnaceMenu(2, player.getInventory());
         helper.assertTrue(!furnace.getSlot(0).mayPlace(sigil),
                 "The furnace ingredient slot must reject the protected Sigil.");
