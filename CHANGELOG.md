@@ -6,6 +6,7 @@
 - Follow-up test harness fix: implement Fabric's `CustomTestMethodInvoker.invokeTestMethod` contract explicitly.
 - Diagnostic follow-up: report LevelStem registry keys and loaded server levels separately to isolate registry registration from ServerLevel creation.
 - Dimension-loading correction: duplicate the dimension definitions in an `ALWAYS_ENABLED` built-in data pack, so the LevelStem and DimensionType registries receive them before world creation.
+- Diagnostic follow-up: include the selected data-pack IDs in the GameTest failure output to confirm whether the always-enabled pack is active.
 - Build and full GameTest verification: pending for this snapshot.
 
 ## [Unreleased] — Stage 3 Circular Sanctum arena foundation
