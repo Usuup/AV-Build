@@ -14,8 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 /** Guards slot zero only when it belongs to a registered vanilla furnace menu. */
 @Mixin(Slot.class)
 public abstract class FurnaceIngredientSlotMixin {
-    @Shadow @Final protected Container container;
-    @Shadow @Final protected int index;
+    @Shadow @Final public Container container;
+    @Shadow public int index;
 
     @Inject(method = "mayPlace", at = @At("HEAD"), cancellable = true)
     private void arcanevault$rejectOathkeeperSigil(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
