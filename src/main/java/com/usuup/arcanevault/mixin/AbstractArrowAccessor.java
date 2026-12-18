@@ -9,9 +9,9 @@ public interface AbstractArrowAccessor {
     @Invoker("setPierceLevel")
     void arcanevault$setPierceLevel(byte level);
 
-    @org.spongepowered.asm.mixin.gen.Accessor("inGround")
+    @Invoker("isInGround")
     boolean arcanevault$isInGround();
 
-    @org.spongepowered.asm.mixin.gen.Accessor("inGround")
+    @Invoker("setInGround")
     void arcanevault$setInGround(boolean inGround);
 }
