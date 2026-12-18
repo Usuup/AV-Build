@@ -48,7 +48,19 @@ public final class VoidArenaService {
         if (level == null || !level.dimension().equals(VoidArenaDimensions.VOID_ARENA)) {
             return false;
         }
+        return ensureArenaGeneratedInternal(level);
+    }
 
+    // GameTestServer intentionally runs only its synthetic test dimension.
+    // This package-private entry exercises the exact same generator and
+    // dimension-local SavedData logic without pretending that test world is
+    // the production Void Arena dimension.
+    static boolean ensureArenaGeneratedForGameTest(ServerLevel level) {
+        return ensureArenaGeneratedInternal(level);
+    }
+
+    private static boolean ensureArenaGeneratedInternal(ServerLevel level) {
+        if (level == null) return false;
         VoidArenaSavedData savedData = VoidArenaSavedData.get(level);
         if (savedData.isArenaGenerated()) {
             return false;

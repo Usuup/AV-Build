@@ -28,22 +28,27 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
                 Registries.LEVEL_STEM,
                 Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "void_arena")
         );
-        var stems = server.registryAccess().lookupOrThrow(Registries.LEVEL_STEM);
-        helper.assertTrue(stems.containsKey(stemKey),
-                "The data-driven LevelStem must be registered. Available stems: " + stems.keySet() + "; dimension types: " + server.registryAccess().lookupOrThrow(Registries.DIMENSION_TYPE).keySet() + "; normal preset dimensions: " + server.registryAccess().lookupOrThrow(Registries.WORLD_PRESET).getValue(ResourceKey.create(Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath("minecraft", "normal"))).dimensions().keySet() + "; selected data packs: " + server.getPackRepository().getSelectedIds());
+        ResourceKey<net.minecraft.world.level.dimension.DimensionType> typeKey = ResourceKey.create(
+                Registries.DIMENSION_TYPE,
+                Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "void_arena")
+        );
+        var dimensionTypes = server.registryAccess().lookupOrThrow(Registries.DIMENSION_TYPE);
+        helper.assertTrue(dimensionTypes.containsKey(typeKey),
+                "The custom Void Arena DimensionType must be loaded from the always-enabled data pack.");
 
-        ServerLevel arena = server.getLevel(VoidArenaDimensions.VOID_ARENA);
-        helper.assertTrue(arena != null,
-                "LevelStem is registered but its ServerLevel is not loaded. Loaded levels: " + server.levelKeys());
-        helper.assertTrue(arena.dimension().equals(VoidArenaDimensions.VOID_ARENA),
-                "The loaded level must use the exact Void Arena ResourceKey");
+        WorldPreset normalPreset = server.registryAccess().lookupOrThrow(Registries.WORLD_PRESET).getValue(
+                ResourceKey.create(Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath("minecraft", "normal")));
+        helper.assertTrue(normalPreset != null,
+                "The vanilla normal world preset must be available.");
+        helper.assertTrue(normalPreset.createWorldDimensions().dimensions().containsKey(stemKey),
+                "The default normal world preset must include arcanevault:void_arena.");
         helper.succeed();
     }
 
     @GameTest
     public void circularSanctumFallbackBuildsExpectedSymmetricGeometry(GameTestHelper helper) {
-        ServerLevel arena = getArena(helper);
-        VoidArenaService.ensureArenaGenerated(arena);
+        ServerLevel arena = helper.getLevel();
+        VoidArenaService.ensureArenaGeneratedForGameTest(arena);
 
         boolean customTemplateExists = arena.getServer()
                 .getStructureTemplateManager()
@@ -101,14 +106,14 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
 
     @GameTest
     public void voidArenaGenerationIsIdempotentAndSaved(GameTestHelper helper) {
-        ServerLevel arena = getArena(helper);
-        VoidArenaService.ensureArenaGenerated(arena);
+        ServerLevel arena = helper.getLevel();
+        VoidArenaService.ensureArenaGeneratedForGameTest(arena);
 
         VoidArenaSavedData savedData = VoidArenaSavedData.get(arena);
         helper.assertTrue(savedData.isArenaGenerated(),
                 "SavedData must mark the arena as generated after the first generation pass");
 
-        boolean secondPassGenerated = VoidArenaService.ensureArenaGenerated(arena);
+        boolean secondPassGenerated = VoidArenaService.ensureArenaGeneratedForGameTest(arena);
         helper.assertTrue(!secondPassGenerated,
                 "A second generation request must not rebuild the arena");
         helper.assertTrue(savedData.isArenaGenerated(),
@@ -121,11 +126,4 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
         method.invoke(this, helper);
     }
 
-    private static ServerLevel getArena(GameTestHelper helper) {
-        ServerLevel arena = helper.getLevel().getServer().getLevel(VoidArenaDimensions.VOID_ARENA);
-        if (arena == null) {
-            throw new AssertionError("arcanevault:void_arena is not registered or loaded");
-        }
-        return arena;
-    }
 }

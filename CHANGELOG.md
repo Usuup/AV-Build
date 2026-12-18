@@ -10,6 +10,7 @@
 - Diagnostic follow-up: include the loaded DimensionType registry keys alongside active data packs to distinguish a pack-selection issue from dimension-stem integration.
 - World preset integration: include `arcanevault:void_arena` in the default `minecraft:normal` preset so new normal worlds and the GameTest world include the custom LevelStem, while retaining the standalone dimension and dimension-type definitions.
 - Diagnostic follow-up: report the dimension keys inside the selected vanilla normal WorldPreset to verify whether the override is active in the GameTest server's registry context.
+- GameTestServer uses a synthetic test dimension rather than instantiating every datapack dimension. The suite now verifies the custom DimensionType and the default normal WorldPreset's LevelStem, then runs the exact same fallback generator and SavedData code in its sandbox level.
 - Build and full GameTest verification: pending for this snapshot.
 
 ## [Unreleased] — Stage 3 Circular Sanctum arena foundation
