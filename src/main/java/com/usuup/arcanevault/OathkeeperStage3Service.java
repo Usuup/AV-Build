@@ -783,20 +783,22 @@ public final class OathkeeperStage3Service {
     static void cleanupBossForGameTest(Skeleton boss) { if (boss != null) { cleanupSummonsForBoss((ServerLevel) boss.level(), boss.getUUID()); ServerBossEvent bar=BARS.remove(boss.getUUID()); if(bar!=null)bar.removeAllPlayers(); STATES.remove(boss.getUUID()); BOSS_IDS.remove(boss.getUUID()); boss.discard(); } }
     static void summonUndeadForGameTest(ServerLevel level, Skeleton boss, ServerPlayer target, int zombies, int skeletons) { summonUndead(level, boss, target, zombies, skeletons); }
     static int summonCountForBossForGameTest(UUID bossId) { return SUMMONS.getOrDefault(bossId, Set.of()).size(); }
-    static boolean summonsHaveApprovedLoadoutForGameTest(ServerLevel level, UUID bossId, ServerPlayer target) {
+    static String summonLoadoutValidationForGameTest(ServerLevel level, UUID bossId, ServerPlayer target) {
         Set<UUID> ids = SUMMONS.getOrDefault(bossId, Set.of());
-        if (ids.isEmpty()) return false;
+        if (ids.isEmpty()) return "no tracked summons";
         for (UUID id : ids) {
             Entity entity = level.getEntity(id);
-            if (!(entity instanceof Mob mob) || mob.getTarget() != target) return false;
-            if (Math.abs(mob.getAttribute(Attributes.MAX_HEALTH).getBaseValue() - 0.5D) > 0.0001D || Math.abs(mob.getHealth() - 0.5F) > 0.0001F) return false;
-            if (!mob.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET)) return false;
+            if (!(entity instanceof Mob mob)) return "not a Mob: " + id;
+            if (mob.getTarget() != target) return "wrong target for " + entity.getType() + ": " + mob.getTarget();
+            if (Math.abs(mob.getAttribute(Attributes.MAX_HEALTH).getBaseValue() - 0.5D) > 0.0001D) return "wrong max health for " + entity.getType() + ": " + mob.getAttribute(Attributes.MAX_HEALTH).getBaseValue();
+            if (Math.abs(mob.getHealth() - 0.5F) > 0.0001F) return "wrong current health for " + entity.getType() + ": " + mob.getHealth();
+            if (!mob.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET)) return "wrong helmet for " + entity.getType() + ": " + mob.getItemBySlot(EquipmentSlot.HEAD);
             if (mob instanceof net.minecraft.world.entity.monster.zombie.Zombie
-                    && !mob.getItemBySlot(EquipmentSlot.MAINHAND).isEmpty()) return false;
+                    && !mob.getItemBySlot(EquipmentSlot.MAINHAND).isEmpty()) return "Zombie has main-hand item: " + mob.getItemBySlot(EquipmentSlot.MAINHAND);
             if (mob instanceof Skeleton
-                    && !mob.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.BOW)) return false;
+                    && !mob.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.BOW)) return "Skeleton lacks Bow: " + mob.getItemBySlot(EquipmentSlot.MAINHAND);
         }
-        return true;
+        return "ok";
     }
     static int weaponCountForGameTest() { return 4; }
     static String chooseAdaptiveWeaponForGameTest(int shieldBlocks, boolean ranged, int attacks, boolean passive) {
