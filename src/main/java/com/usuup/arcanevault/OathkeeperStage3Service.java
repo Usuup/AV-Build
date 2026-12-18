@@ -414,6 +414,18 @@ public final class OathkeeperStage3Service {
         tickBoss(level, boss, null, target);
     }
 
+    static void tickEncounterForGameTest(ServerLevel level, UUID bossId, ServerPlayer target,
+                                         boolean forceProjectileSkill) {
+        Entity entity = level.getEntity(bossId);
+        if (!(entity instanceof Skeleton boss) || !boss.isAlive() || !isBoss(boss)) return;
+        if (forceProjectileSkill) {
+            CombatState state = STATES.computeIfAbsent(boss.getUUID(), id -> new CombatState());
+            state.pendingSkill = Skill.PIERCING_VOLLEY;
+            state.pendingSkillAt = level.getGameTime();
+        }
+        tickBoss(level, boss, null, target);
+    }
+
     private static void tickBoss(ServerLevel level, Skeleton boss, OathkeeperStage3SavedData data,
                                  ServerPlayer forcedTarget) {
         ServerPlayer target = forcedTarget;

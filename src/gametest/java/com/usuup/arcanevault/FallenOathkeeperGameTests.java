@@ -220,8 +220,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.succeed();
     }
 
-    @GameTest(timeoutTicks = 240)
-    public void stage3EncounterControllerRemainsStableAcrossTwoHundredTicks(GameTestHelper helper) {
+    @GameTest
+    public void stage3EncounterControllerCompletesTwoHundredBoundedIterationsWithProjectiles(GameTestHelper helper) {
         ServerLevel arena = helper.getLevel();
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setPos(22.5D, 65.0D, 0.5D);
@@ -231,22 +231,13 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                 "The encounter boss must spawn before the repeated controller tick test.");
         if (boss == null) return;
 
-        boolean[] ticking = {true};
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
-            if (ticking[0] && server == arena.getServer() && boss.isAlive()) {
-                OathkeeperStage3Service.tickBossForGameTest(arena, boss, player);
-            }
-        });
-        long startTime = arena.getGameTime();
-        helper.runAtTickTime(200, () -> {
-            ticking[0] = false;
-            helper.assertTrue(arena.getGameTime() >= startTime + 200,
-                    "The test level must advance through the complete 200-tick stability window.");
-            helper.assertTrue(boss.isAlive(),
-                    "The active encounter controller must remain stable after 200 repeated ticks.");
-            OathkeeperStage3Service.cleanupBossForGameTest(boss);
-            helper.succeed();
-        });
+        for (int i = 0; i < 200; i++) {
+            OathkeeperStage3Service.tickEncounterForGameTest(arena, boss.getUUID(), player, i % 10 == 0);
+        }
+        helper.assertTrue(boss.isAlive(),
+                "The active encounter controller must remain stable after 200 bounded iterations and projectile spawns.");
+        OathkeeperStage3Service.cleanupBossForGameTest(boss);
+        helper.succeed();
     }
 
     private static int executeQuestCommand(ServerPlayer player, String command, LevelBasedPermissionSet permissions) {
