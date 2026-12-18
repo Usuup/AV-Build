@@ -29,6 +29,7 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.GameType;
 
 /** Runtime regression coverage for the Stage 3 duel gate, trial restoration and boss foundation. */
 public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker {
