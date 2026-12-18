@@ -396,3 +396,45 @@ That is a real architectural divergence from the previously working implementati
 - [ ] Confirm Vessel right-click in Inventory no longer triggers a Wellspring unlock.
 - [ ] Confirm Advancement left-click, zoom, tabs, node hover detection, and Alveus remain functional.
 - [ ] Do not mark client behavior fully verified until the user confirms the in-game test.
+
+
+---
+
+### ArcaneVault 2.7.0 — Kesalahan AV-016 — 18/12/2026
+
+**Judul:** Server Watchdog Freeze pada Iterasi Entitas Encounter Stage 3
+
+**Status:** Source hotfix committed; Build/GameTest validation pending.
+
+1. **Gejala**
+   - Dedicated-server watchdog reported a 167123 ms server tick.
+   - The stack trace pointed to `OathkeeperStage3Service.tick` while iterating `level.getAllEntities()` through a Guava iterator after the Void Arena duel began.
+
+2. **Akar masalah**
+   - The encounter tick iterated the live entity collection while `tickBoss()` could execute Crossbow skills that spawn new projectile entities into the same level.
+   - Target selection also queried nearby entities and streamed a minimum-distance result every tick, although the active duel target is already represented by the bounded server-player list.
+
+3. **Perbaikan**
+   - Remove the world-wide entity scan from `tick()`. Resolve the boss directly by UUID from the active duel record in the Void Arena dimension.
+   - Select targets from the filtered active-player list.
+   - Cap dropped-item restoration scans at 4096 loaded entities per dimension.
+   - Add a 200-tick active-encounter GameTest and Anvil portal/fallback-command regression tests.
+
+4. **Pencegahan**
+   - Do not mutate a live entity collection while iterating it.
+   - Drive encounter ticks from active duel UUID records and bound work by active players/duels.
+   - Avoid full entity scans for combat target selection.
+   - Bound entity scans used by cleanup and document the cap behavior.
+
+5. **Verifikasi**
+   - Source audit confirmed that Crossbow skill execution can call `Projectile.spawnProjectileUsingShoot` from inside the previous live entity iteration.
+   - The new regression tests are included in the mirror snapshot; CI results are pending.
+   - Dedicated-server reproduction and manual runtime validation remain outstanding.
+
+6. **Dampak**
+   - Only encounter lookup/tick processing, dropped Trial-item cleanup bounds, and Anvil interaction delegation changed.
+   - Boss damage, cooldowns, loadouts, skills, phases, Stage 2 quest logic, and parry values remain unchanged.
+
+7. **Referensi**
+   - Source branch: `feature/oathbound-stage-3-void-arena`.
+   - Source commit: `a6a0ab89f20446ef36b0fd1106c12fe21f6d1210`.

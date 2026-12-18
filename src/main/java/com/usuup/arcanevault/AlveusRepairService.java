@@ -58,6 +58,7 @@ public final class AlveusRepairService {
             Level level,
             InteractionHand hand,
             net.minecraft.world.phys.BlockHitResult hit) {
+        ItemStack held = player.getMainHandItem();
         if (hand != InteractionHand.MAIN_HAND
                 || !player.isShiftKeyDown()
                 || !isAnvilState(level.getBlockState(hit.getBlockPos()))
@@ -65,11 +66,27 @@ public final class AlveusRepairService {
             return InteractionResult.PASS;
         }
 
-        // Consume Shift + Right Click for Leyline items, even when Alveus
-        // validation fails, so the vanilla Anvil screen is not opened.
-        if (!level.isClientSide() && player instanceof ServerPlayer serverPlayer) {
-            begin(serverPlayer, hit.getBlockPos());
+        if (level.isClientSide()) {
+            // Suppress the vanilla Anvil screen; the server decides whether
+            // Alveus repairs the item or Stage 3 receives the interaction.
+            return InteractionResult.SUCCESS;
         }
+        if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
+
+        if (OathboundQuestService.canUnlockStage3(serverPlayer, held)) {
+            if (isChanneling(serverPlayer)) return InteractionResult.SUCCESS;
+            int damageBefore = held.getDamageValue();
+            begin(serverPlayer, hit.getBlockPos());
+            if (held.getDamageValue() < damageBefore || isChanneling(serverPlayer)) {
+                return InteractionResult.SUCCESS;
+            }
+            // Alveus did not actually repair durability, so let Stage 3
+            // consume the same Anvil interaction.
+            return InteractionResult.PASS;
+        }
+
+        // Preserve the existing Alveus interaction for every other item.
+        begin(serverPlayer, hit.getBlockPos());
         return InteractionResult.SUCCESS;
     }
 

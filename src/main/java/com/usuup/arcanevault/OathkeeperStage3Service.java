@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
@@ -93,10 +94,18 @@ public final class OathkeeperStage3Service {
 
     public static void register() {
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
-            if (world.isClientSide() || hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown()
-                    || !(world.getBlockState(hit.getBlockPos()).getBlock() instanceof AnvilBlock)) return InteractionResult.PASS;
+            if (hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown()
+                    || !AlveusRepairService.isAnvilState(world.getBlockState(hit.getBlockPos()))
+                    || !OathboundService.isOathbound(player.getMainHandItem())) {
+                return InteractionResult.PASS;
+            }
+            if (world.isClientSide()) return InteractionResult.SUCCESS;
             if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
-            if (!OathboundService.isOathbound(serverPlayer.getMainHandItem())) return InteractionResult.PASS;
+            if (!OathboundQuestService.canUnlockStage3(serverPlayer, serverPlayer.getMainHandItem())) {
+                serverPlayer.sendSystemMessage(Component.literal(
+                        "The anvil recognizes your Oathbound blade, but all five Stage 2 oaths must be complete first."));
+                return InteractionResult.SUCCESS;
+            }
             serverPlayer.sendSystemMessage(Component.literal(
                     "The anvil recognizes your Oathbound blade. Use /arcanevault arena confirm to accept the Knight's Trial."));
             return InteractionResult.SUCCESS;
@@ -160,6 +169,10 @@ public final class OathkeeperStage3Service {
         }
         if (player.level().dimension().equals(VoidArenaDimensions.VOID_ARENA)) {
             source.sendFailure(Component.literal("You are already inside the Void Arena."));
+            return 0;
+        }
+        if (!hasNearbyAnvil(player)) {
+            source.sendFailure(Component.literal("Stand within 5 blocks of an Anvil to confirm the Knight's Trial."));
             return 0;
         }
         MinecraftServer server = source.getServer();
@@ -249,7 +262,11 @@ public final class OathkeeperStage3Service {
         restoreTrialStack(player.getMainHandItem(), (ServerLevel) player.level(), weapon);
         for (int i = 0; i < player.getEnderChestInventory().getContainerSize(); i++) restoreTrialStack(player.getEnderChestInventory().getItem(i), (ServerLevel) player.level(), weapon);
         for (ServerLevel level : server.getAllLevels()) {
-            for (Entity entity : level.getAllEntities()) {
+            Iterator<Entity> entities = level.getAllEntities().iterator();
+            int scanned = 0;
+            while (entities.hasNext() && scanned < 4096) {
+                Entity entity = entities.next();
+                scanned++;
                 if (entity instanceof ItemEntity item) restoreTrialStack(item.getItem(), level, weapon);
             }
         }
@@ -326,6 +343,7 @@ public final class OathkeeperStage3Service {
 
     private static void tick(MinecraftServer server) {
         OathkeeperStage3SavedData data = OathkeeperStage3SavedData.get(server);
+        ServerLevel arena = server.getLevel(VoidArenaDimensions.VOID_ARENA);
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             OathkeeperStage3SavedData.DuelRecord duel = data.get(player.getUUID());
             if (duel == null) continue;
@@ -336,23 +354,69 @@ public final class OathkeeperStage3Service {
             }
             if (player.tickCount % 10 == 0) {
                 boolean found = false;
-                for (int i = 0; i < player.getInventory().getContainerSize(); i++)
-                    if (duel.weaponId().equals(OathboundService.getWeaponUuid(player.getInventory().getItem(i)))) found = true;
-                if (!found && !duel.victory()) { endDuel(player, false, "Your Oathbound Sword is no longer in your inventory.", true); continue; }
+                for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+                    if (duel.weaponId().equals(OathboundService.getWeaponUuid(player.getInventory().getItem(i)))) {
+                        found = true;
+                        break;
+                    }
+                }
+                if (!found && !duel.victory()) {
+                    endDuel(player, false, "Your Oathbound Sword is no longer in your inventory.", true);
+                    continue;
+                }
             }
-        }
-        for (ServerLevel level : server.getAllLevels()) {
-            for (Entity entity : level.getAllEntities()) {
-                if (!(entity instanceof Skeleton boss) || !isBoss(boss) || !boss.isAlive()) continue;
-                tickBoss(level, boss, data);
+            UUID bossId = duel.bossId();
+            if (!duel.victory() && bossId != null && arena != null) {
+                Entity entity = arena.getEntity(bossId);
+                if (entity instanceof Skeleton boss && boss.isAlive() && isBoss(boss)) {
+                    tickBoss(arena, boss, data);
+                }
             }
         }
     }
 
+    static void tickForGameTest(MinecraftServer server) {
+        tick(server);
+    }
+
+    private static boolean hasNearbyAnvil(ServerPlayer player) {
+        BlockPos origin = player.blockPosition();
+        for (int dx = -5; dx <= 5; dx++) {
+            for (int dy = -5; dy <= 5; dy++) {
+                for (int dz = -5; dz <= 5; dz++) {
+                    if (dx * dx + dy * dy + dz * dz > 25) continue;
+                    BlockPos pos = origin.offset(dx, dy, dz);
+                    if (player.level().hasChunkAt(pos)
+                            && AlveusRepairService.isAnvilState(player.level().getBlockState(pos))) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    static boolean hasNearbyAnvilForGameTest(ServerPlayer player) {
+        return player != null && hasNearbyAnvil(player);
+    }
+
+    static boolean isStage3AnvilInteractionForGameTest(ServerPlayer player, InteractionHand hand, BlockPos pos) {
+        return player != null && hand == InteractionHand.MAIN_HAND && player.isShiftKeyDown()
+                && AlveusRepairService.isAnvilState(player.level().getBlockState(pos))
+                && OathboundQuestService.canUnlockStage3(player, player.getMainHandItem());
+    }
+
     private static void tickBoss(ServerLevel level, Skeleton boss, OathkeeperStage3SavedData data) {
-        ServerPlayer target = level.getEntitiesOfClass(ServerPlayer.class, boss.getBoundingBox().inflate(AGGRO_RANGE),
-                p -> p.isAlive() && p.level() == level && data.get(p.getUUID()) != null)
-                .stream().min(Comparator.comparingDouble(boss::distanceTo)).orElse(null);
+        ServerPlayer target = null;
+        double nearestDistanceSquared = AGGRO_RANGE * AGGRO_RANGE;
+        for (ServerPlayer candidate : level.getPlayers(
+                player -> player.isAlive() && data.get(player.getUUID()) != null)) {
+            double distanceSquared = boss.distanceToSqr(candidate);
+            if (distanceSquared <= nearestDistanceSquared) {
+                nearestDistanceSquared = distanceSquared;
+                target = candidate;
+            }
+        }
         if (target == null) return;
         boss.setTarget(target);
         CombatState s = STATES.computeIfAbsent(boss.getUUID(), id -> new CombatState());
