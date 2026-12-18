@@ -99,7 +99,7 @@ public final class OathboundQuestService {
  }
  private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher){
   dispatcher.register(Commands.literal("arcanevault")
-   .then(Commands.literal("quest").requires(source->source.hasPermission(2))
+   .then(Commands.literal("quest").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
     .then(Commands.literal("complete").executes(c->completeHeldSword(c.getSource())))
     .then(Commands.literal("status").executes(c->showHeldSwordStatus(c.getSource())))
     .then(Commands.literal("reset").executes(c->resetHeldSwordProgress(c.getSource())))
