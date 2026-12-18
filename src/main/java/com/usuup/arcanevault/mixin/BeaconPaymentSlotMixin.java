@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Prevents the custom Nether Star Sigil from entering the Beacon payment slot. */
-@Mixin(targets = "net.minecraft.world.inventory.BeaconMenu$1")
+@Mixin(targets = "net.minecraft.world.inventory.BeaconMenu$PaymentSlot")
 public abstract class BeaconPaymentSlotMixin {
     @Inject(method = "mayPlace", at = @At("HEAD"), cancellable = true)
     private void arcanevault$rejectOathkeeperSigil(ItemStack stack, CallbackInfoReturnable<Boolean> cir) {
