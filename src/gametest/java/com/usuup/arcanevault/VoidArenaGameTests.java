@@ -29,7 +29,7 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
         );
         var stems = server.registryAccess().lookupOrThrow(Registries.LEVEL_STEM);
         helper.assertTrue(stems.containsKey(stemKey),
-                "The data-driven LevelStem must be registered. Available stems: " + stems.keySet() + "; selected data packs: " + server.getPackRepository().getSelectedIds());
+                "The data-driven LevelStem must be registered. Available stems: " + stems.keySet() + "; dimension types: " + server.registryAccess().lookupOrThrow(Registries.DIMENSION_TYPE).keySet() + "; selected data packs: " + server.getPackRepository().getSelectedIds());
 
         ServerLevel arena = server.getLevel(VoidArenaDimensions.VOID_ARENA);
         helper.assertTrue(arena != null,
