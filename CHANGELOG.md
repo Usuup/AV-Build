@@ -8,8 +8,8 @@
 - Preserve all 15 boss skills and the five weapon identities. Axe values are Shatter Guard 9, Iron Cleave 10 + 3 cleave, and Earth Slam 8. Oathaegis remains offhand-only (never in MAIN_HAND), with Unbreaking V + Thorns V and no Preservation.
 - Add regression tests for arena template presence, axe values, summon composition/cooldowns/cap/cleanup, Rapid Fire cadence, Smart Ballistic, Multishot/Piercing/Flame/Oathvolley behavior, and arrow pickup/despawn.
 - AV-Build Build #733: **SUCCESS**. GameTest #579: **SUCCESS — 157/157 required tests passed**.
-- ArcaneVault code snapshot: `8c89ae6a71a757893921be221c230bfaa989fcbc`. AV-Build code snapshot: `e9e63316182a870ea4c93782c410e97769e65648`; current workflow-pinned mirror head: `862ec6ebf15e972cd6e8db54bb9d3fbe776bab4f`.
-- Build run: https://github.com/Usuup/AV-Build/actions/runs/50322316319. GameTest run: https://github.com/Usuup/AV-Build/actions/runs/50322316335.
+- ArcaneVault code snapshot: `8c89ae6a71a757893921be221c230bfaa989fcbc`. AV-Build code snapshot: `e9e63316182a870ea4c93782c410e97769e65648`; mirror tree at verification time: `862ec6ebf15e972cd6e8db54bb9d3fbe776bab4f`.
+- Build run: https://github.com/Usuup/AV-Build/actions/runs/50322801464. GameTest run: https://github.com/Usuup/AV-Build/actions/runs/50322801632.
 - AV-Build restores the NBT from repository-stored Base64 parts before resource validation and GameTests; `.github/workflows` remains only in AV-Build, and `CustomAnvilTransaction.java` remains excluded from the mirror.
 - Automated CI does not replace dedicated-server, multiplayer, and client-side visual testing.
 
