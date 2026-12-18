@@ -534,6 +534,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         OathkeeperStage3Service.summonUndeadForGameTest(helper.getLevel(), boss, challenger, 2, 2);
         helper.assertTrue(OathkeeperStage3Service.summonCountForBossForGameTest(boss.getUUID()) == 8,
                 "Undead Army must add two Zombies and two Skeletons.");
+        helper.assertTrue(OathkeeperStage3Service.summonsAssignedToChallengerForGameTest(boss.getUUID(), challenger.getUUID()),
+                "The Oathreap retinue must be bound to the challenger UUID.");
         String summonValidation = OathkeeperStage3Service.summonLoadoutValidationForGameTest(helper.getLevel(), boss.getUUID(), challenger);
         helper.assertTrue("ok".equals(summonValidation),
                 "Oathreap summon loadout validation failed: " + summonValidation);

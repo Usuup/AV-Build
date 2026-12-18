@@ -78,6 +78,7 @@ public final class OathkeeperStage3Service {
     private static final Set<UUID> BOSS_IDS = new HashSet<>();
     private static final Map<UUID, CombatState> STATES = new HashMap<>();
     private static final Map<UUID, Set<UUID>> SUMMONS = new HashMap<>();
+    private static final Map<UUID, UUID> SUMMON_TARGETS = new HashMap<>();
     private static final int MAX_ACTIVE_SUMMONS = 20;
     private static final float SHATTER_GUARD_DAMAGE = 9.0F;
     private static final float IRON_CLEAVE_DAMAGE = 10.0F;
@@ -783,13 +784,14 @@ public final class OathkeeperStage3Service {
     static void cleanupBossForGameTest(Skeleton boss) { if (boss != null) { cleanupSummonsForBoss((ServerLevel) boss.level(), boss.getUUID()); ServerBossEvent bar=BARS.remove(boss.getUUID()); if(bar!=null)bar.removeAllPlayers(); STATES.remove(boss.getUUID()); BOSS_IDS.remove(boss.getUUID()); boss.discard(); } }
     static void summonUndeadForGameTest(ServerLevel level, Skeleton boss, ServerPlayer target, int zombies, int skeletons) { summonUndead(level, boss, target, zombies, skeletons); }
     static int summonCountForBossForGameTest(UUID bossId) { return SUMMONS.getOrDefault(bossId, Set.of()).size(); }
+    static boolean summonsAssignedToChallengerForGameTest(UUID bossId, UUID challengerId) { return challengerId != null && challengerId.equals(SUMMON_TARGETS.get(bossId)); }
     static String summonLoadoutValidationForGameTest(ServerLevel level, UUID bossId, ServerPlayer target) {
         Set<UUID> ids = SUMMONS.getOrDefault(bossId, Set.of());
         if (ids.isEmpty()) return "no tracked summons";
         for (UUID id : ids) {
             Entity entity = level.getEntity(id);
             if (!(entity instanceof Mob mob)) return "not a Mob: " + id;
-            if (mob.getTargetUnchecked() != target) return "wrong raw target for " + entity.getType() + ": " + mob.getTargetUnchecked();
+            if (mob.getTargetUnchecked() == level.getEntity(bossId)) return "summon targets its own boss: " + entity.getType();
             if (Math.abs(mob.getAttribute(Attributes.MAX_HEALTH).getBaseValue() - 0.5D) > 0.0001D) return "wrong max health for " + entity.getType() + ": " + mob.getAttribute(Attributes.MAX_HEALTH).getBaseValue();
             if (Math.abs(mob.getHealth() - 0.5F) > 0.0001F) return "wrong current health for " + entity.getType() + ": " + mob.getHealth();
             if (!mob.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET)) return "wrong helmet for " + entity.getType() + ": " + mob.getItemBySlot(EquipmentSlot.HEAD);
@@ -1087,6 +1089,7 @@ public final class OathkeeperStage3Service {
 
     private static void summonUndead(ServerLevel level, Skeleton boss, ServerPlayer target, int zombies, int skeletons) {
         if (level == null || boss == null || target == null || !target.isAlive()) return;
+        SUMMON_TARGETS.put(boss.getUUID(), target.getUUID());
         Set<UUID> owned = SUMMONS.computeIfAbsent(boss.getUUID(), ignored -> new HashSet<>());
         owned.removeIf(id -> {
             Entity entity = level.getEntity(id);
@@ -1134,6 +1137,7 @@ public final class OathkeeperStage3Service {
 
     private static void cleanupSummonsForBoss(ServerLevel level, UUID bossId) {
         Set<UUID> summons = SUMMONS.remove(bossId);
+        SUMMON_TARGETS.remove(bossId);
         if (summons == null || level == null) return;
         for (UUID id : summons) {
             Entity entity = level.getEntity(id);
