@@ -180,10 +180,7 @@ public final class OathvolleyService {
   target.addEffect(new MobEffectInstance(MobEffects.SLOWNESS,40,3,false,true,true));
   target.hurtServer(level,target.damageSources().magic(),bossPinning?2.0F:4.5F);
  }
- public static void fireBossSingleShot(Husk boss,LivingEntity target,ServerLevel level,ItemStack crossbow){
-  fireBossSingleShot((LivingEntity)boss,target,level,crossbow);
- }
- public static void fireBossSingleShot(LivingEntity shooter,LivingEntity target,ServerLevel level,ItemStack crossbow){
+ public static void fireBossBasicRangedAttack(LivingEntity shooter,LivingEntity target,ServerLevel level,ItemStack crossbow){
   if(shooter==null||target==null||level==null||crossbow==null||crossbow.isEmpty()||target==shooter||!target.isAlive())return;
   Vec3 origin=shooter.getEyePosition(),aim=predictAim(shooter,target,getPrecisionArrowVelocity());
   int shots=getRapidFireShotCount(enchantmentLevel(crossbow,level,Enchantments.MULTISHOT));
@@ -197,6 +194,12 @@ public final class OathvolleyService {
    trackSkillArrow(arrow);
   }
   level.playSound(null,shooter.blockPosition(),SoundEvents.CROSSBOW_SHOOT,SoundSource.HOSTILE,0.9F,1.0F);
+ }
+ public static void fireBossSingleShot(Husk boss,LivingEntity target,ServerLevel level,ItemStack crossbow){
+  fireBossBasicRangedAttack((LivingEntity)boss,target,level,crossbow);
+ }
+ public static void fireBossSingleShot(LivingEntity shooter,LivingEntity target,ServerLevel level,ItemStack crossbow){
+  fireBossBasicRangedAttack(shooter,target,level,crossbow);
  }
  public static void startBossLightRapidFire(LivingEntity boss,LivingEntity target,ServerLevel level,ItemStack crossbow){
   if(boss==null||target==null||level==null||crossbow==null||crossbow.isEmpty()||target==boss||!target.isAlive())return;

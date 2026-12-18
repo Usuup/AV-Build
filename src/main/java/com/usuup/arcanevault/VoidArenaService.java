@@ -16,12 +16,14 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Relative;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
+import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
@@ -49,14 +51,16 @@ public final class VoidArenaService {
         CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
                 registerCommands(dispatcher));
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) ->
-                !isProtectedDimension(world.dimension()));
+                !isProtectedDimension(world.dimension()) || isCreativeModificationAllowed(player));
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
-            if (!world.dimension().equals(VoidArenaDimensions.VOID_ARENA)) return net.minecraft.world.InteractionResult.PASS;
+            if (!world.dimension().equals(VoidArenaDimensions.VOID_ARENA)
+                    || isCreativeModificationAllowed(player)) return net.minecraft.world.InteractionResult.PASS;
             return isBlockOrFluidPlacement(player.getItemInHand(hand))
                     ? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS;
         });
         UseItemCallback.EVENT.register((player, world, hand) -> {
-            if (!world.dimension().equals(VoidArenaDimensions.VOID_ARENA)) return net.minecraft.world.InteractionResult.PASS;
+            if (!world.dimension().equals(VoidArenaDimensions.VOID_ARENA)
+                    || isCreativeModificationAllowed(player)) return net.minecraft.world.InteractionResult.PASS;
             return isBlockOrFluidPlacement(player.getItemInHand(hand))
                     ? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS;
         });
@@ -64,6 +68,10 @@ public final class VoidArenaService {
 
     static boolean isProtectedDimension(ResourceKey<Level> dimension) {
         return VoidArenaDimensions.VOID_ARENA.equals(dimension);
+    }
+
+    static boolean isCreativeModificationAllowed(Player player) {
+        return player != null && player.isCreative();
     }
 
     static boolean isBlockOrFluidPlacement(ItemStack stack) {
@@ -101,6 +109,7 @@ public final class VoidArenaService {
             buildCircularSanctum(level);
             ArcaneVault.LOGGER.info("Built the fallback Circular Sanctum in arcanevault:void_arena.");
         } else {
+            applyTemplatePostProcessing(level);
             ArcaneVault.LOGGER.info("Placed data/arcanevault/structure/oathkeeper_arena.nbt in arcanevault:void_arena.");
         }
 
@@ -132,6 +141,50 @@ public final class VoidArenaService {
                 level.getRandom(),
                 3
         );
+    }
+
+    static void applyTemplatePostProcessingForGameTest(ServerLevel level) {
+        applyTemplatePostProcessing(level);
+    }
+
+    /**
+     * Applies the authored-arena cleanup and flush floor-light grid after the
+     * structure template has been placed. Coordinates are bounded to the exact
+     * 98 x 135 x 98 template footprint; soul lanterns are intentionally kept.
+     */
+    private static void applyTemplatePostProcessing(ServerLevel level) {
+        BlockPos origin = arenaTemplateOrigin();
+        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
+
+        for (int x = origin.getX(); x < origin.getX() + 98; x++) {
+            for (int y = origin.getY(); y < origin.getY() + 135; y++) {
+                for (int z = origin.getZ(); z < origin.getZ() + 98; z++) {
+                    cursor.set(x, y, z);
+                    if (level.getBlockState(cursor).is(Blocks.LANTERN)) {
+                        level.setBlock(cursor, Blocks.AIR.defaultBlockState(), 3);
+                    }
+                }
+            }
+        }
+
+        var redstoneBlock = Blocks.REDSTONE_BLOCK.defaultBlockState();
+        var litLamp = Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT, true);
+        var floorGlass = Blocks.BLACK_STAINED_GLASS.defaultBlockState();
+        for (int x = origin.getX(); x < origin.getX() + 98; x += 7) {
+            for (int z = origin.getZ(); z < origin.getZ() + 98; z += 7) {
+                if (x * x + z * z <= 36) continue;
+
+                BlockPos floorPos = new BlockPos(x, FLOOR_Y, z);
+                if (!level.getBlockState(floorPos).isSolidRender(level, floorPos)
+                        || !level.getBlockState(floorPos.above()).isAir()) {
+                    continue;
+                }
+
+                level.setBlock(new BlockPos(x, FLOOR_Y - 2, z), redstoneBlock, 3);
+                level.setBlock(new BlockPos(x, FLOOR_Y - 1, z), litLamp, 3);
+                level.setBlock(floorPos, floorGlass, 3);
+            }
+        }
     }
 
     private static void buildCircularSanctum(ServerLevel level) {

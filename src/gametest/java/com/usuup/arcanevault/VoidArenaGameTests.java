@@ -12,6 +12,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.presets.WorldPreset;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RedstoneLampBlock;
+import net.minecraft.world.level.GameType;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -29,6 +32,14 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
                 "The Void Arena dimension must be classified as protected.");
         helper.assertTrue(!VoidArenaService.isProtectedDimension(net.minecraft.world.level.Level.OVERWORLD),
                 "The Overworld must not inherit Void Arena protection.");
+        ServerPlayer creative = helper.makeMockServerPlayerInLevel();
+        creative.setGameMode(GameType.CREATIVE);
+        ServerPlayer survival = helper.makeMockServerPlayerInLevel();
+        survival.setGameMode(GameType.SURVIVAL);
+        helper.assertTrue(VoidArenaService.isCreativeModificationAllowed(creative),
+                "Creative players must be allowed to edit the protected Void Arena.");
+        helper.assertTrue(!VoidArenaService.isCreativeModificationAllowed(survival),
+                "Survival players must remain protected from arena block edits.");
         helper.assertTrue(VoidArenaService.isBlockOrFluidPlacement(new ItemStack(Items.STONE)),
                 "Block items must be rejected in the Void Arena.");
         helper.assertTrue(VoidArenaService.isBlockOrFluidPlacement(new ItemStack(Items.WATER_BUCKET)),
@@ -37,6 +48,66 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
                 "Ordinary combat items must remain usable.");
         helper.assertTrue(VoidArenaService.arenaTemplateOrigin().equals(new BlockPos(-49, -56, -49)),
                 "Custom arena template origin must preserve the authored world floor at Y=64.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void voidArenaTemplatePostProcessingCleansLanternsAndPlantsFlushSevenBlockGrid(GameTestHelper helper) {
+        ServerLevel arena = helper.getLevel();
+        BlockPos ordinaryLantern = new BlockPos(30, 70, 30);
+        BlockPos soulLantern = new BlockPos(31, 70, 31);
+        arena.setBlock(ordinaryLantern.below(), Blocks.STONE.defaultBlockState(), 3);
+        arena.setBlock(soulLantern.below(), Blocks.STONE.defaultBlockState(), 3);
+        arena.setBlock(ordinaryLantern, Blocks.LANTERN.defaultBlockState(), 3);
+        arena.setBlock(soulLantern, Blocks.SOUL_LANTERN.defaultBlockState(), 3);
+
+        BlockPos gridFloor = new BlockPos(7, 64, 0);
+        arena.setBlock(gridFloor, Blocks.STONE.defaultBlockState(), 3);
+        arena.setBlock(gridFloor.above(), Blocks.AIR.defaultBlockState(), 3);
+        BlockPos secondGridFloor = new BlockPos(7, 64, 7);
+        arena.setBlock(secondGridFloor, Blocks.STONE.defaultBlockState(), 3);
+        arena.setBlock(secondGridFloor.above(), Blocks.AIR.defaultBlockState(), 3);
+
+        BlockPos offGridFloor = new BlockPos(8, 64, 0);
+        arena.setBlock(offGridFloor, Blocks.STONE.defaultBlockState(), 3);
+        arena.setBlock(offGridFloor.above(), Blocks.AIR.defaultBlockState(), 3);
+        BlockPos obstructedFloor = new BlockPos(14, 64, 0);
+        arena.setBlock(obstructedFloor, Blocks.STONE.defaultBlockState(), 3);
+        arena.setBlock(obstructedFloor.above(), Blocks.STONE.defaultBlockState(), 3);
+
+        BlockPos altar = new BlockPos(0, 64, 0);
+        arena.setBlock(altar, Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState(), 3);
+        arena.setBlock(altar.above(), Blocks.AIR.defaultBlockState(), 3);
+        arena.setBlock(new BlockPos(0, 62, 0), Blocks.AIR.defaultBlockState(), 3);
+        arena.setBlock(new BlockPos(0, 63, 0), Blocks.AIR.defaultBlockState(), 3);
+
+        VoidArenaService.applyTemplatePostProcessingForGameTest(arena);
+
+        helper.assertTrue(arena.getBlockState(ordinaryLantern).isAir(),
+                "Ordinary minecraft:lantern blocks must be removed from the authored arena.");
+        helper.assertTrue(arena.getBlockState(soulLantern).is(Blocks.SOUL_LANTERN),
+                "Soul lanterns must remain untouched.");
+        helper.assertTrue(arena.getBlockState(new BlockPos(7, 62, 0)).is(Blocks.REDSTONE_BLOCK),
+                "A qualifying grid point must receive a Redstone Block at Y=62.");
+        var lamp = arena.getBlockState(new BlockPos(7, 63, 0));
+        helper.assertTrue(lamp.is(Blocks.REDSTONE_LAMP) && lamp.getValue(RedstoneLampBlock.LIT),
+                "A qualifying grid point must receive a lit Redstone Lamp at Y=63.");
+        helper.assertTrue(arena.getBlockState(gridFloor).is(Blocks.BLACK_STAINED_GLASS),
+                "A qualifying grid point must receive flush Black Stained Glass at Y=64.");
+        helper.assertTrue(arena.getBlockState(new BlockPos(7, 62, 7)).is(Blocks.REDSTONE_BLOCK)
+                        && arena.getBlockState(new BlockPos(7, 63, 7)).is(Blocks.REDSTONE_LAMP)
+                        && arena.getBlockState(new BlockPos(7, 64, 7)).is(Blocks.BLACK_STAINED_GLASS),
+                "The second grid point must use the same seven-block interval on both axes.");
+        helper.assertTrue(arena.getBlockState(offGridFloor).is(Blocks.STONE)
+                        && arena.getBlockState(new BlockPos(8, 63, 0)).isAir(),
+                "Positions outside the seven-block grid must remain unchanged.");
+        helper.assertTrue(arena.getBlockState(obstructedFloor).is(Blocks.STONE)
+                        && arena.getBlockState(new BlockPos(14, 63, 0)).isAir(),
+                "Floor points with a non-air block at Y=65 must be skipped.");
+        helper.assertTrue(arena.getBlockState(altar).is(Blocks.CHISELED_POLISHED_BLACKSTONE)
+                        && arena.getBlockState(new BlockPos(0, 62, 0)).isAir()
+                        && arena.getBlockState(new BlockPos(0, 63, 0)).isAir(),
+                "The six-block altar exclusion radius must not be covered or overwritten.");
         helper.succeed();
     }
 

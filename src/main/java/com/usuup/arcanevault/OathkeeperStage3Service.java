@@ -745,7 +745,7 @@ public final class OathkeeperStage3Service {
         }
         updateBossShieldUse(boss, s, now);
         if (s.weapon == Weapon.CROSSBOW && distance > 8.0D && s.pendingSkill == null && now >= s.nextBasicRangedShot) {
-            OathvolleyService.fireBossSingleShot(boss, target, level, boss.getMainHandItem());
+            OathvolleyService.fireBossBasicRangedAttack(boss, target, level, boss.getMainHandItem());
             s.nextBasicRangedShot = now + 40L;
         }
         if (s.dashImpactPending && now >= s.dashImpactAt) {

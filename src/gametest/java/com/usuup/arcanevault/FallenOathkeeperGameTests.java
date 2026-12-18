@@ -22,6 +22,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.monster.skeleton.Skeleton;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.server.level.ServerLevel;
@@ -516,6 +517,51 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.succeed();
     }
 
+
+    @GameTest
+    public void fallenOathkeeperBasicCrossbowAttackUsesSmartBallisticsAndScatterBoltOwnsSkyfall(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer target = helper.makeMockServerPlayerInLevel();
+        target.setPos(18.5D, 65.0D, 0.5D);
+        target.setDeltaMovement(new Vec3(0.15D, 0.0D, 0.0D));
+        target.getAbilities().invulnerable = true;
+        Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(level, target);
+        helper.assertTrue(boss != null && boss.isAlive(), "The Fallen Oathkeeper must spawn for ranged regression coverage.");
+        if (boss == null) return;
+
+        boss.setPos(0.5D, 65.0D, 0.5D);
+        OathkeeperStage3Service.equipWeaponForGameTest(level, boss, "CROSSBOW");
+        OathvolleyService.fireBossBasicRangedAttack(boss, target, level, boss.getMainHandItem());
+
+        var basicArrows = level.getEntitiesOfClass(AbstractArrow.class, boss.getBoundingBox().inflate(3.0D),
+                arrow -> arrow.isAlive());
+        helper.assertTrue(basicArrows.size() == 3,
+                "The Multishot X basic ranged attack must produce its three-arrow horizontal fan.");
+        Vec3 expectedDirection = target.getBoundingBox().getCenter().subtract(boss.getEyePosition()).normalize();
+        for (AbstractArrow arrow : basicArrows) {
+            helper.assertTrue(arrow.position().distanceTo(boss.getEyePosition()) < 1.0D,
+                    "Basic ranged arrows must originate at the Crossbow boss, never above the target.");
+            helper.assertTrue(arrow.getDeltaMovement().normalize().dot(expectedDirection) > 0.90D,
+                    "Basic ranged arrows must use Smart Ballistic aim toward the player's hitbox center.");
+            helper.assertTrue(OathvolleyService.arrowPierceLevelForGameTest(arrow) == 4 && arrow.isOnFire(),
+                    "Basic ranged arrows must inherit Piercing IV and Flame I from the boss Crossbow.");
+            arrow.discard();
+        }
+
+        helper.assertTrue(OathkeeperStage3Service.getTelegraphTicksForGameTest() == 20,
+                "Scatter Bolt must retain its full 20-tick skill telegraph.");
+        OathkeeperStage3Service.executeSkillForGameTest(level, boss, target, "SCATTER_BOLT");
+        var skyfallArrows = level.getEntitiesOfClass(AbstractArrow.class, target.getBoundingBox().inflate(12.0D),
+                arrow -> arrow.isAlive());
+        helper.assertTrue(skyfallArrows.size() == OathvolleyService.getBossSkyfallArrowCount(),
+                "Only the Scatter Bolt skill execution must create the overhead Skyfall arrow pattern.");
+        for (AbstractArrow arrow : skyfallArrows) {
+            helper.assertTrue(arrow.getY() >= target.getY() + 9.0D,
+                    "Scatter Bolt arrows must originate above the target's position.");
+        }
+        OathkeeperStage3Service.cleanupBossForGameTest(boss);
+        helper.succeed();
+    }
 
     @GameTest
     public void oathreapSummonsBoundedUndeadAndCleansThemAtDuelEnd(GameTestHelper helper) {
