@@ -789,7 +789,7 @@ public final class OathkeeperStage3Service {
         for (UUID id : ids) {
             Entity entity = level.getEntity(id);
             if (!(entity instanceof Mob mob) || mob.getTarget() != target) return false;
-            if (Math.abs(mob.getAttribute(Attributes.MAX_HEALTH).getBaseValue() - 0.5D) > 0.0001D) return false;
+            if (Math.abs(mob.getAttribute(Attributes.MAX_HEALTH).getBaseValue() - 0.5D) > 0.0001D || Math.abs(mob.getHealth() - 0.5F) > 0.0001F) return false;
             if (!mob.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET)) return false;
             if (mob instanceof net.minecraft.world.entity.monster.zombie.Zombie
                     && !mob.getItemBySlot(EquipmentSlot.MAINHAND).isEmpty()) return false;
@@ -1100,27 +1100,33 @@ public final class OathkeeperStage3Service {
             var summon = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.EVENT);
             if (summon == null) continue;
             summon.setPos(boss.getX() + (i == 0 ? -1.5D : 1.5D), boss.getY(), boss.getZ() + 1.5D);
-            summon.getAttribute(Attributes.MAX_HEALTH).setBaseValue(0.5D);
-            summon.setHealth(0.5F);
-            summon.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-            summon.setDropChance(EquipmentSlot.HEAD, 0.0F);
-            summon.setTarget(target);
             summon.setPersistenceRequired();
-            if (level.addFreshEntity(summon)) owned.add(summon.getUUID());
+            if (level.addFreshEntity(summon)) {
+                summon.getAttribute(Attributes.MAX_HEALTH).setBaseValue(0.5D);
+                summon.setHealth(0.5F);
+                summon.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+                summon.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
+                summon.setDropChance(EquipmentSlot.HEAD, 0.0F);
+                summon.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+                summon.setTarget(target);
+                owned.add(summon.getUUID());
+            }
         }
         for (int i = 0; i < spawnSkeletons; i++) {
             var summon = EntityTypes.SKELETON.create(level, EntitySpawnReason.EVENT);
             if (summon == null) continue;
             summon.setPos(boss.getX() + (i == 0 ? -2.0D : 2.0D), boss.getY(), boss.getZ() - 1.5D);
-            summon.getAttribute(Attributes.MAX_HEALTH).setBaseValue(0.5D);
-            summon.setHealth(0.5F);
-            summon.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
-            summon.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
-            summon.setDropChance(EquipmentSlot.HEAD, 0.0F);
-            summon.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
-            summon.setTarget(target);
             summon.setPersistenceRequired();
-            if (level.addFreshEntity(summon)) owned.add(summon.getUUID());
+            if (level.addFreshEntity(summon)) {
+                summon.getAttribute(Attributes.MAX_HEALTH).setBaseValue(0.5D);
+                summon.setHealth(0.5F);
+                summon.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+                summon.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+                summon.setDropChance(EquipmentSlot.HEAD, 0.0F);
+                summon.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+                summon.setTarget(target);
+                owned.add(summon.getUUID());
+            }
         }
     }
 
