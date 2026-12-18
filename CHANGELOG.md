@@ -1,3 +1,17 @@
+## Stage 3 — Parry Impact FX & Oathbound Quest Admin Tools (18 December 2026)
+
+- Restore sharp metallic parry audio and collision-point visual feedback: the registered Oathstrike parry sound, a high-pitched anvil-metal accent, Crit/Enchanted Hit sparks, and a Sweep impact particle. The client pose remains on the player's main-hand arm; no offhand swing or animation path is added.
+- Preserve Stage 2 combat values: a successful parry still deals **0 damage**, applies **Blindness for 30 ticks**, and grants **1.5× Vulnerable for 30 ticks**. No cooldown, knockback, projectile-deflection, or Stage 1/Stage 3 Core progression behavior is intentionally changed.
+- Add OP level 2+ /arcanevault quest administration/testing commands: complete, status, reset, ready, five set commands, and five add commands (**14 executable sub-commands** total).
+- quest complete operates on the held Diamond/Netherite Sword. It creates an Oathbound UUID only for an unmarked eligible sword, never replaces an existing marked identity, and fills the five UUID-bound Stage 2 counters to **5 Raids / 500 hostile kills / 100 Shield blocks / 100 Illager kills / 50 Zombie Villager cures**.
+- Add GameTests for automatic sword identity initialization, all five exact quest caps, idempotent completion, the full admin command set, and OP permission gating.
+- Register FallenOathkeeperGameTests in src/gametest/resources/fabric.mod.json. This activates the Stage 3 gate, Trial Oathstrike restoration, Adaptive Counter, boss loadout/phase, Sigil, and new quest-command tests in the official Fabric GameTest run.
+- Source commit: 51a746a1438bac7f650dade2897927e60bd1ad1d; AV-Build snapshot: 3a827e818bf2a50cc060d42331f46c215540ff10.
+- AV-Build Build #621: **SUCCESS** ([run 50221118582](https://github.com/Usuup/AV-Build/actions/runs/50221118582)).
+- AV-Build GameTest #467: **SUCCESS — 132/132 required tests passed** ([run 50221118462](https://github.com/Usuup/AV-Build/actions/runs/50221118462)).
+- Artifact: AV-test-Oathbound-Stage2-Combat-Revision; JAR arcane-vault-2.7.0.jar, **398,662 bytes**, SHA-256 77091f716a906b66d5f2768dff984d498aef3a285a36f0e1a8dbd577522e7c6c.
+- Automated CI does not replace manual in-game, dedicated-server, Punchy compatibility, and multiplayer validation.
+
 ## Stage 3 Core — Knight's Trial & The Fallen Oathkeeper (18 December 2026)
 
 - Add the Shift + Right Click vanilla Anvil entry gate and `/arcanevault arena confirm`; entry requires all five Stage 2 quests completed for the exact Oathbound sword UUID. Add `/arcanevault arena surrender`.
