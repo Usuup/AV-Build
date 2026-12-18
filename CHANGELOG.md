@@ -1,3 +1,12 @@
+## Stage 4.4 — Void Arena Floor Lighting & Oathkeeper Ranged Fix (18 December 2026)
+
+- Mirror commit: `5e2e5f0fc98da817379e30eb07f427071fd8b6d8`; pinned ArcaneVault source snapshot: `a22d9250462f491936602f3b737b6e5d19e458bc`.
+- Build **#797 — SUCCESS**: https://github.com/Usuup/AV-Build/actions/runs/50344862973.
+- GameTest **#643 — SUCCESS, 159/159 required tests passed**: https://github.com/Usuup/AV-Build/actions/runs/50344862949.
+- Artifact `AV-test-Oathbound-Stage2-Combat-Revision` contains `arcane-vault-2.7.0.jar`: https://github.com/Usuup/AV-Build/actions/runs/50344862973/artifacts/17248941476.
+- Mirror includes template post-processing for ordinary Lantern cleanup and the seven-block Redstone Block / lit Redstone Lamp / Black Stained Glass floor grid, with altar exclusion and Creative permission. Fallen Oathkeeper basic Crossbow shots use direct Smart Ballistic arrows; overhead Skyfall remains the `SCATTER_BOLT` skill path.
+- Workflow files remain only in AV-Build; the custom arena NBT restoration from stored Base64 payload is preserved. `oathkeeper_arena.nbt` was not changed or re-uploaded, and `CustomAnvilTransaction.java` remains excluded.
+
 ## Stage 4.3 — Final Mirror Pin & CI Verification (18 December 2026)
 
 - Final ArcaneVault source commit pinned by `Usuup/AV-Build/UPSTREAM_SOURCE_COMMIT`: `4c567924ed029e99eb1728f6f3b8a28b1c6663aa`. The later ArcaneVault branch-head changes are documentation-only; the mirrored code snapshot remains this exact source commit.
