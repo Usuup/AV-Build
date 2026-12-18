@@ -9,8 +9,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Rejects the protected Sigil from vanilla furnace, smoker, and blast-furnace input/fuel slots. */
 @Mixin(targets = {
-        "net.minecraft.world.inventory.AbstractFurnaceMenu$1",
-        "net.minecraft.world.inventory.AbstractFurnaceMenu$2"
+        "net.minecraft.world.inventory.AbstractFurnaceMenu$1"
 })
 public abstract class FurnaceSigilSlotMixin {
     @Inject(method = "mayPlace", at = @At("HEAD"), cancellable = true)
