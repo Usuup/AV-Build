@@ -9,6 +9,9 @@ public interface AbstractArrowAccessor {
     @Invoker("setPierceLevel")
     void arcanevault$setPierceLevel(byte level);
 
+    @Invoker("getPierceLevel")
+    byte arcanevault$getPierceLevel();
+
     @Invoker("isInGround")
     boolean arcanevault$isInGround();
 

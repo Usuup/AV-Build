@@ -62,6 +62,8 @@ public final class OathvolleyService {
   }
  }
  static int trackedArrowCountForGameTest(){return TRACKED_SKILL_ARROWS.size();}
+ static void applyCrossbowEnchantmentsForGameTest(AbstractArrow arrow,ItemStack crossbow,ServerLevel level){applyCrossbowEnchantments(arrow,crossbow,level);}
+ static int arrowPierceLevelForGameTest(AbstractArrow arrow){return arrow==null?0:((AbstractArrowAccessor)arrow).arcanevault$getPierceLevel();}
  public static void clearShooter(LivingEntity shooter){if(shooter!=null){UUID id=shooter.getUUID();BOSS_SKYFALL.remove(id);BOSS_PINNING.remove(id);BOSS_RAPID_FIRE.remove(id);}}
  public static void tickLivingEntity(LivingEntity shooter){if(shooter!=null&&shooter.level() instanceof ServerLevel level)tickBossRapidFire(shooter,level,level.getGameTime());}
  public static int getMaxCharges(){return MAX_CHARGES;} public static int getRapidFireDurationTicks(){return RAPID_FIRE_TICKS;} public static int getSkyfallCooldownTicks(){return SKYFALL_COOLDOWN_TICKS;} public static int getPinningCooldownTicks(){return PINNING_COOLDOWN_TICKS;}
@@ -184,11 +186,16 @@ public final class OathvolleyService {
  public static void fireBossSingleShot(LivingEntity shooter,LivingEntity target,ServerLevel level,ItemStack crossbow){
   if(shooter==null||target==null||level==null||crossbow==null||crossbow.isEmpty()||target==shooter||!target.isAlive())return;
   Vec3 origin=shooter.getEyePosition(),aim=predictAim(shooter,target,getPrecisionArrowVelocity());
-  AbstractArrow arrow=createArrow(shooter,crossbow,level);arrow.setPos(origin.x,origin.y-0.1D,origin.z);
-  arrow.setBaseDamage(4.0D);arrow.pickup=AbstractArrow.Pickup.CREATIVE_ONLY;
-  applyCrossbowEnchantments(arrow,crossbow,level);
-  Projectile.spawnProjectileUsingShoot(arrow,level,new ItemStack(Items.ARROW),aim.x,aim.y,aim.z,getPrecisionArrowVelocity(),0.0F);
-  trackSkillArrow(arrow);
+  int shots=getRapidFireShotCount(enchantmentLevel(crossbow,level,Enchantments.MULTISHOT));
+  for(int i=0;i<shots;i++){
+   double spread=shots==1?0.0D:(i-1)*10.0D;
+   AbstractArrow arrow=createArrow(shooter,crossbow,level);arrow.setPos(origin.x,origin.y-0.1D,origin.z);
+   arrow.setBaseDamage(4.0D);arrow.pickup=AbstractArrow.Pickup.CREATIVE_ONLY;
+   applyCrossbowEnchantments(arrow,crossbow,level);
+   Vec3 direction=rotateYaw(aim,spread);
+   Projectile.spawnProjectileUsingShoot(arrow,level,new ItemStack(Items.ARROW),direction.x,direction.y,direction.z,getPrecisionArrowVelocity(),0.0F);
+   trackSkillArrow(arrow);
+  }
   level.playSound(null,shooter.blockPosition(),SoundEvents.CROSSBOW_SHOOT,SoundSource.HOSTILE,0.9F,1.0F);
  }
  public static void startBossLightRapidFire(LivingEntity boss,LivingEntity target,ServerLevel level,ItemStack crossbow){

@@ -548,6 +548,23 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         var arrow = OathkeeperStage3Service.spawnTestProjectileForGameTest(helper.getLevel(), boss, challenger);
         helper.assertTrue(arrow.pickup == net.minecraft.world.entity.projectile.arrow.AbstractArrow.Pickup.CREATIVE_ONLY,
                 "Boss skill arrows must never be recoverable through ordinary survival pickup.");
+        ItemStack crossbow = new ItemStack(Items.CROSSBOW);
+        Holder<Enchantment> multishot = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key("multishot"));
+        Holder<Enchantment> piercing = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key("piercing"));
+        Holder<Enchantment> flame = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key("flame"));
+        Holder<Enchantment> oathvolley = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathvolleyEnchantment.KEY);
+        ItemEnchantments.Mutable crossbowEnchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        crossbowEnchantments.set(multishot, 10);
+        crossbowEnchantments.set(piercing, 4);
+        crossbowEnchantments.set(flame, 1);
+        crossbowEnchantments.set(oathvolley, OathvolleyEnchantment.MAX_LEVEL);
+        crossbow.set(DataComponents.ENCHANTMENTS, crossbowEnchantments.toImmutable());
+        OathvolleyService.applyCrossbowEnchantmentsForGameTest(arrow, crossbow, helper.getLevel());
+        helper.assertTrue(OathvolleyService.getRapidFireShotCount(10) == 3
+                        && OathvolleyService.arrowPierceLevelForGameTest(arrow) == 4
+                        && arrow.isOnFire()
+                        && OathvolleyEnchantment.getLevel(crossbow) == OathvolleyEnchantment.MAX_LEVEL,
+                "Multishot X must fan out to three arrows; Piercing IV, Flame I and Oathvolley III must apply to skill shots.");
         OathvolleyService.setArrowInGroundForGameTest(arrow, true);
         for (int i = 0; i < 39; i++) OathvolleyService.tickTrackedArrowsForGameTest();
         helper.assertTrue(arrow.isAlive(), "A skill arrow must remain for the first 39 in-ground ticks.");
