@@ -30,7 +30,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.monster.Skeleton;
+import net.minecraft.world.entity.monster.skeleton.Skeleton;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -42,7 +42,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AnvilBlock;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.util.ActionResult;
+import net.minecraft.world.InteractionResult;
 
 import java.util.*;
 
@@ -73,7 +73,7 @@ public final class OathkeeperStage3Service {
     }
     private static final class CombatState {
         Weapon weapon = Weapon.SWORD;
-        long nextSwitch, nextSkill, phaseSince, heavyTelegraphUntil, lastTargetAttack, pendingSkillAt;
+        long nextSwitch, nextSkill, phaseSince, heavyTelegraphUntil, lastTargetAttack, pendingSkillAt, rangedSince;
         Skill pendingSkill;
         long lastMovementSample;
         double sampleX, sampleZ;
@@ -89,16 +89,16 @@ public final class OathkeeperStage3Service {
     public static void register() {
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
             if (world.isClientSide() || hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown()
-                    || !(world.getBlockState(hit.getBlockPos()).getBlock() instanceof AnvilBlock)) return ActionResult.PASS;
-            if (!(player instanceof ServerPlayer serverPlayer)) return ActionResult.PASS;
-            if (!OathboundService.isOathbound(serverPlayer.getMainHandItem())) return ActionResult.PASS;
+                    || !(world.getBlockState(hit.getBlockPos()).getBlock() instanceof AnvilBlock)) return InteractionResult.PASS;
+            if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
+            if (!OathboundService.isOathbound(serverPlayer.getMainHandItem())) return InteractionResult.PASS;
             serverPlayer.sendSystemMessage(Component.literal(
                     "The anvil recognizes your Oathbound blade. Use /arcanevault arena confirm to accept the Knight's Trial."));
-            return ActionResult.SUCCESS;
+            return InteractionResult.SUCCESS;
         });
         CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> registerCommands(dispatcher));
         ServerTickEvents.END_SERVER_TICK.register(OathkeeperStage3Service::tick);
-        ServerLivingEntityEvents.AFTER_DEATH.register(OathkeeperStage3Service::onDeath);
+        ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> onDeath(entity));
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
             if (entity instanceof ServerPlayer player && source.getEntity() instanceof Skeleton boss
                     && boss.getTags().contains(BOSS_TAG)) {
@@ -185,6 +185,12 @@ public final class OathkeeperStage3Service {
         });
     }
 
+    public static boolean isProtectedSigil(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return false;
+        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
+        return data != null && data.copyTag().getBooleanOr(SIGIL_MARKER, false);
+    }
+
     private static boolean isTrialStack(ItemStack stack) {
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
         return data != null && data.copyTag().getBooleanOr(TRIAL_FLAG, false);
@@ -218,7 +224,7 @@ public final class OathkeeperStage3Service {
         }
     }
 
-    private static Skeleton spawnBoss(ServerLevel level, ServerPlayer challenger, OathkeeperStage3SavedData.DuelRecord record) {
+    static Skeleton spawnBoss(ServerLevel level, ServerPlayer challenger, OathkeeperStage3SavedData.DuelRecord record) {
         Skeleton boss = EntityTypes.SKELETON.create(level, EntitySpawnReason.EVENT);
         if (boss == null) return null;
         boss.setPos(0.5D, 65.0D, 0.5D);
@@ -313,7 +319,7 @@ public final class OathkeeperStage3Service {
         boss.setTarget(target);
         CombatState s = STATES.computeIfAbsent(boss.getUUID(), id -> new CombatState());
         long now = level.getGameTime();
-        boolean phaseTwo = boss.getHealth() <= MAX_HEALTH * 0.5F;
+        boolean phaseTwo = phaseTwoForGameTest(boss.getHealth());
         if (phaseTwo != s.phaseTwo) {
             s.phaseTwo = phaseTwo;
             boss.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(phaseTwo ? 0.43D : 0.32D);
@@ -341,29 +347,49 @@ public final class OathkeeperStage3Service {
         performSkill(level, boss, target, s, now);
     }
 
+    static int skillCountForGameTest() { return Skill.values().length; }
+    static boolean phaseTwoForGameTest(float health) { return health <= MAX_HEALTH * 0.5F; }
+    static void cleanupBossForGameTest(Skeleton boss) { if (boss != null) { ServerBossEvent bar=BARS.remove(boss.getUUID()); if(bar!=null)bar.removeAllPlayers(); STATES.remove(boss.getUUID()); boss.discard(); } }
+    static int weaponCountForGameTest() { return Weapon.values().length; }
+    static String chooseAdaptiveWeaponForGameTest(int shieldBlocks, boolean ranged, int attacks, boolean passive) {
+        if (shieldBlocks >= 2) return "AXE";
+        if (ranged) return "CROSSBOW";
+        if (attacks >= 4) return "SHIELD";
+        if (passive) return "HOE";
+        return "SWORD";
+    }
+    static boolean isTrialStackForGameTest(ItemStack stack) { return isTrialStack(stack); }
+    static void restoreTrialStackForGameTest(ItemStack stack, ServerLevel level, UUID id) { restoreTrialStack(stack, level, id); }
+    static Skeleton spawnBossForGameTest(ServerLevel level, ServerPlayer challenger) {
+        OathkeeperStage3SavedData.DuelRecord record = new OathkeeperStage3SavedData.DuelRecord(
+                challenger.getUUID().toString(), UUID.randomUUID().toString(),
+                challenger.level().dimension().identifier().toString(),
+                challenger.getX(), challenger.getY(), challenger.getZ(), challenger.getYRot(), challenger.getXRot(),
+                0, "", false);
+        return spawnBoss(level, challenger, record);
+    }
     private static void updateAdaptiveCounter(ServerLevel level, Skeleton boss, ServerPlayer p, CombatState s, long now) {
         if (now - s.attackWindowStart > 60) { s.attackWindowStart = now; s.attacksInWindow = 0; }
         if (now - s.blockWindowStart > 100) { s.blockWindowStart = now; s.shieldBlocks = 0; }
-        if (p.isBlocking()) s.shieldBlocks++;
-
-        double moved = Math.hypot(p.getX()-s.sampleX, p.getZ()-s.sampleZ);
+        double moved = Math.hypot(p.getX() - s.sampleX, p.getZ() - s.sampleZ);
+        boolean passive = false;
         if (now - s.lastMovementSample >= 80) {
-            if (moved < 1.5D) switchWeapon(boss, s, Weapon.HOE, now);
+            passive = moved < 1.5D;
             s.sampleX = p.getX(); s.sampleZ = p.getZ(); s.lastMovementSample = now;
         }
-        if (s.shieldBlocks >= 2) switchWeapon(boss, s, Weapon.AXE, now);
-        else if (p.distanceTo(boss) > 7.0D || p.getMainHandItem().is(Items.BOW) || p.getMainHandItem().is(Items.CROSSBOW))
-            switchWeapon(boss, s, Weapon.CROSSBOW, now);
-        else if (s.attacksInWindow >= 4) switchWeapon(boss, s, Weapon.SHIELD, now);
-        else if (s.weapon == Weapon.HOE && now < s.nextSwitch) return;
-        else switchWeapon(boss, s, Weapon.SWORD, now);
+        boolean usingRanged = p.getMainHandItem().is(Items.BOW) || p.getMainHandItem().is(Items.CROSSBOW);
+        boolean far = p.distanceTo(boss) > 7.0D;
+        if (far) { if (s.rangedSince == 0L) s.rangedSince = now; } else s.rangedSince = 0L;
+        boolean ranged = usingRanged || (s.rangedSince != 0L && now - s.rangedSince >= 60L);
+        String desired = chooseAdaptiveWeaponForGameTest(s.shieldBlocks, ranged, s.attacksInWindow, passive);
+        switchWeapon(boss, s, Weapon.valueOf(desired), now);
     }
 
     private static void switchWeapon(Skeleton boss, CombatState s, Weapon weapon, long now) {
         if (s.weapon == weapon || now < s.nextSwitch) return;
         s.weapon = weapon; s.nextSwitch = now + (s.phaseTwo ? 80 : 120);
         setWeapon(boss, weapon);
-        boss.level().playSound(null, boss.blockPosition(), SoundEvents.ITEM_ARMOR_EQUIP_NETHERITE, SoundSource.HOSTILE, 1.0F, 0.8F + boss.getRandom().nextFloat()*0.3F);
+        boss.level().playSound(null, boss.blockPosition(), SoundEvents.ARMOR_EQUIP_NETHERITE, SoundSource.HOSTILE, 1.0F, 0.8F + boss.getRandom().nextFloat()*0.3F);
     }
 
     private static void performSkill(ServerLevel level, Skeleton boss, ServerPlayer p, CombatState s, long now) {
@@ -388,17 +414,17 @@ public final class OathkeeperStage3Service {
             case OATHBOUND_DASH -> { boss.setDeltaMovement(direction.scale(s.phaseTwo ? 1.7 : 1.3).add(0,0.15,0)); damageIfNear(level,boss,p,12,3.0); }
             case TWIN_OATH -> { damageIfNear(level,boss,p,9,3.0); damageIfNear(level,boss,p,9,3.0); }
             case FALLEN_RETINUE -> radialDamage(level,boss,p,10,5.0);
-            case SHATTER_GUARD -> { damageIfNear(level,boss,p,14,3.2); p.getCooldowns().addCooldown(Items.SHIELD,80); }
+            case SHATTER_GUARD -> { damageIfNear(level,boss,p,14,3.2); p.getCooldowns().addCooldown(new ItemStack(Items.SHIELD),80); }
             case IRON_CLEAVE -> damageIfNear(level,boss,p,16,3.2);
             case EARTH_SLAM -> { radialDamage(level,boss,p,12,5.5); p.setDeltaMovement(p.getDeltaMovement().add(0,0.9,0)); }
             case PIERCING_VOLLEY -> { for(int i=0;i<5;i++) damageIfNear(level,boss,p,5,18.0); }
-            case SUPPRESSING_SHOT -> { damageIfNear(level,boss,p,8,22.0); p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN,50,1)); }
+            case SUPPRESSING_SHOT -> { damageIfNear(level,boss,p,8,22.0); p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS,50,1)); }
             case SCATTER_BOLT -> radialDamage(level,boss,p,7,10.0);
             case AEGIS_BASH -> { damageIfNear(level,boss,p,10,2.5); p.setDeltaMovement(direction.scale(-1.1).add(0,0.3,0)); }
             case OATH_WALL -> { s.guarding=true; boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE,40,2)); }
             case DEFLECT_STANCE -> boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE,35,1));
             case REAPERS_PULL -> { p.setDeltaMovement(direction.scale(-0.8).add(0,0.15,0)); damageIfNear(level,boss,p,6,14.0); }
-            case ROOT_SNARE -> p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN,80,3));
+            case ROOT_SNARE -> p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS,80,3));
             case HARVEST_STRIKE -> damageIfNear(level,boss,p,18,3.0);
         }
         boss.setAggressive(true);
@@ -413,6 +439,11 @@ public final class OathkeeperStage3Service {
     }
 
     private static void onDeath(LivingEntity entity) {
+        if (entity instanceof ServerPlayer deadPlayer) {
+            OathkeeperStage3SavedData.DuelRecord active = OathkeeperStage3SavedData.get(deadPlayer.level().getServer()).get(deadPlayer.getUUID());
+            if (active != null) endDuel(deadPlayer, false, "You fell in the Knight's Trial.", true);
+            return;
+        }
         if (!(entity instanceof Skeleton boss) || !boss.getTags().contains(BOSS_TAG)) return;
         ServerLevel level = (ServerLevel) boss.level();
         ServerBossEvent bar = BARS.remove(boss.getUUID());
@@ -446,17 +477,18 @@ public final class OathkeeperStage3Service {
         });
         if (!player.getInventory().add(sigil)) {
             ItemEntity drop = new ItemEntity(level, player.getX(), player.getY()+0.5, player.getZ(), sigil);
-            drop.setInvulnerable(true); drop.setUnlimitedLifetime(); level.addFreshEntity(drop);
+            drop.setUnlimitedLifetime(); level.addFreshEntity(drop);
         }
         player.sendSystemMessage(Component.literal("Victory! The Oathkeeper's Sigil is bound to your Oathbound Sword. Forge Oathstrike V yourself in Stage 4.").withStyle(ChatFormatting.GOLD));
     }
 
-    private static void surrender(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    private static int surrender(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         if (OathkeeperStage3SavedData.get(source.getServer()).get(player.getUUID()) == null) {
-            source.sendFailure(Component.literal("You are not currently in a Stage 3 duel.")); return;
+            source.sendFailure(Component.literal("You are not currently in a Stage 3 duel.")); return 0;
         }
         endDuel(player, false, "You surrendered. The trial has ended.", true);
+        return 1;
     }
 
     private static void endDuel(ServerPlayer player, boolean victory, String message, boolean returnToOrigin) {
@@ -499,6 +531,7 @@ public final class OathkeeperStage3Service {
         OathkeeperStage3SavedData.DuelRecord duel = data.get(player.getUUID());
         if (duel == null) return;
         restoreTrialForPlayer(player, duel, player.level().getServer());
+        if (duel.victory()) awardSigil(player, duel, (ServerLevel) player.level());
         returnPlayer(player, duel, player.level().getServer());
         data.remove(player.getUUID());
         player.sendSystemMessage(Component.literal("Your unfinished Knight's Trial was safely closed after reconnecting."));

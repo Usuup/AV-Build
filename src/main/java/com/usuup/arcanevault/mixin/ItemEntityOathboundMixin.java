@@ -25,7 +25,7 @@ public abstract class ItemEntityOathboundMixin {
     @Inject(method = "fireImmune", at = @At("HEAD"), cancellable = true)
     private void arcanevault$makeOathboundItemEntityFireImmune(CallbackInfoReturnable<Boolean> cir) {
         ItemEntity entity = (ItemEntity) (Object) this;
-        if (OathboundService.isOathbound(entity.getItem())) {
+        if (OathboundService.isOathbound(entity.getItem()) || OathkeeperStage3Service.isProtectedSigil(entity.getItem())) {
             cir.setReturnValue(true);
         }
     }
@@ -34,10 +34,11 @@ public abstract class ItemEntityOathboundMixin {
     private void arcanevault$protectOathboundClientDamage(DamageSource source,
                                                           CallbackInfoReturnable<Boolean> cir) {
         ItemEntity entity = (ItemEntity) (Object) this;
-        if (OathboundService.isOathbound(entity.getItem())
+        if ((OathboundService.isOathbound(entity.getItem()) || OathkeeperStage3Service.isProtectedSigil(entity.getItem()))
                 && (source.is(DamageTypeTags.IS_FIRE)
                 || source.is(DamageTypeTags.IS_EXPLOSION)
-                || source.is(net.minecraft.world.damagesource.DamageTypes.CACTUS))) {
+                || source.is(net.minecraft.world.damagesource.DamageTypes.CACTUS)
+                || (OathkeeperStage3Service.isProtectedSigil(entity.getItem()) && source.is(net.minecraft.world.damagesource.DamageTypes.OUT_OF_WORLD)))) {
             cir.setReturnValue(false);
         }
     }
