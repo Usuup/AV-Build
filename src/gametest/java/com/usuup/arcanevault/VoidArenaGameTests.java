@@ -1,5 +1,6 @@
 package com.usuup.arcanevault;
 
+import java.lang.reflect.Method;
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -100,6 +101,11 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(savedData.isArenaGenerated(),
                 "The generated flag must remain set after repeated requests");
         helper.succeed();
+    }
+
+    @Override
+    public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
+        method.invoke(this, helper);
     }
 
     private static ServerLevel getArena(GameTestHelper helper) {

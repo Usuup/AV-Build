@@ -3,6 +3,7 @@
 - Add GameTests for custom dimension availability, Circular Sanctum fallback geometry (altar, concentric floor ring, hidden lighting, all eight pillars, perimeter wall and obsidian supports), and one-time SavedData generation.
 - Respect the optional `oathkeeper_arena.nbt` priority: fallback-specific assertions are skipped when a supplied template is present.
 - Source commit: `cf0a1823e64228c244a3f1a731d010ecad9bd297`.
+- Follow-up test harness fix: implement Fabric's `CustomTestMethodInvoker.invokeTestMethod` contract explicitly.
 - Build and full GameTest verification: pending for this snapshot.
 
 ## [Unreleased] — Stage 3 Circular Sanctum arena foundation
