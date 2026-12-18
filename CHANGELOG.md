@@ -4,6 +4,7 @@
 - Respect the optional `oathkeeper_arena.nbt` priority: fallback-specific assertions are skipped when a supplied template is present.
 - Source commit: `cf0a1823e64228c244a3f1a731d010ecad9bd297`.
 - Follow-up test harness fix: implement Fabric's `CustomTestMethodInvoker.invokeTestMethod` contract explicitly.
+- Diagnostic follow-up: report LevelStem registry keys and loaded server levels separately to isolate registry registration from ServerLevel creation.
 - Build and full GameTest verification: pending for this snapshot.
 
 ## [Unreleased] — Stage 3 Circular Sanctum arena foundation

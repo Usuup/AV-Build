@@ -4,9 +4,12 @@ import java.lang.reflect.Method;
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.block.Blocks;
 
 /**
@@ -19,9 +22,18 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
 
     @GameTest
     public void voidArenaDimensionIsRegistered(GameTestHelper helper) {
-        ServerLevel arena = helper.getLevel().getServer().getLevel(VoidArenaDimensions.VOID_ARENA);
+        var server = helper.getLevel().getServer();
+        ResourceKey<LevelStem> stemKey = ResourceKey.create(
+                Registries.LEVEL_STEM,
+                Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "void_arena")
+        );
+        var stems = server.registryAccess().lookupOrThrow(Registries.LEVEL_STEM);
+        helper.assertTrue(stems.containsKey(stemKey),
+                "The data-driven LevelStem must be registered. Available stems: " + stems.keySet());
+
+        ServerLevel arena = server.getLevel(VoidArenaDimensions.VOID_ARENA);
         helper.assertTrue(arena != null,
-                "arcanevault:void_arena must be loaded from its data-driven dimension definition");
+                "LevelStem is registered but its ServerLevel is not loaded. Loaded levels: " + server.levelKeys());
         helper.assertTrue(arena.dimension().equals(VoidArenaDimensions.VOID_ARENA),
                 "The loaded level must use the exact Void Arena ResourceKey");
         helper.succeed();
