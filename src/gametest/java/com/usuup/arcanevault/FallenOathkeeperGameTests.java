@@ -567,9 +567,11 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.assertTrue(OathvolleyService.getRapidFireDurationTicks() == 100
                         && OathvolleyService.getRapidFireInterval(0) == 2
                         && OathvolleyService.getRapidFireInterval(3) == 2
-                        && OathvolleyService.getBossRapidFireIntervalTicks() == 2
-                        && OathvolleyService.getBossRapidFireShotCount() == 50,
-                "Player and boss Rapid Fire must last 100 ticks and fire every two ticks.");
+                        && OathvolleyService.getFallenOathkeeperRapidFireIntervalTicks() == 2
+                        && OathvolleyService.getFallenOathkeeperRapidFireShotCount() == 50
+                        && OathvolleyService.getBossRapidFireIntervalTicks() == 5
+                        && OathvolleyService.getBossRapidFireShotCount() == 3,
+                "Player and Fallen Oathkeeper Rapid Fire must last 100 ticks and fire every two ticks; Remnant's three-shot volley cadence stays unchanged.");
         helper.assertTrue(Math.abs(predicted.x - (center.x + 2.0D)) < 0.0001D
                         && Math.abs(predicted.y - (center.y + 10.0D)) < 0.0001D,
                 "Smart Ballistic must lead by target velocity over flight time and compensate gravity at 0.05.");

@@ -102,8 +102,10 @@ public final class OathvolleyService {
  public static double getSkyfallScatterRadius(){return 10.0D;}
  public static double getSkyfallMinimumArrowSpacing(){return 0.5D;}
  public static float getBossSkyfallDamageMultiplier(){return 1.25F;}
- public static int getBossRapidFireShotCount(){return RAPID_FIRE_TICKS/2;}
- public static int getBossRapidFireIntervalTicks(){return 2;}
+ public static int getBossRapidFireShotCount(){return 3;}
+ public static int getBossRapidFireIntervalTicks(){return 5;}
+ public static int getFallenOathkeeperRapidFireIntervalTicks(){return 2;}
+ public static int getFallenOathkeeperRapidFireShotCount(){return RAPID_FIRE_TICKS/2;}
  public static float getRapidFireInaccuracy(){return 0.25F;}
  public static int getRapidFireInterval(int quickChargeLevel){return 2;}
  public static int getRapidFireShotCount(int multishotLevel){return multishotLevel>0?3:1;}
@@ -192,23 +194,24 @@ public final class OathvolleyService {
  public static void startBossLightRapidFire(LivingEntity boss,LivingEntity target,ServerLevel level,ItemStack crossbow){
   if(boss==null||target==null||level==null||crossbow==null||crossbow.isEmpty()||target==boss||!target.isAlive())return;
   if(OathvolleyEnchantment.getLevel(crossbow)<1)return;
-  BOSS_RAPID_FIRE.put(boss.getUUID(),new BossRapidFireState(target.getUUID(),crossbow.copy(),level.getGameTime()+RAPID_FIRE_TICKS,level.getGameTime()));
+  BOSS_RAPID_FIRE.put(boss.getUUID(),new BossRapidFireState(target.getUUID(),crossbow.copy(),Integer.MAX_VALUE,level.getGameTime()+RAPID_FIRE_TICKS,level.getGameTime(),true));
  }
  public static void fireBossVolley(Husk boss,ServerPlayer target,ServerLevel level,ItemStack crossbow){
   if(boss==null||target==null||level==null||crossbow==null||crossbow.isEmpty())return;long now=level.getGameTime();UUID id=boss.getUUID();
   if(now>=BOSS_SKYFALL.getOrDefault(id,0L)){BOSS_SKYFALL.put(id,now+SKYFALL_COOLDOWN_TICKS);fireSkyfall(boss,target,level,getBossSkyfallDamageMultiplier());return;}
   if(now>=BOSS_PINNING.getOrDefault(id,0L)){BOSS_PINNING.put(id,now+PINNING_COOLDOWN_TICKS);firePinning(boss,target,level,1.0F);return;}
-  if(!BOSS_RAPID_FIRE.containsKey(id))BOSS_RAPID_FIRE.put(id,new BossRapidFireState(target.getUUID(),crossbow.copy(),getBossRapidFireShotCount(),now));
+  if(!BOSS_RAPID_FIRE.containsKey(id))BOSS_RAPID_FIRE.put(id,new BossRapidFireState(target.getUUID(),crossbow.copy(),getBossRapidFireShotCount(),Long.MAX_VALUE,now,false));
   tickBossRapidFire(boss,level,now);
  }
  public static void tickBossRapidFire(Husk boss,ServerLevel level,long now){tickBossRapidFire((LivingEntity)boss,level,now);}
  public static void tickBossRapidFire(LivingEntity boss,ServerLevel level,long now){
   if(boss==null||level==null)return;BossRapidFireState state=BOSS_RAPID_FIRE.get(boss.getUUID());if(state==null||now<state.nextShotTick)return;
+  if(state.durationBased&&now>=state.endsAt){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
   net.minecraft.world.entity.Entity entity=level.getEntity(state.targetId);if(!(entity instanceof LivingEntity target)||target==boss||!target.isAlive()){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
   fireRapid(boss,target,level,state.crossbow);
-  state.nextShotTick=now+getBossRapidFireIntervalTicks();
+  state.nextShotTick=now+(state.durationBased?getFallenOathkeeperRapidFireIntervalTicks():getBossRapidFireIntervalTicks());
   level.playSound(null,boss.blockPosition(),SoundEvents.CROSSBOW_SHOOT,SoundSource.HOSTILE,0.8F,1.15F);
-  if(now+1L>=state.endsAt)BOSS_RAPID_FIRE.remove(boss.getUUID());
+  if(!state.durationBased&&--state.remainingShots<=0)BOSS_RAPID_FIRE.remove(boss.getUUID());
  }
  public static void fireBossSkyfall(LivingEntity shooter,LivingEntity target,ServerLevel level){
   if(shooter==null||target==null||level==null||!target.isAlive())return;
@@ -218,7 +221,7 @@ public final class OathvolleyService {
   if(shooter==null||target==null||level==null||!target.isAlive())return;
   firePinning(shooter,target,level,1.0F);
  }
- private static final class BossRapidFireState{private final UUID targetId;private final ItemStack crossbow;private final long endsAt;private long nextShotTick;private BossRapidFireState(UUID targetId,ItemStack crossbow,long endsAt,long now){this.targetId=targetId;this.crossbow=crossbow;this.endsAt=endsAt;this.nextShotTick=now;}}
+ private static final class BossRapidFireState{private final UUID targetId;private final ItemStack crossbow;private int remainingShots;private final long endsAt;private long nextShotTick;private final boolean durationBased;private BossRapidFireState(UUID targetId,ItemStack crossbow,int remainingShots,long endsAt,long now,boolean durationBased){this.targetId=targetId;this.crossbow=crossbow;this.remainingShots=remainingShots;this.endsAt=endsAt;this.nextShotTick=now;this.durationBased=durationBased;}}
  private static void tickServer(MinecraftServer server){
   tickTrackedArrows();
   for(ServerPlayer p:server.getPlayerList().getPlayers()){
