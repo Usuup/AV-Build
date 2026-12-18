@@ -8,6 +8,7 @@
 - Dimension-loading correction: duplicate the dimension definitions in an `ALWAYS_ENABLED` built-in data pack, so the LevelStem and DimensionType registries receive them before world creation.
 - Diagnostic follow-up: include the selected data-pack IDs in the GameTest failure output to confirm whether the always-enabled pack is active.
 - Diagnostic follow-up: include the loaded DimensionType registry keys alongside active data packs to distinguish a pack-selection issue from dimension-stem integration.
+- World preset integration: include `arcanevault:void_arena` in the default `minecraft:normal` preset so new normal worlds and the GameTest world include the custom LevelStem, while retaining the standalone dimension and dimension-type definitions.
 - Build and full GameTest verification: pending for this snapshot.
 
 ## [Unreleased] — Stage 3 Circular Sanctum arena foundation
