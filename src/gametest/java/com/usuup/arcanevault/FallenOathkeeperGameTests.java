@@ -224,7 +224,7 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         ServerLevel arena = helper.getLevel();
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setPos(22.5D, 65.0D, 0.5D);
-        player.setInvulnerable(true);
+        player.getAbilities().invulnerable = true;
         Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(arena, player);
         helper.assertTrue(boss != null && boss.isAlive(),
                 "The encounter boss must spawn before the repeated controller tick test.");
