@@ -103,6 +103,46 @@ public final class OathboundService {
         }
     }
 
+    /**
+     * Privileged test/admin initialization. Only an unmarked Diamond or Netherite
+     * Sword can receive a new identity; existing marked identities are never replaced.
+     */
+    public static UUID initializeOathboundForAdmin(ServerPlayer player) {
+        if (player == null || player.isRemoved() || !isEligibleSword(player.getMainHandItem())) {
+            return null;
+        }
+        MinecraftServer server = player.level().getServer();
+        if (server == null) {
+            return null;
+        }
+        ItemStack stack = player.getMainHandItem();
+        OathboundSavedData registry = OathboundSavedData.get(server);
+        if (isOathbound(stack)) {
+            UUID existing = getWeaponUuid(stack);
+            OathboundSavedData.WeaponRecord record = registry.getWeapon(existing);
+            return record != null && "sword".equals(record.weaponType()) ? existing : null;
+        }
+        if (hasOathboundState(stack)) {
+            return null;
+        }
+        UUID weaponId;
+        do {
+            weaponId = UUID.randomUUID();
+        } while (registry.containsWeapon(weaponId));
+        if (!registry.registerWeapon(weaponId, "sword", player.level().getGameTime())) {
+            return null;
+        }
+        final UUID assignedId = weaponId;
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+            tag.putBoolean(WEAPON_MARKER, true);
+            tag.putString(WEAPON_UUID, assignedId.toString());
+            tag.putString(WEAPON_STATE, OATHBOUND_STATE);
+        });
+        applyOathboundVisual(stack, assignedId);
+        registry.markDirty();
+        return assignedId;
+    }
+
     public static ItemStack createFirstForgingPreview(ItemStack target) {
         if (!isEligibleSword(target) || hasOathboundState(target)) {
             return ItemStack.EMPTY;

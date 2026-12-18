@@ -1,5 +1,11 @@
 package com.usuup.arcanevault;
 
+import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -24,6 +30,7 @@ public final class OathboundQuestService {
  private static int syncTicker;
  private OathboundQuestService(){}
  public static void register(){
+  CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> registerCommands(dispatcher));
   ServerLivingEntityEvents.AFTER_DEATH.register(OathboundQuestService::onAfterDeath);
   ServerLivingEntityEvents.MOB_CONVERSION.register((previous,converted,context)->{
    if(previous instanceof ZombieVillager zombie&&converted.getType() == EntityTypes.VILLAGER){
@@ -89,6 +96,85 @@ public final class OathboundQuestService {
    try{ServerPlayer initiator=server.getPlayerList().getPlayer(UUID.fromString(context.playerUuid()));if(initiator!=null)syncPlayer(initiator);}
    catch(IllegalArgumentException ignored){ }
   }
+ }
+ private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher){
+  dispatcher.register(Commands.literal("arcanevault")
+   .then(Commands.literal("quest").requires(source->source.hasPermission(2))
+    .then(Commands.literal("complete").executes(c->completeHeldSword(c.getSource())))
+    .then(Commands.literal("status").executes(c->showHeldSwordStatus(c.getSource())))
+    .then(Commands.literal("reset").executes(c->resetHeldSwordProgress(c.getSource())))
+    .then(Commands.literal("ready").executes(c->checkHeldSwordReady(c.getSource())))
+    .then(Commands.literal("set")
+     .then(setQuestCommand("defender",OathboundSavedData.Quest.DEFENDER,5))
+     .then(setQuestCommand("slayer",OathboundSavedData.Quest.SLAYER,500))
+     .then(setQuestCommand("shield",OathboundSavedData.Quest.SHIELD,100))
+     .then(setQuestCommand("guardian",OathboundSavedData.Quest.GUARDIAN,100))
+     .then(setQuestCommand("cure",OathboundSavedData.Quest.CURE,50)))
+    .then(Commands.literal("add")
+     .then(addQuestCommand("defender",OathboundSavedData.Quest.DEFENDER,5))
+     .then(addQuestCommand("slayer",OathboundSavedData.Quest.SLAYER,500))
+     .then(addQuestCommand("shield",OathboundSavedData.Quest.SHIELD,100))
+     .then(addQuestCommand("guardian",OathboundSavedData.Quest.GUARDIAN,100))
+     .then(addQuestCommand("cure",OathboundSavedData.Quest.CURE,50)))));
+ }
+ private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> setQuestCommand(
+   String name,OathboundSavedData.Quest quest,int maximum){
+  return Commands.literal(name).then(Commands.argument("value",IntegerArgumentType.integer(0,maximum))
+   .executes(c->setHeldQuestProgress(c.getSource(),quest,IntegerArgumentType.getInteger(c,"value"))));
+ }
+ private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> addQuestCommand(
+   String name,OathboundSavedData.Quest quest,int maximum){
+  return Commands.literal(name).then(Commands.argument("amount",IntegerArgumentType.integer(1,maximum))
+   .executes(c->addHeldQuestProgress(c.getSource(),quest,IntegerArgumentType.getInteger(c,"amount"))));
+ }
+ private static int completeHeldSword(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException{
+  ServerPlayer player=source.getPlayerOrException();
+  UUID id=OathboundService.initializeOathboundForAdmin(player);
+  if(id==null){source.sendFailure(Component.literal("Hold an unmarked Diamond/Netherite Sword or a registered Oathbound Sword."));return 0;}
+  OathboundSavedData data=OathboundSavedData.get(source.getServer());
+  if(!data.completeAllQuestProgress(id)){source.sendFailure(Component.literal("Could not complete quests for this registered Oathbound Sword."));return 0;}
+  syncPlayer(player);
+  source.sendSuccess(()->Component.literal("Oathbound quests completed: 5/5 Raids, 500/500 hostile kills, 100/100 Shield blocks, 100/100 Illager kills, 50/50 cures. Stage 3 ready."),false);
+  return 1;
+ }
+ private static int showHeldSwordStatus(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException{
+  ServerPlayer player=source.getPlayerOrException();UUID id=getHeldRegisteredSwordUuid(player);
+  if(id==null){source.sendFailure(Component.literal("Hold a registered Oathbound Sword."));return 0;}
+  OathboundSavedData.QuestProgress p=OathboundSavedData.get(source.getServer()).getQuestProgress(id);
+  source.sendSuccess(()->Component.literal("Oathbound quests — Raid "+p.defenderOfTheRealm()+"/5, hostile "+p.slayersDuty()+"/500, Shield "+p.shieldOfTheRealm()+"/100, Illager "+p.guardianOfTheVillage()+"/100, cures "+p.aCureForThePlague()+"/50."),false);
+  return 1;
+ }
+ private static int resetHeldSwordProgress(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException{
+  ServerPlayer player=source.getPlayerOrException();UUID id=getHeldRegisteredSwordUuid(player);
+  if(id==null){source.sendFailure(Component.literal("Hold a registered Oathbound Sword."));return 0;}
+  OathboundSavedData.get(source.getServer()).resetQuestProgress(id);syncPlayer(player);
+  source.sendSuccess(()->Component.literal("All five Oathbound quest counters were reset for this sword UUID."),false);return 1;
+ }
+ private static int checkHeldSwordReady(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException{
+  ServerPlayer player=source.getPlayerOrException();
+  if(!canUnlockStage3(player,player.getMainHandItem())){source.sendFailure(Component.literal("This held Oathbound Sword is not Stage 3-ready."));return 0;}
+  source.sendSuccess(()->Component.literal("This Oathbound Sword is Stage 3-ready."),false);return 1;
+ }
+ private static int setHeldQuestProgress(CommandSourceStack source,OathboundSavedData.Quest quest,int value) throws com.mojang.brigadier.exceptions.CommandSyntaxException{
+  ServerPlayer player=source.getPlayerOrException();UUID id=getHeldRegisteredSwordUuid(player);
+  if(id==null){source.sendFailure(Component.literal("Hold a registered Oathbound Sword."));return 0;}
+  OathboundSavedData.get(source.getServer()).setQuestProgress(id,quest,value);syncPlayer(player);
+  source.sendSuccess(()->Component.literal("Updated "+quest.name()+" progress to "+value+"/"+quest.maximum()+"."),false);return 1;
+ }
+ private static int addHeldQuestProgress(CommandSourceStack source,OathboundSavedData.Quest quest,int amount) throws com.mojang.brigadier.exceptions.CommandSyntaxException{
+  ServerPlayer player=source.getPlayerOrException();UUID id=getHeldRegisteredSwordUuid(player);
+  if(id==null){source.sendFailure(Component.literal("Hold a registered Oathbound Sword."));return 0;}
+  OathboundSavedData data=OathboundSavedData.get(source.getServer());
+  data.addQuestProgress(id,quest,amount);syncPlayer(player);
+  int value=data.getQuestProgress(id).value(quest);
+  source.sendSuccess(()->Component.literal("Added "+amount+" to "+quest.name()+" progress: "+value+"/"+quest.maximum()+"."),false);return 1;
+ }
+ private static UUID getHeldRegisteredSwordUuid(ServerPlayer player){
+  if(player==null||player.isRemoved())return null;
+  UUID id=OathboundService.getWeaponUuid(player.getMainHandItem());
+  if(id==null)return null;
+  OathboundSavedData.WeaponRecord record=OathboundSavedData.get(player.level().getServer()).getWeapon(id);
+  return record!=null&&"sword".equals(record.weaponType())?id:null;
  }
  public static void syncPlayer(ServerPlayer player){
   if(player==null||player.isRemoved())return;MinecraftServer server=player.level().getServer();if(server==null)return;

@@ -120,6 +120,56 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.succeed();
     }
 
+    @GameTest
+    public void adminQuestCompleteCommandInitializesHeldSwordAndFillsAllFiveQuests(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+        int result = player.level().getServer().getCommands().performPrefixedCommand(
+                player.createCommandSourceStack().withPermission(2), "arcanevault quest complete");
+        helper.assertTrue(result > 0, "The OP2 quest complete command must execute successfully.");
+        UUID weaponId = OathboundService.getWeaponUuid(player.getMainHandItem());
+        helper.assertTrue(weaponId != null, "The command must initialize an Oathbound UUID on an unmarked held sword.");
+        OathboundSavedData data = OathboundSavedData.get(player.level().getServer());
+        OathboundSavedData.QuestProgress progress = data.getQuestProgress(weaponId);
+        helper.assertTrue(progress.defenderOfTheRealm() == 5
+                        && progress.slayersDuty() == 500
+                        && progress.shieldOfTheRealm() == 100
+                        && progress.guardianOfTheVillage() == 100
+                        && progress.aCureForThePlague() == 50,
+                "The command must fill all five Stage 2 quest counters to their exact caps.");
+        helper.assertTrue(data.isStage3Ready(weaponId),
+                "The completed sword UUID must pass OathboundSavedData.isStage3Ready.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void questAdminTestingCommandSuiteIsRegisteredAndPermissionGated(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
+        var commands = player.level().getServer().getCommands();
+        var admin = player.createCommandSourceStack().withPermission(2);
+        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest complete") > 0, "complete command");
+        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest reset") > 0, "reset command");
+        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest set defender 5") > 0, "set defender command");
+        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest add defender 1") > 0, "add defender command");
+        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest set slayer 500") > 0, "set slayer command");
+        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest add slayer 1") > 0, "add slayer command");
+        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest set shield 100") > 0, "set shield command");
+        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest add shield 1") > 0, "add shield command");
+        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest set guardian 100") > 0, "set guardian command");
+        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest add guardian 1") > 0, "add guardian command");
+        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest set cure 50") > 0, "set cure command");
+        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest add cure 1") > 0, "add cure command");
+        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest status") > 0, "status command");
+        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest ready") > 0, "ready command");
+        helper.assertTrue(commands.performPrefixedCommand(admin, "arcanevault quest complete") > 0, "complete is idempotent");
+        int denied = commands.performPrefixedCommand(player.createCommandSourceStack().withPermission(1),
+                "arcanevault quest reset");
+        helper.assertTrue(denied == 0, "Quest testing commands must reject permission level 1.");
+        helper.succeed();
+    }
+
     @Override
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);

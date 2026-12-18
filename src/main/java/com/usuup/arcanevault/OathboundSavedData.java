@@ -75,6 +75,30 @@ public final class OathboundSavedData extends SavedData {
   int next=Math.min(quest.maximum(),current.value(quest)+amount);if(next==current.value(quest))return false;
   questProgress.put(key,current.withValue(quest,next));setDirty();return true;
  }
+ boolean setQuestProgress(UUID id,Quest quest,int value){
+  if(id==null||quest==null)return false;
+  WeaponRecord record=getWeapon(id);
+  if(record==null||!"sword".equals(record.weaponType()))return false;
+  String key=id.toString();QuestProgress current=questProgress.getOrDefault(key,QuestProgress.EMPTY);
+  int next=Math.max(0,Math.min(quest.maximum(),value));
+  if(next==current.value(quest))return false;
+  questProgress.put(key,current.withValue(quest,next));setDirty();return true;
+ }
+ boolean completeAllQuestProgress(UUID id){
+  if(id==null)return false;
+  WeaponRecord record=getWeapon(id);
+  if(record==null||!"sword".equals(record.weaponType()))return false;
+  QuestProgress completed=new QuestProgress(5,500,100,100,50);
+  if(completed.equals(getQuestProgress(id)))return true;
+  questProgress.put(id.toString(),completed);setDirty();return true;
+ }
+ boolean resetQuestProgress(UUID id){
+  if(id==null)return false;
+  WeaponRecord record=getWeapon(id);
+  if(record==null||!"sword".equals(record.weaponType()))return false;
+  if(QuestProgress.EMPTY.equals(getQuestProgress(id)))return true;
+  questProgress.put(id.toString(),QuestProgress.EMPTY);setDirty();return true;
+ }
  boolean claimRaidVictory(String dimension,int raidId){
   if(dimension==null||dimension.isBlank())return false;
   if(!processedRaidKeys.add(dimension+"#"+raidId))return false;setDirty();return true;

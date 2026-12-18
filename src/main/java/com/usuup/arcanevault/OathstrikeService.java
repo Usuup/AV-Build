@@ -680,6 +680,20 @@ public final class OathstrikeService {
   return shouldParryDamageSource(source.is(DamageTypeTags.BYPASSES_INVULNERABILITY),
     "starve".equals(source.type().msgId()),source.is(DamageTypes.THORNS));
  }
+ public static void playParryImpact(ServerLevel level,LivingEntity defender,LivingEntity attacker,SoundSource category){
+  if(level==null||defender==null||defender.level()!=level)return;
+  double x=attacker==null?defender.getX():(defender.getX()+attacker.getX())*.5D;
+  double defenderY=defender.getY()+defender.getBbHeight()*.55D;
+  double attackerY=attacker==null?defenderY:attacker.getY()+attacker.getBbHeight()*.55D;
+  double y=(defenderY+attackerY)*.5D;
+  double z=attacker==null?defender.getZ():(defender.getZ()+attacker.getZ())*.5D;
+  net.minecraft.core.BlockPos impactPos=net.minecraft.core.BlockPos.containing(x,y,z);
+  level.playSound(null,impactPos,OathstrikeSounds.PARRY,category,1.45F,.95F+defender.getRandom().nextFloat()*.10F);
+  level.playSound(null,impactPos,SoundEvents.ANVIL_LAND,category,.65F,1.45F+defender.getRandom().nextFloat()*.20F);
+  level.sendParticles(ParticleTypes.CRIT,x,y,z,16,.22D,.20D,.22D,.10D);
+  level.sendParticles(ParticleTypes.ENCHANTED_HIT,x,y,z,10,.18D,.18D,.18D,.06D);
+  level.sendParticles(ParticleTypes.SWEEP_ATTACK,x,y,z,1,0.0D,0.0D,0.0D,0.0D);
+ }
  static void performParry(LivingEntity defender,LivingEntity attacker,DamageSource source,float incomingDamage,ServerPlayer parryingPlayer){
   if(source.getDirectEntity() instanceof Projectile projectile)projectile.discard();
   if(attacker!=null){
@@ -690,11 +704,8 @@ public final class OathstrikeService {
    attacker.knockback(0.35D,defender.getX()-attacker.getX(),defender.getZ()-attacker.getZ(),source,incomingDamage);
   }
   if(defender.level() instanceof ServerLevel level){
-   double x=attacker==null?defender.getX():(defender.getX()+attacker.getX())*.5D;
-   double y=attacker==null?defender.getY()+defender.getBbHeight()*.5D:(defender.getY()+attacker.getY()+attacker.getBbHeight()*.5D)*.5D;
-   double z=attacker==null?defender.getZ():(defender.getZ()+attacker.getZ())*.5D;
    SoundSource category=parryingPlayer==null?SoundSource.HOSTILE:SoundSource.PLAYERS;
-   level.playSound(null,defender.blockPosition(),OathstrikeSounds.PARRY,category,1.45F,.95F+defender.getRandom().nextFloat()*.10F);
+   playParryImpact(level,defender,attacker,category);
   }
   if(parryingPlayer!=null){
    parryingPlayer.sendSystemMessage(Component.literal("PARRY!"),true);
