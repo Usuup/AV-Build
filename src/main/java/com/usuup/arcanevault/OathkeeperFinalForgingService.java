@@ -133,7 +133,7 @@ public final class OathkeeperFinalForgingService {
 
         ServerLevel level = (ServerLevel) player.level();
         level.playSound(null, effectPos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 1.4F, 0.75F);
-        level.playSound(null, effectPos, SoundEvents.TRIDENT_THUNDER, SoundSource.BLOCKS, 0.8F, 1.25F);
+        level.playSound(null, effectPos, SoundEvents.TRIDENT_THUNDER.value(), SoundSource.BLOCKS, 0.8F, 1.25F);
         level.sendParticles(ParticleTypes.WAX_ON, effectPos.getX() + 0.5D, effectPos.getY() + 1.0D,
                 effectPos.getZ() + 0.5D, 36, 0.65D, 0.45D, 0.65D, 0.08D);
         level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, effectPos.getX() + 0.5D, effectPos.getY() + 1.0D,
