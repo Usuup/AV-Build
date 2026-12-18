@@ -4,6 +4,10 @@
   "package": "com.usuup.arcanevault.mixin",
   "mixins": [
     "AnvilMenuMixin",
+    "BeaconPaymentSlotMixin",
+    "FurnaceSigilSlotMixin",
+    "ResultSlotAccessor",
+    "CraftingResultSlotMixin",
     "AnvilMenuAccessor",
     "ItemCombinerMenuAccessor",
     "AbstractContainerMenuAccessor",
