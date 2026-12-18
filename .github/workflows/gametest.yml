@@ -18,7 +18,12 @@ jobs:
       - name: Verify upstream source commit
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$UPSTREAM" = "4e585878e7ac04b53226166509c91a9c9352aaaa"
+          test "$UPSTREAM" = "0f8db04b63d96acdb31839c219bc2e3c4b4f078a"
+      - name: Restore custom Oathkeeper arena template
+        run: |
+          mkdir -p src/main/resources/data/arcanevault/structure
+          cat .github/arena-payload/oathkeeper_arena.nbt.b64.part* | base64 --decode > src/main/resources/data/arcanevault/structure/oathkeeper_arena.nbt
+          test "$(stat -c%s src/main/resources/data/arcanevault/structure/oathkeeper_arena.nbt)" = "3832792"
       - name: Set up Temurin Java 25
         uses: actions/setup-java@v4
         with:
