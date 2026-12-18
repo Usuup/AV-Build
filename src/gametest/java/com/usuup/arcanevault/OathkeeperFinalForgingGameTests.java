@@ -14,7 +14,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.BeaconMenu;
 import net.minecraft.world.inventory.CraftingMenu;
-import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -69,7 +68,7 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
         helper.assertTrue(OathkeeperFinalForgingService.isProtectedSigil(sigil),
                 "The custom Nether Star must be recognized as a protected Oathkeeper's Sigil.");
 
-        BeaconMenu beacon = new BeaconMenu(0, player.getInventory(), new SimpleContainerData(3));
+        BeaconMenu beacon = new BeaconMenu(0, player.getInventory());
         helper.assertTrue(!beacon.getSlot(0).mayPlace(sigil),
                 "The Beacon payment slot must reject the protected Sigil.");
 
