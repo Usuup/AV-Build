@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
 import net.minecraft.server.MinecraftServer;
@@ -735,7 +736,7 @@ public final class OathstrikeService {
   net.minecraft.core.BlockPos impactPos=net.minecraft.core.BlockPos.containing(x,y,z);
   level.playSound(null,impactPos,OathstrikeSounds.PARRY,category,1.8F,.98F);
   level.playSound(null,impactPos,SoundEvents.ANVIL_LAND,category,0.8F,1.55F);
-  level.sendParticles(ParticleTypes.FLASH,x,y,z,1,0.0D,0.0D,0.0D,0.0D);
+  level.sendParticles(ColorParticleOption.create(ParticleTypes.FLASH, 0xFFFFFF),x,y,z,1,0.0D,0.0D,0.0D,0.0D);
   for(int i=0;i<10;i++){
    double angle=(Math.PI*2.0D*i)/10.0D;
    double dx=Math.cos(angle)*.32D,dz=Math.sin(angle)*.32D;

@@ -6,7 +6,6 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
-import net.minecraft.util.TypedActionResult;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -136,15 +135,15 @@ public final class OathkeeperStage3Service {
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown()
                     || !OathboundService.isOathbound(player.getMainHandItem())) {
-                return TypedActionResult.pass(player.getItemInHand(hand));
+                return net.minecraft.world.InteractionResult.PASS;
             }
-            if (world.isClientSide()) return TypedActionResult.pass(player.getItemInHand(hand));
+            if (world.isClientSide()) return net.minecraft.world.InteractionResult.PASS;
             if (!(player instanceof ServerPlayer serverPlayer) || !hasNearbyAnvil(serverPlayer)
                     || !OathboundQuestService.canUnlockStage3(serverPlayer, serverPlayer.getMainHandItem())) {
-                return TypedActionResult.pass(player.getItemInHand(hand));
+                return net.minecraft.world.InteractionResult.PASS;
             }
             sendTrialConfirmation(serverPlayer);
-            return TypedActionResult.success(player.getItemInHand(hand));
+            return net.minecraft.world.InteractionResult.SUCCESS;
         });
         CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> registerCommands(dispatcher));
         ServerTickEvents.END_SERVER_TICK.register(OathkeeperStage3Service::tick);

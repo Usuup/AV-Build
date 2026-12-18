@@ -19,7 +19,6 @@ import net.minecraft.world.entity.Relative;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BucketItem;
-import net.minecraft.util.TypedActionResult;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
@@ -57,10 +56,10 @@ public final class VoidArenaService {
                     ? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS;
         });
         UseItemCallback.EVENT.register((player, world, hand) -> {
-            if (!world.dimension().equals(VoidArenaDimensions.VOID_ARENA)) return TypedActionResult.pass(player.getItemInHand(hand));
+            if (!world.dimension().equals(VoidArenaDimensions.VOID_ARENA)) return net.minecraft.world.InteractionResult.PASS;
             var item = player.getItemInHand(hand).getItem();
             return item instanceof BlockItem || item instanceof BucketItem
-                    ? TypedActionResult.fail(player.getItemInHand(hand)) : TypedActionResult.pass(player.getItemInHand(hand));
+                    ? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS;
         });
     }
 
