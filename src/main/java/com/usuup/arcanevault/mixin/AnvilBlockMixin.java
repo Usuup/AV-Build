@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /** Injects at the declaring BlockBehaviour methods and narrows the hook to anvils only. */
-@Mixin(BlockBehaviour.class)
+@Mixin(value = BlockBehaviour.class, priority = 2000)
 public abstract class AnvilBlockMixin {
     @Inject(method = "useItemOn", at = @At("HEAD"), cancellable = true)
     private void arcanevault$finalForgeBeforeVanilla(ItemStack stack, BlockState state, Level level,
