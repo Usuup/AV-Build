@@ -1,6 +1,7 @@
 package com.usuup.arcanevault;
 
 import java.util.UUID;
+import java.lang.reflect.Method;
 
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -10,10 +11,9 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.BeaconMenu;
-import net.minecraft.world.inventory.ResultSlot;
+import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -69,18 +69,16 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
         helper.assertTrue(OathkeeperFinalForgingService.isProtectedSigil(sigil),
                 "The custom Nether Star must be recognized as a protected Oathkeeper's Sigil.");
 
-        BeaconMenu beacon = new BeaconMenu(0, player.getInventory(),
-                new SimpleContainer(1), new SimpleContainerData(3));
+        BeaconMenu beacon = new BeaconMenu(0, player.getInventory(), new SimpleContainerData(3));
         helper.assertTrue(!beacon.getSlot(0).mayPlace(sigil),
                 "The Beacon payment slot must reject the protected Sigil.");
 
-        SimpleContainer craftingGrid = new SimpleContainer(9);
-        SimpleContainer craftingResult = new SimpleContainer(1);
-        craftingGrid.setItem(0, sigil.copy());
-        ResultSlot resultSlot = new ResultSlot(player, craftingGrid, craftingResult, 0, 0, 0);
-        helper.assertTrue(OathkeeperFinalForgingService.containsProtectedSigil(craftingGrid),
+        CraftingMenu crafting = new CraftingMenu(1, player.getInventory());
+        crafting.getSlot(1).set(sigil.copy());
+        helper.assertTrue(OathkeeperFinalForgingService.containsProtectedSigil(
+                        ((com.usuup.arcanevault.mixin.ResultSlotAccessor) crafting.getSlot(0)).arcanevault$getCraftSlots()),
                 "Crafting input inspection must detect the protected Sigil.");
-        helper.assertTrue(!resultSlot.mayPickup(player),
+        helper.assertTrue(!crafting.getSlot(0).mayPickup(player),
                 "A vanilla crafting result must not be extractable while the Sigil is in the grid.");
         helper.succeed();
     }
@@ -132,6 +130,11 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
         helper.assertTrue(OathstrikeEnchantment.getLevel(player.getMainHandItem()) == OathstrikeEnchantment.MAX_LEVEL - 1,
                 "Rejected attempts must leave Oathstrike IV unchanged.");
         helper.succeed();
+    }
+
+    @Override
+    public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
+        method.invoke(this, helper);
     }
 
     private static boolean OathboundFinalForgingState(ServerPlayer player, UUID weapon) {
