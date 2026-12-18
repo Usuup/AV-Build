@@ -600,6 +600,7 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
     public void fallenOathkeeperAxeSkillsUseApprovedDamageValues(GameTestHelper helper) {
         ServerPlayer target = helper.makeMockServerPlayerInLevel();
         target.getAbilities().invulnerable = false;
+        target.setInvulnerable(false);
         Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(helper.getLevel(), target);
         target.setPos(boss.getX() + 2.0D, boss.getY(), boss.getZ());
         target.setHealth(target.getMaxHealth());
