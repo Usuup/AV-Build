@@ -1,3 +1,15 @@
+## Stage 4 — Final Forging & Oathkeeper's Sigil Protection (18 December 2026)
+
+- Mirror the private ArcaneVault Stage 4 snapshot from `feature/oathbound-stage-4-final-forging`.
+- Final Forging is performed by Shift + Right Click on an Anvil with the registered Oathbound Sword in MAIN_HAND and its owner-bound Oathkeeper's Sigil in inventory. The transaction validates the sword UUID, owner UUID, Sigil binding, Stage 3 claim, and Oathstrike IV before consuming one Sigil and permanently applying Oathstrike V.
+- Persist the Stage 4 ascended state in `OathboundSavedData` and sword custom data; add ascended lore and anvil/thunder/gold/soul-flame feedback. Prevent repeat forging and Stage 3 duel re-entry.
+- Protect the Nether-Star-based Sigil from Beacon payment, vanilla crafting-result extraction/ingredient consumption, furnace ingredient/fuel slots, and small non-Oathbound transaction inputs.
+- Add three Stage 4 GameTests for Beacon/crafting/furnace protection, successful forging/consumption/permanent Oathstrike V/repeat rejection, and sword/owner UUID mismatch rejection.
+- Verified ArcaneVault source commit: `242b5aa64b198c5cf90c8645331d6d23c61dc3b8`; AV-Build code snapshot commit: `b000d449f70b2e2e7a2e09e51cbb19144a1d4b34`.
+- AV-Build Build #673: **SUCCESS**. GameTest #519: **SUCCESS — 141/141 required tests passed**.
+- Artifact `arcane-vault-2.7.0.jar`, SHA-256 `9a06bc5cea2035964fa909d4579c8e789aa3127a3be03f5df96552aa787ce746`.
+- CI does not replace manual dedicated-server, in-game, and multiplayer validation.
+
 ## Stage 3 — Parry Impact FX & Oathbound Quest Admin Tools (18 December 2026)
 
 - Restore sharp metallic parry audio and collision-point visual feedback: the registered Oathstrike parry sound, a high-pitched anvil-metal accent, Crit/Enchanted Hit sparks, and a Sweep impact particle. The client pose remains on the player's main-hand arm; no offhand swing or animation path is added.
