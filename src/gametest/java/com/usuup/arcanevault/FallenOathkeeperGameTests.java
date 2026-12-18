@@ -10,6 +10,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
@@ -20,6 +22,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.component.CustomData;
 
 /** Runtime regression coverage for the Stage 3 duel gate, trial restoration and boss foundation. */
@@ -388,8 +391,12 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                         && OathkeeperStage3Service.getNextSkillDelayForGameTest(true, 10) == 30,
                 "Heavy attacks retain a 20-tick telegraph with faster Phase 1/2 skill pacing.");
 
-        Skeleton boss = EntityTypes.SKELETON.create(helper.getLevel(), net.minecraft.world.entity.EntitySpawnReason.EVENT);
-        if (boss == null) throw new AssertionError("Could not create test boss for loadout inspection.");
+        ServerPlayer distantTarget = helper.makeMockServerPlayerInLevel();
+        distantTarget.setPos(12.5D, 65.0D, 0.5D);
+        distantTarget.getAbilities().invulnerable = true;
+        Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(helper.getLevel(), distantTarget);
+        helper.assertTrue(boss != null, "A live boss must spawn for loadout inspection.");
+        if (boss == null) return;
         OathkeeperStage3Service.equipWeaponForGameTest(helper.getLevel(), boss, "SWORD");
         helper.assertTrue(OathstrikeEnchantment.getLevel(boss.getMainHandItem()) == 5
                         && level(helper, boss.getMainHandItem(), key("sharpness")) == 5
@@ -416,19 +423,24 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.assertTrue(level(helper, boss.getMainHandItem(), key("sharpness")) == 5,
                 "Hoe loadout must have Sharpness V.");
 
-        ServerPlayer distantTarget = helper.makeMockServerPlayerInLevel();
-        distantTarget.setPos(12.5D, 65.0D, 0.5D);
-        distantTarget.getAbilities().invulnerable = true;
-        Skeleton liveBoss = OathkeeperStage3Service.spawnBossForGameTest(helper.getLevel(), distantTarget);
-        helper.assertTrue(liveBoss != null, "A live boss must spawn for the distance AI test.");
-        OathkeeperStage3Service.tickBossForGameTest(helper.getLevel(), liveBoss, distantTarget);
-        helper.assertTrue(liveBoss.getMainHandItem().is(Items.CROSSBOW),
+        OathkeeperStage3Service.tickBossForGameTest(helper.getLevel(), boss, distantTarget);
+        helper.assertTrue(boss.getMainHandItem().is(Items.CROSSBOW),
                 "The live boss controller must switch to Crossbow for a distant visible target.");
-        var liveCharged = liveBoss.getMainHandItem().get(DataComponents.CHARGED_PROJECTILES);
+        var liveCharged = boss.getMainHandItem().get(DataComponents.CHARGED_PROJECTILES);
         helper.assertTrue(liveCharged != null && !liveCharged.isEmpty(),
                 "The live distant-range Crossbow must visibly carry a loaded arrow.");
-        OathkeeperStage3Service.cleanupBossForGameTest(liveBoss);
+        OathkeeperStage3Service.cleanupBossForGameTest(boss);
         helper.succeed();
+    }
+
+    private static ResourceKey<Enchantment> key(String path) {
+        return ResourceKey.create(Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("minecraft", path));
+    }
+
+    private static int level(GameTestHelper helper, ItemStack stack, ResourceKey<Enchantment> key) {
+        Holder<Enchantment> enchantment = helper.getLevel().registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(key);
+        return stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).getLevel(enchantment);
     }
 
     private static int executeQuestCommand(ServerPlayer player, String command, LevelBasedPermissionSet permissions) {
