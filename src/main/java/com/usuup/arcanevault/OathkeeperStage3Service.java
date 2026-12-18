@@ -30,6 +30,9 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.monster.skeleton.Skeleton;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -82,6 +85,7 @@ public final class OathkeeperStage3Service {
         long attackWindowStart, blockWindowStart;
         boolean phaseTwo;
         boolean guarding;
+        long guardUntil;
         Skill lastSkill = Skill.OATHBOUND_DASH;
     }
 
@@ -100,6 +104,7 @@ public final class OathkeeperStage3Service {
         CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> registerCommands(dispatcher));
         ServerTickEvents.END_SERVER_TICK.register(OathkeeperStage3Service::tick);
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> onDeath(entity));
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register(OathkeeperStage3Service::allowBossDamage);
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
             if (entity instanceof ServerPlayer player && source.getEntity() instanceof Skeleton boss
                     && isBoss(boss)) {
@@ -112,6 +117,31 @@ public final class OathkeeperStage3Service {
                 if (state != null) state.attacksInWindow++;
             }
         });
+    }
+
+    private static boolean allowBossDamage(LivingEntity victim, net.minecraft.world.damagesource.DamageSource source, float amount) {
+        if (victim instanceof ServerPlayer player && source.getEntity() instanceof Skeleton boss && isBoss(boss)) {
+            CombatState state = STATES.get(boss.getUUID());
+            long now = player.level().getGameTime();
+            if (state != null && state.pendingSkill != null && now < state.pendingSkillAt
+                    && OathstrikeEnchantment.getLevel(player.getMainHandItem()) >= OathstrikeEnchantment.MAX_LEVEL
+                    && OathstrikeService.isParryWindowActive(player)) {
+                OathstrikeService.releaseParry(player);
+                state.pendingSkill = null;
+                state.guarding = false;
+                state.nextSkill = now + 40L;
+                boss.hurt(player.level().damageSources().playerAttack(player), 24.0F);
+                player.level().playSound(null, boss.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.2F, 1.2F);
+                ((ServerLevel) player.level()).sendParticles(ParticleTypes.CRIT, boss.getX(), boss.getY() + 1.0D, boss.getZ(), 28, 0.8D, 0.8D, 0.8D, 0.12D);
+                player.sendSystemMessage(Component.literal("Perfect parry! The Fallen Oathkeeper is staggered.").withStyle(ChatFormatting.GOLD));
+                return false;
+            }
+        }
+        if (victim instanceof Skeleton boss && isBoss(boss) && source.getEntity() instanceof ServerPlayer) {
+            CombatState state = STATES.get(boss.getUUID());
+            if (state != null && state.guarding && boss.level().getGameTime() <= state.guardUntil) return false;
+        }
+        return true;
     }
 
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -425,17 +455,54 @@ public final class OathkeeperStage3Service {
             case SHATTER_GUARD -> { damageIfNear(level,boss,p,14,3.2); p.getCooldowns().addCooldown(new ItemStack(Items.SHIELD),80); }
             case IRON_CLEAVE -> damageIfNear(level,boss,p,16,3.2);
             case EARTH_SLAM -> { radialDamage(level,boss,p,12,5.5); p.setDeltaMovement(p.getDeltaMovement().add(0,0.9,0)); }
-            case PIERCING_VOLLEY -> { for(int i=0;i<5;i++) damageIfNear(level,boss,p,5,18.0); }
-            case SUPPRESSING_SHOT -> { damageIfNear(level,boss,p,8,22.0); p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS,50,1)); }
-            case SCATTER_BOLT -> radialDamage(level,boss,p,7,10.0);
+            case PIERCING_VOLLEY -> firePiercingVolley(level, boss, p);
+            case SUPPRESSING_SHOT -> { fireSuppressingShot(level, boss, p); p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS,50,1)); }
+            case SCATTER_BOLT -> fireScatterBolt(level, boss, p);
             case AEGIS_BASH -> { damageIfNear(level,boss,p,10,2.5); p.setDeltaMovement(direction.scale(-1.1).add(0,0.3,0)); }
-            case OATH_WALL -> { s.guarding=true; boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE,40,2)); }
-            case DEFLECT_STANCE -> boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE,35,1));
+            case OATH_WALL -> { s.guarding=true; s.guardUntil=now+40L; boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE,40,2)); }
+            case DEFLECT_STANCE -> { s.guarding=true; s.guardUntil=now+35L; boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE,35,1)); }
             case REAPERS_PULL -> { p.setDeltaMovement(direction.scale(-0.8).add(0,0.15,0)); damageIfNear(level,boss,p,6,14.0); }
             case ROOT_SNARE -> p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS,80,3));
             case HARVEST_STRIKE -> damageIfNear(level,boss,p,18,3.0);
         }
         boss.setAggressive(true);
+    }
+
+    private static AbstractArrow createBossArrow(ServerLevel level, Skeleton boss, Vec3 origin, Vec3 aim, double damage, float speed, float inaccuracy) {
+        ItemStack crossbow = boss.getMainHandItem();
+        AbstractArrow arrow = ProjectileUtil.getMobArrow(boss, new ItemStack(Items.ARROW), 1.0F, crossbow);
+        arrow.setPos(origin.x, origin.y, origin.z);
+        arrow.setBaseDamage(damage);
+        arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
+        Projectile.spawnProjectileUsingShoot(arrow, level, new ItemStack(Items.ARROW),
+                aim.x, aim.y, aim.z, speed, inaccuracy);
+        return arrow;
+    }
+
+    private static void firePiercingVolley(ServerLevel level, Skeleton boss, ServerPlayer target) {
+        Vec3 origin = boss.getEyePosition();
+        Vec3 base = target.getEyePosition().subtract(origin);
+        Vec3 side = new Vec3(-base.z, 0.0D, base.x).normalize();
+        for (int i = -2; i <= 2; i++) {
+            Vec3 aim = base.add(side.scale(i * 0.12D));
+            createBossArrow(level, boss, origin, aim, 5.0D, 3.2F, 0.04F);
+        }
+    }
+
+    private static void fireSuppressingShot(ServerLevel level, Skeleton boss, ServerPlayer target) {
+        Vec3 origin = boss.getEyePosition();
+        Vec3 aim = target.getEyePosition().subtract(origin);
+        createBossArrow(level, boss, origin, aim, 8.0D, 3.6F, 0.0F);
+    }
+
+    private static void fireScatterBolt(ServerLevel level, Skeleton boss, ServerPlayer target) {
+        for (int i = 0; i < 12; i++) {
+            double x = target.getX() + (level.getRandom().nextDouble() - 0.5D) * 20.0D;
+            double z = target.getZ() + (level.getRandom().nextDouble() - 0.5D) * 20.0D;
+            Vec3 origin = new Vec3(x, target.getY() + 12.0D, z);
+            Vec3 aim = new Vec3(target.getX() - x, -12.0D, target.getZ() - z);
+            createBossArrow(level, boss, origin, aim, 5.0D, 2.8F, 0.12F);
+        }
     }
 
     private static void damageIfNear(ServerLevel level, Skeleton boss, ServerPlayer p, float damage, double range) {

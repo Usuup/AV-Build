@@ -79,6 +79,7 @@ public final class OathstrikeService {
   ServerLivingEntityEvents.AFTER_DAMAGE.register((entity,source,baseDamage,damageTaken,blocked)->{if(entity instanceof ServerPlayer player)tryActivateSamsara(player);});}
  public static void requestParry(ServerPlayer p){if(p==null||!p.isAlive()||OathstrikeEnchantment.getLevel(p.getMainHandItem())<=0)return;long now=p.level().getGameTime();UUID id=p.getUUID();if(COOLDOWNS.getOrDefault(id,Long.MIN_VALUE)>now)return;REQUESTS.putIfAbsent(id,now);PARRY_HEARTBEATS.put(id,now);}
  public static void releaseParry(ServerPlayer p){if(p!=null){REQUESTS.remove(p.getUUID());PARRY_HEARTBEATS.remove(p.getUUID());}}
+ public static boolean isParryWindowActive(ServerPlayer p){if(p==null||!p.isAlive())return false;UUID id=p.getUUID();Long start=REQUESTS.get(id);long now=p.level().getGameTime();return start!=null&&isWithinParryWindow(now,start)&&isParryHeartbeatFresh(now,PARRY_HEARTBEATS.getOrDefault(id,Long.MIN_VALUE))&&COOLDOWNS.getOrDefault(id,Long.MIN_VALUE)<=now;}
  public static void onDisconnect(ServerPlayer p){if(p!=null){UUID id=p.getUUID();REQUESTS.remove(id);PARRY_HEARTBEATS.remove(id);COOLDOWNS.remove(id);LUNGE_CHARGES.remove(id);LUNGE_DASHES.remove(id);FALL_MITIGATIONS.remove(id);LUNGE_HUD_VISIBLE.remove(id);WHIRLWIND_ANIMATIONS.remove(id);}}
  public static boolean isWithinParryWindow(long now,long start){return now>=start&&now-start<PARRY_WINDOW_TICKS;}
  public static boolean isParryHeartbeatFresh(long now,long lastHeartbeat){return now>=lastHeartbeat&&now-lastHeartbeat<=PARRY_HEARTBEAT_TIMEOUT_TICKS;}

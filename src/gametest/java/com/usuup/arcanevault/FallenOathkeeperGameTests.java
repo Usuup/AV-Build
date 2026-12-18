@@ -18,7 +18,7 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.component.CustomData;
 
 /** Runtime regression coverage for the Stage 3 duel gate, trial restoration and boss foundation. */
-public final class OathkeeperStage3GameTests implements CustomTestMethodInvoker {
+public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void stage3GateRequiresSameWeaponUuidAndAllFiveQuests(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
