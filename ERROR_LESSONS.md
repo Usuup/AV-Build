@@ -478,3 +478,10 @@ That is a real architectural divergence from the previously working implementati
    - Dedicated-server restart recovery, multiplayer, Alveus/Punchy, and client visual behavior still need live testing.
    - No hardware-independent sub-1 ms tick guarantee is claimed.
 
+
+### Final follow-up — Adaptive Counter selector correction (18/12/2026)
+- Corrected the default-Sword collision so a Hoe-heavy player's Sword counter is retained as an explicit 100-tick adaptive response.
+- A main-hand Bow/Crossbow triggers the Crossbow counter at any distance.
+- Final Build #635 **SUCCESS**; GameTest #481 **SUCCESS (138/138)**.
+- Source `b851ffcf27daf594aeed277a0c7492487f69849d`; mirror `11659e2bad210d948609bf2d1c58d541f26222c7`.
+- JAR SHA-256 `97885ad9a587e409b6d2c83f06a0e6dcc824487f8b6eaf4cd3039bfea0072496`.

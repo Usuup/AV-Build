@@ -233,3 +233,11 @@
 - Verified JAR SHA-256: `07e9f53195ddb24dcb48a10f647e27bb61e21383474427bc479ef1ad1c545b42` (411,001 bytes).
 
 **Manual validation still pending:** dedicated-server restart recovery, live multiplayer duel, Alveus/Punchy compatibility, and client-side visual feedback. The public mirror excludes private source files and uses the sanitized GameTest fixture variant required by its CI policy.
+
+
+### Final Adaptive Counter follow-up — 18 December 2026
+- Final upstream source commit: `b851ffcf27daf594aeed277a0c7492487f69849d`; final mirror snapshot: `11659e2bad210d948609bf2d1c58d541f26222c7`.
+- Corrected Adaptive Counter so a player whose most-used category is Hoe can trigger the Sword counter even though Sword is also the default contextual weapon.
+- Final Build #635: **SUCCESS** — [workflow](https://github.com/Usuup/AV-Build/actions/runs/50244306744).
+- Final GameTest #481: **SUCCESS**, **138/138 required tests passed** — [workflow](https://github.com/Usuup/AV-Build/actions/runs/50244306800).
+- Final JAR SHA-256: `97885ad9a587e409b6d2c83f06a0e6dcc824487f8b6eaf4cd3039bfea0072496` (411,036 bytes).
