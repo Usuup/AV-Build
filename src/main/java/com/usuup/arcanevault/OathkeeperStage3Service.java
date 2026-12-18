@@ -407,15 +407,28 @@ public final class OathkeeperStage3Service {
     }
 
     private static void tickBoss(ServerLevel level, Skeleton boss, OathkeeperStage3SavedData data) {
-        ServerPlayer target = null;
-        double nearestDistanceSquared = AGGRO_RANGE * AGGRO_RANGE;
-        for (ServerPlayer candidate : level.getPlayers(
-                player -> player.isAlive() && data.get(player.getUUID()) != null)) {
-            double distanceSquared = boss.distanceToSqr(candidate);
-            if (distanceSquared <= nearestDistanceSquared) {
-                nearestDistanceSquared = distanceSquared;
-                target = candidate;
+        tickBoss(level, boss, data, null);
+    }
+
+    static void tickBossForGameTest(ServerLevel level, Skeleton boss, ServerPlayer target) {
+        tickBoss(level, boss, null, target);
+    }
+
+    private static void tickBoss(ServerLevel level, Skeleton boss, OathkeeperStage3SavedData data,
+                                 ServerPlayer forcedTarget) {
+        ServerPlayer target = forcedTarget;
+        if (target == null) {
+            double nearestDistanceSquared = AGGRO_RANGE * AGGRO_RANGE;
+            for (ServerPlayer candidate : level.getPlayers(
+                    player -> player.isAlive() && data.get(player.getUUID()) != null)) {
+                double distanceSquared = boss.distanceToSqr(candidate);
+                if (distanceSquared <= nearestDistanceSquared) {
+                    nearestDistanceSquared = distanceSquared;
+                    target = candidate;
+                }
             }
+        } else if (!target.isAlive() || target.level() != level) {
+            return;
         }
         if (target == null) return;
         boss.setTarget(target);

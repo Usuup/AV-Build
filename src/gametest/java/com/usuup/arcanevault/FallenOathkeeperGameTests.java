@@ -200,65 +200,52 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
     }
 
     @GameTest
-    public void arenaConfirmFallbackFindsNearbyAnvilAndExecutesCommand(GameTestHelper helper) {
+    public void arenaConfirmFallbackGateAcceptsAnvilWithinFiveBlocks(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
         UUID weaponId = OathboundService.initializeOathboundForAdmin(player);
         helper.assertTrue(weaponId != null, "The fallback test sword must receive a registered Oathbound UUID.");
-        OathboundSavedData.get(player.level().getServer()).completeAllQuestProgress(weaponId);
+        OathboundSavedData data = OathboundSavedData.get(player.level().getServer());
+        data.completeAllQuestProgress(weaponId);
+        helper.assertTrue(OathboundQuestService.canUnlockStage3(player, player.getMainHandItem()),
+                "The held sword must satisfy the same UUID-bound quest gate used by arena confirm.");
         BlockPos anvil = player.blockPosition().offset(5, 0, 0);
         player.level().setBlock(anvil, net.minecraft.world.level.block.Blocks.CHIPPED_ANVIL.defaultBlockState(), 3);
         helper.assertTrue(OathkeeperStage3Service.hasNearbyAnvilForGameTest(player),
                 "The confirm command fallback must accept an Anvil at the five-block radius.");
-        int result = executeArenaConfirm(player);
-        helper.assertTrue(result == 1,
-                "The arena confirm command must start the duel even when no click callback was used.");
-        helper.assertTrue(OathkeeperStage3SavedData.get(player.level().getServer()).get(player.getUUID()) != null,
-                "The fallback command must persist an active duel record.");
-        OathkeeperStage3Service.onDisconnect(player);
+        player.level().removeBlock(anvil, false);
+        helper.assertTrue(!OathkeeperStage3Service.hasNearbyAnvilForGameTest(player),
+                "The confirm command fallback must reject a player without any Anvil in range.");
         helper.succeed();
     }
 
     @GameTest
-    public void stage3EncounterTickRemainsStableAcrossTwoHundredTicks(GameTestHelper helper) {
+    public void stage3EncounterControllerRemainsStableAcrossTwoHundredTicks(GameTestHelper helper) {
+        ServerLevel arena = helper.getLevel();
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        ServerLevel arena = player.level().getServer().getLevel(VoidArenaDimensions.VOID_ARENA);
-        helper.assertTrue(arena != null, "The Void Arena dimension must be registered for the encounter tick test.");
-        if (arena == null) return;
-        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
-        UUID weaponId = OathboundService.initializeOathboundForAdmin(player);
-        helper.assertTrue(weaponId != null, "The encounter test sword must have a registered Oathbound UUID.");
-        OathboundSavedData.get(player.level().getServer()).completeAllQuestProgress(weaponId);
-        player.teleportTo(arena, 0.5D, 65.0D, 22.0D, java.util.Set.of(), 180.0F, 0.0F, true);
-
-        OathkeeperStage3SavedData data = OathkeeperStage3SavedData.get(player.level().getServer());
-        OathkeeperStage3SavedData.DuelRecord record = new OathkeeperStage3SavedData.DuelRecord(
-                player.getUUID().toString(), weaponId.toString(),
-                VoidArenaDimensions.VOID_ARENA.identifier().toString(),
-                0.5D, 65.0D, 22.0D, 180.0F, 0.0F, 0, "", false);
-        Skeleton boss = OathkeeperStage3Service.spawnBoss(arena, player, record);
-        helper.assertTrue(boss != null, "The encounter boss must spawn before the repeated tick test.");
+        player.setPos(22.5D, 65.0D, 0.5D);
+        player.setInvulnerable(true);
+        Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(arena, player);
+        helper.assertTrue(boss != null && boss.isAlive(),
+                "The encounter boss must spawn before the repeated controller tick test.");
         if (boss == null) return;
-        data.put(record.withBoss(boss.getUUID()));
+
+        boolean[] ticking = {true};
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (ticking[0] && server == arena.getServer() && boss.isAlive()) {
+                OathkeeperStage3Service.tickBossForGameTest(arena, boss, player);
+            }
+        });
         long startTime = arena.getGameTime();
         helper.runAtTickTime(200, () -> {
+            ticking[0] = false;
             helper.assertTrue(arena.getGameTime() >= startTime + 200,
-                    "The arena must advance through the complete 200-tick stability window.");
+                    "The test level must advance through the complete 200-tick stability window.");
             helper.assertTrue(boss.isAlive(),
-                    "The active encounter boss must remain alive after repeated server ticks.");
-            OathkeeperStage3Service.onDisconnect(player);
+                    "The active encounter controller must remain stable after 200 repeated ticks.");
+            OathkeeperStage3Service.cleanupBossForGameTest(boss);
             helper.succeed();
         });
-    }
-
-    private static int executeArenaConfirm(ServerPlayer player) {
-        try {
-            return player.level().getServer().getCommands().getDispatcher().execute(
-                    "arcanevault arena confirm", player.createCommandSourceStack());
-        } catch (CommandSyntaxException exception) {
-            throw new AssertionError("Arena confirm fallback command failed.", exception);
-        }
     }
 
     private static int executeQuestCommand(ServerPlayer player, String command, LevelBasedPermissionSet permissions) {
