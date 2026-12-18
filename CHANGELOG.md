@@ -205,3 +205,17 @@
 - Test-only JAR SHA-256: `b3be09c0ae6f24564bd46fe296848dd1b8d2a643d7705a368a3924863ff4f954`.
 - The release JAR was downloaded and inspected. It contains the Wellspring Vessel item, service, unlock payload, drop/Advancement mixins, crafting recipe, tooltip translations, and all three Talent Advancement JSON files. Its embedded profile is `release`.
 - Manual in-world gameplay, dedicated-server startup, and multiplayer transfer behavior remain unverified and require a separate player-side test.
+
+## 2.7.0 — Stage 3 Watchdog Freeze & Anvil Portal Hotfix (18 December 2026)
+
+- Upstream source commit: `01f19be45fc14a39d8badc2bd1144cdd0b3d67df`.
+- Mirror snapshot commit: `53a470f63c4285a80eace9f8a8c708b401589bea`.
+- Replaced the live entity scan in `OathkeeperStage3Service.tick()` with active-duel UUID lookup and bounded active-player target selection. Dropped Trial-item restoration is capped at 4096 loaded entities per dimension.
+- Fixed Anvil callback priority across ANVIL, CHIPPED_ANVIL, and DAMAGED_ANVIL. Alveus retains priority only when it actually repairs durability; otherwise the Stage 3 portal receives the interaction. Confirm fallback requires a ready Oathbound UUID and an Anvil within five blocks.
+- Preserved main-arm-only parry pose, existing sound/particle impact feedback, and Stage 2 parry values (0 damage, 30-tick Blindness, 1.5x vulnerability for 30 ticks).
+- Kept the OP2+ UUID-bound quest completion command and added regression coverage for portal conditions, confirm range, and 200 bounded encounter-controller iterations with projectile spawns.
+- Build #627: **SUCCESS** — [workflow](https://github.com/Usuup/AV-Build/actions/runs/50235488553).
+- GameTest #473: **SUCCESS**, **135/135 required tests passed** — [workflow](https://github.com/Usuup/AV-Build/actions/runs/50235488510).
+- Verified JAR SHA-256: `2660ac52d9c1d42cf74c75789ea70e3c3662b49dbcf39c3a82ec11d8124e0789` (399,694 bytes).
+
+**Manual validation still pending:** reproduce the watchdog scenario on a dedicated server and verify live multiplayer, Alveus/Punchy interaction, and client-side feedback. CI does not prove a fixed sub-1 ms duration on every server.

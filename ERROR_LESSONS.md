@@ -402,39 +402,42 @@ That is a real architectural divergence from the previously working implementati
 
 ### ArcaneVault 2.7.0 — Kesalahan AV-016 — 18/12/2026
 
-**Judul:** Server Watchdog Freeze pada Iterasi Entitas Encounter Stage 3
+**Title:** Stage 3 Encounter Tick Infinite Iteration / Watchdog Freeze
 
-**Status:** Source hotfix committed; Build/GameTest validation pending.
+**Status:** Source hotfix committed; Build #627 **SUCCESS**; GameTest #473 **SUCCESS (135/135)**. Dedicated-server reproduction remains a manual validation item.
 
-1. **Gejala**
-   - Dedicated-server watchdog reported a 167123 ms server tick.
-   - The stack trace pointed to `OathkeeperStage3Service.tick` while iterating `level.getAllEntities()` through a Guava iterator after the Void Arena duel began.
+1. **Symptom**
+   - Watchdog reported a 167123 ms server tick, with the stack trace inside `OathkeeperStage3Service.tick` and a Guava iterator over `level.getAllEntities()`.
 
-2. **Akar masalah**
-   - The encounter tick iterated the live entity collection while `tickBoss()` could execute Crossbow skills that spawn new projectile entities into the same level.
-   - Target selection also queried nearby entities and streamed a minimum-distance result every tick, although the active duel target is already represented by the bounded server-player list.
+2. **Root cause**
+   - The active tick iterated a live entity collection while boss Crossbow skills could spawn projectile entities into that same level.
+   - The previous target selection also queried nearby entities and streamed a minimum-distance result on every tick.
 
-3. **Perbaikan**
-   - Remove the world-wide entity scan from `tick()`. Resolve the boss directly by UUID from the active duel record in the Void Arena dimension.
+3. **Fix**
+   - Resolve the active boss from the duel record's UUID instead of scanning all loaded entities.
    - Select targets from the filtered active-player list.
-   - Cap dropped-item restoration scans at 4096 loaded entities per dimension.
-   - Add a 200-tick active-encounter GameTest and Anvil portal/fallback-command regression tests.
+   - Cap dropped Trial-item restoration scans at 4096 loaded entities per dimension.
+   - Delegate Anvil interactions to Stage 3 when Alveus does not actually repair durability; require a ready Oathbound UUID and an Anvil within five blocks for confirm.
+   - Preserve Stage 2 parry values and main-arm-only parry pose.
 
-4. **Pencegahan**
-   - Do not mutate a live entity collection while iterating it.
-   - Drive encounter ticks from active duel UUID records and bound work by active players/duels.
-   - Avoid full entity scans for combat target selection.
-   - Bound entity scans used by cleanup and document the cap behavior.
+4. **Prevention**
+   - Never mutate a live entity collection during its iteration.
+   - Drive combat ticks from active duel UUIDs and active players.
+   - Bound all cleanup scans.
 
-5. **Verifikasi**
-   - Source audit confirmed that Crossbow skill execution can call `Projectile.spawnProjectileUsingShoot` from inside the previous live entity iteration.
-   - The new regression tests are included in the mirror snapshot; CI results are pending.
-   - Dedicated-server reproduction and manual runtime validation remain outstanding.
+5. **Verification**
+   - Initial GameTest attempts #469–#472 exposed fixture issues: custom dimension availability, unsupported timeout annotation property, and radius/timeout assumptions. The final fixture is dimension-independent and stresses 200 bounded controller iterations with projectile spawns.
+   - Build #627: **SUCCESS** — https://github.com/Usuup/AV-Build/actions/runs/50235488553.
+   - GameTest #473: **SUCCESS**, **135/135 required tests passed** — https://github.com/Usuup/AV-Build/actions/runs/50235488510.
+   - Source commit `01f19be45fc14a39d8badc2bd1144cdd0b3d67df`; mirror commit `53a470f63c4285a80eace9f8a8c708b401589bea`.
+   - JAR SHA-256 `2660ac52d9c1d42cf74c75789ea70e3c3662b49dbcf39c3a82ec11d8124e0789`, 399694 bytes.
+   - No claim of dedicated-server reproduction or manual multiplayer validation.
 
-6. **Dampak**
-   - Only encounter lookup/tick processing, dropped Trial-item cleanup bounds, and Anvil interaction delegation changed.
-   - Boss damage, cooldowns, loadouts, skills, phases, Stage 2 quest logic, and parry values remain unchanged.
+6. **Impact**
+   - Stage 1, Stage 2, and Stage 3 Core gameplay values remain unchanged.
+   - The active tick no longer performs an unbounded world entity scan. A fixed sub-1 ms runtime cannot be guaranteed across hardware.
 
-7. **Referensi**
-   - Source branch: `feature/oathbound-stage-3-void-arena`.
-   - Source commit: `a6a0ab89f20446ef36b0fd1106c12fe21f6d1210`.
+7. **Reference**
+   - Source branch `feature/oathbound-stage-3-void-arena`.
+   - Source commit `01f19be45fc14a39d8badc2bd1144cdd0b3d67df`.
+   - AV-Build mirror commit `53a470f63c4285a80eace9f8a8c708b401589bea`.
