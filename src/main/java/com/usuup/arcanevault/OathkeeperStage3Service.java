@@ -76,6 +76,8 @@ public final class OathkeeperStage3Service {
     private static final Map<UUID, ServerBossEvent> BARS = new HashMap<>();
     private static final Set<UUID> BOSS_IDS = new HashSet<>();
     private static final Map<UUID, CombatState> STATES = new HashMap<>();
+    private static final Map<UUID, Set<UUID>> SUMMONS = new HashMap<>();
+    private static final int MAX_ACTIVE_SUMMONS = 20;
     private static final Map<UUID, UUID> ADMIN_TARGETS = new HashMap<>();
     private static final Map<UUID, Long> LAST_DIMENSION_TICK = new HashMap<>();
     private static long lastIdleCleanupTick = -20L;
@@ -86,11 +88,12 @@ public final class OathkeeperStage3Service {
         SHATTER_GUARD, IRON_CLEAVE, EARTH_SLAM,
         PIERCING_VOLLEY, SUPPRESSING_SHOT, SCATTER_BOLT,
         AEGIS_BASH, OATH_WALL, DEFLECT_STANCE,
-        REAPERS_PULL, ROOT_SNARE, HARVEST_STRIKE
+        ZOMBIE_SUMMON, SKELETON_SUMMON, UNDEAD_ARMY
     }
     private static final class CombatState {
         Weapon weapon = Weapon.SWORD;
         long nextSwitch, nextSkill, phaseSince, heavyTelegraphUntil, lastTargetAttack, pendingSkillAt, rangedSince;
+        long nextZombieSummon, nextSkeletonSummon, nextUndeadArmy, nextBasicRangedShot;
         Skill pendingSkill;
         long lastMovementSample, nextNavigationUpdate, comboFollowupAt, adaptiveUntil, dashImpactAt;
         double sampleX, sampleZ;
@@ -444,7 +447,8 @@ public final class OathkeeperStage3Service {
             }
             case CROSSBOW -> {
                 addBossEnchantment(level, stack, OathvolleyEnchantment.KEY, OathvolleyEnchantment.MAX_LEVEL);
-                addBossEnchantment(level, stack, vanillaEnchantment("quick_charge"), 5);
+                addBossEnchantment(level, stack, vanillaEnchantment("multishot"), 10);
+                addBossEnchantment(level, stack, vanillaEnchantment("quick_charge"), 3);
                 addBossEnchantment(level, stack, vanillaEnchantment("piercing"), 4);
                 addBossEnchantment(level, stack, vanillaEnchantment("flame"), 1);
                 stack.set(DataComponents.CHARGED_PROJECTILES,
@@ -704,6 +708,7 @@ public final class OathkeeperStage3Service {
             return;
         }
         if (target == null) return;
+        OathvolleyService.tickLivingEntity(boss);
         boss.setTarget(target);
         CombatState s = STATES.computeIfAbsent(boss.getUUID(), id -> new CombatState());
         long now = level.getGameTime();
@@ -733,6 +738,10 @@ public final class OathkeeperStage3Service {
             }
         }
         updateBossShieldUse(boss, s, now);
+        if (s.weapon == Weapon.CROSSBOW && distance > 8.0D && s.pendingSkill == null && now >= s.nextBasicRangedShot) {
+            OathvolleyService.fireBossSingleShot(boss, target, level, boss.getMainHandItem());
+            s.nextBasicRangedShot = now + 40L;
+        }
         if (s.dashImpactPending && now >= s.dashImpactAt) {
             s.dashImpactPending = false;
             damageIfNear(level, boss, target, 12.0F, 3.5D);
@@ -766,7 +775,9 @@ public final class OathkeeperStage3Service {
 
     static int skillCountForGameTest() { return Skill.values().length; }
     static boolean phaseTwoForGameTest(float health) { return health <= MAX_HEALTH * 0.5F; }
-    static void cleanupBossForGameTest(Skeleton boss) { if (boss != null) { ServerBossEvent bar=BARS.remove(boss.getUUID()); if(bar!=null)bar.removeAllPlayers(); STATES.remove(boss.getUUID()); BOSS_IDS.remove(boss.getUUID()); boss.discard(); } }
+    static void cleanupBossForGameTest(Skeleton boss) { if (boss != null) { cleanupSummonsForBoss((ServerLevel) boss.level(), boss.getUUID()); ServerBossEvent bar=BARS.remove(boss.getUUID()); if(bar!=null)bar.removeAllPlayers(); STATES.remove(boss.getUUID()); BOSS_IDS.remove(boss.getUUID()); boss.discard(); } }
+    static void summonUndeadForGameTest(ServerLevel level, Skeleton boss, ServerPlayer target, int zombies, int skeletons) { summonUndead(level, boss, target, zombies, skeletons); }
+    static int summonCountForBossForGameTest(UUID bossId) { return SUMMONS.getOrDefault(bossId, Set.of()).size(); }
     static int weaponCountForGameTest() { return 4; }
     static String chooseAdaptiveWeaponForGameTest(int shieldBlocks, boolean ranged, int attacks, boolean passive) {
         if (shieldBlocks >= 2) return "AXE";
@@ -948,13 +959,27 @@ public final class OathkeeperStage3Service {
                     : distance > 8.0D ? Skill.PIERCING_VOLLEY : Skill.SUPPRESSING_SHOT;
             case SHIELD -> recentAttacks >= 4 ? Skill.DEFLECT_STANCE
                     : distance <= 3.0D ? Skill.AEGIS_BASH : Skill.OATH_WALL;
-            case HOE -> distance >= 5.0D ? Skill.REAPERS_PULL
-                    : distance > 4.0D ? Skill.ROOT_SNARE : Skill.HARVEST_STRIKE;
+            case HOE -> distance >= 5.0D ? Skill.ZOMBIE_SUMMON
+                    : distance > 4.0D ? Skill.SKELETON_SUMMON : Skill.UNDEAD_ARMY;
         };
     }
 
+    private static Skill chooseHoeSummonSkill(CombatState state, double distance, long now) {
+        Skill preferred = distance >= 5.0D ? Skill.ZOMBIE_SUMMON
+                : distance > 4.0D ? Skill.SKELETON_SUMMON : Skill.UNDEAD_ARMY;
+        if (preferred == Skill.ZOMBIE_SUMMON && now >= state.nextZombieSummon) return preferred;
+        if (preferred == Skill.SKELETON_SUMMON && now >= state.nextSkeletonSummon) return preferred;
+        if (preferred == Skill.UNDEAD_ARMY && now >= state.nextUndeadArmy) return preferred;
+        if (now >= state.nextZombieSummon) return Skill.ZOMBIE_SUMMON;
+        if (now >= state.nextSkeletonSummon) return Skill.SKELETON_SUMMON;
+        if (now >= state.nextUndeadArmy) return Skill.UNDEAD_ARMY;
+        return null;
+    }
+
     private static void performSkill(ServerLevel level, Skeleton boss, ServerPlayer p, CombatState s, long now) {
-        Skill skill = chooseSkill(s.weapon, boss.distanceTo(p), p, s);
+        Skill skill = s.weapon == Weapon.HOE ? chooseHoeSummonSkill(s, boss.distanceTo(p), now)
+                : chooseSkill(s.weapon, boss.distanceTo(p), p, s);
+        if (skill == null) { s.nextSkill = now + 20L; return; }
         s.lastSkill = skill;
         s.pendingSkill = skill;
         s.pendingSkillAt = now + 20L;
@@ -973,25 +998,29 @@ public final class OathkeeperStage3Service {
                 s.comboFollowupAt = now + 8L;
             }
             case FALLEN_RETINUE -> OathstrikeService.executeWhirlwind(boss, level);
-            case SHATTER_GUARD -> { damageIfNear(level,boss,p,14,3.2); p.getCooldowns().addCooldown(new ItemStack(Items.SHIELD),80); }
+            case SHATTER_GUARD -> { damageIfNear(level,boss,p,9.0F,3.2D); p.getCooldowns().addCooldown(new ItemStack(Items.SHIELD),80); }
             case IRON_CLEAVE -> {
-                damageIfNear(level, boss, p, 16.0F, 3.2D);
+                damageIfNear(level, boss, p, 10.0F, 3.2D);
                 p.getCooldowns().addCooldown(new ItemStack(Items.SHIELD), 100);
-                radialDamage(level, boss, p, 4.0F, 3.6D);
+                radialDamage(level, boss, p, 3.0F, 3.6D);
             }
-            case EARTH_SLAM -> { radialDamage(level,boss,p,12,5.5); p.setDeltaMovement(p.getDeltaMovement().add(0,0.9,0)); }
+            case EARTH_SLAM -> { radialDamage(level,boss,p,8.0F,5.5D); p.setDeltaMovement(p.getDeltaMovement().add(0,0.55D,0)); }
             case PIERCING_VOLLEY -> OathvolleyService.startBossLightRapidFire(boss, p, level, boss.getMainHandItem());
             case SUPPRESSING_SHOT -> OathvolleyService.fireBossPinningBolt(boss, p, level);
             case SCATTER_BOLT -> OathvolleyService.fireBossSkyfall(boss, p, level);
             case AEGIS_BASH -> { damageIfNear(level,boss,p,10.0F,2.5D); p.setDeltaMovement(direction.scale(1.1D).add(0,0.3D,0)); }
             case OATH_WALL -> { s.guarding=true; s.guardUntil=now+40L; boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE,40,2)); updateBossShieldUse(boss,s,now); }
             case DEFLECT_STANCE -> { s.guarding=true; s.guardUntil=now+35L; boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE,35,1)); updateBossShieldUse(boss,s,now); }
-            case REAPERS_PULL -> { p.setDeltaMovement(direction.scale(-0.8).add(0,0.15,0)); damageIfNear(level,boss,p,6,14.0); }
-            case ROOT_SNARE -> p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS,80,3));
-            case HARVEST_STRIKE -> damageIfNear(level,boss,p,18,3.0);
+            case ZOMBIE_SUMMON -> { summonUndead(level, boss, p, 2, 0); s.nextZombieSummon = now + 500L; }
+            case SKELETON_SUMMON -> { summonUndead(level, boss, p, 0, 2); s.nextSkeletonSummon = now + 500L; }
+            case UNDEAD_ARMY -> { summonUndead(level, boss, p, 2, 2); s.nextUndeadArmy = now + 1200L; }
         }
         boss.setAggressive(true);
         updateBossShieldUse(boss,s,now);
+    }
+
+    static void executeSkillForGameTest(ServerLevel level, Skeleton boss, ServerPlayer target, String skill) {
+        executeSkill(level, boss, target, new CombatState(), Skill.valueOf(skill), level.getGameTime());
     }
 
     private static AbstractArrow createBossArrow(ServerLevel level, Skeleton boss, Vec3 origin, Vec3 aim, double damage, float speed, float inaccuracy) {
@@ -999,9 +1028,10 @@ public final class OathkeeperStage3Service {
         AbstractArrow arrow = ProjectileUtil.getMobArrow(boss, new ItemStack(Items.ARROW), 1.0F, crossbow);
         arrow.setPos(origin.x, origin.y, origin.z);
         arrow.setBaseDamage(damage);
-        arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
+        arrow.pickup = AbstractArrow.Pickup.CREATIVE_ONLY;
         Projectile.spawnProjectileUsingShoot(arrow, level, new ItemStack(Items.ARROW),
                 aim.x, aim.y, aim.z, speed, inaccuracy);
+        OathvolleyService.trackSkillArrow(arrow);
         return arrow;
     }
 
@@ -1029,6 +1059,67 @@ public final class OathkeeperStage3Service {
             Vec3 aim = new Vec3(target.getX() - x, -12.0D, target.getZ() - z);
             createBossArrow(level, boss, origin, aim, 5.0D, 2.8F, 0.12F);
         }
+    }
+
+    private static void summonUndead(ServerLevel level, Skeleton boss, ServerPlayer target, int zombies, int skeletons) {
+        if (level == null || boss == null || target == null || !target.isAlive()) return;
+        Set<UUID> owned = SUMMONS.computeIfAbsent(boss.getUUID(), ignored -> new HashSet<>());
+        owned.removeIf(id -> {
+            Entity entity = level.getEntity(id);
+            return entity == null || !entity.isAlive();
+        });
+        int active = 0;
+        for (Set<UUID> ids : SUMMONS.values()) active += ids.size();
+        int remaining = Math.max(0, MAX_ACTIVE_SUMMONS - active);
+        int requested = Math.min(remaining, zombies + skeletons);
+        int spawnZombies = Math.min(zombies, requested);
+        int spawnSkeletons = Math.min(skeletons, requested - spawnZombies);
+        for (int i = 0; i < spawnZombies; i++) {
+            var summon = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.EVENT);
+            if (summon == null) continue;
+            summon.setPos(boss.getX() + (i == 0 ? -1.5D : 1.5D), boss.getY(), boss.getZ() + 1.5D);
+            summon.getAttribute(Attributes.MAX_HEALTH).setBaseValue(0.5D);
+            summon.setHealth(0.5F);
+            summon.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+            summon.setDropChance(EquipmentSlot.HEAD, 0.0F);
+            summon.setTarget(target);
+            summon.setPersistenceRequired();
+            if (level.addFreshEntity(summon)) owned.add(summon.getUUID());
+        }
+        for (int i = 0; i < spawnSkeletons; i++) {
+            var summon = EntityTypes.SKELETON.create(level, EntitySpawnReason.EVENT);
+            if (summon == null) continue;
+            summon.setPos(boss.getX() + (i == 0 ? -2.0D : 2.0D), boss.getY(), boss.getZ() - 1.5D);
+            summon.getAttribute(Attributes.MAX_HEALTH).setBaseValue(0.5D);
+            summon.setHealth(0.5F);
+            summon.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET));
+            summon.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+            summon.setDropChance(EquipmentSlot.HEAD, 0.0F);
+            summon.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
+            summon.setTarget(target);
+            summon.setPersistenceRequired();
+            if (level.addFreshEntity(summon)) owned.add(summon.getUUID());
+        }
+    }
+
+    private static void cleanupSummonsForBoss(ServerLevel level, UUID bossId) {
+        Set<UUID> summons = SUMMONS.remove(bossId);
+        if (summons == null || level == null) return;
+        for (UUID id : summons) {
+            Entity entity = level.getEntity(id);
+            if (entity != null) entity.discard();
+        }
+    }
+
+    static int activeSummonCountForGameTest() {
+        int count = 0;
+        for (Set<UUID> ids : SUMMONS.values()) count += ids.size();
+        return count;
+    }
+
+    static int summonCapForGameTest() { return MAX_ACTIVE_SUMMONS; }
+    static int getHoeSummonCooldownForGameTest(String skill) {
+        return switch (skill) { case "ZOMBIE_SUMMON", "SKELETON_SUMMON" -> 500; case "UNDEAD_ARMY" -> 1200; default -> 0; };
     }
 
     private static void damageIfNear(ServerLevel level, Skeleton boss, ServerPlayer p, float damage, double range) {
@@ -1064,8 +1155,12 @@ public final class OathkeeperStage3Service {
         }
         int removed = 0;
         for (Entity entity : stale) {
-            if (entity instanceof LivingEntity living) OathstrikeService.clearLivingEntityState(living);
+            if (entity instanceof LivingEntity living) {
+                OathstrikeService.clearLivingEntityState(living);
+                OathvolleyService.clearShooter(living);
+            }
             if (entity instanceof Skeleton skeleton) {
+                cleanupSummonsForBoss(arena, skeleton.getUUID());
                 BOSS_IDS.remove(skeleton.getUUID());
                 STATES.remove(skeleton.getUUID());
                 ServerBossEvent bar = BARS.remove(skeleton.getUUID());
@@ -1088,8 +1183,8 @@ public final class OathkeeperStage3Service {
         return count;
     }
 
-    static void spawnTestProjectileForGameTest(ServerLevel level, Skeleton boss, ServerPlayer target) {
-        createBossArrow(level, boss, boss.getEyePosition(), target.getEyePosition().subtract(boss.getEyePosition()),
+    static AbstractArrow spawnTestProjectileForGameTest(ServerLevel level, Skeleton boss, ServerPlayer target) {
+        return createBossArrow(level, boss, boss.getEyePosition(), target.getEyePosition().subtract(boss.getEyePosition()),
                 1.0D, 2.0F, 0.0F);
     }
 
@@ -1111,6 +1206,7 @@ public final class OathkeeperStage3Service {
 
     static String chooseSkillForGameTest(String weapon, double distance, boolean targetShield,
                                          int recentAttacks) {
+        if (weapon.equals("HOE")) return distance >= 5.0D ? "ZOMBIE_SUMMON" : distance > 4.0D ? "SKELETON_SUMMON" : "UNDEAD_ARMY";
         return chooseSkillForSituation(Weapon.valueOf(weapon), distance, targetShield, recentAttacks).name();
     }
 
@@ -1206,9 +1302,11 @@ public final class OathkeeperStage3Service {
         if (duel == null) return;
         restoreTrialForPlayer(player, duel, server);
         UUID bossId = duel.bossId();
+        if (bossId != null) cleanupSummonsForBoss(server.getLevel(VoidArenaDimensions.VOID_ARENA), bossId);
         if (bossId != null) BOSS_IDS.remove(bossId);
         if (bossId != null) for (ServerLevel level : server.getAllLevels()) {
             Entity entity = level.getEntity(bossId);
+            if (entity instanceof LivingEntity living) OathvolleyService.clearShooter(living);
             if (entity != null) entity.discard();
             ServerBossEvent bar = BARS.remove(bossId);
             if (bar != null) bar.removeAllPlayers();

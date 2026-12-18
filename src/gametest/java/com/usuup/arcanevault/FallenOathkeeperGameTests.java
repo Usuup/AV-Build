@@ -28,6 +28,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.phys.Vec3;
 
 /** Runtime regression coverage for the Stage 3 duel gate, trial restoration and boss foundation. */
 public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker {
@@ -455,10 +456,14 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                         && OathkeeperStage3Service.chooseSkillForGameTest("SHIELD", 2.0D, false, 0).equals("AEGIS_BASH")
                         && OathkeeperStage3Service.chooseSkillForGameTest("SHIELD", 5.0D, false, 0).equals("OATH_WALL"),
                 "Shield skills must respond to pressure and proximity.");
-        helper.assertTrue(OathkeeperStage3Service.chooseSkillForGameTest("HOE", 6.0D, false, 0).equals("REAPERS_PULL")
-                        && OathkeeperStage3Service.chooseSkillForGameTest("HOE", 4.5D, false, 0).equals("ROOT_SNARE")
-                        && OathkeeperStage3Service.chooseSkillForGameTest("HOE", 3.0D, false, 0).equals("HARVEST_STRIKE"),
-                "Hoe skills must select Reap, Root Snare, and Harvest Strike by range.");
+        helper.assertTrue(OathkeeperStage3Service.chooseSkillForGameTest("HOE", 6.0D, false, 0).equals("ZOMBIE_SUMMON")
+                        && OathkeeperStage3Service.chooseSkillForGameTest("HOE", 4.5D, false, 0).equals("SKELETON_SUMMON")
+                        && OathkeeperStage3Service.chooseSkillForGameTest("HOE", 3.0D, false, 0).equals("UNDEAD_ARMY"),
+                "Oathreap must select Zombie Summon, Skeleton Summon, and Undead Army by range.");
+        helper.assertTrue(OathkeeperStage3Service.getHoeSummonCooldownForGameTest("ZOMBIE_SUMMON") == 500
+                        && OathkeeperStage3Service.getHoeSummonCooldownForGameTest("SKELETON_SUMMON") == 500
+                        && OathkeeperStage3Service.getHoeSummonCooldownForGameTest("UNDEAD_ARMY") == 1200,
+                "Oathreap summon cooldowns must be 25 seconds, 25 seconds, and 60 seconds.");
         helper.assertTrue(OathkeeperStage3Service.getTelegraphTicksForGameTest() == 20
                         && OathkeeperStage3Service.getNextSkillDelayForGameTest(false, 0) == 35
                         && OathkeeperStage3Service.getNextSkillDelayForGameTest(false, 10) == 45
@@ -485,11 +490,12 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         OathkeeperStage3Service.equipWeaponForGameTest(helper.getLevel(), boss, "CROSSBOW");
         var charged = boss.getMainHandItem().get(DataComponents.CHARGED_PROJECTILES);
         helper.assertTrue(OathvolleyEnchantment.getLevel(boss.getMainHandItem()) == OathvolleyEnchantment.MAX_LEVEL
-                        && level(helper, boss.getMainHandItem(), key("quick_charge")) == 5
+                        && level(helper, boss.getMainHandItem(), key("multishot")) == 10
+                        && level(helper, boss.getMainHandItem(), key("quick_charge")) == 3
                         && level(helper, boss.getMainHandItem(), key("piercing")) == 4
                         && level(helper, boss.getMainHandItem(), key("flame")) == 1
                         && charged != null && !charged.isEmpty(),
-                "Crossbow loadout must have Oathvolley, Quick Charge V, Piercing IV, Flame, and a visible loaded arrow.");
+                "Crossbow loadout must have Oathvolley III, Multishot X, Quick Charge III, Piercing IV, Flame I, and a visible loaded arrow.");
         OathkeeperStage3Service.equipWeaponForGameTest(helper.getLevel(), boss, "SHIELD");
         helper.assertTrue(boss.getMainHandItem().is(Items.NETHERITE_SWORD)
                         && OathstrikeEnchantment.getLevel(boss.getMainHandItem()) == OathstrikeEnchantment.MAX_LEVEL
@@ -505,6 +511,90 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         var liveCharged = boss.getMainHandItem().get(DataComponents.CHARGED_PROJECTILES);
         helper.assertTrue(liveCharged != null && !liveCharged.isEmpty(),
                 "The live distant-range Crossbow must visibly carry a loaded arrow.");
+        OathkeeperStage3Service.cleanupBossForGameTest(boss);
+        helper.succeed();
+    }
+
+
+    @GameTest
+    public void oathreapSummonsBoundedUndeadAndCleansThemAtDuelEnd(GameTestHelper helper) {
+        ServerPlayer challenger = helper.makeMockServerPlayerInLevel();
+        challenger.getAbilities().invulnerable = true;
+        Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(helper.getLevel(), challenger);
+        OathkeeperStage3Service.summonUndeadForGameTest(helper.getLevel(), boss, challenger, 2, 0);
+        helper.assertTrue(OathkeeperStage3Service.summonCountForBossForGameTest(boss.getUUID()) == 2,
+                "Zombie Summon must create exactly two adult Zombies.");
+        OathkeeperStage3Service.summonUndeadForGameTest(helper.getLevel(), boss, challenger, 0, 2);
+        helper.assertTrue(OathkeeperStage3Service.summonCountForBossForGameTest(boss.getUUID()) == 4,
+                "Skeleton Summon must add exactly two Skeletons.");
+        OathkeeperStage3Service.summonUndeadForGameTest(helper.getLevel(), boss, challenger, 2, 2);
+        helper.assertTrue(OathkeeperStage3Service.summonCountForBossForGameTest(boss.getUUID()) == 8,
+                "Undead Army must add two Zombies and two Skeletons.");
+        helper.assertTrue(OathkeeperStage3Service.activeSummonCountForGameTest() <= 20
+                        && OathkeeperStage3Service.summonCapForGameTest() == 20,
+                "The shared active undead cap must never exceed twenty.");
+        OathkeeperStage3Service.cleanupBossForGameTest(boss);
+        helper.assertTrue(OathkeeperStage3Service.activeSummonCountForGameTest() == 0,
+                "Ending the boss encounter must clear all summons owned by the boss.");
+        helper.succeed();
+    }
+
+
+    @GameTest
+    public void oathvolleySkillArrowsAreCreativeOnlyAndExpireAfterFortyGroundTicks(GameTestHelper helper) {
+        ServerPlayer challenger = helper.makeMockServerPlayerInLevel();
+        challenger.getAbilities().invulnerable = true;
+        Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(helper.getLevel(), challenger);
+        var arrow = OathkeeperStage3Service.spawnTestProjectileForGameTest(helper.getLevel(), boss, challenger);
+        helper.assertTrue(arrow.pickup == net.minecraft.world.entity.projectile.arrow.AbstractArrow.Pickup.CREATIVE_ONLY,
+                "Boss skill arrows must never be recoverable through ordinary survival pickup.");
+        OathvolleyService.setArrowInGroundForGameTest(arrow, true);
+        for (int i = 0; i < 39; i++) OathvolleyService.tickTrackedArrowsForGameTest();
+        helper.assertTrue(arrow.isAlive(), "A skill arrow must remain for the first 39 in-ground ticks.");
+        OathvolleyService.tickTrackedArrowsForGameTest();
+        helper.assertTrue(!arrow.isAlive(), "A skill arrow must be discarded on its 40th in-ground tick.");
+        OathkeeperStage3Service.cleanupBossForGameTest(boss);
+        helper.succeed();
+    }
+
+
+    @GameTest
+    public void oathvolleyUsesHundredTickRapidFireAndGravityCompensatedLead(GameTestHelper helper) {
+        ServerPlayer target = helper.makeMockServerPlayerInLevel();
+        target.setDeltaMovement(new Vec3(0.1D, 0.0D, 0.0D));
+        Vec3 center = target.getBoundingBox().getCenter();
+        Vec3 predicted = OathvolleyService.getPredictedTargetPoint(target, 20.0D);
+        helper.assertTrue(OathvolleyService.getRapidFireDurationTicks() == 100
+                        && OathvolleyService.getRapidFireInterval(0) == 2
+                        && OathvolleyService.getRapidFireInterval(3) == 2
+                        && OathvolleyService.getBossRapidFireIntervalTicks() == 2
+                        && OathvolleyService.getBossRapidFireShotCount() == 50,
+                "Player and boss Rapid Fire must last 100 ticks and fire every two ticks.");
+        helper.assertTrue(Math.abs(predicted.x - (center.x + 2.0D)) < 0.0001D
+                        && Math.abs(predicted.y - (center.y + 10.0D)) < 0.0001D,
+                "Smart Ballistic must lead by target velocity over flight time and compensate gravity at 0.05.");
+        helper.succeed();
+    }
+
+
+    @GameTest
+    public void fallenOathkeeperAxeSkillsUseApprovedDamageValues(GameTestHelper helper) {
+        ServerPlayer target = helper.makeMockServerPlayerInLevel();
+        target.getAbilities().invulnerable = false;
+        Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(helper.getLevel(), target);
+        target.setPos(boss.getX() + 2.0D, boss.getY(), boss.getZ());
+        target.setHealth(target.getMaxHealth());
+        OathkeeperStage3Service.executeSkillForGameTest(helper.getLevel(), boss, target, "SHATTER_GUARD");
+        helper.assertTrue(Math.abs(target.getMaxHealth() - target.getHealth() - 9.0F) < 0.01F,
+                "Shatter Guard must deal nine damage.");
+        target.setHealth(target.getMaxHealth());
+        OathkeeperStage3Service.executeSkillForGameTest(helper.getLevel(), boss, target, "IRON_CLEAVE");
+        helper.assertTrue(Math.abs(target.getMaxHealth() - target.getHealth() - 13.0F) < 0.01F,
+                "Iron Cleave must deal ten direct damage plus three cleave damage.");
+        target.setHealth(target.getMaxHealth());
+        OathkeeperStage3Service.executeSkillForGameTest(helper.getLevel(), boss, target, "EARTH_SLAM");
+        helper.assertTrue(Math.abs(target.getMaxHealth() - target.getHealth() - 8.0F) < 0.01F,
+                "Earth Slam must deal eight damage.");
         OathkeeperStage3Service.cleanupBossForGameTest(boss);
         helper.succeed();
     }
