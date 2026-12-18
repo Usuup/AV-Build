@@ -6,6 +6,7 @@
     "AnvilMenuMixin",
     "BeaconPaymentSlotMixin",
     "FurnaceSigilSlotMixin",
+    "FurnaceFuelSlotMixin",
     "ResultSlotAccessor",
     "CraftingResultSlotMixin",
     "AnvilMenuAccessor",
