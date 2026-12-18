@@ -605,7 +605,9 @@ public final class OathkeeperStage3Service {
         int mostUsedCount = mostUsed == null ? 0 : s.playerWeaponUsage.getOrDefault(mostUsed, 0);
         String desired = chooseAdaptiveWeaponForGameTest(s.shieldBlocks, ranged, s.attacksInWindow,
                 passive, mostUsed == null ? null : mostUsed.name(), mostUsedCount);
-        if (!"SWORD".equals(desired)) {
+        boolean adaptiveSignal = s.shieldBlocks >= 2 || ranged || s.attacksInWindow >= 4
+                || passive || mostUsedCount >= 3;
+        if (adaptiveSignal) {
             s.adaptiveWeapon = Weapon.valueOf(desired);
             s.adaptiveUntil = now + 100L;
         } else if (now >= s.adaptiveUntil) {
