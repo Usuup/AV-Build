@@ -2,7 +2,7 @@
 
 - Add GameTests for custom dimension availability, Circular Sanctum fallback geometry (altar, concentric floor ring, hidden lighting, all eight pillars, perimeter wall and obsidian supports), and one-time SavedData generation.
 - Respect the optional `oathkeeper_arena.nbt` priority: fallback-specific assertions are skipped when a supplied template is present.
-- Source commit: `cf0a1823e64228c244a3f1a731d010ecad9bd297`.
+- Source branch final commit: `1f24bb60a48dcd50b576340ba4b81f2958438e5f`.
 - Follow-up test harness fix: implement Fabric's `CustomTestMethodInvoker.invokeTestMethod` contract explicitly.
 - Diagnostic follow-up: report LevelStem registry keys and loaded server levels separately to isolate registry registration from ServerLevel creation.
 - Dimension-loading correction: duplicate the dimension definitions in an `ALWAYS_ENABLED` built-in data pack, so the LevelStem and DimensionType registries receive them before world creation.
@@ -12,23 +12,29 @@
 - Diagnostic follow-up: report the dimension keys inside the selected vanilla normal WorldPreset to verify whether the override is active in the GameTest server's registry context.
 - GameTestServer uses a synthetic test dimension rather than instantiating every datapack dimension. The suite now verifies the custom DimensionType and the default normal WorldPreset's LevelStem, then runs the exact same fallback generator and SavedData code in its sandbox level.
 - Geometry test correction: sample crying obsidian inside the altar's actual radius-4 boundary.
-- Build and full GameTest verification: pending for this snapshot.
+- Build #609: **SUCCESS** ([run 50203122979](https://github.com/Usuup/AV-Build/actions/runs/50203122979)).
+- GameTest #455: **SUCCESS** — **125/125 required tests passed** ([run 50203122953](https://github.com/Usuup/AV-Build/actions/runs/50203122953)).
+- GameTestServer uses a synthetic test dimension; the suite verifies the Void Arena DimensionType and its LevelStem in the default normal WorldPreset, then tests the same generator and SavedData logic in the sandbox level. A dedicated-server/in-game teleport check remains separate.
 
 ## [Unreleased] — Stage 3 Circular Sanctum arena foundation
 
 - Add one-time arena generation in the `arcanevault:void_arena` dimension, persisted by dimension-local `SavedData`.
 - Prefer `data/arcanevault/structure/oathkeeper_arena.nbt` when present; otherwise build the symmetric Circular Sanctum fallback with concentric floor rings, hidden lighting, eight guardian pillars, and a reinforced perimeter.
 - Add operator-only `/arcanevault arena visit` and `/arcanevault arena leave` commands with UUID-keyed persistent return locations.
-- Source commit: `c7af07ca72a40a85401464404c666efbd473702c`.
+- Source commit: `02efc8d2fbc7941aa3dd430c33c32cbdbf1b74f0`.
 - Follow-up compile correction: use the 26.3 `ColorCollection` API for black stained glass and a cap-supported hanging soul lantern (the legacy `Blocks.CHAIN` constant is not exposed in this version).
-- Build and GameTest verification: pending for this snapshot. No Anvil portal, Trial Oathstrike V, or Fallen Oathkeeper entity is included.
+- Build #599: **SUCCESS** ([run 50199289812](https://github.com/Usuup/AV-Build/actions/runs/50199289812)).
+- GameTest #445: **SUCCESS** ([run 50199289822](https://github.com/Usuup/AV-Build/actions/runs/50199289822)).
+- No Anvil portal, Trial Oathstrike V, or Fallen Oathkeeper entity is included.
 
 ## [Unreleased] — Stage 3 Void Arena dimension foundation
 
 - Register the data-driven `arcanevault:void_arena` dimension with an air-only flat generator and the vanilla `minecraft:the_void` biome.
 - Add the dedicated dimension type and the `VoidArenaDimensions.VOID_ARENA` resource key.
 - Source commit: `28e1d26401b3af2b492723fadae1f8fd5fe18a0d`.
-- Build and GameTest verification: pending for this snapshot; no Stage 3 portal, Trial Oathstrike V, or boss code is included.
+- Build #597: **SUCCESS** ([run 50198517981](https://github.com/Usuup/AV-Build/actions/runs/50198517981)).
+- GameTest #443: **SUCCESS** ([run 50198517910](https://github.com/Usuup/AV-Build/actions/runs/50198517910)).
+- No Stage 3 portal, Trial Oathstrike V, or boss code is included.
 
 ## 2.7.0 Stable — Stage 2 Final Parry Counter (18 December 2026)
 
