@@ -12,9 +12,11 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.BeaconMenu;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.FurnaceMenu;
+import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -86,7 +88,7 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
                         ((com.usuup.arcanevault.mixin.ResultSlotAccessor) crafting.getSlot(0)).arcanevault$getCraftSlots()),
                 "Crafting output handling must not consume the protected Sigil.");
 
-        FurnaceMenu furnace = new FurnaceMenu(2, player.getInventory());
+        FurnaceMenu furnace = new FurnaceMenu(2, player.getInventory(), new SimpleContainer(3), new SimpleContainerData(4));
         helper.assertTrue(!furnace.getSlot(0).mayPlace(sigil),
                 "The furnace ingredient slot must reject the protected Sigil.");
         helper.assertTrue(!furnace.getSlot(1).mayPlace(sigil),
