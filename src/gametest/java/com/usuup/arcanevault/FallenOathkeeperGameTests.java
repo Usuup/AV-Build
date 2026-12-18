@@ -348,6 +348,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         if (boss == null) return;
         Holder<Enchantment> thorns = arena.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
                 .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.THORNS);
+        Holder<Enchantment> unbreaking = arena.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.UNBREAKING);
         for (String loadout : new String[]{"SWORD", "AXE", "CROSSBOW", "HOE"}) {
             OathkeeperStage3Service.equipBossWeaponForGameTest(arena, boss, loadout);
             ItemStack shield = boss.getOffhandItem();
@@ -356,6 +358,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                     loadout + " offhand Shield must not carry Preservation.");
             helper.assertTrue(shield.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).getLevel(thorns) == 5,
                     loadout + " offhand Shield must retain Thorns V.");
+            helper.assertTrue(shield.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).getLevel(unbreaking) == 5,
+                    loadout + " offhand Shield must retain Unbreaking V.");
             helper.assertTrue(!boss.getMainHandItem().is(Items.SHIELD),
                     loadout + " MAIN_HAND must never contain a Shield.");
         }
