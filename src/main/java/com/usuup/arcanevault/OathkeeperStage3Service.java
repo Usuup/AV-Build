@@ -6,7 +6,7 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.event.player.UseItemCallback;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayerEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -202,7 +202,7 @@ public final class OathkeeperStage3Service {
                         .then(Commands.literal("enter").executes(c -> enterArenaConfirmation(c.getSource())))
                         .then(Commands.literal("confirm").executes(c -> confirm(c.getSource())))
                         .then(Commands.literal("surrender").executes(c -> surrender(c.getSource()))))
-                .then(Commands.literal("boss").requires(Commands.hasPermission(2))
+                .then(Commands.literal("boss").requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
                         .then(Commands.literal("spawn")
                                 .then(Commands.literal("oathkeeper")
                                         .executes(c -> spawnAdminBoss(c.getSource(), null))

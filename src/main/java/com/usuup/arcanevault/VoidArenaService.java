@@ -19,6 +19,7 @@ import net.minecraft.world.entity.Relative;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
@@ -48,19 +49,30 @@ public final class VoidArenaService {
         CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
                 registerCommands(dispatcher));
         PlayerBlockBreakEvents.BEFORE.register((world, player, pos, state, blockEntity) ->
-                !world.dimension().equals(VoidArenaDimensions.VOID_ARENA));
+                !isProtectedDimension(world.dimension()));
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
             if (!world.dimension().equals(VoidArenaDimensions.VOID_ARENA)) return net.minecraft.world.InteractionResult.PASS;
-            var item = player.getItemInHand(hand).getItem();
-            return item instanceof BlockItem || item instanceof BucketItem
+            return isBlockOrFluidPlacement(player.getItemInHand(hand))
                     ? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS;
         });
         UseItemCallback.EVENT.register((player, world, hand) -> {
             if (!world.dimension().equals(VoidArenaDimensions.VOID_ARENA)) return net.minecraft.world.InteractionResult.PASS;
-            var item = player.getItemInHand(hand).getItem();
-            return item instanceof BlockItem || item instanceof BucketItem
+            return isBlockOrFluidPlacement(player.getItemInHand(hand))
                     ? net.minecraft.world.InteractionResult.FAIL : net.minecraft.world.InteractionResult.PASS;
         });
+    }
+
+    static boolean isProtectedDimension(ResourceKey<Level> dimension) {
+        return VoidArenaDimensions.VOID_ARENA.equals(dimension);
+    }
+
+    static boolean isBlockOrFluidPlacement(ItemStack stack) {
+        return stack != null && !stack.isEmpty()
+                && (stack.getItem() instanceof BlockItem || stack.getItem() instanceof BucketItem);
+    }
+
+    static BlockPos arenaTemplateOrigin() {
+        return new BlockPos(-49, -56, -49);
     }
 
     public static boolean ensureArenaGenerated(ServerLevel level) {
@@ -108,7 +120,7 @@ public final class VoidArenaService {
             ArcaneVault.LOGGER.warn("Ignoring oathkeeper_arena template with unexpected size {}.", size);
             return false;
         }
-        BlockPos origin = new BlockPos(-49, -56, -49);
+        BlockPos origin = arenaTemplateOrigin();
 
         // The template is centered on the arena origin. No rotation or mirror
         // is applied, so a symmetric source template stays symmetric.
@@ -213,11 +225,10 @@ public final class VoidArenaService {
 
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("arcanevault")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("arena")
-                        .then(Commands.literal("visit")
+                        .then(Commands.literal("visit").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                                 .executes(context -> visitArena(context.getSource())))
-                        .then(Commands.literal("leave")
+                        .then(Commands.literal("leave").requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                                 .executes(context -> leaveArena(context.getSource())))));
     }
 

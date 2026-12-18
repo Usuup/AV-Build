@@ -22,6 +22,23 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
             ArcaneVault.MOD_ID, "oathkeeper_arena");
 
     @GameTest
+    public void voidArenaProtectionAndTemplateOriginAreConfigured(GameTestHelper helper) {
+        helper.assertTrue(VoidArenaService.isProtectedDimension(VoidArenaDimensions.VOID_ARENA),
+                "The Void Arena dimension must be classified as protected.");
+        helper.assertTrue(!VoidArenaService.isProtectedDimension(net.minecraft.world.level.Level.OVERWORLD),
+                "The Overworld must not inherit Void Arena protection.");
+        helper.assertTrue(VoidArenaService.isBlockOrFluidPlacement(new ItemStack(Items.STONE)),
+                "Block items must be rejected in the Void Arena.");
+        helper.assertTrue(VoidArenaService.isBlockOrFluidPlacement(new ItemStack(Items.WATER_BUCKET)),
+                "Fluid buckets must be rejected in the Void Arena.");
+        helper.assertTrue(!VoidArenaService.isBlockOrFluidPlacement(new ItemStack(Items.DIAMOND_SWORD)),
+                "Ordinary combat items must remain usable.");
+        helper.assertTrue(VoidArenaService.arenaTemplateOrigin().equals(new BlockPos(-49, -56, -49)),
+                "Custom arena template origin must preserve the authored world floor at Y=64.");
+        helper.succeed();
+    }
+
+    @GameTest
     public void voidArenaDimensionIsRegistered(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
         ResourceKey<LevelStem> stemKey = ResourceKey.create(
