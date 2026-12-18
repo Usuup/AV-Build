@@ -1,3 +1,13 @@
+## 2.7.0 Stable — Stage 2 Final Parry Counter (18 December 2026)
+
+- Successful player Hold Parry applies 30 ticks of Blindness and a 30-tick Parry Vulnerable state to the attacker; positive incoming damage is multiplied by 1.5× during that state.
+- Counter buff is player-Hold-Parry-only; boss/non-player parry resolution does not grant it to the attacker.
+- No Slowness or MOVEMENT_SPEED modifier is applied. Existing knockback, projectile deflection, cooldown and attribution behavior remain intact.
+- Verified source SHA: `352056fbf004d87c88f99f2624777d996e6f7629`; public mirror runtime snapshot: `7ebcc34d0e96e0eac2cdaa439421bc668041613e`.
+- Build #595 SUCCESS (run `50189478700`); GameTest #441 SUCCESS (**122/122 required tests passed**, run `50189478743`).
+- Artifact `AV-test-Oathbound-Stage2-Combat-Revision` (309,187 bytes); SHA-256 `acd9d700d95550e503851b086a68f0c207b3180787f57eff8d967f12768c8927`.
+- Manual in-game/multiplayer playtesting remains separate; no Stage 3 boss code is included.
+
 ## [Unreleased] — Stage 2 Remnant Simplification & Parry Finalization
 
 ### Changed
