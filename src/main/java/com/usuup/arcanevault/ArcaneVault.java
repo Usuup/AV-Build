@@ -29,6 +29,15 @@ public final class ArcaneVault implements ModInitializer {
                 PackActivationType.DEFAULT_ENABLED
         );
 
+        if (!ResourceLoader.registerBuiltinPack(
+                Identifier.fromNamespaceAndPath(MOD_ID, "void_arena"),
+                FabricLoader.getInstance().getModContainer(MOD_ID).orElseThrow(),
+                Component.literal("ArcaneVault Void Arena Dimension"),
+                PackActivationType.ALWAYS_ENABLED
+        )) {
+            throw new IllegalStateException("Failed to register the required ArcaneVault Void Arena data pack.");
+        }
+
         WellspringVesselItem.register();
         WellspringVesselService.register();
 
