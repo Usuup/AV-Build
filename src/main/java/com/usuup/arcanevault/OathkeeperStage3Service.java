@@ -179,6 +179,10 @@ public final class OathkeeperStage3Service {
     private static int confirm(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         ItemStack sword = player.getMainHandItem();
+        if (OathkeeperFinalForgingService.isStage4Forged(player, sword)) {
+            source.sendFailure(Component.literal("This Oathbound Sword has already reached its final ascended forging. The Knight\u0027s Trial cannot be repeated."));
+            return 0;
+        }
         if (!OathboundQuestService.canUnlockStage3(player, sword)) {
             source.sendFailure(Component.literal("This Oathbound Sword has not completed all five Stage 2 quests, or is not registered to you."));
             return 0;
@@ -920,7 +924,9 @@ public final class OathkeeperStage3Service {
         ItemStack sigil = new ItemStack(Items.NETHER_STAR);
         sigil.set(DataComponents.CUSTOM_NAME, Component.literal("Oathkeeper's Sigil").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
         CustomData.update(DataComponents.CUSTOM_DATA, sigil, tag -> {
-            tag.putBoolean(SIGIL_MARKER, true); tag.putString("OathboundWeaponUUID", duel.weaponUuid());
+            tag.putBoolean(SIGIL_MARKER, true);
+            tag.putString("OathboundWeaponUUID", duel.weaponUuid());
+            tag.putString("OathboundOwnerUUID", player.getUUID().toString());
         });
         if (!player.getInventory().add(sigil)) {
             ItemEntity drop = new ItemEntity(level, player.getX(), player.getY()+0.5, player.getZ(), sigil);
