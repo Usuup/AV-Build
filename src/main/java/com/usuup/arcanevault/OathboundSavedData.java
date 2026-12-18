@@ -61,9 +61,9 @@ public final class OathboundSavedData extends SavedData {
   weapons.put(key,new WeaponRecord(type,"oathbound_unawakened",createdAt));setDirty();return true;
  }
  public boolean registerWeapon(UUID id,String type,UUID owner,long createdAt){
-  if(id==null||owner==null||type==null||type.isBlank()||hasForgedWeapon(owner,type))return false;
+  if(id==null||owner==null||type==null||type.isBlank())return false;
   if(!registerWeapon(id,type,createdAt))return false;
-  forgeOwnership.put(forgeKey(owner,type),id.toString());setDirty();return true;
+  forgeOwnership.put(forgeWeaponKey(owner,type,id),id.toString());setDirty();return true;
  }
  public boolean registerWeapon(UUID id,WeaponCategory category,UUID owner,long createdAt){
   return category!=null&&registerWeapon(id,category.name().toLowerCase(Locale.ROOT),owner,createdAt);
@@ -90,25 +90,33 @@ public final class OathboundSavedData extends SavedData {
  }
  public int getWeaponCount(){return weapons.size();}
  private static String forgeKey(UUID player,String category){return player+"|"+category.toUpperCase(Locale.ROOT);}
- public boolean hasForgedWeapon(UUID player,String category){return player!=null&&category!=null&&forgeOwnership.containsKey(forgeKey(player,category));}
+ private static String forgeWeaponKey(UUID player,String category,UUID weapon){return forgeKey(player,category)+"|"+weapon;}
+ public boolean hasForgedWeapon(UUID player,String category){
+  if(player==null||category==null)return false;
+  String prefix=forgeKey(player,category);
+  return forgeOwnership.containsKey(prefix)||forgeOwnership.keySet().stream().anyMatch(key->key.startsWith(prefix+"|"));
+ }
  public UUID getForgedWeapon(UUID player,String category){
   if(player==null||category==null)return null;
-  try{return UUID.fromString(forgeOwnership.getOrDefault(forgeKey(player,category),""));}
-  catch(IllegalArgumentException ignored){return null;}
+  String legacy=forgeOwnership.get(forgeKey(player,category));
+  if(legacy!=null)try{return UUID.fromString(legacy);}catch(IllegalArgumentException ignored){}
+  String prefix=forgeKey(player,category)+"|";
+  for(Map.Entry<String,String> entry:forgeOwnership.entrySet())if(entry.getKey().startsWith(prefix))try{return UUID.fromString(entry.getValue());}catch(IllegalArgumentException ignored){}
+  return null;
  }
  public boolean isWeaponOwnedBy(UUID player,String category,UUID weapon){
-  return weapon!=null&&weapon.equals(getForgedWeapon(player,category));
+  if(player==null||category==null||weapon==null)return false;
+  String value=weapon.toString();
+  return value.equals(forgeOwnership.get(forgeKey(player,category)))
+   ||value.equals(forgeOwnership.get(forgeWeaponKey(player,category,weapon)));
  }
  public boolean claimLegacyWeapon(UUID player,String category,UUID weapon){
   if(player==null||category==null||weapon==null)return false;
   WeaponRecord record=getWeapon(weapon);
   if(record==null||!category.equalsIgnoreCase(record.weaponType()))return false;
-  String key=forgeKey(player,category), value=weapon.toString();
-  String existing=forgeOwnership.get(key);
-  if(existing!=null)return existing.equals(value);
-  for(Map.Entry<String,String> entry:forgeOwnership.entrySet()){
-   if(value.equals(entry.getValue())&&!entry.getKey().equals(key))return false;
-  }
+  String value=weapon.toString(),key=forgeWeaponKey(player,category,weapon);
+  if(value.equals(forgeOwnership.get(forgeKey(player,category)))||value.equals(forgeOwnership.get(key)))return true;
+  for(Map.Entry<String,String> entry:forgeOwnership.entrySet())if(value.equals(entry.getValue()))return false;
   forgeOwnership.put(key,value);setDirty();return true;
  }
  public int resetForgeHistory(UUID player){

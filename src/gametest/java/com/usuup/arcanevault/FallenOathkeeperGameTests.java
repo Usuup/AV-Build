@@ -17,6 +17,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.permissions.LevelBasedPermissionSet;
 import net.minecraft.server.permissions.PermissionLevel;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.monster.zombie.Husk;
 import net.minecraft.world.entity.monster.skeleton.Skeleton;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -254,7 +257,7 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
 
 
     @GameTest
-    public void oneOathboundSwordPerPlayerAndAdminResetWorks(GameTestHelper helper) {
+    public void multipleOathboundWeaponsPerTypeHaveIndependentUuidsAndAdminResetWorks(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ItemStack first = new ItemStack(Items.DIAMOND_SWORD);
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, first);
@@ -264,43 +267,43 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
 
         ItemStack second = new ItemStack(Items.NETHERITE_SWORD);
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, second);
-        UUID duplicate = OathboundService.initializeOathboundForAdmin(player);
-        helper.assertTrue(duplicate == null,
-                "The same player must not forge a second Sword category UUID.");
+        UUID secondId = OathboundService.initializeOathboundForAdmin(player);
+        helper.assertTrue(secondId != null && !secondId.equals(firstId),
+                "The same player may forge a second Sword with an independent UUID.");
+        player.getInventory().setItem(2, second.copy());
+
         OathboundSavedData registry = OathboundSavedData.get(player.level().getServer());
         helper.assertTrue(registry.isWeaponOwnedBy(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, firstId)
-                        && registry.getForgedWeapon(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD).equals(firstId),
-                "The player's typed Sword category must point to the original UUID.");
-        UUID axeId = UUID.randomUUID();
-        helper.assertTrue(registry.registerWeapon(axeId, OathboundSavedData.WeaponCategory.AXE,
-                        player.getUUID(), player.level().getGameTime()),
-                "A player may independently register one weapon in another category.");
-        helper.assertTrue(!registry.registerWeapon(UUID.randomUUID(), OathboundSavedData.WeaponCategory.AXE,
-                        player.getUUID(), player.level().getGameTime()),
-                "The same player may not register a second Axe category UUID.");
+                        && registry.isWeaponOwnedBy(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, secondId),
+                "Both Sword UUIDs must remain independently registered to the same owner.");
+        UUID axeOne = UUID.randomUUID(), axeTwo = UUID.randomUUID();
+        helper.assertTrue(registry.registerWeapon(axeOne, OathboundSavedData.WeaponCategory.AXE, player.getUUID(), player.level().getGameTime())
+                        && registry.registerWeapon(axeTwo, OathboundSavedData.WeaponCategory.AXE, player.getUUID(), player.level().getGameTime()),
+                "Multiple weapons of the same non-Sword category must also be independently registerable.");
+
         ServerPlayer otherPlayer = helper.makeMockServerPlayerInLevel();
         otherPlayer.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
         UUID otherPlayerSword = OathboundService.initializeOathboundForAdmin(otherPlayer);
-        helper.assertTrue(otherPlayerSword != null && !otherPlayerSword.equals(firstId),
-                "A different player may forge their own Sword category independently.");
+        helper.assertTrue(otherPlayerSword != null && !otherPlayerSword.equals(firstId) && !otherPlayerSword.equals(secondId),
+                "Another player may forge their own independent Sword UUID.");
 
         int reset = executeQuestCommand(player, "arcanevault oathbound reset", LevelBasedPermissionSet.GAMEMASTER);
         helper.assertTrue(reset > 0, "The OP2 oathbound reset command must execute.");
-        helper.assertTrue(!registry.hasForgedWeapon(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD),
-                "Reset must clear the player's Sword forge mapping.");
-        helper.assertTrue(registry.isWeaponOwnedBy(otherPlayer.getUUID(),
-                        OathboundSavedData.WeaponCategory.SWORD, otherPlayerSword),
+        helper.assertTrue(!registry.hasForgedWeapon(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD)
+                        && !registry.hasForgedWeapon(player.getUUID(), OathboundSavedData.WeaponCategory.AXE),
+                "Reset must clear every weapon UUID owned by the selected player.");
+        helper.assertTrue(registry.isWeaponOwnedBy(otherPlayer.getUUID(), OathboundSavedData.WeaponCategory.SWORD, otherPlayerSword),
                 "Resetting one player must not clear another player's forge ownership.");
-        helper.assertTrue(OathboundService.getWeaponUuid(player.getInventory().getItem(1)) == null,
-                "Reset must remove the old registered identity from the player's inventory item.");
+        helper.assertTrue(OathboundService.getWeaponUuid(player.getInventory().getItem(1)) == null
+                        && OathboundService.getWeaponUuid(player.getInventory().getItem(2)) == null,
+                "Reset must strip all old registered identities from the player's inventory.");
         UUID reforged = OathboundService.initializeOathboundForAdmin(player);
-        helper.assertTrue(reforged != null && !reforged.equals(firstId),
-                "After reset, the player may forge a fresh Sword UUID.");
-        helper.assertTrue(executeQuestCommand(player, "arcanevault oathbound reset @s",
-                        LevelBasedPermissionSet.GAMEMASTER) > 0,
+        helper.assertTrue(reforged != null && !reforged.equals(firstId) && !reforged.equals(secondId),
+                "After reset, the player may forge another fresh Sword UUID.");
+        helper.assertTrue(executeQuestCommand(player, "arcanevault oathbound reset @s", LevelBasedPermissionSet.GAMEMASTER) > 0,
                 "The optional [player] argument must resolve an online target.");
         helper.assertTrue(!registry.hasForgedWeapon(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD),
-                "The explicit-player reset form must clear the same mapping.");
+                "The explicit-player reset form must clear the same player's full weapon history.");
         helper.succeed();
     }
 
@@ -311,11 +314,15 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         Skeleton first = OathkeeperStage3Service.spawnBossForGameTest(arena, challenger);
         helper.assertTrue(first != null && first.isAlive(), "The first encounter boss must spawn.");
         OathkeeperStage3Service.spawnTestProjectileForGameTest(arena, first, challenger);
+        arena.getChunkAt(new BlockPos(48, 65, 0));
+        Husk farMob = EntityTypes.HUSK.create(arena, EntitySpawnReason.EVENT);
+        if (farMob != null) { farMob.setPos(48, 65, 0); arena.addFreshEntity(farMob); }
         helper.assertTrue(OathkeeperStage3Service.countBossArtifactsForGameTest(arena) >= 2,
                 "The arena must contain the boss and its projectile before cleanup.");
         Skeleton second = OathkeeperStage3Service.spawnBossForGameTest(arena, challenger);
         helper.assertTrue(second != null && second.isAlive(), "The replacement encounter boss must spawn.");
         helper.assertTrue(first.isRemoved(), "The previous boss must be discarded before a new boss is spawned.");
+        helper.assertTrue(farMob == null || farMob.isRemoved(), "Cleanup must remove non-player LivingEntities outside the old arena bounding box.");
         helper.assertTrue(OathkeeperStage3Service.countBossArtifactsForGameTest(arena) == 1,
                 "Only the new boss may remain; old projectiles and summon mobs must be gone.");
         OathkeeperStage3Service.cleanupBossForGameTest(second);
@@ -325,7 +332,44 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         OathkeeperStage3Service.spawnTestProjectileForGameTest(arena, idleBoss, challenger);
         int idleCleanup = OathkeeperStage3Service.cleanupArenaArtifactsForGameTest(arena);
         helper.assertTrue(idleCleanup >= 2 && OathkeeperStage3Service.countBossArtifactsForGameTest(arena) == 0,
-                "Idle-arena cleanup must remove a leftover boss and all projectiles/summon mobs in the arena bounds.");
+                "Idle-arena cleanup must remove every non-player LivingEntity and projectile across the entire Void Arena dimension.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fallenOathkeeperKeepsPreservationFiveThornsFiveShieldInEveryLoadout(GameTestHelper helper) {
+        ServerLevel arena = helper.getLevel();
+        ServerPlayer challenger = helper.makeMockServerPlayerInLevel();
+        Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(arena, challenger);
+        helper.assertTrue(boss != null && boss.getOffhandItem().is(Items.SHIELD),
+                "The Fallen Oathkeeper must always spawn with an offhand Shield.");
+        if (boss == null) return;
+        Holder<Enchantment> thorns = arena.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(net.minecraft.world.item.enchantment.Enchantments.THORNS);
+        for (String loadout : new String[]{"SWORD", "AXE", "CROSSBOW", "SHIELD", "HOE"}) {
+            OathkeeperStage3Service.equipBossWeaponForGameTest(arena, boss, loadout);
+            ItemStack shield = boss.getOffhandItem();
+            helper.assertTrue(shield.is(Items.SHIELD), loadout + " loadout must retain the offhand Shield.");
+            helper.assertTrue(PreservationEnchantment.getPreservationLevel(shield) == 5,
+                    loadout + " loadout must retain Preservation V.");
+            helper.assertTrue(shield.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).getLevel(thorns) == 5,
+                    loadout + " loadout must retain Thorns V.");
+        }
+        OathkeeperStage3Service.activateBossShieldForGameTest(boss);
+        PreservationEnchantment.tickEntity(boss);
+        helper.assertTrue(boss.isUsingItem() && boss.getUseItem().is(Items.SHIELD),
+                "The boss must actively raise the offhand Shield when guarding.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fallenOathkeeperVictoryCountdownIsExactlyOneHundredTicks(GameTestHelper helper) {
+        helper.assertTrue(OathkeeperStage3Service.getVictorySequenceDurationTicks() == 100,
+                "The victory presentation must last exactly 100 ticks.");
+        helper.assertTrue(!OathkeeperStage3Service.isVictorySequenceComplete(100L, 199L),
+                "The player must not be returned after only 99 elapsed ticks.");
+        helper.assertTrue(OathkeeperStage3Service.isVictorySequenceComplete(100L, 200L),
+                "The return transition becomes eligible after exactly 100 elapsed ticks.");
         helper.succeed();
     }
 

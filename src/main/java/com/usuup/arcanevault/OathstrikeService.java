@@ -69,6 +69,7 @@ public final class OathstrikeService {
  private static final Map<UUID,List<WhirlwindAnimationState>> WHIRLWIND_ANIMATIONS=new HashMap<>();
  private static final Map<UUID,UUID> PARRY_STUN_OWNERS=new HashMap<>(),STRIKE_CRIT_OWNERS=new HashMap<>();
  private static final Map<UUID,Long> PARRY_VULNERABLE_UNTIL=new HashMap<>();
+ private static final Map<UUID,Long> SAMSARA_ENTITY_COOLDOWNS=new HashMap<>();
  public static final int PARRY_COUNTER_TICKS=30;
  public static final float PARRY_VULNERABILITY_MULTIPLIER=1.5F;
  private static final ThreadLocal<Boolean> WHIRLWIND_DAMAGE=ThreadLocal.withInitial(()->false);
@@ -76,11 +77,11 @@ public final class OathstrikeService {
  private OathstrikeService(){}
  public static void register(){ServerLivingEntityEvents.ALLOW_DAMAGE.register(OathstrikeService::allowDamage);ServerTickEvents.END_SERVER_TICK.register(OathstrikeService::tickServer);
   ServerLivingEntityEvents.AFTER_DEATH.register(OathstrikeService::onEntityDeath);
-  ServerLivingEntityEvents.AFTER_DAMAGE.register((entity,source,baseDamage,damageTaken,blocked)->{if(entity instanceof ServerPlayer player)tryActivateSamsara(player);});}
+  ServerLivingEntityEvents.AFTER_DAMAGE.register((entity,source,baseDamage,damageTaken,blocked)->tryActivateSamsara(entity));}
  public static void requestParry(ServerPlayer p){if(p==null||!p.isAlive()||OathstrikeEnchantment.getLevel(p.getMainHandItem())<=0)return;long now=p.level().getGameTime();UUID id=p.getUUID();if(COOLDOWNS.getOrDefault(id,Long.MIN_VALUE)>now)return;REQUESTS.putIfAbsent(id,now);PARRY_HEARTBEATS.put(id,now);}
  public static void releaseParry(ServerPlayer p){if(p!=null){REQUESTS.remove(p.getUUID());PARRY_HEARTBEATS.remove(p.getUUID());}}
  public static boolean isParryWindowActive(ServerPlayer p){if(p==null||!p.isAlive())return false;UUID id=p.getUUID();Long start=REQUESTS.get(id);long now=p.level().getGameTime();return start!=null&&isWithinParryWindow(now,start)&&isParryHeartbeatFresh(now,PARRY_HEARTBEATS.getOrDefault(id,Long.MIN_VALUE))&&COOLDOWNS.getOrDefault(id,Long.MIN_VALUE)<=now;}
- public static void onDisconnect(ServerPlayer p){if(p!=null){UUID id=p.getUUID();REQUESTS.remove(id);PARRY_HEARTBEATS.remove(id);COOLDOWNS.remove(id);LUNGE_CHARGES.remove(id);LUNGE_DASHES.remove(id);FALL_MITIGATIONS.remove(id);LUNGE_HUD_VISIBLE.remove(id);WHIRLWIND_ANIMATIONS.remove(id);}}
+ public static void onDisconnect(ServerPlayer p){if(p!=null){UUID id=p.getUUID();REQUESTS.remove(id);PARRY_HEARTBEATS.remove(id);COOLDOWNS.remove(id);LUNGE_CHARGES.remove(id);LUNGE_DASHES.remove(id);FALL_MITIGATIONS.remove(id);LUNGE_HUD_VISIBLE.remove(id);WHIRLWIND_ANIMATIONS.remove(id);SAMSARA_ENTITY_COOLDOWNS.remove(id);}}
  public static boolean isWithinParryWindow(long now,long start){return now>=start&&now-start<PARRY_WINDOW_TICKS;}
  public static boolean isParryHeartbeatFresh(long now,long lastHeartbeat){return now>=lastHeartbeat&&now-lastHeartbeat<=PARRY_HEARTBEAT_TIMEOUT_TICKS;}
  public static int getParryCooldownTicks(double speed){if(!Double.isFinite(speed)||speed<=0)return 1;return Math.max(1,(int)Math.ceil(10.0D/speed));}
@@ -100,15 +101,17 @@ public final class OathstrikeService {
  public static float getStrikeCriticalBonus(float swordBaseDamage){return Math.max(0.0F,swordBaseDamage)*2.0F;}
  public static float getBossStrikeCriticalBonus(float swordBaseDamage){return getStrikeCriticalBonus(swordBaseDamage)*1.5F;}
  public static float applyStrikeCritical(LivingEntity target,ServerLevel level,DamageSource source,float damage){
-  if(source.getEntity() instanceof Husk remnant
-   && OathboundRemnantService.isRemnant(remnant)
-   && source.getDirectEntity()==remnant && target!=remnant && damage>0.0F
-   && OathstrikeEnchantment.getLevel(remnant.getMainHandItem())>=5
-   && rollBossStrikeCritical(remnant.getRandom().nextFloat())){
-   float baseDamage=getLungeWeaponBaseDamage(remnant.getMainHandItem());
-   level.playSound(null,target.blockPosition(),SoundEvents.PLAYER_ATTACK_CRIT,SoundSource.HOSTILE,1.5F,0.9F);
-   level.sendParticles(ParticleTypes.ENCHANTED_HIT,target.getX(),target.getY()+target.getBbHeight()*0.5D,target.getZ(),15,0.3D,0.3D,0.3D,0.08D);
-   level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,target.getX(),target.getY()+target.getBbHeight()*0.5D,target.getZ(),8,0.3D,0.3D,0.3D,0.03D);
+  if(source.getEntity() instanceof LivingEntity attacker && !(attacker instanceof ServerPlayer)
+   && source.getDirectEntity()==attacker && target!=attacker && damage>0.0F
+   && OathstrikeEnchantment.getLevel(attacker.getMainHandItem())>=2
+   && shouldApplyStrikeCritical(WHIRLWIND_DAMAGE.get(),LUNGE_DAMAGE.get())
+   && rollBossStrikeCritical(attacker.getRandom().nextFloat())){
+   ItemStack weapon=attacker.getMainHandItem();float baseDamage=getLungeWeaponBaseDamage(weapon);
+   if(baseDamage<=0.0F)return damage;
+   applyStrikeCriticalDurability(weapon,attacker);
+   level.playSound(null,target.blockPosition(),SoundEvents.PLAYER_ATTACK_CRIT,SoundSource.HOSTILE,1.45F,0.9F);
+   level.sendParticles(ParticleTypes.ENCHANTED_HIT,target.getX(),target.getY()+target.getBbHeight()*.5D,target.getZ(),18,.3D,.3D,.3D,.08D);
+   level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,target.getX(),target.getY()+target.getBbHeight()*.5D,target.getZ(),12,.3D,.3D,.3D,.04D);
    return damage+getBossStrikeCriticalBonus(baseDamage);
   }
   if(!(source.getEntity() instanceof ServerPlayer p)||source.getDirectEntity()!=p||target==p||damage<=0.0F
@@ -132,6 +135,12 @@ public final class OathstrikeService {
   return p.fallDistance>0.0F&&!p.isInWater()&&!p.isSprinting()&&!p.isPassenger()&&!p.hasEffect(MobEffects.BLINDNESS);
  }
 
+ private static void applyStrikeCriticalDurability(ItemStack weapon,LivingEntity attacker){
+  if(weapon.isEmpty()||!weapon.isDamageableItem())return;
+  int next=weapon.getDamageValue()+STRIKE_CRITICAL_EXTRA_DURABILITY;
+  if(next>=weapon.getMaxDamage())attacker.setItemSlot(EquipmentSlot.MAINHAND,ItemStack.EMPTY);
+  else weapon.setDamageValue(next);
+ }
  public static int getStrikeCriticalDurabilityCost(){return STRIKE_CRITICAL_EXTRA_DURABILITY;}
  private static void applyStrikeCriticalDurability(ItemStack weapon,ServerPlayer player){
   if(weapon.isEmpty()||!weapon.isDamageableItem()||player.getAbilities().instabuild)return;
@@ -272,15 +281,12 @@ public final class OathstrikeService {
   
   OathstrikeSavedData data=OathstrikeSavedData.get(p.level().getServer());OathstrikeSavedData.PlayerProgress progress=data.get(id);int streak=getLungeStreak(progress.lungeStreak,true);progress.lungeStreak=streak;progress.bestLungeStreak=Math.max(progress.bestLungeStreak,streak);data.markDirty();
   if(target!=null){
-   double surfaceGap=target.distanceTo(p)-(target.getBbWidth()+p.getBbWidth())*0.5D;
-   LUNGE_DASHES.put(id,new LungeDashState(target.getUUID(),now+40,targetDashDirection));
-   double remaining=Math.max(0.0D,surfaceGap-LUNGE_SAFE_STOP_GAP);
-   p.setDeltaMovement(getLungeDashVelocity(p.getDeltaMovement(),targetDashDirection,remaining,LUNGE_TARGET_SPEED));
+   if(!executeLunge(p,target,(ServerLevel)p.level()))return;
   }else{
    if(p.level() instanceof ServerLevel level)damageEnemiesAlongDash(p,level,look,LUNGE_DASH_DISTANCE);
    p.setDeltaMovement(p.getDeltaMovement().scale(0.15D).add(look.scale(1.25D)));
+   beginFallTracking(p,now);
   }
-  beginFallTracking(p,now);
   p.connection.send(new ClientboundSetEntityMotionPacket(p));
   if(p.level() instanceof ServerLevel l){
    Vec3 particleOrigin=p.position().add(0.0D,p.getBbHeight()*0.55D,0.0D);
@@ -372,35 +378,30 @@ public final class OathstrikeService {
  private static int getSweepingEdgeLevel(ServerPlayer p){return p.level() instanceof ServerLevel level?getSweepingEdgeLevel(p,level):0;}
  private static void performWhirlwind(ServerPlayer p,OathstrikeSavedData.PlayerProgress progress){
   if(!(p.level() instanceof ServerLevel level))return;
-  int edge=getSweepingEdgeLevel(p);double radius=getWhirlwindRadius(edge);
-  ItemStack weapon=p.getMainHandItem();
-  float base=(float)p.getAttributeValue(Attributes.ATTACK_DAMAGE);
-  Holder<Enchantment> fireAspectHolder=level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.FIRE_ASPECT);
-  Holder<Enchantment> knockbackHolder=level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.KNOCKBACK);
-  ItemEnchantments weaponEnchantments=weapon.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY);
-  int fireAspectLevel=weaponEnchantments.getLevel(fireAspectHolder),knockbackLevel=weaponEnchantments.getLevel(knockbackHolder);
-  DamageSource attackSource=p.damageSources().playerAttack(p);
+  int hitCount=executeWhirlwind(p,level);
+  if(hitCount>=3){progress.whirlwindMastery++;OathstrikeSavedData.get(p.level().getServer()).markDirty();if(progress.whirlwindMastery>=100)p.sendSystemMessage(Component.literal("Master of Blades: 100 Whirlwind activations hit 3+ enemies!"),true);}
+ }
+ public static int executeWhirlwind(LivingEntity attacker,ServerLevel level){
+  if(attacker==null||level==null||!attacker.isAlive()||attacker.level()!=level||OathstrikeEnchantment.getLevel(attacker.getMainHandItem())<4)return 0;
+  int edge=getSweepingEdgeLevel(attacker,level);double radius=getWhirlwindRadius(edge);ItemStack weapon=attacker.getMainHandItem();
+  float base=(float)attacker.getAttributeValue(Attributes.ATTACK_DAMAGE);
+  Holder<Enchantment> fireHolder=level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.FIRE_ASPECT);
+  Holder<Enchantment> knockHolder=level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.KNOCKBACK);
+  ItemEnchantments ench=weapon.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY);
+  int fireLevel=ench.getLevel(fireHolder),knockLevel=ench.getLevel(knockHolder);
+  DamageSource attackSource=attacker instanceof ServerPlayer p?p.damageSources().playerAttack(p):attacker.damageSources().mobAttack(attacker);
   Set<UUID> hit=new HashSet<>();int hitCount=0;
-  for(LivingEntity target:level.getEntitiesOfClass(LivingEntity.class,p.getBoundingBox().inflate(radius),e->e!=p&&e.isAlive()&&p.distanceToSqr(e)<=radius*radius)){
+  for(LivingEntity target:level.getEntitiesOfClass(LivingEntity.class,attacker.getBoundingBox().inflate(radius),e->e!=attacker&&e.isAlive()&&!attacker.isAlliedTo(e)&&attacker.distanceToSqr(e)<=radius*radius)){
    if(!hit.add(target.getUUID()))continue;
-   boolean didHit;
    float enchantedDamage=EnchantmentHelper.modifyDamage(level,weapon,target,attackSource,base);
    float targetDamage=getWhirlwindDamage(base,edge,getWhirlwindEnchantmentDamageBonus(base,enchantedDamage));
-   WHIRLWIND_DAMAGE.set(true);
+   WHIRLWIND_DAMAGE.set(true);boolean didHit;
    try{didHit=target.hurtServer(level,attackSource,targetDamage);}finally{WHIRLWIND_DAMAGE.set(false);}
-   if(didHit){
-    hitCount++;
-    int fireTicks=getWhirlwindFireAspectDurationTicks(fireAspectLevel);
-    if(fireTicks>0)target.igniteForTicks(fireTicks);
-    double knockback=getWhirlwindKnockbackStrength(knockbackLevel);
-    if(knockback>0.0D)target.knockback(knockback,p.getX()-target.getX(),p.getZ()-target.getZ(),attackSource,targetDamage);
-    if(OathstrikeEnchantment.getLevel(p.getMainHandItem())>=5)addKarma(p,SAMSARA_WHIRLWIND_KARMA);
-   }
+   if(didHit){hitCount++;int fireTicks=getWhirlwindFireAspectDurationTicks(fireLevel);if(fireTicks>0)target.igniteForTicks(fireTicks);double knockback=getWhirlwindKnockbackStrength(knockLevel);if(knockback>0)target.knockback(knockback,attacker.getX()-target.getX(),attacker.getZ()-target.getZ(),attackSource,targetDamage);if(attacker instanceof ServerPlayer player&&OathstrikeEnchantment.getLevel(weapon)>=5)addKarma(player,SAMSARA_WHIRLWIND_KARMA);}
   }
-  queueWhirlwindAnimation(p,radius);
-  level.playSound(null,p.blockPosition(),SoundEvents.TRIDENT_RIPTIDE_2.value(),SoundSource.PLAYERS,1.4F,1.15F);
-  level.playSound(null,p.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.PLAYERS,1.3F,0.75F);
-  if(hitCount>=3){progress.whirlwindMastery++;OathstrikeSavedData.get(p.level().getServer()).markDirty();if(progress.whirlwindMastery>=100)p.sendSystemMessage(Component.literal("Master of Blades: 100 Whirlwind activations hit 3+ enemies!"),true);}
+  queueWhirlwindAnimation(attacker,radius);SoundSource category=attacker instanceof ServerPlayer?SoundSource.PLAYERS:SoundSource.HOSTILE;
+  level.playSound(null,attacker.blockPosition(),SoundEvents.TRIDENT_RIPTIDE_2.value(),category,1.4F,1.15F);
+  level.playSound(null,attacker.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,category,1.3F,.75F);return hitCount;
  }
  private static boolean damageTargetedLunge(ServerPlayer player,ServerLevel level,LivingEntity target){
   float damage=getLungeDashDamage(player.getMainHandItem());if(damage<=0.0F||!target.isAlive())return false;
@@ -477,6 +478,43 @@ public final class OathstrikeService {
   player.connection.send(new ClientboundSetEntityMotionPacket(player));
   if(player.isAlive())triggerLungeWhirlwinds(player,hit);
  }
+ public static boolean executeLunge(LivingEntity actor,LivingEntity target,ServerLevel level){
+  if(actor==null||target==null||level==null||!actor.isAlive()||!target.isAlive()||actor==target
+    ||actor.level()!=level||target.level()!=level||OathstrikeEnchantment.getLevel(actor.getMainHandItem())<3
+    ||actor.isAlliedTo(target)||!actor.hasLineOfSight(target))return false;
+  double gap=target.distanceTo(actor)-(target.getBbWidth()+actor.getBbWidth())*.5D;
+  if(!isLungeTargetWithinRange(gap))return false;
+  Vec3 direction=new Vec3(target.getX()-actor.getX(),0,target.getZ()-actor.getZ());
+  if(direction.lengthSqr()<=1.0E-8D)return false;
+  direction=direction.normalize();long now=level.getGameTime();
+  LUNGE_DASHES.put(actor.getUUID(),new LungeDashState(target.getUUID(),now+40L,direction));
+  beginFallTracking(actor,now);
+  actor.setDeltaMovement(getLungeDashVelocity(actor.getDeltaMovement(),direction,Math.max(0,gap-LUNGE_SAFE_STOP_GAP),LUNGE_TARGET_SPEED));
+  if(actor instanceof ServerPlayer player)player.connection.send(new ClientboundSetEntityMotionPacket(player));else actor.hasImpulse=true;
+  level.sendParticles(ParticleTypes.CRIT,actor.getX(),actor.getY()+actor.getBbHeight()*.55D,actor.getZ(),12,.22D,.22D,.22D,.03D);
+  level.sendParticles(ParticleTypes.SWEEP_ATTACK,actor.getX(),actor.getY()+actor.getBbHeight()*.55D,actor.getZ(),1,0,0,0,0);
+  level.playSound(null,actor.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,actor instanceof ServerPlayer?SoundSource.PLAYERS:SoundSource.HOSTILE,1.2F,1.2F);
+  return true;
+ }
+ static void tickLungeDash(LivingEntity actor,long now){
+  if(actor instanceof ServerPlayer player){tickLungeDash(player,now);return;}
+  if(actor==null)return;LungeDashState dash=LUNGE_DASHES.get(actor.getUUID());if(dash==null)return;
+  if(!(actor.level() instanceof ServerLevel level)||now>=dash.expiresAt){LUNGE_DASHES.remove(actor.getUUID());return;}
+  Entity found=level.getEntity(dash.targetId);
+  if(!(found instanceof LivingEntity target)||!target.isAlive()||actor.isAlliedTo(target)||!actor.hasLineOfSight(target)||OathstrikeEnchantment.getLevel(actor.getMainHandItem())<3){LUNGE_DASHES.remove(actor.getUUID());return;}
+  double gap=target.distanceTo(actor)-(target.getBbWidth()+actor.getBbWidth())*.5D;
+  if(gap<=LUNGE_SAFE_STOP_GAP+.02D){
+   float damage=getLungeDashDamage(actor.getMainHandItem());boolean hit=false;
+   if(damage>0){LUNGE_DAMAGE.set(true);try{hit=target.hurtServer(level,actor.damageSources().mobAttack(actor),damage);}finally{LUNGE_DAMAGE.set(false);}}
+   if(hit){level.sendParticles(ParticleTypes.SWEEP_ATTACK,target.getX(),target.getY()+target.getBbHeight()*.55D,target.getZ(),2,0,0,0,0);level.sendParticles(ParticleTypes.CRIT,target.getX(),target.getY()+target.getBbHeight()*.55D,target.getZ(),8,.18D,.18D,.18D,.03D);}
+   LUNGE_DASHES.remove(actor.getUUID());actor.setDeltaMovement(actor.getDeltaMovement().multiply(0,1,0));actor.hasImpulse=true;return;
+  }
+  if(gap>LUNGE_TARGET_RANGE){LUNGE_DASHES.remove(actor.getUUID());return;}
+  Vec3 toTarget=new Vec3(target.getX()-actor.getX(),0,target.getZ()-actor.getZ());
+  actor.setDeltaMovement(getLungeDashVelocity(actor.getDeltaMovement(),toTarget,Math.max(0,gap-LUNGE_SAFE_STOP_GAP),LUNGE_TARGET_SPEED));
+  actor.hasImpulse=true;
+  if((now&1L)==0L)level.sendParticles(ParticleTypes.CRIT,actor.getX(),actor.getY()+actor.getBbHeight()*.55D,actor.getZ(),1,.02D,.02D,.02D,.015D);
+ }
  static void triggerLungeWhirlwinds(ServerPlayer player,boolean hit){
   int activations=getLungeWhirlwindActivationCount(hit);
   UUID id=player.getUUID();
@@ -530,7 +568,7 @@ public final class OathstrikeService {
  }
  private static final class LungeDashState{private final UUID targetId;private final long expiresAt;private final Vec3 direction;private LungeDashState(UUID targetId,long expiresAt,Vec3 direction){this.targetId=targetId;this.expiresAt=expiresAt;this.direction=direction;}}
  static void onEntityDeath(LivingEntity entity,DamageSource source){
-  FALL_MITIGATIONS.remove(entity.getUUID());
+  clearLivingEntityState(entity);
   if(entity instanceof Husk husk)clearBossLungeState(husk);
   if(entity instanceof ServerPlayer dead){LUNGE_DASHES.remove(dead.getUUID());}
   if(!(source.getEntity() instanceof ServerPlayer killer))return;
@@ -545,18 +583,17 @@ public final class OathstrikeService {
   }
   data.markDirty();
  }
- static boolean isSamsaraEnemyTarget(ServerPlayer player,LivingEntity target){
-  return player!=null&&target!=null&&target!=player&&target.isAlive()&&!player.isAlliedTo(target)
-    &&(target instanceof Enemy||target instanceof ServerPlayer);
+ static boolean isSamsaraEnemyTarget(LivingEntity attacker,LivingEntity target){
+  return attacker!=null&&target!=null&&target!=attacker&&target.isAlive()&&!attacker.isAlliedTo(target)&&(target instanceof Enemy||target instanceof ServerPlayer);
  }
- static int applySamsaraExplosion(ServerPlayer player,ServerLevel level){
-  if(player==null||level==null)return 0;
-  DamageSource source=player.damageSources().playerAttack(player);
+ static int applySamsaraExplosion(ServerPlayer player,ServerLevel level){return applySamsaraExplosion((LivingEntity)player,level);}
+ static int applySamsaraExplosion(LivingEntity attacker,ServerLevel level){
+  if(attacker==null||level==null)return 0;
+  DamageSource source=attacker instanceof ServerPlayer p?p.damageSources().playerAttack(p):attacker.damageSources().mobAttack(attacker);
   int hitCount=0;
-  for(LivingEntity target:level.getEntitiesOfClass(LivingEntity.class,player.getBoundingBox().inflate(SAMSARA_EXPLOSION_RADIUS),
-    entity->isSamsaraEnemyTarget(player,entity)&&player.distanceToSqr(entity)<=SAMSARA_EXPLOSION_RADIUS*SAMSARA_EXPLOSION_RADIUS)){
+  for(LivingEntity target:level.getEntitiesOfClass(LivingEntity.class,attacker.getBoundingBox().inflate(SAMSARA_EXPLOSION_RADIUS),entity->isSamsaraEnemyTarget(attacker,entity)&&attacker.distanceToSqr(entity)<=SAMSARA_EXPLOSION_RADIUS*SAMSARA_EXPLOSION_RADIUS)){
    if(target.hurtServer(level,source,SAMSARA_EXPLOSION_DAMAGE))hitCount++;
-   target.knockback(1.0D,player.getX()-target.getX(),player.getZ()-target.getZ(),source,SAMSARA_EXPLOSION_DAMAGE);
+   target.knockback(1.0D,attacker.getX()-target.getX(),attacker.getZ()-target.getZ(),source,SAMSARA_EXPLOSION_DAMAGE);
   }
   return hitCount;
  }
@@ -573,6 +610,31 @@ public final class OathstrikeService {
    DustParticleOptions dust=new DustParticleOptions(getSamsaraAuraColor(i),1.15F);
    level.sendParticles(dust,x,y,z,1,0.015D,0.025D,0.015D,0.0D);
   }
+ }
+ public static void tryActivateSamsara(LivingEntity entity){
+  if(entity instanceof ServerPlayer player){tryActivateSamsara(player);return;}
+  if(entity==null||!entity.isAlive()||entity.isRemoved()||OathstrikeEnchantment.getLevel(entity.getMainHandItem())<5||entity.getHealth()>entity.getMaxHealth()*.20F||!(entity.level() instanceof ServerLevel level))return;
+  long now=level.getGameTime();UUID id=entity.getUUID();if(SAMSARA_ENTITY_COOLDOWNS.getOrDefault(id,Long.MIN_VALUE)>now)return;
+  SAMSARA_ENTITY_COOLDOWNS.put(id,now+SAMSARA_COOLDOWN_TICKS);entity.heal(entity.getMaxHealth());
+  entity.addEffect(new MobEffectInstance(MobEffects.RESISTANCE,getSamsaraInvulnerabilityTicks(),getSamsaraResistanceAmplifier(),true,true,true));
+  for(MobEffectInstance effect:List.copyOf(entity.getActiveEffects()))if(!effect.getEffect().value().isBeneficial())entity.removeEffect(effect.getEffect());
+  applySamsaraExplosion(entity,level);
+  level.playSound(null,entity.blockPosition(),SoundEvents.TOTEM_USE,SoundSource.HOSTILE,1.35F,.85F);
+  level.playSound(null,entity.blockPosition(),SoundEvents.BELL_RESONATE,SoundSource.HOSTILE,1.4F,1.25F);
+  level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING,entity.getX(),entity.getY()+1,entity.getZ(),48,.8D,.9D,.8D,.15D);
+  level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,entity.getX(),entity.getY()+1,entity.getZ(),40,.8D,.8D,.8D,.08D);
+  level.sendParticles(ParticleTypes.END_ROD,entity.getX(),entity.getY()+1,entity.getZ(),24,.55D,.8D,.55D,.04D);
+ }
+ static void tickLivingEntity(LivingEntity entity){
+  if(entity==null||entity.level().isClientSide()||!entity.isAlive())return;
+  PreservationEnchantment.tickEntity(entity);
+  if(entity instanceof ServerPlayer)return;
+  long now=entity.level().getGameTime();tickLungeDash(entity,now);tickLungeFallTracking(entity,now);tickWhirlwindAnimations(entity);
+  OathvolleyService.tickLivingEntity(entity);tryActivateSamsara(entity);
+ }
+ static void clearLivingEntityState(LivingEntity entity){
+  if(entity==null)return;UUID id=entity.getUUID();FALL_MITIGATIONS.remove(id);LUNGE_DASHES.remove(id);
+  WHIRLWIND_ANIMATIONS.remove(id);SAMSARA_ENTITY_COOLDOWNS.remove(id);OathvolleyService.clearShooter(entity);
  }
  static void tryActivateSamsara(ServerPlayer p){
   if(OathstrikeEnchantment.getLevel(p.getMainHandItem())<5)return;
@@ -596,23 +658,7 @@ public final class OathstrikeService {
   p.sendSystemMessage(Component.literal("SAMSARA — rebirth activated!"),true);
  }
  static float getBossLungeDamage(float playerDamage){return Math.max(0.0F,playerDamage)*1.5F;}
-  static int executeBossWhirlwind(Husk boss,ServerLevel level){
-   if(boss==null||level==null||!OathboundRemnantService.isRemnant(boss)||OathstrikeEnchantment.getLevel(boss.getMainHandItem())<2)return 0;
-   int edge=getSweepingEdgeLevel(boss,level);double radius=getBossWhirlwindRadius(edge);ItemStack weapon=boss.getMainHandItem();
-   float base=(float)boss.getAttributeValue(Attributes.ATTACK_DAMAGE);
-   Holder<Enchantment> fireHolder=level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.FIRE_ASPECT);
-   Holder<Enchantment> knockHolder=level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.KNOCKBACK);
-   ItemEnchantments enchantments=weapon.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY);
-   int fireLevel=enchantments.getLevel(fireHolder),knockLevel=enchantments.getLevel(knockHolder);
-   DamageSource attackSource=boss.damageSources().mobAttack(boss);Set<UUID> hit=new HashSet<>();int hitCount=0;
-   for(LivingEntity target:level.getEntitiesOfClass(LivingEntity.class,boss.getBoundingBox().inflate(radius),e->e!=boss&&e.isAlive()&&boss.distanceToSqr(e)<=radius*radius)){
-    if(!hit.add(target.getUUID()))continue;float enchantedDamage=EnchantmentHelper.modifyDamage(level,weapon,target,attackSource,base);
-    float targetDamage=getBossWhirlwindDamage(base,edge,getWhirlwindEnchantmentDamageBonus(base,enchantedDamage));boolean didHit;WHIRLWIND_DAMAGE.set(true);
-    try{didHit=target.hurtServer(level,attackSource,targetDamage);}finally{WHIRLWIND_DAMAGE.set(false);}
-    if(didHit){hitCount++;int fireTicks=getWhirlwindFireAspectDurationTicks(fireLevel);if(fireTicks>0)target.igniteForTicks(fireTicks);double knockback=getWhirlwindKnockbackStrength(knockLevel);if(knockback>0.0D)target.knockback(knockback,boss.getX()-target.getX(),boss.getZ()-target.getZ(),attackSource,targetDamage);}
-   }
-   queueWhirlwindAnimation(boss,radius);level.playSound(null,boss.blockPosition(),SoundEvents.TRIDENT_RIPTIDE_2.value(),SoundSource.HOSTILE,1.4F,1.15F);level.playSound(null,boss.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.HOSTILE,1.3F,0.75F);return hitCount;
-  }
+  static int executeBossWhirlwind(Husk boss,ServerLevel level){return executeWhirlwind(boss,level);}
   private static void tickServer(MinecraftServer server){
   expireRequests(server);
   for(ServerPlayer p:server.getPlayerList().getPlayers()){

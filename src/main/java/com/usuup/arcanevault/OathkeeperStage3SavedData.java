@@ -15,7 +15,11 @@ import java.util.UUID;
 public final class OathkeeperStage3SavedData extends SavedData {
     public record DuelRecord(String playerUuid, String weaponUuid, String dimension,
                              double x, double y, double z, float yaw, float pitch,
-                             int originalOathstrike, String bossUuid, boolean victory) {
+                             int originalOathstrike, String bossUuid, boolean victory, long victoryStartedAt) {
+        public DuelRecord(String playerUuid, String weaponUuid, String dimension, double x, double y, double z,
+                          float yaw, float pitch, int originalOathstrike, String bossUuid, boolean victory) {
+            this(playerUuid, weaponUuid, dimension, x, y, z, yaw, pitch, originalOathstrike, bossUuid, victory, 0L);
+        }
         static final Codec<DuelRecord> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.STRING.fieldOf("player_uuid").forGetter(DuelRecord::playerUuid),
                 Codec.STRING.fieldOf("weapon_uuid").forGetter(DuelRecord::weaponUuid),
@@ -27,18 +31,20 @@ public final class OathkeeperStage3SavedData extends SavedData {
                 Codec.FLOAT.fieldOf("pitch").forGetter(DuelRecord::pitch),
                 Codec.INT.optionalFieldOf("original_oathstrike", 0).forGetter(DuelRecord::originalOathstrike),
                 Codec.STRING.optionalFieldOf("boss_uuid", "").forGetter(DuelRecord::bossUuid),
-                Codec.BOOL.optionalFieldOf("victory", false).forGetter(DuelRecord::victory)
+                Codec.BOOL.optionalFieldOf("victory", false).forGetter(DuelRecord::victory),
+                Codec.LONG.optionalFieldOf("victory_started_at", 0L).forGetter(DuelRecord::victoryStartedAt)
         ).apply(i, DuelRecord::new));
         public UUID playerId() { return UUID.fromString(playerUuid); }
         public UUID weaponId() { return UUID.fromString(weaponUuid); }
         public UUID bossId() { return bossUuid == null || bossUuid.isBlank() ? null : UUID.fromString(bossUuid); }
         public DuelRecord withBoss(UUID id) {
             return new DuelRecord(playerUuid, weaponUuid, dimension, x, y, z, yaw, pitch,
-                    originalOathstrike, id == null ? "" : id.toString(), victory);
+                    originalOathstrike, id == null ? "" : id.toString(), victory, victoryStartedAt);
         }
-        public DuelRecord withVictory() {
+        public DuelRecord withVictory() { return withVictory(0L); }
+        public DuelRecord withVictory(long now) {
             return new DuelRecord(playerUuid, weaponUuid, dimension, x, y, z, yaw, pitch,
-                    originalOathstrike, bossUuid, true);
+                    originalOathstrike, bossUuid, true, Math.max(0L, now));
         }
     }
 

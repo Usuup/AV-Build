@@ -21,6 +21,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerBossEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
+import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.BossEvent;
@@ -62,9 +65,10 @@ public final class OathkeeperStage3Service {
     private static final String TRIAL_FLAG = "TrialOathstrike";
     private static final String TRIAL_WEAPON = "TrialOathstrikeWeapon";
     private static final String TRIAL_ORIGINAL = "TrialOathstrikeOriginal";
-    private static final AABB BOSS_CLEANUP_BOUNDS = new AABB(-40.0D, 24.0D, -40.0D, 40.0D, 112.0D, 40.0D);
+    
     private static final String SIGIL_MARKER = "arcanevault:oathkeeper_sigil";
     private static final int MAX_HEALTH = 300;
+    private static final long VICTORY_DURATION_TICKS = 100L;
     private static final double AGGRO_RANGE = 32.0D;
     private static final Map<UUID, ServerBossEvent> BARS = new HashMap<>();
     private static final Set<UUID> BOSS_IDS = new HashSet<>();
@@ -108,6 +112,11 @@ public final class OathkeeperStage3Service {
             }
             if (world.isClientSide()) return InteractionResult.SUCCESS;
             if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
+            if (OathkeeperFinalForgingService.isStage4Forged(serverPlayer, serverPlayer.getMainHandItem())) {
+                serverPlayer.sendSystemMessage(Component.literal("This Oathbound Sword has reached its peak forging. The Knight's Trial cannot be repeated.")
+                        .withStyle(ChatFormatting.GOLD));
+                return InteractionResult.SUCCESS;
+            }
             if (!OathboundService.isOwnedSword(serverPlayer, serverPlayer.getMainHandItem())) {
                 serverPlayer.sendSystemMessage(Component.literal(
                         "This Oathbound Sword is not registered to you. The forge owner must carry the registered blade."));
@@ -164,7 +173,6 @@ public final class OathkeeperStage3Service {
         }
         if (victim instanceof Skeleton boss && isBoss(boss) && source.getEntity() instanceof ServerPlayer) {
             CombatState state = STATES.get(boss.getUUID());
-            if (state != null && state.guarding && boss.level().getGameTime() <= state.guardUntil) return false;
         }
         return true;
     }
@@ -257,7 +265,7 @@ public final class OathkeeperStage3Service {
     public static boolean isProtectedSigil(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
         CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        return data != null && data.copyTag().getBooleanOr(SIGIL_MARKER, false);
+        return OathkeeperFinalForgingService.isProtectedSigil(stack);
     }
 
     private static boolean isTrialStack(ItemStack stack) {
@@ -376,13 +384,11 @@ public final class OathkeeperStage3Service {
                 stack.set(DataComponents.CHARGED_PROJECTILES,
                         ChargedProjectiles.of(new ItemStackTemplate(Items.ARROW)));
             }
-            case SHIELD -> addBossEnchantment(level, stack, vanillaEnchantment("unbreaking"), 10);
+            case SHIELD -> { addBossEnchantment(level, stack, vanillaEnchantment("unbreaking"), 5); addBossEnchantment(level, stack, vanillaEnchantment("thorns"), 5); }
             case HOE -> addBossEnchantment(level, stack, vanillaEnchantment("sharpness"), 5);
         }
         boss.setItemSlot(EquipmentSlot.MAINHAND, stack);
-        ItemStack offhand = weapon == Weapon.SHIELD ? new ItemStack(Items.SHIELD) : ItemStack.EMPTY;
-        if (weapon == Weapon.SHIELD) addBossEnchantment(level, offhand, vanillaEnchantment("unbreaking"), 10);
-        boss.setItemSlot(EquipmentSlot.OFFHAND, offhand);
+        boss.setItemSlot(EquipmentSlot.OFFHAND, createBossShield(level));
         boss.setDropChance(EquipmentSlot.MAINHAND, 0.0F);
         boss.setDropChance(EquipmentSlot.OFFHAND, 0.0F);
     }
@@ -412,6 +418,10 @@ public final class OathkeeperStage3Service {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             OathkeeperStage3SavedData.DuelRecord duel = data.get(player.getUUID());
             if (duel == null) continue;
+            if (duel.victory()) {
+                if (arena != null) tickVictorySequence(player, duel, arena, server);
+                continue;
+            }
             if (!player.isAlive()) { endDuel(player, false, "The trial has ended.", true); continue; }
             if (!player.level().dimension().equals(VoidArenaDimensions.VOID_ARENA)) {
                 endDuel(player, false, "You left the Void Arena. The trial has ended.", true);
@@ -420,23 +430,16 @@ public final class OathkeeperStage3Service {
             if (player.tickCount % 10 == 0) {
                 boolean found = false;
                 for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-                    if (OathboundService.isOwnedSword(player, player.getInventory().getItem(i))
-                            && duel.weaponId().equals(OathboundService.getWeaponUuid(player.getInventory().getItem(i)))) {
-                        found = true;
-                        break;
-                    }
+                    ItemStack carried = player.getInventory().getItem(i);
+                    if (OathboundService.isOwnedSword(player, carried)
+                            && duel.weaponId().equals(OathboundService.getWeaponUuid(carried))) { found = true; break; }
                 }
-                if (!found && !duel.victory()) {
-                    endDuel(player, false, "Your Oathbound Sword is no longer in your inventory.", true);
-                    continue;
-                }
+                if (!found) { endDuel(player, false, "Your Oathbound Sword is no longer in your inventory.", true); continue; }
             }
             UUID bossId = duel.bossId();
-            if (!duel.victory() && bossId != null && arena != null) {
+            if (bossId != null && arena != null) {
                 Entity entity = arena.getEntity(bossId);
-                if (entity instanceof Skeleton boss && boss.isAlive() && isBoss(boss)) {
-                    tickBoss(arena, boss, data);
-                }
+                if (entity instanceof Skeleton boss && boss.isAlive() && isBoss(boss)) tickBoss(arena, boss, data);
             }
         }
         if (arena != null && !hasOnlineDuelPlayerInArena(server, arena, data)
@@ -444,6 +447,116 @@ public final class OathkeeperStage3Service {
             cleanupArenaArtifacts(arena);
             lastIdleCleanupTick = arena.getGameTime();
         }
+    }
+
+    private static void tickVictorySequence(ServerPlayer player, OathkeeperStage3SavedData.DuelRecord duel,
+                                            ServerLevel arena, MinecraftServer server) {
+        long now = arena.getGameTime();
+        long started = duel.victoryStartedAt();
+        if (started <= 0L) {
+            duel = duel.withVictory(now);
+            OathkeeperStage3SavedData.get(server).put(duel);
+            started = now;
+        }
+        ensureSigilDrop(duel, arena, player);
+        ItemEntity sigil = findSigilDrop(duel, arena);
+        if (sigil != null) {
+            Vec3 toPlayer = player.position().add(0.0D, 0.9D, 0.0D).subtract(sigil.position());
+            if (toPlayer.lengthSqr() <= 1.8D) {
+                ItemStack reward = sigil.getItem().copy();
+                if (player.getInventory().add(reward) && reward.isEmpty()) {
+                    sigil.discard();
+                    player.getInventory().setChanged();
+                }
+            } else if (toPlayer.lengthSqr() > 1.0E-6D) {
+                sigil.setNoGravity(true);
+                sigil.setDeltaMovement(toPlayer.normalize().scale(0.34D).add(0.0D, 0.08D, 0.0D));
+            }
+        }
+        if (!isVictorySequenceComplete(started, now)) {
+            if (now % 10L == 0L) {
+                arena.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, player.getX(), player.getY() + 1.0D, player.getZ(), 12, 0.65D, 0.75D, 0.65D, 0.08D);
+                arena.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, player.getX(), player.getY() + 1.0D, player.getZ(), 10, 0.55D, 0.65D, 0.55D, 0.04D);
+                arena.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.0D, player.getZ(), 8, 0.45D, 0.6D, 0.45D, 0.025D);
+            }
+            return;
+        }
+        if (sigil != null && sigil.isAlive()) {
+            ItemStack reward = sigil.getItem().copy();
+            if (!player.getInventory().add(reward) || !reward.isEmpty()) {
+                OathboundSavedData.get(server).queueSoulbound(player.getUUID(), reward);
+                player.sendSystemMessage(Component.literal("Your inventory is full; the Sigil has been secured as a Soulbound delivery.").withStyle(ChatFormatting.GOLD));
+            }
+            sigil.discard();
+        }
+        restoreTrialForPlayer(player, duel, server);
+        returnPlayer(player, duel, server);
+        OathkeeperStage3SavedData.get(server).remove(player.getUUID());
+        player.sendSystemMessage(Component.literal("The Knight's Trial is complete. Your Sigil is ready for Final Forging.").withStyle(ChatFormatting.GOLD));
+    }
+
+    private static void showVictoryTitle(ServerPlayer player, ServerLevel level, Skeleton boss) {
+        player.connection.send(new ClientboundSetTitlesAnimationPacket(10, 80, 20));
+        player.connection.send(new ClientboundSetTitleTextPacket(Component.literal("THE FALLEN OATHKEEPER VANQUISHED").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD)));
+        player.connection.send(new ClientboundSetSubtitleTextPacket(Component.literal("Claim the Oathkeeper's Sigil").withStyle(ChatFormatting.LIGHT_PURPLE)));
+        level.playSound(null, boss.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.MASTER, 2.0F, 0.85F);
+        level.playSound(null, boss.blockPosition(), SoundEvents.WITHER_DEATH, SoundSource.HOSTILE, 1.2F, 1.15F);
+        level.sendParticles(ParticleTypes.TOTEM_OF_UNDYING, boss.getX(), boss.getY() + 1.0D, boss.getZ(), 90, 1.0D, 1.0D, 1.0D, 0.18D);
+        level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, boss.getX(), boss.getY() + 1.0D, boss.getZ(), 70, 0.9D, 0.9D, 0.9D, 0.08D);
+        level.sendParticles(ParticleTypes.END_ROD, boss.getX(), boss.getY() + 1.0D, boss.getZ(), 55, 0.8D, 1.0D, 0.8D, 0.06D);
+    }
+
+    private static void ensureSigilDrop(OathkeeperStage3SavedData.DuelRecord duel, ServerLevel arena, ServerPlayer player) {
+        if (player != null && hasBoundSigil(player, duel)) return;
+        if (findSigilDrop(duel, arena) != null) return;
+        ItemStack sigil = OathkeepersSigilItem.createStack(duel.weaponId(), duel.playerId());
+        ItemEntity drop = new ItemEntity(arena, 0.5D, 65.5D, 0.5D, sigil);
+        drop.setUnlimitedLifetime();
+        arena.addFreshEntity(drop);
+    }
+
+    private static boolean hasBoundSigil(ServerPlayer player, OathkeeperStage3SavedData.DuelRecord duel) {
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (!OathkeeperFinalForgingService.isProtectedSigil(stack)) continue;
+            CustomData custom = stack.get(DataComponents.CUSTOM_DATA);
+            if (custom == null) continue;
+            var tag = custom.copyTag();
+            if (duel.weaponUuid().equals(tag.getStringOr("OathboundWeaponUUID", ""))
+                    && duel.playerUuid().equals(tag.getStringOr("OathboundOwnerUUID", ""))) return true;
+        }
+        return false;
+    }
+
+    private static ItemEntity findSigilDrop(OathkeeperStage3SavedData.DuelRecord duel, ServerLevel arena) {
+        AABB arenaBounds = new AABB(-64.0D, 0.0D, -64.0D, 64.0D, 128.0D, 64.0D);
+        for (ItemEntity item : arena.getEntitiesOfClass(ItemEntity.class, arenaBounds,
+                entity -> OathkeeperFinalForgingService.isProtectedSigil(entity.getItem()))) {
+            CustomData custom = item.getItem().get(DataComponents.CUSTOM_DATA);
+            if (custom == null) continue;
+            var tag = custom.copyTag();
+            if (duel.weaponUuid().equals(tag.getStringOr("OathboundWeaponUUID", ""))
+                    && duel.playerUuid().equals(tag.getStringOr("OathboundOwnerUUID", ""))) return item;
+        }
+        return null;
+    }
+
+    public static int getVictorySequenceDurationTicks() { return (int) VICTORY_DURATION_TICKS; }
+    public static boolean isVictorySequenceComplete(long startedAt, long now) {
+        return startedAt >= 0L && now >= startedAt && now - startedAt >= VICTORY_DURATION_TICKS;
+    }
+
+    static void equipBossWeaponForGameTest(ServerLevel level, Skeleton boss, String weapon) {
+        setWeapon(level, boss, Weapon.valueOf(weapon.toUpperCase(Locale.ROOT)));
+    }
+
+    static void activateBossShieldForGameTest(Skeleton boss) {
+        if (boss == null) return;
+        CombatState state = STATES.computeIfAbsent(boss.getUUID(), ignored -> new CombatState());
+        state.weapon = Weapon.SHIELD;
+        state.guarding = true;
+        state.guardUntil = boss.level().getGameTime() + 40L;
+        updateBossShieldUse(boss, state, boss.level().getGameTime());
     }
 
     static void tickForGameTest(MinecraftServer server) {
@@ -533,6 +646,7 @@ public final class OathkeeperStage3Service {
         }
         updateAdaptiveCounter(level, boss, target, s, now);
         double distance = boss.distanceTo(target);
+        if (s.guarding && now > s.guardUntil) s.guarding = false;
         if (s.pendingSkill == null) {
             Weapon contextual = chooseContextualWeapon(distance, target, s, boss.hasLineOfSight(target), now);
             switchWeapon(boss, s, contextual, now);
@@ -541,6 +655,7 @@ public final class OathkeeperStage3Service {
                 s.nextNavigationUpdate = now + 8L;
             }
         }
+        updateBossShieldUse(boss, s, now);
         if (s.dashImpactPending && now >= s.dashImpactAt) {
             s.dashImpactPending = false;
             damageIfNear(level, boss, target, 12.0F, 3.5D);
@@ -690,6 +805,28 @@ public final class OathkeeperStage3Service {
         return Weapon.SWORD;
     }
 
+    private static ItemStack createBossShield(ServerLevel level) {
+        ItemStack shield = new ItemStack(Items.SHIELD);
+        addBossEnchantment(level, shield, vanillaEnchantment("unbreaking"), 5);
+        addBossEnchantment(level, shield, vanillaEnchantment("thorns"), 5);
+        addBossEnchantment(level, shield, PreservationEnchantment.PRESERVATION_KEY, 5);
+        return shield;
+    }
+
+    private static void updateBossShieldUse(Skeleton boss, CombatState state, long now) {
+        if (boss == null || state == null) return;
+        if (!boss.getOffhandItem().is(Items.SHIELD))
+            boss.setItemSlot(EquipmentSlot.OFFHAND, createBossShield((ServerLevel) boss.level()));
+        boolean shouldBlock = (state.guarding && now <= state.guardUntil)
+                || state.weapon == Weapon.SHIELD || state.attacksInWindow >= 4 || state.shieldBlocks >= 2;
+        if (shouldBlock && boss.getOffhandItem().is(Items.SHIELD)) {
+            if (!boss.isUsingItem() || boss.getUsedItemHand() != InteractionHand.OFF_HAND)
+                boss.startUsingItem(InteractionHand.OFF_HAND);
+        } else if (boss.isUsingItem() && boss.getUsedItemHand() == InteractionHand.OFF_HAND) {
+            boss.stopUsingItem();
+        }
+    }
+
     private static void switchWeapon(Skeleton boss, CombatState s, Weapon weapon, long now) {
         if (s.weapon == weapon || now < s.nextSwitch) return;
         s.weapon = weapon;
@@ -734,17 +871,13 @@ public final class OathkeeperStage3Service {
     private static void executeSkill(ServerLevel level, Skeleton boss, ServerPlayer p, CombatState s, Skill skill, long now) {
         Vec3 direction = p.position().subtract(boss.position()).normalize();
         switch (skill) {
-            case OATHBOUND_DASH -> {
-                boss.setDeltaMovement(direction.scale(s.phaseTwo ? 1.9D : 1.5D).add(0.0D, 0.16D, 0.0D));
-                s.dashImpactPending = true;
-                s.dashImpactAt = now + 5L;
-            }
+            case OATHBOUND_DASH -> OathstrikeService.executeLunge(boss, p, level);
             case TWIN_OATH -> {
                 damageIfNear(level, boss, p, 8.0F, 3.0D);
                 s.comboFollowupPending = true;
                 s.comboFollowupAt = now + 8L;
             }
-            case FALLEN_RETINUE -> radialDamage(level,boss,p,10,5.0);
+            case FALLEN_RETINUE -> OathstrikeService.executeWhirlwind(boss, level);
             case SHATTER_GUARD -> { damageIfNear(level,boss,p,14,3.2); p.getCooldowns().addCooldown(new ItemStack(Items.SHIELD),80); }
             case IRON_CLEAVE -> {
                 damageIfNear(level, boss, p, 16.0F, 3.2D);
@@ -752,17 +885,18 @@ public final class OathkeeperStage3Service {
                 radialDamage(level, boss, p, 4.0F, 3.6D);
             }
             case EARTH_SLAM -> { radialDamage(level,boss,p,12,5.5); p.setDeltaMovement(p.getDeltaMovement().add(0,0.9,0)); }
-            case PIERCING_VOLLEY -> firePiercingVolley(level, boss, p);
-            case SUPPRESSING_SHOT -> { fireSuppressingShot(level, boss, p); p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS,50,1)); }
-            case SCATTER_BOLT -> fireScatterBolt(level, boss, p);
+            case PIERCING_VOLLEY -> OathvolleyService.startBossLightRapidFire(boss, p, level, boss.getMainHandItem());
+            case SUPPRESSING_SHOT -> OathvolleyService.fireBossPinningBolt(boss, p, level);
+            case SCATTER_BOLT -> OathvolleyService.fireBossSkyfall(boss, p, level);
             case AEGIS_BASH -> { damageIfNear(level,boss,p,10.0F,2.5D); p.setDeltaMovement(direction.scale(1.1D).add(0,0.3D,0)); }
-            case OATH_WALL -> { s.guarding=true; s.guardUntil=now+40L; boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE,40,2)); }
-            case DEFLECT_STANCE -> { s.guarding=true; s.guardUntil=now+35L; boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE,35,1)); }
+            case OATH_WALL -> { s.guarding=true; s.guardUntil=now+40L; boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE,40,2)); updateBossShieldUse(boss,s,now); }
+            case DEFLECT_STANCE -> { s.guarding=true; s.guardUntil=now+35L; boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE,35,1)); updateBossShieldUse(boss,s,now); }
             case REAPERS_PULL -> { p.setDeltaMovement(direction.scale(-0.8).add(0,0.15,0)); damageIfNear(level,boss,p,6,14.0); }
             case ROOT_SNARE -> p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.SLOWNESS,80,3));
             case HARVEST_STRIKE -> damageIfNear(level,boss,p,18,3.0);
         }
         boss.setAggressive(true);
+        updateBossShieldUse(boss,s,now);
     }
 
     private static AbstractArrow createBossArrow(ServerLevel level, Skeleton boss, Vec3 origin, Vec3 aim, double damage, float speed, float inaccuracy) {
@@ -829,10 +963,13 @@ public final class OathkeeperStage3Service {
 
     private static int cleanupArenaArtifacts(ServerLevel arena) {
         if (arena == null) return 0;
-        List<Entity> stale = arena.getEntitiesOfClass(Entity.class, BOSS_CLEANUP_BOUNDS, entity ->
-                entity instanceof Projectile || entity instanceof LivingEntity && !(entity instanceof ServerPlayer));
+        List<Entity> stale = new ArrayList<>();
+        for (Entity entity : arena.getAllEntities()) {
+            if (entity instanceof Projectile || entity instanceof LivingEntity && !(entity instanceof ServerPlayer)) stale.add(entity);
+        }
         int removed = 0;
         for (Entity entity : stale) {
+            if (entity instanceof LivingEntity living) OathstrikeService.clearLivingEntityState(living);
             if (entity instanceof Skeleton skeleton) {
                 BOSS_IDS.remove(skeleton.getUUID());
                 STATES.remove(skeleton.getUUID());
@@ -850,8 +987,10 @@ public final class OathkeeperStage3Service {
     }
 
     static int countBossArtifactsForGameTest(ServerLevel arena) {
-        return arena.getEntitiesOfClass(Entity.class, BOSS_CLEANUP_BOUNDS, entity ->
-                entity instanceof Projectile || entity instanceof LivingEntity && !(entity instanceof ServerPlayer)).size();
+        int count = 0;
+        for (Entity entity : arena.getAllEntities())
+            if (entity instanceof Projectile || entity instanceof LivingEntity && !(entity instanceof ServerPlayer)) count++;
+        return count;
     }
 
     static void spawnTestProjectileForGameTest(ServerLevel level, Skeleton boss, ServerPlayer target) {
@@ -889,7 +1028,7 @@ public final class OathkeeperStage3Service {
     private static void onDeath(LivingEntity entity) {
         if (entity instanceof ServerPlayer deadPlayer) {
             OathkeeperStage3SavedData.DuelRecord active = OathkeeperStage3SavedData.get(deadPlayer.level().getServer()).get(deadPlayer.getUUID());
-            if (active != null) endDuel(deadPlayer, false, "You fell in the Knight's Trial.", true);
+            if (active != null && !active.victory()) endDuel(deadPlayer, false, "You fell in the Knight's Trial.", true);
             return;
         }
         if (!(entity instanceof Skeleton boss) || !isBoss(boss)) return;
@@ -898,41 +1037,36 @@ public final class OathkeeperStage3Service {
         if (bar != null) bar.removeAllPlayers();
         STATES.remove(boss.getUUID());
         BOSS_IDS.remove(boss.getUUID());
+        OathstrikeService.clearLivingEntityState(boss);
         MinecraftServer server = level.getServer();
         OathkeeperStage3SavedData data = OathkeeperStage3SavedData.get(server);
-        OathkeeperStage3SavedData.DuelRecord duel = null;
-        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
-            OathkeeperStage3SavedData.DuelRecord found = data.get(p.getUUID());
-            if (found != null && boss.getUUID().equals(found.bossId())) { duel = found; break; }
-        }
-        if (duel == null) return;
+        OathkeeperStage3SavedData.DuelRecord duel = data.findByBoss(boss.getUUID());
+        if (duel == null || duel.victory()) return;
+        duel = duel.withVictory(level.getGameTime());
+        data.put(duel);
         ServerPlayer player = server.getPlayerList().getPlayer(duel.playerId());
-        data.put(duel.withVictory());
-        if (player != null) {
-            restoreTrialForPlayer(player, duel, server);
-            awardSigil(player, duel, level);
-            returnPlayer(player, duel, server);
-        }
-        data.remove(duel.playerId());
+        if (player != null) restoreTrialForPlayer(player, duel, server);
+        awardSigil(player, duel, level, boss.position());
+        if (player != null) showVictoryTitle(player, level, boss);
     }
 
-    private static void awardSigil(ServerPlayer player, OathkeeperStage3SavedData.DuelRecord duel, ServerLevel level) {
+    private static void awardSigil(ServerPlayer player, OathkeeperStage3SavedData.DuelRecord duel,
+                                   ServerLevel level, Vec3 dropPosition) {
         OathkeeperStage3SavedData data = OathkeeperStage3SavedData.get(level.getServer());
-        if (!OathboundService.hasOwnedSwordInInventory(player, duel.weaponId())) return;
-        if (!OathboundSavedData.get(level.getServer()).isStage3Ready(duel.weaponId())) return;
-        if (!data.claimSigil(duel.weaponId())) return;
-        ItemStack sigil = new ItemStack(Items.NETHER_STAR);
-        sigil.set(DataComponents.CUSTOM_NAME, Component.literal("Oathkeeper's Sigil").withStyle(ChatFormatting.LIGHT_PURPLE, ChatFormatting.BOLD));
-        CustomData.update(DataComponents.CUSTOM_DATA, sigil, tag -> {
-            tag.putBoolean(SIGIL_MARKER, true);
-            tag.putString("OathboundWeaponUUID", duel.weaponUuid());
-            tag.putString("OathboundOwnerUUID", player.getUUID().toString());
-        });
-        if (!player.getInventory().add(sigil)) {
-            ItemEntity drop = new ItemEntity(level, player.getX(), player.getY()+0.5, player.getZ(), sigil);
-            drop.setUnlimitedLifetime(); level.addFreshEntity(drop);
+        OathboundSavedData weapons = OathboundSavedData.get(level.getServer());
+        if (!weapons.isStage3Ready(duel.weaponId())
+                || !weapons.isWeaponOwnedBy(duel.playerId(), OathboundSavedData.WeaponCategory.SWORD, duel.weaponId())) return;
+        if (!data.claimSigil(duel.weaponId())) {
+            ensureSigilDrop(duel, level, player);
+            return;
         }
-        player.sendSystemMessage(Component.literal("Victory! The Oathkeeper's Sigil is bound to your Oathbound Sword. Forge Oathstrike V yourself in Stage 4.").withStyle(ChatFormatting.GOLD));
+        ItemStack sigil = OathkeepersSigilItem.createStack(duel.weaponId(), duel.playerId());
+        ItemEntity drop = new ItemEntity(level, dropPosition.x, dropPosition.y + 0.35D, dropPosition.z, sigil);
+        drop.setUnlimitedLifetime();
+        level.addFreshEntity(drop);
+        if (player != null) player.sendSystemMessage(Component.literal(
+                "The Oathkeeper's Sigil has fallen. It is bound to your Oathbound Sword; claim it before returning.")
+                .withStyle(ChatFormatting.GOLD));
     }
 
     private static int surrender(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
@@ -978,7 +1112,7 @@ public final class OathkeeperStage3Service {
     public static void onDisconnect(ServerPlayer player) {
         if (player == null) return;
         OathkeeperStage3SavedData.DuelRecord duel = OathkeeperStage3SavedData.get(player.level().getServer()).get(player.getUUID());
-        if (duel != null) endDuel(player, false, "Your disconnect ended the Knight's Trial.", true);
+        if (duel != null && !duel.victory()) endDuel(player, false, "Your disconnect ended the Knight's Trial.", true);
     }
 
     public static void onJoin(ServerPlayer player) {
@@ -986,12 +1120,29 @@ public final class OathkeeperStage3Service {
         OathkeeperStage3SavedData data = OathkeeperStage3SavedData.get(player.level().getServer());
         OathkeeperStage3SavedData.DuelRecord duel = data.get(player.getUUID());
         if (duel == null) return;
-        restoreTrialForPlayer(player, duel, player.level().getServer());
-        if (duel.victory()) awardSigil(player, duel, (ServerLevel) player.level());
-        returnPlayer(player, duel, player.level().getServer());
+        MinecraftServer server = player.level().getServer();
+        restoreTrialForPlayer(player, duel, server);
+        if (duel.victory()) {
+            ServerLevel arena = server.getLevel(VoidArenaDimensions.VOID_ARENA);
+            if (arena != null) {
+                ensureSigilDrop(duel, arena, player);
+                ItemEntity drop = findSigilDrop(duel, arena);
+                if (drop != null) {
+                    ItemStack reward = drop.getItem().copy();
+                    if (!player.getInventory().add(reward) || !reward.isEmpty())
+                        OathboundSavedData.get(server).queueSoulbound(player.getUUID(), reward);
+                    drop.discard();
+                }
+            }
+            returnPlayer(player, duel, server);
+            data.remove(player.getUUID());
+            player.sendSystemMessage(Component.literal("Your victory reward has been recovered after reconnecting.").withStyle(ChatFormatting.GOLD));
+            return;
+        }
+        returnPlayer(player, duel, server);
         data.remove(player.getUUID());
-        ServerLevel arena = player.level().getServer().getLevel(VoidArenaDimensions.VOID_ARENA);
-        if (arena != null && !hasOnlineDuelPlayerInArena(player.level().getServer(), arena, data)) cleanupArenaArtifacts(arena);
+        ServerLevel arena = server.getLevel(VoidArenaDimensions.VOID_ARENA);
+        if (arena != null && !hasOnlineDuelPlayerInArena(server, arena, data)) cleanupArenaArtifacts(arena);
         player.sendSystemMessage(Component.literal("Your unfinished Knight's Trial was safely closed after reconnecting."));
     }
 }

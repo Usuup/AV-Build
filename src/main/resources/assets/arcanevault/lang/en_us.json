@@ -53,5 +53,19 @@
   "enchantment.arcanevault.oathvolley": "Oathvolley",
   "key.arcanevault.oathvolley_rapid_fire": "Oathvolley: Rapid Fire",
   "key.arcanevault.oathvolley_skyfall": "Oathvolley: Skyfall Volley",
-  "key.arcanevault.oathvolley_pinning": "Oathvolley: Pinning Bolt"
+  "key.arcanevault.oathvolley_pinning": "Oathvolley: Pinning Bolt",
+  "item.arcanevault.oathkeepers_sigil": "Oathkeeper's Sigil",
+  "item.arcanevault.oathkeepers_heirloom": "Oathkeeper's Heirloom",
+  "lore.arcanevault.oathkeepers_sigil.1": "A final vow sealed in the Void Arena.",
+  "lore.arcanevault.oathkeepers_sigil.2": "Bound to one Oathbound Sword and its registered owner.",
+  "lore.arcanevault.oathkeepers_sigil.3": "Required to complete Final Forging: Oathstrike V.",
+  "lore.arcanevault.oathkeepers_heirloom.1": "A relic restored from a Damaged Heirloom.",
+  "lore.arcanevault.oathkeepers_heirloom.2": "Its maker's vow is waiting to be awakened.",
+  "lore.arcanevault.oathkeepers_heirloom.3": "Place it in an Anvil's additional slot for First Forging.",
+  "lore.arcanevault.damaged_heirloom.1": "A fractured relic once borne by an ancient Oathkeeper.",
+  "lore.arcanevault.damaged_heirloom.2": "Its shattered core still echoes with a forgotten vow.",
+  "lore.arcanevault.damaged_heirloom.3": "Restore its form at a Crafting Table before forging.",
+  "lore.arcanevault.wellspring_vessel.1": "A vessel that stores experience for Wellspring progression.",
+  "lore.arcanevault.wellspring_vessel.2": "Collected XP remains stored inside this item.",
+  "lore.arcanevault.wellspring_vessel.3": "Carry it in your inventory to collect awarded XP."
 }

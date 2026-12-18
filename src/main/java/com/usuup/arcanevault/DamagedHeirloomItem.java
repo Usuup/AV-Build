@@ -9,6 +9,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemLore;
@@ -21,7 +22,12 @@ public final class DamagedHeirloomItem extends Item {
     private static final ResourceKey<Item> ITEM_KEY = ResourceKey.create(Registries.ITEM, ID);
     public static final DamagedHeirloomItem INSTANCE = Registry.register(
             BuiltInRegistries.ITEM, ID,
-            new DamagedHeirloomItem(new Item.Properties().setId(ITEM_KEY).stacksTo(1)));
+            new DamagedHeirloomItem(new Item.Properties().setId(ITEM_KEY).stacksTo(1).rarity(Rarity.RARE)
+                    .component(DataComponents.CUSTOM_NAME, Component.translatable("item.arcanevault.damaged_heirloom").withStyle(ChatFormatting.AQUA).withItalic(false))
+                    .component(DataComponents.LORE, new ItemLore(List.of(
+                            Component.translatable("lore.arcanevault.damaged_heirloom.1").withStyle(ChatFormatting.GRAY).withItalic(false),
+                            Component.translatable("lore.arcanevault.damaged_heirloom.2").withStyle(ChatFormatting.GRAY).withItalic(false),
+                            Component.translatable("lore.arcanevault.damaged_heirloom.3").withStyle(ChatFormatting.GOLD).withItalic(false))))));
 
     private DamagedHeirloomItem(Item.Properties properties) { super(properties); }
     public static void register() { /* Static initialization registers the item. */ }
@@ -29,15 +35,15 @@ public final class DamagedHeirloomItem extends Item {
     public static ItemStack createStack() {
         ItemStack stack = new ItemStack(INSTANCE);
         CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putBoolean(MARKER, true));
-        stack.set(DataComponents.CUSTOM_NAME, Component.literal("Damaged Heirloom")
-                .withStyle(ChatFormatting.RED)
+        stack.set(DataComponents.CUSTOM_NAME, Component.translatable("item.arcanevault.damaged_heirloom")
+                .withStyle(ChatFormatting.AQUA)
                 .withStyle(style -> style.withItalic(false)));
         stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("A fractured relic once borne by an ancient Oathkeeper.")
+                Component.translatable("lore.arcanevault.damaged_heirloom.1")
                         .withStyle(ChatFormatting.GRAY).withStyle(style -> style.withItalic(false)),
-                Component.literal("Its shattered core still echoes with a forgotten vow.")
+                Component.translatable("lore.arcanevault.damaged_heirloom.2")
                         .withStyle(ChatFormatting.GRAY).withStyle(style -> style.withItalic(false)),
-                Component.literal("Restore its form at a Crafting Table before forging.")
+                Component.translatable("lore.arcanevault.damaged_heirloom.3")
                         .withStyle(ChatFormatting.GOLD).withStyle(style -> style.withItalic(false))
         )));
         return stack;

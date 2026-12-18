@@ -1,119 +1,90 @@
 package com.usuup.arcanevault;
 
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.MinecraftServer;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 
-/**
- * Server-authoritative Shield support for Preservation.
- * Raising a Preservation Shield maintains Speed I; a successful block grants
- * level-matched Resistance and Absorption for two seconds.
- */
+/** Universal server-authoritative Shield support for Preservation I-V. */
 public final class PreservationEnchantment {
-    private static final ResourceKey<Enchantment> PRESERVATION = ResourceKey.create(
-            Registries.ENCHANTMENT,
-            Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "preservation")
-    );
+    public static final ResourceKey<Enchantment> PRESERVATION_KEY = ResourceKey.create(
+            Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "preservation"));
+    private static final ResourceKey<Enchantment> PRESERVATION = PRESERVATION_KEY;
     private static final int EFFECT_DURATION_TICKS = 40;
     private static final int SPEED_REFRESH_THRESHOLD_TICKS = EFFECT_DURATION_TICKS / 2;
 
-    private PreservationEnchantment() {
+    private PreservationEnchantment() {}
+
+    public static void register() {}
+
+    /** Called from the LivingEntity tick mixin, so mobs and players share one path. */
+    public static void tickEntity(LivingEntity entity) {
+        if (entity == null || entity.isRemoved() || !entity.isAlive() || entity.level().isClientSide()
+                || !entity.isUsingItem()) return;
+        ItemStack activeStack = entity.getUseItem();
+        if (getPreservationLevel(activeStack) <= 0) return;
+        refreshUnlessStronger(entity, MobEffects.SPEED, 0);
     }
 
-    public static void register() {
-        ServerTickEvents.END_SERVER_TICK.register(PreservationEnchantment::onEndServerTick);
+    static void tickPlayer(net.minecraft.server.level.ServerPlayer player) {
+        tickEntity(player);
     }
 
-    private static void onEndServerTick(MinecraftServer server) {
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            tickPlayer(player);
-        }
+    public static void onSuccessfulBlock(LivingEntity defender, DamageSource source) {
+        if (defender == null || defender.isRemoved()) return;
+        ItemStack blockingStack = defender.getUseItem();
+        applyForSuccessfulBlock(defender, blockingStack);
+        if (!(defender.level() instanceof ServerLevel level) || getPreservationLevel(blockingStack) <= 0
+                || source == null || !(source.getEntity() instanceof LivingEntity attacker)
+                || attacker == defender || !attacker.isAlive()) return;
+        Holder<Enchantment> thorns = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.THORNS);
+        int thornsLevel = blockingStack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY)
+                .getLevel(thorns);
+        if (thornsLevel <= 0) return;
+        float reflectedDamage = 1.0F + defender.getRandom().nextInt(Math.max(1, thornsLevel * 2));
+        attacker.hurtServer(level, defender.damageSources().thorns(defender), reflectedDamage);
     }
 
-    /**
-     * Keeps Speed I active while the player is actively using a Preservation Shield.
-     * Refreshing at half duration avoids sending an effect update every server tick.
-     */
-    static void tickPlayer(ServerPlayer player) {
-        if (player == null || player.isRemoved() || !player.isUsingItem()) {
-            return;
-        }
-
-        ItemStack activeStack = player.getUseItem();
-        if (getPreservationLevel(activeStack) <= 0) {
-            return;
-        }
-
-        MobEffectInstance currentSpeed = player.getEffect(MobEffects.SPEED);
-        if (currentSpeed != null
-                && (currentSpeed.getAmplifier() > 0
-                || currentSpeed.getDuration() > SPEED_REFRESH_THRESHOLD_TICKS)) {
-            return;
-        }
-
-        refreshUnlessStronger(player, MobEffects.SPEED, 0);
+    static void onSuccessfulBlock(net.minecraft.server.level.ServerPlayer player) {
+        onSuccessfulBlock(player, null);
     }
 
-    static void onSuccessfulBlock(ServerPlayer player) {
-        if (player == null || player.isRemoved()) {
-            return;
-        }
-        applyForSuccessfulBlock(player, player.getUseItem());
-    }
-
-    static void applyForSuccessfulBlock(ServerPlayer player, ItemStack blockingStack) {
-        if (player == null || player.isRemoved()) {
-            return;
-        }
-
+    static void applyForSuccessfulBlock(LivingEntity defender, ItemStack blockingStack) {
+        if (defender == null || defender.isRemoved()) return;
         int level = getPreservationLevel(blockingStack);
-        if (level <= 0) {
-            return;
-        }
-
+        if (level <= 0) return;
         int amplifier = level - 1;
-        refreshUnlessStronger(player, MobEffects.RESISTANCE, amplifier);
-        refreshUnlessStronger(player, MobEffects.ABSORPTION, amplifier);
+        refreshUnlessStronger(defender, MobEffects.RESISTANCE, amplifier);
+        refreshUnlessStronger(defender, MobEffects.ABSORPTION, amplifier);
     }
 
     static int getPreservationLevel(ItemStack shield) {
-        if (shield == null || shield.isEmpty() || !shield.is(Items.SHIELD)) {
-            return 0;
-        }
-
-        ItemEnchantments enchantments = shield.getOrDefault(
-                DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+        if (shield == null || shield.isEmpty() || !shield.is(Items.SHIELD)) return 0;
+        ItemEnchantments enchantments = shield.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
         for (Holder<Enchantment> holder : enchantments.keySet()) {
-            if (holder.is(PRESERVATION)) {
-                return Math.min(3, enchantments.getLevel(holder));
-            }
+            if (holder.is(PRESERVATION)) return Math.min(5, enchantments.getLevel(holder));
         }
         return 0;
     }
 
-    private static void refreshUnlessStronger(
-            ServerPlayer player, Holder<MobEffect> effect, int amplifier) {
-        MobEffectInstance current = player.getEffect(effect);
+    private static void refreshUnlessStronger(LivingEntity entity, Holder<MobEffect> effect, int amplifier) {
+        MobEffectInstance current = entity.getEffect(effect);
         if (current != null && (current.getAmplifier() > amplifier
-                || (current.getAmplifier() == amplifier
-                && current.getDuration() > EFFECT_DURATION_TICKS))) {
-            return;
-        }
-        if (current != null) {
-            player.removeEffect(effect);
-        }
-        player.addEffect(new MobEffectInstance(effect, EFFECT_DURATION_TICKS, amplifier));
+                || (current.getAmplifier() == amplifier && current.getDuration() > EFFECT_DURATION_TICKS))) return;
+        if (current != null) entity.removeEffect(effect);
+        entity.addEffect(new MobEffectInstance(effect, EFFECT_DURATION_TICKS, amplifier));
     }
 }

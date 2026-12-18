@@ -28,13 +28,7 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
     private static final String SIGIL_MARKER = "arcanevault:oathkeeper_sigil";
 
     private static ItemStack createSigil(UUID weapon, UUID owner) {
-        ItemStack sigil = new ItemStack(Items.NETHER_STAR);
-        CustomData.update(DataComponents.CUSTOM_DATA, sigil, tag -> {
-            tag.putBoolean(SIGIL_MARKER, true);
-            tag.putString("OathboundWeaponUUID", weapon.toString());
-            tag.putString("OathboundOwnerUUID", owner.toString());
-        });
-        return sigil;
+        return OathkeepersSigilItem.createStack(weapon, owner);
     }
 
     private static ItemStack createOathboundSword(ServerPlayer player, UUID weapon) {
@@ -142,6 +136,56 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
                 "An owner-mismatched Sigil must not be consumed.");
         helper.assertTrue(OathstrikeEnchantment.getLevel(player.getMainHandItem()) == OathstrikeEnchantment.MAX_LEVEL - 1,
                 "Rejected attempts must leave Oathstrike IV unchanged.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void diamondSwordCanSmithToNetheriteAndStillFinalForge(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        UUID weapon = UUID.randomUUID();
+        completeStage2(player, weapon);
+        ItemStack diamond = createOathboundSword(player, weapon);
+        // The fixture starts with the Netherite base; reconstruct the same registered identity on Diamond.
+        diamond = new ItemStack(Items.DIAMOND_SWORD);
+        CustomData.update(DataComponents.CUSTOM_DATA, diamond, tag -> {
+            tag.putBoolean(OathboundService.WEAPON_MARKER, true);
+            tag.putString(OathboundService.WEAPON_UUID, weapon.toString());
+            tag.putString(OathboundService.WEAPON_STATE, "unawakened");
+        });
+        Holder<Enchantment> oathstrike = player.level().registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+        ItemEnchantments.Mutable diamondEnchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        diamondEnchantments.set(oathstrike, OathstrikeEnchantment.MAX_LEVEL - 1);
+        diamond.set(DataComponents.ENCHANTMENTS, diamondEnchantments.toImmutable());
+
+        ItemStack netherite = new ItemStack(Items.NETHERITE_SWORD);
+        OathboundService.copyIdentity(diamond, netherite);
+        ItemEnchantments.Mutable upgradedEnchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        upgradedEnchantments.set(oathstrike, OathstrikeEnchantment.MAX_LEVEL - 1);
+        netherite.set(DataComponents.ENCHANTMENTS, upgradedEnchantments.toImmutable());
+        player.setItemInHand(InteractionHand.MAIN_HAND, netherite);
+        player.getInventory().setItem(1, createSigil(weapon, player.getUUID()));
+
+        helper.assertTrue(OathboundService.isOathbound(player.getMainHandItem())
+                        && weapon.equals(OathboundService.getWeaponUuid(player.getMainHandItem())),
+                "Smithing a registered Diamond Oathbound Sword into Netherite must preserve its independent UUID.");
+        helper.assertTrue(OathkeeperFinalForgingService.performFinalForgingForGameTest(player, 1),
+                "A Smithing-upgraded Netherite Oathbound Sword must accept its matching Sigil.");
+        helper.assertTrue(OathstrikeEnchantment.getLevel(player.getMainHandItem()) == OathstrikeEnchantment.MAX_LEVEL,
+                "The upgraded Netherite Sword must permanently reach Oathstrike V.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void allCustomRelicsAreRegisteredUnderArcaneVaultNamespace(GameTestHelper helper) {
+        helper.assertTrue(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(OathkeepersSigilItem.INSTANCE).equals(OathkeepersSigilItem.ID),
+                "Oathkeeper's Sigil must be registered as arcanevault:oathkeepers_sigil.");
+        helper.assertTrue(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(DamagedHeirloomItem.INSTANCE).equals(DamagedHeirloomItem.ID),
+                "Damaged Heirloom must be registered as arcanevault:damaged_heirloom.");
+        helper.assertTrue(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(OathkeepersHeirloomItem.INSTANCE).equals(OathkeepersHeirloomItem.ID),
+                "Oathkeeper's Heirloom must be registered as arcanevault:oathkeepers_heirloom.");
+        helper.assertTrue(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(WellspringVesselItem.INSTANCE).equals(WellspringVesselItem.ID),
+                "Wellspring Vessel must be registered as arcanevault:wellspring_vessel.");
         helper.succeed();
     }
 

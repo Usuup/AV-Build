@@ -39,6 +39,9 @@ public final class ArcaneVault implements ModInitializer {
         }
 
         WellspringVesselItem.register();
+        DamagedHeirloomItem.register();
+        OathkeepersHeirloomItem.register();
+        OathkeepersSigilItem.register();
         WellspringVesselService.register();
 
         ElytraEnchantments.register();
@@ -56,7 +59,6 @@ public final class ArcaneVault implements ModInitializer {
         OathvolleyService.register();
         OathboundQuestNetworking.register();
         OathboundQuestService.register();
-        DamagedHeirloomItem.register();
         OathboundRemnantService.register();
         VoidArenaService.register();
         OathkeeperFinalForgingService.register();
@@ -99,12 +101,12 @@ public final class ArcaneVault implements ModInitializer {
 
         ServerLivingEntityEvents.AFTER_DAMAGE.register(
                 (entity, source, baseDamageTaken, damageTaken, blocked) -> {
-                    if (entity instanceof ServerPlayer player && blocked) {
-                        PreservationEnchantment.onSuccessfulBlock(player);
-                        OathboundQuestService.onSuccessfulShieldBlock(player);
+                    if (blocked) {
+                        PreservationEnchantment.onSuccessfulBlock(entity, source);
+                        if (entity instanceof ServerPlayer player) OathboundQuestService.onSuccessfulShieldBlock(player);
                     }
                 });
 
-        LOGGER.info("ArcaneVault initialized (Wellspring, Leyline, Alveus, Oathstrike, Oathbound Stages 1-2).");
+        LOGGER.info("ArcaneVault initialized (Wellspring, Leyline, Alveus, Oathstrike, Oathbound Stages 1-4).");
     }
 }

@@ -42,7 +42,9 @@ public final class OathvolleyService {
  private OathvolleyService(){}
  public static void register(){ServerTickEvents.END_SERVER_TICK.register(OathvolleyService::tickServer);ServerLivingEntityEvents.AFTER_DAMAGE.register(OathvolleyService::onArrowDamage);}
  public static void onDisconnect(ServerPlayer p){if(p!=null){UUID id=p.getUUID();PLAYERS.remove(id);HUD_VISIBLE.remove(id);}}
- public static void clearBoss(Husk boss){if(boss!=null){UUID id=boss.getUUID();BOSS_SKYFALL.remove(id);BOSS_PINNING.remove(id);BOSS_RAPID_FIRE.remove(id);}}
+ public static void clearBoss(Husk boss){clearShooter(boss);}
+ public static void clearShooter(LivingEntity shooter){if(shooter!=null){UUID id=shooter.getUUID();BOSS_SKYFALL.remove(id);BOSS_PINNING.remove(id);BOSS_RAPID_FIRE.remove(id);}}
+ public static void tickLivingEntity(LivingEntity shooter){if(shooter!=null&&shooter.level() instanceof ServerLevel level)tickBossRapidFire(shooter,level,level.getGameTime());}
  public static int getMaxCharges(){return MAX_CHARGES;} public static int getRapidFireDurationTicks(){return RAPID_FIRE_TICKS;} public static int getSkyfallCooldownTicks(){return SKYFALL_COOLDOWN_TICKS;} public static int getPinningCooldownTicks(){return PINNING_COOLDOWN_TICKS;}
  public static boolean isCooldownReady(long now,long until){return now>=until;}
  public static void activate(ServerPlayer p,int ability){
@@ -100,14 +102,14 @@ public final class OathvolleyService {
   if(piercing>0)((com.usuup.arcanevault.mixin.AbstractArrowAccessor)arrow).arcanevault$setPierceLevel((byte)Math.min(127,piercing));
   if(enchantmentLevel(crossbow,level,Enchantments.FLAME)>0)arrow.igniteForSeconds(100);
  }
- private static void fireRapid(ServerPlayer p,LivingEntity target,ServerLevel level){
-  ItemStack bow=p.getMainHandItem();
-  Vec3 origin=p.getEyePosition(),aim=predictAim(p,target,getRapidFireVelocity());
+ private static void fireRapid(ServerPlayer p,LivingEntity target,ServerLevel level){fireRapid(p,target,level,p.getMainHandItem());}
+ private static void fireRapid(LivingEntity shooter,LivingEntity target,ServerLevel level,ItemStack bow){
+  Vec3 origin=shooter.getEyePosition(),aim=predictAim(shooter,target,getRapidFireVelocity());
   int multishot=enchantmentLevel(bow,level,Enchantments.MULTISHOT);
   int shots=getRapidFireShotCount(multishot);
   for(int i=0;i<shots;i++){
    double spread=shots==1?0.0D:(i-1)*10.0D;
-   AbstractArrow arrow=createArrow(p,bow,level);
+   AbstractArrow arrow=createArrow(shooter,bow,level);
    arrow.setPos(origin.x,origin.y-0.1D,origin.z);
    arrow.setBaseDamage(2.5D);
    arrow.pickup=AbstractArrow.Pickup.DISALLOWED;
@@ -160,7 +162,7 @@ public final class OathvolleyService {
   Projectile.spawnProjectileUsingShoot(arrow,level,new ItemStack(Items.ARROW),aim.x,aim.y,aim.z,getPrecisionArrowVelocity(),0.0F);
   level.playSound(null,boss.blockPosition(),SoundEvents.CROSSBOW_SHOOT,SoundSource.HOSTILE,0.9F,1.0F);
  }
- public static void startBossLightRapidFire(Husk boss,LivingEntity target,ServerLevel level,ItemStack crossbow){
+ public static void startBossLightRapidFire(LivingEntity boss,LivingEntity target,ServerLevel level,ItemStack crossbow){
   if(boss==null||target==null||level==null||crossbow==null||crossbow.isEmpty()||target==boss||!target.isAlive())return;
   BOSS_RAPID_FIRE.put(boss.getUUID(),new BossRapidFireState(target.getUUID(),crossbow.copy(),3,level.getGameTime()));
  }
@@ -171,15 +173,22 @@ public final class OathvolleyService {
   if(!BOSS_RAPID_FIRE.containsKey(id))BOSS_RAPID_FIRE.put(id,new BossRapidFireState(target.getUUID(),crossbow.copy(),getBossRapidFireShotCount(),now));
   tickBossRapidFire(boss,level,now);
  }
- public static void tickBossRapidFire(Husk boss,ServerLevel level,long now){
+ public static void tickBossRapidFire(Husk boss,ServerLevel level,long now){tickBossRapidFire((LivingEntity)boss,level,now);}
+ public static void tickBossRapidFire(LivingEntity boss,ServerLevel level,long now){
   if(boss==null||level==null)return;BossRapidFireState state=BOSS_RAPID_FIRE.get(boss.getUUID());if(state==null||now<state.nextShotTick)return;
   net.minecraft.world.entity.Entity entity=level.getEntity(state.targetId);if(!(entity instanceof LivingEntity target)||target==boss||!target.isAlive()){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
-  Vec3 origin=boss.getEyePosition();Vec3 aim=predictAim(boss,target,getRapidFireVelocity());AbstractArrow arrow=createArrow(boss,state.crossbow,level);
-  arrow.setPos(origin.x,origin.y-0.1D,origin.z);arrow.setBaseDamage(3.0D);arrow.pickup=AbstractArrow.Pickup.DISALLOWED;applyCrossbowEnchantments(arrow,state.crossbow,level);
-  Projectile.spawnProjectileUsingShoot(arrow,level,new ItemStack(Items.ARROW),aim.x,aim.y,aim.z,getRapidFireVelocity(),getRapidFireInaccuracy());
+  fireRapid(boss,target,level,state.crossbow);
   state.remainingShots--;state.nextShotTick=now+getBossRapidFireIntervalTicks();
   level.playSound(null,boss.blockPosition(),SoundEvents.CROSSBOW_SHOOT,SoundSource.HOSTILE,0.8F,1.15F);
   if(state.remainingShots<=0)BOSS_RAPID_FIRE.remove(boss.getUUID());
+ }
+ public static void fireBossSkyfall(LivingEntity shooter,LivingEntity target,ServerLevel level){
+  if(shooter==null||target==null||level==null||!target.isAlive())return;
+  fireSkyfall(shooter,target,level,getBossSkyfallDamageMultiplier());
+ }
+ public static void fireBossPinningBolt(LivingEntity shooter,LivingEntity target,ServerLevel level){
+  if(shooter==null||target==null||level==null||!target.isAlive())return;
+  firePinning(shooter,target,level,1.0F);
  }
  private static final class BossRapidFireState{private final UUID targetId;private final ItemStack crossbow;private int remainingShots;private long nextShotTick;private BossRapidFireState(UUID targetId,ItemStack crossbow,int remainingShots,long now){this.targetId=targetId;this.crossbow=crossbow;this.remainingShots=remainingShots;this.nextShotTick=now;}}
  private static void tickServer(MinecraftServer server){

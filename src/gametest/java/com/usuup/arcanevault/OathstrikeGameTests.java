@@ -10,6 +10,10 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.monster.zombie.Husk;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.monster.skeleton.Skeleton;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.core.component.DataComponents;
@@ -606,6 +610,66 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.succeed();
  }
 
+ @GameTest public void nonPlayerOathstrikeFiveActivatesSamsaraAtCriticalHealth(GameTestHelper h){
+  Husk mob=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  if(mob==null)throw new AssertionError("Could not create Samsara mob fixture");
+  mob.setPos(8,2,8);h.getLevel().addFreshEntity(mob);
+  Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemStack sword=new ItemStack(Items.DIAMOND_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+  ench.set(oath,OathstrikeEnchantment.MAX_LEVEL);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());
+  mob.setItemSlot(EquipmentSlot.MAINHAND,sword);mob.setHealth(1.0F);
+  OathstrikeService.tryActivateSamsara(mob);
+  h.assertTrue(Math.abs(mob.getHealth()-mob.getMaxHealth())<0.01F,"A non-player LivingEntity holding Oathstrike V must trigger Samsara without player quest data.");
+  h.assertTrue(mob.hasEffect(MobEffects.RESISTANCE),"Universal Samsara grants its defensive window to mobs and bosses.");
+  h.succeed();
+ }
+ @GameTest public void nonPlayerPreservationFiveAndThornsFiveActivateWhenShieldBlocks(GameTestHelper h){
+  Husk defender=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  Husk attacker=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  if(defender==null||attacker==null)throw new AssertionError("Could not create Preservation fixtures");
+  defender.setPos(2,2,2);attacker.setPos(3,2,2);h.getLevel().addFreshEntity(defender);h.getLevel().addFreshEntity(attacker);
+  Holder<Enchantment> preservation=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(PreservationEnchantment.PRESERVATION_KEY);
+  Holder<Enchantment> thorns=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.THORNS);
+  ItemStack shield=new ItemStack(Items.SHIELD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+  ench.set(preservation,5);ench.set(thorns,5);shield.set(DataComponents.ENCHANTMENTS,ench.toImmutable());
+  defender.setItemSlot(EquipmentSlot.OFFHAND,shield);defender.startUsingItem(InteractionHand.OFF_HAND);
+  PreservationEnchantment.tickEntity(defender);
+  h.assertTrue(defender.isUsingItem()&&defender.getUseItem().is(Items.SHIELD),"A mob actively uses its offhand Shield.");
+  h.assertTrue(defender.hasEffect(MobEffects.SPEED),"Preservation's active-shield movement effect applies to mobs.");
+  float healthBefore=attacker.getHealth();
+  PreservationEnchantment.onSuccessfulBlock(defender,attacker.damageSources().mobAttack(attacker));
+  h.assertTrue(defender.hasEffect(MobEffects.RESISTANCE)&&defender.hasEffect(MobEffects.ABSORPTION),"Preservation V applies its block effects to a non-player.");
+  h.assertTrue(attacker.getHealth()<healthBefore,"Thorns V on an actively blocking Shield reflects damage to the attacker.");
+  h.succeed();
+ }
+ @GameTest public void nonPlayerOathstrikeLungeAndWhirlwindUseSharedExecutors(GameTestHelper h){
+  Skeleton boss=EntityTypes.SKELETON.create(h.getLevel(),EntitySpawnReason.EVENT);
+  if(boss==null)throw new AssertionError("Could not create Oathstrike boss fixture");
+  ServerPlayer target=h.makeMockServerPlayerInLevel();boss.setPos(2,2,2);target.setPos(7,2,2);h.getLevel().addFreshEntity(boss);
+  Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  Holder<Enchantment> sweeping=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SWEEPING_EDGE);
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+  ench.set(oath,5);ench.set(sweeping,3);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());boss.setItemSlot(EquipmentSlot.MAINHAND,sword);
+  h.assertTrue(OathstrikeService.executeLunge(boss,target,h.getLevel()),"The non-player boss starts the same targeted Lunge dash executor used by players.");
+  boss.setPos(2,2,2);target.setPos(4,2,2);float before=target.getHealth();
+  OathstrikeService.executeWhirlwind(boss,h.getLevel());
+  h.assertTrue(target.getHealth()<before,"The non-player boss uses the same Oathstrike Whirlwind damage executor as players.");
+  h.succeed();
+ }
+ @GameTest public void nonPlayerOathvolleyRapidFireUsesSharedProjectileExecutor(GameTestHelper h){
+  Skeleton shooter=EntityTypes.SKELETON.create(h.getLevel(),EntitySpawnReason.EVENT);
+  if(shooter==null)throw new AssertionError("Could not create Oathvolley shooter fixture");
+  ServerPlayer target=h.makeMockServerPlayerInLevel();shooter.setPos(2,2,2);target.setPos(8,2,2);h.getLevel().addFreshEntity(shooter);
+  Holder<Enchantment> volley=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathvolleyEnchantment.KEY);
+  ItemStack crossbow=new ItemStack(Items.CROSSBOW);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+  ench.set(volley,3);ench.set(h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.QUICK_CHARGE),5);
+  crossbow.set(DataComponents.ENCHANTMENTS,ench.toImmutable());shooter.setItemSlot(EquipmentSlot.MAINHAND,crossbow);
+  OathvolleyService.startBossLightRapidFire(shooter,target,h.getLevel(),crossbow);
+  OathvolleyService.tickLivingEntity(shooter);
+  int arrows=h.getLevel().getEntitiesOfClass(AbstractArrow.class,shooter.getBoundingBox().inflate(24),arrow->true).size();
+  h.assertTrue(arrows>0,"Boss Rapid Fire must call the same generic Oathvolley projectile executor used by player Rapid Fire.");
+  h.succeed();
+ }
 @Override public void invokeTestMethod(GameTestHelper h,Method m)throws ReflectiveOperationException{m.invoke(this,h);}
 
  @GameTest public void successfulParryAppliesBlindnessAndDamageVulnerabilityForThirtyTicks(GameTestHelper h){

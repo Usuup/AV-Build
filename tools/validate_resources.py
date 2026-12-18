@@ -288,7 +288,7 @@ def validate_quarry_enchantment(root: Path) -> None:
 
 
 def validate_preservation_enchantment(root: Path) -> None:
-    """Validate the Level III Shield-only Preservation definition."""
+    """Validate the Level V Shield-only Preservation definition."""
     path = root / "data" / "arcanevault" / "enchantment" / f"{PRESERVATION_ENCHANTMENT}.json"
     data = require_object(load_json(path), str(path))
 
@@ -310,7 +310,7 @@ def validate_preservation_enchantment(root: Path) -> None:
     for field in ("weight", "max_level", "anvil_cost"):
         require_non_negative_int(data[field], f"{path}.{field}")
     require(data["weight"] > 0, f"{path}.weight: must be greater than zero")
-    require(data["max_level"] == 3, f"{path}.max_level: Preservation must remain Level III")
+    require(data["max_level"] == 5, f"{path}.max_level: Preservation must remain Level V")
 
     validate_cost(data["min_cost"], f"{path}.min_cost")
     validate_cost(data["max_cost"], f"{path}.max_cost")
@@ -482,6 +482,22 @@ def validate_language(root: Path) -> None:
     )
     require(all(isinstance(key, str) and isinstance(value, str) for key, value in data.items()),
             f"{path}: language file must map string keys to string values")
+    id_path = root / "assets" / "arcanevault" / "lang" / "id_id.json"
+    id_data = require_object(load_json(id_path), str(id_path))
+    required_items = {
+        "item.arcanevault.wellspring_vessel", "item.arcanevault.damaged_heirloom",
+        "item.arcanevault.oathkeepers_heirloom", "item.arcanevault.oathkeepers_sigil",
+    }
+    required_lore = {
+        f"lore.arcanevault.{item}.{line}"
+        for item in ("wellspring_vessel", "damaged_heirloom", "oathkeepers_heirloom", "oathkeepers_sigil")
+        for line in (1, 2, 3)
+    }
+    required_custom_text = required_items | required_lore
+    require(all(isinstance(data.get(key), str) and data[key].strip() for key in required_custom_text),
+            f"{path}: missing English custom-item names or lore")
+    require(all(isinstance(id_data.get(key), str) and id_data[key].strip() for key in required_custom_text),
+            f"{id_path}: missing Indonesian custom-item names or lore")
 
 
 def validate_build_profile(root: Path, profile: str) -> None:
@@ -598,6 +614,24 @@ def validate_wellspring_resources(root: Path) -> None:
     require(language.get("item.arcanevault.wellspring_vessel") == "Wellspring Vessel",
             f"{language_path}: missing Wellspring Vessel item name")
 
+
+
+def validate_custom_item_resources(root: Path) -> None:
+    expected_models = {
+        "damaged_heirloom": "minecraft:item/echo_shard",
+        "wellspring_vessel": "minecraft:item/experience_bottle",
+        "oathkeepers_heirloom": "minecraft:item/echo_shard",
+        "oathkeepers_sigil": "minecraft:item/nether_star",
+    }
+    for item_id, vanilla_model in expected_models.items():
+        path = root / "assets" / "arcanevault" / "items" / f"{item_id}.json"
+        data = require_object(load_json(path), str(path))
+        require(data.get("model") == {"type": "minecraft:model", "model": vanilla_model},
+                f"{path}: custom item must use the approved vanilla base model")
+    recipe_path = root / "data" / "arcanevault" / "recipe" / "oathkeepers_heirloom.json"
+    recipe = require_object(load_json(recipe_path), str(recipe_path))
+    require(recipe.get("result") == {"id": "arcanevault:oathkeepers_heirloom", "count": 1},
+            f"{recipe_path}: First Forging catalyst must use the registered ArcaneVault item")
 
 
 def validate_talent_tree(root: Path) -> None:
@@ -737,12 +771,13 @@ def main() -> int:
     validate_oathvolley_enchantment(root)
     validate_tags(root)
     validate_language(root)
+    validate_custom_item_resources(root)
     validate_oathstrike_sounds(root)
     validate_wellspring_resources(root)
     validate_talent_tree(root)
 
     print(f"Validated JSON syntax for {len(json_files)} resource files.")
-    print(f"Validated Minecraft enchantment structure including Oathstrike and Oathvolley, Penchant definitions/exclusions, Parry sound resources, loot profile={profile}, embedded build profile, tags, and en_us translations.")
+    print(f"Validated Minecraft enchantment structure including Oathstrike and Oathvolley, Penchant definitions/exclusions, Parry sound resources, loot profile={profile}, embedded build profile, tags, and en_us/id_id translations and registered custom item models.")
     return 0
 
 

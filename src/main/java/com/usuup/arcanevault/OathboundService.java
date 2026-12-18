@@ -34,24 +34,15 @@ public final class OathboundService {
     }
 
     public static ItemStack createHeirloom() {
-        ItemStack stack = new ItemStack(Items.ECHO_SHARD);
-        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putBoolean(HEIRLOOM_MARKER, true));
-        stack.set(DataComponents.CUSTOM_NAME,
-                Component.literal("Oathkeeper's Heirloom").withStyle(ChatFormatting.GOLD).withStyle(style -> style.withItalic(false)));
-        stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.literal("A remnant of an oath sworn long ago.").withStyle(ChatFormatting.GRAY),
-                Component.literal("The legacy of a knight who once protected the realm.").withStyle(ChatFormatting.DARK_GRAY),
-                Component.literal("Required for First Forging.").withStyle(ChatFormatting.DARK_PURPLE)
-        )));
-        return stack;
+        return OathkeepersHeirloomItem.createStack();
     }
 
     public static boolean isMarkedHeirloom(ItemStack stack) {
-        if (stack == null || stack.isEmpty() || !stack.is(Items.ECHO_SHARD)) {
-            return false;
-        }
-        CustomData data = stack.get(DataComponents.CUSTOM_DATA);
-        return data != null && data.copyTag().getBooleanOr(HEIRLOOM_MARKER, false);
+        if (stack == null || stack.isEmpty()) return false;
+        if (stack.is(OathkeepersHeirloomItem.INSTANCE)) return true;
+        if (!stack.is(Items.ECHO_SHARD)) return false;
+        CustomData legacy = stack.get(DataComponents.CUSTOM_DATA);
+        return legacy != null && legacy.copyTag().getBooleanOr(HEIRLOOM_MARKER, false);
     }
 
     public static boolean isEligibleSword(ItemStack stack) {
@@ -127,7 +118,7 @@ public final class OathboundService {
                     && registry.claimLegacyWeapon(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, existing) ? existing
                     : registry.isWeaponOwnedBy(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, existing) ? existing : null;
         }
-        if (hasOathboundState(stack) || registry.hasForgedWeapon(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD)) {
+        if (hasOathboundState(stack)) {
             return null;
         }
         UUID weaponId;
@@ -264,11 +255,6 @@ public final class OathboundService {
             if (server == null) return false;
             OathboundSavedData registry = OathboundSavedData.get(server);
             claimLegacyOathboundInInventory(serverPlayer, registry);
-            if (registry.hasForgedWeapon(serverPlayer.getUUID(), OathboundSavedData.WeaponCategory.SWORD)) {
-                serverPlayer.sendSystemMessage(Component.literal(
-                        "You have already forged your one Oathbound Sword. Use /arcanevault oathbound reset only for admin testing."));
-                return false;
-            }
         }
         return player.getAbilities().instabuild || player.experienceLevel >= FIRST_FORGING_XP_COST;
     }
