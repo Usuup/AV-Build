@@ -369,12 +369,7 @@ public final class OathkeeperStage3Service {
         restoreTrialStack(player.getMainHandItem(), (ServerLevel) player.level(), weapon);
         for (int i = 0; i < player.getEnderChestInventory().getContainerSize(); i++) restoreTrialStack(player.getEnderChestInventory().getItem(i), (ServerLevel) player.level(), weapon);
         for (ServerLevel level : server.getAllLevels()) {
-            Iterator<Entity> entities = level.getAllEntities().iterator();
-            int scanned = 0;
-            while (entities.hasNext()) {
-                Entity entity = entities.next();
-                if (entity instanceof ItemEntity item) restoreTrialStack(item.getItem(), level, weapon);
-            }
+            restoreTrialDropsFromEntities(level.getAllEntities(), level, weapon);
         }
     }
 
@@ -780,6 +775,16 @@ public final class OathkeeperStage3Service {
         if (passive) return "HOE";
         return "SWORD";
     }
+    private static void restoreTrialDropsFromEntities(Iterable<Entity> entities, ServerLevel level, UUID weapon) {
+        for (Entity entity : entities) {
+            if (entity instanceof ItemEntity item) restoreTrialStack(item.getItem(), level, weapon);
+        }
+    }
+
+    static void restoreTrialDropsForGameTest(Iterable<Entity> entities, ServerLevel level, UUID weapon) {
+        restoreTrialDropsFromEntities(entities, level, weapon);
+    }
+
     static boolean isTrialStackForGameTest(ItemStack stack) { return isTrialStack(stack); }
     static void restoreTrialStackForGameTest(ItemStack stack, ServerLevel level, UUID id) { restoreTrialStack(stack, level, id); }
     static Skeleton spawnBossForGameTest(ServerLevel level, ServerPlayer challenger) {

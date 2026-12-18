@@ -1,6 +1,7 @@
 package com.usuup.arcanevault;
 
 import java.util.UUID;
+import java.util.ArrayList;
 import java.lang.reflect.Method;
 
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
@@ -10,6 +11,8 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.SimpleContainer;
@@ -55,6 +58,38 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
         saved.addQuestProgress(weapon, OathboundSavedData.Quest.GUARDIAN, 100);
         saved.addQuestProgress(weapon, OathboundSavedData.Quest.CURE, 50);
         OathkeeperStage3SavedData.get(player.level().getServer()).claimSigil(weapon);
+    }
+
+    @GameTest
+    public void trialOathstrikeDropRestorationHasNo4096EntityScanLimit(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        UUID weapon = UUID.randomUUID();
+        ItemStack trialSword = createOathboundSword(player, weapon);
+        Holder<Enchantment> oathstrike = player.level().registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+        ItemEnchantments.Mutable temporary = new ItemEnchantments.Mutable(
+                trialSword.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
+        temporary.set(oathstrike, OathstrikeEnchantment.MAX_LEVEL);
+        trialSword.set(DataComponents.ENCHANTMENTS, temporary.toImmutable());
+        CustomData.update(DataComponents.CUSTOM_DATA, trialSword, tag -> {
+            tag.putBoolean("TrialOathstrike", true);
+            tag.putString("TrialOathstrikeWeapon", weapon.toString());
+            tag.putInt("TrialOathstrikeOriginal", OathstrikeEnchantment.MAX_LEVEL - 1);
+        });
+
+        ArrayList<Entity> entities = new ArrayList<>();
+        for (int i = 0; i < 4_100; i++) {
+            entities.add(new ItemEntity(helper.getLevel(), 0.0D, 64.0D, 0.0D, new ItemStack(Items.STICK)));
+        }
+        ItemEntity lateDrop = new ItemEntity(helper.getLevel(), 0.0D, 64.0D, 0.0D, trialSword);
+        entities.add(lateDrop);
+        OathkeeperStage3Service.restoreTrialDropsForGameTest(entities, helper.getLevel(), weapon);
+
+        helper.assertTrue(OathstrikeEnchantment.getLevel(lateDrop.getItem()) == OathstrikeEnchantment.MAX_LEVEL - 1,
+                "A Trial Oathstrike drop after the 4,096th entity must still restore to its original level.");
+        helper.assertTrue(!OathkeeperStage3Service.isTrialStackForGameTest(lateDrop.getItem()),
+                "Restoration must remove the temporary Trial marker from the late ItemEntity drop.");
+        helper.succeed();
     }
 
     @GameTest
