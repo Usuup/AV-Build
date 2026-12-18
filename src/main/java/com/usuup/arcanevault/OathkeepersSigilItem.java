@@ -23,11 +23,11 @@ public final class OathkeepersSigilItem extends Item {
     private static final ResourceKey<Item> ITEM_KEY = ResourceKey.create(Registries.ITEM, ID);
     public static final OathkeepersSigilItem INSTANCE = Registry.register(
             BuiltInRegistries.ITEM, ID, new OathkeepersSigilItem(new Item.Properties().setId(ITEM_KEY).stacksTo(1).rarity(Rarity.EPIC)
-                    .component(DataComponents.CUSTOM_NAME, Component.translatable("item.arcanevault.oathkeepers_sigil").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD).withItalic(false))
+                    .component(DataComponents.CUSTOM_NAME, Component.translatable("item.arcanevault.oathkeepers_sigil").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
                     .component(DataComponents.LORE, new ItemLore(List.of(
-                            Component.translatable("lore.arcanevault.oathkeepers_sigil.1").withStyle(ChatFormatting.LIGHT_PURPLE).withItalic(false),
-                            Component.translatable("lore.arcanevault.oathkeepers_sigil.2").withStyle(ChatFormatting.GRAY).withItalic(false),
-                            Component.translatable("lore.arcanevault.oathkeepers_sigil.3").withStyle(ChatFormatting.GOLD).withItalic(false))))));
+                            Component.translatable("lore.arcanevault.oathkeepers_sigil.1").withStyle(ChatFormatting.LIGHT_PURPLE),
+                            Component.translatable("lore.arcanevault.oathkeepers_sigil.2").withStyle(ChatFormatting.GRAY),
+                            Component.translatable("lore.arcanevault.oathkeepers_sigil.3").withStyle(ChatFormatting.GOLD))))));
     private OathkeepersSigilItem(Item.Properties properties) { super(properties); }
     public static void register() {}
     public static ItemStack createStack(UUID weapon, UUID owner) {
@@ -38,11 +38,11 @@ public final class OathkeepersSigilItem extends Item {
             tag.putString("OathboundOwnerUUID", owner.toString());
         });
         stack.set(DataComponents.CUSTOM_NAME, Component.translatable("item.arcanevault.oathkeepers_sigil")
-                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD).withItalic(false));
+                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
         stack.set(DataComponents.LORE, new ItemLore(List.of(
-                Component.translatable("lore.arcanevault.oathkeepers_sigil.1").withStyle(ChatFormatting.LIGHT_PURPLE).withItalic(false),
-                Component.translatable("lore.arcanevault.oathkeepers_sigil.2").withStyle(ChatFormatting.GRAY).withItalic(false),
-                Component.translatable("lore.arcanevault.oathkeepers_sigil.3").withStyle(ChatFormatting.GOLD).withItalic(false))));
+                Component.translatable("lore.arcanevault.oathkeepers_sigil.1").withStyle(ChatFormatting.LIGHT_PURPLE),
+                Component.translatable("lore.arcanevault.oathkeepers_sigil.2").withStyle(ChatFormatting.GRAY),
+                Component.translatable("lore.arcanevault.oathkeepers_sigil.3").withStyle(ChatFormatting.GOLD))));
         return stack;
     }
     public static boolean isBoundSigil(ItemStack stack) {

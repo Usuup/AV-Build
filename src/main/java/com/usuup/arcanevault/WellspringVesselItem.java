@@ -28,11 +28,11 @@ public final class WellspringVesselItem extends Item {
             BuiltInRegistries.ITEM,
             ID,
             new WellspringVesselItem(new Item.Properties().setId(ITEM_KEY).stacksTo(1).rarity(Rarity.UNCOMMON)
-                    .component(DataComponents.CUSTOM_NAME, Component.translatable("item.arcanevault.wellspring_vessel").withStyle(ChatFormatting.GREEN).withItalic(false))
+                    .component(DataComponents.CUSTOM_NAME, Component.translatable("item.arcanevault.wellspring_vessel").withStyle(ChatFormatting.GREEN))
                     .component(DataComponents.LORE, new ItemLore(List.of(
-                            Component.translatable("lore.arcanevault.wellspring_vessel.1").withStyle(ChatFormatting.GRAY).withItalic(false),
-                            Component.translatable("lore.arcanevault.wellspring_vessel.2").withStyle(ChatFormatting.AQUA).withItalic(false),
-                            Component.translatable("lore.arcanevault.wellspring_vessel.3").withStyle(ChatFormatting.GOLD).withItalic(false)))))
+                            Component.translatable("lore.arcanevault.wellspring_vessel.1").withStyle(ChatFormatting.GRAY),
+                            Component.translatable("lore.arcanevault.wellspring_vessel.2").withStyle(ChatFormatting.AQUA),
+                            Component.translatable("lore.arcanevault.wellspring_vessel.3").withStyle(ChatFormatting.GOLD)))))
     );
 
     private WellspringVesselItem(Item.Properties properties) {

@@ -23,11 +23,11 @@ public final class DamagedHeirloomItem extends Item {
     public static final DamagedHeirloomItem INSTANCE = Registry.register(
             BuiltInRegistries.ITEM, ID,
             new DamagedHeirloomItem(new Item.Properties().setId(ITEM_KEY).stacksTo(1).rarity(Rarity.RARE)
-                    .component(DataComponents.CUSTOM_NAME, Component.translatable("item.arcanevault.damaged_heirloom").withStyle(ChatFormatting.AQUA).withItalic(false))
+                    .component(DataComponents.CUSTOM_NAME, Component.translatable("item.arcanevault.damaged_heirloom").withStyle(ChatFormatting.AQUA))
                     .component(DataComponents.LORE, new ItemLore(List.of(
-                            Component.translatable("lore.arcanevault.damaged_heirloom.1").withStyle(ChatFormatting.GRAY).withItalic(false),
-                            Component.translatable("lore.arcanevault.damaged_heirloom.2").withStyle(ChatFormatting.GRAY).withItalic(false),
-                            Component.translatable("lore.arcanevault.damaged_heirloom.3").withStyle(ChatFormatting.GOLD).withItalic(false))))));
+                            Component.translatable("lore.arcanevault.damaged_heirloom.1").withStyle(ChatFormatting.GRAY),
+                            Component.translatable("lore.arcanevault.damaged_heirloom.2").withStyle(ChatFormatting.GRAY),
+                            Component.translatable("lore.arcanevault.damaged_heirloom.3").withStyle(ChatFormatting.GOLD))))));
 
     private DamagedHeirloomItem(Item.Properties properties) { super(properties); }
     public static void register() { /* Static initialization registers the item. */ }
@@ -37,14 +37,14 @@ public final class DamagedHeirloomItem extends Item {
         CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putBoolean(MARKER, true));
         stack.set(DataComponents.CUSTOM_NAME, Component.translatable("item.arcanevault.damaged_heirloom")
                 .withStyle(ChatFormatting.AQUA)
-                .withStyle(style -> style.withItalic(false)));
+                .withStyle(style -> style));
         stack.set(DataComponents.LORE, new ItemLore(List.of(
                 Component.translatable("lore.arcanevault.damaged_heirloom.1")
-                        .withStyle(ChatFormatting.GRAY).withStyle(style -> style.withItalic(false)),
+                        .withStyle(ChatFormatting.GRAY).withStyle(style -> style),
                 Component.translatable("lore.arcanevault.damaged_heirloom.2")
-                        .withStyle(ChatFormatting.GRAY).withStyle(style -> style.withItalic(false)),
+                        .withStyle(ChatFormatting.GRAY).withStyle(style -> style),
                 Component.translatable("lore.arcanevault.damaged_heirloom.3")
-                        .withStyle(ChatFormatting.GOLD).withStyle(style -> style.withItalic(false))
+                        .withStyle(ChatFormatting.GOLD).withStyle(style -> style)
         )));
         return stack;
     }

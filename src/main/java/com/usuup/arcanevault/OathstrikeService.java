@@ -490,7 +490,7 @@ public final class OathstrikeService {
   LUNGE_DASHES.put(actor.getUUID(),new LungeDashState(target.getUUID(),now+40L,direction));
   beginFallTracking(actor,now);
   actor.setDeltaMovement(getLungeDashVelocity(actor.getDeltaMovement(),direction,Math.max(0,gap-LUNGE_SAFE_STOP_GAP),LUNGE_TARGET_SPEED));
-  if(actor instanceof ServerPlayer player)player.connection.send(new ClientboundSetEntityMotionPacket(player));else actor.hasImpulse=true;
+  if(actor instanceof ServerPlayer player)player.connection.send(new ClientboundSetEntityMotionPacket(player));
   level.sendParticles(ParticleTypes.CRIT,actor.getX(),actor.getY()+actor.getBbHeight()*.55D,actor.getZ(),12,.22D,.22D,.22D,.03D);
   level.sendParticles(ParticleTypes.SWEEP_ATTACK,actor.getX(),actor.getY()+actor.getBbHeight()*.55D,actor.getZ(),1,0,0,0,0);
   level.playSound(null,actor.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,actor instanceof ServerPlayer?SoundSource.PLAYERS:SoundSource.HOSTILE,1.2F,1.2F);
@@ -507,12 +507,11 @@ public final class OathstrikeService {
    float damage=getLungeDashDamage(actor.getMainHandItem());boolean hit=false;
    if(damage>0){LUNGE_DAMAGE.set(true);try{hit=target.hurtServer(level,actor.damageSources().mobAttack(actor),damage);}finally{LUNGE_DAMAGE.set(false);}}
    if(hit){level.sendParticles(ParticleTypes.SWEEP_ATTACK,target.getX(),target.getY()+target.getBbHeight()*.55D,target.getZ(),2,0,0,0,0);level.sendParticles(ParticleTypes.CRIT,target.getX(),target.getY()+target.getBbHeight()*.55D,target.getZ(),8,.18D,.18D,.18D,.03D);}
-   LUNGE_DASHES.remove(actor.getUUID());actor.setDeltaMovement(actor.getDeltaMovement().multiply(0,1,0));actor.hasImpulse=true;return;
+   LUNGE_DASHES.remove(actor.getUUID());actor.setDeltaMovement(actor.getDeltaMovement().multiply(0,1,0));return;
   }
   if(gap>LUNGE_TARGET_RANGE){LUNGE_DASHES.remove(actor.getUUID());return;}
   Vec3 toTarget=new Vec3(target.getX()-actor.getX(),0,target.getZ()-actor.getZ());
   actor.setDeltaMovement(getLungeDashVelocity(actor.getDeltaMovement(),toTarget,Math.max(0,gap-LUNGE_SAFE_STOP_GAP),LUNGE_TARGET_SPEED));
-  actor.hasImpulse=true;
   if((now&1L)==0L)level.sendParticles(ParticleTypes.CRIT,actor.getX(),actor.getY()+actor.getBbHeight()*.55D,actor.getZ(),1,.02D,.02D,.02D,.015D);
  }
  static void triggerLungeWhirlwinds(ServerPlayer player,boolean hit){
