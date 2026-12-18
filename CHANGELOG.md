@@ -4,6 +4,7 @@
 - Prefer `data/arcanevault/structure/oathkeeper_arena.nbt` when present; otherwise build the symmetric Circular Sanctum fallback with concentric floor rings, hidden lighting, eight guardian pillars, and a reinforced perimeter.
 - Add operator-only `/arcanevault arena visit` and `/arcanevault arena leave` commands with UUID-keyed persistent return locations.
 - Source commit: `c7af07ca72a40a85401464404c666efbd473702c`.
+- Follow-up compile correction: use the 26.3 `ColorCollection` API for black stained glass and a cap-supported hanging soul lantern (the legacy `Blocks.CHAIN` constant is not exposed in this version).
 - Build and GameTest verification: pending for this snapshot. No Anvil portal, Trial Oathstrike V, or Fallen Oathkeeper entity is included.
 
 ## [Unreleased] — Stage 3 Void Arena dimension foundation

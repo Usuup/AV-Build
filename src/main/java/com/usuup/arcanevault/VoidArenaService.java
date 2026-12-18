@@ -126,7 +126,7 @@ public final class VoidArenaService {
             level.setBlock(new BlockPos(light[0], FLOOR_Y - 1, light[1]),
                     Blocks.SEA_LANTERN.defaultBlockState(), 3);
             level.setBlock(new BlockPos(light[0], FLOOR_Y, light[1]),
-                    Blocks.BLACK_STAINED_GLASS.defaultBlockState(), 3);
+                    Blocks.STAINED_GLASS.black().defaultBlockState(), 3);
         }
     }
 
@@ -137,7 +137,6 @@ public final class VoidArenaService {
         };
 
         var pillarState = Blocks.POLISHED_BLACKSTONE.defaultBlockState();
-        var chainState = Blocks.CHAIN.defaultBlockState();
         var lanternState = Blocks.SOUL_LANTERN.defaultBlockState()
                 .setValue(LanternBlock.HANGING, true);
 
@@ -151,8 +150,8 @@ public final class VoidArenaService {
                     }
                 }
             }
-            level.setBlock(new BlockPos(pillar[0], FLOOR_Y + 8, pillar[1]), chainState, 3);
-            level.setBlock(new BlockPos(pillar[0], FLOOR_Y + 9, pillar[1]), lanternState, 3);
+            level.setBlock(new BlockPos(pillar[0], FLOOR_Y + 8, pillar[1]), lanternState, 3);
+            level.setBlock(new BlockPos(pillar[0], FLOOR_Y + 9, pillar[1]), pillarState, 3);
         }
     }
 
