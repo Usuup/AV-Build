@@ -82,6 +82,12 @@ public final class OathboundSavedData extends SavedData {
  }
  public boolean containsWeapon(UUID id){return id!=null&&weapons.containsKey(id.toString());}
  public WeaponRecord getWeapon(UUID id){return id==null?null:weapons.get(id.toString());}
+ public boolean isStage4Forged(UUID weapon){WeaponRecord record=getWeapon(weapon);return record!=null&&"stage4_ascended".equals(record.state());}
+ public boolean markStage4Forged(UUID owner,UUID weapon){
+  if(owner==null||weapon==null||!isWeaponOwnedBy(owner,WeaponCategory.SWORD,weapon))return false;
+  WeaponRecord record=getWeapon(weapon);if(record==null||isStage4Forged(weapon))return false;
+  weapons.put(weapon.toString(),new WeaponRecord(record.weaponType(),"stage4_ascended",record.createdAt()));setDirty();return true;
+ }
  public int getWeaponCount(){return weapons.size();}
  private static String forgeKey(UUID player,String category){return player+"|"+category.toUpperCase(Locale.ROOT);}
  public boolean hasForgedWeapon(UUID player,String category){return player!=null&&category!=null&&forgeOwnership.containsKey(forgeKey(player,category));}
