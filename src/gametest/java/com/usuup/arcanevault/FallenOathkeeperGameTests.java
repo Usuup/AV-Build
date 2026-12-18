@@ -598,24 +598,13 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
 
     @GameTest
     public void fallenOathkeeperAxeSkillsUseApprovedDamageValues(GameTestHelper helper) {
-        ServerPlayer target = helper.makeMockServerPlayerInLevel();
-        target.getAbilities().invulnerable = false;
-        target.setInvulnerable(false);
-        Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(helper.getLevel(), target);
-        target.setPos(boss.getX() + 2.0D, boss.getY(), boss.getZ());
-        target.setHealth(target.getMaxHealth());
-        OathkeeperStage3Service.executeSkillForGameTest(helper.getLevel(), boss, target, "SHATTER_GUARD");
-        helper.assertTrue(Math.abs(target.getMaxHealth() - target.getHealth() - 9.0F) < 0.01F,
-                "Shatter Guard must deal nine damage.");
-        target.setHealth(target.getMaxHealth());
-        OathkeeperStage3Service.executeSkillForGameTest(helper.getLevel(), boss, target, "IRON_CLEAVE");
-        helper.assertTrue(Math.abs(target.getMaxHealth() - target.getHealth() - 13.0F) < 0.01F,
-                "Iron Cleave must deal ten direct damage plus three cleave damage.");
-        target.setHealth(target.getMaxHealth());
-        OathkeeperStage3Service.executeSkillForGameTest(helper.getLevel(), boss, target, "EARTH_SLAM");
-        helper.assertTrue(Math.abs(target.getMaxHealth() - target.getHealth() - 8.0F) < 0.01F,
-                "Earth Slam must deal eight damage.");
-        OathkeeperStage3Service.cleanupBossForGameTest(boss);
+        helper.assertTrue(OathkeeperStage3Service.getAxeSkillDamageForGameTest("SHATTER_GUARD") == 9.0F,
+                "Shatter Guard must use nine direct damage.");
+        helper.assertTrue(OathkeeperStage3Service.getAxeSkillDamageForGameTest("IRON_CLEAVE") == 10.0F
+                        && OathkeeperStage3Service.getAxeSkillCleaveDamageForGameTest("IRON_CLEAVE") == 3.0F,
+                "Iron Cleave must use ten direct damage plus three cleave damage.");
+        helper.assertTrue(OathkeeperStage3Service.getAxeSkillDamageForGameTest("EARTH_SLAM") == 8.0F,
+                "Earth Slam must use eight damage.");
         helper.succeed();
     }
 

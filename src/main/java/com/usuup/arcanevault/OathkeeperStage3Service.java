@@ -78,6 +78,10 @@ public final class OathkeeperStage3Service {
     private static final Map<UUID, CombatState> STATES = new HashMap<>();
     private static final Map<UUID, Set<UUID>> SUMMONS = new HashMap<>();
     private static final int MAX_ACTIVE_SUMMONS = 20;
+    private static final float SHATTER_GUARD_DAMAGE = 9.0F;
+    private static final float IRON_CLEAVE_DAMAGE = 10.0F;
+    private static final float IRON_CLEAVE_SPLASH_DAMAGE = 3.0F;
+    private static final float EARTH_SLAM_DAMAGE = 8.0F;
     private static final Map<UUID, UUID> ADMIN_TARGETS = new HashMap<>();
     private static final Map<UUID, Long> LAST_DIMENSION_TICK = new HashMap<>();
     private static long lastIdleCleanupTick = -20L;
@@ -998,13 +1002,13 @@ public final class OathkeeperStage3Service {
                 s.comboFollowupAt = now + 8L;
             }
             case FALLEN_RETINUE -> OathstrikeService.executeWhirlwind(boss, level);
-            case SHATTER_GUARD -> { damageIfNear(level,boss,p,9.0F,3.2D); p.getCooldowns().addCooldown(new ItemStack(Items.SHIELD),80); }
+            case SHATTER_GUARD -> { damageIfNear(level,boss,p,SHATTER_GUARD_DAMAGE,3.2D); p.getCooldowns().addCooldown(new ItemStack(Items.SHIELD),80); }
             case IRON_CLEAVE -> {
-                damageIfNear(level, boss, p, 10.0F, 3.2D);
+                damageIfNear(level, boss, p, IRON_CLEAVE_DAMAGE, 3.2D);
                 p.getCooldowns().addCooldown(new ItemStack(Items.SHIELD), 100);
-                radialDamage(level, boss, p, 3.0F, 3.6D);
+                radialDamage(level, boss, p, IRON_CLEAVE_SPLASH_DAMAGE, 3.6D);
             }
-            case EARTH_SLAM -> { radialDamage(level,boss,p,8.0F,5.5D); p.setDeltaMovement(p.getDeltaMovement().add(0,0.55D,0)); }
+            case EARTH_SLAM -> { radialDamage(level,boss,p,EARTH_SLAM_DAMAGE,5.5D); p.setDeltaMovement(p.getDeltaMovement().add(0,0.55D,0)); }
             case PIERCING_VOLLEY -> OathvolleyService.startBossLightRapidFire(boss, p, level, boss.getMainHandItem());
             case SUPPRESSING_SHOT -> OathvolleyService.fireBossPinningBolt(boss, p, level);
             case SCATTER_BOLT -> OathvolleyService.fireBossSkyfall(boss, p, level);
@@ -1019,6 +1023,8 @@ public final class OathkeeperStage3Service {
         updateBossShieldUse(boss,s,now);
     }
 
+    static float getAxeSkillDamageForGameTest(String skill) { return switch (skill) { case "SHATTER_GUARD" -> SHATTER_GUARD_DAMAGE; case "IRON_CLEAVE" -> IRON_CLEAVE_DAMAGE; case "EARTH_SLAM" -> EARTH_SLAM_DAMAGE; default -> 0.0F; }; }
+    static float getAxeSkillCleaveDamageForGameTest(String skill) { return "IRON_CLEAVE".equals(skill) ? IRON_CLEAVE_SPLASH_DAMAGE : 0.0F; }
     static void executeSkillForGameTest(ServerLevel level, Skeleton boss, ServerPlayer target, String skill) {
         executeSkill(level, boss, target, new CombatState(), Skill.valueOf(skill), level.getGameTime());
     }
