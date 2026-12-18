@@ -782,6 +782,21 @@ public final class OathkeeperStage3Service {
     static void cleanupBossForGameTest(Skeleton boss) { if (boss != null) { cleanupSummonsForBoss((ServerLevel) boss.level(), boss.getUUID()); ServerBossEvent bar=BARS.remove(boss.getUUID()); if(bar!=null)bar.removeAllPlayers(); STATES.remove(boss.getUUID()); BOSS_IDS.remove(boss.getUUID()); boss.discard(); } }
     static void summonUndeadForGameTest(ServerLevel level, Skeleton boss, ServerPlayer target, int zombies, int skeletons) { summonUndead(level, boss, target, zombies, skeletons); }
     static int summonCountForBossForGameTest(UUID bossId) { return SUMMONS.getOrDefault(bossId, Set.of()).size(); }
+    static boolean summonsHaveApprovedLoadoutForGameTest(ServerLevel level, UUID bossId, ServerPlayer target) {
+        Set<UUID> ids = SUMMONS.getOrDefault(bossId, Set.of());
+        if (ids.isEmpty()) return false;
+        for (UUID id : ids) {
+            Entity entity = level.getEntity(id);
+            if (!(entity instanceof Mob mob) || mob.getTarget() != target) return false;
+            if (Math.abs(mob.getAttribute(Attributes.MAX_HEALTH).getBaseValue() - 0.5D) > 0.0001D) return false;
+            if (!mob.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET)) return false;
+            if (mob instanceof net.minecraft.world.entity.monster.Zombie
+                    && !mob.getItemBySlot(EquipmentSlot.MAINHAND).isEmpty()) return false;
+            if (mob instanceof Skeleton
+                    && !mob.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.BOW)) return false;
+        }
+        return true;
+    }
     static int weaponCountForGameTest() { return 4; }
     static String chooseAdaptiveWeaponForGameTest(int shieldBlocks, boolean ranged, int attacks, boolean passive) {
         if (shieldBlocks >= 2) return "AXE";

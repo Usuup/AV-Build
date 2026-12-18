@@ -530,6 +530,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         OathkeeperStage3Service.summonUndeadForGameTest(helper.getLevel(), boss, challenger, 2, 2);
         helper.assertTrue(OathkeeperStage3Service.summonCountForBossForGameTest(boss.getUUID()) == 8,
                 "Undead Army must add two Zombies and two Skeletons.");
+        helper.assertTrue(OathkeeperStage3Service.summonsHaveApprovedLoadoutForGameTest(helper.getLevel(), boss.getUUID(), challenger),
+                "Every summon must have 0.5 max HP, an Iron Helmet, the correct weapon, and the challenger as its target.");
         helper.assertTrue(OathkeeperStage3Service.activeSummonCountForGameTest() <= 20
                         && OathkeeperStage3Service.summonCapForGameTest() == 20,
                 "The shared active undead cap must never exceed twenty.");
