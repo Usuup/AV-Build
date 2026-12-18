@@ -69,10 +69,17 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
         ServerLevel arena = helper.getLevel();
         VoidArenaService.ensureArenaGeneratedForGameTest(arena);
 
-        boolean customTemplateExists = arena.getServer()
+        var customTemplate = arena.getServer()
                 .getStructureTemplateManager()
-                .get(ARENA_TEMPLATE_ID)
-                .isPresent();
+                .get(ARENA_TEMPLATE_ID);
+        helper.assertTrue(customTemplate.isPresent(),
+                "The committed oathkeeper_arena.nbt template must be available to the GameTest server.");
+        if (customTemplate.isPresent()) {
+            var size = customTemplate.get().getSize();
+            helper.assertTrue(size.getX() == 98 && size.getY() == 135 && size.getZ() == 98,
+                    "The authored Oathkeeper Arena template must be exactly 98 x 135 x 98 blocks.");
+        }
+        boolean customTemplateExists = customTemplate.isPresent();
 
         VoidArenaSavedData savedData = VoidArenaSavedData.get(arena);
         helper.assertTrue(savedData.isArenaGenerated(),
