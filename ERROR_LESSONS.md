@@ -441,3 +441,40 @@ That is a real architectural divergence from the previously working implementati
    - Source branch `feature/oathbound-stage-3-void-arena`.
    - Source commit `01f19be45fc14a39d8badc2bd1144cdd0b3d67df`.
    - AV-Build mirror commit `53a470f63c4285a80eace9f8a8c708b401589bea`.
+### ArcaneVault 2.7.0 — Kesalahan AV-017 — 18/12/2026
+
+**Title:** Oathbound Forge Ownership, Arena Cleanup, and Contextual Fallen Oathkeeper AI
+
+**Status:** Source implementation committed; Build #633 **SUCCESS**; GameTest #479 **SUCCESS (138/138)**. Dedicated-server and multiplayer validation remain pending.
+
+1. **Requirements**
+   - One Oathbound weapon UUID per player per WeaponCategory.
+   - Stage 2 quest, portal, Trial Oathstrike V, and Sigil paths must validate ownership.
+   - New boss sessions must clean leftovers, and the boss must select weapons/skills contextually.
+
+2. **Implementation**
+   - Persisted `Player UUID + WeaponCategory` ownership in SavedData for SWORD, AXE, SHIELD, HOE, and CROSSBOW.
+   - Reject duplicate Sword forging; add OP2+ `/arcanevault oathbound reset [player]`, blocked during an active Trial.
+   - Validate ownership for quest progress, portal entry, Trial restoration, and Sigil reward.
+   - Use a bounded Void Arena AABB query to remove non-player living entities and projectiles before a new spawn and periodically while idle.
+   - Adapt boss weapon choice to distance, line of sight, player weapon usage, and Adaptive Counter; five loadouts and fifteen skills are covered.
+
+3. **Issues caught during implementation**
+   - The target 26.3 Entity API did not expose the assumed scoreboard-tag getter; cleanup now uses a bounded region query.
+   - The target mappings did not expose the initially assumed item subclass names; player weapon classification now uses item registry keys.
+   - Old GameTests assumed one player could forge multiple Swords; fixtures now use separate players.
+   - The offline cure fixture now registers its weapon UUID to the offline owner before progress is credited.
+   - The public mirror retains its sanitized GameTest fixture and excludes private `CustomAnvilTransaction.java` references.
+
+4. **Verification**
+   - Build #633: **SUCCESS** — https://github.com/Usuup/AV-Build/actions/runs/50243472291.
+   - GameTest #479: **SUCCESS**, 138/138 — https://github.com/Usuup/AV-Build/actions/runs/50243472398.
+   - Source implementation `694e5dc255d15164f0287e758857eeb314c8a7f8`; final source fixture `23fed334dc3562996011feb7dc52c347ad53a1f1`.
+   - AV-Build snapshot `ea79eddb5227e80fb08c4d4ca003427af13b68fa`.
+   - JAR SHA-256 `07e9f53195ddb24dcb48a10f647e27bb61e21383474427bc479ef1ad1c545b42`, 411001 bytes.
+
+5. **Validation boundary**
+   - CI verifies compilation, packaging, ownership, loadout, AI selector, and cleanup tests.
+   - Dedicated-server restart recovery, multiplayer, Alveus/Punchy, and client visual behavior still need live testing.
+   - No hardware-independent sub-1 ms tick guarantee is claimed.
+

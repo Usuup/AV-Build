@@ -219,3 +219,17 @@
 - Verified JAR SHA-256: `2660ac52d9c1d42cf74c75789ea70e3c3662b49dbcf39c3a82ec11d8124e0789` (399,694 bytes).
 
 **Manual validation still pending:** reproduce the watchdog scenario on a dedicated server and verify live multiplayer, Alveus/Punchy interaction, and client-side feedback. CI does not prove a fixed sub-1 ms duration on every server.
+
+
+## 2.7.0 — Oathbound Forge Ownership & Contextual Fallen Oathkeeper AI (18 December 2026)
+
+- Upstream source implementation: `694e5dc255d15164f0287e758857eeb314c8a7f8`; final source test-fixture commit: `23fed334dc3562996011feb7dc52c347ad53a1f1`.
+- Mirror snapshot: `ea79eddb5227e80fb08c4d4ca003427af13b68fa`. The public mirror retains the CI-sanitized GameTest source and continues to exclude private implementation files.
+- Added persisted per-player WeaponCategory ownership, one Sword forge per player, OP2+ `/arcanevault oathbound reset [player]`, and owner checks for Stage 2 quest progress, Stage 3 portal, Trial Oathstrike V, and Sigil rewards.
+- Added bounded Void Arena cleanup before boss spawn and during idle periods. Reworked the Fallen Oathkeeper to select five enchanted weapons contextually and choose among 15 skills using range, line of sight, player weapon usage, and Adaptive Counter.
+- Kept the 20-tick heavy telegraph and shortened skill cadence to 35–45 ticks in Phase 1 / 20–30 ticks in Phase 2.
+- Build #633: **SUCCESS** — [workflow](https://github.com/Usuup/AV-Build/actions/runs/50243472291).
+- GameTest #479: **SUCCESS**, **138/138 required tests passed** — [workflow](https://github.com/Usuup/AV-Build/actions/runs/50243472398).
+- Verified JAR SHA-256: `07e9f53195ddb24dcb48a10f647e27bb61e21383474427bc479ef1ad1c545b42` (411,001 bytes).
+
+**Manual validation still pending:** dedicated-server restart recovery, live multiplayer duel, Alveus/Punchy compatibility, and client-side visual feedback. The public mirror excludes private source files and uses the sanitized GameTest fixture variant required by its CI policy.
