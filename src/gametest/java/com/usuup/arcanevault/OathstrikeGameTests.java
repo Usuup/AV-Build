@@ -75,6 +75,8 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   OathstrikeService.performParry(defender,attacker,h.getLevel().damageSources().mobAttack(defender),4.0F,null);
   h.assertTrue(Math.abs(attacker.getAttributeValue(Attributes.MOVEMENT_SPEED)-speedBefore)<0.000001D,"Successful Parry does not modify movement speed");
   h.assertTrue(!attacker.hasEffect(MobEffects.SLOWNESS),"Successful Parry does not apply Slowness");
+  h.assertTrue(!attacker.hasEffect(MobEffects.BLINDNESS),"Non-player parry resolution does not grant the player-only counter buff");
+  h.assertTrue(!OathstrikeService.isParryVulnerabilityActive(attacker),"Non-player parry resolution does not grant Parry Vulnerable");
   h.assertTrue(OathstrikeService.shouldParryDamageSource(false,false),"Ordinary parry remains enabled");
   h.succeed();
  }
@@ -607,13 +609,12 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
 @Override public void invokeTestMethod(GameTestHelper h,Method m)throws ReflectiveOperationException{m.invoke(this,h);}
 
  @GameTest public void successfulParryAppliesBlindnessAndDamageVulnerabilityForThirtyTicks(GameTestHelper h){
-  Husk defender=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  ServerPlayer defender=h.makeMockServerPlayerInLevel();
   Husk attacker=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
-  if(defender==null||attacker==null)throw new AssertionError("Could not create Parry counter test entities");
-  defender.setPos(2,2,2);attacker.setPos(3,2,2);
-  h.getLevel().addFreshEntity(defender);h.getLevel().addFreshEntity(attacker);
+  if(attacker==null)throw new AssertionError("Could not create Parry counter attacker");
+  attacker.setPos(3,2,2);h.getLevel().addFreshEntity(attacker);
   double speedBefore=attacker.getAttributeValue(Attributes.MOVEMENT_SPEED);
-  OathstrikeService.performParry(defender,attacker,h.getLevel().damageSources().mobAttack(defender),4.0F,null);
+  OathstrikeService.performParry(defender,attacker,h.getLevel().damageSources().mobAttack(defender),4.0F,defender);
   var blindness=attacker.getEffect(MobEffects.BLINDNESS);
   h.assertTrue(blindness!=null,"Successful Parry applies Blindness to the attacker");
   h.assertTrue(blindness!=null&&blindness.getDuration()==OathstrikeService.PARRY_COUNTER_TICKS,"Blindness lasts exactly 30 ticks");

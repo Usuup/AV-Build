@@ -682,8 +682,10 @@ public final class OathstrikeService {
  static void performParry(LivingEntity defender,LivingEntity attacker,DamageSource source,float incomingDamage,ServerPlayer parryingPlayer){
   if(source.getDirectEntity() instanceof Projectile projectile)projectile.discard();
   if(attacker!=null){
-   attacker.addEffect(new MobEffectInstance(MobEffects.BLINDNESS,PARRY_COUNTER_TICKS,0));
-   PARRY_VULNERABLE_UNTIL.put(attacker.getUUID(),attacker.level().getGameTime()+PARRY_COUNTER_TICKS);
+   if(parryingPlayer!=null){
+    attacker.addEffect(new MobEffectInstance(MobEffects.BLINDNESS,PARRY_COUNTER_TICKS,0));
+    PARRY_VULNERABLE_UNTIL.put(attacker.getUUID(),attacker.level().getGameTime()+PARRY_COUNTER_TICKS);
+   }
    attacker.knockback(0.35D,defender.getX()-attacker.getX(),defender.getZ()-attacker.getZ(),source,incomingDamage);
   }
   if(defender.level() instanceof ServerLevel level){
