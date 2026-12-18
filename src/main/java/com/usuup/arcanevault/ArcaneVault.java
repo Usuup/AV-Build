@@ -59,10 +59,12 @@ public final class ArcaneVault implements ModInitializer {
         DamagedHeirloomItem.register();
         OathboundRemnantService.register();
         VoidArenaService.register();
+        OathkeeperStage3Service.register();
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
             OathboundService.restoreSoulbound(player);
+            OathkeeperStage3Service.onJoin(player);
             OathboundQuestService.syncPlayer(player);
             PenchantProgressIntegration.onPlayerJoin(player);
             Identifier rootId = Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree/root");
@@ -74,12 +76,14 @@ public final class ArcaneVault implements ModInitializer {
 
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             OathboundService.restoreSoulbound(newPlayer);
+            OathkeeperStage3Service.onJoin(newPlayer);
             OathboundQuestService.syncPlayer(newPlayer);
         });
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             AlveusRepairService.release(handler.getPlayer());
             OathstrikeService.onDisconnect(handler.getPlayer());
+            OathkeeperStage3Service.onDisconnect(handler.getPlayer());
             OathvolleyService.onDisconnect(handler.getPlayer());
             OathboundQuestService.onDisconnect(handler.getPlayer());
             PenchantProgressIntegration.onPlayerDisconnect(handler.getPlayer());
