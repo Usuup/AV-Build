@@ -523,6 +523,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         challenger.setGameMode(GameType.SURVIVAL);
         challenger.getAbilities().invulnerable = false;
         Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(helper.getLevel(), challenger);
+        challenger.setHealth(challenger.getMaxHealth());
+        challenger.setPos(boss.getX() + 1.0D, boss.getY(), boss.getZ() + 1.0D);
         OathkeeperStage3Service.summonUndeadForGameTest(helper.getLevel(), boss, challenger, 2, 0);
         helper.assertTrue(OathkeeperStage3Service.summonCountForBossForGameTest(boss.getUUID()) == 2,
                 "Zombie Summon must create exactly two adult Zombies.");
