@@ -314,9 +314,10 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         Skeleton first = OathkeeperStage3Service.spawnBossForGameTest(arena, challenger);
         helper.assertTrue(first != null && first.isAlive(), "The first encounter boss must spawn.");
         OathkeeperStage3Service.spawnTestProjectileForGameTest(arena, first, challenger);
-        arena.getChunkAt(new BlockPos(48, 65, 0));
+        BlockPos farPos = helper.absolutePos(new BlockPos(48, 65, 0));
+        arena.getChunkAt(farPos);
         Husk farMob = EntityTypes.HUSK.create(arena, EntitySpawnReason.EVENT);
-        if (farMob != null) { farMob.setPos(48, 65, 0); arena.addFreshEntity(farMob); }
+        if (farMob != null) { farMob.setPos(farPos.getX() + 0.5D, farPos.getY(), farPos.getZ() + 0.5D); arena.addFreshEntity(farMob); }
         helper.assertTrue(OathkeeperStage3Service.countBossArtifactsForGameTest(arena) >= 2,
                 "The arena must contain the boss and its projectile before cleanup.");
         Skeleton second = OathkeeperStage3Service.spawnBossForGameTest(arena, challenger);

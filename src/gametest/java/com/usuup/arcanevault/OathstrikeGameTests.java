@@ -646,7 +646,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   Skeleton boss=EntityTypes.SKELETON.create(h.getLevel(),EntitySpawnReason.EVENT);
   Husk target=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
   if(boss==null||target==null)throw new AssertionError("Could not create Oathstrike boss fixtures");
-  BlockPos origin=h.getAbsolutePos(new BlockPos(2,2,2));
+  BlockPos origin=h.absolutePos(new BlockPos(2,2,2));
   boss.setPos(origin.getX()+.5D,origin.getY(),origin.getZ()+.5D);
   target.setPos(origin.getX()+5.5D,origin.getY(),origin.getZ()+.5D);
   h.getLevel().addFreshEntity(boss);h.getLevel().addFreshEntity(target);
