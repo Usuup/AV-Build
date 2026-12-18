@@ -3,8 +3,8 @@
 - Mirror ArcaneVault source commit a1708a15d06c1d96054cc4872be54dce14cc4654 and its Stage 4.2 changelog.
 - Include the Void Arena anti-grief hooks, Stage 3 ritual/commands and respawn restoration, Anvil Final Forging preview/commit, boss balance changes, Parry impact particles and E'Gapple recipe.
 - Keep .github/workflows exclusively in AV-Build. Keep CustomAnvilTransaction.java and private-only transaction implementation out of this public mirror.
-- Verify Build #703: SUCCESS and GameTest #549: SUCCESS — 152/152 required tests passed. Build: https://github.com/Usuup/AV-Build/actions/runs/50306559632. GameTest: https://github.com/Usuup/AV-Build/actions/runs/50306559675.
-- The custom oathkeeper_arena.nbt file is not yet in the ArcaneVault source branch; the runtime loader is prepared and Circular Sanctum fallback remains active until the file is committed.
+- Verify Build #707: SUCCESS and GameTest #553: SUCCESS — 153/153 required tests passed. Build: https://github.com/Usuup/AV-Build/actions/runs/50307234528. GameTest: https://github.com/Usuup/AV-Build/actions/runs/50307234450.
+- A 4,101-entity GameTest confirms Trial Oathstrike restoration scans beyond the former 4,096 cutoff. The custom oathkeeper_arena.nbt file is not yet in the ArcaneVault source branch; the runtime loader is prepared and Circular Sanctum fallback remains active until the file is committed.
 
 ## Stage 4.1 — Universal LivingEntity Combat, Boss Victory Flow & Parry FX (18 December 2026)
 
