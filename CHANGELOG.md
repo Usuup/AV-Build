@@ -1,3 +1,16 @@
+## Stage 4.1 — Universal LivingEntity Combat, Boss Victory Flow & Parry FX (18 December 2026)
+
+- Mirror the approved ArcaneVault Stage 4.1 snapshot: universal Oathstrike/Samsara, Preservation Shield, and Oathvolley handlers for server-side `LivingEntity`, while retaining ServerPlayer quest/progress validation.
+- The Fallen Oathkeeper now keeps an enchanted offhand Shield in all five loadouts (Unbreaking V, Thorns V, Preservation V), actively blocks, and uses the same Lunge/Whirlwind/Rapid Fire/Skyfall/Pinning Bolt executors as players.
+- Add the 100-tick victory transition with title, sound, particles, UUID-bound Sigil magnet pickup, Soulbound inventory fallback, and delayed return teleport; full-dimension Void Arena cleanup prevents duplicate non-player mobs.
+- Parry (G) now has a dense CRIT/ENCHANTED_HIT/SOUL_FIRE_FLAME/SWEEP_ATTACK burst and layered metal impact audio.
+- Migrate Heirloom/Sigil to `arcanevault:` items with rarity/lore/localization; retain marked legacy item compatibility. Remove per-category weapon limits and preserve weapon UUIDs through Diamond-to-Netherite Smithing for Stage 4.
+- Public AV-Build test source remains policy-adapted: private `CustomAnvilTransaction` implementation and its private-only tests are excluded.
+- AV-Build Build #690: **SUCCESS**. GameTest #536: **SUCCESS — 149/149 required tests passed**. Resource validation and release artifact verification passed.
+- Upstream source snapshot: `2f16de41601e2ae636eb60829bcf82f4fc34ae11`. AV-Build snapshot commit: `21165c64492e262c3132c07d0840d790df3c63f4`.
+- Release JAR SHA-256: `7b155b9a434b8fca707d8fd1c32d81f11a0910ff887149a5f6a0290176fcc365`.
+- Automated CI does not replace dedicated-server, multiplayer, and client-side visual playtesting.
+
 ## Stage 4 — Final Forging & Oathkeeper's Sigil Protection (18 December 2026)
 
 - Mirror the private ArcaneVault Stage 4 snapshot from `feature/oathbound-stage-4-final-forging`.
