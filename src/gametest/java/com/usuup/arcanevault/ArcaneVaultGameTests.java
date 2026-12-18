@@ -759,6 +759,114 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void customAnvilTierOneChargesThirtyLevelsAndConsumesOneCatalyst(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.giveExperienceLevels(30);
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack catalyst = new ItemStack(Items.ECHO_SHARD, 2);
+        CustomAnvilTransaction.markCatalyst(catalyst, CustomAnvilTransaction.Tier.TIER_1);
+
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        player, sword, catalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 transaction should accept exactly 30 XP levels");
+        helper.assertTrue(player.experienceLevel == 0,
+                "Tier-1 must deduct exactly 30 XP levels");
+        helper.assertTrue(catalyst.getCount() == 1,
+                "Tier-1 must consume exactly one Custom Catalyst");
+        helper.assertTrue(CustomAnvilTransaction.isBoundItem(sword),
+                "Tier-1 must assign the Bound Item State");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void customAnvilTierTwoChargesThirtyFiveLevelsAndConsumesOneCatalyst(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.giveExperienceLevels(65);
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack tierOneCatalyst = new ItemStack(Items.ECHO_SHARD);
+        CustomAnvilTransaction.markCatalyst(tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1);
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        player, sword, tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 setup transaction must succeed");
+
+        ItemStack finalCatalyst = new ItemStack(Items.ENCHANTED_BOOK, 2);
+        CustomAnvilTransaction.markCatalyst(finalCatalyst, CustomAnvilTransaction.Tier.TIER_2);
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        player, sword, finalCatalyst, CustomAnvilTransaction.Tier.TIER_2),
+                "Tier-2 transaction should accept exactly 35 XP levels");
+        helper.assertTrue(player.experienceLevel == 0,
+                "Tier-1 plus Tier-2 must deduct exactly 65 XP levels total");
+        helper.assertTrue(finalCatalyst.getCount() == 1,
+                "Tier-2 must consume exactly one Custom Catalyst");
+        helper.assertTrue(CustomAnvilTransaction.isFinalized(sword),
+                "Tier-2 must transition the Bound Item State to finalized");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void customAnvilRejectsUnmarkedCatalystWithoutChangingInputs(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.giveExperienceLevels(40);
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack ordinaryEchoShard = new ItemStack(Items.ECHO_SHARD, 2);
+        int initialLevel = player.experienceLevel;
+        int initialCount = ordinaryEchoShard.getCount();
+
+        helper.assertTrue(!CustomAnvilTransaction.execute(
+                        player, sword, ordinaryEchoShard, CustomAnvilTransaction.Tier.TIER_1),
+                "An ordinary Echo Shard without the ArcaneVault marker must be rejected");
+        helper.assertTrue(player.experienceLevel == initialLevel,
+                "Rejected transaction must not charge XP");
+        helper.assertTrue(ordinaryEchoShard.getCount() == initialCount,
+                "Rejected transaction must not consume the catalyst");
+        helper.assertTrue(!CustomAnvilTransaction.isBoundItem(sword),
+                "Rejected transaction must not change the target item");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void customAnvilEnforcesThirtyAndThirtyFiveLevelBoundaries(GameTestHelper helper) {
+        ServerPlayer tierOnePlayer = helper.makeMockServerPlayerInLevel();
+        tierOnePlayer.setGameMode(GameType.SURVIVAL);
+        tierOnePlayer.giveExperienceLevels(29);
+        ItemStack tierOneSword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack tierOneCatalyst = new ItemStack(Items.ECHO_SHARD);
+        CustomAnvilTransaction.markCatalyst(tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1);
+
+        helper.assertTrue(!CustomAnvilTransaction.execute(
+                        tierOnePlayer, tierOneSword, tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 must reject a player with 29 levels");
+        helper.assertTrue(tierOnePlayer.experienceLevel == 29 && tierOneCatalyst.getCount() == 1,
+                "Tier-1 rejection at 29 levels must preserve XP and catalyst");
+
+        ServerPlayer tierTwoPlayer = helper.makeMockServerPlayerInLevel();
+        tierTwoPlayer.setGameMode(GameType.SURVIVAL);
+        tierTwoPlayer.giveExperienceLevels(30);
+        ItemStack tierTwoSword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack firstCatalyst = new ItemStack(Items.ECHO_SHARD);
+        CustomAnvilTransaction.markCatalyst(firstCatalyst, CustomAnvilTransaction.Tier.TIER_1);
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        tierTwoPlayer, tierTwoSword, firstCatalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 setup must succeed at 30 levels");
+        tierTwoPlayer.giveExperienceLevels(34);
+
+        ItemStack tierTwoCatalyst = new ItemStack(Items.ENCHANTED_BOOK);
+        CustomAnvilTransaction.markCatalyst(tierTwoCatalyst, CustomAnvilTransaction.Tier.TIER_2);
+        helper.assertTrue(!CustomAnvilTransaction.execute(
+                        tierTwoPlayer, tierTwoSword, tierTwoCatalyst, CustomAnvilTransaction.Tier.TIER_2),
+                "Tier-2 must reject a player with 34 levels");
+        helper.assertTrue(tierTwoPlayer.experienceLevel == 34 && tierTwoCatalyst.getCount() == 1,
+                "Tier-2 rejection at 34 levels must preserve XP and catalyst");
+        helper.succeed();
+    }
+
+    @GameTest
     public void leylineCapacityScalesAndKeepsXpRemainder(GameTestHelper helper) {
         helper.assertTrue(LeylineEnchantment.capacityForCount(0) == 0,
                 "No eligible Leyline stacks must disable capacity");
@@ -1076,13 +1184,16 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     public void oathboundQuestCodecPersistsProgressCureContextsAndRaidKeys(GameTestHelper helper) {
         OathboundSavedData data = new OathboundSavedData();
         java.util.UUID swordId = java.util.UUID.randomUUID(), zombieId = java.util.UUID.randomUUID();
-        data.registerWeapon(swordId, "sword", 10L);
+        java.util.UUID ownerId = java.util.UUID.randomUUID();
+        data.registerWeapon(swordId, OathboundSavedData.WeaponCategory.SWORD, ownerId, 10L);
         data.addQuestProgress(swordId, OathboundSavedData.Quest.DEFENDER, 3);
-        data.recordCureStart(zombieId, java.util.UUID.randomUUID(), swordId, "minecraft:overworld", 123L);
+        data.recordCureStart(zombieId, ownerId, swordId, "minecraft:overworld", 123L);
         helper.assertTrue(data.claimRaidVictory("minecraft:overworld", 19), "First Raid claim is accepted");
         var encoded = OathboundSavedData.CODEC.encodeStart(net.minecraft.nbt.NbtOps.INSTANCE, data).result().orElseThrow();
         OathboundSavedData restored = OathboundSavedData.CODEC.parse(net.minecraft.nbt.NbtOps.INSTANCE, encoded).result().orElseThrow();
         helper.assertTrue(restored.getQuestProgress(swordId).defenderOfTheRealm() == 3, "Quest counters survive serialization");
+        helper.assertTrue(restored.isWeaponOwnedBy(ownerId, OathboundSavedData.WeaponCategory.SWORD, swordId),
+                "Player/category forge ownership survives SavedData serialization.");
         helper.assertTrue(restored.getCureContext(zombieId) != null, "Cure context survives serialization and restart");
         helper.assertTrue(!restored.claimRaidVictory("minecraft:overworld", 19), "Raid idempotency survives reload");
         helper.succeed();
@@ -1156,10 +1267,12 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void oathboundCureCreditCompletesForOfflineInitiatorAndOnlyOnce(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        ItemStack sword = createRegisteredOathboundSword(player);
-        java.util.UUID swordId = OathboundService.getWeaponUuid(sword), zombieId = java.util.UUID.randomUUID();
+        java.util.UUID swordId = java.util.UUID.randomUUID(), zombieId = java.util.UUID.randomUUID();
+        java.util.UUID offlineOwner = java.util.UUID.randomUUID();
         var data = OathboundSavedData.get(player.level().getServer());
-        data.recordCureStart(zombieId, java.util.UUID.randomUUID(), swordId, "minecraft:overworld", 100L);
+        helper.assertTrue(data.registerWeapon(swordId, OathboundSavedData.WeaponCategory.SWORD,
+                        offlineOwner, 100L), "The offline initiator's Sword UUID must be registered to that owner.");
+        data.recordCureStart(zombieId, offlineOwner, swordId, "minecraft:overworld", 100L);
         OathboundQuestService.completeCure(player.level().getServer(), zombieId);
         helper.assertTrue(data.getQuestProgress(swordId).aCureForThePlague() == 1, "Cure credits Sword UUID even if initiator is offline");
         OathboundQuestService.completeCure(player.level().getServer(), zombieId);
@@ -1185,9 +1298,10 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void oathboundStageThreeGateRequiresAllFiveQuestsOnSameOwnedSword(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        ItemStack firstSword = createRegisteredOathboundSword(player), secondSword = createRegisteredOathboundSword(player);
+        ServerPlayer secondPlayer = helper.makeMockServerPlayerInLevel();
+        ItemStack firstSword = createRegisteredOathboundSword(player);
+        ItemStack secondSword = createRegisteredOathboundSword(secondPlayer);
         player.getInventory().setItem(0, firstSword.copy());
-        player.getInventory().setItem(1, secondSword.copy());
         java.util.UUID firstId = OathboundService.getWeaponUuid(firstSword), secondId = OathboundService.getWeaponUuid(secondSword);
         var data = OathboundSavedData.get(player.level().getServer());
         data.addQuestProgress(firstId, OathboundSavedData.Quest.DEFENDER, 5);
@@ -1449,11 +1563,14 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(OathboundSavedData.get(player.level().getServer()).containsWeapon(id),
                 "The UUID must be registered in World Persistent Registry");
         player.giveExperienceLevels(200);
+        ServerPlayer secondPlayer = helper.makeMockServerPlayerInLevel();
+        secondPlayer.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        secondPlayer.giveExperienceLevels(200);
         ItemStack secondSword = new ItemStack(Items.DIAMOND_SWORD);
         ItemStack secondOutput = secondSword.copy();
         helper.assertTrue(OathboundService.commitFirstForging(
-                        player, secondSword, OathboundService.createHeirloom(), secondOutput),
-                "A second valid forging must also commit");
+                        secondPlayer, secondSword, OathboundService.createHeirloom(), secondOutput),
+                "A different player may forge their own Sword category independently");
         helper.assertTrue(!id.equals(OathboundService.getWeaponUuid(secondOutput)),
                 "Two separately forged swords must never share a UUID");
         helper.assertTrue(output.get(DataComponents.ENCHANTMENTS) == null
