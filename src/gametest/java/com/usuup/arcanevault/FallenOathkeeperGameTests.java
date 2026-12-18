@@ -460,9 +460,9 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                         && charged != null && !charged.isEmpty(),
                 "Crossbow loadout must have Oathvolley, Quick Charge V, Piercing IV, Flame, and a visible loaded arrow.");
         OathkeeperStage3Service.equipWeaponForGameTest(helper.getLevel(), boss, "SHIELD");
-        helper.assertTrue(level(helper, boss.getMainHandItem(), key("unbreaking")) == 10
-                        && level(helper, boss.getOffhandItem(), key("unbreaking")) == 10,
-                "Shield loadout must use Unbreaking X in both hands.");
+        helper.assertTrue(level(helper, boss.getMainHandItem(), key("unbreaking")) == 5
+                        && level(helper, boss.getOffhandItem(), key("unbreaking")) == 5,
+                "Shield loadout must use Unbreaking V in both hands.");
         OathkeeperStage3Service.equipWeaponForGameTest(helper.getLevel(), boss, "HOE");
         helper.assertTrue(level(helper, boss.getMainHandItem(), key("sharpness")) == 5,
                 "Hoe loadout must have Sharpness V.");

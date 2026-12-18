@@ -644,14 +644,19 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
  }
  @GameTest public void nonPlayerOathstrikeLungeAndWhirlwindUseSharedExecutors(GameTestHelper h){
   Skeleton boss=EntityTypes.SKELETON.create(h.getLevel(),EntitySpawnReason.EVENT);
-  if(boss==null)throw new AssertionError("Could not create Oathstrike boss fixture");
-  ServerPlayer target=h.makeMockServerPlayerInLevel();boss.setPos(2,2,2);target.setPos(7,2,2);h.getLevel().addFreshEntity(boss);
+  Husk target=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  if(boss==null||target==null)throw new AssertionError("Could not create Oathstrike boss fixtures");
+  BlockPos origin=h.getAbsolutePos(new BlockPos(2,2,2));
+  boss.setPos(origin.getX()+.5D,origin.getY(),origin.getZ()+.5D);
+  target.setPos(origin.getX()+5.5D,origin.getY(),origin.getZ()+.5D);
+  h.getLevel().addFreshEntity(boss);h.getLevel().addFreshEntity(target);
   Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
   Holder<Enchantment> sweeping=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SWEEPING_EDGE);
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
   ench.set(oath,5);ench.set(sweeping,3);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());boss.setItemSlot(EquipmentSlot.MAINHAND,sword);
+  h.assertTrue(boss.hasLineOfSight(target),"The Lunge test fixtures must have line of sight.");
   h.assertTrue(OathstrikeService.executeLunge(boss,target,h.getLevel()),"The non-player boss starts the same targeted Lunge dash executor used by players.");
-  boss.setPos(2,2,2);target.setPos(4,2,2);float before=target.getHealth();
+  target.setPos(origin.getX()+2.5D,origin.getY(),origin.getZ()+.5D);float before=target.getHealth();
   OathstrikeService.executeWhirlwind(boss,h.getLevel());
   h.assertTrue(target.getHealth()<before,"The non-player boss uses the same Oathstrike Whirlwind damage executor as players.");
   h.succeed();
