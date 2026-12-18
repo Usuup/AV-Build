@@ -789,7 +789,7 @@ public final class OathkeeperStage3Service {
         for (UUID id : ids) {
             Entity entity = level.getEntity(id);
             if (!(entity instanceof Mob mob)) return "not a Mob: " + id;
-            if (mob.getTarget() != target) return "wrong target for " + entity.getType() + ": " + mob.getTarget();
+            if (mob.getTargetUnchecked() != target) return "wrong raw target for " + entity.getType() + ": " + mob.getTargetUnchecked();
             if (Math.abs(mob.getAttribute(Attributes.MAX_HEALTH).getBaseValue() - 0.5D) > 0.0001D) return "wrong max health for " + entity.getType() + ": " + mob.getAttribute(Attributes.MAX_HEALTH).getBaseValue();
             if (Math.abs(mob.getHealth() - 0.5F) > 0.0001F) return "wrong current health for " + entity.getType() + ": " + mob.getHealth();
             if (!mob.getItemBySlot(EquipmentSlot.HEAD).is(Items.IRON_HELMET)) return "wrong helmet for " + entity.getType() + ": " + mob.getItemBySlot(EquipmentSlot.HEAD);
