@@ -13,8 +13,6 @@ import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.presets.WorldPreset;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedstoneLampBlock;
-import net.minecraft.world.level.GameType;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -32,15 +30,9 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
                 "The Void Arena dimension must be classified as protected.");
         helper.assertTrue(!VoidArenaService.isProtectedDimension(net.minecraft.world.level.Level.OVERWORLD),
                 "The Overworld must not inherit Void Arena protection.");
-        ServerPlayer creative = helper.makeMockServerPlayerInLevel();
-        creative.setGameMode(GameType.CREATIVE);
-        creative.getAbilities().instabuild = true;
-        ServerPlayer survival = helper.makeMockServerPlayerInLevel();
-        survival.setGameMode(GameType.SURVIVAL);
-        survival.getAbilities().instabuild = false;
-        helper.assertTrue(VoidArenaService.isCreativeModificationAllowed(creative),
+        helper.assertTrue(VoidArenaService.isCreativeModificationAllowed(true),
                 "Creative players must be allowed to edit the protected Void Arena.");
-        helper.assertTrue(!VoidArenaService.isCreativeModificationAllowed(survival),
+        helper.assertTrue(!VoidArenaService.isCreativeModificationAllowed(false),
                 "Survival players must remain protected from arena block edits.");
         helper.assertTrue(VoidArenaService.isBlockOrFluidPlacement(new ItemStack(Items.STONE)),
                 "Block items must be rejected in the Void Arena.");

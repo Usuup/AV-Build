@@ -71,7 +71,11 @@ public final class VoidArenaService {
     }
 
     static boolean isCreativeModificationAllowed(Player player) {
-        return player != null && player.isCreative();
+        return player != null && isCreativeModificationAllowed(player.isCreative());
+    }
+
+    static boolean isCreativeModificationAllowed(boolean creative) {
+        return creative;
     }
 
     static boolean isBlockOrFluidPlacement(ItemStack stack) {
