@@ -21,10 +21,7 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
-import java.util.Set;
-import java.util.WeakHashMap;
 import java.util.UUID;
 
 /** Server-authoritative, one-time Stage 4 final forging transaction. */
@@ -32,8 +29,6 @@ public final class OathkeeperFinalForgingService {
     private static final String FORGED_MARKER = "arcanevault:stage4_ascended";
     private static final String SIGIL_WEAPON = "OathboundWeaponUUID";
     private static final String SIGIL_OWNER = "OathboundOwnerUUID";
-    private static final Set<net.minecraft.world.Container> FURNACE_CONTAINERS =
-            Collections.newSetFromMap(new WeakHashMap<>());
 
     private OathkeeperFinalForgingService() {}
 
@@ -153,14 +148,6 @@ public final class OathkeeperFinalForgingService {
 
     static boolean performFinalForgingForGameTest(ServerPlayer player, int sigilSlot) {
         return player != null && performFinalForging(player, player.getMainHandItem(), sigilSlot, player.blockPosition());
-    }
-
-    public static void registerFurnaceContainer(net.minecraft.world.Container container) {
-        if (container != null) FURNACE_CONTAINERS.add(container);
-    }
-
-    public static boolean isFurnaceContainer(net.minecraft.world.Container container) {
-        return container != null && FURNACE_CONTAINERS.contains(container);
     }
 
     public static boolean isProtectedSigil(ItemStack stack) {
