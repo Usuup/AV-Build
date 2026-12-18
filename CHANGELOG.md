@@ -1,3 +1,18 @@
+## Stage 3 Core — Knight's Trial & The Fallen Oathkeeper (18 December 2026)
+
+- Add the Shift + Right Click vanilla Anvil entry gate and `/arcanevault arena confirm`; entry requires all five Stage 2 quests completed for the exact Oathbound sword UUID. Add `/arcanevault arena surrender`.
+- Persist the challenger's original dimension/position and duel record in overworld `SavedData`. Apply temporary Oathstrike V with the `TrialOathstrike` custom-data marker and preserve the original Oathstrike level.
+- Restore the original enchantment from the player's inventory, offhand, ender chest, and loaded dropped-item entities on victory, death, surrender, arena exit, disconnect, and recovery after re-login.
+- Spawn **The Fallen Oathkeeper** as a 300-HP Skeleton host at the altar, with full Netherite armor (Protection IV + Unbreaking X), 0.7 knockback resistance, a dedicated boss bar, and two phases.
+- Add five synchronized weapon loadouts and fifteen named skills. Adaptive Counter uses shield-block, attack, ranged-distance, and passive-movement signals with the approved 6-second / 4-second weapon-swap cooldowns.
+- Add 20-tick heavy-attack telegraphs, Trial Oathstrike V parry resolution, Crossbow projectile skills, Oath Wall guard, and Deflect Stance.
+- Add one Oathkeeper's Sigil bound to the challenger sword UUID, persistent one-time claim tracking, and Item Entity protection against fire, void-tagged damage, explosions, and despawn.
+- Add `FallenOathkeeperGameTests.java` for the UUID-bound five-quest gate, original Trial Oathstrike restoration, Adaptive Counter thresholds, boss attributes/equipment/phases, and sigil idempotency.
+- Verified source commit: `bd26ddfd154e273fe5a427dc5826ca92f2a24b41`; AV-Build snapshot: `9ff6f55b11a1622f122a78eb2f1082d3dbbb322a`.
+- AV-Build Build #615: **SUCCESS** ([run 50212180584](https://github.com/Usuup/AV-Build/actions/runs/50212180584)).
+- AV-Build GameTest #461: **SUCCESS — 125/125 required tests passed** ([run 50212180597](https://github.com/Usuup/AV-Build/actions/runs/50212180597)).
+- CI does not replace manual dedicated-server and multiplayer validation; Stage 2 behavior remains unchanged apart from a read-only parry-window query used by Stage 3.
+
 ## [Unreleased] — Stage 3 Void Arena GameTests
 
 - Add GameTests for custom dimension availability, Circular Sanctum fallback geometry (altar, concentric floor ring, hidden lighting, all eight pillars, perimeter wall and obsidian supports), and one-time SavedData generation.
