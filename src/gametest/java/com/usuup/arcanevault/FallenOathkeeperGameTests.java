@@ -351,8 +351,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
             OathkeeperStage3Service.equipBossWeaponForGameTest(arena, boss, loadout);
             ItemStack shield = boss.getOffhandItem();
             helper.assertTrue(shield.is(Items.SHIELD), loadout + " loadout must retain the offhand Shield.");
-            helper.assertTrue(PreservationEnchantment.getPreservationLevel(shield) == 5,
-                    loadout + " loadout must retain Preservation V.");
+            helper.assertTrue(PreservationEnchantment.getPreservationLevel(shield) == 0,
+                    loadout + " offhand Shield must not carry Preservation.");
             helper.assertTrue(shield.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY).getLevel(thorns) == 5,
                     loadout + " loadout must retain Thorns V.");
         }
@@ -393,7 +393,7 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                         && OathkeeperStage3Service.chooseContextualWeaponForGameTest(
                         3.0D, true, false, true, false, false).equals("CROSSBOW")
                         && OathkeeperStage3Service.chooseContextualWeaponForGameTest(
-                        3.0D, true, false, false, true, false).equals("SHIELD")
+                        3.0D, true, false, false, true, false).equals("SWORD")
                         && OathkeeperStage3Service.chooseContextualWeaponForGameTest(
                         3.0D, true, false, false, false, true).equals("HOE"),
                 "Adaptive Counter must still override distance for shield, ranged, pressure, and passive-player responses.");

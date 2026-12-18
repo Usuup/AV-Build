@@ -12,6 +12,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -39,30 +40,14 @@ public final class OathkeeperFinalForgingService {
     private OathkeeperFinalForgingService() {}
 
     public static void register() {
-        UseBlockCallback.EVENT.register((player, world, hand, hit) ->
-                tryHandleAnvilInteraction(player, world, hit.getBlockPos(), hand));
-        CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) ->
-                registerCommands(dispatcher));
+        // Final Forging is committed exclusively through the vanilla Anvil result slot.
     }
 
     /** Shared by UseBlockCallback and the AnvilBlock mixin so modded block-use order cannot bypass forging. */
     public static InteractionResult tryHandleAnvilInteraction(Player player, Level world, BlockPos pos,
                                                                InteractionHand hand) {
-        if (player == null || world == null || pos == null || hand != InteractionHand.MAIN_HAND
-                || !player.isShiftKeyDown() || !AlveusRepairService.isAnvilState(world.getBlockState(pos))
-                || !OathboundService.isOathbound(player.getMainHandItem())) return InteractionResult.PASS;
-        if (world.isClientSide()) {
-            if (isMarkedAscended(player.getMainHandItem()) || hasAnySigil(player)) return InteractionResult.SUCCESS;
-            return InteractionResult.PASS;
-        }
-        if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
-        if (isStage4Forged(serverPlayer, serverPlayer.getMainHandItem())) {
-            serverPlayer.sendSystemMessage(Component.literal("This Oathbound Sword has already reached its pinnacle: Oathstrike V is permanent.").withStyle(ChatFormatting.GOLD));
-            return InteractionResult.SUCCESS;
-        }
-        if (!hasAnySigil(serverPlayer)) return InteractionResult.PASS;
-        handleForgeAttempt(serverPlayer, pos);
-        return InteractionResult.SUCCESS;
+        // Let AnvilMenu open normally; the result-slot transaction owns Stage 4.
+        return InteractionResult.PASS;
     }
 
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -240,5 +225,95 @@ public final class OathkeeperFinalForgingService {
         lore.add(Component.literal("Oathstrike V — Permanent").withStyle(ChatFormatting.LIGHT_PURPLE));
         sword.set(DataComponents.LORE, new ItemLore(lore));
         sword.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
+    }
+    
+    public static boolean hasMatchingSigil(Player player, ItemStack sword) {
+        if (player == null || sword == null || sword.isEmpty()) return false;
+        UUID weaponId = OathboundService.getWeaponUuid(sword);
+        if (weaponId == null) return false;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            if (matchesBoundSigil(player.getUUID(), weaponId, player.getInventory().getItem(slot))) return true;
+        }
+        return matchesBoundSigil(player.getUUID(), weaponId, player.getOffhandItem());
+    }
+
+    private static boolean matchesBoundSigil(UUID owner, UUID weapon, ItemStack sigil) {
+        if (owner == null || weapon == null || !OathkeepersSigilItem.isBoundSigil(sigil)) return false;
+        CustomData data = sigil.get(DataComponents.CUSTOM_DATA);
+        if (data == null) return false;
+        var tag = data.copyTag();
+        return weapon.toString().equals(tag.getStringOr(SIGIL_WEAPON, ""))
+                && owner.toString().equals(tag.getStringOr(SIGIL_OWNER, ""));
+    }
+
+    public static ItemStack createFinalForgingPreview(ItemStack target, ItemStack sigil) {
+        if (target == null || target.isEmpty() || target.getCount() != 1
+                || !OathboundService.isOathbound(target)
+                || OathstrikeEnchantment.getLevel(target) != OathstrikeEnchantment.MAX_LEVEL - 1
+                || isMarkedAscended(target) || !OathkeepersSigilItem.isBoundSigil(sigil)) return ItemStack.EMPTY;
+        UUID weapon = OathboundService.getWeaponUuid(target);
+        CustomData data = sigil.get(DataComponents.CUSTOM_DATA);
+        if (weapon == null || data == null
+                || !weapon.toString().equals(data.copyTag().getStringOr(SIGIL_WEAPON, ""))) return ItemStack.EMPTY;
+        ItemStack preview = target.copy();
+        ItemEnchantments current = target.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+        Holder<Enchantment> oathstrike = null;
+        for (Holder<Enchantment> holder : current.keySet()) {
+            if (holder.is(OathstrikeEnchantment.KEY)) {
+                oathstrike = holder;
+                break;
+            }
+        }
+        if (oathstrike == null) return ItemStack.EMPTY;
+        ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(current);
+        enchantments.set(oathstrike, OathstrikeEnchantment.MAX_LEVEL);
+        preview.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
+        CustomData.update(DataComponents.CUSTOM_DATA, preview, tag -> {
+            tag.putBoolean(FORGED_MARKER, true);
+            tag.putString(OathboundService.WEAPON_STATE, "ascended");
+        });
+        applyAscendedLore(preview);
+        return preview;
+    }
+
+    public static boolean canTakeFinalForging(Player player, ItemStack target, ItemStack sigil) {
+        if (!(player instanceof ServerPlayer serverPlayer) || serverPlayer.isRemoved()
+                || serverPlayer.isSpectator() || !OathboundService.isOwnedSword(serverPlayer, target)
+                || !matchesBoundSigil(serverPlayer.getUUID(), OathboundService.getWeaponUuid(target), sigil)
+                || OathstrikeEnchantment.getLevel(target) != OathstrikeEnchantment.MAX_LEVEL - 1
+                || isStage4Forged(serverPlayer, target)) return false;
+        UUID weapon = OathboundService.getWeaponUuid(target);
+        MinecraftServer server = serverPlayer.level().getServer();
+        if (server == null || weapon == null) return false;
+        if (!OathboundSavedData.get(server).isStage3Ready(weapon)
+                || !OathkeeperStage3SavedData.get(server).hasClaimedSigil(weapon)) return false;
+        return serverPlayer.getAbilities().instabuild || serverPlayer.experienceLevel >= 30;
+    }
+
+    public static boolean commitFinalForging(ServerPlayer player, ItemStack target, ItemStack sigil, ItemStack output) {
+        if (!canTakeFinalForging(player, target, sigil) || output == null || output.isEmpty()) return false;
+        UUID weapon = OathboundService.getWeaponUuid(target);
+        OathboundSavedData saved = OathboundSavedData.get(player.level().getServer());
+        if (!saved.markStage4Forged(player.getUUID(), weapon)) return false;
+        Holder<Enchantment> oathstrike = player.level().registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+        ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(
+                output.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
+        enchantments.set(oathstrike, OathstrikeEnchantment.MAX_LEVEL);
+        output.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
+        CustomData.update(DataComponents.CUSTOM_DATA, output, tag -> {
+            tag.putBoolean(FORGED_MARKER, true);
+            tag.putString(OathboundService.WEAPON_STATE, "ascended");
+        });
+        applyAscendedLore(output);
+        ServerLevel level = (ServerLevel) player.level();
+        BlockPos pos = player.blockPosition();
+        level.playSound(null, pos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 1.4F, 0.75F);
+        level.playSound(null, pos, SoundEvents.TRIDENT_THUNDER.value(), SoundSource.BLOCKS, 0.8F, 1.25F);
+        level.sendParticles(ParticleTypes.WAX_ON, pos.getX()+0.5D, pos.getY()+1.0D, pos.getZ()+0.5D, 24, 0.5D, 0.4D, 0.5D, 0.06D);
+        level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, pos.getX()+0.5D, pos.getY()+1.0D, pos.getZ()+0.5D, 12, 0.35D, 0.3D, 0.35D, 0.02D);
+        player.sendSystemMessage(Component.literal("FINAL FORGING COMPLETE — Oathstrike V is now permanently ascended.")
+                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        return true;
     }
 }

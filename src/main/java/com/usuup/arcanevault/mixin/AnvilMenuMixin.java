@@ -1,6 +1,8 @@
 package com.usuup.arcanevault.mixin;
 
 import com.usuup.arcanevault.OathboundService;
+import com.usuup.arcanevault.OathkeeperFinalForgingService;
+import com.usuup.arcanevault.OathkeepersSigilItem;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
@@ -33,7 +35,7 @@ public abstract class AnvilMenuMixin {
     )
     private static Predicate<ItemStack> arcanevault$allowHeirloomInAdditionalSlot(
             Predicate<ItemStack> vanillaPredicate) {
-        return stack -> OathboundService.isMarkedHeirloom(stack) || vanillaPredicate.test(stack);
+        return stack -> OathboundService.isMarkedHeirloom(stack) || OathkeepersSigilItem.isBoundSigil(stack) || vanillaPredicate.test(stack);
     }
 
     @Inject(method = "createResult", at = @At("HEAD"), cancellable = true)
@@ -41,6 +43,15 @@ public abstract class AnvilMenuMixin {
         Container input = ((ItemCombinerMenuAccessor) this).arcanevault$getInputSlots();
         ItemStack target = input.getItem(0);
         ItemStack heirloom = input.getItem(1);
+        if (OathkeepersSigilItem.isBoundSigil(heirloom)) {
+            ItemStack preview = OathkeeperFinalForgingService.createFinalForgingPreview(target, heirloom);
+            ((ItemCombinerMenuAccessor) this).arcanevault$getResultSlots().setItem(0, preview);
+            ((AnvilMenuAccessor) this).arcanevault$getCostDataSlot()
+                    .set(preview.isEmpty() ? 0 : 30);
+            ((AnvilMenuAccessor) this).arcanevault$setRepairItemCountCost(preview.isEmpty() ? 0 : 1);
+            ci.cancel();
+            return;
+        }
         if (!OathboundService.isMarkedHeirloom(heirloom)) {
             return;
         }
@@ -57,6 +68,11 @@ public abstract class AnvilMenuMixin {
     private void arcanevault$validateFirstForgingPickup(Player player, boolean hasItem,
                                                         CallbackInfoReturnable<Boolean> cir) {
         Container input = ((ItemCombinerMenuAccessor) this).arcanevault$getInputSlots();
+        if (OathkeepersSigilItem.isBoundSigil(input.getItem(1))) {
+            cir.setReturnValue(hasItem && OathkeeperFinalForgingService.canTakeFinalForging(
+                    player, input.getItem(0), input.getItem(1)));
+            return;
+        }
         if (!OathboundService.isMarkedHeirloom(input.getItem(1))) {
             return;
         }
@@ -68,6 +84,16 @@ public abstract class AnvilMenuMixin {
     private void arcanevault$commitFirstForging(Player player, ItemStack carried, CallbackInfo ci) {
         Container input = ((ItemCombinerMenuAccessor) this).arcanevault$getInputSlots();
         ItemStack heirloom = input.getItem(1);
+        if (OathkeepersSigilItem.isBoundSigil(heirloom)) {
+            if (!(player instanceof ServerPlayer serverPlayer)) return;
+            if (!OathkeeperFinalForgingService.commitFinalForging(serverPlayer, input.getItem(0), heirloom, carried)) {
+                carried.setCount(0);
+                ci.cancel();
+                return;
+            }
+            ((AnvilMenuAccessor) this).arcanevault$setRepairItemCountCost(1);
+            return;
+        }
         if (!OathboundService.isMarkedHeirloom(heirloom)) {
             return;
         }

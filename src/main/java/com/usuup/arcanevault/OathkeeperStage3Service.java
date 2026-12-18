@@ -108,7 +108,8 @@ public final class OathkeeperStage3Service {
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
             if (hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown()
                     || !AlveusRepairService.isAnvilState(world.getBlockState(hit.getBlockPos()))
-                    || !OathboundService.isOathbound(player.getMainHandItem())) {
+                    || !OathboundService.isOathbound(player.getMainHandItem())
+                    || OathkeeperFinalForgingService.hasMatchingSigil(player, player.getMainHandItem())) {
                 return InteractionResult.PASS;
             }
             if (world.isClientSide()) return InteractionResult.SUCCESS;

@@ -189,6 +189,36 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
         helper.succeed();
     }
 
+
+    @GameTest
+    public void anvilFinalForgingPreviewIsNonMutatingAndCommitAscendsOnTake(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        UUID weapon = UUID.randomUUID();
+        completeStage2(player, weapon);
+        ItemStack sword = createOathboundSword(player, weapon);
+        ItemStack sigil = createSigil(weapon, player.getUUID());
+
+        ItemStack preview = OathkeeperFinalForgingService.createFinalForgingPreview(sword, sigil);
+        helper.assertTrue(!preview.isEmpty(), "A matching Stage 3 Sigil must create the Stage 4 Anvil preview.");
+        helper.assertTrue(OathstrikeEnchantment.getLevel(preview) == OathstrikeEnchantment.MAX_LEVEL,
+                "The Anvil preview must display Oathstrike V.");
+        helper.assertTrue(OathstrikeEnchantment.getLevel(sword) == OathstrikeEnchantment.MAX_LEVEL - 1,
+                "Preview generation must not mutate the input Oathstrike IV sword.");
+        helper.assertTrue(!sigil.isEmpty(), "Preview generation must not consume the Sigil.");
+        helper.assertTrue(OathkeeperFinalForgingService.canTakeFinalForging(player, sword, sigil),
+                "A valid owner/sword-bound Sigil must pass server-side pickup validation.");
+
+        helper.assertTrue(OathkeeperFinalForgingService.commitFinalForging(player, sword, sigil, preview),
+                "Taking the Anvil result must commit permanent Stage 4 ascension.");
+        helper.assertTrue(OathstrikeEnchantment.getLevel(preview) == OathstrikeEnchantment.MAX_LEVEL,
+                "The taken output must retain Oathstrike V.");
+        var custom = preview.get(DataComponents.CUSTOM_DATA);
+        helper.assertTrue(custom != null && custom.copyTag().getBooleanOr("arcanevault:stage4_ascended", false),
+                "The output must carry the permanent Stage 4 marker.");
+        helper.assertTrue(!sigil.isEmpty(), "The transaction service leaves input consumption to vanilla AnvilMenu.");
+        helper.succeed();
+    }
+
     @Override
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);
