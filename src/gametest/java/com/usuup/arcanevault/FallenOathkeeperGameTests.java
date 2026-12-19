@@ -590,6 +590,14 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.assertTrue(level(helper, boss.getMainHandItem(), key("sharpness")) == 5,
                 "Hoe loadout must have Sharpness V.");
 
+        for (int x = 1; x < 12; x++) {
+            for (int y = 0; y < 3; y++) {
+                for (int z = -1; z <= 1; z++) {
+                    helper.getLevel().setBlock(BlockPos.containing(boss.getX() + x,
+                            boss.getY() + y, boss.getZ() + z), Blocks.AIR.defaultBlockState(), 3);
+                }
+            }
+        }
         distantTarget.setPos(boss.getX() + 12.0D, boss.getY(), boss.getZ());
         boss.setTarget(distantTarget);
         boss.getSensing().tick();
