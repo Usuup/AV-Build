@@ -78,6 +78,8 @@ public final class OathkeeperStage3Service {
     private static final double AGGRO_RANGE = 128.0D;
     private static final double TWIN_OATH_DASH_DISTANCE = 14.0D;
     private static final int TWIN_OATH_DASH_STACKS = 6;
+    private static final int TWIN_VOLLEY_SHOTS = 6;
+    private static final long TWIN_VOLLEY_INTERVAL_TICKS = 6L;
     private static final Vec3 DUEL_PLAYER_SPAWN = new Vec3(-43.5D, 65.0D, -43.5D);
     private static final Vec3 DUEL_BOSS_SPAWN = new Vec3(0.5D, 66.0D, 0.5D);
     private static final Map<UUID, ServerBossEvent> BARS = new HashMap<>();
@@ -91,13 +93,14 @@ public final class OathkeeperStage3Service {
     private static final float IRON_CLEAVE_SPLASH_DAMAGE = 3.0F;
     private static final float EARTH_SLAM_DAMAGE = 8.0F;
     private static final Map<UUID, UUID> ADMIN_TARGETS = new HashMap<>();
+    private static final Map<UUID, BlockPos> PENDING_GATE_CONFIRMATIONS = new HashMap<>();
     private static final Map<UUID, Long> LAST_DIMENSION_TICK = new HashMap<>();
     private static long lastIdleCleanupTick = -20L;
 
     private enum Weapon { SWORD, AXE, CROSSBOW, SHIELD, HOE }
     private enum Skill {
         OATHBOUND_DASH, TWIN_OATH, FALLEN_RETINUE,
-        TWIN_OATH_DUAL_BLADE_DASH, OATHBREAKERS_CHARGE, VOLLEY_RUSH, NECROTIC_BASTION, GRAVE_CLEAVE,
+        TWIN_OATH_DUAL_BLADE_DASH, OATHBREAKERS_CHARGE, VOLLEY_RUSH, NECROTIC_BASTION, GRAVE_CLEAVE, TWIN_VOLLEY,
         SHATTER_GUARD, IRON_CLEAVE, EARTH_SLAM,
         PIERCING_VOLLEY, SUPPRESSING_SHOT, SCATTER_BOLT, RAIN_ARROW,
         AEGIS_BASH, OATH_WALL, DEFLECT_STANCE,
@@ -124,6 +127,9 @@ public final class OathkeeperStage3Service {
         int comboRotationIndex;
         int skillRotationCount;
         int twinDashStacks;
+        int twinVolleyShotsRemaining;
+        boolean twinVolleyUseOffhand;
+        long twinVolleyNextShotAt;
         int summonDeathsSinceHarvest;
         long comboRestoreAt;
         long twinDashNextAt;
@@ -144,46 +150,6 @@ public final class OathkeeperStage3Service {
     private OathkeeperStage3Service() {}
 
     public static void register() {
-        UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
-            if (hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown()
-                    || !AlveusRepairService.isAnvilState(world.getBlockState(hit.getBlockPos()))
-                    || !OathboundService.isOathbound(player.getMainHandItem())
-                    || OathkeeperFinalForgingService.hasMatchingSigil(player, player.getMainHandItem())) {
-                return InteractionResult.PASS;
-            }
-            if (world.isClientSide()) return InteractionResult.SUCCESS;
-            if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
-            if (OathkeeperFinalForgingService.isStage4Forged(serverPlayer, serverPlayer.getMainHandItem())) {
-                serverPlayer.sendSystemMessage(Component.literal("This Oathbound Sword has reached its peak forging. The Knight's Trial cannot be repeated.")
-                        .withStyle(ChatFormatting.GOLD));
-                return InteractionResult.SUCCESS;
-            }
-            if (!OathboundService.isOwnedSword(serverPlayer, serverPlayer.getMainHandItem())) {
-                serverPlayer.sendSystemMessage(Component.literal(
-                        "This Oathbound Sword is not registered to you. The forge owner must carry the registered blade."));
-                return InteractionResult.SUCCESS;
-            }
-            if (!OathboundQuestService.canUnlockStage3(serverPlayer, serverPlayer.getMainHandItem())) {
-                serverPlayer.sendSystemMessage(Component.literal(
-                        "The anvil recognizes your Oathbound blade, but all five Stage 2 oaths must be complete first."));
-                return InteractionResult.SUCCESS;
-            }
-            sendTrialConfirmation(serverPlayer);
-            return InteractionResult.SUCCESS;
-        });
-        UseItemCallback.EVENT.register((player, world, hand) -> {
-            if (hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown()
-                    || !OathboundService.isOathbound(player.getMainHandItem())) {
-                return net.minecraft.world.InteractionResult.PASS;
-            }
-            if (world.isClientSide()) return net.minecraft.world.InteractionResult.PASS;
-            if (!(player instanceof ServerPlayer serverPlayer) || !hasNearbyAnvil(serverPlayer)
-                    || !OathboundQuestService.canUnlockStage3(serverPlayer, serverPlayer.getMainHandItem())) {
-                return net.minecraft.world.InteractionResult.PASS;
-            }
-            sendTrialConfirmation(serverPlayer);
-            return net.minecraft.world.InteractionResult.SUCCESS;
-        });
         CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> registerCommands(dispatcher));
         ServerTickEvents.END_SERVER_TICK.register(OathkeeperStage3Service::tick);
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> onDeath(entity));
@@ -237,8 +203,9 @@ public final class OathkeeperStage3Service {
                     OathstrikeService.tryHandleEntityParry(boss, attacker, source, amount);
                 return false;
             }
-            if (state != null && !state.phaseTwo && boss.getHealth() - amount <= MAX_HEALTH * 0.5F) {
+            if (state != null && !state.phaseTwo && boss.getHealth() - amount <= 0.0F) {
                 enterPhaseTwo(boss, state);
+                return false;
             }
         }
         return true;
@@ -247,6 +214,8 @@ public final class OathkeeperStage3Service {
     private static void enterPhaseTwo(Skeleton boss, CombatState state) {
         if (boss == null || state == null || state.phaseTwo) return;
         state.phaseTwo = true;
+        boss.getAttribute(Attributes.MAX_HEALTH).setBaseValue(MAX_HEALTH);
+        boss.setHealth(MAX_HEALTH);
         grantPhaseSuppliesForBoss(boss, 2);
         boss.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(movementSpeed(true));
         ServerBossEvent bar = BARS.get(boss.getUUID());
@@ -316,30 +285,72 @@ public final class OathkeeperStage3Service {
     private static int enterArenaConfirmation(CommandSourceStack source)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
-        if (!hasNearbyAnvil(player)) {
-            source.sendFailure(Component.literal("Stand within 5 blocks of an Anvil to invoke the Knight's Trial."));
+        BlockPos gate = OverworldSanctuaryService.findNearbyGate(player.level(), player);
+        if (gate == null) {
+            source.sendFailure(Component.literal("Stand within 8 blocks of an Oathbound Gate in an Overworld Sanctuary."));
             return 0;
         }
-        if (!OathboundQuestService.canUnlockStage3(player, player.getMainHandItem())) {
-            source.sendFailure(Component.literal("Hold your registered Stage 3-ready Oathbound Sword after completing all five Stage 2 oaths."));
-            return 0;
-        }
-        sendTrialConfirmation(player);
+        requestGateConfirmation(player, gate);
         return 1;
     }
 
-    private static void sendTrialConfirmation(ServerPlayer player) {
-        Component prompt = Component.literal("The anvil recognizes your Oathbound blade. ")
+    static boolean canStartGateEntry(ServerPlayer player) {
+        if (player == null || player.isRemoved()) return false;
+        ItemStack sword = player.getMainHandItem();
+        if (OathkeeperFinalForgingService.isStage4Forged(player, sword)) {
+            player.sendSystemMessage(Component.literal("This ascended Oathbound Sword has already completed the Knight's Trial.")
+                    .withStyle(ChatFormatting.GOLD));
+            return false;
+        }
+        if (!OathboundQuestService.canUnlockStage3(player, sword)) {
+            player.sendSystemMessage(Component.literal("The Oathbound Gate requires your registered Stage 3-ready sword and all five completed Stage 2 oaths.")
+                    .withStyle(ChatFormatting.RED));
+            return false;
+        }
+        UUID weaponId = OathboundService.getWeaponUuid(sword);
+        OathkeeperStage3SavedData data = OathkeeperStage3SavedData.get(player.level().getServer());
+        if (weaponId == null || data == null || data.hasClaimedSigil(weaponId)) {
+            player.sendSystemMessage(Component.literal("This sword has already completed the Knight's Trial.")
+                    .withStyle(ChatFormatting.GOLD));
+            return false;
+        }
+        if (data.get(player.getUUID()) != null || hasOtherDuelPlayerInArena(player.level().getServer(), player)) {
+            player.sendSystemMessage(Component.literal("The Void Arena already has an active challenger or trial for you.")
+                    .withStyle(ChatFormatting.RED));
+            return false;
+        }
+        return true;
+    }
+
+    static boolean canStartGateEntryForGameTest(ServerPlayer player) { return canStartGateEntry(player); }
+
+    static void requestGateConfirmation(ServerPlayer player, BlockPos gate) {
+        if (player == null || gate == null || !canStartGateEntry(player)
+                || !OverworldSanctuaryService.isGateAnchorAt(player.level(), gate)) return;
+        PENDING_GATE_CONFIRMATIONS.put(player.getUUID(), gate.immutable());
+        Component prompt = Component.literal("The five Oaths answer your registered blade. ")
                 .withStyle(ChatFormatting.GOLD)
-                .append(Component.literal("[CLICK TO CONFIRM THE KNIGHT'S TRIAL]")
+                .append(Component.literal("[ENTER THE OATHKEEPER'S TRIAL]")
                         .withStyle(style -> style.withColor(ChatFormatting.GREEN).withBold(true)
                                 .withUnderlined(true)
                                 .withClickEvent(new ClickEvent.RunCommand("/arcanevault arena confirm"))));
         player.sendSystemMessage(prompt);
     }
 
+    private static boolean hasValidPendingGate(ServerPlayer player) {
+        BlockPos gate = player == null ? null : PENDING_GATE_CONFIRMATIONS.get(player.getUUID());
+        return gate != null && player.level().dimension().equals(Level.OVERWORLD)
+                && OverworldSanctuaryService.isGateAnchorAt(player.level(), gate)
+                && player.distanceToSqr(gate.getX() + 0.5D, gate.getY() + 0.5D, gate.getZ() + 0.5D) <= 64.0D;
+    }
+
     private static int confirm(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
+        if (!hasValidPendingGate(player)) {
+            PENDING_GATE_CONFIRMATIONS.remove(player.getUUID());
+            source.sendFailure(Component.literal("The Oathbound Gate confirmation expired. Activate a nearby Gate again."));
+            return 0;
+        }
         ItemStack sword = player.getMainHandItem();
         if (OathkeeperFinalForgingService.isStage4Forged(player, sword)) {
             source.sendFailure(Component.literal("This Oathbound Sword has already reached its final ascended forging. The Knight\u0027s Trial cannot be repeated."));
@@ -351,10 +362,6 @@ public final class OathkeeperStage3Service {
         }
         if (player.level().dimension().equals(VoidArenaDimensions.VOID_ARENA)) {
             source.sendFailure(Component.literal("You are already inside the Void Arena."));
-            return 0;
-        }
-        if (!hasNearbyAnvil(player)) {
-            source.sendFailure(Component.literal("Stand within 5 blocks of an Anvil to confirm the Knight's Trial."));
             return 0;
         }
         MinecraftServer server = source.getServer();
@@ -392,6 +399,7 @@ public final class OathkeeperStage3Service {
             source.sendFailure(Component.literal("Could not enter the Void Arena."));
             return 0;
         }
+        PENDING_GATE_CONFIRMATIONS.remove(player.getUUID());
         Skeleton boss = spawnBoss(arena, player, record);
         if (boss == null) {
             endDuel(player, false, "The Fallen Oathkeeper could not be summoned.", true);
@@ -832,7 +840,7 @@ public final class OathkeeperStage3Service {
         boss.setTarget(target);
         CombatState s = STATES.computeIfAbsent(boss.getUUID(), id -> new CombatState());
         long now = level.getGameTime();
-        boolean phaseTwo = s.phaseTwo || phaseTwoForGameTest(boss.getHealth());
+        boolean phaseTwo = s.phaseTwo;
         if (phaseTwo != s.phaseTwo) {
             s.phaseTwo = phaseTwo;
             boss.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(movementSpeed(phaseTwo));
@@ -897,7 +905,7 @@ public final class OathkeeperStage3Service {
                 level.sendParticles(ParticleTypes.SWEEP_ATTACK, boss.getX(), boss.getY() + 0.6D, boss.getZ(),
                         8, 0.45D, 0.35D, 0.45D, 0.02D);
                 s.twinDashStacks--;
-                s.twinDashNextAt = now + 4L;
+                s.twinDashNextAt = now + 8L;
             }
         }
         if (s.dashImpactPending && now >= s.dashImpactAt) {
@@ -910,6 +918,7 @@ public final class OathkeeperStage3Service {
                 boss.getNavigation().moveTo(target, navigationSpeed(s.phaseTwo));
             }
         }
+        if (s.twinVolleyShotsRemaining > 0 && now >= s.twinVolleyNextShotAt) tickTwinVolley(level, boss, target, s, now);
         if (s.comboFollowupPending && now >= s.comboFollowupAt) {
             s.comboFollowupPending = false;
             Skill followup = s.comboFollowupSkill == null ? Skill.TWIN_OATH : s.comboFollowupSkill;
@@ -1007,7 +1016,7 @@ public final class OathkeeperStage3Service {
     }
 
     static int skillCountForGameTest() { return Skill.values().length; }
-    static boolean phaseTwoForGameTest(float health) { return health <= MAX_HEALTH * 0.5F; }
+    static boolean phaseTwoForGameTest(float health) { return health <= 0.0F; }
     static void cleanupBossForGameTest(Skeleton boss) { if (boss != null) { cleanupSummonsForBoss((ServerLevel) boss.level(), boss.getUUID()); ServerBossEvent bar=BARS.remove(boss.getUUID()); if(bar!=null)bar.removeAllPlayers(); STATES.remove(boss.getUUID()); BOSS_IDS.remove(boss.getUUID()); boss.discard(); } }
     static void summonUndeadForGameTest(ServerLevel level, Skeleton boss, ServerPlayer target, int zombies, int skeletons) { summonUndead(level, boss, target, zombies, skeletons); }
     static int summonCountForBossForGameTest(UUID bossId) { return SUMMONS.getOrDefault(bossId, Set.of()).size(); }
@@ -1234,7 +1243,7 @@ public final class OathkeeperStage3Service {
             skill = boss.distanceTo(p) > 5.0D ? Skill.OATHBREAKERS_CHARGE : Skill.TWIN_OATH_DUAL_BLADE_DASH;
         } else if ((s.skillRotationCount++ % 2) == 1) {
             Skill[] combos = {Skill.TWIN_OATH_DUAL_BLADE_DASH, Skill.OATHBREAKERS_CHARGE,
-                    Skill.VOLLEY_RUSH, Skill.NECROTIC_BASTION, Skill.GRAVE_CLEAVE};
+                    Skill.VOLLEY_RUSH, Skill.NECROTIC_BASTION, Skill.GRAVE_CLEAVE, Skill.TWIN_VOLLEY};
             skill = combos[s.comboRotationIndex++ % combos.length];
         } else {
             skill = s.weapon == Weapon.HOE ? chooseHoeSummonSkill(s, boss.distanceTo(p), now)
@@ -1250,10 +1259,9 @@ public final class OathkeeperStage3Service {
         if (isDualWieldCombo(skill)) equipComboLoadout(level, boss, s, skill, now);
         s.pendingSkill = skill;
         s.scatterTargetPos = (skill == Skill.SCATTER_BOLT || skill == Skill.RAIN_ARROW) ? p.position() : null;
-        s.pendingSkillAt = now + ((skill == Skill.SCATTER_BOLT || skill == Skill.RAIN_ARROW) ? OathvolleyService.getBossSkyfallTelegraphTicks() : 20L);
+        boolean areaWarning = skill == Skill.SCATTER_BOLT || skill == Skill.RAIN_ARROW;
+        s.pendingSkillAt = now + (areaWarning ? OathvolleyService.getBossSkyfallTelegraphTicks() : 0L);
         s.heavyTelegraphUntil = s.pendingSkillAt;
-        level.playSound(null, boss.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 0.9F, 0.75F);
-        level.sendParticles(ParticleTypes.CRIT, boss.getX(), boss.getY()+1.0D, boss.getZ(), 18, 0.7, 0.7, 0.7, 0.1);
     }
 
     private static boolean canExecuteSkillAtCurrentRange(Skeleton boss, ServerPlayer target, Skill skill) {
@@ -1336,8 +1344,9 @@ public final class OathkeeperStage3Service {
                 s.twinDashStacks = TWIN_OATH_DASH_STACKS;
                 s.twinDashStart = boss.position();
                 s.twinDashNextAt = now;
-                s.comboRestoreAt = now + 32L;
+                s.comboRestoreAt = now + 56L;
             }
+            case TWIN_VOLLEY -> { s.twinVolleyShotsRemaining = TWIN_VOLLEY_SHOTS; s.twinVolleyUseOffhand = false; s.twinVolleyNextShotAt = now; s.comboRestoreAt = now + 50L; }
             case OATHBREAKERS_CHARGE -> {
                 if (!OathstrikeService.executeLunge(boss, p, level))
                     boss.setDeltaMovement(direction.scale(2.1D).add(0.0D, 0.08D, 0.0D));
@@ -1422,9 +1431,30 @@ public final class OathkeeperStage3Service {
 
     private static boolean isDualWieldCombo(Skill skill) {
         return skill == Skill.TWIN_OATH_DUAL_BLADE_DASH || skill == Skill.OATHBREAKERS_CHARGE
-                || skill == Skill.VOLLEY_RUSH || skill == Skill.NECROTIC_BASTION || skill == Skill.GRAVE_CLEAVE;
+                || skill == Skill.VOLLEY_RUSH || skill == Skill.NECROTIC_BASTION || skill == Skill.GRAVE_CLEAVE || skill == Skill.TWIN_VOLLEY;
     }
 
+    private static ItemStack createTwinVolleyCrossbow() {
+        ItemStack crossbow = new ItemStack(Items.CROSSBOW);
+        crossbow.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.of(new ItemStackTemplate(Items.ARROW)));
+        return crossbow;
+    }
+    private static void tickTwinVolley(ServerLevel level, Skeleton boss, ServerPlayer target, CombatState state, long now) {
+        double distance = boss.distanceTo(target);
+        if (!target.isAlive() || distance < 8.0D || distance > 32.0D || !boss.getSensing().hasLineOfSight(target)) {
+            state.twinVolleyShotsRemaining = 0; state.comboRestoreAt = now + 20L; return;
+        }
+        ItemStack crossbow = state.twinVolleyUseOffhand ? boss.getOffhandItem() : boss.getMainHandItem();
+        OathvolleyService.fireBossBasicRangedAttack(boss, target, level, crossbow);
+        state.twinVolleyUseOffhand = !state.twinVolleyUseOffhand;
+        state.twinVolleyShotsRemaining--; state.twinVolleyNextShotAt = now + TWIN_VOLLEY_INTERVAL_TICKS;
+        if (state.twinVolleyShotsRemaining == 0) state.comboRestoreAt = now + 20L;
+    }
+    static void tickTwinVolleyForGameTest(ServerLevel level, Skeleton boss, ServerPlayer target, long now) {
+        if (level != null && boss != null && target != null) { CombatState state = STATES.get(boss.getUUID()); if (state != null) tickTwinVolley(level,boss,target,state,now); }
+    }
+    static int getTwinVolleyShotsForGameTest() { return TWIN_VOLLEY_SHOTS; }
+    static long getTwinVolleyIntervalForGameTest() { return TWIN_VOLLEY_INTERVAL_TICKS; }
     private static ItemStack createBossComboSword(ServerLevel level) {
         ItemStack sword = new ItemStack(Items.NETHERITE_SWORD);
         addBossEnchantment(level, sword, OathstrikeEnchantment.KEY, OathstrikeEnchantment.MAX_LEVEL);
@@ -1440,7 +1470,8 @@ public final class OathkeeperStage3Service {
         ItemStack main;
         ItemStack off;
         switch (skill) {
-            case TWIN_OATH_DUAL_BLADE_DASH -> { main = createBossComboSword(level); off = createBossComboSword(level); state.comboRestoreAt = now + 32L; }
+            case TWIN_OATH_DUAL_BLADE_DASH -> { main = createBossComboSword(level); off = createBossComboSword(level); state.comboRestoreAt = now + 56L; }
+            case TWIN_VOLLEY -> { main = createTwinVolleyCrossbow(); off = createTwinVolleyCrossbow(); state.comboRestoreAt = now + 50L; }
             case OATHBREAKERS_CHARGE -> {
                 main = new ItemStack(Items.NETHERITE_AXE);
                 addBossEnchantment(level, main, vanillaEnchantment("sharpness"), 5);
@@ -1545,6 +1576,8 @@ public final class OathkeeperStage3Service {
                     && boss.getOffhandItem().is(Items.NETHERITE_SWORD);
             case "VOLLEY_RUSH" -> boss.getMainHandItem().is(Items.CROSSBOW)
                     && boss.getOffhandItem().is(Items.NETHERITE_SWORD);
+            case "TWIN_VOLLEY" -> boss.getMainHandItem().is(Items.CROSSBOW) && boss.getOffhandItem().is(Items.CROSSBOW)
+                    && boss.getMainHandItem().has(DataComponents.CHARGED_PROJECTILES) && boss.getOffhandItem().has(DataComponents.CHARGED_PROJECTILES);
             case "NECROTIC_BASTION" -> boss.getMainHandItem().is(Items.NETHERITE_HOE)
                     && boss.getOffhandItem().is(Items.SHIELD);
             case "GRAVE_CLEAVE" -> boss.getMainHandItem().is(Items.NETHERITE_AXE)
@@ -1892,6 +1925,7 @@ public final class OathkeeperStage3Service {
 
     private static void onRespawn(ServerPlayer player) {
         if (player == null) return;
+        PENDING_GATE_CONFIRMATIONS.remove(player.getUUID());
         restoreVoidArenaDeathInventory(player);
         OathkeeperStage3SavedData data = OathkeeperStage3SavedData.get(player.level().getServer());
         OathkeeperStage3SavedData.DuelRecord active = data.get(player.getUUID());
@@ -2134,6 +2168,7 @@ public final class OathkeeperStage3Service {
     }
 
     public static void onDisconnect(ServerPlayer player) {
+        if (player != null) PENDING_GATE_CONFIRMATIONS.remove(player.getUUID());
         if (player == null) return;
         OathkeeperStage3SavedData.DuelRecord duel = OathkeeperStage3SavedData.get(player.level().getServer()).get(player.getUUID());
         if (duel != null && !duel.victory()) endDuel(player, false, "Your disconnect ended the Knight's Trial.", true);

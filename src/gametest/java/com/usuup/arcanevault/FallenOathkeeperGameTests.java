@@ -138,9 +138,9 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                         && boss.getItemBySlot(EquipmentSlot.LEGS).is(Items.NETHERITE_LEGGINGS)
                         && boss.getItemBySlot(EquipmentSlot.FEET).is(Items.NETHERITE_BOOTS),
                 "The boss must wear a full Netherite armor set.");
-        helper.assertTrue(!OathkeeperStage3Service.phaseTwoForGameTest(151.0F)
-                        && OathkeeperStage3Service.phaseTwoForGameTest(150.0F),
-                "Phase 2 begins at or below 50 percent health.");
+        helper.assertTrue(!OathkeeperStage3Service.phaseTwoForGameTest(1.0F)
+                        && OathkeeperStage3Service.phaseTwoForGameTest(0.0F),
+                "Phase 2 begins only after the complete Phase 1 health pool is depleted.");
         OathkeeperStage3Service.cleanupBossForGameTest(boss);
         helper.succeed();
     }
@@ -275,52 +275,42 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
 
  
     @GameTest
-    public void stage3PortalAnvilRequiresReadyUuidAndMainHandShift(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
-        UUID weaponId = OathboundService.initializeOathboundForAdmin(player);
-        helper.assertTrue(weaponId != null, "The test sword must receive a registered Oathbound UUID.");
-        OathboundSavedData data = OathboundSavedData.get(player.level().getServer());
-        helper.assertTrue(data.completeAllQuestProgress(weaponId), "All five Stage 2 quests must be completable.");
-        ServerPlayer thief = helper.makeMockServerPlayerInLevel();
-        thief.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword.copy());
-        helper.assertTrue(!OathboundQuestService.canUnlockStage3(thief, thief.getMainHandItem()),
-                "A copied Oathbound UUID must not let a different player enter the Stage 3 portal.");
-        BlockPos anvil = player.blockPosition().offset(1, 0, 0);
-        player.level().setBlock(anvil, net.minecraft.world.level.block.Blocks.ANVIL.defaultBlockState(), 3);
-        player.setShiftKeyDown(true);
-        helper.assertTrue(OathkeeperStage3Service.isStage3AnvilInteractionForGameTest(
-                        player, net.minecraft.world.InteractionHand.MAIN_HAND, anvil),
-                "A ready Oathbound sword with Shift + main-hand Anvil interaction must select the Stage 3 portal.");
-        helper.assertTrue(!OathkeeperStage3Service.isStage3AnvilInteractionForGameTest(
-                        player, net.minecraft.world.InteractionHand.OFF_HAND, anvil),
-                "Offhand interaction must not trigger the Stage 3 portal.");
-        player.setShiftKeyDown(false);
-        helper.assertTrue(!OathkeeperStage3Service.isStage3AnvilInteractionForGameTest(
-                        player, net.minecraft.world.InteractionHand.MAIN_HAND, anvil),
-                "A non-sneaking interaction must not trigger the Stage 3 portal.");
+    public void stage3OathboundGateRequiresReadyUuidAndRegisteredOwner(GameTestHelper helper) {
+        ServerPlayer player=helper.makeMockServerPlayerInLevel();
+        ItemStack sword=new ItemStack(Items.DIAMOND_SWORD);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
+        UUID weaponId=OathboundService.initializeOathboundForAdmin(player);
+        helper.assertTrue(weaponId!=null,"The test sword must receive a registered Oathbound UUID.");
+        OathboundSavedData.get(player.level().getServer()).completeAllQuestProgress(weaponId);
+        ServerPlayer thief=helper.makeMockServerPlayerInLevel();
+        thief.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword.copy());
+        helper.assertTrue(!OathkeeperStage3Service.canStartGateEntryForGameTest(thief),
+                "A copied Oathbound UUID must not let another player activate the Gate.");
+        BlockPos center=player.blockPosition().offset(0,0,-38);
+        OverworldSanctuarySavedData.get(player.level().getServer()).addLocation(center.getX(),center.getY(),center.getZ());
+        OverworldSanctuaryService.placeOathboundGateForGameTest((ServerLevel)player.level(),center);
+        BlockPos gate=OverworldSanctuaryService.gateAnchorForGameTest(center);
+        helper.assertTrue(OverworldSanctuaryService.isGateAnchorAt(player.level(),gate)
+                        && OathkeeperStage3Service.canStartGateEntryForGameTest(player),
+                "The physical Gate must accept only the registered owner with all five Stage 2 oaths complete.");
         helper.succeed();
     }
 
     @GameTest
-    public void arenaConfirmFallbackGateAcceptsAnvilWithinFiveBlocks(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.NETHERITE_SWORD));
-        UUID weaponId = OathboundService.initializeOathboundForAdmin(player);
-        helper.assertTrue(weaponId != null, "The fallback test sword must receive a registered Oathbound UUID.");
-        OathboundSavedData data = OathboundSavedData.get(player.level().getServer());
-        data.completeAllQuestProgress(weaponId);
-        helper.assertTrue(OathboundQuestService.canUnlockStage3(player, player.getMainHandItem()),
-                "The held sword must satisfy the same UUID-bound quest gate used by arena confirm.");
-        BlockPos anvil = player.blockPosition().offset(5, 0, 0);
-        player.level().setBlock(anvil, net.minecraft.world.level.block.Blocks.CHIPPED_ANVIL.defaultBlockState(), 3);
-        helper.assertTrue(OathkeeperStage3Service.hasNearbyAnvilForGameTest(player),
-                "The confirm command fallback must accept an Anvil at the five-block radius.");
-        player.level().removeBlock(anvil, false);
-        player.setPos(anvil.getX() + 6.5D, player.getY(), player.getZ());
-        helper.assertTrue(!OathkeeperStage3Service.hasNearbyAnvilForGameTest(player),
-                "The confirm command fallback must reject an Anvil that is outside the five-block radius.");
+    public void arenaConfirmationRequiresPlayerToRemainNearTheOathboundGate(GameTestHelper helper) {
+        ServerPlayer player=helper.makeMockServerPlayerInLevel();
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(Items.NETHERITE_SWORD));
+        UUID weaponId=OathboundService.initializeOathboundForAdmin(player);
+        helper.assertTrue(weaponId!=null,"The Gate test sword must receive a registered UUID.");
+        OathboundSavedData.get(player.level().getServer()).completeAllQuestProgress(weaponId);
+        BlockPos center=player.blockPosition().offset(0,0,-38);
+        OverworldSanctuarySavedData.get(player.level().getServer()).addLocation(center.getX(),center.getY(),center.getZ());
+        OverworldSanctuaryService.placeOathboundGateForGameTest((ServerLevel)player.level(),center);
+        helper.assertTrue(OverworldSanctuaryService.findNearbyGate((ServerLevel)player.level(),player)!=null,
+                "A nearby physical Gate must be discoverable for confirmation.");
+        player.setPos(player.getX()+20.0D,player.getY(),player.getZ());
+        helper.assertTrue(OverworldSanctuaryService.findNearbyGate((ServerLevel)player.level(),player)==null,
+                "A Gate more than eight blocks away must not remain a valid confirmation target.");
         helper.succeed();
     }
 
@@ -478,10 +468,10 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.assertTrue(OathkeeperStage3Service.movementSpeedForGameTest(true) == 0.32D
                         && OathkeeperStage3Service.navigationSpeedForGameTest(true) == 0.98D,
                 "Phase 2 movement/navigation values must be 0.32/0.98.");
-        boss.setHealth(150.0F);
-        OathkeeperStage3Service.tickBossForGameTest(helper.getLevel(), boss, challenger);
-        helper.assertTrue(Math.abs(boss.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue() - 0.32D) < 0.0001D,
-                "Crossing the 50% health threshold must switch Phase 2 movement speed to 0.32.");
+        OathkeeperStage3Service.bossParryAllowsDamageForGameTest(boss, challenger, 300.0F);
+        helper.assertTrue(Math.abs(boss.getHealth() - 300.0F) < 0.001F && Math.abs(boss.getMaxHealth() - 300.0F) < 0.001F
+                        && Math.abs(boss.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue() - 0.32D) < 0.0001D,
+                "Depleting Phase 1 must reset the boss to a fresh 300 HP Phase 2 pool.");
         OathkeeperStage3Service.cleanupBossForGameTest(boss);
         helper.succeed();
     }
@@ -1009,9 +999,15 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(helper.getLevel(), target);
         helper.assertTrue(boss != null && boss.isAlive(), "Boss must spawn for Samsara regression coverage.");
         if (boss == null) return;
-        helper.assertTrue(!OathkeeperStage3Service.phaseTwoForGameTest(151.0F)
-                        && OathkeeperStage3Service.phaseTwoForGameTest(150.0F),
-                "Phase 2 must begin below the first 50 percent threshold.");
+        helper.assertTrue(Math.abs(boss.getMaxHealth() - 300.0F) < 0.001F
+                        && Math.abs(boss.getHealth() - 300.0F) < 0.001F,
+                "Phase 1 must start with a complete 300 HP pool.");
+        helper.assertTrue(!OathkeeperStage3Service.phaseTwoForGameTest(1.0F)
+                        && OathkeeperStage3Service.phaseTwoForGameTest(0.0F),
+                "Phase 2 begins only after Phase 1's full 300 HP pool is depleted.");
+        OathkeeperStage3Service.triggerPhaseTwoForGameTest(boss);
+        helper.assertTrue(Math.abs(boss.getMaxHealth() - 300.0F) < 0.001F && Math.abs(boss.getHealth() - 300.0F) < 0.001F,
+                "Phase 2 must receive its own 300 HP pool.");
         OathkeeperStage3Service.triggerSamsaraForGameTest(boss);
         helper.assertTrue(OathkeeperStage3Service.countEGappleForGameTest(target) == 60,
                 "Phase 3 Samsara Awakening must grant the third and final 20 E'Gapple supply.");
@@ -1019,6 +1015,9 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                         && Math.abs(boss.getMaxHealth() - 1000.0F) < 0.001F
                         && Math.abs(boss.getHealth() - 1000.0F) < 0.001F,
                 "Lethal Phase 2 damage must awaken Phase 3 Samsara at 1,000 HP instead of killing the boss.");
+        helper.assertTrue(!OathkeeperStage3Service.interceptBossDeathForSamsara(boss)
+                        && OathkeeperStage3Service.countEGappleForGameTest(target) == 60,
+                "Samsara must activate only once per encounter.");
         OathkeeperStage3Service.summonUndeadForGameTest(helper.getLevel(), boss, target, 2, 0);
         helper.assertTrue(Math.abs(boss.getHealth() - 999.0F) < 0.001F,
                 "Two successful summons must consume exactly 1 HP in Phase 3.");
@@ -1051,7 +1050,7 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                         && OathkeeperStage3Service.getTwinOathDashDistanceForGameTest()
                         == 2.0D * OathkeeperStage3Service.getStandardLungeDistanceForGameTest(),
                 "Twin Oath must double the standard Lunge distance and triple-stack baseline (six dash charges).");
-        String[] combos = {"TWIN_OATH_DUAL_BLADE_DASH", "OATHBREAKERS_CHARGE", "VOLLEY_RUSH", "NECROTIC_BASTION", "GRAVE_CLEAVE"};
+        String[] combos = {"TWIN_OATH_DUAL_BLADE_DASH", "OATHBREAKERS_CHARGE", "VOLLEY_RUSH", "NECROTIC_BASTION", "GRAVE_CLEAVE", "TWIN_VOLLEY"};
         for (String combo : combos) {
             OathkeeperStage3Service.equipComboLoadoutForGameTest(helper.getLevel(), boss, combo);
             helper.assertTrue(OathkeeperStage3Service.isComboLoadoutForGameTest(boss, combo),
@@ -1074,6 +1073,13 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.assertTrue(comboVolley.size() == 11,
                 "Volley Rush must fire the Multishot V suppressing fan before its offhand Oathstrike Lunge.");
         for (AbstractArrow arrow : comboVolley) arrow.discard();
+        target.setPos(boss.getX() + 12.0D, boss.getY(), boss.getZ()); boss.getSensing().tick();
+        OathkeeperStage3Service.executeComboForGameTest(helper.getLevel(), boss, target, "TWIN_VOLLEY");
+        for (int shot=0; shot<OathkeeperStage3Service.getTwinVolleyShotsForGameTest(); shot++)
+            OathkeeperStage3Service.tickTwinVolleyForGameTest(helper.getLevel(),boss,target,helper.getLevel().getGameTime()+shot*OathkeeperStage3Service.getTwinVolleyIntervalForGameTest());
+        var twinVolley=helper.getLevel().getEntitiesOfClass(AbstractArrow.class,boss.getBoundingBox().inflate(3.0D),arrow->arrow.isAlive());
+        helper.assertTrue(twinVolley.size()==6,"Twin Volley must fire six alternating single-arrow shots.");
+        for(AbstractArrow arrow:twinVolley) arrow.discard();
 
         OathkeeperStage3Service.equipBossWeaponForGameTest(helper.getLevel(), boss, "SWORD");
         target.setPos(boss.getX() + 1.0D, boss.getY(), boss.getZ());

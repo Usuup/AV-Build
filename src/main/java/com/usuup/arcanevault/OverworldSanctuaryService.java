@@ -3,6 +3,7 @@ package com.usuup.arcanevault;
 import com.mojang.brigadier.CommandDispatcher;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -13,7 +14,12 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.Level;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LanternBlock;
@@ -21,8 +27,12 @@ import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 public final class OverworldSanctuaryService {
     public static final int MINIMUM_DISTANCE_BLOCKS = 5_000;
@@ -34,6 +44,13 @@ public final class OverworldSanctuaryService {
     private static final int AUTO_PLACEMENT_INTERVAL_TICKS = 1_200;
     private static final int AUTO_PLACEMENT_OFFSET_MIN = 64;
     private static final int AUTO_PLACEMENT_OFFSET_MAX = 80;
+    private static final int GATE_OFFSET_Z = 38;
+    private static final int GATE_RUNE_COUNT = 5;
+    private static final Map<UUID, GateActivation> GATE_ACTIVATIONS = new HashMap<>();
+    private static final class GateActivation {
+        final BlockPos anchor; final long startedAt; int litRunes;
+        GateActivation(BlockPos anchor,long startedAt){this.anchor=anchor.immutable();this.startedAt=startedAt;}
+    }
 
     private OverworldSanctuaryService() {
     }
@@ -41,6 +58,18 @@ public final class OverworldSanctuaryService {
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(OverworldSanctuaryService::tickServer);
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> registerCommands(dispatcher));
+        UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
+            if (hand != InteractionHand.MAIN_HAND || !world.dimension().equals(Level.OVERWORLD)
+                    || !isGateAnchorAt(world, hit.getBlockPos())) return InteractionResult.PASS;
+            if (world.isClientSide()) return InteractionResult.SUCCESS;
+            if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.SUCCESS;
+            if (!OathkeeperStage3Service.canStartGateEntry(serverPlayer) || GATE_ACTIVATIONS.containsKey(serverPlayer.getUUID()))
+                return InteractionResult.SUCCESS;
+            GATE_ACTIVATIONS.put(serverPlayer.getUUID(), new GateActivation(hit.getBlockPos(), world.getGameTime()));
+            serverPlayer.sendSystemMessage(Component.literal("The Oathbound Gate awakens. Five emblems answer your blade...")
+                    .withStyle(ChatFormatting.LIGHT_PURPLE));
+            return InteractionResult.SUCCESS;
+        });
     }
 
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -102,8 +131,14 @@ public final class OverworldSanctuaryService {
 
     private static void tickServer(MinecraftServer server) {
         ServerLevel level = server.overworld();
+        tickGateActivations(server, level);
         if (level.getGameTime() % AUTO_PLACEMENT_INTERVAL_TICKS != 0L) return;
         OverworldSanctuarySavedData data = OverworldSanctuarySavedData.get(server);
+        for (OverworldSanctuarySavedData.Location location : data.getLocations()) {
+            BlockPos center = new BlockPos(location.x(), location.y(), location.z());
+            BlockPos anchor = gateAnchor(center);
+            if (level.hasChunkAt(anchor) && !level.getBlockState(anchor).is(Blocks.CRYING_OBSIDIAN)) placeOathboundGate(level, center);
+        }
         BlockPos spawn = level.getRespawnData().pos();
         for (ServerPlayer player : level.players()) {
             if (!player.isAlive() || horizontalDistanceSquared(player.blockPosition(), spawn) < MINIMUM_DISTANCE_SQUARED) continue;
@@ -160,8 +195,62 @@ public final class OverworldSanctuaryService {
 
         applyTemplatePostProcessing(level, origin, center);
         placeFortressWallLanterns(level, center);
+        placeOathboundGate(level, center);
         data.addLocation(center.getX(), center.getY(), center.getZ());
         return true;
+    }
+
+    private static BlockPos gateAnchor(BlockPos center){return center.offset(0,1,GATE_OFFSET_Z);}
+    static BlockPos gateAnchorForGameTest(BlockPos center){return gateAnchor(center);}
+    static void placeOathboundGateForGameTest(ServerLevel level,BlockPos center){placeOathboundGate(level,center);}
+    private static void placeOathboundGate(ServerLevel level,BlockPos center){
+        if(level==null||center==null)return;BlockPos anchor=gateAnchor(center);
+        if(level.getBlockState(anchor).is(Blocks.CRYING_OBSIDIAN))return;
+        var brick=Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+        var lamp=Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT,false);
+        for(int x=-2;x<=2;x++)level.setBlock(center.offset(x,0,GATE_OFFSET_Z),brick,3);
+        for(int y=1;y<=4;y++){level.setBlock(center.offset(-2,y,GATE_OFFSET_Z),brick,3);level.setBlock(center.offset(2,y,GATE_OFFSET_Z),brick,3);}
+        for(int x=-1;x<=1;x++)level.setBlock(center.offset(x,4,GATE_OFFSET_Z),brick,3);
+        for(int x=-2;x<=2;x++)level.setBlock(center.offset(x,5,GATE_OFFSET_Z),lamp,3);
+        level.setBlock(anchor,Blocks.CRYING_OBSIDIAN.defaultBlockState(),3);
+        level.setBlock(anchor.below(),Blocks.POLISHED_BLACKSTONE.defaultBlockState(),3);
+    }
+    static boolean isGateAnchorAt(Level world,BlockPos pos){
+        if(!(world instanceof ServerLevel level)||pos==null||!level.getBlockState(pos).is(Blocks.CRYING_OBSIDIAN))return false;
+        for(var loc:OverworldSanctuarySavedData.get(level.getServer()).getLocations())
+            if(gateAnchor(new BlockPos(loc.x(),loc.y(),loc.z())).equals(pos))return true;
+        return false;
+    }
+    static BlockPos findNearbyGate(ServerLevel level,ServerPlayer player){
+        if(level==null||player==null)return null;BlockPos nearest=null;double best=64.0001D;
+        for(var loc:OverworldSanctuarySavedData.get(level.getServer()).getLocations()){
+            BlockPos anchor=gateAnchor(new BlockPos(loc.x(),loc.y(),loc.z()));
+            if(!level.hasChunkAt(anchor)||!level.getBlockState(anchor).is(Blocks.CRYING_OBSIDIAN))continue;
+            double d=player.distanceToSqr(anchor.getX()+0.5D,anchor.getY()+0.5D,anchor.getZ()+0.5D);
+            if(d<=64.0D&&d<best){nearest=anchor;best=d;}
+        }return nearest;
+    }
+    private static BlockPos gateRune(BlockPos anchor,int index){return anchor.offset(index-2,4,0);}
+    private static void resetGateRunes(ServerLevel level,BlockPos anchor){
+        for(int i=0;i<GATE_RUNE_COUNT;i++){BlockPos rune=gateRune(anchor,i);if(level.getBlockState(rune).is(Blocks.REDSTONE_LAMP))
+            level.setBlock(rune,Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT,false),3);}
+    }
+    private static void tickGateActivations(MinecraftServer server,ServerLevel level){
+        for(var entry:new ArrayList<>(GATE_ACTIVATIONS.entrySet())){
+            UUID id=entry.getKey();GateActivation a=entry.getValue();ServerPlayer p=server.getPlayerList().getPlayer(id);
+            if(p==null||!p.isAlive()||p.level()!=level||p.distanceToSqr(a.anchor.getX()+0.5D,a.anchor.getY()+0.5D,a.anchor.getZ()+0.5D)>64.0D||!isGateAnchorAt(level,a.anchor)){
+                resetGateRunes(level,a.anchor);GATE_ACTIVATIONS.remove(id);continue;}
+            long elapsed=level.getGameTime()-a.startedAt;
+            while(a.litRunes<GATE_RUNE_COUNT&&elapsed>=a.litRunes){
+                BlockPos rune=gateRune(a.anchor,a.litRunes);
+                level.setBlock(rune,Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT,true),3);
+                level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,rune.getX()+0.5D,rune.getY()+0.5D,rune.getZ()+0.5D,10,0.18D,0.18D,0.18D,0.015D);
+                level.playSound(null,rune,SoundEvents.ANVIL_LAND,SoundSource.BLOCKS,0.35F,1.4F+a.litRunes*0.08F);a.litRunes++;}
+            if(elapsed>=GATE_RUNE_COUNT){
+                level.sendParticles(ParticleTypes.PORTAL,a.anchor.getX()+0.5D,a.anchor.getY()+1.5D,a.anchor.getZ()+0.5D,80,0.9D,1.3D,0.35D,0.15D);
+                level.playSound(null,a.anchor,SoundEvents.WITHER_SPAWN,SoundSource.BLOCKS,0.65F,1.5F);
+                OathkeeperStage3Service.requestGateConfirmation(p,a.anchor);GATE_ACTIVATIONS.remove(id);}
+        }
     }
 
     private static boolean isFootprintLoaded(ServerLevel level, BlockPos origin) {

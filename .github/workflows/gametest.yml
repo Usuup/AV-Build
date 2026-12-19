@@ -19,7 +19,7 @@ jobs:
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
           case "$UPSTREAM" in
-            8933147b4e850265f75482a02153129d1f88801b|aef95b5220209c4c673ae3736248d22c5e2aa513|00dcfbc21d891da19aee223d4e4d2e68616f6dec) ;;
+            8933147b4e850265f75482a02153129d1f88801b|aef95b5220209c4c673ae3736248d22c5e2aa513|00dcfbc21d891da19aee223d4e4d2e68616f6dec|03c29240981ae00908becb74b9525ff6c7d44433) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Restore custom Oathkeeper arena template

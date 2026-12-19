@@ -78,6 +78,23 @@ public final class OverworldSanctuaryGameTests implements CustomTestMethodInvoke
         helper.succeed();
     }
 
+    @GameTest
+    public void sanctuaryBuildsFiveUnlitOathboundGateEmblems(GameTestHelper helper) {
+        ServerLevel level=helper.getLevel();
+        BlockPos center=helper.absolutePos(new BlockPos(20,20,20));
+        OverworldSanctuaryService.placeOathboundGateForGameTest(level,center);
+        BlockPos anchor=OverworldSanctuaryService.gateAnchorForGameTest(center);
+        helper.assertTrue(level.getBlockState(anchor).is(Blocks.CRYING_OBSIDIAN),
+                "The Gate must expose a stable crying-obsidian interaction anchor.");
+        for(int i=0;i<5;i++){
+            BlockPos rune=anchor.offset(i-2,4,0);
+            helper.assertTrue(level.getBlockState(rune).is(Blocks.REDSTONE_LAMP)
+                            && !level.getBlockState(rune).getValue(RedstoneLampBlock.LIT),
+                    "The five Oath emblems must begin unlit.");
+        }
+        helper.succeed();
+    }
+
     @Override
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);
