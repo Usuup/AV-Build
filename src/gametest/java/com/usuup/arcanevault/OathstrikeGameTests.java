@@ -917,7 +917,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
  @GameTest public void parrySnapCounterSupportsLeftAndRightClickWithinTwentyFiveTicks(GameTestHelper h){
   ServerPlayer leftDefender=h.makeMockServerPlayerInLevel();Husk leftTarget=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
   if(leftTarget==null)throw new AssertionError("Could not create left-click Counter fixture");
-  leftDefender.setPos(2,2,2);leftTarget.setPos(7,2,2);h.getLevel().addFreshEntity(leftTarget);leftDefender.setHealth(10.0F);
+  leftDefender.setPos(2,2,2);leftTarget.setPos(7,2,2);leftTarget.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);h.getLevel().addFreshEntity(leftTarget);leftDefender.setHealth(10.0F);
   OathstrikeService.performParry(leftDefender,leftTarget,leftTarget.damageSources().mobAttack(leftTarget),7.5F,leftDefender);
   h.assertTrue(OathstrikeService.hasCounterAttackForGameTest(leftDefender),"Melee Parry must arm the 25-tick Counter Attack state.");
   double leftStart=leftDefender.getX();boolean leftTriggered=OathstrikeService.tryCounterAttackForGameTest(leftDefender,leftTarget);
@@ -927,7 +927,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(Math.abs(leftDefender.getHealth()-13.0F)<0.01F,"Counter Attack must restore exactly 3 HP.");
   ServerPlayer rightDefender=h.makeMockServerPlayerInLevel();Husk rightTarget=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
   if(rightTarget==null)throw new AssertionError("Could not create right-click Counter fixture");
-  rightDefender.setPos(2,2,8);rightTarget.setPos(7,2,8);h.getLevel().addFreshEntity(rightTarget);rightDefender.setHealth(10.0F);
+  rightDefender.setPos(2,2,8);rightTarget.setPos(7,2,8);rightTarget.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);h.getLevel().addFreshEntity(rightTarget);rightDefender.setHealth(10.0F);
   OathstrikeService.performParry(rightDefender,rightTarget,rightTarget.damageSources().mobAttack(rightTarget),7.5F,rightDefender);
   h.assertTrue(OathstrikeService.hasCounterAttackForGameTest(rightDefender),"The second Parry must arm the same Counter Attack state.");
   boolean rightTriggered=OathstrikeService.tryCounterAttackForGameTest(rightDefender);
