@@ -628,7 +628,7 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
     public void fallenOathkeeperBasicCrossbowAttackUsesSmartBallisticsAndScatterBoltOwnsSkyfall(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer target = helper.makeMockServerPlayerInLevel();
-        target.setPos(18.5D, 65.0D, 0.5D);
+        target.setPos(8.5D, 65.0D, 0.5D);
         target.setDeltaMovement(new Vec3(0.15D, 0.0D, 0.0D));
         target.getAbilities().invulnerable = true;
         Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(level, target);
@@ -639,6 +639,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         OathkeeperStage3Service.equipWeaponForGameTest(level, boss, "CROSSBOW");
         boss.setTarget(target);
         boss.getSensing().tick();
+        helper.assertTrue(boss.getSensing().hasLineOfSight(target),
+                "The basic Crossbow fixture must have a clear, cached Line of Sight.");
         OathvolleyService.fireBossBasicRangedAttack(boss, target, level, boss.getMainHandItem());
 
         var basicArrows = level.getEntitiesOfClass(AbstractArrow.class, boss.getBoundingBox().inflate(3.0D),

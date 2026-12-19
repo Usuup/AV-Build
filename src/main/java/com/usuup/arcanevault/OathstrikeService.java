@@ -912,8 +912,8 @@ public final class OathstrikeService {
   if(defender==null||!defender.isAlive()||!(defender.level() instanceof ServerLevel level))return false;CounterAttackState state=COUNTER_ATTACKS.get(defender.getUUID());if(state==null)return false;
   if(level.getGameTime()>=state.expiresAt){COUNTER_ATTACKS.remove(defender.getUUID());return false;}Entity found=requestedTarget==null?level.getEntity(state.targetId):requestedTarget;
   if(!(found instanceof LivingEntity target)||!target.isAlive()||!target.getUUID().equals(state.targetId)||target.level()!=level)return false;
-  Vec3 offset=target.position().subtract(defender.position());Vec3 horizontal=new Vec3(offset.x,0,offset.z);if(horizontal.lengthSqr()>1.0E-8D){double step=Math.min(2.0D,Math.max(0.0D,horizontal.length()-1.8D));if(step>0.0D)defender.move(MoverType.SELF,horizontal.normalize().scale(step));}
-  if(!defender.hasLineOfSight(target))return false;
+  Vec3 offset=target.position().subtract(defender.position());Vec3 horizontal=new Vec3(offset.x,0,offset.z);if(horizontal.lengthSqr()>1.0E-8D){double step=Math.min(2.5D,Math.max(0.0D,horizontal.length()-1.8D));if(step>0.0D)defender.move(MoverType.SELF,horizontal.normalize().scale(step));}
+  if(defender.distanceTo(target)>6.0D)return false;
   defender.connection.send(new ClientboundSetEntityMotionPacket(defender));defender.swing(InteractionHand.MAIN_HAND,SwingAnimation.DEFAULT,true);boolean hit=target.hurtServer(level,defender.damageSources().playerAttack(defender),1.0F);if(!hit)COUNTER_ATTACKS.remove(defender.getUUID());return hit;
  }
  private static void playCounterAttackEffects(ServerLevel level,LivingEntity defender,LivingEntity target){
