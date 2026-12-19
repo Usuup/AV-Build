@@ -37,8 +37,10 @@ import net.minecraft.world.level.block.Blocks;
 public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void stage3SavedDataNullServerIsSafe(GameTestHelper helper) {
-        helper.assertTrue(OathkeeperStage3SavedData.get(null) == null,
+        helper.assertTrue(OathkeeperStage3SavedData.get((net.minecraft.server.MinecraftServer) null) == null,
                 "A null server (including client-side call paths) must not access overworld SavedData.");
+        helper.assertTrue(OathstrikeSavedData.get((net.minecraft.server.MinecraftServer) null) == null,
+                "Oathstrike SavedData must also reject an absent server context safely.");
         Skeleton ordinarySkeleton = EntityTypes.SKELETON.create(helper.getLevel(), EntitySpawnReason.EVENT);
         helper.assertTrue(ordinarySkeleton != null, "A server-side Skeleton must be created for death regression coverage.");
         ordinarySkeleton.setPos(0.5D, 65.0D, 0.5D);

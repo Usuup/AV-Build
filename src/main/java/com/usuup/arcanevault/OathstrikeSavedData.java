@@ -31,7 +31,7 @@ public final class OathstrikeSavedData extends SavedData {
  private final Map<String,PlayerProgress> players;
  public OathstrikeSavedData(){this(new HashMap<>());}
  private OathstrikeSavedData(Map<String,PlayerProgress> players){this.players=new HashMap<>(players);}
- public static OathstrikeSavedData get(MinecraftServer server){return server.overworld().getDataStorage().computeIfAbsent(TYPE);}
+ public static OathstrikeSavedData get(MinecraftServer server){if(server==null)return null;return server.overworld().getDataStorage().computeIfAbsent(TYPE);}
  public PlayerProgress get(UUID id){String key=id.toString();PlayerProgress p=players.get(key);if(p==null){p=new PlayerProgress();players.put(key,p);setDirty();}return p;}
  public void markDirty(){setDirty();}
  public static final class PlayerProgress {
