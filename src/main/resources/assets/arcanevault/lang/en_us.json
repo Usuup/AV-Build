@@ -67,5 +67,9 @@
   "lore.arcanevault.damaged_heirloom.3": "Restore its form at a Crafting Table before forging.",
   "lore.arcanevault.wellspring_vessel.1": "A vessel that stores experience for Wellspring progression.",
   "lore.arcanevault.wellspring_vessel.2": "Collected XP remains stored inside this item.",
-  "lore.arcanevault.wellspring_vessel.3": "Carry it in your inventory to collect awarded XP."
+  "lore.arcanevault.wellspring_vessel.3": "Carry it in your inventory to collect awarded XP.",
+  "item.arcanevault.karsha": "Karsha",
+  "lore.arcanevault.karsha.1": "An ancient gold coin from a forgotten vault.",
+  "lore.arcanevault.karsha.2": "Placeholder item for the ArcaneVault currency foundation.",
+  "lore.arcanevault.karsha.3": "Concept foundation only; not yet used for purchases."
 }

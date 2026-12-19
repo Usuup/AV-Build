@@ -42,6 +42,7 @@ public final class ArcaneVault implements ModInitializer {
         DamagedHeirloomItem.register();
         OathkeepersHeirloomItem.register();
         OathkeepersSigilItem.register();
+        KarshaItem.register();
         WellspringVesselService.register();
 
         ElytraEnchantments.register();
@@ -63,10 +64,12 @@ public final class ArcaneVault implements ModInitializer {
         VoidArenaService.register();
         OathkeeperFinalForgingService.register();
         OathkeeperStage3Service.register();
+        KarshaService.register();
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
             OathboundService.restoreSoulbound(player);
+            KarshaService.onPlayerJoin(player);
             OathkeeperStage3Service.onJoin(player);
             OathboundQuestService.syncPlayer(player);
             PenchantProgressIntegration.onPlayerJoin(player);

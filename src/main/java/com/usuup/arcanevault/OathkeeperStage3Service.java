@@ -236,16 +236,22 @@ public final class OathkeeperStage3Service {
                 return false;
             }
             if (!state.phaseTwo && boss.getHealth() - amount <= MAX_HEALTH * 0.5F) {
-                state.phaseTwo = true;
-                boss.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(movementSpeed(true));
-                ServerBossEvent bar = BARS.get(boss.getUUID());
-                if (bar != null) bar.setName(Component.literal("The Fallen Oathkeeper — Phase 2"));
-                boss.level().playSound(null, boss.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 1.4F, 0.75F);
-                if (boss.level() instanceof ServerLevel level)
-                    level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, boss.getX(), boss.getY() + 1.0D, boss.getZ(), 40, 1.2D, 1.0D, 1.2D, 0.04D);
+                enterPhaseTwo(boss, state);
             }
         }
         return true;
+    }
+
+    private static void enterPhaseTwo(Skeleton boss, CombatState state) {
+        if (boss == null || state == null || state.phaseTwo) return;
+        state.phaseTwo = true;
+        grantPhaseSuppliesForBoss(boss, 2);
+        boss.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(movementSpeed(true));
+        ServerBossEvent bar = BARS.get(boss.getUUID());
+        if (bar != null) bar.setName(Component.literal("The Fallen Oathkeeper — Phase 2"));
+        boss.level().playSound(null, boss.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 1.4F, 0.75F);
+        if (boss.level() instanceof ServerLevel level)
+            level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, boss.getX(), boss.getY() + 1.0D, boss.getZ(), 40, 1.2D, 1.0D, 1.2D, 0.04D);
     }
 
     private static boolean playerParryWindowActive(CombatState state, long now) {
@@ -477,6 +483,7 @@ public final class OathkeeperStage3Service {
         state.blockWindowStart = level.getGameTime();
         state.sampleX = challenger.getX(); state.sampleZ = challenger.getZ();
         STATES.put(boss.getUUID(), state);
+        grantPhaseSupplies(challenger, 1);
         return boss;
     }
 
@@ -1656,6 +1663,7 @@ public final class OathkeeperStage3Service {
         state.phaseThree = true;
         state.phaseTwo = true;
         state.summonDeathsSinceHarvest = 0;
+        grantPhaseSuppliesForBoss(boss, 3);
         boss.getAttribute(Attributes.MAX_HEALTH).setBaseValue(SAMSARA_MAX_HEALTH);
         boss.setHealth(SAMSARA_MAX_HEALTH);
         ServerBossEvent bar = BARS.get(boss.getUUID());
@@ -1672,10 +1680,16 @@ public final class OathkeeperStage3Service {
         return true;
     }
 
+    static void triggerPhaseTwoForGameTest(Skeleton boss) {
+        if (boss == null) return;
+        CombatState state = STATES.computeIfAbsent(boss.getUUID(), ignored -> new CombatState());
+        enterPhaseTwo(boss, state);
+    }
+
     static void triggerSamsaraForGameTest(Skeleton boss) {
         if (boss == null) return;
         CombatState state = STATES.computeIfAbsent(boss.getUUID(), ignored -> new CombatState());
-        state.phaseTwo = true;
+        enterPhaseTwo(boss, state);
         interceptBossDeathForSamsara(boss);
     }
 
@@ -1685,6 +1699,48 @@ public final class OathkeeperStage3Service {
     }
 
     static int getSamsaraMaxHealthForGameTest() { return SAMSARA_MAX_HEALTH; }
+
+    private static void grantPhaseSupplies(ServerPlayer player, int phase) {
+        if (player == null || player.isRemoved() || player.level().getServer() == null) return;
+        ItemStack supplies = new ItemStack(Items.ENCHANTED_GOLDEN_APPLE, 20);
+        supplies.set(DataComponents.CUSTOM_NAME,
+                Component.literal("E'Gapple").withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        player.getInventory().add(supplies);
+        boolean queued = !supplies.isEmpty();
+        if (queued) OathboundSavedData.get(player.level().getServer()).queueSoulbound(player.getUUID(), supplies);
+        player.getInventory().setChanged();
+        player.sendSystemMessage(Component.literal("Phase " + phase + " supply: 20× E'Gapple"
+                + (queued ? " (inventory remainder queued as Soulbound)." : ".")).withStyle(ChatFormatting.GOLD));
+    }
+
+    private static void grantPhaseSuppliesForBoss(Skeleton boss, int phase) {
+        if (boss == null || !(boss.level() instanceof ServerLevel level)) return;
+        MinecraftServer server = level.getServer();
+        OathkeeperStage3SavedData.DuelRecord duel =
+                OathkeeperStage3SavedData.get(server).findByBoss(boss.getUUID());
+        ServerPlayer challenger = duel == null ? null : server.getPlayerList().getPlayer(duel.playerId());
+        if (challenger == null && boss.getTarget() instanceof ServerPlayer target) challenger = target;
+        grantPhaseSupplies(challenger, phase);
+    }
+
+    static int countEGappleForGameTest(ServerPlayer player) {
+        if (player == null) return 0;
+        int count = 0;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            Component name = stack.get(DataComponents.CUSTOM_NAME);
+            if (stack.is(Items.ENCHANTED_GOLDEN_APPLE) && name != null
+                    && "E'Gapple".equals(name.getString())) count += stack.getCount();
+        }
+        return count;
+    }
+
+    static void awardVictoryRewardsForGameTest(ServerPlayer player, UUID bossId) {
+        if (player == null) return;
+        KarshaService.awardOathkeeperVictory(player.level().getServer(), player, player.getUUID(), bossId);
+    }
+
+    static void onDeathForGameTest(LivingEntity entity) { onDeath(entity); }
 
     private static void recordOwnedSummonDeath(LivingEntity summon) {
         if (summon == null) return;
@@ -1741,6 +1797,8 @@ public final class OathkeeperStage3Service {
             return;
         }
         if (!(entity instanceof Skeleton boss) || !isBoss(boss)) return;
+        CombatState finalState = STATES.get(boss.getUUID());
+        if (finalState == null || !finalState.phaseThree) return;
         ServerLevel level = (ServerLevel) boss.level();
         ServerBossEvent bar = BARS.remove(boss.getUUID());
         if (bar != null) bar.removeAllPlayers();
@@ -1756,6 +1814,7 @@ public final class OathkeeperStage3Service {
         data.put(duel);
         ServerPlayer player = server.getPlayerList().getPlayer(duel.playerId());
         if (player != null) restoreTrialForPlayer(player, duel, server);
+        KarshaService.awardOathkeeperVictory(server, player, duel.playerId(), boss.getUUID());
         awardSigil(player, duel, level, boss.position());
         if (player != null) showVictoryTitle(player, level, boss);
     }

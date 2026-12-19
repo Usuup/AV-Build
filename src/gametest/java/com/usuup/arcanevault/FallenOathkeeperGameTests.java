@@ -110,6 +110,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         ServerPlayer challenger = helper.makeMockServerPlayerInLevel();
         Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(helper.getLevel(), challenger);
         helper.assertTrue(boss != null && boss.isAlive(), "The Fallen Oathkeeper must spawn successfully.");
+        helper.assertTrue(OathkeeperStage3Service.countEGappleForGameTest(challenger) == 20,
+                "Phase 1 must supply exactly 20 custom-named E'Gapple to the challenger.");
         helper.assertTrue(Math.abs(boss.getMaxHealth() - 300.0F) < 0.01F,
                 "The boss must have 300 maximum health.");
         helper.assertTrue(Math.abs(boss.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE) - 0.7D) < 0.001D,
@@ -123,6 +125,65 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                         && OathkeeperStage3Service.phaseTwoForGameTest(150.0F),
                 "Phase 2 begins at or below 50 percent health.");
         OathkeeperStage3Service.cleanupBossForGameTest(boss);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fallenOathkeeperSuppliesTwentyEGappleAtPhaseTwo(GameTestHelper helper) {
+        ServerPlayer target = helper.makeMockServerPlayerInLevel();
+        Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(helper.getLevel(), target);
+        helper.assertTrue(boss != null && OathkeeperStage3Service.countEGappleForGameTest(target) == 20,
+                "Phase 1 must grant the first 20 E'Gapple.");
+        OathkeeperStage3Service.triggerPhaseTwoForGameTest(boss);
+        helper.assertTrue(OathkeeperStage3Service.countEGappleForGameTest(target) == 40,
+                "Entering Phase 2 must grant another 20 E'Gapple exactly once.");
+        OathkeeperStage3Service.triggerPhaseTwoForGameTest(boss);
+        helper.assertTrue(OathkeeperStage3Service.countEGappleForGameTest(target) == 40,
+                "Repeated phase transition calls must not duplicate Phase 2 supplies.");
+        OathkeeperStage3Service.cleanupBossForGameTest(boss);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathkeeperVictoryAwardsOneHundredLevelsAndFiveHundredKarshaOnce(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        UUID bossId = UUID.randomUUID();
+        KarshaSavedData data = KarshaSavedData.get(player.level().getServer());
+        helper.assertTrue(data.getBalance(player.getUUID()) == 0L, "A new player starts with zero Karsha.");
+        OathkeeperStage3Service.awardVictoryRewardsForGameTest(player, bossId);
+        helper.assertTrue(player.experienceLevel == 100,
+                "The final Oathkeeper victory must grant exactly 100 XP levels.");
+        helper.assertTrue(data.getBalance(player.getUUID()) == 500L,
+                "The final Oathkeeper victory must grant exactly 500 Karsha.");
+        OathkeeperStage3Service.awardVictoryRewardsForGameTest(player, bossId);
+        helper.assertTrue(player.experienceLevel == 100 && data.getBalance(player.getUUID()) == 500L,
+                "The same boss victory reward must be idempotent.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void karshaBalanceCommandIsAvailableToPlayersAndAdminEditsAreOpTwo(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        try {
+            int status = player.level().getServer().getCommands().getDispatcher().execute(
+                    "arcanevault karsha", player.createCommandSourceStack());
+            helper.assertTrue(status > 0, "Every player must be able to query /arcanevault karsha.");
+        } catch (CommandSyntaxException exception) {
+            throw new AssertionError("Karsha balance command failed.", exception);
+        }
+        helper.assertTrue(executeQuestCommand(player, "arcanevault karsha add @s 250",
+                        LevelBasedPermissionSet.GAMEMASTER) > 0,
+                "OP level 2 must be able to add Karsha.");
+        helper.assertTrue(KarshaSavedData.get(player.level().getServer()).getBalance(player.getUUID()) == 250L,
+                "The add command must persist the selected player's balance.");
+        helper.assertTrue(executeQuestCommand(player, "arcanevault karsha set @s 500",
+                        LevelBasedPermissionSet.GAMEMASTER) > 0,
+                "OP level 2 must be able to set Karsha.");
+        helper.assertTrue(KarshaSavedData.get(player.level().getServer()).getBalance(player.getUUID()) == 500L,
+                "The set command must persist the selected player's balance.");
+        helper.assertTrue(isQuestCommandDenied(player, "arcanevault karsha add @s 1",
+                        LevelBasedPermissionSet.forLevel(PermissionLevel.MODERATORS)),
+                "OP level 1 must not be able to use Karsha admin commands.");
         helper.succeed();
     }
 
@@ -728,6 +789,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                         && OathkeeperStage3Service.phaseTwoForGameTest(150.0F),
                 "Phase 2 must begin below the first 50 percent threshold.");
         OathkeeperStage3Service.triggerSamsaraForGameTest(boss);
+        helper.assertTrue(OathkeeperStage3Service.countEGappleForGameTest(target) == 60,
+                "Phase 3 Samsara Awakening must grant the third and final 20 E'Gapple supply.");
         helper.assertTrue(OathkeeperStage3Service.isPhaseThreeForGameTest(boss)
                         && Math.abs(boss.getMaxHealth() - 1000.0F) < 0.001F
                         && Math.abs(boss.getHealth() - 1000.0F) < 0.001F,
