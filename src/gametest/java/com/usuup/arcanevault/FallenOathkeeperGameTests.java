@@ -833,8 +833,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         ServerLevel level = helper.getLevel();
         ServerPlayer target = helper.makeMockServerPlayerInLevel();
         Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(level, target);
-        boss.setPos(0.5D, 65.0D, 0.5D);
-        target.setPos(12.5D, 65.0D, 0.5D);
+        boss.setPos(0.5D, 100.0D, 0.5D);
+        target.setPos(12.5D, 100.0D, 0.5D);
         OathkeeperStage3Service.equipWeaponForGameTest(level, boss, "CROSSBOW");
         boss.getSensing().tick();
         helper.assertTrue(boss.getSensing().hasLineOfSight(target),
