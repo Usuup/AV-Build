@@ -1,3 +1,13 @@
+## Stage 4.6 — Oathkeeper Phase Supplies & Karsha Currency (19 December 2026)
+
+- Pinned ArcaneVault source snapshot: 2d26cbda7dcd196606d912b2d19f5cc1e5debb85; mirror implementation commit: 47a66ee030cec52f4388107052e93a354f371e76.
+- Build #809 — SUCCESS: https://github.com/Usuup/AV-Build/actions/runs/50437981509.
+- GameTest #655 — SUCCESS, 167/167 required tests passed: https://github.com/Usuup/AV-Build/actions/runs/50437981566.
+- Artifact AV-test-Oathbound-Stage2-Combat-Revision contains arcane-vault-2.7.0.jar: https://github.com/Usuup/AV-Build/actions/runs/50437981509/artifacts/17288029362.
+- Added 20 E'Gapple at each of the three Oathkeeper duel phase entries, Soulbound fallback for inventory overflow, +100 XP levels and +500 Karsha on final Phase 3 victory, persistent UUID-keyed Karsha balance, the ancient coin placeholder item, and player/admin balance commands.
+- Karsha gameplay income is exclusive to final The Fallen Oathkeeper victories; OP level 2+ add/set commands are administrative only.
+- The mirror keeps both workflow files and the Base64 arena restoration payload. oathkeeper_arena.nbt was not changed or uploaded; CustomAnvilTransaction.java remains excluded.
+
 ## Stage 4.5 — Universal Leyline, Void Arena Safety & Samsara Oathkeeper (19 December 2026)
 
 - Pinned ArcaneVault source: `f7d12c495a1f95e33145d70a68b2bfd3d6c016b4`; AV-Build mirror commit: `ffe78aead9dcb4013bba00e780313d4d386fb5d7`.
