@@ -880,7 +880,7 @@ public final class OathstrikeService {
   level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,x,y,z,10,0.22D,0.22D,0.22D,0.025D);
   level.sendParticles(ParticleTypes.CRIT,x,y,z,14,0.28D,0.25D,0.28D,0.12D);
  }
- static float applyParryCounterAttack(LivingEntity victim,DamageSource source,float damage){
+ public static float applyParryCounterAttack(LivingEntity victim,DamageSource source,float damage){
   if(victim==null||source==null||!(source.getEntity() instanceof LivingEntity counterAttacker)||source.getDirectEntity()!=counterAttacker)return damage;
   CounterAttackState state=COUNTER_ATTACKS.get(counterAttacker.getUUID());if(state==null)return damage;
   long now=counterAttacker.level().getGameTime();if(now>=state.expiresAt){COUNTER_ATTACKS.remove(counterAttacker.getUUID());return damage;}
