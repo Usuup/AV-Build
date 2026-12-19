@@ -139,7 +139,7 @@ public final class OverworldSanctuaryService {
     private static boolean placeSanctuaryAt(ServerLevel level, BlockPos center) {
         if (level == null || center == null) return false;
         OverworldSanctuarySavedData data = OverworldSanctuarySavedData.get(level.getServer());
-        if (!isLocationAllowed(center, level.getSharedSpawnPos(), data.getLocations())) return false;
+        if (!isLocationAllowed(center, level.getRespawnData().pos(), data.getLocations())) return false;
 
         BlockPos origin = new BlockPos(center.getX() - 49, center.getY() - TEMPLATE_FLOOR_LOCAL_Y,
                 center.getZ() - 49);
