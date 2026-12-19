@@ -20,14 +20,14 @@ public final class KarshaService {
         return Commands.literal("karsha")
                         .executes(context -> showBalance(context.getSource()))
                         .then(Commands.literal("add")
-                                .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+                                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                                 .then(Commands.argument("player", EntityArgument.player())
                                         .then(Commands.argument("amount", LongArgumentType.longArg(0L))
                                                 .executes(context -> addBalance(context.getSource(),
                                                         EntityArgument.getPlayer(context, "player"),
                                                         LongArgumentType.getLong(context, "amount"))))))
                         .then(Commands.literal("set")
-                                .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
+                                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                                 .then(Commands.argument("player", EntityArgument.player())
                                         .then(Commands.argument("amount", LongArgumentType.longArg(0L))
                                                 .executes(context -> setBalance(context.getSource(),
