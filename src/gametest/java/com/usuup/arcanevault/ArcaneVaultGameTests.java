@@ -1640,6 +1640,70 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void remnantNaturalSpawnIsNightOnlyAndPityRemainsBounded(GameTestHelper helper) {
+        helper.assertTrue(OathboundRemnantService.getNextSpawnChance(10, false) == 20
+                        && OathboundRemnantService.getNextSpawnChance(90, false) == 100
+                        && OathboundRemnantService.getNextSpawnChance(70, true) == 10,
+                "Remnant pity increments by ten, caps at one hundred, and resets after a spawn");
+        helper.assertTrue(OathboundRemnantService.isNightSpawnAllowed(13_000L)
+                        && OathboundRemnantService.isNightSpawnAllowed(18_000L)
+                        && OathboundRemnantService.isNightSpawnAllowed(23_000L),
+                "Natural Remnant spawning is allowed during the configured night interval");
+        helper.assertTrue(!OathboundRemnantService.isNightSpawnAllowed(12_999L)
+                        && !OathboundRemnantService.isNightSpawnAllowed(23_001L),
+                "Natural Remnant spawning is blocked during daytime and outside the night interval");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void remnantVictoryAwardsExactLootAndFiftyKarshaOnce(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        UUID bossId = UUID.randomUUID();
+        KarshaSavedData karsha = KarshaSavedData.get(player.level().getServer());
+        OathboundRemnantService.awardRemnantVictoryForGameTest(player, bossId);
+        assertRemnantLoot(helper, player, 10, 5, 2);
+        helper.assertTrue(karsha.getBalance(player.getUUID()) == 50L,
+                "The Remnant victory grants exactly +50 Karsha");
+        OathboundRemnantService.awardRemnantVictoryForGameTest(player, bossId);
+        assertRemnantLoot(helper, player, 10, 5, 2);
+        helper.assertTrue(karsha.getBalance(player.getUUID()) == 50L,
+                "The same Remnant victory cannot duplicate items or Karsha");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void remnantLootQueuesWhenInventoryIsFull(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            player.getInventory().setItem(slot, new ItemStack(Items.NETHERITE_SWORD));
+        }
+        OathboundRemnantService.awardRemnantVictoryForGameTest(player, UUID.randomUUID());
+        var pending = OathboundSavedData.get(player.level().getServer()).takePendingSoulbound(player.getUUID());
+        int diamonds = 0, gold = 0, totems = 0;
+        for (ItemStack stack : pending) {
+            if (stack.is(Items.DIAMOND)) diamonds += stack.getCount();
+            if (stack.is(Items.GOLD_BLOCK)) gold += stack.getCount();
+            if (stack.is(Items.TOTEM_OF_UNDYING)) totems += stack.getCount();
+        }
+        helper.assertTrue(diamonds == 10 && gold == 5 && totems == 2,
+                "Full inventory must queue all exact Remnant reward items");
+        helper.succeed();
+    }
+
+    private static void assertRemnantLoot(GameTestHelper helper, ServerPlayer player,
+                                          int diamonds, int gold, int totems) {
+        int diamondCount = 0, goldCount = 0, totemCount = 0;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (stack.is(Items.DIAMOND)) diamondCount += stack.getCount();
+            if (stack.is(Items.GOLD_BLOCK)) goldCount += stack.getCount();
+            if (stack.is(Items.TOTEM_OF_UNDYING)) totemCount += stack.getCount();
+        }
+        helper.assertTrue(diamondCount == diamonds && goldCount == gold && totemCount == totems,
+                "Remnant loot must contain exact Diamond, Gold Block, and Totem counts");
+    }
+
+    @GameTest
     public void targetedLungeVelocityClampsAtSafeStopAndPreservesVerticalMotion(GameTestHelper helper) {
         Vec3 nearVelocity = OathstrikeService.getLungeDashVelocity(
                 new Vec3(0.4D, 0.42D, -0.2D), new Vec3(1.0D, 8.0D, 0.0D), 0.25D, 1.15D);
