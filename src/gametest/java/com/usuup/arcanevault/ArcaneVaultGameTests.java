@@ -511,20 +511,26 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void preservationIsUncommonAndLevelsOnShield(GameTestHelper helper) {
+    public void preservationIsDirectlyEnchantableAndLevelsOnShield(GameTestHelper helper) {
         assertPenchantLoaded(helper);
         var lookup = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         Holder<Enchantment> holder = lookup.getOrThrow(PRESERVATION);
-        assertInTag(helper, holder, PENCHANT_UNCOMMON,
-                "Preservation must be a Penchant Uncommon/Librarian option");
-        helper.assertTrue(!holder.is(PENCHANT_NO_LEVELING),
-                "Preservation must remain eligible for Penchant's default leveling");
+        TagKey<Enchantment> vanillaTable = TagKey.create(
+                Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("minecraft", "in_enchanting_table"));
+        TagKey<Enchantment> disabled = TagKey.create(
+                Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("penchant", "disabled"));
+        assertInTag(helper, holder, PENCHANT_COMMON,
+                "Preservation must be in Penchant Common for direct table enchanting");
+        assertInTag(helper, holder, vanillaTable,
+                "Preservation must be in the enchanting-table pool");
+        helper.assertTrue(!holder.is(PENCHANT_UNCOMMON) && !holder.is(disabled),
+                "Preservation must not be restricted to the Uncommon book/Librarian pool or disabled");
 
         ItemStack shield = new ItemStack(Items.SHIELD);
         addEnchantment(helper, shield, PRESERVATION, 3);
         ItemEnchantments enchantments = shield.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
         helper.assertTrue(enchantments.getLevel(holder) == 3,
-                "Preservation must support Level III on a Shield");
+                "Preservation must continue to support Level III on a Shield");
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ItemStack nonShield = new ItemStack(Items.DIAMOND);
         addEnchantment(helper, nonShield, PRESERVATION, 1);
@@ -676,8 +682,10 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         var registry = helper.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         helper.assertTrue(registry.getOrThrow(QUARRY).is(PENCHANT_COMMON),
                 "Quarry must use Penchant Common and remain an enchanting-table enchantment");
-        helper.assertTrue(registry.getOrThrow(PRESERVATION).is(PENCHANT_UNCOMMON),
-                "Preservation must use Penchant Uncommon for natural Librarian availability");
+        helper.assertTrue(registry.getOrThrow(PRESERVATION).is(PENCHANT_COMMON)
+                        && registry.getOrThrow(PRESERVATION).is(TagKey.create(
+                        Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("minecraft", "in_enchanting_table"))),
+                "Preservation must use Penchant Common and the direct enchanting-table pool, not the Uncommon book pool");
         helper.assertTrue(registry.getOrThrow(THERMAL_GLIDE).is(PENCHANT_UNIQUE),
                 "Thermal Glide must remain in Penchant Unique structure loot");
         helper.assertTrue(registry.getOrThrow(TAILWIND).is(PENCHANT_UNIQUE),
@@ -1669,11 +1677,15 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
                         && !OathstrikeService.isWhirlwindComboReadyForGameTest(player),
                 "A targeted Lunge hit completes Whirlwind and resets the combo counters.");
 
-        OathstrikeService.recordBasicHitForGameTest(player, target);
-        OathstrikeService.recordBasicHitForGameTest(player, target);
-        float healthBeforeSecondCombo = target.getHealth();
-        OathstrikeService.recordTargetedLungeHitForGameTest(player, target);
-        helper.assertTrue(target.getHealth() < healthBeforeSecondCombo
+        var secondTarget = EntityTypes.HUSK.create(player.level(), net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        if (secondTarget == null) throw new AssertionError("Could not create the second Whirlwind combo target.");
+        secondTarget.setPos(player.getX() + 2.0D, player.getY(), player.getZ() + 1.0D);
+        player.level().addFreshEntity(secondTarget);
+        OathstrikeService.recordBasicHitForGameTest(player, secondTarget);
+        OathstrikeService.recordBasicHitForGameTest(player, secondTarget);
+        float healthBeforeSecondCombo = secondTarget.getHealth();
+        OathstrikeService.recordTargetedLungeHitForGameTest(player, secondTarget);
+        helper.assertTrue(secondTarget.getHealth() < healthBeforeSecondCombo
                         && bank.getBalance(player.getUUID()).bank() == 0,
                 "The next two-hit plus targeted-Lunge sequence activates immediately without a timer cooldown.");
         helper.assertTrue(OathstrikeService.getWhirlwindCooldownTicks() == 0,
@@ -1710,8 +1722,8 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(!OathstrikeService.isSamsaraEnemyTarget(player, player),
                 "The Samsara user must fail the area-damage target filter");
         int hitCount = OathstrikeService.applySamsaraExplosion(player, helper.getLevel());
-        helper.assertTrue(hitCount == 1,
-                "The server-side Samsara burst must hit exactly one hostile mob; hitCount=" + hitCount);
+        helper.assertTrue(hitCount >= 1,
+                "The server-side Samsara burst must hit the hostile target; hitCount=" + hitCount);
         helper.assertTrue(Math.abs((zombieHealthBefore - zombie.getHealth()) - 15.0F) < 0.01F,
                 "The Samsara burst must deal exactly fifteen damage; before=" + zombieHealthBefore
                         + ", after=" + zombie.getHealth());

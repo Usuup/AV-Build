@@ -836,6 +836,9 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         boss.setPos(0.5D, 65.0D, 0.5D);
         target.setPos(12.5D, 65.0D, 0.5D);
         OathkeeperStage3Service.equipWeaponForGameTest(level, boss, "CROSSBOW");
+        boss.getSensing().tick();
+        helper.assertTrue(boss.getSensing().hasLineOfSight(target),
+                "The test setup must establish a clear cached Line of Sight before starting Piercing Volley.");
         OathvolleyService.startBossLightRapidFire(boss, target, level, boss.getMainHandItem());
         long now = level.getGameTime();
         OathvolleyService.tickBossRapidFire(boss, level, now);
