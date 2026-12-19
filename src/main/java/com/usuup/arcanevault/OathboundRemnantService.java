@@ -184,8 +184,14 @@ public final class OathboundRemnantService {
         return time >= NIGHT_START_TICK && time <= NIGHT_END_TICK;
     }
 
-    public static boolean isNightSpawnAllowed(boolean levelNight, long dayTime) {
-        return levelNight && isNightTime(dayTime);
+    public static boolean isNightSpawnAllowed(long dayTime) {
+        return isNightTime(dayTime);
+    }
+
+    private static long getOverworldTimeOfDay(ServerLevel level) {
+        return level.registryAccess().get(Timelines.OVERWORLD_DAY)
+                .map(timeline -> timeline.value().getCurrentTicks(level.clockManager()))
+                .orElse(Math.floorMod(level.getGameTime(), 24_000L));
     }
 
     static void prepareRemnant(Husk husk, ServerLevel level) {
@@ -297,7 +303,7 @@ public final class OathboundRemnantService {
     }
 
     private static Husk spawnRemnantAt(ServerLevel level, BlockPos pos, OathboundRemnantSavedData data) {
-        if (!isNightSpawnAllowed(level.isNight(), level.getDayTime())) return null;
+        if (!isNightSpawnAllowed(getOverworldTimeOfDay(level))) return null;
         Husk husk = EntityTypes.HUSK.create(level, EntitySpawnReason.EVENT);
         if (husk == null) return null;
         husk.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
@@ -355,7 +361,8 @@ public final class OathboundRemnantService {
         }
 
         long day = getOverworldDayCount(level);
-        if (!isNightSpawnAllowed(level.isNight(), level.getDayTime()) || data.getLastNightAttemptDay() == day) return;
+        long timeOfDay = getOverworldTimeOfDay(level);
+        if (!isNightSpawnAllowed(timeOfDay) || data.getLastNightAttemptDay() == day) return;
         List<ServerPlayer> players = server.getPlayerList().getPlayers().stream()
                 .filter(p -> p.isAlive() && p.level() == level).toList();
         if (players.isEmpty()) return;

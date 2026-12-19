@@ -104,7 +104,7 @@ public final class OverworldSanctuaryService {
         ServerLevel level = server.overworld();
         if (level.getGameTime() % AUTO_PLACEMENT_INTERVAL_TICKS != 0L) return;
         OverworldSanctuarySavedData data = OverworldSanctuarySavedData.get(server);
-        BlockPos spawn = level.getSharedSpawnPos();
+        BlockPos spawn = level.getRespawnData().pos();
         for (ServerPlayer player : level.players()) {
             if (!player.isAlive() || horizontalDistanceSquared(player.blockPosition(), spawn) < MINIMUM_DISTANCE_SQUARED) continue;
             for (int attempt = 0; attempt < 12; attempt++) {

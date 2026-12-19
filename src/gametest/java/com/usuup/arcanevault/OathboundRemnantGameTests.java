@@ -152,13 +152,13 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         h.assertTrue(OathboundRemnantService.getNextSpawnChance(10, false) == 20, "Failed spawn increments pity by ten");
         h.assertTrue(OathboundRemnantService.getNextSpawnChance(90, false) == 100, "Pity caps at 100 percent");
         h.assertTrue(OathboundRemnantService.getNextSpawnChance(70, true) == 10, "Successful spawn resets pity");
-        h.assertTrue(OathboundRemnantService.isNightSpawnAllowed(true, 13_000L)
-                        && OathboundRemnantService.isNightSpawnAllowed(true, 18_000L)
-                        && OathboundRemnantService.isNightSpawnAllowed(true, 23_000L),
+        h.assertTrue(OathboundRemnantService.isNightSpawnAllowed(13_000L)
+                        && OathboundRemnantService.isNightSpawnAllowed(18_000L)
+                        && OathboundRemnantService.isNightSpawnAllowed(23_000L),
                 "Natural Remnant spawn is allowed only during the configured night interval.");
-        h.assertTrue(!OathboundRemnantService.isNightSpawnAllowed(false, 18_000L)
-                        && !OathboundRemnantService.isNightSpawnAllowed(true, 12_999L)
-                        && !OathboundRemnantService.isNightSpawnAllowed(true, 23_001L),
+        h.assertTrue(!OathboundRemnantService.isNightSpawnAllowed(12_999L)
+                        && !OathboundRemnantService.isNightSpawnAllowed(12_999L)
+                        && !OathboundRemnantService.isNightSpawnAllowed(23_001L),
                 "Daytime and out-of-window ticks must always block natural Remnant spawn.");
         h.succeed();
     }

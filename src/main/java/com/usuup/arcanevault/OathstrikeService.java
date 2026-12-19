@@ -437,10 +437,6 @@ public final class OathstrikeService {
   if(player==null||OathstrikeEnchantment.getLevel(player.getMainHandItem())<4)return;
   if(sweepAttack)onVanillaSweepAttack(player,target);else resetSweepSequence(player);
  }
- public static void onVanillaAttackVisual(ServerPlayer player,Entity target,boolean sweepAttack){
-  if(player==null||OathstrikeEnchantment.getLevel(player.getMainHandItem())<4)return;
-  if(sweepAttack)onVanillaSweepAttack(player,target);else resetSweepSequence(player);
- }
  private static void resetSweepSequence(LivingEntity attacker){WhirlwindComboState state=attacker==null?null:WHIRLWIND_COMBOS.get(attacker.getUUID());if(state!=null){state.sweepHits=0;state.lastSweepTick=Long.MIN_VALUE;state.targetId=null;state.lastHitTick=0L;}}
  private static void recordSweepHit(LivingEntity attacker,LivingEntity target){recordSweepHit(attacker,target,attacker==null?0L:attacker.level().getGameTime());}
  private static void recordSweepHit(LivingEntity attacker,LivingEntity target,long now){
@@ -915,7 +911,7 @@ public final class OathstrikeService {
   if(level.getGameTime()>=state.expiresAt){COUNTER_ATTACKS.remove(defender.getUUID());return false;}Entity found=requestedTarget==null?level.getEntity(state.targetId):requestedTarget;
   if(!(found instanceof LivingEntity target)||!target.isAlive()||!target.getUUID().equals(state.targetId)||target.level()!=level||!defender.hasLineOfSight(target))return false;
   Vec3 offset=target.position().subtract(defender.position());Vec3 horizontal=new Vec3(offset.x,0,offset.z);if(horizontal.lengthSqr()>1.0E-8D){double step=Math.min(2.0D,Math.max(0.0D,horizontal.length()-1.8D));if(step>0.0D)defender.move(MoverType.SELF,horizontal.normalize().scale(step));}
-  defender.connection.send(new ClientboundSetEntityMotionPacket(defender));defender.swing(InteractionHand.MAIN_HAND,SwingAnimation.DEFAULT);boolean hit=target.hurtServer(level,defender.damageSources().playerAttack(defender),1.0F);if(!hit)COUNTER_ATTACKS.remove(defender.getUUID());return hit;
+  defender.connection.send(new ClientboundSetEntityMotionPacket(defender));defender.swing(InteractionHand.MAIN_HAND,SwingAnimation.DEFAULT,true);boolean hit=target.hurtServer(level,defender.damageSources().playerAttack(defender),1.0F);if(!hit)COUNTER_ATTACKS.remove(defender.getUUID());return hit;
  }
  private static void playCounterAttackEffects(ServerLevel level,LivingEntity defender,LivingEntity target){
   if(level==null||defender==null)return;
