@@ -199,13 +199,17 @@ public final class VoidArenaService {
 
 
     static void placeFortressWallLanterns(ServerLevel level) {
+        placeFortressWallLanterns(level, 0, 0);
+    }
+
+    private static void placeFortressWallLanterns(ServerLevel level, int originX, int originZ) {
         if (level == null) return;
         var lantern = Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false);
         for (int coordinate = -48; coordinate <= 48; coordinate += 4) {
-            placeWallLantern(level, -48, coordinate, lantern);
-            placeWallLantern(level, 48, coordinate, lantern);
-            placeWallLantern(level, coordinate, -48, lantern);
-            placeWallLantern(level, coordinate, 48, lantern);
+            placeWallLantern(level, originX - 48, originZ + coordinate, lantern);
+            placeWallLantern(level, originX + 48, originZ + coordinate, lantern);
+            placeWallLantern(level, originX + coordinate, originZ - 48, lantern);
+            placeWallLantern(level, originX + coordinate, originZ + 48, lantern);
         }
     }
 
@@ -224,6 +228,10 @@ public final class VoidArenaService {
         return findWallSurfaceY(level, x, z);
     }
 
+    static int findWallSurfaceYForGameTest(ServerLevel level, BlockPos origin, int x, int z) {
+        return findWallSurfaceY(level, origin.getX() + x, origin.getZ() + z);
+    }
+
     private static int findWallSurfaceY(ServerLevel level, int x, int z) {
         for (int y = 90; y >= 60; y--) {
             if (level.getBlockState(new BlockPos(x, y, z)).isSolidRender()) return y;
@@ -233,6 +241,10 @@ public final class VoidArenaService {
 
     static void placeFortressWallLanternsForGameTest(ServerLevel level) {
         placeFortressWallLanterns(level);
+    }
+
+    static void placeFortressWallLanternsForGameTest(ServerLevel level, BlockPos origin) {
+        placeFortressWallLanterns(level, origin.getX(), origin.getZ());
     }
 
     private static void buildCircularSanctum(ServerLevel level) {

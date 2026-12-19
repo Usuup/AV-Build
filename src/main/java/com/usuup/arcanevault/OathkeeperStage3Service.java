@@ -1532,7 +1532,7 @@ public final class OathkeeperStage3Service {
         if (arena == null) return 0;
         List<Entity> stale = new ArrayList<>();
         for (Entity entity : arena.getAllEntities()) {
-            if (entity instanceof Skeleton skeleton && BOSS_IDS.contains(skeleton.getUUID())) continue;
+            if (entity instanceof Skeleton skeleton && ADMIN_TARGETS.containsKey(skeleton.getUUID())) continue;
             if (entity instanceof Projectile || entity instanceof LivingEntity && !(entity instanceof ServerPlayer)) stale.add(entity);
         }
         int removed = 0;

@@ -114,21 +114,22 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void fortressWallSoulLanternsFollowDetectedTopAndFourBlockSpacing(GameTestHelper helper) {
         ServerLevel arena = helper.getLevel();
+        BlockPos origin = helper.absolutePos(BlockPos.ZERO);
         for (int coordinate = -48; coordinate <= 48; coordinate += 4) {
             int surfaceY = Math.abs(coordinate) == 48 ? 75 : 74;
-            arena.setBlock(new BlockPos(-48, surfaceY, coordinate), Blocks.STONE.defaultBlockState(), 3);
-            arena.setBlock(new BlockPos(48, surfaceY, coordinate), Blocks.STONE.defaultBlockState(), 3);
-            arena.setBlock(new BlockPos(coordinate, surfaceY, -48), Blocks.STONE.defaultBlockState(), 3);
-            arena.setBlock(new BlockPos(coordinate, surfaceY, 48), Blocks.STONE.defaultBlockState(), 3);
+            arena.setBlock(new BlockPos(origin.getX() - 48, surfaceY, origin.getZ() + coordinate), Blocks.STONE.defaultBlockState(), 3);
+            arena.setBlock(new BlockPos(origin.getX() + 48, surfaceY, origin.getZ() + coordinate), Blocks.STONE.defaultBlockState(), 3);
+            arena.setBlock(new BlockPos(origin.getX() + coordinate, surfaceY, origin.getZ() - 48), Blocks.STONE.defaultBlockState(), 3);
+            arena.setBlock(new BlockPos(origin.getX() + coordinate, surfaceY, origin.getZ() + 48), Blocks.STONE.defaultBlockState(), 3);
         }
-        VoidArenaService.placeFortressWallLanternsForGameTest(arena);
+        VoidArenaService.placeFortressWallLanternsForGameTest(arena, origin);
         for (int coordinate = -48; coordinate <= 48; coordinate += 4) {
             int lanternY = Math.abs(coordinate) == 48 ? 76 : 75;
             BlockPos[] positions = {
-                    new BlockPos(-48, lanternY, coordinate),
-                    new BlockPos(48, lanternY, coordinate),
-                    new BlockPos(coordinate, lanternY, -48),
-                    new BlockPos(coordinate, lanternY, 48)
+                    new BlockPos(origin.getX() - 48, lanternY, origin.getZ() + coordinate),
+                    new BlockPos(origin.getX() + 48, lanternY, origin.getZ() + coordinate),
+                    new BlockPos(origin.getX() + coordinate, lanternY, origin.getZ() - 48),
+                    new BlockPos(origin.getX() + coordinate, lanternY, origin.getZ() + 48)
             };
             for (BlockPos position : positions) {
                 var state = arena.getBlockState(position);
@@ -138,10 +139,10 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
                         "Every four-block wall interval must carry a standing Soul Lantern supported by the detected wall top.");
             }
         }
-        helper.assertTrue(arena.getBlockState(new BlockPos(-46, 75, -48)).isAir(),
+        helper.assertTrue(arena.getBlockState(new BlockPos(origin.getX() - 46, 75, origin.getZ() - 48)).isAir(),
                 "Three clear blocks must remain between lantern positions; no lantern may be placed at the off-interval coordinate.");
-        helper.assertTrue(VoidArenaService.findWallSurfaceYForGameTest(arena, -48, -48) == 75
-                        && VoidArenaService.findWallSurfaceYForGameTest(arena, -48, 0) == 74,
+        helper.assertTrue(VoidArenaService.findWallSurfaceYForGameTest(arena, origin, -48, -48) == 75
+                        && VoidArenaService.findWallSurfaceYForGameTest(arena, origin, -48, 0) == 74,
                 "Corner and middle wall tops must be detected independently.");
         helper.succeed();
     }
