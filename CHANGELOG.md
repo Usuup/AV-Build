@@ -1,3 +1,12 @@
+## Stage 4 — Final Forging Anvil Transaction (19 December 2026)
+
+- Synced source snapshot `c5ad4e78c8483dc5d326d8b4484ff7c1939d3d1a`; this mirror commit includes the inherited `ItemCombinerMenu.player` accessor fix and the 500-level Final Forging integration.
+- Final Forging uses the same active Anvil result-slot route as First Forge: explicit cost slot, server-authoritative pickup validation, numeric client cost label, and vanilla result extraction for XP debit/input consumption.
+- Cost is **500 XP levels**. GameTest covers Survival rejection at 499, acceptance at 500, matching Sword/Sigil UUID + owner, and Stage 4 ascension.
+- Build **#812 — SUCCESS** ([run](https://github.com/Usuup/AV-Build/actions/runs/50439644720)); GameTest **#658 — SUCCESS, 167/167 required tests passed** ([run](https://github.com/Usuup/AV-Build/actions/runs/50439644747)).
+- Artifact `AV-test-Oathbound-Stage2-Combat-Revision` contains `arcane-vault-2.7.0.jar` ([artifact](https://github.com/Usuup/AV-Build/actions/runs/50439644720/artifacts/17289134530)).
+- `UPSTREAM_SOURCE_COMMIT` pins the tested source snapshot. The mirror keeps `.github/workflows/build.yml` and `.github/workflows/gametest.yml` only; `CustomAnvilTransaction.java` remains excluded. The custom arena NBT is restored from the existing Base64 payload and was not changed.
+
 ## Stage 4.6 — Oathkeeper Phase Supplies & Karsha Currency (19 December 2026)
 
 - Pinned ArcaneVault source snapshot: 2d26cbda7dcd196606d912b2d19f5cc1e5debb85; mirror implementation commit: 47a66ee030cec52f4388107052e93a354f371e76.
