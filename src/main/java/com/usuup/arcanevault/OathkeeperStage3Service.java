@@ -576,6 +576,10 @@ public final class OathkeeperStage3Service {
         return saved != null && saved.findByBoss(boss.getUUID()) != null;
     }
 
+    static boolean isOathkeeperBossForVolley(LivingEntity entity) {
+        return entity instanceof Skeleton boss && isBoss(boss);
+    }
+
     private static boolean isOwnedSummon(Entity entity) {
         if (entity == null) return false;
         UUID id = entity.getUUID();
@@ -1319,7 +1323,10 @@ public final class OathkeeperStage3Service {
                 s.comboRestoreAt = now + 22L;
             }
             case VOLLEY_RUSH -> {
-                OathvolleyService.fireBossBasicRangedAttack(boss, p, level, boss.getMainHandItem());
+                double rangedDistance = boss.distanceTo(p);
+                if (rangedDistance >= 6.0D && rangedDistance <= 36.0D) {
+                    OathvolleyService.fireBossBasicRangedAttack(boss, p, level, boss.getMainHandItem());
+                }
                 if (!OathstrikeService.executeLunge(boss, p, level))
                     boss.setDeltaMovement(direction.scale(1.8D).add(0.0D, 0.06D, 0.0D));
                 s.comboFollowupPending = true;

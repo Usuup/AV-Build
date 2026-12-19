@@ -590,6 +590,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.assertTrue(level(helper, boss.getMainHandItem(), key("sharpness")) == 5,
                 "Hoe loadout must have Sharpness V.");
 
+        distantTarget.setPos(boss.getX() + 12.0D, boss.getY(), boss.getZ());
+        boss.setTarget(distantTarget);
         OathkeeperStage3Service.tickBossForGameTest(helper.getLevel(), boss, distantTarget);
         helper.assertTrue(boss.getMainHandItem().is(Items.CROSSBOW),
                 "The live boss controller must switch to Crossbow for a distant visible target.");
@@ -925,6 +927,7 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                         && OathstrikeEnchantment.getLevel(boss.getOffhandItem()) == 5
                         && boss.getDeltaMovement().horizontalDistanceSqr() > 0.0D,
                 "Oathbreaker's Charge must execute Oathstrike V Lunge from the offhand sword while the axe stays in MAIN_HAND.");
+        target.setPos(boss.getX() + 8.5D, boss.getY(), boss.getZ());
         OathkeeperStage3Service.executeComboForGameTest(helper.getLevel(), boss, target, "VOLLEY_RUSH");
         var comboVolley = helper.getLevel().getEntitiesOfClass(AbstractArrow.class, boss.getBoundingBox().inflate(3.0D),
                 arrow -> arrow.isAlive());
