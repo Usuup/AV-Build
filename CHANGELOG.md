@@ -1,3 +1,15 @@
+## Stage 1 — Combat, Fallen Oathkeeper & Night Remnant Regression (19 December 2026)
+
+- Mirrored ArcaneVault source/test snapshot `aef95b5220209c4c673ae3736248d22c5e2aa513`.
+- Whirlwind now verifies the two-trigger OR contract: two consecutive successful Sweeping Attacks (targets may differ; a non-sweep breaks the sequence) or one successful Targeted Lunge hit; each activation spends 8 Leyline XP without a cooldown.
+- Lunge remains 0–15 Leyline XP, fixed 30-tick recharge, +0.4 armor-piercing damage per XP up to +6.0, Speed II and Absorption I for 20 ticks.
+- Parry Counter remains 25 ticks, left/right-click with snap-step, exact parried melee damage + 3 HP healing, or projectile reflection + 2 HP healing.
+- Fallen Oathkeeper retains three-tick Rapid Fire, mandatory Crossbow Line of Sight, 24-direction Scatter Bolt and the 30-tick-telegraphed Rain Arrow from +22 blocks (radius 5.0, spacing 0.5).
+- Registered OathboundRemnantGameTests; natural Remnant spawn remains night-only and the existing exact loot/idempotency tests now execute in CI.
+- Verified reward contracts remain unchanged: Remnant 10 Diamonds / 5 Gold Blocks / 2 Totems / +50 Karsha; Fallen Oathkeeper 30 Diamonds / 30 Gold Blocks / 10 Totems / +100 XP levels / +500 Karsha, in addition to the Sigil.
+- Four Version B regressions remain preserved: weapon-slot handling, Trial Oathstrike V rollback, Preservation/Penchant direct enchanting without a book, and shield disable only on an active shield hit.
+- Build and GameTest verification: pending.
+
 ## Stage 4.8 — Oathstrike Combo GameTest Alignment & CI Verification (19 December 2026)
 
 - Mirrored source code/test snapshot `f807c1011f2164b73d65e8a13d11cabd6614d0f5`; mirror implementation commit `73c27d06eb6d1b005bd2b968581ef4f32ef03c87`.
