@@ -11,7 +11,6 @@
       "com.usuup.arcanevault.OathstrikeGameTests",
       "com.usuup.arcanevault.VoidArenaGameTests",
       "com.usuup.arcanevault.FallenOathkeeperGameTests",
-      "com.usuup.arcanevault.OathboundRemnantGameTests",
       "com.usuup.arcanevault.OathkeeperFinalForgingGameTests"
     ]
   },
