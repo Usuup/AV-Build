@@ -32,7 +32,7 @@ public final class KarshaService {
                                         .then(Commands.argument("amount", LongArgumentType.longArg(0L))
                                                 .executes(context -> setBalance(context.getSource(),
                                                         EntityArgument.getPlayer(context, "player"),
-                                                        LongArgumentType.getLong(context, "amount")))))));
+                                                        LongArgumentType.getLong(context, "amount"))))));
     }
 
     private static int showBalance(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
