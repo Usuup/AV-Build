@@ -8,7 +8,10 @@
 - Added focused night-spawn, exact loot/idempotency, and full-inventory queue tests to the registered core GameTest suite; unrelated Remnant roaming/pillar tests remain outside this Stage 1 run.
 - Verified reward contracts remain unchanged: Remnant 10 Diamonds / 5 Gold Blocks / 2 Totems / +50 Karsha; Fallen Oathkeeper 30 Diamonds / 30 Gold Blocks / 10 Totems / +100 XP levels / +500 Karsha, in addition to the Sigil.
 - Four Version B regressions remain preserved: weapon-slot handling, Trial Oathstrike V rollback, Preservation/Penchant direct enchanting without a book, and shield disable only on an active shield hit.
-- Build and GameTest verification: pending.
+- Source code/test snapshot: `00dcfbc21d891da19aee223d4e4d2e68616f6dec`; AV-Build `UPSTREAM_SOURCE_COMMIT` points to the same snapshot.
+- AV-Build Build **#852 — SUCCESS** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50497432736)); GameTest **#698 — SUCCESS, 185/185 required tests passed** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50497432738)).
+- Artifact `AV-test-Oathbound-Stage2-Combat-Revision` contains `arcane-vault-2.7.0.jar` ([artifact](https://github.com/Usuup/AV-Build/actions/runs/50497432736/artifacts/17313910552)).
+- Mirror boundary preserved: no edits to `oathkeeper_arena.nbt`, Soul Lantern layout, or source-only `CustomAnvilTransaction.java`; workflow files remain exclusively in AV-Build.
 
 ## Stage 4.8 — Oathstrike Combo GameTest Alignment & CI Verification (19 December 2026)
 
