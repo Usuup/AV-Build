@@ -1,3 +1,16 @@
+## Stage 4.7 — Server Safety, Oathkeeper Combat Limits & Soulbound Recovery (19 December 2026)
+
+- Mirror commit `9be658182ee25054773fbc0b6d9d3c75d71969ae`; tested ArcaneVault source snapshot `a2672226656bb4888cc5c56d8b25418fb3196d1c`.
+- Client-safe Samsara death handling and null-safe Stage 3/Oathstrike SavedData accessors are mirrored. The death mixin exits on client; the service only handles ServerLevel entities.
+- Fallen Oathkeeper Crossbow: Basic Ranged Attack and Pinning Bolt **6–36 blocks + LOS**; Rapid Fire **8–32 + LOS**, rechecked during the active volley; Skyfall **8–40 blocks**, intentionally ignores LOS. Blocked/out-of-range targets cause navigation toward the player; delayed combo/dash attacks revalidate sight.
+- Hoe undead spawn on safe floor **2–4 blocks around the boss**. Boss-to-own-summon and summon-to-boss damage is cancelled for direct, AoE, and owner-attributed projectile damage.
+- Soulbound owner lookup and pickup authorization ensure the original owner can always recover the sword. JOIN/AFTER_RESPAWN reconciliation restores missing UUID-bound inventory items and removes duplicate world drops.
+- Stage 4 Final Forging remains at **500 XP levels** using the First Forge Anvil transaction pattern; `CustomAnvilTransaction.java` remains excluded from this mirror.
+- Preservation: `oathkeeper_arena.nbt` was not changed; the existing restore-from-Base64 workflow step remains intact; `VoidArenaService.java` and the Soul Lantern wall layout were not changed. AV-Build retains only `build.yml` and `gametest.yml` under `.github/workflows`.
+- Build **#822 — SUCCESS**: https://github.com/Usuup/AV-Build/actions/runs/50447618563. GameTest **#668 — SUCCESS, 171/171 required tests passed**: https://github.com/Usuup/AV-Build/actions/runs/50447618575.
+- Artifact `AV-test-Oathbound-Stage2-Combat-Revision` contains `arcane-vault-2.7.0.jar`: https://github.com/Usuup/AV-Build/actions/runs/50447618563/artifacts/17293645926.
+- `UPSTREAM_SOURCE_COMMIT` is advanced to the source changelog commit after this documentation sync; the next CI pass verifies the same code snapshot with the updated repository documentation.
+
 ## Stage 4 — Final Forging Anvil Transaction (19 December 2026)
 
 - Synced source snapshot `c5ad4e78c8483dc5d326d8b4484ff7c1939d3d1a`; this mirror commit includes the inherited `ItemCombinerMenu.player` accessor fix and the 500-level Final Forging integration.
