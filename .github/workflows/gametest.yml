@@ -18,7 +18,7 @@ jobs:
       - name: Verify upstream source commit
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$UPSTREAM" = "0348af470f557393da642cc0aa03790a5c616754"
+          test "$UPSTREAM" = "7d3b07e88fcbeb52e2ed4fc2f34a19163a361e9a"
       - name: Restore custom Oathkeeper arena template
         run: |
           mkdir -p src/main/resources/data/arcanevault/structure

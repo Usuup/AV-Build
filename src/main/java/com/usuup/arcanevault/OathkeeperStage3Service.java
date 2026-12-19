@@ -117,6 +117,8 @@ public final class OathkeeperStage3Service {
         long attackWindowStart, blockWindowStart;
         boolean phaseTwo;
         boolean phaseThree;
+        UUID challengerId;
+        ServerPlayer challenger;
         boolean comboActive;
         boolean comboSummonFollowup;
         int comboRotationIndex;
@@ -278,7 +280,8 @@ public final class OathkeeperStage3Service {
                                 .then(Commands.literal("oathkeeper")
                                         .executes(c -> spawnAdminBoss(c.getSource(), null))
                                         .then(Commands.argument("target", EntityArgument.player())
-                                                .executes(c -> spawnAdminBoss(c.getSource(), EntityArgument.getPlayer(c, "target"))))))));
+                                                .executes(c -> spawnAdminBoss(c.getSource(), EntityArgument.getPlayer(c, "target")))))))
+                .then(KarshaService.command()));
     }
 
     private static int spawnAdminBoss(CommandSourceStack source, ServerPlayer requestedTarget)
@@ -482,6 +485,8 @@ public final class OathkeeperStage3Service {
         state.attackWindowStart = level.getGameTime();
         state.blockWindowStart = level.getGameTime();
         state.sampleX = challenger.getX(); state.sampleZ = challenger.getZ();
+        state.challengerId = challenger.getUUID();
+        state.challenger = challenger;
         STATES.put(boss.getUUID(), state);
         grantPhaseSupplies(challenger, 1);
         return boss;
@@ -1718,7 +1723,14 @@ public final class OathkeeperStage3Service {
         MinecraftServer server = level.getServer();
         OathkeeperStage3SavedData.DuelRecord duel =
                 OathkeeperStage3SavedData.get(server).findByBoss(boss.getUUID());
-        ServerPlayer challenger = duel == null ? null : server.getPlayerList().getPlayer(duel.playerId());
+        CombatState state = STATES.get(boss.getUUID());
+        ServerPlayer challenger = state == null ? null : state.challenger;
+        if (challenger == null || challenger.isRemoved()) {
+            challenger = state == null || state.challengerId == null
+                    ? null : server.getPlayerList().getPlayer(state.challengerId);
+        }
+        if ((challenger == null || challenger.isRemoved()) && duel != null)
+            challenger = server.getPlayerList().getPlayer(duel.playerId());
         if (challenger == null && boss.getTarget() instanceof ServerPlayer target) challenger = target;
         grantPhaseSupplies(challenger, phase);
     }
