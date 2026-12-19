@@ -107,8 +107,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
     public void adaptiveCounterUsesApprovedThresholdsAndFiveWeaponFamilies(GameTestHelper helper) {
         helper.assertTrue(OathkeeperStage3Service.weaponCountForGameTest() == 4,
                 "The boss must expose four distinct MAIN_HAND weapon loadouts.");
-        helper.assertTrue(OathkeeperStage3Service.skillCountForGameTest() == 21,
-                "The boss must expose sixteen weapon skills plus its five named combo skills.");
+        helper.assertTrue(OathkeeperStage3Service.skillCountForGameTest() == 22,
+                "The boss must expose sixteen weapon skills plus its six named combo skills.");
         helper.assertTrue(OathkeeperStage3Service.chooseAdaptiveWeaponForGameTest(2, false, 0, false).equals("AXE"),
                 "Two shield blocks select Axe.");
         helper.assertTrue(OathkeeperStage3Service.chooseAdaptiveWeaponForGameTest(0, true, 0, false).equals("CROSSBOW"),
@@ -1073,7 +1073,9 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.assertTrue(comboVolley.size() == 11,
                 "Volley Rush must fire the Multishot V suppressing fan before its offhand Oathstrike Lunge.");
         for (AbstractArrow arrow : comboVolley) arrow.discard();
-        target.setPos(boss.getX() + 12.0D, boss.getY(), boss.getZ()); boss.getSensing().tick();
+        target.setPos(boss.getX() + 8.5D, boss.getY(), boss.getZ()); boss.setTarget(target); boss.getSensing().tick();
+        helper.assertTrue(OathkeeperStage3Service.basicRangedAttackAllowedForGameTest(boss, target),
+                "Twin Volley requires a valid ranged line of sight before firing.");
         OathkeeperStage3Service.executeComboForGameTest(helper.getLevel(), boss, target, "TWIN_VOLLEY");
         for (int shot=0; shot<OathkeeperStage3Service.getTwinVolleyShotsForGameTest(); shot++)
             OathkeeperStage3Service.tickTwinVolleyForGameTest(helper.getLevel(),boss,target,helper.getLevel().getGameTime()+shot*OathkeeperStage3Service.getTwinVolleyIntervalForGameTest());
