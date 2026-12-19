@@ -1,3 +1,15 @@
+## Stage 4.8 — Oathstrike Combo GameTest Alignment & CI Verification (19 December 2026)
+
+- Mirrored source code/test snapshot `f807c1011f2164b73d65e8a13d11cabd6614d0f5`; mirror implementation commit `73c27d06eb6d1b005bd2b968581ef4f32ef03c87`.
+- Updated legacy Whirlwind coverage to the actual two-basic-hits + same-target Targeted Lunge-hit combo. It verifies counter reset and immediate activation on the next combo without a timer cooldown.
+- Parry Counter tests cover exact parried melee damage + 3 HP healing within 10 ticks, projectile reflection to the original shooter + 2 HP healing, and the boss's 160-tick internal cooldown.
+- Lunge tests cover dynamic Leyline spend from 0 to 15 XP, four recharge ticks removed per XP with a four-tick minimum, and Speed II + Absorption I for 20 ticks when XP is spent.
+- Preservation regression now expects Penchant Common and `minecraft:in_enchanting_table`, and explicitly rejects Penchant Uncommon/disabled classification. The obsolete Librarian/book-only expectation is removed.
+- Also aligned the Samsara target-count assertion and established an unobstructed high-altitude sensing fixture for the Fallen Oathkeeper Piercing Volley test.
+- Build **#831 — SUCCESS** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50459419658)); GameTest **#677 — SUCCESS, 177/177 required tests passed** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50459419637)).
+- Artifact `AV-test-Oathbound-Stage2-Combat-Revision` contains `arcane-vault-2.7.0.jar` ([artifact](https://github.com/Usuup/AV-Build/actions/runs/50459419658/artifacts/17298690292)).
+- `UPSTREAM_SOURCE_COMMIT` pins the tested code snapshot; documentation-only follow-up commits do not change the source code pin. `CustomAnvilTransaction.java` remains excluded; only AV-Build retains the two workflow files; the existing Base64 arena restore remains intact; `oathkeeper_arena.nbt` and the Soul Lantern wall layout were not modified.
+
 ## Stage 4.7 — Server Safety, Oathkeeper Combat Limits & Soulbound Recovery (19 December 2026)
 
 - Mirror commit `9be658182ee25054773fbc0b6d9d3c75d71969ae`; tested ArcaneVault source snapshot `a2672226656bb4888cc5c56d8b25418fb3196d1c`.
