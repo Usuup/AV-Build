@@ -767,6 +767,114 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void customAnvilTierOneChargesThirtyLevelsAndConsumesOneCatalyst(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.giveExperienceLevels(30);
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack catalyst = new ItemStack(Items.ECHO_SHARD, 2);
+        CustomAnvilTransaction.markCatalyst(catalyst, CustomAnvilTransaction.Tier.TIER_1);
+
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        player, sword, catalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 transaction should accept exactly 30 XP levels");
+        helper.assertTrue(player.experienceLevel == 0,
+                "Tier-1 must deduct exactly 30 XP levels");
+        helper.assertTrue(catalyst.getCount() == 1,
+                "Tier-1 must consume exactly one Custom Catalyst");
+        helper.assertTrue(CustomAnvilTransaction.isBoundItem(sword),
+                "Tier-1 must assign the Bound Item State");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void customAnvilTierTwoChargesThirtyFiveLevelsAndConsumesOneCatalyst(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.giveExperienceLevels(65);
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack tierOneCatalyst = new ItemStack(Items.ECHO_SHARD);
+        CustomAnvilTransaction.markCatalyst(tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1);
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        player, sword, tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 setup transaction must succeed");
+
+        ItemStack finalCatalyst = new ItemStack(Items.ENCHANTED_BOOK, 2);
+        CustomAnvilTransaction.markCatalyst(finalCatalyst, CustomAnvilTransaction.Tier.TIER_2);
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        player, sword, finalCatalyst, CustomAnvilTransaction.Tier.TIER_2),
+                "Tier-2 transaction should accept exactly 35 XP levels");
+        helper.assertTrue(player.experienceLevel == 0,
+                "Tier-1 plus Tier-2 must deduct exactly 65 XP levels total");
+        helper.assertTrue(finalCatalyst.getCount() == 1,
+                "Tier-2 must consume exactly one Custom Catalyst");
+        helper.assertTrue(CustomAnvilTransaction.isFinalized(sword),
+                "Tier-2 must transition the Bound Item State to finalized");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void customAnvilRejectsUnmarkedCatalystWithoutChangingInputs(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.giveExperienceLevels(40);
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack ordinaryEchoShard = new ItemStack(Items.ECHO_SHARD, 2);
+        int initialLevel = player.experienceLevel;
+        int initialCount = ordinaryEchoShard.getCount();
+
+        helper.assertTrue(!CustomAnvilTransaction.execute(
+                        player, sword, ordinaryEchoShard, CustomAnvilTransaction.Tier.TIER_1),
+                "An ordinary Echo Shard without the ArcaneVault marker must be rejected");
+        helper.assertTrue(player.experienceLevel == initialLevel,
+                "Rejected transaction must not charge XP");
+        helper.assertTrue(ordinaryEchoShard.getCount() == initialCount,
+                "Rejected transaction must not consume the catalyst");
+        helper.assertTrue(!CustomAnvilTransaction.isBoundItem(sword),
+                "Rejected transaction must not change the target item");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void customAnvilEnforcesThirtyAndThirtyFiveLevelBoundaries(GameTestHelper helper) {
+        ServerPlayer tierOnePlayer = helper.makeMockServerPlayerInLevel();
+        tierOnePlayer.setGameMode(GameType.SURVIVAL);
+        tierOnePlayer.giveExperienceLevels(29);
+        ItemStack tierOneSword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack tierOneCatalyst = new ItemStack(Items.ECHO_SHARD);
+        CustomAnvilTransaction.markCatalyst(tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1);
+
+        helper.assertTrue(!CustomAnvilTransaction.execute(
+                        tierOnePlayer, tierOneSword, tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 must reject a player with 29 levels");
+        helper.assertTrue(tierOnePlayer.experienceLevel == 29 && tierOneCatalyst.getCount() == 1,
+                "Tier-1 rejection at 29 levels must preserve XP and catalyst");
+
+        ServerPlayer tierTwoPlayer = helper.makeMockServerPlayerInLevel();
+        tierTwoPlayer.setGameMode(GameType.SURVIVAL);
+        tierTwoPlayer.giveExperienceLevels(30);
+        ItemStack tierTwoSword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack firstCatalyst = new ItemStack(Items.ECHO_SHARD);
+        CustomAnvilTransaction.markCatalyst(firstCatalyst, CustomAnvilTransaction.Tier.TIER_1);
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        tierTwoPlayer, tierTwoSword, firstCatalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 setup must succeed at 30 levels");
+        tierTwoPlayer.giveExperienceLevels(34);
+
+        ItemStack tierTwoCatalyst = new ItemStack(Items.ENCHANTED_BOOK);
+        CustomAnvilTransaction.markCatalyst(tierTwoCatalyst, CustomAnvilTransaction.Tier.TIER_2);
+        helper.assertTrue(!CustomAnvilTransaction.execute(
+                        tierTwoPlayer, tierTwoSword, tierTwoCatalyst, CustomAnvilTransaction.Tier.TIER_2),
+                "Tier-2 must reject a player with 34 levels");
+        helper.assertTrue(tierTwoPlayer.experienceLevel == 34 && tierTwoCatalyst.getCount() == 1,
+                "Tier-2 rejection at 34 levels must preserve XP and catalyst");
+        helper.succeed();
+    }
+
+    @GameTest
     public void leylineCapacityScalesAndKeepsXpRemainder(GameTestHelper helper) {
         helper.assertTrue(LeylineEnchantment.capacityForCount(0) == 0,
                 "No eligible Leyline stacks must disable capacity");
@@ -1576,20 +1684,66 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
 
 
     @GameTest
-    public void whirlwindUsesTwoSweepsNoCooldownAndLungeActivationCounts(GameTestHelper helper) {
+    public void whirlwindUsesTwoConsecutiveSweepsOrAnySuccessfulTargetedLunge(GameTestHelper helper) {
         helper.assertTrue(OathstrikeService.getWhirlwindSweepThreshold() == 2,
-                "Two successful Sweeping Attacks must trigger Whirlwind");
+                "Two consecutive successful Sweeping Attacks must trigger Whirlwind");
         helper.assertTrue(OathstrikeService.isWhirlwindReady(0L, Long.MAX_VALUE)
                         && OathstrikeService.isWhirlwindReady(1_000L, 100_000L),
                 "Whirlwind must not retain an internal or hidden cooldown");
         helper.assertTrue(OathstrikeService.getWhirlwindXpCost() == 8,
-                "Each Whirlwind activation must still cost eight Leyline XP");
-        helper.assertTrue(OathstrikeService.getLungeWhirlwindActivationCount(false) == 1
-                        && OathstrikeService.getLungeWhirlwindActivationCount(true) == 2,
-                "A missed Targeted Lunge must activate once and a hit must activate twice");
-        helper.assertTrue(OathstrikeService.getLungeWhirlwindSweepCredits(false) == 1
-                        && OathstrikeService.getLungeWhirlwindSweepCredits(true) == 2,
-                "Each Lunge-origin Whirlwind activation must add one future Sweep credit");
+                "Each Whirlwind activation must consume exactly eight Leyline XP");
+
+        var level = helper.getLevel();
+        ServerPlayer sweeper = helper.makeMockServerPlayerInLevel();
+        sweeper.setPos(2.5D, 2.0D, 2.5D);
+        ItemStack sweepSword = new ItemStack(Items.NETHERITE_SWORD);
+        addEnchantment(helper, sweepSword, OATHSTRIKE, 4);
+        sweeper.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sweepSword);
+        var firstSweepTarget = EntityTypes.HUSK.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        var secondSweepTarget = EntityTypes.HUSK.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(firstSweepTarget != null && secondSweepTarget != null,
+                "Both sweep targets must be created");
+        if (firstSweepTarget == null || secondSweepTarget == null) return;
+        firstSweepTarget.setPos(4.0D, 2.0D, 2.5D);
+        secondSweepTarget.setPos(4.0D, 2.0D, 3.8D);
+        level.addFreshEntity(firstSweepTarget);
+        level.addFreshEntity(secondSweepTarget);
+        LeylineSavedData leyline = LeylineSavedData.get(level.getServer());
+        leyline.recordExperience(sweeper.getUUID(), 120, 2_000);
+        long now = level.getGameTime();
+        OathstrikeService.recordSweepAttackForGameTest(sweeper, firstSweepTarget, now);
+        helper.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(sweeper) == 1,
+                "The first successful sweep must start the consecutive-sweep sequence");
+        OathstrikeService.onVanillaAttackVisual(sweeper, firstSweepTarget, false);
+        helper.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(sweeper) == 0,
+                "A non-sweep attack must break the consecutive-sweep sequence");
+        float firstTargetHealth = firstSweepTarget.getHealth();
+        float secondTargetHealth = secondSweepTarget.getHealth();
+        OathstrikeService.recordSweepAttackForGameTest(sweeper, firstSweepTarget, now + 1L);
+        OathstrikeService.recordSweepAttackForGameTest(sweeper, secondSweepTarget, now + 2L);
+        helper.assertTrue(leyline.getBalance(sweeper.getUUID()).bank() == 0,
+                "Two consecutive sweeps against different enemies must spend eight Leyline XP");
+        helper.assertTrue(firstSweepTarget.getHealth() < firstTargetHealth
+                        || secondSweepTarget.getHealth() < secondTargetHealth,
+                "The second consecutive sweep must activate Whirlwind against nearby enemies");
+
+        ServerPlayer lunger = helper.makeMockServerPlayerInLevel();
+        lunger.setPos(2.5D, 2.0D, 8.5D);
+        ItemStack lungeSword = new ItemStack(Items.NETHERITE_SWORD);
+        addEnchantment(helper, lungeSword, OATHSTRIKE, 4);
+        lunger.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, lungeSword);
+        var lungeTarget = EntityTypes.HUSK.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(lungeTarget != null, "The Targeted Lunge target must be created");
+        if (lungeTarget == null) return;
+        lungeTarget.setPos(4.0D, 2.0D, 8.5D);
+        level.addFreshEntity(lungeTarget);
+        leyline.recordExperience(lunger.getUUID(), 120, 2_000);
+        float lungeTargetHealth = lungeTarget.getHealth();
+        OathstrikeService.recordTargetedLungeHitForGameTest(lunger, lungeTarget);
+        helper.assertTrue(leyline.getBalance(lunger.getUUID()).bank() == 0,
+                "A successful Targeted Lunge must independently spend eight Leyline XP");
+        helper.assertTrue(lungeTarget.getHealth() < lungeTargetHealth,
+                "A successful Targeted Lunge must independently activate Whirlwind without prior sweeps");
         helper.succeed();
     }
 
