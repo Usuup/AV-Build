@@ -444,8 +444,8 @@ public final class OathstrikeService {
  private static void recordSweepHit(LivingEntity attacker,LivingEntity target,long now){
   if(!isWhirlwindComboTarget(attacker,target)||getLivingOathstrikeLevel(attacker)<4)return;
   WhirlwindComboState state=WHIRLWIND_COMBOS.computeIfAbsent(attacker.getUUID(),ignored->new WhirlwindComboState());
-  if(state.lastHitTick>0L&&now-state.lastHitTick>100L)state.reset();if(state.targetId!=null&&!state.targetId.equals(target.getUUID()))state.reset();if(state.lastSweepTick==now)return;
-  state.targetId=target.getUUID();state.sweepHits=Math.min(2,state.sweepHits+1);state.lastSweepTick=now;state.lastHitTick=now;if(state.sweepHits>=WHIRLWIND_SWEEP_THRESHOLD)activateWhirlwindImmediately(attacker);
+  if(state.lastHitTick>0L&&now-state.lastHitTick>100L)state.reset();if(state.lastSweepTick==now)return;
+  state.sweepHits=Math.min(2,state.sweepHits+1);state.lastSweepTick=now;state.lastHitTick=now;if(state.sweepHits>=WHIRLWIND_SWEEP_THRESHOLD)activateWhirlwindImmediately(attacker);
  }
  private static int activateWhirlwindImmediately(LivingEntity attacker){
   if(attacker==null||!attacker.isAlive()||!(attacker.level() instanceof ServerLevel level)||getLivingOathstrikeLevel(attacker)<4)return 0;
