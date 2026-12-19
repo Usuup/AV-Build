@@ -224,6 +224,17 @@ public final class OathkeeperStage3Service {
         }
         if (victim instanceof Skeleton boss && isBoss(boss) && source.getEntity() instanceof ServerPlayer attacker) {
             CombatState state = STATES.computeIfAbsent(boss.getUUID(), ignored -> new CombatState());
+            if (state != null && playerParryWindowActive(state, boss.level().getGameTime())) {
+                Vec3 away = attacker.position().subtract(boss.position());
+                Vec3 knockback = new Vec3(away.x, 0.0D, away.z).normalize().scale(0.9D).add(0.0D, 0.28D, 0.0D);
+                attacker.setDeltaMovement(attacker.getDeltaMovement().add(knockback));
+                attacker.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                        net.minecraft.world.effect.MobEffects.BLINDNESS, 20, 0, false, true, true));
+                boss.level().playSound(null, boss.blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.HOSTILE, 1.1F, 0.75F);
+                if (boss.level() instanceof ServerLevel level)
+                    level.sendParticles(ParticleTypes.CRIT, boss.getX(), boss.getY() + 1.0D, boss.getZ(), 14, 0.5D, 0.6D, 0.5D, 0.08D);
+                return false;
+            }
             if (!state.phaseTwo && boss.getHealth() - amount <= MAX_HEALTH * 0.5F) {
                 state.phaseTwo = true;
                 boss.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(movementSpeed(true));
@@ -232,17 +243,6 @@ public final class OathkeeperStage3Service {
                 boss.level().playSound(null, boss.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, 1.4F, 0.75F);
                 if (boss.level() instanceof ServerLevel level)
                     level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, boss.getX(), boss.getY() + 1.0D, boss.getZ(), 40, 1.2D, 1.0D, 1.2D, 0.04D);
-            }
-            if (state != null && playerParryWindowActive(state, boss.level().getGameTime())) {
-                Vec3 away = attacker.position().subtract(boss.position());
-                Vec3 knockback = new Vec3(away.x, 0.0D, away.z).normalize().scale(0.9D).add(0.0D, 0.28D, 0.0D);
-                attacker.setDeltaMovement(attacker.getDeltaMovement().add(knockback));
-                attacker.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                        net.minecraft.world.effect.MobEffects.BLINDNESS, 20, 0, false, true, true));
-                boss.level().playSound(null, boss.blockPosition(), SoundEvents.SHIELD_BLOCK, SoundSource.HOSTILE, 1.1F, 0.75F);
-                if (boss.level() instanceof ServerLevel level)
-                    level.sendParticles(ParticleTypes.CRIT, boss.getX(), boss.getY() + 1.0D, boss.getZ(), 14, 0.5D, 0.6D, 0.5D, 0.08D);
-                return false;
             }
         }
         return true;
@@ -1600,7 +1600,7 @@ public final class OathkeeperStage3Service {
 
     public static boolean captureVoidArenaDeathInventory(ServerPlayer player) {
         if (player == null || !player.level().dimension().equals(VoidArenaDimensions.VOID_ARENA)
-                || player.level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.KEEP_INVENTORY)) return false;
+                || player.level().getGameRules().get(net.minecraft.world.level.gamerules.GameRules.KEEP_INVENTORY)) return false;
         return stashPlayerInventory(player);
     }
 
@@ -1649,7 +1649,7 @@ public final class OathkeeperStage3Service {
     }
 
 
-    static boolean interceptBossDeathForSamsara(LivingEntity entity) {
+    public static boolean interceptBossDeathForSamsara(LivingEntity entity) {
         if (!(entity instanceof Skeleton boss) || !isBoss(boss)) return false;
         CombatState state = STATES.computeIfAbsent(boss.getUUID(), ignored -> new CombatState());
         if (!state.phaseTwo || state.phaseThree) return false;
