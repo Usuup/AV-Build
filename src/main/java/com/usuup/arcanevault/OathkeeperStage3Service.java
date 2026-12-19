@@ -134,6 +134,7 @@ public final class OathkeeperStage3Service {
         boolean retreatUsingHoe;
         long parryUntil;
         long nextParryAt;
+        Vec3 scatterTargetPos;
         Skill comboFollowupSkill;
         boolean guarding;
         long guardUntil;
@@ -232,17 +233,11 @@ public final class OathkeeperStage3Service {
         if (victim instanceof Skeleton boss && isBoss(boss) && source.getEntity() instanceof ServerPlayer attacker) {
             CombatState state = STATES.computeIfAbsent(boss.getUUID(), ignored -> new CombatState());
             if (state != null && playerParryWindowActive(state, boss.level().getGameTime())) {
-                Vec3 away = attacker.position().subtract(boss.position());
-                Vec3 knockback = new Vec3(away.x, 0.0D, away.z).normalize().scale(0.9D).add(0.0D, 0.28D, 0.0D);
-                attacker.setDeltaMovement(attacker.getDeltaMovement().add(knockback));
-                attacker.addEffect(new net.minecraft.world.effect.MobEffectInstance(
-                        net.minecraft.world.effect.MobEffects.BLINDNESS, 20, 0, false, true, true));
-                boss.level().playSound(null, boss.blockPosition(), SoundEvents.SHIELD_BLOCK.value(), SoundSource.HOSTILE, 1.1F, 0.75F);
-                if (boss.level() instanceof ServerLevel level)
-                    level.sendParticles(ParticleTypes.CRIT, boss.getX(), boss.getY() + 1.0D, boss.getZ(), 14, 0.5D, 0.6D, 0.5D, 0.08D);
+                if (OathstrikeService.isParryableDamage(source))
+                    OathstrikeService.tryHandleEntityParry(boss, attacker, source, amount);
                 return false;
             }
-            if (!state.phaseTwo && boss.getHealth() - amount <= MAX_HEALTH * 0.5F) {
+            if (state != null && !state.phaseTwo && boss.getHealth() - amount <= MAX_HEALTH * 0.5F) {
                 enterPhaseTwo(boss, state);
             }
         }
@@ -262,7 +257,7 @@ public final class OathkeeperStage3Service {
     }
 
     private static boolean playerParryWindowActive(CombatState state, long now) {
-        return state.parryUntil > 0L && now <= state.parryUntil;
+        return state.parryUntil > 0L && now < state.parryUntil;
     }
 
     static boolean bossParryAllowsDamageForGameTest(Skeleton boss, ServerPlayer attacker, float damage) {
@@ -453,6 +448,11 @@ public final class OathkeeperStage3Service {
         if (!registry.isWeaponOwnedBy(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, weapon)
                 && !registry.claimLegacyWeapon(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, weapon)) return;
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) restoreTrialStack(player.getInventory().getItem(i), (ServerLevel) player.level(), weapon);
+        if (player.containerMenu != null) {
+            for (net.minecraft.world.inventory.Slot slot :
+                    ((com.usuup.arcanevault.mixin.AbstractContainerMenuAccessor) player.containerMenu).arcanevault$getSlots())
+                restoreTrialStack(slot.getItem(), (ServerLevel) player.level(), weapon);
+        }
         restoreTrialStack(player.getOffhandItem(), (ServerLevel) player.level(), weapon);
         restoreTrialStack(player.getMainHandItem(), (ServerLevel) player.level(), weapon);
         for (int i = 0; i < player.getEnderChestInventory().getContainerSize(); i++) restoreTrialStack(player.getEnderChestInventory().getItem(i), (ServerLevel) player.level(), weapon);
@@ -535,7 +535,7 @@ public final class OathkeeperStage3Service {
             }
             case CROSSBOW -> {
                 addBossEnchantment(level, stack, OathvolleyEnchantment.KEY, OathvolleyEnchantment.MAX_LEVEL);
-                addBossEnchantment(level, stack, vanillaEnchantment("multishot"), 10);
+                addBossEnchantment(level, stack, vanillaEnchantment("multishot"), 5);
                 addBossEnchantment(level, stack, vanillaEnchantment("quick_charge"), 3);
                 addBossEnchantment(level, stack, vanillaEnchantment("piercing"), 4);
                 addBossEnchantment(level, stack, vanillaEnchantment("flame"), 1);
@@ -603,13 +603,16 @@ public final class OathkeeperStage3Service {
                 continue;
             }
             if (player.tickCount % 10 == 0) {
-                boolean found = false;
-                for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-                    ItemStack carried = player.getInventory().getItem(i);
-                    if (OathboundService.isOwnedSword(player, carried)
-                            && duel.weaponId().equals(OathboundService.getWeaponUuid(carried))) { found = true; break; }
+                boolean found = OathboundService.hasOwnedSwordInInventory(player, duel.weaponId());
+                if (!found) {
+                    for (net.minecraft.world.inventory.Slot slot :
+                            ((com.usuup.arcanevault.mixin.AbstractContainerMenuAccessor) player.containerMenu).arcanevault$getSlots()) {
+                        ItemStack carried = slot.getItem();
+                        if (OathboundService.isOwnedSword(player, carried)
+                                && duel.weaponId().equals(OathboundService.getWeaponUuid(carried))) { found = true; break; }
+                    }
                 }
-                if (!found) { endDuel(player, false, "Your Oathbound Sword is no longer in your inventory.", true); continue; }
+                if (!found) { endDuel(player, false, "Your Oathbound Sword is no longer in your inventory or active menu.", true); continue; }
             }
             UUID bossId = duel.bossId();
             if (bossId != null && arena != null) {
@@ -856,10 +859,10 @@ public final class OathkeeperStage3Service {
             }
         }
         if (!s.comboActive && now >= s.nextParryAt && boss.getOffhandItem().is(Items.SHIELD)) {
-            s.parryUntil = now + 8L;
-            s.guarding = true;
-            s.guardUntil = now + 20L;
-            s.nextParryAt = now + (s.phaseTwo ? 55L : 80L);
+            if (OathstrikeService.activateBossParry(boss, 8)) {
+                s.parryUntil = now + 8L; s.guarding = true; s.guardUntil = now + 20L;
+                s.nextParryAt = now + OathstrikeService.getBossParryCooldownTicks();
+            } else s.nextParryAt = now + 20L;
         }
         updateBossShieldUse(boss, s, now);
         if (s.phaseTwo && !s.phaseThree && boss.getHealth() <= boss.getMaxHealth() * 0.30F
@@ -913,8 +916,10 @@ public final class OathkeeperStage3Service {
             if (target.isAlive() && (followup == Skill.GRAVE_CLEAVE || boss.getSensing().hasLineOfSight(target))) {
                 switch (followup) {
                     case OATHBREAKERS_CHARGE -> {
-                        damageIfNear(level, boss, target, SHATTER_GUARD_DAMAGE + 3.0F, 3.8D);
-                        target.getCooldowns().addCooldown(new ItemStack(Items.SHIELD), 100);
+                        boolean blocking = target.isBlocking();
+                        boolean hit = damageIfNear(level, boss, target, SHATTER_GUARD_DAMAGE + 3.0F, 3.8D);
+                        if (OathstrikeService.shouldDisableShieldAfterHit(blocking, hit))
+                            target.getCooldowns().addCooldown(new ItemStack(Items.SHIELD), 100);
                     }
                     case VOLLEY_RUSH -> damageIfNear(level, boss, target, 8.0F, 3.5D);
                     case GRAVE_CLEAVE -> summonUndead(level, boss, target, 2, 2, findLandingPosition(level, target));
@@ -932,11 +937,14 @@ public final class OathkeeperStage3Service {
             s.comboFollowupSkill = null;
             setWeapon(level, boss, s.weapon);
         }
+        if (s.pendingSkill == Skill.SCATTER_BOLT && s.scatterTargetPos != null && now < s.pendingSkillAt)
+            OathvolleyService.renderBossSkyfallTelegraph(level, s.scatterTargetPos);
         if (s.pendingSkill != null) {
             if (now >= s.pendingSkillAt) {
                 Skill pending = s.pendingSkill;
                 s.pendingSkill = null;
                 if (!canExecuteSkillAtCurrentRange(boss, target, pending)) {
+                    s.scatterTargetPos = null;
                     boss.getNavigation().moveTo(target, navigationSpeed(s.phaseTwo));
                     s.nextSkill = now + 10L;
                     return;
@@ -990,6 +998,7 @@ public final class OathkeeperStage3Service {
     static void activateBossParryForGameTest(Skeleton boss, int ticks) {
         if (boss == null) return;
         CombatState state = STATES.computeIfAbsent(boss.getUUID(), ignored -> new CombatState());
+        OathstrikeService.activateBossParry(boss, ticks);
         state.parryUntil = boss.level().getGameTime() + Math.max(1, ticks);
         state.guarding = true;
         state.guardUntil = state.parryUntil;
@@ -1238,7 +1247,8 @@ public final class OathkeeperStage3Service {
         s.lastSkill = skill;
         if (isDualWieldCombo(skill)) equipComboLoadout(level, boss, s, skill, now);
         s.pendingSkill = skill;
-        s.pendingSkillAt = now + 20L;
+        s.scatterTargetPos = skill == Skill.SCATTER_BOLT ? p.position() : null;
+        s.pendingSkillAt = now + (skill == Skill.SCATTER_BOLT ? OathvolleyService.getBossSkyfallTelegraphTicks() : 20L);
         s.heavyTelegraphUntil = s.pendingSkillAt;
         level.playSound(null, boss.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 0.9F, 0.75F);
         level.sendParticles(ParticleTypes.CRIT, boss.getX(), boss.getY()+1.0D, boss.getZ(), 18, 0.7, 0.7, 0.7, 0.1);
@@ -1248,7 +1258,7 @@ public final class OathkeeperStage3Service {
         if (boss == null || target == null || skill == null) return false;
         double distance = boss.distanceTo(target);
         if (skill == Skill.ZOMBIE_SUMMON || skill == Skill.SKELETON_SUMMON || skill == Skill.UNDEAD_ARMY) return true;
-        if (skill == Skill.SCATTER_BOLT) return distance >= 8.0D && distance <= 40.0D;
+        if (skill == Skill.SCATTER_BOLT) return distance >= 8.0D && distance <= 40.0D && boss.getSensing().hasLineOfSight(target);
         if (skill == Skill.PIERCING_VOLLEY)
             return distance >= 8.0D && distance <= 32.0D && boss.getSensing().hasLineOfSight(target);
         if (skill == Skill.SUPPRESSING_SHOT)
@@ -1338,7 +1348,7 @@ public final class OathkeeperStage3Service {
                 summonUndead(level, boss, p, 2, 2);
                 s.guarding = true;
                 s.guardUntil = now + 60L;
-                s.parryUntil = now + 12L;
+                if (OathstrikeService.activateBossParry(boss, 12)) s.parryUntil = now + 12L;
                 boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE, 60, 2));
                 s.comboRestoreAt = now + 60L;
             }
@@ -1350,16 +1360,23 @@ public final class OathkeeperStage3Service {
                 s.comboFollowupAt = now + 12L;
                 s.comboRestoreAt = now + 28L;
             }
-            case SHATTER_GUARD -> { damageIfNear(level,boss,p,SHATTER_GUARD_DAMAGE,3.2D); p.getCooldowns().addCooldown(new ItemStack(Items.SHIELD),80); }
+            case SHATTER_GUARD -> {
+                boolean blocking = p.isBlocking(), hit = damageIfNear(level, boss, p, SHATTER_GUARD_DAMAGE, 3.2D);
+                if (OathstrikeService.shouldDisableShieldAfterHit(blocking, hit)) p.getCooldowns().addCooldown(new ItemStack(Items.SHIELD), 80);
+            }
             case IRON_CLEAVE -> {
-                damageIfNear(level, boss, p, IRON_CLEAVE_DAMAGE, 3.2D);
-                p.getCooldowns().addCooldown(new ItemStack(Items.SHIELD), 100);
+                boolean blocking = p.isBlocking(), hit = damageIfNear(level, boss, p, IRON_CLEAVE_DAMAGE, 3.2D);
+                if (OathstrikeService.shouldDisableShieldAfterHit(blocking, hit)) p.getCooldowns().addCooldown(new ItemStack(Items.SHIELD), 100);
                 radialDamage(level, boss, p, IRON_CLEAVE_SPLASH_DAMAGE, 3.6D);
             }
             case EARTH_SLAM -> { radialDamage(level,boss,p,EARTH_SLAM_DAMAGE,5.5D); p.setDeltaMovement(p.getDeltaMovement().add(0,0.55D,0)); }
             case PIERCING_VOLLEY -> OathvolleyService.startBossLightRapidFire(boss, p, level, boss.getMainHandItem());
             case SUPPRESSING_SHOT -> OathvolleyService.fireBossPinningBolt(boss, p, level);
-            case SCATTER_BOLT -> OathvolleyService.fireBossSkyfall(boss, p, level);
+            case SCATTER_BOLT -> {
+                if (boss.getSensing().hasLineOfSight(p) && s.scatterTargetPos != null)
+                    OathvolleyService.fireBossSkyfall(boss, p, level, s.scatterTargetPos);
+                s.scatterTargetPos = null;
+            }
             case AEGIS_BASH -> { damageIfNear(level,boss,p,10.0F,2.5D); p.setDeltaMovement(direction.scale(1.1D).add(0,0.3D,0)); }
             case OATH_WALL -> { s.guarding=true; s.guardUntil=now+40L; boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE,40,2)); updateBossShieldUse(boss,s,now); }
             case DEFLECT_STANCE -> { s.guarding=true; s.guardUntil=now+35L; boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE,35,1)); updateBossShieldUse(boss,s,now); }
@@ -1374,7 +1391,13 @@ public final class OathkeeperStage3Service {
     static float getAxeSkillDamageForGameTest(String skill) { return switch (skill) { case "SHATTER_GUARD" -> SHATTER_GUARD_DAMAGE; case "IRON_CLEAVE" -> IRON_CLEAVE_DAMAGE; case "EARTH_SLAM" -> EARTH_SLAM_DAMAGE; default -> 0.0F; }; }
     static float getAxeSkillCleaveDamageForGameTest(String skill) { return "IRON_CLEAVE".equals(skill) ? IRON_CLEAVE_SPLASH_DAMAGE : 0.0F; }
     static void executeSkillForGameTest(ServerLevel level, Skeleton boss, ServerPlayer target, String skill) {
-        executeSkill(level, boss, target, new CombatState(), Skill.valueOf(skill), level.getGameTime());
+        CombatState state = new CombatState();
+        if ("SCATTER_BOLT".equals(skill)) state.scatterTargetPos = target.position();
+        executeSkill(level, boss, target, state, Skill.valueOf(skill), level.getGameTime());
+    }
+    static int getScatterBoltTelegraphTicksForGameTest() { return OathvolleyService.getBossSkyfallTelegraphTicks(); }
+    static boolean shouldDisableShieldForGameTest(boolean blocking, boolean hit) {
+        return OathstrikeService.shouldDisableShieldAfterHit(blocking, hit);
     }
 
 
@@ -1407,7 +1430,7 @@ public final class OathkeeperStage3Service {
             case VOLLEY_RUSH -> {
                 main = new ItemStack(Items.CROSSBOW);
                 addBossEnchantment(level, main, OathvolleyEnchantment.KEY, OathvolleyEnchantment.MAX_LEVEL);
-                addBossEnchantment(level, main, vanillaEnchantment("multishot"), 10);
+                addBossEnchantment(level, main, vanillaEnchantment("multishot"), 5);
                 addBossEnchantment(level, main, vanillaEnchantment("piercing"), 4);
                 addBossEnchantment(level, main, vanillaEnchantment("flame"), 1);
                 main.set(DataComponents.CHARGED_PROJECTILES, ChargedProjectiles.of(new ItemStackTemplate(Items.ARROW)));
@@ -1652,8 +1675,10 @@ public final class OathkeeperStage3Service {
         return switch (skill) { case "ZOMBIE_SUMMON", "SKELETON_SUMMON" -> 500; case "UNDEAD_ARMY" -> 1200; default -> 0; };
     }
 
-    private static void damageIfNear(ServerLevel level, Skeleton boss, ServerPlayer p, float damage, double range) {
-        if (boss.distanceTo(p) <= range) p.hurt(level.damageSources().mobAttack(boss), damage);
+    private static boolean damageIfNear(ServerLevel level, Skeleton boss, ServerPlayer p, float damage, double range) {
+        boolean hit = boss.distanceTo(p) <= range;
+        if (hit) p.hurt(level.damageSources().mobAttack(boss), damage);
+        return hit;
     }
     private static void radialDamage(ServerLevel level, Skeleton boss, ServerPlayer p, float damage, double radius) {
         if (boss.distanceTo(p) <= radius) damageIfNear(level,boss,p,damage,radius);
@@ -1750,10 +1775,47 @@ public final class OathkeeperStage3Service {
     public static boolean captureVoidArenaDeathInventory(ServerPlayer player) {
         if (player == null || !player.level().dimension().equals(VoidArenaDimensions.VOID_ARENA)
                 || player.level().getGameRules().get(net.minecraft.world.level.gamerules.GameRules.KEEP_INVENTORY)) return false;
+        rollbackTrialEnchantments(player);
         return stashPlayerInventory(player);
     }
 
+    private static void rollbackTrialEnchantments(ServerPlayer player) {
+        if (player == null || !(player.level() instanceof ServerLevel level)) return;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++)
+            restoreTrialStackFromMarker(player.getInventory().getItem(slot), level);
+        if (player.containerMenu != null) {
+            for (net.minecraft.world.inventory.Slot slot :
+                    ((com.usuup.arcanevault.mixin.AbstractContainerMenuAccessor) player.containerMenu).arcanevault$getSlots())
+                restoreTrialStackFromMarker(slot.getItem(), level);
+        }
+        restoreTrialStackFromMarker(player.getOffhandItem(), level);
+        player.getInventory().setChanged();
+    }
+
+    private static void restoreTrialStackFromMarker(ItemStack stack, ServerLevel level) {
+        if (stack == null || stack.isEmpty() || !isTrialStack(stack)) return;
+        CustomData custom = stack.get(DataComponents.CUSTOM_DATA);
+        if (custom == null) return;
+        String encoded = custom.copyTag().getStringOr(TRIAL_WEAPON, "");
+        try {
+            restoreTrialStack(stack, level, UUID.fromString(encoded));
+        } catch (IllegalArgumentException ignored) {
+            Holder<Enchantment> oathstrike = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                    .get(OathstrikeEnchantment.KEY).orElse(null);
+            if (oathstrike != null) {
+                ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(
+                        stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
+                enchantments.set(oathstrike, 0);
+                stack.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
+            }
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> {
+                tag.remove(TRIAL_FLAG); tag.remove(TRIAL_WEAPON); tag.remove(TRIAL_ORIGINAL);
+            });
+        }
+    }
+
     private static boolean stashPlayerInventory(ServerPlayer player) {
+        rollbackTrialEnchantments(player);
         OathboundSavedData data = OathboundSavedData.get(player.level().getServer());
         List<OathboundSavedData.InventorySlot> slots = new ArrayList<>();
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
@@ -1775,6 +1837,7 @@ public final class OathkeeperStage3Service {
         for (OathboundSavedData.InventorySlot saved : slots) {
             ItemStack stack = saved.stack();
             if (stack.isEmpty()) continue;
+            if (player.level() instanceof ServerLevel level) restoreTrialStackFromMarker(stack, level);
             UUID weaponId = OathboundService.getWeaponUuid(stack);
             if (weaponId != null && OathboundService.hasWeaponUuidInInventory(player, weaponId)) {
                 discardDuplicateOathboundDrops(server, weaponId);
@@ -1791,6 +1854,7 @@ public final class OathkeeperStage3Service {
             }
             if (restored && weaponId != null) discardDuplicateOathboundDrops(server, weaponId);
         }
+        rollbackTrialEnchantments(player);
         if (!slots.isEmpty()) player.getInventory().setChanged();
     }
 

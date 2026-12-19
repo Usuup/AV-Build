@@ -11,7 +11,7 @@ ArcaneVault 2.0.0 is rebuilt from the `oathbound` gameplay foundation. This rele
 | **Quarry** | Efficiency-dependent mining progression. Successful block breaks add hardness-based points; stacks decay and increase the Efficiency contribution. | Enchanting Table, random loot, Penchant Common |
 | **Thermal Glide** | Applies a vertical lift impulse while gliding near configured heat sources. | Nether Bridge chest loot (5%), Penchant Unique |
 | **Tailwind** | Adds a horizontal glide impulse when the player is moving in a direction aligned with their look direction. | Trial Chambers rare reward chest loot (5%), Wandering Trader (7%), Penchant Unique |
-| **Preservation** | Shield-only. Holding the shield grants Speed; a successful block grants matching Resistance and Absorption effects. | Penchant Uncommon (natural Librarian pool) |
+| **Preservation** | Shield-only. Holding the shield grants Speed; a successful block grants matching Resistance and Absorption effects. | Penchant Common; direct Shield enchanting without a physical book |
 | **Leyline** | Equipment-wide XP accounting and Leyline XP Bank capacity. Active Repair belongs exclusively to the Alveus Talent. Supported items are controlled by the `leyline_supported` tag. | Ancient City chest loot (15%), Penchant Unique |
 
 ## Talent
@@ -68,7 +68,7 @@ Alveus is a single-level Talent and the **only Active Repair implementation**. I
 - Tailwind and Thermal Glide chest additions each use a 5% book chance (19 empty weight : 1 book weight).
 - Each newly created Wandering Trader has a 7% chance to receive one Tailwind enchanted-book offer.
 - The Wandering Trader offer costs 24 emeralds and has one stock.
-- No custom Librarian offer is registered. Preservation is classified as Penchant Uncommon, the category Penchant uses for natural Librarian purchases. Quarry remains Common; Thermal Glide, Tailwind, and Leyline remain Unique and are not added to the Librarian pool.
+- No custom Librarian offer is registered. Preservation is Penchant Common for direct Shield enchanting and is not in the Uncommon/Librarian pool. Quarry remains Common; Thermal Glide, Tailwind, and Leyline remain Unique.
 - The `test-100` profile is for automated testing only and is uploaded as a separately named artifact. It must never be distributed as the release JAR.
 
 ## Compatibility

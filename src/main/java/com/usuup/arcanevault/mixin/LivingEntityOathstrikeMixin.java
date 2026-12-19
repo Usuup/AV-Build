@@ -25,6 +25,6 @@ public abstract class LivingEntityOathstrikeMixin {
   LivingEntity target=(LivingEntity)(Object)this;
   float mitigated=OathstrikeService.applyFallDamageMitigation(target,source,damage);
   float criticalDamage=OathstrikeService.applyStrikeCritical(target,level,source,mitigated);
-  return OathstrikeService.applyParryVulnerability(target,criticalDamage);
+  return OathstrikeService.applyParryCounterAttack(target,source,OathstrikeService.applyParryVulnerability(target,criticalDamage));
  }
 }

@@ -165,14 +165,8 @@ public final class OathboundService {
         OathboundSavedData registry = OathboundSavedData.get(player.level().getServer());
         OathboundSavedData.WeaponRecord record = registry.getWeapon(id);
         if (record == null || !"sword".equals(record.weaponType())) return false;
-        boolean inInventory = false;
-        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-            if (id.equals(getWeaponUuid(player.getInventory().getItem(slot)))) {
-                inInventory = true;
-                break;
-            }
-        }
-        if (!inInventory) return false;
+        // Ownership is UUID-based, not hand/slot-based. This also validates stacks while
+        // they are carried, moved through hotbar/offhand, or temporarily inside an Anvil menu.
         if (!registry.isWeaponOwnedBy(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, id)
                 && !registry.claimLegacyWeapon(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, id)) return false;
         return registry.isWeaponOwnedBy(player.getUUID(), OathboundSavedData.WeaponCategory.SWORD, id);

@@ -33,8 +33,8 @@ EXPECTED_NO_LEVELING = {f"arcanevault:{name}" for name in ELYTRA_ENCHANTMENTS} |
     "arcanevault:oathstrike",
 }
 EXPECTED_DISABLED = {"arcanevault:oathstrike"}
-EXPECTED_COMMON = {"arcanevault:quarry"}
-EXPECTED_UNCOMMON = {"arcanevault:preservation"}
+EXPECTED_COMMON = {"arcanevault:quarry", "arcanevault:preservation"}
+EXPECTED_UNCOMMON: set[str] = set()
 DEFAULT_LEYLINE_ITEMS = {
     "#minecraft:enchantable/armor",
     "#minecraft:pickaxes",
@@ -304,8 +304,8 @@ def validate_preservation_enchantment(root: Path) -> None:
             f"{path}: unexpected enchantment translation key")
     require(data["supported_items"] == "minecraft:shield",
             f"{path}: Preservation must support Shield only")
-    require(data["primary_items"] == [],
-            f"{path}: Preservation must be exposed through Penchant, not vanilla enchanting")
+    require(data["primary_items"] == "minecraft:shield",
+            f"{path}: Preservation must target Shields directly for Penchant table enchanting")
 
     for field in ("weight", "max_level", "anvil_cost"):
         require_non_negative_int(data[field], f"{path}.{field}")
@@ -438,11 +438,18 @@ def validate_tags(root: Path) -> None:
     loot_books_path = root / "data" / "penchant" / "tags" / "enchantment" / "on_random_loot_books.json"
     treasure_path = root / "data" / "minecraft" / "tags" / "enchantment" / "treasure.json"
     thermal_path = root / "data" / "arcanevault" / "tags" / "block" / "thermal_sources.json"
+    enchanting_table_path = root / "data" / "minecraft" / "tags" / "enchantment" / "in_enchanting_table.json"
+    book_required_path = root / "data" / "penchant" / "tags" / "enchantment" / "book_required.json"
 
     require(tag_values(common_path) == EXPECTED_COMMON,
-            f"{common_path}: Quarry must be the ArcaneVault Common Penchant entry")
+            f"{common_path}: Quarry and Preservation must be direct Penchant Common table entries")
     require(tag_values(uncommon_path) == EXPECTED_UNCOMMON,
-            f"{uncommon_path}: Preservation must be the ArcaneVault Uncommon/Librarian Penchant entry")
+            f"{uncommon_path}: Preservation must not remain in the book-only Uncommon pool")
+    require(tag_values(enchanting_table_path) == {"arcanevault:quarry", "arcanevault:preservation"},
+            f"{enchanting_table_path}: Preservation must be directly eligible for enchanting tables")
+    if book_required_path.exists():
+        require("arcanevault:preservation" not in tag_values(book_required_path),
+                f"{book_required_path}: Preservation must not require a physical Enchanted Book")
     require(tag_values(unique_path) == EXPECTED_UNIQUE,
             f"{unique_path}: Unique Penchant entries do not match the approved set")
     require(tag_values(no_leveling_path) == EXPECTED_NO_LEVELING,

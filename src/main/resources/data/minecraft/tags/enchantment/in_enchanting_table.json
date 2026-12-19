@@ -1,6 +1,4 @@
 {
   "replace": false,
-  "values": [
-    "arcanevault:quarry"
-  ]
+  "values": ["arcanevault:quarry", "arcanevault:preservation"]
 }
