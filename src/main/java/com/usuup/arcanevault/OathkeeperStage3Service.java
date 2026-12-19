@@ -1424,6 +1424,17 @@ public final class OathkeeperStage3Service {
     }
 
     private static void performEvasiveRetreat(ServerLevel level, Skeleton boss, ServerPlayer target, CombatState state, long now) {
+        double distanceToTarget = boss.distanceTo(target);
+        if (distanceToTarget < 6.0D || distanceToTarget > 36.0D
+                || !boss.getSensing().hasLineOfSight(target)) {
+            state.retreatUsingHoe = false;
+            state.nextSwitch = now;
+            if (now >= state.nextNavigationUpdate) {
+                boss.getNavigation().moveTo(target, navigationSpeed(state.phaseTwo));
+                state.nextNavigationUpdate = now + 8L;
+            }
+            return;
+        }
         if (state.weapon != Weapon.CROSSBOW) {
             state.nextSwitch = now;
             switchWeapon(boss, state, Weapon.CROSSBOW, now);

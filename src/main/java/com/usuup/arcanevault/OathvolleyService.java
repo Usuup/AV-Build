@@ -183,6 +183,8 @@ public final class OathvolleyService {
  }
  public static void fireBossBasicRangedAttack(LivingEntity shooter,LivingEntity target,ServerLevel level,ItemStack crossbow){
   if(shooter==null||target==null||level==null||crossbow==null||crossbow.isEmpty()||target==shooter||!target.isAlive())return;
+  if(shooter instanceof net.minecraft.world.entity.monster.Skeleton boss
+    &&(boss.distanceTo(target)<6.0D||boss.distanceTo(target)>36.0D||!boss.getSensing().hasLineOfSight(target)))return;
   Vec3 origin=shooter.getEyePosition(),aim=predictAim(shooter,target,getPrecisionArrowVelocity());
   int shots=(shooter instanceof Husk remnant&&OathboundRemnantService.isRemnant(remnant))?3:getRapidFireShotCount(enchantmentLevel(crossbow,level,Enchantments.MULTISHOT));
   for(int i=0;i<shots;i++){
@@ -204,6 +206,8 @@ public final class OathvolleyService {
  }
  public static void startBossLightRapidFire(LivingEntity boss,LivingEntity target,ServerLevel level,ItemStack crossbow){
   if(boss==null||target==null||level==null||crossbow==null||crossbow.isEmpty()||target==boss||!target.isAlive())return;
+  if(!(boss instanceof net.minecraft.world.entity.Mob mob)||boss.distanceTo(target)<8.0D
+    ||boss.distanceTo(target)>32.0D||!mob.getSensing().hasLineOfSight(target))return;
   if(OathvolleyEnchantment.getLevel(crossbow)<1)return;
   BOSS_RAPID_FIRE.put(boss.getUUID(),new BossRapidFireState(target.getUUID(),crossbow.copy(),Integer.MAX_VALUE,level.getGameTime()+RAPID_FIRE_TICKS,level.getGameTime(),true));
  }
@@ -219,17 +223,22 @@ public final class OathvolleyService {
   if(boss==null||level==null)return;BossRapidFireState state=BOSS_RAPID_FIRE.get(boss.getUUID());if(state==null||now<state.nextShotTick)return;
   if(state.durationBased&&now>=state.endsAt){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
   net.minecraft.world.entity.Entity entity=level.getEntity(state.targetId);if(!(entity instanceof LivingEntity target)||target==boss||!target.isAlive()){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
+  if(state.durationBased&&(!(boss instanceof net.minecraft.world.entity.Mob mob)||boss.distanceTo(target)<8.0D
+    ||boss.distanceTo(target)>32.0D||!mob.getSensing().hasLineOfSight(target))){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
   fireRapid(boss,target,level,state.crossbow);
   state.nextShotTick=now+(state.durationBased?getFallenOathkeeperRapidFireIntervalTicks():getBossRapidFireIntervalTicks());
   level.playSound(null,boss.blockPosition(),SoundEvents.CROSSBOW_SHOOT,SoundSource.HOSTILE,0.8F,1.15F);
   if(!state.durationBased&&--state.remainingShots<=0)BOSS_RAPID_FIRE.remove(boss.getUUID());
  }
  public static void fireBossSkyfall(LivingEntity shooter,LivingEntity target,ServerLevel level){
-  if(shooter==null||target==null||level==null||!target.isAlive())return;
+  if(shooter==null||target==null||level==null||!target.isAlive()||shooter.distanceTo(target)<8.0D
+    ||shooter.distanceTo(target)>40.0D)return;
   fireSkyfall(shooter,target,level,getBossSkyfallDamageMultiplier());
  }
  public static void fireBossPinningBolt(LivingEntity shooter,LivingEntity target,ServerLevel level){
-  if(shooter==null||target==null||level==null||!target.isAlive())return;
+  if(shooter==null||target==null||level==null||!target.isAlive()||shooter.distanceTo(target)<6.0D
+    ||shooter.distanceTo(target)>36.0D||!(shooter instanceof net.minecraft.world.entity.Mob mob)
+    ||!mob.getSensing().hasLineOfSight(target))return;
   firePinning(shooter,target,level,1.0F);
  }
  private static final class BossRapidFireState{private final UUID targetId;private final ItemStack crossbow;private int remainingShots;private final long endsAt;private long nextShotTick;private final boolean durationBased;private BossRapidFireState(UUID targetId,ItemStack crossbow,int remainingShots,long endsAt,long now,boolean durationBased){this.targetId=targetId;this.crossbow=crossbow;this.remainingShots=remainingShots;this.endsAt=endsAt;this.nextShotTick=now;this.durationBased=durationBased;}}
