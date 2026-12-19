@@ -70,7 +70,7 @@ public final class OverworldSanctuaryGameTests implements CustomTestMethodInvoke
         helper.assertTrue(level.getBlockState(soulLantern).is(Blocks.SOUL_LANTERN)
                         && level.getBlockState(soulLantern).getValue(LanternBlock.HANGING),
                 "Soul Lanterns must remain untouched by Sanctuary cleanup.");
-        helper.assertTrue(level.getBlockState(gridFloor).is(Blocks.BLACK_STAINED_GLASS)
+        helper.assertTrue(level.getBlockState(gridFloor).equals(Blocks.STAINED_GLASS.black().defaultBlockState())
                         && level.getBlockState(gridFloor.below()).is(Blocks.REDSTONE_LAMP)
                         && level.getBlockState(gridFloor.below()).getValue(RedstoneLampBlock.LIT)
                         && level.getBlockState(gridFloor.below(2)).is(Blocks.REDSTONE_BLOCK),
