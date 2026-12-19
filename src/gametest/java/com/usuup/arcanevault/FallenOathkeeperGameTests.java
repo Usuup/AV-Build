@@ -637,6 +637,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
 
         boss.setPos(0.5D, 65.0D, 0.5D);
         OathkeeperStage3Service.equipWeaponForGameTest(level, boss, "CROSSBOW");
+        boss.setTarget(target);
+        boss.getSensing().tick();
         OathvolleyService.fireBossBasicRangedAttack(boss, target, level, boss.getMainHandItem());
 
         var basicArrows = level.getEntitiesOfClass(AbstractArrow.class, boss.getBoundingBox().inflate(3.0D),
@@ -1062,6 +1064,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                         && boss.getDeltaMovement().horizontalDistanceSqr() > 0.0D,
                 "Oathbreaker's Charge must execute Oathstrike V Lunge from the offhand sword while the axe stays in MAIN_HAND.");
         target.setPos(boss.getX() + 8.5D, boss.getY(), boss.getZ());
+        boss.setTarget(target);
+        boss.getSensing().tick();
         OathkeeperStage3Service.executeComboForGameTest(helper.getLevel(), boss, target, "VOLLEY_RUSH");
         var comboVolley = helper.getLevel().getEntitiesOfClass(AbstractArrow.class, boss.getBoundingBox().inflate(3.0D),
                 arrow -> arrow.isAlive());

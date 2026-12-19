@@ -71,5 +71,6 @@
   "item.arcanevault.karsha": "Karsha",
   "lore.arcanevault.karsha.1": "An ancient gold coin from a forgotten vault.",
   "lore.arcanevault.karsha.2": "Placeholder item for the ArcaneVault currency foundation.",
-  "lore.arcanevault.karsha.3": "Concept foundation only; not yet used for purchases."
+  "lore.arcanevault.karsha.3": "Concept foundation only; not yet used for purchases.",
+  "death.attack.arcanevault.lunge_piercing": "%1$s was pierced by %2$s"
 }

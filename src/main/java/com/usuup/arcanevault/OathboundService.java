@@ -370,8 +370,20 @@ public final class OathboundService {
             if (reward == null || reward.isEmpty()) continue;
             ItemStack remaining = reward.copy();
             if (onlinePlayer != null && onlinePlayer.isAlive() && onlinePlayer.level().getServer() == server) {
-                onlinePlayer.getInventory().add(remaining);
-                onlinePlayer.getInventory().setChanged();
+                var inventory = onlinePlayer.getInventory();
+                while (!remaining.isEmpty()) {
+                    int emptySlot = -1;
+                    for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+                        if (inventory.getItem(slot).isEmpty()) {
+                            emptySlot = slot;
+                            break;
+                        }
+                    }
+                    if (emptySlot < 0) break;
+                    int moveCount = Math.min(remaining.getCount(), remaining.getMaxStackSize());
+                    inventory.setItem(emptySlot, remaining.split(moveCount));
+                }
+                inventory.setChanged();
             }
             if (!remaining.isEmpty()) registry.queueSoulbound(playerId, remaining);
         }

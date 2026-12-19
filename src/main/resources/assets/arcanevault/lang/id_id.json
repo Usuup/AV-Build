@@ -25,5 +25,6 @@
   "item.arcanevault.karsha": "Karsha",
   "lore.arcanevault.karsha.1": "Koin emas kuno dari brankas yang terlupakan.",
   "lore.arcanevault.karsha.2": "Item placeholder untuk fondasi mata uang ArcaneVault.",
-  "lore.arcanevault.karsha.3": "Fondasi konsep awal; belum digunakan untuk transaksi."
+  "lore.arcanevault.karsha.3": "Fondasi konsep awal; belum digunakan untuk transaksi.",
+  "death.attack.arcanevault.lunge_piercing": "%1$s tertusuk oleh %2$s"
 }

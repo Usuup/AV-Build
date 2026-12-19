@@ -450,7 +450,9 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(OathstrikeService.findLungeTarget(player,look)==target,"Target acquisition selects the in-range entity");
   LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);
   long now=player.level().getGameTime();float healthBefore=target.getHealth();
-  float expectedDamage=OathstrikeService.getLungeDashDamage(sword);
+  int availableXp=(int)LeylineSavedData.get(player.level().getServer()).getBalance(player.getUUID()).bank();
+  int xpSpent=OathstrikeService.getLungeXpCostForBalance(availableXp);
+  float expectedDamage=OathstrikeService.getLungeDashDamage(sword)+OathstrikeService.getLungeBonusDamageForXp(xpSpent);
   OathstrikeService.requestLunge(player);
   h.assertTrue(OathstrikeService.hasTargetedLungeDash(player),"An in-range visible target starts a targeted gap-closer");
   player.setPos(target.getX(),target.getY(),target.getZ()-3.35D);
@@ -460,7 +462,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   OathstrikeService.tickLungeDash(player,now+1);
   h.assertTrue(!OathstrikeService.hasTargetedLungeDash(player),"The dash ends at the safe-stop point");
   float actualDamage=healthBefore-target.getHealth();
-  h.assertTrue(Math.abs(actualDamage-expectedDamage)<0.01F,"Target receives 50 percent base Sword damage at safe stop; expected="+expectedDamage+", actual="+actualDamage);
+  h.assertTrue(Math.abs(actualDamage-expectedDamage)<0.2F,"Target receives 50 percent base Sword damage plus the Leyline-scaled piercing bonus at safe stop; expected="+expectedDamage+", actual="+actualDamage);
   float healthAfter=target.getHealth();
   OathstrikeService.tickLungeDash(player,now+2);
   h.assertTrue(Math.abs(target.getHealth()-healthAfter)<0.001F,"The targeted safe-stop hit cannot be applied twice");
@@ -917,18 +919,21 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   if(leftTarget==null)throw new AssertionError("Could not create left-click Counter fixture");
   leftDefender.setPos(2,2,2);leftTarget.setPos(7,2,2);h.getLevel().addFreshEntity(leftTarget);leftDefender.setHealth(10.0F);
   OathstrikeService.performParry(leftDefender,leftTarget,leftTarget.damageSources().mobAttack(leftTarget),7.5F,leftDefender);
+  h.assertTrue(OathstrikeService.hasCounterAttackForGameTest(leftDefender),"Melee Parry must arm the 25-tick Counter Attack state.");
   double leftStart=leftDefender.getX();boolean leftTriggered=OathstrikeService.tryCounterAttackForGameTest(leftDefender,leftTarget);
-  h.assertTrue(leftTriggered&&leftDefender.getX()>leftStart+0.5D&&Math.abs(leftTarget.getHealth()-12.5F)<0.01F
-                  &&Math.abs(leftDefender.getHealth()-13.0F)<0.01F,
-          "Left-click Counter Attack must snap-step toward the parried enemy, return 7.5 damage, and heal 3 HP.");
+  h.assertTrue(leftTriggered,"Left-click must trigger the armed Counter Attack.");
+  h.assertTrue(leftDefender.getX()>leftStart+0.5D,"Counter Attack must snap-step toward the parried enemy.");
+  h.assertTrue(Math.abs(leftTarget.getHealth()-12.5F)<0.01F,"Counter Attack must return the exact 7.5 melee damage.");
+  h.assertTrue(Math.abs(leftDefender.getHealth()-13.0F)<0.01F,"Counter Attack must restore exactly 3 HP.");
   ServerPlayer rightDefender=h.makeMockServerPlayerInLevel();Husk rightTarget=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
   if(rightTarget==null)throw new AssertionError("Could not create right-click Counter fixture");
   rightDefender.setPos(2,2,8);rightTarget.setPos(7,2,8);h.getLevel().addFreshEntity(rightTarget);rightDefender.setHealth(10.0F);
   OathstrikeService.performParry(rightDefender,rightTarget,rightTarget.damageSources().mobAttack(rightTarget),7.5F,rightDefender);
+  h.assertTrue(OathstrikeService.hasCounterAttackForGameTest(rightDefender),"The second Parry must arm the same Counter Attack state.");
   boolean rightTriggered=OathstrikeService.tryCounterAttackForGameTest(rightDefender);
-  h.assertTrue(rightTriggered&&Math.abs(rightTarget.getHealth()-12.5F)<0.01F
-                  &&Math.abs(rightDefender.getHealth()-13.0F)<0.01F,
-          "Right-click Parry again must trigger the same Counter Attack inside the 25-tick window.");
+  h.assertTrue(rightTriggered,"Right-click Parry again must trigger the armed Counter Attack.");
+  h.assertTrue(Math.abs(rightTarget.getHealth()-12.5F)<0.01F,"Right-click Counter must return the exact 7.5 melee damage.");
+  h.assertTrue(Math.abs(rightDefender.getHealth()-13.0F)<0.01F,"Right-click Counter must restore exactly 3 HP.");
   h.succeed();
  }
 

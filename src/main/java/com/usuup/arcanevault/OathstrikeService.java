@@ -30,6 +30,7 @@ import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.phys.AABB;
@@ -51,6 +52,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.Locale;
 public final class OathstrikeService {
+ private static final ResourceKey<net.minecraft.world.damagesource.DamageType> LUNGE_PIERCING_DAMAGE_TYPE = ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "lunge_piercing"));
  public static final int PARRY_WINDOW_TICKS=40,PARRY_STUN_TICKS=40;
  public static final int PARRY_HEARTBEAT_TIMEOUT_TICKS=12;
  public static final int PARRY_SUCCESS_COOLDOWN_TICKS=4;
@@ -528,7 +530,7 @@ public final class OathstrikeService {
  private static boolean damageTargetedLunge(ServerPlayer player,ServerLevel level,LivingEntity target,int xpSpent){
   float damage=getLungeDashDamage(player.getMainHandItem());if(damage<=0.0F||!target.isAlive())return false;
   boolean didHit=false,bonusHit=false;LUNGE_DAMAGE.set(true);
-  try{didHit=target.hurtServer(level,player.damageSources().playerAttack(player),damage);float piercing=getLungeArmorPiercingBonusDamage(xpSpent);if(piercing>0.0F){Holder<net.minecraft.world.damagesource.DamageType> magic=level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.MAGIC);bonusHit=target.hurtServer(level,new DamageSource(magic,player,player),piercing);}}finally{LUNGE_DAMAGE.set(false);}
+  try{didHit=target.hurtServer(level,player.damageSources().playerAttack(player),damage);float piercing=getLungeArmorPiercingBonusDamage(xpSpent);if(piercing>0.0F){Holder<net.minecraft.world.damagesource.DamageType> piercingType=level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(LUNGE_PIERCING_DAMAGE_TYPE);bonusHit=target.hurtServer(level,new DamageSource(piercingType,player,player),piercing);}}finally{LUNGE_DAMAGE.set(false);}
   if(didHit){
    level.sendParticles(ParticleTypes.SWEEP_ATTACK,target.getX(),target.getY()+target.getBbHeight()*0.55D,target.getZ(),1,0.0D,0.0D,0.0D,0.0D);
    level.sendParticles(ParticleTypes.CRIT,target.getX(),target.getY()+target.getBbHeight()*0.55D,target.getZ(),5,0.18D,0.18D,0.18D,0.02D);
@@ -548,7 +550,7 @@ public final class OathstrikeService {
    double radius=LUNGE_DASH_HIT_RADIUS+target.getBbWidth()*0.5D;
    if(!isWithinDashSegment(center,start,end,radius))continue;
    LUNGE_DAMAGE.set(true);
-   try{target.hurtServer(level,player.damageSources().playerAttack(player),damage);float piercing=getLungeArmorPiercingBonusDamage(xpSpent);if(piercing>0.0F){Holder<net.minecraft.world.damagesource.DamageType> magic=level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(DamageTypes.MAGIC);target.hurtServer(level,new DamageSource(magic,player,player),piercing);}}
+   try{target.hurtServer(level,player.damageSources().playerAttack(player),damage);float piercing=getLungeArmorPiercingBonusDamage(xpSpent);if(piercing>0.0F){Holder<net.minecraft.world.damagesource.DamageType> piercingType=level.registryAccess().lookupOrThrow(Registries.DAMAGE_TYPE).getOrThrow(LUNGE_PIERCING_DAMAGE_TYPE);target.hurtServer(level,new DamageSource(piercingType,player,player),piercing);}}
    finally{LUNGE_DAMAGE.set(false);}
   }
  }
@@ -909,8 +911,9 @@ public final class OathstrikeService {
  public static boolean tryCounterAttack(ServerPlayer defender,Entity requestedTarget){
   if(defender==null||!defender.isAlive()||!(defender.level() instanceof ServerLevel level))return false;CounterAttackState state=COUNTER_ATTACKS.get(defender.getUUID());if(state==null)return false;
   if(level.getGameTime()>=state.expiresAt){COUNTER_ATTACKS.remove(defender.getUUID());return false;}Entity found=requestedTarget==null?level.getEntity(state.targetId):requestedTarget;
-  if(!(found instanceof LivingEntity target)||!target.isAlive()||!target.getUUID().equals(state.targetId)||target.level()!=level||!defender.hasLineOfSight(target))return false;
+  if(!(found instanceof LivingEntity target)||!target.isAlive()||!target.getUUID().equals(state.targetId)||target.level()!=level)return false;
   Vec3 offset=target.position().subtract(defender.position());Vec3 horizontal=new Vec3(offset.x,0,offset.z);if(horizontal.lengthSqr()>1.0E-8D){double step=Math.min(2.0D,Math.max(0.0D,horizontal.length()-1.8D));if(step>0.0D)defender.move(MoverType.SELF,horizontal.normalize().scale(step));}
+  if(!defender.hasLineOfSight(target))return false;
   defender.connection.send(new ClientboundSetEntityMotionPacket(defender));defender.swing(InteractionHand.MAIN_HAND,SwingAnimation.DEFAULT,true);boolean hit=target.hurtServer(level,defender.damageSources().playerAttack(defender),1.0F);if(!hit)COUNTER_ATTACKS.remove(defender.getUUID());return hit;
  }
  private static void playCounterAttackEffects(ServerLevel level,LivingEntity defender,LivingEntity target){

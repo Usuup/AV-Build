@@ -123,7 +123,8 @@ public final class OathvolleyService {
  public static int getRapidFireShotCount(int multishotLevel){return 1+2*Math.max(0,multishotLevel);}
  public static double getMultishotFanYawOffset(int shotIndex,int shotCount){if(shotCount<=1)return 0.0D;double step=Math.min(10.0D,60.0D/(shotCount-1));return (shotIndex-(shotCount-1)/2.0D)*step;}
  private static boolean hasBossLineOfSight(LivingEntity shooter,LivingEntity target){
-  return !(shooter instanceof Mob mob)||mob.getSensing().hasLineOfSight(target);
+  return !OathkeeperStage3Service.isOathkeeperBossForVolley(shooter)
+       || !(shooter instanceof Mob mob) || mob.getSensing().hasLineOfSight(target);
  }
  private static Vec3 predictAim(LivingEntity shooter,LivingEntity target,double speed){
   Vec3 origin=shooter.getEyePosition();
@@ -141,7 +142,7 @@ public final class OathvolleyService {
  }
  private static void fireRapid(ServerPlayer p,LivingEntity target,ServerLevel level){fireRapid(p,target,level,p.getMainHandItem());}
  private static void fireRapid(LivingEntity shooter,LivingEntity target,ServerLevel level,ItemStack bow){
-  if(shooter instanceof Mob mob&&!mob.getSensing().hasLineOfSight(target))return;
+  if(OathkeeperStage3Service.isOathkeeperBossForVolley(shooter)&&shooter instanceof Mob mob&&!mob.getSensing().hasLineOfSight(target))return;
   Vec3 origin=shooter.getEyePosition(),aim=predictAim(shooter,target,getRapidFireVelocity());
   int multishot=enchantmentLevel(bow,level,Enchantments.MULTISHOT);
   int shots=(shooter instanceof Husk remnant&&OathboundRemnantService.isRemnant(remnant))||OathkeeperStage3Service.isOathkeeperBossForVolley(shooter)?3:getRapidFireShotCount(multishot);
@@ -247,7 +248,7 @@ public final class OathvolleyService {
  }
  public static void startBossLightRapidFire(LivingEntity boss,LivingEntity target,ServerLevel level,ItemStack crossbow){
   if(boss==null||target==null||level==null||crossbow==null||crossbow.isEmpty()||target==boss||!target.isAlive())return;
-  if(boss instanceof Mob mob&&!mob.getSensing().hasLineOfSight(target))return;
+  if(OathkeeperStage3Service.isOathkeeperBossForVolley(boss)&&boss instanceof Mob mob&&!mob.getSensing().hasLineOfSight(target))return;
   if(OathkeeperStage3Service.isOathkeeperBossForVolley(boss)&&(boss.distanceTo(target)<8.0D||boss.distanceTo(target)>32.0D))return;
   if(OathvolleyEnchantment.getLevel(crossbow)<1)return;
   BOSS_RAPID_FIRE.put(boss.getUUID(),new BossRapidFireState(target.getUUID(),crossbow.copy(),Integer.MAX_VALUE,level.getGameTime()+RAPID_FIRE_TICKS,level.getGameTime(),true));
@@ -267,9 +268,9 @@ public final class OathvolleyService {
   if(state.durationBased&&now>=state.endsAt){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
   Entity entity=level.getEntity(state.targetId);
   if(!(entity instanceof LivingEntity target)||target==boss||!target.isAlive()){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
-  if(state.durationBased&&((boss instanceof Mob mob&&!mob.getSensing().hasLineOfSight(target))
-      ||(OathkeeperStage3Service.isOathkeeperBossForVolley(boss)
-      &&(boss.distanceTo(target)<8.0D||boss.distanceTo(target)>32.0D)))){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
+  if(state.durationBased&&OathkeeperStage3Service.isOathkeeperBossForVolley(boss)
+      &&((boss instanceof Mob mob&&!mob.getSensing().hasLineOfSight(target))
+      ||boss.distanceTo(target)<8.0D||boss.distanceTo(target)>32.0D)){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
   fireRapid(boss,target,level,state.crossbow);
   long interval=state.durationBased
       ?(OathkeeperStage3Service.isOathkeeperBossForVolley(boss)?getFallenOathkeeperRapidFireIntervalTicks():getRemnantRapidFireIntervalTicks())
