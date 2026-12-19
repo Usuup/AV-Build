@@ -263,6 +263,37 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
         helper.succeed();
     }
 
+    @GameTest
+    public void soulboundOwnerCanRecoverBladeAndJoinReconciliationRemovesDuplicateDrops(GameTestHelper helper) {
+        ServerPlayer owner = helper.makeMockServerPlayerInLevel();
+        owner.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        owner.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+        UUID weapon = OathboundService.initializeOathboundForAdmin(owner);
+        helper.assertTrue(weapon != null, "The owner sword must receive a persistent UUID.");
+        ItemStack sword = owner.getMainHandItem().copy();
+        OathboundSavedData registry = OathboundSavedData.get(owner.level().getServer());
+        helper.assertTrue(owner.getUUID().equals(registry.getWeaponOwner(weapon)),
+                "The persistent forge registry must resolve the original sword owner.");
+        ServerPlayer stranger = helper.makeMockServerPlayerInLevel();
+        helper.assertTrue(OathboundService.mayPickupOathbound(owner, sword)
+                        && !OathboundService.mayPickupOathbound(stranger, sword),
+                "The original owner may always pick up the sword; other players remain blocked.");
+
+        registry.queueSoulbound(owner.getUUID(), sword);
+        owner.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        ItemEntity duplicateDrop = new ItemEntity(owner.level(), owner.getX() + 1.0D,
+                owner.getY(), owner.getZ(), sword.copy());
+        owner.level().addFreshEntity(duplicateDrop);
+        OathboundService.restoreSoulbound(owner);
+        helper.assertTrue(OathboundService.hasWeaponUuidInInventory(owner, weapon),
+                "Join/respawn reconciliation must restore the queued sword to its owner.");
+        helper.assertTrue(duplicateDrop.isRemoved(),
+                "A duplicate world drop must be removed after the inventory copy is restored.");
+        helper.assertTrue(registry.takePendingSoulbound(owner.getUUID()).isEmpty(),
+                "A successfully restored sword must be removed from the pending Soulbound queue.");
+        helper.succeed();
+    }
+
     @Override
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);

@@ -207,11 +207,11 @@ public final class OathkeeperStage3Service {
     }
 
     private static boolean allowBossDamage(LivingEntity victim, net.minecraft.world.damagesource.DamageSource source, float amount) {
-        Entity attacker = source.getEntity();
+        Entity damageOwner = source.getEntity();
         Entity direct = source.getDirectEntity();
-        if (direct instanceof Projectile projectile && projectile.getOwner() != null) attacker = projectile.getOwner();
-        if (attacker instanceof Skeleton attackingBoss && isBoss(attackingBoss) && isOwnedSummon(victim)) return false;
-        if (isOwnedSummon(attacker) && victim instanceof Skeleton defendingBoss && isBoss(defendingBoss)) return false;
+        if (direct instanceof Projectile projectile && projectile.getOwner() != null) damageOwner = projectile.getOwner();
+        if (damageOwner instanceof Skeleton attackingBoss && isBoss(attackingBoss) && isOwnedSummon(victim)) return false;
+        if (isOwnedSummon(damageOwner) && victim instanceof Skeleton defendingBoss && isBoss(defendingBoss)) return false;
         if (victim instanceof ServerPlayer player && source.getEntity() instanceof Skeleton boss && isBoss(boss)) {
             CombatState state = STATES.get(boss.getUUID());
             long now = player.level().getGameTime();

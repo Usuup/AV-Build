@@ -2,7 +2,6 @@ package com.usuup.arcanevault.mixin;
 
 import com.usuup.arcanevault.OathboundService;
 import com.usuup.arcanevault.OathkeeperStage3Service;
-import com.usuup.arcanevault.OathboundSavedData;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
@@ -63,14 +62,8 @@ public abstract class ItemEntityOathboundMixin {
     @Inject(method = "playerTouch", at = @At("HEAD"), cancellable = true)
     private void arcanevault$allowOnlyRegisteredOwnerToPickUpOathbound(Player player, CallbackInfo ci) {
         ItemEntity entity = (ItemEntity) (Object) this;
-        if (!OathboundService.isOathbound(entity.getItem()) || !(player instanceof ServerPlayer serverPlayer)) return;
-        java.util.UUID weaponId = OathboundService.getWeaponUuid(entity.getItem());
-        if (weaponId == null) return;
-        net.minecraft.server.MinecraftServer server = serverPlayer.level().getServer();
-        if (server == null) return;
-        java.util.UUID owner = OathboundSavedData.get(server).getWeaponOwner(weaponId);
-        // The registered owner is always allowed to recover their own dropped blade.
-        if (owner != null && !owner.equals(serverPlayer.getUUID())) ci.cancel();
+        if (player instanceof ServerPlayer serverPlayer
+                && !OathboundService.mayPickupOathbound(serverPlayer, entity.getItem())) ci.cancel();
     }
 
     @Inject(method = "ignoreExplosion", at = @At("HEAD"), cancellable = true)

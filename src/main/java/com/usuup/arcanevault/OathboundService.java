@@ -394,6 +394,15 @@ public final class OathboundService {
         registry.markDirty();
     }
 
+    public static boolean mayPickupOathbound(ServerPlayer player, ItemStack stack) {
+        if (player == null || !isOathbound(stack)) return true;
+        UUID weaponId = getWeaponUuid(stack);
+        MinecraftServer server = player.level().getServer();
+        if (weaponId == null || server == null) return true;
+        UUID owner = OathboundSavedData.get(server).getWeaponOwner(weaponId);
+        return owner == null || owner.equals(player.getUUID());
+    }
+
     public static boolean hasWeaponUuidInInventory(ServerPlayer player, UUID weaponId) {
         if (player == null || weaponId == null) return false;
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
