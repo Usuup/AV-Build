@@ -870,32 +870,44 @@ public final class OathkeeperStage3Service {
             s.nextBasicRangedShot = now + 40L;
         }
         if (s.twinDashStacks > 0 && now >= s.twinDashNextAt) {
-            Vec3 dash = target.position().subtract(boss.position());
-            Vec3 horizontal = new Vec3(dash.x, 0.0D, dash.z).normalize();
-            double travelled = s.twinDashStart == null ? 0.0D : boss.position().distanceTo(s.twinDashStart);
-            double remaining = Math.max(0.0D, TWIN_OATH_DASH_DISTANCE - travelled);
-            if (remaining <= 0.0D) {
+            if (!boss.getSensing().hasLineOfSight(target)) {
                 s.twinDashStacks = 0;
                 boss.setDeltaMovement(boss.getDeltaMovement().multiply(0.0D, 1.0D, 0.0D));
+                boss.getNavigation().moveTo(target, navigationSpeed(s.phaseTwo));
+                s.nextNavigationUpdate = now + 8L;
             } else {
-                boss.setDeltaMovement(horizontal.scale(Math.min(2.3D, remaining / 4.0D)).add(0.0D, 0.06D, 0.0D));
-                if (boss.distanceTo(target) <= 4.0D) damageIfNear(level, boss, target, 8.0F, 4.0D);
+                Vec3 dash = target.position().subtract(boss.position());
+                Vec3 horizontal = new Vec3(dash.x, 0.0D, dash.z).normalize();
+                double travelled = s.twinDashStart == null ? 0.0D : boss.position().distanceTo(s.twinDashStart);
+                double remaining = Math.max(0.0D, TWIN_OATH_DASH_DISTANCE - travelled);
+                if (remaining <= 0.0D) {
+                    s.twinDashStacks = 0;
+                    boss.setDeltaMovement(boss.getDeltaMovement().multiply(0.0D, 1.0D, 0.0D));
+                } else {
+                    boss.setDeltaMovement(horizontal.scale(Math.min(2.3D, remaining / 4.0D)).add(0.0D, 0.06D, 0.0D));
+                    if (boss.distanceTo(target) <= 4.0D) damageIfNear(level, boss, target, 8.0F, 4.0D);
+                }
+                level.sendParticles(ParticleTypes.SWEEP_ATTACK, boss.getX(), boss.getY() + 0.6D, boss.getZ(),
+                        8, 0.45D, 0.35D, 0.45D, 0.02D);
+                s.twinDashStacks--;
+                s.twinDashNextAt = now + 4L;
             }
-            level.sendParticles(ParticleTypes.SWEEP_ATTACK, boss.getX(), boss.getY() + 0.6D, boss.getZ(),
-                    8, 0.45D, 0.35D, 0.45D, 0.02D);
-            s.twinDashStacks--;
-            s.twinDashNextAt = now + 4L;
         }
         if (s.dashImpactPending && now >= s.dashImpactAt) {
             s.dashImpactPending = false;
-            damageIfNear(level, boss, target, 12.0F, 3.5D);
-            level.sendParticles(ParticleTypes.SWEEP_ATTACK, boss.getX(), boss.getY() + 0.5D, boss.getZ(),
-                    14, 0.5D, 0.35D, 0.5D, 0.02D);
+            if (boss.getSensing().hasLineOfSight(target)) {
+                damageIfNear(level, boss, target, 12.0F, 3.5D);
+                level.sendParticles(ParticleTypes.SWEEP_ATTACK, boss.getX(), boss.getY() + 0.5D, boss.getZ(),
+                        14, 0.5D, 0.35D, 0.5D, 0.02D);
+            } else {
+                boss.getNavigation().moveTo(target, navigationSpeed(s.phaseTwo));
+            }
         }
         if (s.comboFollowupPending && now >= s.comboFollowupAt) {
             s.comboFollowupPending = false;
-            if (target.isAlive()) {
-                switch (s.comboFollowupSkill == null ? Skill.TWIN_OATH : s.comboFollowupSkill) {
+            Skill followup = s.comboFollowupSkill == null ? Skill.TWIN_OATH : s.comboFollowupSkill;
+            if (target.isAlive() && (followup == Skill.GRAVE_CLEAVE || boss.getSensing().hasLineOfSight(target))) {
+                switch (followup) {
                     case OATHBREAKERS_CHARGE -> {
                         damageIfNear(level, boss, target, SHATTER_GUARD_DAMAGE + 3.0F, 3.8D);
                         target.getCooldowns().addCooldown(new ItemStack(Items.SHIELD), 100);
@@ -904,6 +916,8 @@ public final class OathkeeperStage3Service {
                     case GRAVE_CLEAVE -> summonUndead(level, boss, target, 2, 2, findLandingPosition(level, target));
                     default -> damageIfNear(level, boss, target, 8.0F, 3.2D);
                 }
+            } else if (target.isAlive()) {
+                boss.getNavigation().moveTo(target, navigationSpeed(s.phaseTwo));
             }
             level.sendParticles(ParticleTypes.SWEEP_ATTACK, boss.getX(), boss.getY() + 0.6D, boss.getZ(),
                     10, 0.45D, 0.35D, 0.45D, 0.02D);

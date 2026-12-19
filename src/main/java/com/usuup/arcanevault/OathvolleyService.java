@@ -183,8 +183,8 @@ public final class OathvolleyService {
  }
  public static void fireBossBasicRangedAttack(LivingEntity shooter,LivingEntity target,ServerLevel level,ItemStack crossbow){
   if(shooter==null||target==null||level==null||crossbow==null||crossbow.isEmpty()||target==shooter||!target.isAlive())return;
-  if(shooter instanceof net.minecraft.world.entity.monster.Skeleton boss
-    &&(boss.distanceTo(target)<6.0D||boss.distanceTo(target)>36.0D||!boss.getSensing().hasLineOfSight(target)))return;
+  if(shooter instanceof net.minecraft.world.entity.Mob mob
+    &&(shooter.distanceTo(target)<6.0D||shooter.distanceTo(target)>36.0D||!mob.getSensing().hasLineOfSight(target)))return;
   Vec3 origin=shooter.getEyePosition(),aim=predictAim(shooter,target,getPrecisionArrowVelocity());
   int shots=(shooter instanceof Husk remnant&&OathboundRemnantService.isRemnant(remnant))?3:getRapidFireShotCount(enchantmentLevel(crossbow,level,Enchantments.MULTISHOT));
   for(int i=0;i<shots;i++){
