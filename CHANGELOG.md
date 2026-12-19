@@ -1,3 +1,12 @@
+## Stage 4.5 — Universal Leyline, Void Arena Safety & Samsara Oathkeeper (19 December 2026)
+
+- Pinned ArcaneVault source: `f7d12c495a1f95e33145d70a68b2bfd3d6c016b4`; AV-Build mirror commit: `ffe78aead9dcb4013bba00e780313d4d386fb5d7`.
+- Build **#803 — SUCCESS**: https://github.com/Usuup/AV-Build/actions/runs/50435816025.
+- GameTest **#649 — SUCCESS, 164/164 required tests passed**: https://github.com/Usuup/AV-Build/actions/runs/50435816033.
+- Artifact `AV-test-Oathbound-Stage2-Combat-Revision` contains `arcane-vault-2.7.0.jar`: https://github.com/Usuup/AV-Build/actions/runs/50435816025/artifacts/17288745413.
+- Mirror synced universal Leyline durability eligibility, persisted Void Arena death inventory restoration, interactive portal confirmation, spawn/fortress Soul Lantern updates, 3-phase 1,000-HP Samsara, five dual-wield combos, boss Parry/health-aware AI, FOLLOW_RANGE 128 and dynamic 21-arrow Multishot X.
+- The NBT restoration-from-Base64 workflow remains intact; `oathkeeper_arena.nbt` was not changed or uploaded. `.github/workflows` remains exclusively in AV-Build, and `CustomAnvilTransaction.java` plus its source-only GameTest references remain excluded from the public mirror.
+
 ## Stage 4.4 — Void Arena Floor Lighting & Oathkeeper Ranged Fix (18 December 2026)
 
 - Mirror commit: `5e2e5f0fc98da817379e30eb07f427071fd8b6d8`; pinned ArcaneVault source snapshot: `a22d9250462f491936602f3b737b6e5d19e458bc`.
