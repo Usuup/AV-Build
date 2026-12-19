@@ -140,6 +140,17 @@ public final class OathboundSavedData extends SavedData {
   return value.equals(forgeOwnership.get(forgeKey(player,category)))
    ||value.equals(forgeOwnership.get(forgeWeaponKey(player,category,weapon)));
  }
+ public UUID getWeaponOwner(UUID weapon){
+  if(weapon==null)return null;
+  String value=weapon.toString();
+  for(Map.Entry<String,String> entry:forgeOwnership.entrySet()){
+   if(!value.equals(entry.getValue())&&!entry.getKey().endsWith("|"+value))continue;
+   int separator=entry.getKey().indexOf('|');
+   if(separator<=0)continue;
+   try{return UUID.fromString(entry.getKey().substring(0,separator));}catch(IllegalArgumentException ignored){}
+  }
+  return null;
+ }
  public boolean claimLegacyWeapon(UUID player,String category,UUID weapon){
   if(player==null||category==null||weapon==null)return false;
   WeaponRecord record=getWeapon(weapon);

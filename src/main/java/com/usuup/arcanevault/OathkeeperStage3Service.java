@@ -207,6 +207,11 @@ public final class OathkeeperStage3Service {
     }
 
     private static boolean allowBossDamage(LivingEntity victim, net.minecraft.world.damagesource.DamageSource source, float amount) {
+        Entity attacker = source.getEntity();
+        Entity direct = source.getDirectEntity();
+        if (direct instanceof Projectile projectile && projectile.getOwner() != null) attacker = projectile.getOwner();
+        if (attacker instanceof Skeleton attackingBoss && isBoss(attackingBoss) && isOwnedSummon(victim)) return false;
+        if (isOwnedSummon(attacker) && victim instanceof Skeleton defendingBoss && isBoss(defendingBoss)) return false;
         if (victim instanceof ServerPlayer player && source.getEntity() instanceof Skeleton boss && isBoss(boss)) {
             CombatState state = STATES.get(boss.getUUID());
             long now = player.level().getGameTime();
@@ -565,9 +570,17 @@ public final class OathkeeperStage3Service {
     }
 
     private static boolean isBoss(Skeleton boss) {
-        if (boss == null) return false;
+        if (boss == null || boss.level().isClientSide() || !(boss.level() instanceof ServerLevel)) return false;
         if (BOSS_IDS.contains(boss.getUUID())) return true;
-        return OathkeeperStage3SavedData.get(boss.level().getServer()).findByBoss(boss.getUUID()) != null;
+        OathkeeperStage3SavedData saved = OathkeeperStage3SavedData.get(boss.level().getServer());
+        return saved != null && saved.findByBoss(boss.getUUID()) != null;
+    }
+
+    private static boolean isOwnedSummon(Entity entity) {
+        if (entity == null) return false;
+        UUID id = entity.getUUID();
+        for (Set<UUID> owned : SUMMONS.values()) if (owned.contains(id)) return true;
+        return false;
     }
 
     private static void tick(MinecraftServer server) {
@@ -832,7 +845,8 @@ public final class OathkeeperStage3Service {
         if (s.pendingSkill == null && !s.comboActive) {
             Weapon contextual = chooseContextualWeapon(distance, target, s, boss.hasLineOfSight(target), now);
             switchWeapon(boss, s, contextual, now);
-            if (now >= s.nextNavigationUpdate && distance > 2.8D) {
+            boolean hasLineOfSight = boss.getSensing().hasLineOfSight(target);
+            if (now >= s.nextNavigationUpdate && (distance > 2.8D || !hasLineOfSight)) {
                 boss.getNavigation().moveTo(target, navigationSpeed(s.phaseTwo));
                 s.nextNavigationUpdate = now + 8L;
             }
@@ -849,7 +863,9 @@ public final class OathkeeperStage3Service {
             performEvasiveRetreat(level, boss, target, s, now);
             return;
         }
-        if (s.weapon == Weapon.CROSSBOW && distance > 8.0D && s.pendingSkill == null && now >= s.nextBasicRangedShot) {
+        if (s.weapon == Weapon.CROSSBOW && distance >= 6.0D && distance <= 36.0D
+                && boss.getSensing().hasLineOfSight(target)
+                && s.pendingSkill == null && now >= s.nextBasicRangedShot) {
             OathvolleyService.fireBossBasicRangedAttack(boss, target, level, boss.getMainHandItem());
             s.nextBasicRangedShot = now + 40L;
         }
@@ -902,6 +918,11 @@ public final class OathkeeperStage3Service {
             if (now >= s.pendingSkillAt) {
                 Skill pending = s.pendingSkill;
                 s.pendingSkill = null;
+                if (!canExecuteSkillAtCurrentRange(boss, target, pending)) {
+                    boss.getNavigation().moveTo(target, navigationSpeed(s.phaseTwo));
+                    s.nextSkill = now + 10L;
+                    return;
+                }
                 executeSkill(level, boss, target, s, pending, now);
             }
             return;
@@ -1191,6 +1212,11 @@ public final class OathkeeperStage3Service {
                     : chooseSkill(s.weapon, boss.distanceTo(p), p, s);
         }
         if (skill == null) { s.nextSkill = now + 20L; return; }
+        if (!canExecuteSkillAtCurrentRange(boss, p, skill)) {
+            boss.getNavigation().moveTo(p, navigationSpeed(s.phaseTwo));
+            s.nextSkill = now + 10L;
+            return;
+        }
         s.lastSkill = skill;
         if (isDualWieldCombo(skill)) equipComboLoadout(level, boss, s, skill, now);
         s.pendingSkill = skill;
@@ -1198,6 +1224,60 @@ public final class OathkeeperStage3Service {
         s.heavyTelegraphUntil = s.pendingSkillAt;
         level.playSound(null, boss.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 0.9F, 0.75F);
         level.sendParticles(ParticleTypes.CRIT, boss.getX(), boss.getY()+1.0D, boss.getZ(), 18, 0.7, 0.7, 0.7, 0.1);
+    }
+
+    private static boolean canExecuteSkillAtCurrentRange(Skeleton boss, ServerPlayer target, Skill skill) {
+        if (boss == null || target == null || skill == null) return false;
+        double distance = boss.distanceTo(target);
+        if (skill == Skill.ZOMBIE_SUMMON || skill == Skill.SKELETON_SUMMON || skill == Skill.UNDEAD_ARMY) return true;
+        if (skill == Skill.SCATTER_BOLT) return distance >= 8.0D && distance <= 40.0D;
+        if (skill == Skill.PIERCING_VOLLEY)
+            return distance >= 8.0D && distance <= 32.0D && boss.getSensing().hasLineOfSight(target);
+        if (skill == Skill.SUPPRESSING_SHOT)
+            return distance >= 6.0D && distance <= 36.0D && boss.getSensing().hasLineOfSight(target);
+        return boss.getSensing().hasLineOfSight(target);
+    }
+
+    static boolean canExecuteSkillAtCurrentRangeForGameTest(Skeleton boss, ServerPlayer target, String skill) {
+        return boss != null && target != null && canExecuteSkillAtCurrentRange(boss, target, Skill.valueOf(skill));
+    }
+
+    static boolean basicRangedAttackAllowedForGameTest(Skeleton boss, ServerPlayer target) {
+        if (boss == null || target == null) return false;
+        double distance = boss.distanceTo(target);
+        return distance >= 6.0D && distance <= 36.0D && boss.getSensing().hasLineOfSight(target);
+    }
+
+    static boolean summonsSpawnAroundBossForGameTest(ServerLevel level, Skeleton boss, ServerPlayer target) {
+        if (level == null || boss == null || target == null) return false;
+        Set<UUID> ids = SUMMONS.getOrDefault(boss.getUUID(), Set.of());
+        if (ids.isEmpty()) return false;
+        for (UUID id : ids) {
+            Entity entity = level.getEntity(id);
+            if (entity == null || !entity.isAlive()) return false;
+            double fromBoss = boss.distanceTo(entity);
+            if (fromBoss < 1.5D || fromBoss > 5.0D || entity.distanceTo(target) < 8.0D) return false;
+        }
+        return true;
+    }
+
+    static boolean allSummonsProtectedFromBossForGameTest(ServerLevel level, Skeleton boss) {
+        if (level == null || boss == null) return false;
+        Set<UUID> ids = SUMMONS.getOrDefault(boss.getUUID(), Set.of());
+        if (ids.isEmpty()) return false;
+        for (UUID id : ids) {
+            Entity entity = level.getEntity(id);
+            if (!(entity instanceof LivingEntity summon)
+                    || allowBossDamage(summon, boss.damageSources().mobAttack(boss), 100.0F)
+                    || allowBossDamage(boss, summon.damageSources().mobAttack(summon), 100.0F)) return false;
+        }
+        return true;
+    }
+
+    static boolean friendlyFireBlockedForGameTest(Skeleton boss, LivingEntity summon) {
+        if (boss == null || summon == null) return false;
+        return !allowBossDamage(summon, boss.damageSources().mobAttack(boss), 100.0F)
+                && !allowBossDamage(boss, summon.damageSources().mobAttack(summon), 100.0F);
     }
 
     private static void executeSkill(ServerLevel level, Skeleton boss, ServerPlayer p, CombatState s, Skill skill, long now) {
@@ -1358,7 +1438,9 @@ public final class OathkeeperStage3Service {
             state.retreatUsingHoe = false;
             setWeapon(level, boss, Weapon.CROSSBOW);
         }
-        if (!state.retreatUsingHoe && now >= state.retreatNextShot) {
+        double targetDistance = boss.distanceTo(target);
+        if (!state.retreatUsingHoe && targetDistance >= 6.0D && targetDistance <= 36.0D
+                && boss.getSensing().hasLineOfSight(target) && now >= state.retreatNextShot) {
             OathvolleyService.fireBossBasicRangedAttack(boss, target, level, boss.getMainHandItem());
             state.retreatNextShot = now + 30L;
         }
@@ -1441,6 +1523,8 @@ public final class OathkeeperStage3Service {
 
     private static void summonUndead(ServerLevel level, Skeleton boss, ServerPlayer target, int zombies, int skeletons, Vec3 spawnCenter) {
         if (level == null || boss == null || target == null || !target.isAlive()) return;
+        // All retinue units spawn around the boss, never at the challenger or a target-based center.
+        int summonIndex = 0;
         SUMMON_TARGETS.put(boss.getUUID(), target.getUUID());
         Set<UUID> owned = SUMMONS.computeIfAbsent(boss.getUUID(), ignored -> new HashSet<>());
         owned.removeIf(id -> {
@@ -1457,7 +1541,9 @@ public final class OathkeeperStage3Service {
         for (int i = 0; i < spawnZombies; i++) {
             var summon = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.EVENT);
             if (summon == null) continue;
-            summon.setPos(spawnCenter.x + (i == 0 ? -1.5D : 1.5D), spawnCenter.y, spawnCenter.z + 1.5D);
+            Vec3 spawn = findSafeSummonSpawn(level, boss, summonIndex++);
+            if (spawn == null) continue;
+            summon.setPos(spawn.x, spawn.y, spawn.z);
             summon.setPersistenceRequired();
             if (level.addFreshEntity(summon)) {
                 summon.getAttribute(Attributes.MAX_HEALTH).setBaseValue(0.5D);
@@ -1474,7 +1560,9 @@ public final class OathkeeperStage3Service {
         for (int i = 0; i < spawnSkeletons; i++) {
             var summon = EntityTypes.SKELETON.create(level, EntitySpawnReason.EVENT);
             if (summon == null) continue;
-            summon.setPos(spawnCenter.x + (i == 0 ? -2.0D : 2.0D), spawnCenter.y, spawnCenter.z - 1.5D);
+            Vec3 spawn = findSafeSummonSpawn(level, boss, summonIndex++);
+            if (spawn == null) continue;
+            summon.setPos(spawn.x, spawn.y, spawn.z);
             summon.setPersistenceRequired();
             if (level.addFreshEntity(summon)) {
                 summon.getAttribute(Attributes.MAX_HEALTH).setBaseValue(0.5D);
@@ -1492,6 +1580,23 @@ public final class OathkeeperStage3Service {
         if (bossState != null && bossState.phaseThree && spawned >= 2) {
             boss.setHealth(Math.max(0.0F, boss.getHealth() - (spawned / 2)));
         }
+    }
+
+    private static Vec3 findSafeSummonSpawn(ServerLevel level, Skeleton boss, int index) {
+        double angle = index * 2.399963229728653D;
+        double radius = 2.0D + (index % 3);
+        double x = boss.getX() + Math.cos(angle) * radius;
+        double z = boss.getZ() + Math.sin(angle) * radius;
+        int startY = net.minecraft.util.Mth.floor(boss.getY());
+        for (int offset = 0; offset <= 12; offset++) {
+            BlockPos floor = BlockPos.containing(x, startY - offset, z);
+            if (level.getBlockState(floor).isSolidRender()
+                    && level.getBlockState(floor.above()).isAir()
+                    && level.getBlockState(floor.above(2)).isAir()) {
+                return new Vec3(x, floor.getY() + 1.0D, z);
+            }
+        }
+        return null;
     }
 
     private static void cleanupSummonsForBoss(ServerLevel level, UUID bossId) {
@@ -1631,20 +1736,40 @@ public final class OathkeeperStage3Service {
     }
 
     private static void restoreVoidArenaDeathInventory(ServerPlayer player) {
-        if (player == null) return;
-        OathboundSavedData data = OathboundSavedData.get(player.level().getServer());
+        if (player == null || player.level().getServer() == null) return;
+        MinecraftServer server = player.level().getServer();
+        OathboundSavedData data = OathboundSavedData.get(server);
         List<OathboundSavedData.InventorySlot> slots = data.takeVoidArenaDeathInventory(player.getUUID());
         for (OathboundSavedData.InventorySlot saved : slots) {
             ItemStack stack = saved.stack();
             if (stack.isEmpty()) continue;
+            UUID weaponId = OathboundService.getWeaponUuid(stack);
+            if (weaponId != null && OathboundService.hasWeaponUuidInInventory(player, weaponId)) {
+                discardDuplicateOathboundDrops(server, weaponId);
+                continue;
+            }
+            boolean restored = false;
             if (saved.slot() >= 0 && saved.slot() < player.getInventory().getContainerSize()
                     && player.getInventory().getItem(saved.slot()).isEmpty()) {
                 player.getInventory().setItem(saved.slot(), stack);
-            } else if (!player.getInventory().add(stack)) {
-                data.queueSoulbound(player.getUUID(), stack);
+                restored = true;
+            } else {
+                restored = player.getInventory().add(stack);
+                if (!restored) data.queueSoulbound(player.getUUID(), stack);
             }
+            if (restored && weaponId != null) discardDuplicateOathboundDrops(server, weaponId);
         }
         if (!slots.isEmpty()) player.getInventory().setChanged();
+    }
+
+    private static void discardDuplicateOathboundDrops(MinecraftServer server, UUID weaponId) {
+        if (server == null || weaponId == null) return;
+        for (ServerLevel level : server.getAllLevels()) {
+            for (Entity entity : level.getAllEntities()) {
+                if (entity instanceof ItemEntity item
+                        && weaponId.equals(OathboundService.getWeaponUuid(item.getItem()))) item.discard();
+            }
+        }
     }
 
     static boolean stashInventoryForGameTest(ServerPlayer player) { return player != null && stashPlayerInventory(player); }
@@ -1662,6 +1787,7 @@ public final class OathkeeperStage3Service {
 
 
     public static boolean interceptBossDeathForSamsara(LivingEntity entity) {
+        if (entity == null || entity.level().isClientSide() || !(entity.level() instanceof ServerLevel)) return false;
         if (!(entity instanceof Skeleton boss) || !isBoss(boss)) return false;
         CombatState state = STATES.computeIfAbsent(boss.getUUID(), ignored -> new CombatState());
         if (!state.phaseTwo || state.phaseThree) return false;

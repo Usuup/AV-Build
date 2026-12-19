@@ -31,9 +31,24 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
 
 /** Runtime regression coverage for the Stage 3 duel gate, trial restoration and boss foundation. */
 public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker {
+    @GameTest
+    public void stage3SavedDataNullServerIsSafe(GameTestHelper helper) {
+        helper.assertTrue(OathkeeperStage3SavedData.get(null) == null,
+                "A null server (including client-side call paths) must not access overworld SavedData.");
+        Skeleton ordinarySkeleton = EntityTypes.SKELETON.create(helper.getLevel(), EntitySpawnReason.EVENT);
+        helper.assertTrue(ordinarySkeleton != null, "A server-side Skeleton must be created for death regression coverage.");
+        ordinarySkeleton.setPos(0.5D, 65.0D, 0.5D);
+        helper.getLevel().addFreshEntity(ordinarySkeleton);
+        helper.assertTrue(!OathkeeperStage3Service.interceptBossDeathForSamsara(ordinarySkeleton),
+                "An ordinary server Skeleton must not enter the boss Samsara path.");
+        ordinarySkeleton.hurt(helper.getLevel().damageSources().generic(), 1000.0F);
+        helper.succeed();
+    }
+
     @GameTest
     public void stage3GateRequiresSameWeaponUuidAndAllFiveQuests(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
@@ -625,6 +640,73 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
             helper.assertTrue(arrow.getY() >= target.getY() + 9.0D,
                     "Scatter Bolt arrows must originate above the target's position.");
         }
+        OathkeeperStage3Service.cleanupBossForGameTest(boss);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fallenOathkeeperCrossbowSkillsRespectDistanceAndLineOfSight(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer blockedTarget = helper.makeMockServerPlayerInLevel();
+        Skeleton blockedBoss = OathkeeperStage3Service.spawnBossForGameTest(level, blockedTarget);
+        blockedBoss.setPos(0.5D, 65.0D, 0.5D);
+        blockedTarget.setPos(20.5D, 65.0D, 0.5D);
+        for (int y = 65; y <= 68; y++) {
+            for (int z = -1; z <= 1; z++) {
+                level.setBlock(new BlockPos(10, y, z), Blocks.STONE.defaultBlockState(), 3);
+            }
+        }
+        helper.assertTrue(!OathkeeperStage3Service.canExecuteSkillAtCurrentRangeForGameTest(
+                        blockedBoss, blockedTarget, "SUPPRESSING_SHOT")
+                        && !OathkeeperStage3Service.canExecuteSkillAtCurrentRangeForGameTest(
+                        blockedBoss, blockedTarget, "PIERCING_VOLLEY"),
+                "Pinning Bolt and Rapid Fire must be suppressed when a wall blocks line of sight.");
+        helper.assertTrue(OathkeeperStage3Service.canExecuteSkillAtCurrentRangeForGameTest(
+                        blockedBoss, blockedTarget, "SCATTER_BOLT"),
+                "Skyfall may target a player within 40 blocks even behind arena cover.");
+        OathkeeperStage3Service.cleanupBossForGameTest(blockedBoss);
+
+        ServerPlayer clearTarget = helper.makeMockServerPlayerInLevel();
+        Skeleton clearBoss = OathkeeperStage3Service.spawnBossForGameTest(level, clearTarget);
+        clearBoss.setPos(0.5D, 65.0D, 10.5D);
+        clearTarget.setPos(7.5D, 65.0D, 10.5D);
+        helper.assertTrue(OathkeeperStage3Service.basicRangedAttackAllowedForGameTest(clearBoss, clearTarget)
+                        && OathkeeperStage3Service.canExecuteSkillAtCurrentRangeForGameTest(
+                        clearBoss, clearTarget, "SUPPRESSING_SHOT")
+                        && !OathkeeperStage3Service.canExecuteSkillAtCurrentRangeForGameTest(
+                        clearBoss, clearTarget, "PIERCING_VOLLEY"),
+                "Basic ranged and Pinning Bolt use 6–36 blocks; Rapid Fire requires at least 8 blocks.");
+        clearTarget.setPos(32.5D, 65.0D, 10.5D);
+        helper.assertTrue(OathkeeperStage3Service.canExecuteSkillAtCurrentRangeForGameTest(
+                        clearBoss, clearTarget, "PIERCING_VOLLEY"),
+                "Rapid Fire must remain valid at its 32-block upper boundary.");
+        clearTarget.setPos(40.5D, 65.0D, 10.5D);
+        helper.assertTrue(OathkeeperStage3Service.canExecuteSkillAtCurrentRangeForGameTest(
+                        clearBoss, clearTarget, "SCATTER_BOLT")
+                        && !OathkeeperStage3Service.basicRangedAttackAllowedForGameTest(clearBoss, clearTarget),
+                "Skyfall reaches 40 blocks while the basic Crossbow shot stops at 36 blocks.");
+        clearTarget.setPos(41.5D, 65.0D, 10.5D);
+        helper.assertTrue(!OathkeeperStage3Service.canExecuteSkillAtCurrentRangeForGameTest(
+                        clearBoss, clearTarget, "SCATTER_BOLT"),
+                "The boss must close distance instead of firing Skyfall beyond 40 blocks.");
+        OathkeeperStage3Service.cleanupBossForGameTest(clearBoss);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathkeeperHoeSummonsSpawnAroundBossAndCannotDamageTheirOwner(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer challenger = helper.makeMockServerPlayerInLevel();
+        Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(level, challenger);
+        boss.setPos(0.5D, 65.0D, 0.5D);
+        challenger.setPos(20.5D, 65.0D, 0.5D);
+        OathkeeperStage3Service.summonUndeadForGameTest(level, boss, challenger, 2, 2);
+        helper.assertTrue(OathkeeperStage3Service.summonCountForBossForGameTest(boss.getUUID()) == 4,
+                "Hoe summon must create its requested undead retinue.");
+        helper.assertTrue(OathkeeperStage3Service.summonsSpawnAroundBossForGameTest(level, boss, challenger),
+                "Every summoned undead must spawn 2–4 blocks around the boss on safe ground, not around the player.");
+        helper.assertTrue(OathkeeperStage3Service.allSummonsProtectedFromBossForGameTest(level, boss),
+                "Boss melee/AoE damage and summon retaliation must be blocked for the same encounter.");
         OathkeeperStage3Service.cleanupBossForGameTest(boss);
         helper.succeed();
     }

@@ -380,11 +380,36 @@ public final class OathboundService {
             return;
         }
         for (ItemStack stack : pending) {
+            UUID weaponId = getWeaponUuid(stack);
+            if (weaponId != null && hasWeaponUuidInInventory(player, weaponId)) {
+                discardDuplicateWorldDrops(server, weaponId);
+                continue;
+            }
             if (!player.getInventory().add(stack.copy())) {
                 registry.queueSoulbound(player.getUUID(), stack);
+            } else if (weaponId != null) {
+                discardDuplicateWorldDrops(server, weaponId);
             }
         }
         registry.markDirty();
+    }
+
+    public static boolean hasWeaponUuidInInventory(ServerPlayer player, UUID weaponId) {
+        if (player == null || weaponId == null) return false;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            if (weaponId.equals(getWeaponUuid(player.getInventory().getItem(slot)))) return true;
+        }
+        return false;
+    }
+
+    private static void discardDuplicateWorldDrops(MinecraftServer server, UUID weaponId) {
+        if (server == null || weaponId == null) return;
+        for (net.minecraft.server.level.ServerLevel level : server.getAllLevels()) {
+            for (net.minecraft.world.entity.Entity entity : level.getAllEntities()) {
+                if (entity instanceof net.minecraft.world.entity.item.ItemEntity item
+                        && weaponId.equals(getWeaponUuid(item.getItem()))) item.discard();
+            }
+        }
     }
 
     private static void awardFirstVow(ServerPlayer player) {

@@ -68,6 +68,7 @@ public final class OathkeeperStage3SavedData extends SavedData {
         if (claimed != null) claimedSigils.addAll(claimed);
     }
     public static OathkeeperStage3SavedData get(MinecraftServer server) {
+        if (server == null) return null;
         return server.overworld().getDataStorage().computeIfAbsent(TYPE);
     }
     public DuelRecord get(UUID player) { return player == null ? null : duels.get(player.toString()); }

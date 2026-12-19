@@ -26,8 +26,9 @@ public abstract class LivingEntityOathboundDeathMixin {
 
     @Inject(method = "die", at = @At("HEAD"), cancellable = true)
     private void arcanevault$awakenSamsaraBeforeFinalDeath(DamageSource source, CallbackInfo ci) {
-        if ((Object) this instanceof LivingEntity entity
-                && OathkeeperStage3Service.interceptBossDeathForSamsara(entity)) {
+        LivingEntity entity = (LivingEntity) (Object) this;
+        if (entity.level().isClientSide()) return;
+        if (OathkeeperStage3Service.interceptBossDeathForSamsara(entity)) {
             ci.cancel();
         }
     }
