@@ -330,8 +330,8 @@ def validate_leyline_enchantment(root: Path) -> None:
     description = require_object(data.get("description"), f"{path}.description")
     require(description.get("translate") == "enchantment.arcanevault.leyline",
             f"{path}: unexpected Leyline translation key")
-    require(data.get("supported_items") == "#arcanevault:leyline_supported",
-            f"{path}: Leyline must use the explicit supported-item tag")
+    require(data.get("supported_items") == "#minecraft:enchantable/durability",
+            f"{path}: Leyline must use the vanilla durability enchantable tag")
     require(data.get("primary_items") == [],
             f"{path}: Leyline must not enter vanilla enchanting as a default option")
     require(data.get("max_level") == 1, f"{path}: Leyline must remain Level I")

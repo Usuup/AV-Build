@@ -28,7 +28,7 @@ public final class LeylineEnchantment {
 
     public static final TagKey<Item> SUPPORTED_ITEMS = TagKey.create(
             Registries.ITEM,
-            Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "leyline_supported")
+            Identifier.fromNamespaceAndPath("minecraft", "enchantable/durability")
     );
 
     public static final int MAX_COUNTED_STACKS = 5;

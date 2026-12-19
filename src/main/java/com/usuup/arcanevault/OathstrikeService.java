@@ -479,9 +479,16 @@ public final class OathstrikeService {
   player.connection.send(new ClientboundSetEntityMotionPacket(player));
   if(player.isAlive())triggerLungeWhirlwinds(player,hit);
  }
+ private static ItemStack getLungeWeapon(LivingEntity actor){
+  if(actor==null)return ItemStack.EMPTY;
+  if(OathstrikeEnchantment.getLevel(actor.getMainHandItem())>=3)return actor.getMainHandItem();
+  if(actor instanceof net.minecraft.world.entity.monster.skeleton.Skeleton
+    && OathstrikeEnchantment.getLevel(actor.getOffhandItem())>=3)return actor.getOffhandItem();
+  return ItemStack.EMPTY;
+ }
  public static boolean executeLunge(LivingEntity actor,LivingEntity target,ServerLevel level){
   if(actor==null||target==null||level==null||!actor.isAlive()||!target.isAlive()||actor==target
-    ||actor.level()!=level||target.level()!=level||OathstrikeEnchantment.getLevel(actor.getMainHandItem())<3
+    ||actor.level()!=level||target.level()!=level||getLungeWeapon(actor).isEmpty()
     ||actor.isAlliedTo(target)||!actor.hasLineOfSight(target))return false;
   double gap=target.distanceTo(actor)-(target.getBbWidth()+actor.getBbWidth())*.5D;
   if(!isLungeTargetWithinRange(gap))return false;
@@ -502,10 +509,11 @@ public final class OathstrikeService {
   if(actor==null)return;LungeDashState dash=LUNGE_DASHES.get(actor.getUUID());if(dash==null)return;
   if(!(actor.level() instanceof ServerLevel level)||now>=dash.expiresAt){LUNGE_DASHES.remove(actor.getUUID());return;}
   Entity found=level.getEntity(dash.targetId);
-  if(!(found instanceof LivingEntity target)||!target.isAlive()||actor.isAlliedTo(target)||!actor.hasLineOfSight(target)||OathstrikeEnchantment.getLevel(actor.getMainHandItem())<3){LUNGE_DASHES.remove(actor.getUUID());return;}
+  ItemStack lungeWeapon=getLungeWeapon(actor);
+  if(!(found instanceof LivingEntity target)||!target.isAlive()||actor.isAlliedTo(target)||!actor.hasLineOfSight(target)||lungeWeapon.isEmpty()){LUNGE_DASHES.remove(actor.getUUID());return;}
   double gap=target.distanceTo(actor)-(target.getBbWidth()+actor.getBbWidth())*.5D;
   if(gap<=LUNGE_SAFE_STOP_GAP+.02D){
-   float damage=getLungeDashDamage(actor.getMainHandItem());boolean hit=false;
+   float damage=getLungeDashDamage(lungeWeapon);boolean hit=false;
    if(damage>0){LUNGE_DAMAGE.set(true);try{hit=target.hurtServer(level,actor.damageSources().mobAttack(actor),damage);}finally{LUNGE_DAMAGE.set(false);}}
    if(hit){level.sendParticles(ParticleTypes.SWEEP_ATTACK,target.getX(),target.getY()+target.getBbHeight()*.55D,target.getZ(),2,0,0,0,0);level.sendParticles(ParticleTypes.CRIT,target.getX(),target.getY()+target.getBbHeight()*.55D,target.getZ(),8,.18D,.18D,.18D,.03D);}
    LUNGE_DASHES.remove(actor.getUUID());actor.setDeltaMovement(actor.getDeltaMovement().multiply(0,1,0));return;

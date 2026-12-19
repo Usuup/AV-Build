@@ -38,7 +38,9 @@ public final class VoidArenaSavedData extends SavedData {
             Codec.BOOL.optionalFieldOf("arena_generated", false).forGetter(data -> data.arenaGenerated),
             Codec.unboundedMap(Codec.STRING, ReturnLocation.CODEC)
                     .optionalFieldOf("return_locations", Map.of())
-                    .forGetter(data -> Map.copyOf(data.returnLocations))
+                    .forGetter(data -> Map.copyOf(data.returnLocations)),
+            Codec.BOOL.optionalFieldOf("fortress_lanterns_placed", false)
+                    .forGetter(data -> data.fortressLanternsPlaced)
     ).apply(instance, VoidArenaSavedData::new));
 
     public static final SavedDataType<VoidArenaSavedData> TYPE = new SavedDataType<>(
@@ -49,14 +51,16 @@ public final class VoidArenaSavedData extends SavedData {
     );
 
     private boolean arenaGenerated;
+    private boolean fortressLanternsPlaced;
     private final Map<String, ReturnLocation> returnLocations = new HashMap<>();
 
     public VoidArenaSavedData() {
-        this(false, Map.of());
+        this(false, Map.of(), false);
     }
 
-    private VoidArenaSavedData(boolean generated, Map<String, ReturnLocation> locations) {
+    private VoidArenaSavedData(boolean generated, Map<String, ReturnLocation> locations, boolean lanternsPlaced) {
         arenaGenerated = generated;
+        fortressLanternsPlaced = lanternsPlaced;
         if (locations != null) returnLocations.putAll(locations);
     }
 
@@ -66,6 +70,15 @@ public final class VoidArenaSavedData extends SavedData {
 
     public boolean isArenaGenerated() {
         return arenaGenerated;
+    }
+
+    public boolean areFortressLanternsPlaced() { return fortressLanternsPlaced; }
+
+    public void markFortressLanternsPlaced() {
+        if (!fortressLanternsPlaced) {
+            fortressLanternsPlaced = true;
+            setDirty();
+        }
     }
 
     public void markArenaGenerated() {

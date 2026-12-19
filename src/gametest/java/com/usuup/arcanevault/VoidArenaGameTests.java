@@ -13,6 +13,7 @@ import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.presets.WorldPreset;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedstoneLampBlock;
+import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
@@ -106,6 +107,42 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
                         && arena.getBlockState(new BlockPos(0, 62, 0)).isAir()
                         && arena.getBlockState(new BlockPos(0, 63, 0)).isAir(),
                 "The six-block altar exclusion radius must not be covered or overwritten.");
+        helper.succeed();
+    }
+
+
+    @GameTest
+    public void fortressWallSoulLanternsFollowDetectedTopAndFourBlockSpacing(GameTestHelper helper) {
+        ServerLevel arena = helper.getLevel();
+        for (int coordinate = -48; coordinate <= 48; coordinate += 4) {
+            int surfaceY = Math.abs(coordinate) == 48 ? 75 : 74;
+            arena.setBlock(new BlockPos(-48, surfaceY, coordinate), Blocks.STONE.defaultBlockState(), 3);
+            arena.setBlock(new BlockPos(48, surfaceY, coordinate), Blocks.STONE.defaultBlockState(), 3);
+            arena.setBlock(new BlockPos(coordinate, surfaceY, -48), Blocks.STONE.defaultBlockState(), 3);
+            arena.setBlock(new BlockPos(coordinate, surfaceY, 48), Blocks.STONE.defaultBlockState(), 3);
+        }
+        VoidArenaService.placeFortressWallLanternsForGameTest(arena);
+        for (int coordinate = -48; coordinate <= 48; coordinate += 4) {
+            int lanternY = Math.abs(coordinate) == 48 ? 76 : 75;
+            BlockPos[] positions = {
+                    new BlockPos(-48, lanternY, coordinate),
+                    new BlockPos(48, lanternY, coordinate),
+                    new BlockPos(coordinate, lanternY, -48),
+                    new BlockPos(coordinate, lanternY, 48)
+            };
+            for (BlockPos position : positions) {
+                var state = arena.getBlockState(position);
+                helper.assertTrue(state.is(Blocks.SOUL_LANTERN)
+                                && !state.getValue(LanternBlock.HANGING)
+                                && arena.getBlockState(position.below()).isSolidRender(),
+                        "Every four-block wall interval must carry a standing Soul Lantern supported by the detected wall top.");
+            }
+        }
+        helper.assertTrue(arena.getBlockState(new BlockPos(-46, 75, -48)).isAir(),
+                "Three clear blocks must remain between lantern positions; no lantern may be placed at the off-interval coordinate.");
+        helper.assertTrue(VoidArenaService.findWallSurfaceYForGameTest(arena, -48, -48) == 75
+                        && VoidArenaService.findWallSurfaceYForGameTest(arena, -48, 0) == 74,
+                "Corner and middle wall tops must be detected independently.");
         helper.succeed();
     }
 

@@ -110,7 +110,8 @@ public final class OathvolleyService {
  public static int getFallenOathkeeperRapidFireShotCount(){return RAPID_FIRE_TICKS/2;}
  public static float getRapidFireInaccuracy(){return 0.25F;}
  public static int getRapidFireInterval(int quickChargeLevel){return 2;}
- public static int getRapidFireShotCount(int multishotLevel){return multishotLevel>0?3:1;}
+ public static int getRapidFireShotCount(int multishotLevel){return 1+2*Math.max(0,multishotLevel);}
+ public static double getMultishotFanYawOffset(int shotIndex,int shotCount){if(shotCount<=1)return 0.0D;double step=Math.min(10.0D,60.0D/(shotCount-1));return (shotIndex-(shotCount-1)/2.0D)*step;}
  private static Vec3 predictAim(LivingEntity shooter,LivingEntity target,double speed){
   Vec3 origin=shooter.getEyePosition();
   double flight=Math.max(1.0D,shooter.distanceTo(target)/Math.max(0.1D,speed));
@@ -129,9 +130,9 @@ public final class OathvolleyService {
  private static void fireRapid(LivingEntity shooter,LivingEntity target,ServerLevel level,ItemStack bow){
   Vec3 origin=shooter.getEyePosition(),aim=predictAim(shooter,target,getRapidFireVelocity());
   int multishot=enchantmentLevel(bow,level,Enchantments.MULTISHOT);
-  int shots=getRapidFireShotCount(multishot);
+  int shots=(shooter instanceof Husk remnant&&OathboundRemnantService.isRemnant(remnant))?3:getRapidFireShotCount(multishot);
   for(int i=0;i<shots;i++){
-   double spread=shots==1?0.0D:(i-1)*10.0D;
+   double spread=getMultishotFanYawOffset(i,shots);
    AbstractArrow arrow=createArrow(shooter,bow,level);
    arrow.setPos(origin.x,origin.y-0.1D,origin.z);
    arrow.setBaseDamage(2.5D);
@@ -183,9 +184,9 @@ public final class OathvolleyService {
  public static void fireBossBasicRangedAttack(LivingEntity shooter,LivingEntity target,ServerLevel level,ItemStack crossbow){
   if(shooter==null||target==null||level==null||crossbow==null||crossbow.isEmpty()||target==shooter||!target.isAlive())return;
   Vec3 origin=shooter.getEyePosition(),aim=predictAim(shooter,target,getPrecisionArrowVelocity());
-  int shots=getRapidFireShotCount(enchantmentLevel(crossbow,level,Enchantments.MULTISHOT));
+  int shots=(shooter instanceof Husk remnant&&OathboundRemnantService.isRemnant(remnant))?3:getRapidFireShotCount(enchantmentLevel(crossbow,level,Enchantments.MULTISHOT));
   for(int i=0;i<shots;i++){
-   double spread=shots==1?0.0D:(i-1)*10.0D;
+   double spread=getMultishotFanYawOffset(i,shots);
    AbstractArrow arrow=createArrow(shooter,crossbow,level);arrow.setPos(origin.x,origin.y-0.1D,origin.z);
    arrow.setBaseDamage(4.0D);arrow.pickup=AbstractArrow.Pickup.CREATIVE_ONLY;
    applyCrossbowEnchantments(arrow,crossbow,level);

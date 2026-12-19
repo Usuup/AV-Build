@@ -16,6 +16,11 @@ public final class OathboundSavedData extends SavedData {
  ).apply(i,WeaponRecord::new));
  private static final Codec<Map<String,WeaponRecord>> WEAPONS_CODEC=Codec.unboundedMap(Codec.STRING,WEAPON_RECORD_CODEC);
  private static final Codec<Map<String,List<ItemStack>>> PENDING_CODEC=Codec.unboundedMap(Codec.STRING,ItemStack.CODEC.listOf());
+ private static final Codec<InventorySlot> DEATH_SLOT_CODEC=RecordCodecBuilder.create(i->i.group(
+  Codec.INT.fieldOf("slot").forGetter(InventorySlot::slot),
+  ItemStack.CODEC.fieldOf("stack").forGetter(InventorySlot::stack)
+ ).apply(i,InventorySlot::new));
+ private static final Codec<Map<String,List<InventorySlot>>> VOID_DEATH_INVENTORY_CODEC=Codec.unboundedMap(Codec.STRING,DEATH_SLOT_CODEC.listOf());
  private static final Codec<QuestProgress> QUEST_RECORD_CODEC=RecordCodecBuilder.create(i->i.group(
   Codec.INT.optionalFieldOf("defender_of_the_realm",0).forGetter(QuestProgress::defenderOfTheRealm),
   Codec.INT.optionalFieldOf("slayers_duty",0).forGetter(QuestProgress::slayersDuty),
@@ -37,7 +42,8 @@ public final class OathboundSavedData extends SavedData {
   QUEST_CODEC.optionalFieldOf("quest_progress",Map.of()).forGetter(d->d.questProgress),
   CURE_CODEC.optionalFieldOf("cure_contexts",Map.of()).forGetter(d->d.cureContexts),
   Codec.STRING.listOf().optionalFieldOf("processed_raid_keys",List.of()).forGetter(d->new ArrayList<>(d.processedRaidKeys)),
-  Codec.unboundedMap(Codec.STRING,Codec.STRING).optionalFieldOf("forge_ownership",Map.of()).forGetter(d->d.forgeOwnership)
+  Codec.unboundedMap(Codec.STRING,Codec.STRING).optionalFieldOf("forge_ownership",Map.of()).forGetter(d->d.forgeOwnership),
+  VOID_DEATH_INVENTORY_CODEC.optionalFieldOf("void_arena_death_inventory",Map.of()).forGetter(d->d.voidArenaDeathInventory)
  ).apply(i,OathboundSavedData::new));
  public static final SavedDataType<OathboundSavedData> TYPE=new SavedDataType<>(
   Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,"oathbound_registry"),OathboundSavedData::new,CODEC,null);
@@ -47,13 +53,37 @@ public final class OathboundSavedData extends SavedData {
  private final Map<String,CureContext> cureContexts;
  private final Set<String> processedRaidKeys;
  private final Map<String,String> forgeOwnership;
- public OathboundSavedData(){this(new HashMap<>(),new HashMap<>(),new HashMap<>(),new HashMap<>(),List.of(),new HashMap<>());}
- private OathboundSavedData(Map<String,WeaponRecord>w,Map<String,List<ItemStack>>p,Map<String,QuestProgress>q,Map<String,CureContext>c,List<String>r,Map<String,String>ownership){
+ private final Map<String,List<InventorySlot>> voidArenaDeathInventory;
+ public OathboundSavedData(){this(new HashMap<>(),new HashMap<>(),new HashMap<>(),new HashMap<>(),List.of(),new HashMap<>(),new HashMap<>());}
+ private OathboundSavedData(Map<String,WeaponRecord>w,Map<String,List<ItemStack>>p,Map<String,QuestProgress>q,Map<String,CureContext>c,List<String>r,Map<String,String>ownership,Map<String,List<InventorySlot>> deathInventory){
   weapons=new HashMap<>(w);pendingSoulbound=new HashMap<>();
   p.forEach((k,v)->pendingSoulbound.put(k,new ArrayList<>(v.stream().filter(x->x!=null&&!x.isEmpty()).map(ItemStack::copy).toList())));
   questProgress=new HashMap<>(q);cureContexts=new HashMap<>(c);processedRaidKeys=new HashSet<>(r);forgeOwnership=new HashMap<>(ownership);
+  voidArenaDeathInventory=new HashMap<>();
+  if(deathInventory!=null)deathInventory.forEach((k,v)->voidArenaDeathInventory.put(k,v.stream()
+   .filter(slot->slot!=null&&slot.stack()!=null&&!slot.stack().isEmpty())
+   .map(slot->new InventorySlot(slot.slot(),slot.stack())).toList()));
  }
  public static OathboundSavedData get(MinecraftServer server){return server.overworld().getDataStorage().computeIfAbsent(TYPE);}
+
+ public boolean stashVoidArenaDeathInventory(UUID playerId,List<InventorySlot> slots){
+  if(playerId==null||slots==null||voidArenaDeathInventory.containsKey(playerId.toString()))return false;
+  List<InventorySlot> safe=slots.stream().filter(slot->slot!=null&&slot.stack()!=null&&!slot.stack().isEmpty())
+   .map(slot->new InventorySlot(slot.slot(),slot.stack())).toList();
+  voidArenaDeathInventory.put(playerId.toString(),safe);setDirty();return true;
+ }
+ public List<InventorySlot> takeVoidArenaDeathInventory(UUID playerId){
+  if(playerId==null)return List.of();
+  List<InventorySlot> slots=voidArenaDeathInventory.remove(playerId.toString());
+  if(slots==null)return List.of();
+  setDirty();return slots.stream().map(slot->new InventorySlot(slot.slot(),slot.stack())).toList();
+ }
+ public boolean hasVoidArenaDeathInventory(UUID playerId){return playerId!=null&&voidArenaDeathInventory.containsKey(playerId.toString());}
+ public record InventorySlot(int slot,ItemStack stack){
+  public InventorySlot{stack=stack==null?ItemStack.EMPTY:stack.copy();}
+  @Override public ItemStack stack(){return stack.copy();}
+ }
+
  public enum WeaponCategory { SWORD, AXE, SHIELD, HOE, CROSSBOW; }
 
  public boolean registerWeapon(UUID id,String type,long createdAt){

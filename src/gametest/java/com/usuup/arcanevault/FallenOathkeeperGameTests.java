@@ -90,7 +90,7 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
     public void adaptiveCounterUsesApprovedThresholdsAndFiveWeaponFamilies(GameTestHelper helper) {
         helper.assertTrue(OathkeeperStage3Service.weaponCountForGameTest() == 4,
                 "The boss must expose four distinct MAIN_HAND weapon loadouts.");
-        helper.assertTrue(OathkeeperStage3Service.skillCountForGameTest() == 15,
+        helper.assertTrue(OathkeeperStage3Service.skillCountForGameTest() == 20,
                 "The boss must expose fifteen weapon skills.");
         helper.assertTrue(OathkeeperStage3Service.chooseAdaptiveWeaponForGameTest(2, false, 0, false).equals("AXE"),
                 "Two shield blocks select Axe.");
@@ -467,10 +467,10 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                         && OathkeeperStage3Service.getHoeSummonCooldownForGameTest("UNDEAD_ARMY") == 1200,
                 "Oathreap summon cooldowns must be 25 seconds, 25 seconds, and 60 seconds.");
         helper.assertTrue(OathkeeperStage3Service.getTelegraphTicksForGameTest() == 20
-                        && OathkeeperStage3Service.getNextSkillDelayForGameTest(false, 0) == 35
-                        && OathkeeperStage3Service.getNextSkillDelayForGameTest(false, 10) == 45
-                        && OathkeeperStage3Service.getNextSkillDelayForGameTest(true, 0) == 20
-                        && OathkeeperStage3Service.getNextSkillDelayForGameTest(true, 10) == 30,
+                        && OathkeeperStage3Service.getNextSkillDelayForGameTest(false, 0) == 28
+                        && OathkeeperStage3Service.getNextSkillDelayForGameTest(false, 10) == 36
+                        && OathkeeperStage3Service.getNextSkillDelayForGameTest(true, 0) == 16
+                        && OathkeeperStage3Service.getNextSkillDelayForGameTest(true, 10) == 24,
                 "Heavy attacks retain a 20-tick telegraph with faster Phase 1/2 skill pacing.");
 
         ServerPlayer distantTarget = helper.makeMockServerPlayerInLevel();
@@ -535,13 +535,13 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
 
         var basicArrows = level.getEntitiesOfClass(AbstractArrow.class, boss.getBoundingBox().inflate(3.0D),
                 arrow -> arrow.isAlive());
-        helper.assertTrue(basicArrows.size() == 3,
+        helper.assertTrue(basicArrows.size() == 21,
                 "The Multishot X basic ranged attack must produce its three-arrow horizontal fan.");
         Vec3 expectedDirection = target.getBoundingBox().getCenter().subtract(boss.getEyePosition()).normalize();
         for (AbstractArrow arrow : basicArrows) {
             helper.assertTrue(arrow.position().distanceTo(boss.getEyePosition()) < 1.0D,
                     "Basic ranged arrows must originate at the Crossbow boss, never above the target.");
-            helper.assertTrue(arrow.getDeltaMovement().normalize().dot(expectedDirection) > 0.90D,
+            helper.assertTrue(arrow.getDeltaMovement().normalize().dot(expectedDirection) > 0.82D,
                     "Basic ranged arrows must use Smart Ballistic aim toward the player's hitbox center.");
             helper.assertTrue(OathvolleyService.arrowPierceLevelForGameTest(arrow) == 4 && arrow.isOnFire(),
                     "Basic ranged arrows must inherit Piercing IV and Flame I from the boss Crossbow.");
@@ -615,11 +615,11 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         crossbowEnchantments.set(oathvolley, OathvolleyEnchantment.MAX_LEVEL);
         crossbow.set(DataComponents.ENCHANTMENTS, crossbowEnchantments.toImmutable());
         OathvolleyService.applyCrossbowEnchantmentsForGameTest(arrow, crossbow, helper.getLevel());
-        helper.assertTrue(OathvolleyService.getRapidFireShotCount(10) == 3
+        helper.assertTrue(OathvolleyService.getRapidFireShotCount(10) == 21
                         && OathvolleyService.arrowPierceLevelForGameTest(arrow) == 4
                         && arrow.isOnFire()
                         && OathvolleyEnchantment.getLevel(crossbow) == OathvolleyEnchantment.MAX_LEVEL,
-                "Multishot X must fan out to three arrows; Piercing IV, Flame I and Oathvolley III must apply to skill shots.");
+                "Multishot X must fan out to twenty-one arrows; Piercing IV, Flame I and Oathvolley III must apply to skill shots.");
         OathvolleyService.setArrowInGroundForGameTest(arrow, true);
         for (int i = 0; i < 39; i++) OathvolleyService.tickTrackedArrowsForGameTest();
         helper.assertTrue(arrow.isAlive(), "A skill arrow must remain for the first 39 in-ground ticks.");
@@ -661,6 +661,153 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.assertTrue(OathkeeperStage3Service.getAxeSkillDamageForGameTest("EARTH_SLAM") == 8.0F,
                 "Earth Slam must use eight damage.");
         helper.succeed();
+    }
+
+
+    @GameTest
+    public void leylineSupportsAllVanillaDurabilityEquipmentFamilies(GameTestHelper helper) {
+        LeylineItemFlexData.get(helper.getLevel().getServer()).refreshRuntime(helper.getLevel().getServer());
+        ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+        ItemStack armor = new ItemStack(Items.DIAMOND_CHESTPLATE);
+        ItemStack shield = new ItemStack(Items.SHIELD);
+        helper.assertTrue(LeylineEnchantment.SUPPORTED_ITEMS.location().toString().equals("minecraft:enchantable/durability"),
+                "Leyline must bind directly to the vanilla durability enchantable tag.");
+        helper.assertTrue(LeylineEnchantment.isSupportedStack(pickaxe)
+                        && LeylineEnchantment.isSupportedStack(armor)
+                        && LeylineEnchantment.isSupportedStack(shield),
+                "Pickaxes, armor, and shields with durability must all be eligible for Leyline.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void voidArenaDeathInventorySnapshotRestoresAllSlotsAndTrialOathstrikeLevels(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        UUID weaponId = UUID.randomUUID();
+        player.getInventory().setItem(0, createTrialSword(helper, weaponId, 2));
+        player.getInventory().setItem(5, createTrialSword(helper, weaponId, 3));
+        player.getInventory().setItem(40, createTrialSword(helper, weaponId, 1));
+        player.getInventory().setItem(10, new ItemStack(Items.GOLDEN_APPLE, 7));
+        player.getInventory().setItem(36, new ItemStack(Items.DIAMOND_HELMET));
+        player.getInventory().setItem(37, new ItemStack(Items.DIAMOND_CHESTPLATE));
+        helper.assertTrue(OathkeeperStage3Service.stashInventoryForGameTest(player),
+                "The full main/armor/offhand inventory snapshot must be persisted before vanilla death drops.");
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            helper.assertTrue(player.getInventory().getItem(slot).isEmpty(),
+                    "Every inventory slot must be cleared before vanilla death-drop processing.");
+        }
+        OathkeeperStage3Service.restoreInventoryForGameTest(player);
+        helper.assertTrue(player.getInventory().getItem(0).is(Items.DIAMOND_SWORD)
+                        && player.getInventory().getItem(5).is(Items.DIAMOND_SWORD)
+                        && player.getInventory().getItem(40).is(Items.DIAMOND_SWORD)
+                        && player.getInventory().getItem(10).getCount() == 7
+                        && player.getInventory().getItem(36).is(Items.DIAMOND_HELMET)
+                        && player.getInventory().getItem(37).is(Items.DIAMOND_CHESTPLATE),
+                "Main inventory, armor, and offhand contents must return to their original slots intact.");
+        for (int slot : new int[]{0, 5, 40}) {
+            ItemStack sword = player.getInventory().getItem(slot);
+            OathkeeperStage3Service.restoreTrialStackForGameTest(sword, helper.getLevel(), weaponId);
+            helper.assertTrue(!OathkeeperStage3Service.isTrialStackForGameTest(sword)
+                            && OathstrikeEnchantment.getLevel(sword) == (slot == 0 ? 2 : slot == 5 ? 3 : 1),
+                    "Every restored trial sword must lose temporary Oathstrike V and recover its own original level.");
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fallenOathkeeperTransitionsToSamsaraAndUsesSoulHarvestEconomy(GameTestHelper helper) {
+        ServerPlayer target = helper.makeMockServerPlayerInLevel();
+        Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(helper.getLevel(), target);
+        helper.assertTrue(boss != null && boss.isAlive(), "Boss must spawn for Samsara regression coverage.");
+        if (boss == null) return;
+        helper.assertTrue(!OathkeeperStage3Service.phaseTwoForGameTest(151.0F)
+                        && OathkeeperStage3Service.phaseTwoForGameTest(150.0F),
+                "Phase 2 must begin below the first 50 percent threshold.");
+        OathkeeperStage3Service.triggerSamsaraForGameTest(boss);
+        helper.assertTrue(OathkeeperStage3Service.isPhaseThreeForGameTest(boss)
+                        && Math.abs(boss.getMaxHealth() - 1000.0F) < 0.001F
+                        && Math.abs(boss.getHealth() - 1000.0F) < 0.001F,
+                "Lethal Phase 2 damage must awaken Phase 3 Samsara at 1,000 HP instead of killing the boss.");
+        OathkeeperStage3Service.summonUndeadForGameTest(helper.getLevel(), boss, target, 2, 0);
+        helper.assertTrue(Math.abs(boss.getHealth() - 999.0F) < 0.001F,
+                "Two successful summons must consume exactly 1 HP in Phase 3.");
+        OathkeeperStage3Service.summonUndeadForGameTest(helper.getLevel(), boss, target, 2, 2);
+        helper.assertTrue(Math.abs(boss.getHealth() - 997.0F) < 0.001F,
+                "Four successful summons must consume exactly 2 HP in Phase 3.");
+        for (int i = 0; i < 6; i++) OathkeeperStage3Service.recordSummonDeathForGameTest(boss);
+        helper.assertTrue(Math.abs(boss.getHealth() - 998.0F) < 0.001F,
+                "Every six dead boss-owned summons must restore exactly 1 HP.");
+        OathkeeperStage3Service.cleanupBossForGameTest(boss);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fallenOathkeeperDualWieldCombosUseApprovedLoadoutsAndArenaCoordinates(GameTestHelper helper) {
+        ServerPlayer target = helper.makeMockServerPlayerInLevel();
+        Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(helper.getLevel(), target);
+        helper.assertTrue(boss != null && boss.isAlive(), "Boss must spawn for dual-wield combo coverage.");
+        if (boss == null) return;
+        helper.assertTrue(Math.abs(boss.getX() - 0.5D) < 0.001D
+                        && Math.abs(boss.getY() - 66.0D) < 0.001D
+                        && Math.abs(boss.getZ() - 0.5D) < 0.001D,
+                "The boss must spawn at the center altar position (0.5, 66, 0.5).");
+        helper.assertTrue(Math.abs(OathkeeperStage3Service.bossFollowRangeForGameTest(boss) - 128.0D) < 0.001D,
+                "The boss FOLLOW_RANGE must cover the complete 98 x 98 arena.");
+        Vec3 playerSpawn = OathkeeperStage3Service.duelPlayerSpawnForGameTest();
+        helper.assertTrue(playerSpawn.equals(new Vec3(-43.5D, 65.0D, -43.5D)),
+                "The challenger spawn must be (-43.5, 65, -43.5), facing diagonally toward the altar.");
+        helper.assertTrue(OathkeeperStage3Service.getTwinOathDashStacksForGameTest() == 6
+                        && OathkeeperStage3Service.getTwinOathDashDistanceForGameTest()
+                        == 2.0D * OathkeeperStage3Service.getStandardLungeDistanceForGameTest(),
+                "Twin Oath must double the standard Lunge distance and triple-stack baseline (six dash charges).");
+        String[] combos = {"TWIN_OATH_DUAL_BLADE_DASH", "OATHBREAKERS_CHARGE", "VOLLEY_RUSH", "NECROTIC_BASTION", "GRAVE_CLEAVE"};
+        for (String combo : combos) {
+            OathkeeperStage3Service.equipComboLoadoutForGameTest(helper.getLevel(), boss, combo);
+            helper.assertTrue(OathkeeperStage3Service.isComboLoadoutForGameTest(boss, combo),
+                    "Incorrect dual-wield hand pairing for " + combo);
+        }
+        target.setPos(boss.getX() + 1.0D, boss.getY(), boss.getZ());
+        target.setPos(boss.getX() + 4.5D, boss.getY(), boss.getZ());
+        boss.setDeltaMovement(Vec3.ZERO);
+        OathkeeperStage3Service.executeComboForGameTest(helper.getLevel(), boss, target, "OATHBREAKERS_CHARGE");
+        helper.assertTrue(boss.getOffhandItem().is(Items.NETHERITE_SWORD)
+                        && OathstrikeEnchantment.getLevel(boss.getOffhandItem()) == 5
+                        && boss.getDeltaMovement().horizontalDistanceSqr() > 0.0D,
+                "Oathbreaker's Charge must execute Oathstrike V Lunge from the offhand sword while the axe stays in MAIN_HAND.");
+        OathkeeperStage3Service.executeComboForGameTest(helper.getLevel(), boss, target, "VOLLEY_RUSH");
+        var comboVolley = helper.getLevel().getEntitiesOfClass(AbstractArrow.class, boss.getBoundingBox().inflate(3.0D),
+                arrow -> arrow.isAlive());
+        helper.assertTrue(comboVolley.size() == 21,
+                "Volley Rush must fire the Multishot X suppressing fan before its offhand Oathstrike Lunge.");
+        for (AbstractArrow arrow : comboVolley) arrow.discard();
+
+        OathkeeperStage3Service.equipBossWeaponForGameTest(helper.getLevel(), boss, "SWORD");
+        target.setPos(boss.getX() + 1.0D, boss.getY(), boss.getZ());
+        OathkeeperStage3Service.activateBossParryForGameTest(boss, 8);
+        float bossHealthBeforeParry = boss.getHealth();
+        boolean playerHitWasAllowed = OathkeeperStage3Service.bossParryAllowsDamageForGameTest(boss, target, 8.0F);
+        helper.assertTrue(OathkeeperStage3Service.isBossParryActiveForGameTest(boss)
+                        && !playerHitWasAllowed
+                        && Math.abs(boss.getHealth() - bossHealthBeforeParry) < 0.001F
+                        && target.hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS)
+                        && target.getDeltaMovement().lengthSqr() > 0.0D,
+                "A boss Parry window must negate player damage and return Blindness for 20 ticks plus knockback.");
+        OathkeeperStage3Service.cleanupBossForGameTest(boss);
+        helper.succeed();
+    }
+
+    private static ItemStack createTrialSword(GameTestHelper helper, UUID weaponId, int originalLevel) {
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        Holder<Enchantment> oathstrike = helper.getLevel().registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+        ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        enchantments.set(oathstrike, OathstrikeEnchantment.MAX_LEVEL);
+        sword.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
+        CustomData.update(DataComponents.CUSTOM_DATA, sword, tag -> {
+            tag.putBoolean("TrialOathstrike", true);
+            tag.putString("TrialOathstrikeWeapon", weaponId.toString());
+            tag.putInt("TrialOathstrikeOriginal", originalLevel);
+        });
+        return sword;
     }
 
     private static ResourceKey<Enchantment> key(String path) {

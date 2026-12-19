@@ -106,6 +106,10 @@ public final class VoidArenaService {
         if (level == null) return false;
         VoidArenaSavedData savedData = VoidArenaSavedData.get(level);
         if (savedData.isArenaGenerated()) {
+            if (!savedData.areFortressLanternsPlaced()) {
+                placeFortressWallLanterns(level);
+                savedData.markFortressLanternsPlaced();
+            }
             return false;
         }
 
@@ -117,6 +121,8 @@ public final class VoidArenaService {
             ArcaneVault.LOGGER.info("Placed data/arcanevault/structure/oathkeeper_arena.nbt in arcanevault:void_arena.");
         }
 
+        placeFortressWallLanterns(level);
+        savedData.markFortressLanternsPlaced();
         savedData.markArenaGenerated();
         return true;
     }
@@ -189,6 +195,44 @@ public final class VoidArenaService {
                 level.setBlock(floorPos, floorGlass, 3);
             }
         }
+    }
+
+
+    static void placeFortressWallLanterns(ServerLevel level) {
+        if (level == null) return;
+        var lantern = Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false);
+        for (int coordinate = -48; coordinate <= 48; coordinate += 4) {
+            placeWallLantern(level, -48, coordinate, lantern);
+            placeWallLantern(level, 48, coordinate, lantern);
+            placeWallLantern(level, coordinate, -48, lantern);
+            placeWallLantern(level, coordinate, 48, lantern);
+        }
+    }
+
+    private static void placeWallLantern(ServerLevel level, int x, int z,
+                                         net.minecraft.world.level.block.state.BlockState lantern) {
+        int surfaceY = findWallSurfaceY(level, x, z);
+        if (surfaceY < 0) return;
+        BlockPos position = new BlockPos(x, surfaceY + 1, z);
+        if (level.getBlockState(new BlockPos(x, surfaceY, z)).isSolidRender()
+                && level.getBlockState(position).isAir()) {
+            level.setBlock(position, lantern, 3);
+        }
+    }
+
+    static int findWallSurfaceYForGameTest(ServerLevel level, int x, int z) {
+        return findWallSurfaceY(level, x, z);
+    }
+
+    private static int findWallSurfaceY(ServerLevel level, int x, int z) {
+        for (int y = 90; y >= 60; y--) {
+            if (level.getBlockState(new BlockPos(x, y, z)).isSolidRender()) return y;
+        }
+        return -1;
+    }
+
+    static void placeFortressWallLanternsForGameTest(ServerLevel level) {
+        placeFortressWallLanterns(level);
     }
 
     private static void buildCircularSanctum(ServerLevel level) {
@@ -316,7 +360,9 @@ public final class VoidArenaService {
         }
 
         boolean teleported = player.teleportTo(
-                arena, 0.5D, 65.0D, 21.5D, Set.of(), 180.0F, 0.0F, true);
+                arena, OathkeeperStage3Service.duelPlayerSpawn().x,
+                OathkeeperStage3Service.duelPlayerSpawnForGameTest().y,
+                OathkeeperStage3Service.duelPlayerSpawnForGameTest().z, Set.of(), -45.0F, 0.0F, true);
         if (!teleported) {
             source.sendFailure(Component.literal("Could not teleport you to the Void Arena."));
             return 0;
