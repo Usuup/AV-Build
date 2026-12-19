@@ -1,6 +1,8 @@
 package com.usuup.arcanevault.mixin;
 
 import com.usuup.arcanevault.OathboundService;
+import com.usuup.arcanevault.OathkeeperFinalForgingService;
+import com.usuup.arcanevault.OathkeepersSigilItem;
 import net.minecraft.client.gui.screens.inventory.AnvilScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AnvilMenu;
@@ -30,6 +32,10 @@ public abstract class AnvilScreenMixin {
         if (menu.getCost() == OathboundService.FIRST_FORGING_XP_COST
                 && OathboundService.isMarkedHeirloom(menu.getSlot(1).getItem())) {
             return Component.literal(Integer.toString(OathboundService.FIRST_FORGING_XP_COST));
+        }
+        if (menu.getCost() == OathkeeperFinalForgingService.FINAL_FORGING_XP_COST
+                && OathkeepersSigilItem.isBoundSigil(menu.getSlot(1).getItem())) {
+            return Component.literal(Integer.toString(OathkeeperFinalForgingService.FINAL_FORGING_XP_COST));
         }
         return TOO_EXPENSIVE_TEXT;
     }

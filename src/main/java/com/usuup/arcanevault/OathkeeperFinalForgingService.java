@@ -36,6 +36,7 @@ public final class OathkeeperFinalForgingService {
     private static final String FORGED_MARKER = "arcanevault:stage4_ascended";
     private static final String SIGIL_WEAPON = "OathboundWeaponUUID";
     private static final String SIGIL_OWNER = "OathboundOwnerUUID";
+    public static final int FINAL_FORGING_XP_COST = 500;
 
     private OathkeeperFinalForgingService() {}
 
@@ -246,15 +247,13 @@ public final class OathkeeperFinalForgingService {
                 && owner.toString().equals(tag.getStringOr(SIGIL_OWNER, ""));
     }
 
-    public static ItemStack createFinalForgingPreview(ItemStack target, ItemStack sigil) {
-        if (target == null || target.isEmpty() || target.getCount() != 1
+    public static ItemStack createFinalForgingPreview(Player player, ItemStack target, ItemStack sigil) {
+        if (player == null || target == null || target.isEmpty() || target.getCount() != 1
                 || !OathboundService.isOathbound(target)
                 || OathstrikeEnchantment.getLevel(target) != OathstrikeEnchantment.MAX_LEVEL - 1
                 || isMarkedAscended(target) || !OathkeepersSigilItem.isBoundSigil(sigil)) return ItemStack.EMPTY;
         UUID weapon = OathboundService.getWeaponUuid(target);
-        CustomData data = sigil.get(DataComponents.CUSTOM_DATA);
-        if (weapon == null || data == null
-                || !weapon.toString().equals(data.copyTag().getStringOr(SIGIL_WEAPON, ""))) return ItemStack.EMPTY;
+        if (weapon == null || !matchesBoundSigil(player.getUUID(), weapon, sigil)) return ItemStack.EMPTY;
         ItemStack preview = target.copy();
         ItemEnchantments current = target.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
         Holder<Enchantment> oathstrike = null;
@@ -289,12 +288,14 @@ public final class OathkeeperFinalForgingService {
                 || !saved.isStage3Ready(weapon)
                 || !OathkeeperStage3SavedData.get(server).hasClaimedSigil(weapon)
                 || saved.isStage4Forged(weapon)) return false;
-        return serverPlayer.getAbilities().instabuild || serverPlayer.experienceLevel >= 30;
+        return serverPlayer.getAbilities().instabuild || serverPlayer.experienceLevel >= FINAL_FORGING_XP_COST;
     }
 
     public static boolean commitFinalForging(ServerPlayer player, ItemStack target, ItemStack sigil, ItemStack output) {
         if (!canTakeFinalForging(player, target, sigil) || output == null || output.isEmpty()) return false;
         UUID weapon = OathboundService.getWeaponUuid(target);
+        if (weapon == null || !weapon.equals(OathboundService.getWeaponUuid(output))
+                || OathstrikeEnchantment.getLevel(output) != OathstrikeEnchantment.MAX_LEVEL) return false;
         OathboundSavedData saved = OathboundSavedData.get(player.level().getServer());
         if (!saved.markStage4Forged(player.getUUID(), weapon)) return false;
         Holder<Enchantment> oathstrike = player.level().registryAccess()

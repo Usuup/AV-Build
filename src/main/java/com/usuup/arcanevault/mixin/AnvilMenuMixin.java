@@ -8,7 +8,9 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AnvilMenu;
 import net.minecraft.world.item.ItemStack;
+import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
@@ -20,6 +22,8 @@ import java.util.function.Predicate;
 /** Adds a server-authoritative 200-level First Forging path to the vanilla Anvil. */
 @Mixin(AnvilMenu.class)
 public abstract class AnvilMenuMixin {
+    @Shadow @Final protected Player player;
+
     /**
      * Extend only the vanilla additional-input predicate. Keeping the original Slot instance
      * preserves ItemCombinerMenu's click, quick-move, extraction, and synchronization behavior.
@@ -44,10 +48,10 @@ public abstract class AnvilMenuMixin {
         ItemStack target = input.getItem(0);
         ItemStack heirloom = input.getItem(1);
         if (OathkeepersSigilItem.isBoundSigil(heirloom)) {
-            ItemStack preview = OathkeeperFinalForgingService.createFinalForgingPreview(target, heirloom);
+            ItemStack preview = OathkeeperFinalForgingService.createFinalForgingPreview(player, target, heirloom);
             ((ItemCombinerMenuAccessor) this).arcanevault$getResultSlots().setItem(0, preview);
             ((AnvilMenuAccessor) this).arcanevault$getCostDataSlot()
-                    .set(preview.isEmpty() ? 0 : 30);
+                    .set(preview.isEmpty() ? 0 : OathkeeperFinalForgingService.FINAL_FORGING_XP_COST);
             ((AnvilMenuAccessor) this).arcanevault$setRepairItemCountCost(preview.isEmpty() ? 0 : 1);
             ci.cancel();
             return;

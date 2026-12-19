@@ -165,6 +165,8 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
                 "A mismatched Sigil must not be consumed.");
 
         player.getInventory().setItem(1, createSigil(weapon, UUID.randomUUID()));
+        helper.assertTrue(OathkeeperFinalForgingService.createFinalForgingPreview(player, player.getMainHandItem(), player.getInventory().getItem(1)).isEmpty(),
+                "A Sigil bound to another owner must not produce an Anvil preview.");
         helper.assertTrue(!OathkeeperFinalForgingService.performFinalForgingForGameTest(player, 1),
                 "A Sigil bound to another owner UUID must be rejected.");
         helper.assertTrue(!player.getInventory().getItem(1).isEmpty(),
@@ -230,19 +232,24 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         UUID weapon = UUID.randomUUID();
         completeStage2(player, weapon);
-        player.experienceLevel = 30;
+        player.experienceLevel = OathkeeperFinalForgingService.FINAL_FORGING_XP_COST - 1;
         ItemStack sword = createOathboundSword(player, weapon);
         ItemStack sigil = createSigil(weapon, player.getUUID());
 
-        ItemStack preview = OathkeeperFinalForgingService.createFinalForgingPreview(sword, sigil);
+        ItemStack preview = OathkeeperFinalForgingService.createFinalForgingPreview(player, sword, sigil);
         helper.assertTrue(!preview.isEmpty(), "A matching Stage 3 Sigil must create the Stage 4 Anvil preview.");
         helper.assertTrue(OathstrikeEnchantment.getLevel(preview) == OathstrikeEnchantment.MAX_LEVEL,
                 "The Anvil preview must display Oathstrike V.");
         helper.assertTrue(OathstrikeEnchantment.getLevel(sword) == OathstrikeEnchantment.MAX_LEVEL - 1,
                 "Preview generation must not mutate the input Oathstrike IV sword.");
         helper.assertTrue(!sigil.isEmpty(), "Preview generation must not consume the Sigil.");
+        helper.assertTrue(OathkeeperFinalForgingService.FINAL_FORGING_XP_COST == 500,
+                "Stage 4 Final Forging must advertise a fixed 500 XP-level cost.");
+        helper.assertTrue(!OathkeeperFinalForgingService.canTakeFinalForging(player, sword, sigil),
+                "Survival players with only 499 XP levels must be rejected.");
+        player.experienceLevel = OathkeeperFinalForgingService.FINAL_FORGING_XP_COST;
         helper.assertTrue(OathkeeperFinalForgingService.canTakeFinalForging(player, sword, sigil),
-                "A valid owner/sword-bound Sigil must pass server-side pickup validation.");
+                "A valid owner/sword-bound Sigil must be takeable at exactly 500 XP levels.");
 
         helper.assertTrue(OathkeeperFinalForgingService.commitFinalForging(player, sword, sigil, preview),
                 "Taking the Anvil result must commit permanent Stage 4 ascension.");
