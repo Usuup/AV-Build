@@ -592,6 +592,9 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
 
         distantTarget.setPos(boss.getX() + 12.0D, boss.getY(), boss.getZ());
         boss.setTarget(distantTarget);
+        boss.getSensing().tick();
+        helper.assertTrue(boss.getSensing().hasLineOfSight(distantTarget),
+                "The contextual weapon fixture must start with a genuinely visible target.");
         OathkeeperStage3Service.tickBossForGameTest(helper.getLevel(), boss, distantTarget);
         helper.assertTrue(boss.getMainHandItem().is(Items.CROSSBOW),
                 "The live boss controller must switch to Crossbow for a distant visible target.");
