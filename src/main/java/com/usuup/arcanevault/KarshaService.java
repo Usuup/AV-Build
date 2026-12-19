@@ -10,7 +10,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.List;
 import java.util.UUID;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 /** Server-authoritative Karsha balance commands and the initial Oathkeeper-only earning route. */
 public final class KarshaService {
@@ -61,9 +64,14 @@ public final class KarshaService {
         KarshaSavedData data = KarshaSavedData.get(server);
         if (!data.claimOathkeeperVictory(bossId)) return;
         data.addBalance(playerId, 500L);
+        OathboundService.deliverRewardItems(server, playerId, player, List.of(
+                new ItemStack(Items.DIAMOND, 30),
+                new ItemStack(Items.GOLD_BLOCK, 30),
+                new ItemStack(Items.TOTEM_OF_UNDYING, 10)
+        ));
         if (player != null) {
             player.giveExperienceLevels(100);
-            player.sendSystemMessage(Component.literal("Victory reward: +100 XP levels and +500 Karsha.")
+            player.sendSystemMessage(Component.literal("Victory reward: +100 XP levels, +500 Karsha, 30 Diamonds, 30 Gold Blocks, and 10 Totems.")
                     .withStyle(ChatFormatting.GOLD));
         } else {
             data.queuePendingExperienceLevels(playerId, 100);

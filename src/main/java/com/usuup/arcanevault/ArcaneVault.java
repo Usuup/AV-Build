@@ -62,6 +62,7 @@ public final class ArcaneVault implements ModInitializer {
         OathboundQuestService.register();
         OathboundRemnantService.register();
         VoidArenaService.register();
+        OverworldSanctuaryService.register();
         OathkeeperFinalForgingService.register();
         OathkeeperStage3Service.register();
 

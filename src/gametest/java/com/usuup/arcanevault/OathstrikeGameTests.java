@@ -193,23 +193,28 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(OathstrikeService.getStrikeCriticalDurabilityCost()==5,"Each Strike Critical adds exactly five durability damage");
   h.succeed();
  }
- @GameTest public void lungeLeylineScalingReducesRechargeAndAppliesBuffs(GameTestHelper h){
+ @GameTest public void lungeLeylineScalingAddsArmorPierceAndKeepsThirtyTickRecharge(GameTestHelper h){
   h.assertTrue(OathstrikeService.getLungeXpCostForBalance(0)==0
           &&OathstrikeService.getLungeXpCostForBalance(4)==4
           &&OathstrikeService.getLungeXpCostForBalance(40)==15,
           "Lunge consumes between zero and the previous maximum of fifteen XP based on the bank balance.");
   h.assertTrue(OathstrikeService.getLungeRechargeTicksForXp(0)==30
-          &&OathstrikeService.getLungeRechargeTicksForXp(5)==10
-          &&OathstrikeService.getLungeRechargeTicksForXp(15)==4,
-          "Each Leyline XP removes four recharge ticks, bounded by the four-tick safety minimum.");
-  OathstrikeService.LungeChargeState state=new OathstrikeService.LungeChargeState();
-  state.consume(100,5);
-  h.assertTrue(state.refillTicks(100)==10,"Five XP shortens the next Lunge charge refill to ten ticks.");
-  state.update(109);
-  h.assertTrue(state.charges()==2,"The charge must not return before the scaled refill finishes.");
-  state.update(110);
-  h.assertTrue(state.charges()==3,"The charge returns at the scaled ten-tick boundary.");
-  ServerPlayer player=h.makeMockServerPlayerInLevel();
+           &&OathstrikeService.getLungeRechargeTicksForXp(5)==30
+           &&OathstrikeService.getLungeRechargeTicksForXp(15)==30,
+           "Every Lunge charge uses a fixed thirty-tick recharge regardless of XP spent.");
+   h.assertTrue(Math.abs(OathstrikeService.getLungeBonusDamageForXp(0))<0.001F
+           &&Math.abs(OathstrikeService.getLungeBonusDamageForXp(5)-2.0F)<0.001F
+           &&Math.abs(OathstrikeService.getLungeBonusDamageForXp(15)-6.0F)<0.001F
+           &&Math.abs(OathstrikeService.getLungeArmorPiercingBonusDamage(15)-6.0F)<0.001F,
+           "Each Leyline XP adds 0.4 armor-piercing bonus damage, capped at +6.0.");
+   OathstrikeService.LungeChargeState state=new OathstrikeService.LungeChargeState();
+   state.consume(100,5);
+   h.assertTrue(state.refillTicks(100)==30,"Five XP does not shorten the standard thirty-tick refill.");
+   state.update(129);
+   h.assertTrue(state.charges()==2,"The charge must not return before thirty ticks.");
+   state.update(130);
+   h.assertTrue(state.charges()==3,"The charge returns at the fixed thirty-tick boundary.");
+   ServerPlayer player=h.makeMockServerPlayerInLevel();
   OathstrikeService.applyLungeBuffForGameTest(player,5);
   var speed=player.getEffect(MobEffects.SPEED);
   var absorption=player.getEffect(MobEffects.ABSORPTION);
@@ -236,9 +241,10 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   freePlayer.setItemInHand(InteractionHand.MAIN_HAND,lungeSword.copy());
   OathstrikeService.requestLunge(freePlayer);
   h.assertTrue(OathstrikeService.getLungeChargeCount(freePlayer)==2
-          &&!freePlayer.hasEffect(MobEffects.SPEED)&&!freePlayer.hasEffect(MobEffects.ABSORPTION),
-          "A zero-bank Lunge remains usable without consuming XP or applying XP-funded buffs.");
-  h.succeed();
+           &&freePlayer.hasEffect(MobEffects.SPEED)&&freePlayer.getEffect(MobEffects.SPEED).getAmplifier()==1
+           &&freePlayer.hasEffect(MobEffects.ABSORPTION)&&freePlayer.getEffect(MobEffects.ABSORPTION).getDuration()==20,
+           "A zero-bank Lunge remains usable and still grants Speed II and Absorption I for twenty ticks.");
+   h.succeed();
  }
  @GameTest public void lungeCannotActivateWhileElytraFlying(GameTestHelper h){
   h.assertTrue(OathstrikeService.isLungeAllowed(true,false,3),"Alive Level III player may Lunge outside Elytra flight");
@@ -734,18 +740,19 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(arrows>0,"Boss Rapid Fire must call the same generic Oathvolley projectile executor used by player Rapid Fire.");
   h.succeed();
  }
- @GameTest public void parryCounterMeleeReturnsExactDamageAndHealsThreeHpWithinTenTicks(GameTestHelper h){
+ @GameTest public void parryCounterMeleeReturnsExactDamageAndHealsThreeHpWithinTwentyFiveTicks(GameTestHelper h){
   ServerPlayer defender=h.makeMockServerPlayerInLevel();
   Husk attacker=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
   if(attacker==null)throw new AssertionError("Could not create melee parry attacker");
   attacker.setPos(3,2,2);h.getLevel().addFreshEntity(attacker);defender.setHealth(10.0F);
   OathstrikeService.performParry(defender,attacker,attacker.damageSources().mobAttack(attacker),7.5F,defender);
-  h.assertTrue(OathstrikeService.getCounterAttackWindowTicks()==10
-          &&OathstrikeService.hasCounterAttackForGameTest(defender),
-          "A successful melee parry opens a ten-tick counter-attack window.");
-  h.assertTrue(!OathstrikeService.isCounterAttackWindowActive(defender,defender.level().getGameTime()+10L),
-          "The counter-attack opportunity expires at the ten-tick boundary.");
-  float counterDamage=OathstrikeService.applyCounterAttackForGameTest(
+  h.assertTrue(OathstrikeService.getCounterAttackWindowTicks()==25
+           &&OathstrikeService.hasCounterAttackForGameTest(defender),
+           "A successful melee parry opens a twenty-five-tick counter-attack window.");
+   h.assertTrue(OathstrikeService.isCounterAttackWindowActive(defender,defender.level().getGameTime()+24L)
+           &&!OathstrikeService.isCounterAttackWindowActive(defender,defender.level().getGameTime()+25L),
+           "The counter window remains active through tick 24 and expires at tick 25.");
+   float counterDamage=OathstrikeService.applyCounterAttackForGameTest(
           attacker,defender.damageSources().playerAttack(defender),2.0F);
   h.assertTrue(Math.abs(counterDamage-7.5F)<0.001F,
           "The counter attack must return exactly the damage value of the parried melee strike.");
@@ -843,4 +850,86 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(!attacker.hasEffect(MobEffects.SLOWNESS),"Counter buff does not apply Slowness");
   h.succeed();
  }
+ @GameTest public void playerWhirlwindSupportsTwoSweepsOrTargetedLunge(GameTestHelper h){
+  ServerPlayer sweepPlayer=h.makeMockServerPlayerInLevel();Husk sweepTarget=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  if(sweepTarget==null)throw new AssertionError("Could not create Whirlwind sweep target");
+  BlockPos origin=h.absolutePos(new BlockPos(2,2,2));sweepPlayer.setPos(origin.getX()+0.5D,origin.getY(),origin.getZ()+0.5D);
+  sweepTarget.setPos(origin.getX()+2.5D,origin.getY(),origin.getZ()+0.5D);h.getLevel().addFreshEntity(sweepTarget);
+  Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+  ench.set(oath,4);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());sweepPlayer.setItemInHand(InteractionHand.MAIN_HAND,sword);
+  LeylineSavedData sweepBank=LeylineSavedData.get(sweepPlayer.level().getServer());sweepBank.recordExperience(sweepPlayer.getUUID(),120,1000);
+  float before=sweepTarget.getHealth();OathstrikeService.recordSweepAttackForGameTest(sweepPlayer,sweepTarget,1L);
+  h.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(sweepPlayer)==1&&sweepTarget.getHealth()==before,
+          "The first successful Sweeping Attack arms the two-sweep trigger.");
+  OathstrikeService.recordSweepAttackForGameTest(sweepPlayer,sweepTarget,2L);
+  h.assertTrue(sweepBank.getBalance(sweepPlayer.getUUID()).bank()==0&&sweepTarget.getHealth()<before,
+          "The second consecutive Sweeping Attack immediately activates Whirlwind for eight Leyline XP.");
+  ServerPlayer lungePlayer=h.makeMockServerPlayerInLevel();Husk lungeTarget=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  if(lungeTarget==null)throw new AssertionError("Could not create targeted-Lunge Whirlwind target");
+  lungePlayer.setPos(origin.getX()+0.5D,origin.getY(),origin.getZ()+5.5D);
+  lungeTarget.setPos(origin.getX()+2.5D,origin.getY(),origin.getZ()+5.5D);h.getLevel().addFreshEntity(lungeTarget);
+  lungePlayer.setItemInHand(InteractionHand.MAIN_HAND,sword.copy());
+  LeylineSavedData lungeBank=LeylineSavedData.get(lungePlayer.level().getServer());lungeBank.recordExperience(lungePlayer.getUUID(),120,1000);
+  float lungeBefore=lungeTarget.getHealth();OathstrikeService.recordTargetedLungeHitForGameTest(lungePlayer,lungeTarget);
+  h.assertTrue(lungeBank.getBalance(lungePlayer.getUUID()).bank()==0&&lungeTarget.getHealth()<lungeBefore,
+          "A successful Targeted Lunge independently activates Whirlwind for eight Leyline XP.");
+
+  ServerPlayer resetPlayer=h.makeMockServerPlayerInLevel();Husk resetTarget=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  if(resetTarget==null)throw new AssertionError("Could not create Whirlwind reset target");
+  resetPlayer.setPos(origin.getX()+0.5D,origin.getY(),origin.getZ()+10.5D);
+  resetTarget.setPos(origin.getX()+2.5D,origin.getY(),origin.getZ()+10.5D);h.getLevel().addFreshEntity(resetTarget);
+  resetPlayer.setItemInHand(InteractionHand.MAIN_HAND,sword.copy());
+  LeylineSavedData resetBank=LeylineSavedData.get(resetPlayer.level().getServer());resetBank.recordExperience(resetPlayer.getUUID(),120,1000);
+  OathstrikeService.recordSweepAttackForGameTest(resetPlayer,resetTarget,3L);
+  OathstrikeService.onVanillaAttackVisual(resetPlayer,resetTarget,false);
+  OathstrikeService.recordSweepAttackForGameTest(resetPlayer,resetTarget,4L);
+  h.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(resetPlayer)==1
+                  &&resetBank.getBalance(resetPlayer.getUUID()).bank()==8,
+          "A successful non-sweeping hit must break the consecutive two-sweep activation chain.");
+  h.assertTrue(OathstrikeService.getWhirlwindCooldownTicks()==0,"Whirlwind has no time-based cooldown on either trigger.");
+  h.succeed();
+ }
+
+ @GameTest public void lungeBonusDamageBypassesArmorAndScalesByLeylineXp(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+  ench.set(oath,3);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());player.setItemInHand(InteractionHand.MAIN_HAND,sword);
+  Husk normal=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT),pierced=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  if(normal==null||pierced==null)throw new AssertionError("Could not create Lunge armor fixtures");
+  normal.setPos(4,2,2);pierced.setPos(6,2,2);
+  for(Husk target:java.util.List.of(normal,pierced)){
+   target.setItemSlot(EquipmentSlot.HEAD,new ItemStack(Items.NETHERITE_HELMET));
+   target.setItemSlot(EquipmentSlot.CHEST,new ItemStack(Items.NETHERITE_CHESTPLATE));
+   target.setItemSlot(EquipmentSlot.LEGS,new ItemStack(Items.NETHERITE_LEGGINGS));
+   target.setItemSlot(EquipmentSlot.FEET,new ItemStack(Items.NETHERITE_BOOTS));h.getLevel().addFreshEntity(target);
+  }
+  float normalBefore=normal.getHealth(),piercedBefore=pierced.getHealth();
+  OathstrikeService.damageTargetedLungeForGameTest(player,normal,0);
+  OathstrikeService.damageTargetedLungeForGameTest(player,pierced,15);
+  h.assertTrue((piercedBefore-pierced.getHealth())-(normalBefore-normal.getHealth())>=5.5F,
+          "Fifteen Leyline XP adds six armor-piercing damage against full netherite armor.");
+  h.succeed();
+ }
+
+ @GameTest public void parrySnapCounterSupportsLeftAndRightClickWithinTwentyFiveTicks(GameTestHelper h){
+  ServerPlayer leftDefender=h.makeMockServerPlayerInLevel();Husk leftTarget=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  if(leftTarget==null)throw new AssertionError("Could not create left-click Counter fixture");
+  leftDefender.setPos(2,2,2);leftTarget.setPos(7,2,2);h.getLevel().addFreshEntity(leftTarget);leftDefender.setHealth(10.0F);
+  OathstrikeService.performParry(leftDefender,leftTarget,leftTarget.damageSources().mobAttack(leftTarget),7.5F,leftDefender);
+  double leftStart=leftDefender.getX();boolean leftTriggered=OathstrikeService.tryCounterAttackForGameTest(leftDefender,leftTarget);
+  h.assertTrue(leftTriggered&&leftDefender.getX()>leftStart+0.5D&&Math.abs(leftTarget.getHealth()-12.5F)<0.01F
+                  &&Math.abs(leftDefender.getHealth()-13.0F)<0.01F,
+          "Left-click Counter Attack must snap-step toward the parried enemy, return 7.5 damage, and heal 3 HP.");
+  ServerPlayer rightDefender=h.makeMockServerPlayerInLevel();Husk rightTarget=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  if(rightTarget==null)throw new AssertionError("Could not create right-click Counter fixture");
+  rightDefender.setPos(2,2,8);rightTarget.setPos(7,2,8);h.getLevel().addFreshEntity(rightTarget);rightDefender.setHealth(10.0F);
+  OathstrikeService.performParry(rightDefender,rightTarget,rightTarget.damageSources().mobAttack(rightTarget),7.5F,rightDefender);
+  boolean rightTriggered=OathstrikeService.tryCounterAttackForGameTest(rightDefender);
+  h.assertTrue(rightTriggered&&Math.abs(rightTarget.getHealth()-12.5F)<0.01F
+                  &&Math.abs(rightDefender.getHealth()-13.0F)<0.01F,
+          "Right-click Parry again must trigger the same Counter Attack inside the 25-tick window.");
+  h.succeed();
+ }
+
 }

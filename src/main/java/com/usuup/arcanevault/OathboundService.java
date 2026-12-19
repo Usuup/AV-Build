@@ -363,6 +363,20 @@ public final class OathboundService {
         }
     }
 
+    public static void deliverRewardItems(MinecraftServer server, UUID playerId, ServerPlayer onlinePlayer, List<ItemStack> rewards) {
+        if (server == null || playerId == null || rewards == null || rewards.isEmpty()) return;
+        OathboundSavedData registry = OathboundSavedData.get(server);
+        for (ItemStack reward : rewards) {
+            if (reward == null || reward.isEmpty()) continue;
+            ItemStack remaining = reward.copy();
+            if (onlinePlayer != null && onlinePlayer.isAlive() && onlinePlayer.level().getServer() == server) {
+                onlinePlayer.getInventory().add(remaining);
+                onlinePlayer.getInventory().setChanged();
+            }
+            if (!remaining.isEmpty()) registry.queueSoulbound(playerId, remaining);
+        }
+    }
+
     public static void restoreSoulbound(ServerPlayer player) {
         MinecraftServer server = player.level().getServer();
         if (server == null) {

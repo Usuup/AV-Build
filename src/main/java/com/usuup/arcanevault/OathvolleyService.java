@@ -102,14 +102,18 @@ public final class OathvolleyService {
   double gravityCompensation=0.5D*0.05D*flight*flight;return center.add(lead).add(0.0D,gravityCompensation,0.0D);
  }
  public static float getRapidFireVelocity(){return 3.15F;}
- public static int getBossSkyfallArrowCount(){return 10;}
- public static double getSkyfallScatterRadius(){return 4.5D;}
+ public static int getBossSkyfallArrowCount(){return 24;}
+ public static double getSkyfallScatterRadius(){return 10.0D;}
+ public static double getBossSkyfallHeight(){return 22.0D;}
+ public static double getBossRainArrowRadius(){return 5.0D;}
+ public static double getBossRainArrowSpacing(){return 0.5D;}
+ public static int getBossRainArrowCount(){int count=0;for(int x=-10;x<=10;x++)for(int z=-10;z<=10;z++)if(x*x+z*z<=100)count++;return count;}
  public static double getSkyfallMinimumArrowSpacing(){return 0.5D;}
  public static float getBossSkyfallDamageMultiplier(){return 1.6F;}
  public static int getBossRapidFireShotCount(){return 3;}
  public static int getBossRapidFireIntervalTicks(){return 5;}
- public static int getFallenOathkeeperRapidFireIntervalTicks(){return 5;}
- public static int getFallenOathkeeperRapidFireShotCount(){return RAPID_FIRE_TICKS/5;}
+ public static int getFallenOathkeeperRapidFireIntervalTicks(){return 3;}
+ public static int getFallenOathkeeperRapidFireShotCount(){return (RAPID_FIRE_TICKS+2)/3;}
  public static int getRemnantRapidFireIntervalTicks(){return 2;}
  public static float getRemnantSkyfallDamageMultiplier(){return 1.25F;}
  public static int getBossSkyfallTelegraphTicks(){return 30;}
@@ -136,6 +140,7 @@ public final class OathvolleyService {
  }
  private static void fireRapid(ServerPlayer p,LivingEntity target,ServerLevel level){fireRapid(p,target,level,p.getMainHandItem());}
  private static void fireRapid(LivingEntity shooter,LivingEntity target,ServerLevel level,ItemStack bow){
+  if(shooter instanceof Mob mob&&!mob.getSensing().hasLineOfSight(target))return;
   Vec3 origin=shooter.getEyePosition(),aim=predictAim(shooter,target,getRapidFireVelocity());
   int multishot=enchantmentLevel(bow,level,Enchantments.MULTISHOT);
   int shots=(shooter instanceof Husk remnant&&OathboundRemnantService.isRemnant(remnant))||OathkeeperStage3Service.isOathkeeperBossForVolley(shooter)?3:getRapidFireShotCount(multishot);
@@ -162,27 +167,38 @@ public final class OathvolleyService {
   java.util.List<Vec3> landingPoints=new java.util.ArrayList<>();
   for(int i=0;i<arrowCount;i++){
    double x=center.x,z=center.z;
-   for(int attempt=0;attempt<64;attempt++){
-    double angle=level.getRandom().nextDouble()*Math.PI*2,radius=Math.sqrt(level.getRandom().nextDouble())*scatterRadius;
-    double candidateX=center.x+Math.cos(angle)*radius,candidateZ=center.z+Math.sin(angle)*radius;
-    boolean spaced=true;
-    for(Vec3 previous:landingPoints){double dx=candidateX-previous.x,dz=candidateZ-previous.z;if(dx*dx+dz*dz<getSkyfallMinimumArrowSpacing()*getSkyfallMinimumArrowSpacing()){spaced=false;break;}}
-    if(spaced){x=candidateX;z=candidateZ;break;}
+   if(bossScatter){
+    double angle=Math.PI*2.0D*i/arrowCount;
+    x=center.x+Math.cos(angle)*scatterRadius;
+    z=center.z+Math.sin(angle)*scatterRadius;
+   }else{
+    for(int attempt=0;attempt<64;attempt++){
+     double angle=level.getRandom().nextDouble()*Math.PI*2,radius=Math.sqrt(level.getRandom().nextDouble())*scatterRadius;
+     double candidateX=center.x+Math.cos(angle)*radius,candidateZ=center.z+Math.sin(angle)*radius;
+     boolean spaced=true;
+     for(Vec3 previous:landingPoints){double dx=candidateX-previous.x,dz=candidateZ-previous.z;if(dx*dx+dz*dz<getSkyfallMinimumArrowSpacing()*getSkyfallMinimumArrowSpacing()){spaced=false;break;}}
+     if(spaced){x=candidateX;z=candidateZ;break;}
+    }
    }
    landingPoints.add(new Vec3(x,center.y,z));
-   double y=center.y+(bossScatter?20.0D:10.0D)+(bossScatter?0.0D:level.getRandom().nextDouble()*2.0D);
+   double y=center.y+(bossScatter?getBossSkyfallHeight():10.0D)+(bossScatter?0.0D:level.getRandom().nextDouble()*2.0D);
    AbstractArrow arrow=createArrow(shooter,shooter.getMainHandItem(),level);
    arrow.setPos(x,y,z);arrow.setBaseDamage(5.0D*scale);arrow.pickup=AbstractArrow.Pickup.CREATIVE_ONLY;
    applyCrossbowEnchantments(arrow,shooter.getMainHandItem(),level);
-   Vec3 aim=new Vec3(center.x,center.y,center.z).subtract(x,y,z).normalize();
-   Projectile.spawnProjectileUsingShoot(arrow,level,arrows,aim.x,aim.y,aim.z,3.6F,0.0F);
+   Projectile.spawnProjectileUsingShoot(arrow,level,arrows,0.0D,-1.0D,0.0D,3.6F,0.0F);
    trackSkillArrow(arrow);
   }
   level.playSound(null,target.blockPosition(),SoundEvents.CROSSBOW_SHOOT,SoundSource.HOSTILE,1.0F,0.65F);
  }
  public static void renderBossSkyfallTelegraph(ServerLevel level,Vec3 center){
+  renderBossSkyfallTelegraph(level,center,getSkyfallScatterRadius());
+ }
+ public static void renderBossRainArrowTelegraph(ServerLevel level,Vec3 center){
+  renderBossSkyfallTelegraph(level,center,getBossRainArrowRadius());
+ }
+ private static void renderBossSkyfallTelegraph(ServerLevel level,Vec3 center,double radius){
   if(level==null||center==null)return;
-  double y=center.y+0.08D,radius=getSkyfallScatterRadius();
+  double y=center.y+0.08D;
   for(int i=0;i<32;i++){
    double angle=Math.PI*2.0D*i/32.0D,x=center.x+Math.cos(angle)*radius,z=center.z+Math.sin(angle)*radius;
    var particle=i%3==0?ParticleTypes.FLAME:i%3==1?ParticleTypes.SOUL_FIRE_FLAME:ParticleTypes.END_ROD;
@@ -208,7 +224,7 @@ public final class OathvolleyService {
   target.hurtServer(level,target.damageSources().magic(),bossPinning?2.0F:4.5F);
  }
  public static void fireBossBasicRangedAttack(LivingEntity shooter,LivingEntity target,ServerLevel level,ItemStack crossbow){
-  if(shooter==null||target==null||level==null||crossbow==null||crossbow.isEmpty()||target==shooter||!target.isAlive()||(OathkeeperStage3Service.isOathkeeperBossForVolley(shooter)&&!hasBossLineOfSight(shooter,target)))return;
+  if(shooter==null||target==null||level==null||crossbow==null||crossbow.isEmpty()||target==shooter||!target.isAlive()||!hasBossLineOfSight(shooter,target))return;
   Vec3 origin=shooter.getEyePosition(),aim=predictAim(shooter,target,getPrecisionArrowVelocity());
   int shots=(shooter instanceof Husk remnant&&OathboundRemnantService.isRemnant(remnant))?3:getRapidFireShotCount(enchantmentLevel(crossbow,level,Enchantments.MULTISHOT));
   for(int i=0;i<shots;i++){
@@ -230,9 +246,8 @@ public final class OathvolleyService {
  }
  public static void startBossLightRapidFire(LivingEntity boss,LivingEntity target,ServerLevel level,ItemStack crossbow){
   if(boss==null||target==null||level==null||crossbow==null||crossbow.isEmpty()||target==boss||!target.isAlive())return;
-  if(OathkeeperStage3Service.isOathkeeperBossForVolley(boss)
-    &&(!(boss instanceof net.minecraft.world.entity.Mob mob)||boss.distanceTo(target)<8.0D
-    ||boss.distanceTo(target)>32.0D||!mob.getSensing().hasLineOfSight(target)))return;
+  if(boss instanceof Mob mob&&!mob.getSensing().hasLineOfSight(target))return;
+  if(OathkeeperStage3Service.isOathkeeperBossForVolley(boss)&&(boss.distanceTo(target)<8.0D||boss.distanceTo(target)>32.0D))return;
   if(OathvolleyEnchantment.getLevel(crossbow)<1)return;
   BOSS_RAPID_FIRE.put(boss.getUUID(),new BossRapidFireState(target.getUUID(),crossbow.copy(),Integer.MAX_VALUE,level.getGameTime()+RAPID_FIRE_TICKS,level.getGameTime(),true));
  }
@@ -245,16 +260,19 @@ public final class OathvolleyService {
  }
  public static void tickBossRapidFire(Husk boss,ServerLevel level,long now){tickBossRapidFire((LivingEntity)boss,level,now);}
  public static void tickBossRapidFire(LivingEntity boss,ServerLevel level,long now){
-  if(boss==null||level==null)return;BossRapidFireState state=BOSS_RAPID_FIRE.get(boss.getUUID());if(state==null||now<state.nextShotTick)return;
+  if(boss==null||level==null)return;
+  BossRapidFireState state=BOSS_RAPID_FIRE.get(boss.getUUID());
+  if(state==null||now<state.nextShotTick)return;
   if(state.durationBased&&now>=state.endsAt){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
-  net.minecraft.world.entity.Entity entity=level.getEntity(state.targetId);if(!(entity instanceof LivingEntity target)||target==boss||!target.isAlive()){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
-  if(state.durationBased&&OathkeeperStage3Service.isOathkeeperBossForVolley(boss)
-    &&(!(boss instanceof net.minecraft.world.entity.Mob mob)||boss.distanceTo(target)<8.0D
-    ||boss.distanceTo(target)>32.0D||!mob.getSensing().hasLineOfSight(target))){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
+  Entity entity=level.getEntity(state.targetId);
+  if(!(entity instanceof LivingEntity target)||target==boss||!target.isAlive()){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
+  if(state.durationBased&&((boss instanceof Mob mob&&!mob.getSensing().hasLineOfSight(target))
+      ||(OathkeeperStage3Service.isOathkeeperBossForVolley(boss)
+      &&(boss.distanceTo(target)<8.0D||boss.distanceTo(target)>32.0D)))){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
   fireRapid(boss,target,level,state.crossbow);
   long interval=state.durationBased
-    ?(OathkeeperStage3Service.isOathkeeperBossForVolley(boss)?getFallenOathkeeperRapidFireIntervalTicks():getRemnantRapidFireIntervalTicks())
-    :getBossRapidFireIntervalTicks();
+      ?(OathkeeperStage3Service.isOathkeeperBossForVolley(boss)?getFallenOathkeeperRapidFireIntervalTicks():getRemnantRapidFireIntervalTicks())
+      :getBossRapidFireIntervalTicks();
   state.nextShotTick=now+interval;
   level.playSound(null,boss.blockPosition(),SoundEvents.CROSSBOW_SHOOT,SoundSource.HOSTILE,0.8F,1.15F);
   if(!state.durationBased&&--state.remainingShots<=0)BOSS_RAPID_FIRE.remove(boss.getUUID());
@@ -265,6 +283,21 @@ public final class OathvolleyService {
  public static void fireBossSkyfall(LivingEntity shooter,LivingEntity target,ServerLevel level,Vec3 lockedTargetPos){
   if(shooter==null||target==null||level==null||!target.isAlive()||!hasBossLineOfSight(shooter,target))return;
   fireSkyfall(shooter,target,level,getBossSkyfallDamageMultiplier(),lockedTargetPos,true);
+ }
+ public static void fireBossRainArrow(LivingEntity shooter,LivingEntity target,ServerLevel level,Vec3 lockedTargetPos){
+  if(shooter==null||target==null||level==null||!target.isAlive()||!hasBossLineOfSight(shooter,target)||lockedTargetPos==null)return;
+  Vec3 center=lockedTargetPos;ItemStack arrows=new ItemStack(Items.ARROW);
+  for(int gx=-10;gx<=10;gx++)for(int gz=-10;gz<=10;gz++){
+   double dx=gx*getBossRainArrowSpacing(),dz=gz*getBossRainArrowSpacing();
+   if(dx*dx+dz*dz>getBossRainArrowRadius()*getBossRainArrowRadius()+1.0E-6D)continue;
+   AbstractArrow arrow=createArrow(shooter,shooter.getMainHandItem(),level);
+   arrow.setPos(center.x+dx,center.y+getBossSkyfallHeight(),center.z+dz);
+   arrow.setBaseDamage(5.0D*getBossSkyfallDamageMultiplier());arrow.pickup=AbstractArrow.Pickup.CREATIVE_ONLY;
+   applyCrossbowEnchantments(arrow,shooter.getMainHandItem(),level);
+   Projectile.spawnProjectileUsingShoot(arrow,level,arrows,0.0D,-1.0D,0.0D,3.6F,0.0F);
+   trackSkillArrow(arrow);
+  }
+  level.playSound(null,target.blockPosition(),SoundEvents.CROSSBOW_SHOOT,SoundSource.HOSTILE,1.0F,0.55F);
  }
  public static void fireBossPinningBolt(LivingEntity shooter,LivingEntity target,ServerLevel level){
   if(shooter==null||target==null||level==null||!target.isAlive()||!hasBossLineOfSight(shooter,target))return;

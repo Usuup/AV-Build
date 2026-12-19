@@ -99,7 +99,7 @@ public final class OathkeeperStage3Service {
         OATHBOUND_DASH, TWIN_OATH, FALLEN_RETINUE,
         TWIN_OATH_DUAL_BLADE_DASH, OATHBREAKERS_CHARGE, VOLLEY_RUSH, NECROTIC_BASTION, GRAVE_CLEAVE,
         SHATTER_GUARD, IRON_CLEAVE, EARTH_SLAM,
-        PIERCING_VOLLEY, SUPPRESSING_SHOT, SCATTER_BOLT,
+        PIERCING_VOLLEY, SUPPRESSING_SHOT, SCATTER_BOLT, RAIN_ARROW,
         AEGIS_BASH, OATH_WALL, DEFLECT_STANCE,
         ZOMBIE_SUMMON, SKELETON_SUMMON, UNDEAD_ARMY
     }
@@ -111,7 +111,7 @@ public final class OathkeeperStage3Service {
         long lastMovementSample, nextNavigationUpdate, comboFollowupAt, adaptiveUntil, dashImpactAt;
         double sampleX, sampleZ;
         Weapon adaptiveWeapon;
-        boolean comboFollowupPending, dashImpactPending;
+        boolean comboFollowupPending, dashImpactPending, nextRainArrow;
         final EnumMap<Weapon, Integer> playerWeaponUsage = new EnumMap<>(Weapon.class);
         int attacksInWindow, shieldBlocks;
         long attackWindowStart, blockWindowStart;
@@ -937,8 +937,9 @@ public final class OathkeeperStage3Service {
             s.comboFollowupSkill = null;
             setWeapon(level, boss, s.weapon);
         }
-        if (s.pendingSkill == Skill.SCATTER_BOLT && s.scatterTargetPos != null && now < s.pendingSkillAt)
-            OathvolleyService.renderBossSkyfallTelegraph(level, s.scatterTargetPos);
+        if ((s.pendingSkill == Skill.SCATTER_BOLT || s.pendingSkill == Skill.RAIN_ARROW) && s.scatterTargetPos != null && now < s.pendingSkillAt)
+            if (s.pendingSkill == Skill.RAIN_ARROW) OathvolleyService.renderBossRainArrowTelegraph(level, s.scatterTargetPos);
+            else OathvolleyService.renderBossSkyfallTelegraph(level, s.scatterTargetPos);
         if (s.pendingSkill != null) {
             if (now >= s.pendingSkillAt) {
                 Skill pending = s.pendingSkill;
@@ -1193,6 +1194,7 @@ public final class OathkeeperStage3Service {
     }
 
     private static Skill chooseSkill(Weapon weapon, double distance, ServerPlayer target, CombatState state) {
+        if (weapon == Weapon.CROSSBOW && distance > 12.0D) return chooseSkyRainSkill(state);
         boolean targetHasShield = target.getMainHandItem().is(Items.SHIELD)
                 || target.getOffhandItem().is(Items.SHIELD);
         return chooseSkillForSituation(weapon, distance, targetHasShield, state.attacksInWindow);
@@ -1247,8 +1249,8 @@ public final class OathkeeperStage3Service {
         s.lastSkill = skill;
         if (isDualWieldCombo(skill)) equipComboLoadout(level, boss, s, skill, now);
         s.pendingSkill = skill;
-        s.scatterTargetPos = skill == Skill.SCATTER_BOLT ? p.position() : null;
-        s.pendingSkillAt = now + (skill == Skill.SCATTER_BOLT ? OathvolleyService.getBossSkyfallTelegraphTicks() : 20L);
+        s.scatterTargetPos = (skill == Skill.SCATTER_BOLT || skill == Skill.RAIN_ARROW) ? p.position() : null;
+        s.pendingSkillAt = now + ((skill == Skill.SCATTER_BOLT || skill == Skill.RAIN_ARROW) ? OathvolleyService.getBossSkyfallTelegraphTicks() : 20L);
         s.heavyTelegraphUntil = s.pendingSkillAt;
         level.playSound(null, boss.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 0.9F, 0.75F);
         level.sendParticles(ParticleTypes.CRIT, boss.getX(), boss.getY()+1.0D, boss.getZ(), 18, 0.7, 0.7, 0.7, 0.1);
@@ -1258,12 +1260,24 @@ public final class OathkeeperStage3Service {
         if (boss == null || target == null || skill == null) return false;
         double distance = boss.distanceTo(target);
         if (skill == Skill.ZOMBIE_SUMMON || skill == Skill.SKELETON_SUMMON || skill == Skill.UNDEAD_ARMY) return true;
-        if (skill == Skill.SCATTER_BOLT) return distance >= 8.0D && distance <= 40.0D && boss.getSensing().hasLineOfSight(target);
+        if (skill == Skill.SCATTER_BOLT || skill == Skill.RAIN_ARROW) return distance >= 8.0D && distance <= 40.0D && boss.getSensing().hasLineOfSight(target);
         if (skill == Skill.PIERCING_VOLLEY)
             return distance >= 8.0D && distance <= 32.0D && boss.getSensing().hasLineOfSight(target);
         if (skill == Skill.SUPPRESSING_SHOT)
             return distance >= 6.0D && distance <= 36.0D && boss.getSensing().hasLineOfSight(target);
         return boss.getSensing().hasLineOfSight(target);
+    }
+
+    private static Skill chooseSkyRainSkill(CombatState state) {
+        Skill selected = state.nextRainArrow ? Skill.RAIN_ARROW : Skill.SCATTER_BOLT;
+        state.nextRainArrow = !state.nextRainArrow;
+        return selected;
+    }
+
+    static String chooseSkyRainSkillForGameTest(boolean rainNext) {
+        CombatState state = new CombatState();
+        state.nextRainArrow = rainNext;
+        return chooseSkyRainSkill(state).name();
     }
 
     static boolean canExecuteSkillAtCurrentRangeForGameTest(Skeleton boss, ServerPlayer target, String skill) {
@@ -1377,6 +1391,11 @@ public final class OathkeeperStage3Service {
                     OathvolleyService.fireBossSkyfall(boss, p, level, s.scatterTargetPos);
                 s.scatterTargetPos = null;
             }
+            case RAIN_ARROW -> {
+                if (boss.getSensing().hasLineOfSight(p) && s.scatterTargetPos != null)
+                    OathvolleyService.fireBossRainArrow(boss, p, level, s.scatterTargetPos);
+                s.scatterTargetPos = null;
+            }
             case AEGIS_BASH -> { damageIfNear(level,boss,p,10.0F,2.5D); p.setDeltaMovement(direction.scale(1.1D).add(0,0.3D,0)); }
             case OATH_WALL -> { s.guarding=true; s.guardUntil=now+40L; boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE,40,2)); updateBossShieldUse(boss,s,now); }
             case DEFLECT_STANCE -> { s.guarding=true; s.guardUntil=now+35L; boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.RESISTANCE,35,1)); updateBossShieldUse(boss,s,now); }
@@ -1392,7 +1411,7 @@ public final class OathkeeperStage3Service {
     static float getAxeSkillCleaveDamageForGameTest(String skill) { return "IRON_CLEAVE".equals(skill) ? IRON_CLEAVE_SPLASH_DAMAGE : 0.0F; }
     static void executeSkillForGameTest(ServerLevel level, Skeleton boss, ServerPlayer target, String skill) {
         CombatState state = new CombatState();
-        if ("SCATTER_BOLT".equals(skill)) state.scatterTargetPos = target.position();
+        if ("SCATTER_BOLT".equals(skill) || "RAIN_ARROW".equals(skill)) state.scatterTargetPos = target.position();
         executeSkill(level, boss, target, state, Skill.valueOf(skill), level.getGameTime());
     }
     static int getScatterBoltTelegraphTicksForGameTest() { return OathvolleyService.getBossSkyfallTelegraphTicks(); }

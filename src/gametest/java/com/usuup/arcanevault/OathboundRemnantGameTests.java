@@ -12,6 +12,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
@@ -147,13 +148,67 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         h.succeed();
     }
 
-    @GameTest public void remnantPityAndFullMoonRulesRemainUnchanged(GameTestHelper h) {
+    @GameTest public void remnantPityUsesNightAttemptsAndSpawnRequiresNight(GameTestHelper h) {
         h.assertTrue(OathboundRemnantService.getNextSpawnChance(10, false) == 20, "Failed spawn increments pity by ten");
         h.assertTrue(OathboundRemnantService.getNextSpawnChance(90, false) == 100, "Pity caps at 100 percent");
         h.assertTrue(OathboundRemnantService.getNextSpawnChance(70, true) == 10, "Successful spawn resets pity");
-        h.assertTrue(OathboundRemnantService.isFullMoonDay(0) && OathboundRemnantService.isFullMoonDay(8), "Full Moon cadence repeats every eight days");
-        h.assertTrue(!OathboundRemnantService.isFullMoonDay(1), "Non-full-moon days are excluded");
+        h.assertTrue(OathboundRemnantService.isNightSpawnAllowed(true, 13_000L)
+                        && OathboundRemnantService.isNightSpawnAllowed(true, 18_000L)
+                        && OathboundRemnantService.isNightSpawnAllowed(true, 23_000L),
+                "Natural Remnant spawn is allowed only during the configured night interval.");
+        h.assertTrue(!OathboundRemnantService.isNightSpawnAllowed(false, 18_000L)
+                        && !OathboundRemnantService.isNightSpawnAllowed(true, 12_999L)
+                        && !OathboundRemnantService.isNightSpawnAllowed(true, 23_001L),
+                "Daytime and out-of-window ticks must always block natural Remnant spawn.");
         h.succeed();
+    }
+
+
+    @GameTest
+    public void remnantVictoryAwardsGuaranteedItemsAndFiftyKarshaOnce(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        UUID bossId = UUID.randomUUID();
+        KarshaSavedData karsha = KarshaSavedData.get(player.level().getServer());
+        OathboundRemnantService.awardRemnantVictoryForGameTest(player, bossId);
+        helperAssertLoot(h, player, 10, 5, 2);
+        h.assertTrue(karsha.getBalance(player.getUUID()) == 50L,
+                "The Remnant victory grants exactly +50 Karsha.");
+        OathboundRemnantService.awardRemnantVictoryForGameTest(player, bossId);
+        helperAssertLoot(h, player, 10, 5, 2);
+        h.assertTrue(karsha.getBalance(player.getUUID()) == 50L,
+                "The same Remnant victory cannot duplicate item loot or Karsha.");
+        h.succeed();
+    }
+
+    @GameTest
+    public void remnantLootUsesSoulboundQueueWhenInventoryIsFull(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++)
+            player.getInventory().setItem(slot, new ItemStack(Items.NETHERITE_SWORD));
+        UUID bossId = UUID.randomUUID();
+        OathboundRemnantService.awardRemnantVictoryForGameTest(player, bossId);
+        var pending = OathboundSavedData.get(player.level().getServer()).takePendingSoulbound(player.getUUID());
+        int diamonds = 0, gold = 0, totems = 0;
+        for (ItemStack stack : pending) {
+            if (stack.is(Items.DIAMOND)) diamonds += stack.getCount();
+            if (stack.is(Items.GOLD_BLOCK)) gold += stack.getCount();
+            if (stack.is(Items.TOTEM_OF_UNDYING)) totems += stack.getCount();
+        }
+        h.assertTrue(diamonds == 10 && gold == 5 && totems == 2,
+                "Every Remnant reward item must be queued when the player's inventory is full.");
+        h.succeed();
+    }
+
+    private static void helperAssertLoot(GameTestHelper h, ServerPlayer player, int diamonds, int gold, int totems) {
+        int diamondCount = 0, goldCount = 0, totemCount = 0;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (stack.is(Items.DIAMOND)) diamondCount += stack.getCount();
+            if (stack.is(Items.GOLD_BLOCK)) goldCount += stack.getCount();
+            if (stack.is(Items.TOTEM_OF_UNDYING)) totemCount += stack.getCount();
+        }
+        h.assertTrue(diamondCount == diamonds && goldCount == gold && totemCount == totems,
+                "Remnant loot must contain the exact guaranteed Diamond, Gold Block, and Totem counts.");
     }
 
     @GameTest public void damagedHeirloomKeepsItsCustomIdentity(GameTestHelper h) {

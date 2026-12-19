@@ -69,7 +69,7 @@ public final class OathboundRemnantService {
     public static final int SPAWN_PITY_INCREMENT_PERCENT = 10;
     public static final int MAX_SPAWN_CHANCE_PERCENT = 100;
     public static final long DAMAGED_HEIRLOOM_COOLDOWN_MILLIS = 86_400_000L;
-    private static final int FULL_MOON_PERIOD_DAYS = 8;
+    private static final int NIGHT_START_TICK = 13_000, NIGHT_END_TICK = 23_000;
     private static final int BOSS_PARRY_WINDOW_TICKS = 9;
     static final int BOSS_LUNGE_COOLDOWN_TICKS = 60;
     private static final double MIN_SPAWN_RADIUS = 12.0D, MAX_SPAWN_RADIUS = 24.0D;
@@ -176,7 +176,16 @@ public final class OathboundRemnantService {
     }
 
     public static boolean isFullMoonDay(long day) {
-        return day >= 0L && Math.floorMod(day, FULL_MOON_PERIOD_DAYS) == 0L;
+        return day >= 0L && Math.floorMod(day, 8L) == 0L;
+    }
+
+    public static boolean isNightTime(long dayTime) {
+        long time = Math.floorMod(dayTime, 24_000L);
+        return time >= NIGHT_START_TICK && time <= NIGHT_END_TICK;
+    }
+
+    public static boolean isNightSpawnAllowed(boolean levelNight, long dayTime) {
+        return levelNight && isNightTime(dayTime);
     }
 
     static void prepareRemnant(Husk husk, ServerLevel level) {
@@ -288,6 +297,7 @@ public final class OathboundRemnantService {
     }
 
     private static Husk spawnRemnantAt(ServerLevel level, BlockPos pos, OathboundRemnantSavedData data) {
+        if (!isNightSpawnAllowed(level.isNight(), level.getDayTime())) return null;
         Husk husk = EntityTypes.HUSK.create(level, EntitySpawnReason.EVENT);
         if (husk == null) return null;
         husk.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
@@ -331,16 +341,9 @@ public final class OathboundRemnantService {
 
         if (active != null) {
             Entity entity = level.getEntity(active);
-            if (entity == null) {
-                long activeDay = getOverworldDayCount(level);
-                if (isFullMoonDay(activeDay)) data.markFullMoonProcessedWithoutPity(activeDay);
-                return;
-            }
             if (entity instanceof Husk husk && husk.isAlive() && isRemnant(husk)) {
                 tickRemnant(husk, level);
                 persistBossCombatState(husk);
-                long activeDay = getOverworldDayCount(level);
-                if (isFullMoonDay(activeDay)) data.markFullMoonProcessedWithoutPity(activeDay);
                 return;
             }
             data.clearActiveBoss(active);
@@ -352,7 +355,7 @@ public final class OathboundRemnantService {
         }
 
         long day = getOverworldDayCount(level);
-        if (!isFullMoonDay(day) || data.getLastFullMoonDay() == day) return;
+        if (!isNightSpawnAllowed(level.isNight(), level.getDayTime()) || data.getLastNightAttemptDay() == day) return;
         List<ServerPlayer> players = server.getPlayerList().getPlayers().stream()
                 .filter(p -> p.isAlive() && p.level() == level).toList();
         if (players.isEmpty()) return;
@@ -363,7 +366,7 @@ public final class OathboundRemnantService {
             BlockPos pos = findSurfaceLandPosition(level, anchor);
             if (pos != null) spawned = spawnRemnantAt(level, pos, data) != null;
         }
-        data.recordFullMoonAttempt(day, spawned);
+        data.recordNightAttempt(day, spawned);
     }
 
     private static BlockPos findSurfaceLandPosition(ServerLevel level, ServerPlayer anchor) {
@@ -613,6 +616,23 @@ public final class OathboundRemnantService {
         return lostTargetSince > 0L && now - lostTargetSince >= RETURN_HOME_DELAY_TICKS;
     }
 
+    static void awardRemnantVictory(ServerPlayer killer, ServerLevel level, UUID bossId) {
+        if (killer == null || level == null || bossId == null
+                || !OathboundRemnantSavedData.get(level.getServer()).claimVictoryReward(bossId)) return;
+        KarshaSavedData.get(level.getServer()).addBalance(killer.getUUID(), 50L);
+        OathboundService.deliverRewardItems(level.getServer(), killer.getUUID(), killer, List.of(
+                new ItemStack(Items.DIAMOND, 10),
+                new ItemStack(Items.GOLD_BLOCK, 5),
+                new ItemStack(Items.TOTEM_OF_UNDYING, 2)
+        ));
+        killer.sendSystemMessage(Component.literal("The Oathbound Remnant reward: 10 Diamonds, 5 Gold Blocks, 2 Totems, and +50 Karsha.")
+                .withStyle(ChatFormatting.GOLD));
+    }
+
+    static void awardRemnantVictoryForGameTest(ServerPlayer killer, UUID bossId) {
+        if (killer != null) awardRemnantVictory(killer, (ServerLevel) killer.level(), bossId);
+    }
+
     static void awardSinglePhaseDeathReward(ServerPlayer killer, ServerLevel level, Vec3 bossPosition) {
         if (level == null || bossPosition == null) return;
         if (killer != null) killer.giveExperienceLevels(20);
@@ -695,6 +715,7 @@ public final class OathboundRemnantService {
         if (killer != null) {
             killer.giveExperienceLevels(20);
             level.playSound(null, killer.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 1.0F, 1.0F);
+            awardRemnantVictory(killer, level, husk.getUUID());
         } else {
             net.minecraft.world.entity.ExperienceOrb.award(level, husk.position(), 550);
         }

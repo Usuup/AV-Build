@@ -1,6 +1,5 @@
 package com.usuup.arcanevault.mixin;
 
-import com.usuup.arcanevault.OathstrikeEnchantment;
 import com.usuup.arcanevault.OathstrikeService;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -15,6 +14,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(Player.class)
 public abstract class PlayerOathstrikeAttackMixin {
+    @Inject(method = "attack(Lnet/minecraft/world/entity/Entity;)V", at = @At("HEAD"), cancellable = true)
+    private void arcanevault$resolveCounterAttackBeforeVanillaHit(Entity target, CallbackInfo ci) {
+        if ((Object) this instanceof ServerPlayer player && OathstrikeService.tryCounterAttack(player, target)) {
+            ci.cancel();
+        }
+    }
+
     @Inject(
             method = "attackVisualEffects(Lnet/minecraft/world/entity/Entity;ZZZZF)V",
             at = @At("TAIL")
@@ -23,9 +29,8 @@ public abstract class PlayerOathstrikeAttackMixin {
                                                    boolean sweepAttack, boolean fullStrengthAttack,
                                                    boolean stabAttack, float magicBoost,
                                                    CallbackInfo ci) {
-        if (sweepAttack && (Object) this instanceof ServerPlayer player
-                && OathstrikeEnchantment.getLevel(player.getMainHandItem()) >= 4) {
-            OathstrikeService.onVanillaSweepAttack(player);
+        if ((Object) this instanceof ServerPlayer player) {
+            OathstrikeService.onVanillaAttackVisual(player, target, sweepAttack);
         }
     }
 }

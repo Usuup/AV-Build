@@ -37,6 +37,7 @@ public final class OathboundRemnantSavedData extends SavedData {
     private static final long LEGACY_DROP_COOLDOWN_MILLIS = 86_400_000L;
     private static final Codec<OathboundRemnantSavedData> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.LONG.optionalFieldOf("last_full_moon_day", -1L).forGetter(d -> d.lastFullMoonDay),
+            Codec.LONG.optionalFieldOf("last_night_attempt_day", -1L).forGetter(d -> d.lastNightAttemptDay),
             Codec.INT.optionalFieldOf("spawn_chance_percent", 10).forGetter(d -> d.spawnChancePercent),
             Codec.LONG.optionalFieldOf("next_damaged_heirloom_drop_tick", 0L).forGetter(d -> 0L),
             Codec.LONG.optionalFieldOf("next_damaged_heirloom_drop_at_millis", 0L).forGetter(d -> d.nextDropAtMillis),
@@ -47,7 +48,8 @@ public final class OathboundRemnantSavedData extends SavedData {
             Codec.list(TemporaryFluidBlock.CODEC).optionalFieldOf("temporary_basalt_blocks", List.of())
                     .forGetter(d -> d.temporaryFluidBlocks),
             Codec.list(BossAiState.CODEC).optionalFieldOf("boss_ai_states", List.of())
-                    .forGetter(d -> d.bossAiStates)
+                    .forGetter(d -> d.bossAiStates),
+            Codec.STRING.listOf().optionalFieldOf("claimed_victory_bosses", List.of()).forGetter(d -> d.claimedVictoryBosses)
     ).apply(i, OathboundRemnantSavedData::new));
 
     public static final SavedDataType<OathboundRemnantSavedData> TYPE = new SavedDataType<>(
@@ -55,22 +57,26 @@ public final class OathboundRemnantSavedData extends SavedData {
             OathboundRemnantSavedData::new, CODEC, null);
 
     private long lastFullMoonDay;
+    private long lastNightAttemptDay;
     private int spawnChancePercent;
     private long nextDropAtMillis;
     private String activeBossUuid;
     private int bossOriginX, bossOriginY, bossOriginZ;
     private final List<TemporaryFluidBlock> temporaryFluidBlocks = new ArrayList<>();
     private final List<BossAiState> bossAiStates = new ArrayList<>();
+    private final List<String> claimedVictoryBosses = new ArrayList<>();
 
     public OathboundRemnantSavedData() {
-        this(-1L, 10, 0L, 0L, "", 0, 0, 0, List.of(), List.of());
+        this(-1L, -1L, 10, 0L, 0L, "", 0, 0, 0, List.of(), List.of(), List.of());
     }
 
-    private OathboundRemnantSavedData(long lastDay, int chance, long legacyDropTick,
+    private OathboundRemnantSavedData(long lastDay, long lastNightDay, int chance, long legacyDropTick,
                                       long nextDropMillis, String bossUuid,
                                       int originX, int originY, int originZ,
-                                      List<TemporaryFluidBlock> temporaryBlocks, List<BossAiState> savedBossAiStates) {
+                                      List<TemporaryFluidBlock> temporaryBlocks, List<BossAiState> savedBossAiStates,
+                                      List<String> claimedBosses) {
         lastFullMoonDay = lastDay;
+        lastNightAttemptDay = lastNightDay;
         spawnChancePercent = Math.max(10, Math.min(100, chance));
         nextDropAtMillis = Math.max(0L, nextDropMillis);
         if (nextDropAtMillis == 0L && legacyDropTick > 0L) {
@@ -86,6 +92,7 @@ public final class OathboundRemnantSavedData extends SavedData {
             }
         }
         if (savedBossAiStates != null) bossAiStates.addAll(savedBossAiStates);
+        if (claimedBosses != null) claimedVictoryBosses.addAll(claimedBosses);
     }
 
     public static OathboundRemnantSavedData get(MinecraftServer server) {
@@ -93,6 +100,24 @@ public final class OathboundRemnantSavedData extends SavedData {
     }
 
     public long getLastFullMoonDay() { return lastFullMoonDay; }
+    public long getLastNightAttemptDay() { return lastNightAttemptDay; }
+
+    public boolean recordNightAttempt(long day, boolean spawned) {
+        if (day == lastNightAttemptDay) return false;
+        lastNightAttemptDay = day;
+        spawnChancePercent = OathboundRemnantService.getNextSpawnChance(spawnChancePercent, spawned);
+        setDirty();
+        return true;
+    }
+
+    public boolean claimVictoryReward(UUID bossId) {
+        if (bossId == null) return false;
+        String key = bossId.toString();
+        if (claimedVictoryBosses.contains(key)) return false;
+        claimedVictoryBosses.add(key);
+        setDirty();
+        return true;
+    }
     public int getSpawnChancePercent() { return spawnChancePercent; }
     public long getNextDropAtMillis() { return nextDropAtMillis; }
 

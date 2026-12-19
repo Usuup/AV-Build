@@ -107,8 +107,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
     public void adaptiveCounterUsesApprovedThresholdsAndFiveWeaponFamilies(GameTestHelper helper) {
         helper.assertTrue(OathkeeperStage3Service.weaponCountForGameTest() == 4,
                 "The boss must expose four distinct MAIN_HAND weapon loadouts.");
-        helper.assertTrue(OathkeeperStage3Service.skillCountForGameTest() == 20,
-                "The boss must expose fifteen weapon skills.");
+        helper.assertTrue(OathkeeperStage3Service.skillCountForGameTest() == 21,
+                "The boss must expose sixteen weapon skills plus its five named combo skills.");
         helper.assertTrue(OathkeeperStage3Service.chooseAdaptiveWeaponForGameTest(2, false, 0, false).equals("AXE"),
                 "Two shield blocks select Axe.");
         helper.assertTrue(OathkeeperStage3Service.chooseAdaptiveWeaponForGameTest(0, true, 0, false).equals("CROSSBOW"),
@@ -172,9 +172,16 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                 "The final Oathkeeper victory must grant exactly 100 XP levels.");
         helper.assertTrue(data.getBalance(player.getUUID()) == 500L,
                 "The final Oathkeeper victory must grant exactly 500 Karsha.");
+        helper.assertTrue(countInventoryItem(player, Items.DIAMOND) == 30
+                        && countInventoryItem(player, Items.GOLD_BLOCK) == 30
+                        && countInventoryItem(player, Items.TOTEM_OF_UNDYING) == 10,
+                "The final boss must also grant 30 Diamonds, 30 Gold Blocks, and 10 Totems.");
         OathkeeperStage3Service.awardVictoryRewardsForGameTest(player, bossId);
-        helper.assertTrue(player.experienceLevel == 100 && data.getBalance(player.getUUID()) == 500L,
-                "The same boss victory reward must be idempotent.");
+        helper.assertTrue(player.experienceLevel == 100 && data.getBalance(player.getUUID()) == 500L
+                        && countInventoryItem(player, Items.DIAMOND) == 30
+                        && countInventoryItem(player, Items.GOLD_BLOCK) == 30
+                        && countInventoryItem(player, Items.TOTEM_OF_UNDYING) == 10,
+                "The same boss victory reward, including item loot, must be idempotent.");
         helper.succeed();
     }
 
@@ -534,6 +541,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                         && OathkeeperStage3Service.chooseSkillForGameTest("AXE", 7.0D, false, 0).equals("EARTH_SLAM"),
                 "Axe skills must adapt to shields and range.");
         helper.assertTrue(OathkeeperStage3Service.chooseSkillForGameTest("CROSSBOW", 14.0D, false, 0).equals("SCATTER_BOLT")
+                        && OathkeeperStage3Service.chooseSkyRainSkillForGameTest(false).equals("SCATTER_BOLT")
+                        && OathkeeperStage3Service.chooseSkyRainSkillForGameTest(true).equals("RAIN_ARROW")
                         && OathkeeperStage3Service.chooseSkillForGameTest("CROSSBOW", 10.0D, false, 0).equals("PIERCING_VOLLEY")
                         && OathkeeperStage3Service.chooseSkillForGameTest("CROSSBOW", 6.0D, false, 0).equals("SUPPRESSING_SHOT"),
                 "Crossbow skills must select Skyfall, Rapid Fire, or Pinning Bolt by range.");
@@ -646,19 +655,92 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         }
 
         helper.assertTrue(OathkeeperStage3Service.getScatterBoltTelegraphTicksForGameTest() == 30
-                        && OathvolleyService.getBossSkyfallArrowCount() == 10
-                        && Math.abs(OathvolleyService.getSkyfallScatterRadius() - 4.5D) < 0.001D
+                        && OathvolleyService.getBossSkyfallArrowCount() == 24
+                        && Math.abs(OathvolleyService.getSkyfallScatterRadius() - 10.0D) < 0.001D
+                        && Math.abs(OathvolleyService.getBossSkyfallHeight() - 22.0D) < 0.001D
                         && Math.abs(OathvolleyService.getBossSkyfallDamageMultiplier() - 1.6F) < 0.001F,
-                "Scatter Bolt must telegraph for 30 ticks, then drop ten arrows from +20 blocks in a 4.5-block radius at 1.6x damage.");
+                "Scatter Bolt telegraphs for 30 ticks, then drops 24 evenly spaced arrows from +22 blocks in a ten-block radius at 1.6x damage.");
         OathkeeperStage3Service.executeSkillForGameTest(level, boss, target, "SCATTER_BOLT");
         var skyfallArrows = level.getEntitiesOfClass(AbstractArrow.class, target.getBoundingBox().inflate(12.0D, 24.0D, 12.0D),
                 arrow -> arrow.isAlive());
         helper.assertTrue(skyfallArrows.size() == OathvolleyService.getBossSkyfallArrowCount(),
                 "Only the Scatter Bolt skill execution must create the overhead Skyfall arrow pattern.");
+        java.util.Set<String> scatterPoints = new java.util.HashSet<>();
         for (AbstractArrow arrow : skyfallArrows) {
-            helper.assertTrue(arrow.getY() >= target.getY() + 19.9D,
-                    "Scatter Bolt arrows must originate above the target's position.");
+            double dx = arrow.getX() - target.getX(), dz = arrow.getZ() - target.getZ();
+            helper.assertTrue(arrow.getY() >= target.getY() + 21.99D,
+                    "Scatter Bolt arrows must originate exactly 22 blocks above the locked target position.");
+            helper.assertTrue(Math.abs(Math.sqrt(dx * dx + dz * dz) - 10.0D) < 0.05D,
+                    "Each Scatter Bolt arrow must occupy the ten-block outer spread radius.");
+            scatterPoints.add(Math.round(dx * 1000.0D) + ":" + Math.round(dz * 1000.0D));
         }
+        helper.assertTrue(scatterPoints.size() == 24,
+                "Scatter Bolt must use 24 distinct angular landing positions.");
+        OathkeeperStage3Service.cleanupBossForGameTest(boss);
+        helper.succeed();
+    }
+
+
+
+    @GameTest
+    public void fallenOathkeeperVictoryLootQueuesWhenInventoryIsFull(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++)
+            player.getInventory().setItem(slot, new ItemStack(Items.NETHERITE_SWORD));
+        UUID bossId = UUID.randomUUID();
+        OathkeeperStage3Service.awardVictoryRewardsForGameTest(player, bossId);
+        var pending = OathboundSavedData.get(player.level().getServer()).takePendingSoulbound(player.getUUID());
+        int diamonds = 0, goldBlocks = 0, totems = 0;
+        for (ItemStack stack : pending) {
+            if (stack.is(Items.DIAMOND)) diamonds += stack.getCount();
+            if (stack.is(Items.GOLD_BLOCK)) goldBlocks += stack.getCount();
+            if (stack.is(Items.TOTEM_OF_UNDYING)) totems += stack.getCount();
+        }
+        helper.assertTrue(diamonds == 30 && goldBlocks == 30 && totems == 10,
+                "All 70 final-boss item rewards must enter the Soulbound queue when inventory is full.");
+        helper.assertTrue(player.experienceLevel == 100
+                        && KarshaSavedData.get(player.level().getServer()).getBalance(player.getUUID()) == 500L,
+                "A full inventory must not prevent the +100 XP level or +500 Karsha victory rewards.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void fallenOathkeeperRainArrowUsesDenseTenBlockCircleFromTwentyTwoBlocks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer target = helper.makeMockServerPlayerInLevel();
+        target.setPos(18.5D, 65.0D, 0.5D);
+        target.getAbilities().invulnerable = true;
+        Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(level, target);
+        helper.assertTrue(boss != null && boss.isAlive(), "The Fallen Oathkeeper must spawn for Rain Arrow coverage.");
+        if (boss == null) return;
+        boss.setPos(0.5D, 65.0D, 0.5D);
+        OathkeeperStage3Service.equipWeaponForGameTest(level, boss, "CROSSBOW");
+        boss.getSensing().tick();
+        Vec3 locked = target.position();
+        helper.assertTrue(OathvolleyService.getBossSkyfallTelegraphTicks() == 30
+                        && OathvolleyService.getBossRainArrowCount() == 317
+                        && Math.abs(OathvolleyService.getBossRainArrowRadius() - 5.0D) < 0.001D
+                        && Math.abs(OathvolleyService.getBossRainArrowSpacing() - 0.5D) < 0.001D
+                        && Math.abs(OathvolleyService.getBossSkyfallHeight() - 22.0D) < 0.001D,
+                "Rain Arrow telegraphs for 30 ticks and creates a 0.5-block grid inside a five-block radius from +22.");
+        OathkeeperStage3Service.executeSkillForGameTest(level, boss, target, "RAIN_ARROW");
+        var rainArrows = level.getEntitiesOfClass(AbstractArrow.class,
+                target.getBoundingBox().inflate(6.0D, 24.0D, 6.0D), AbstractArrow::isAlive);
+        helper.assertTrue(rainArrows.size() == OathvolleyService.getBossRainArrowCount(),
+                "Rain Arrow must create every grid point inside the ten-by-ten circle.");
+        java.util.Set<Double> xCoordinates = new java.util.HashSet<>();
+        java.util.Set<Double> zCoordinates = new java.util.HashSet<>();
+        for (AbstractArrow arrow : rainArrows) {
+            double dx = arrow.getX() - locked.x, dz = arrow.getZ() - locked.z;
+            xCoordinates.add(Math.round(dx * 2.0D) / 2.0D);
+            zCoordinates.add(Math.round(dz * 2.0D) / 2.0D);
+            helper.assertTrue(dx * dx + dz * dz <= 25.001D,
+                    "Every Rain Arrow landing point must remain inside the radius-five circle.");
+            helper.assertTrue(arrow.getY() >= locked.y + 21.99D,
+                    "Every Rain Arrow projectile must originate 22 blocks above the locked target point.");
+        }
+        helper.assertTrue(xCoordinates.size() == 21 && zCoordinates.size() == 21,
+                "Rain Arrow must preserve half-block grid spacing across both horizontal axes.");
         OathkeeperStage3Service.cleanupBossForGameTest(boss);
         helper.succeed();
     }
@@ -681,15 +763,18 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                         blockedBoss, blockedTarget, "PIERCING_VOLLEY"),
                 "Pinning Bolt and Rapid Fire must be suppressed when a wall blocks line of sight.");
         helper.assertTrue(!OathkeeperStage3Service.canExecuteSkillAtCurrentRangeForGameTest(
-                        blockedBoss, blockedTarget, "SCATTER_BOLT"),
-                "Scatter Bolt must be suppressed whenever a wall blocks line of sight.");
+                        blockedBoss, blockedTarget, "SCATTER_BOLT")
+                        && !OathkeeperStage3Service.canExecuteSkillAtCurrentRangeForGameTest(
+                        blockedBoss, blockedTarget, "RAIN_ARROW"),
+                "Both overhead Crossbow skills must be suppressed whenever a wall blocks line of sight.");
         int arrowsBeforeBlockedScatter = level.getEntitiesOfClass(AbstractArrow.class,
                 blockedTarget.getBoundingBox().inflate(12.0D, 24.0D, 12.0D), AbstractArrow::isAlive).size();
         OathvolleyService.fireBossSkyfall(blockedBoss, blockedTarget, level, blockedTarget.position());
+        OathvolleyService.fireBossRainArrow(blockedBoss, blockedTarget, level, blockedTarget.position());
         int arrowsAfterBlockedScatter = level.getEntitiesOfClass(AbstractArrow.class,
                 blockedTarget.getBoundingBox().inflate(12.0D, 24.0D, 12.0D), AbstractArrow::isAlive).size();
         helper.assertTrue(arrowsAfterBlockedScatter == arrowsBeforeBlockedScatter,
-                "The release-time LOS guard must prevent Scatter Bolt arrows from spawning through cover.");
+                "The release-time LOS guard must prevent Scatter Bolt and Rain Arrow from spawning through cover.");
         OathkeeperStage3Service.cleanupBossForGameTest(blockedBoss);
 
         ServerPlayer clearTarget = helper.makeMockServerPlayerInLevel();
@@ -813,11 +898,11 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.assertTrue(OathvolleyService.getRapidFireDurationTicks() == 100
                         && OathvolleyService.getRapidFireInterval(0) == 2
                         && OathvolleyService.getRapidFireInterval(3) == 2
-                        && OathvolleyService.getFallenOathkeeperRapidFireIntervalTicks() == 5
-                        && OathvolleyService.getFallenOathkeeperRapidFireShotCount() == 20
+                        && OathvolleyService.getFallenOathkeeperRapidFireIntervalTicks() == 3
+                        && OathvolleyService.getFallenOathkeeperRapidFireShotCount() == 34
                         && OathvolleyService.getBossRapidFireIntervalTicks() == 5
                         && OathvolleyService.getBossRapidFireShotCount() == 3,
-                "Player Rapid Fire keeps its two-tick interval; Fallen Oathkeeper Piercing Volley lasts 100 ticks with twenty three-arrow waves at five-tick intervals.");
+                "Player Rapid Fire keeps its two-tick interval; Fallen Oathkeeper Piercing Volley lasts 100 ticks with three-arrow waves every three ticks.");
         helper.assertTrue(OathvolleyService.getRemnantRapidFireIntervalTicks() == 2
                         && Math.abs(OathvolleyService.getRemnantSkyfallDamageMultiplier() - 1.25F) < 0.001F,
                 "Stage 2 Oathbound Remnant retains its two-tick duration volley cadence and 1.25x Skyfall damage.");
@@ -829,7 +914,7 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
 
 
     @GameTest
-    public void fallenOathkeeperPiercingVolleyUsesThreeArrowsEveryFiveTicks(GameTestHelper helper) {
+    public void fallenOathkeeperPiercingVolleyUsesThreeArrowsEveryThreeTicks(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer target = helper.makeMockServerPlayerInLevel();
         Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(level, target);
@@ -843,12 +928,12 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         long now = level.getGameTime();
         OathvolleyService.tickBossRapidFire(boss, level, now);
         int firstWave = level.getEntitiesOfClass(AbstractArrow.class, boss.getBoundingBox().inflate(24.0D), AbstractArrow::isAlive).size();
-        OathvolleyService.tickBossRapidFire(boss, level, now + 4L);
+        OathvolleyService.tickBossRapidFire(boss, level, now + 2L);
         int beforeNextWave = level.getEntitiesOfClass(AbstractArrow.class, boss.getBoundingBox().inflate(24.0D), AbstractArrow::isAlive).size();
-        OathvolleyService.tickBossRapidFire(boss, level, now + 5L);
+        OathvolleyService.tickBossRapidFire(boss, level, now + 3L);
         int secondWave = level.getEntitiesOfClass(AbstractArrow.class, boss.getBoundingBox().inflate(24.0D), AbstractArrow::isAlive).size();
         helper.assertTrue(firstWave == 3 && beforeNextWave == 3 && secondWave == 6,
-                "Piercing Volley must emit three arrows at tick 0, none before tick 5, then three more.");
+                "Piercing Volley must emit three arrows at tick 0, none before tick 3, then three more.");
         OathkeeperStage3Service.cleanupBossForGameTest(boss);
         helper.succeed();
     }
@@ -994,7 +1079,7 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                         && Math.abs(boss.getHealth() - bossHealthBeforeParry) < 0.001F
                         && OathstrikeService.hasCounterAttackForGameTest(boss)
                         && OathstrikeService.getBossParryCooldownTicks() == 160,
-                "A boss Parry must negate damage, open the ten-tick exact-damage counter window, and enforce a 160-tick internal cooldown.");
+                "A boss Parry must negate damage, open the twenty-five-tick exact-damage counter window, and enforce a 160-tick internal cooldown.");
         OathkeeperStage3Service.cleanupBossForGameTest(boss);
         helper.succeed();
     }
@@ -1047,4 +1132,14 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);
     }
+    private static int countInventoryItem(ServerPlayer player, net.minecraft.world.item.Item item) {
+        int count = 0;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (stack.is(item)) count += stack.getCount();
+        }
+        return count;
+    }
+
+
 }
