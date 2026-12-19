@@ -64,7 +64,6 @@ public final class ArcaneVault implements ModInitializer {
         VoidArenaService.register();
         OathkeeperFinalForgingService.register();
         OathkeeperStage3Service.register();
-        KarshaService.register();
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();

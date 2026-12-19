@@ -1,8 +1,7 @@
 package com.usuup.arcanevault;
 
-import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.LongArgumentType;
-import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -17,13 +16,8 @@ import java.util.UUID;
 public final class KarshaService {
     private KarshaService() {}
 
-    public static void register() {
-        CommandRegistrationCallback.EVENT.register((dispatcher, context, selection) -> registerCommands(dispatcher));
-    }
-
-    private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
-        dispatcher.register(Commands.literal("arcanevault")
-                .then(Commands.literal("karsha")
+    static LiteralArgumentBuilder<CommandSourceStack> command() {
+        return Commands.literal("karsha")
                         .executes(context -> showBalance(context.getSource()))
                         .then(Commands.literal("add")
                                 .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
@@ -38,7 +32,7 @@ public final class KarshaService {
                                         .then(Commands.argument("amount", LongArgumentType.longArg(0L))
                                                 .executes(context -> setBalance(context.getSource(),
                                                         EntityArgument.getPlayer(context, "player"),
-                                                        LongArgumentType.getLong(context, "amount"))))))));
+                                                        LongArgumentType.getLong(context, "amount")))))));
     }
 
     private static int showBalance(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
