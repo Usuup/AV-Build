@@ -5,12 +5,12 @@
       "entries": [
         {
           "type": "minecraft:empty",
-          "weight": 19
+          "weight": 11
         },
         {
           "type": "minecraft:item",
           "name": "minecraft:book",
-          "weight": 1,
+          "weight": 9,
           "modifier": {
             "type": "minecraft:set_enchantments",
             "enchantments": {

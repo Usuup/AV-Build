@@ -206,9 +206,6 @@ public final class OathboundRemnantService {
         husk.setCustomName(Component.literal("The Oathbound Remnant"));
         husk.setCustomNameVisible(true);
         husk.setPersistenceRequired();
-        MobGoalSelectorAccessor goals = (MobGoalSelectorAccessor) husk;
-        goals.arcanevault$getGoalSelector().removeAllGoals(goal -> true);
-        goals.arcanevault$getTargetSelector().removeAllGoals(goal -> true);
         husk.setCanPickUpLoot(false);
         husk.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, Integer.MAX_VALUE, 0, true, false, false));
         maintainRemnantGlow(husk);
@@ -234,7 +231,7 @@ public final class OathboundRemnantService {
     }
 
     public static double getRemnantMovementSpeed(double vanillaHuskSpeed) {
-        return 0.065D;
+        return Math.max(0.0D, vanillaHuskSpeed);
     }
 
     static boolean isBossParryWindowActive(Husk husk, long now) {
@@ -453,11 +450,11 @@ public final class OathboundRemnantService {
 
         if (distance <= WEAPON_SWITCH_DISTANCE) {
             selectWeaponForDistance(husk, distance, false);
-            if (distance > 2.8D && (now >= state.nextNavigationUpdateTick || husk.getNavigation().isDone())) {
+            if (distance > 1.8D && (now >= state.nextNavigationUpdateTick || husk.getNavigation().isDone())) {
                 husk.getNavigation().moveTo(target, 0.065D);
                 state.nextNavigationUpdateTick = now + 8L;
             }
-            if (distance <= 3.5D && now >= state.nextMeleeAttackTick) {
+            if (distance <= 2.5D && now >= state.nextMeleeAttackTick) {
                 husk.swing(InteractionHand.MAIN_HAND, SwingAnimation.DEFAULT);
                 if (isValidRemnantTarget(husk, target)) husk.doHurtTarget(level, target);
                 state.nextMeleeAttackTick = now + 18L + husk.getRandom().nextInt(5);

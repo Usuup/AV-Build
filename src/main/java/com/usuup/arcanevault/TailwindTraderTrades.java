@@ -32,7 +32,7 @@ public final class TailwindTraderTrades {
     private static final float OFFER_CHANCE = ArcaneVaultBuildProfile.tailwindTraderOfferChance();
     private static final int OFFER_STOCK = 1;
 
-    // Approved release balance: 24 emeralds, one use, 7% chance.
+    // Approved release balance: 24 emeralds, one use, 50% chance.
     private static final int EMERALD_PRICE = 24;
 
     private TailwindTraderTrades() {

@@ -164,15 +164,13 @@ public final class VoidArenaService {
      */
     private static void applyTemplatePostProcessing(ServerLevel level) {
         BlockPos origin = arenaTemplateOrigin();
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-
-        for (int x = origin.getX(); x < origin.getX() + 98; x++) {
-            for (int y = origin.getY(); y < origin.getY() + 135; y++) {
-                for (int z = origin.getZ(); z < origin.getZ() + 98; z++) {
-                    cursor.set(x, y, z);
-                    if (level.getBlockState(cursor).is(Blocks.LANTERN)) {
-                        level.setBlock(cursor, Blocks.AIR.defaultBlockState(), 3);
-                    }
+        Optional<StructureTemplate> template = level.getServer().getStructureTemplateManager().get(TEMPLATE_ID);
+        if (template.isPresent()) {
+            for (StructureTemplate.StructureBlockInfo lantern : template.get().filterBlocks(
+                    BlockPos.ZERO, new StructurePlaceSettings(), Blocks.LANTERN, false)) {
+                BlockPos position = origin.offset(lantern.pos());
+                if (level.getBlockState(position).is(Blocks.LANTERN)) {
+                    level.setBlock(position, Blocks.AIR.defaultBlockState(), 3);
                 }
             }
         }

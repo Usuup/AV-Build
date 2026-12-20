@@ -5,7 +5,7 @@
       "entries": [
         {
           "type": "minecraft:empty",
-          "weight": 19
+          "weight": 1
         },
         {
           "type": "minecraft:item",
@@ -22,6 +22,8 @@
     }
   ],
   "targets": [
-    "minecraft:chests/trial_chambers/reward_rare"
+    "minecraft:chests/trial_chambers/reward",
+    "minecraft:chests/trial_chambers/reward_unique",
+    "minecraft:chests/trial_chambers/reward_ominous"
   ]
 }

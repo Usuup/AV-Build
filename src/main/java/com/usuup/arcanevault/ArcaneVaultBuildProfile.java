@@ -26,7 +26,7 @@ public final class ArcaneVaultBuildProfile {
             throw new IllegalStateException("Unsupported ArcaneVault build profile: " + PROFILE);
         }
 
-        float expected = PROFILE.equals("test-100") ? 1.0F : 0.07F;
+        float expected = PROFILE.equals("test-100") ? 1.0F : 0.50F;
         try {
             TAILWIND_TRADER_OFFER_CHANCE = Float.parseFloat(
                     properties.getProperty("tailwind_trader_offer_chance", "NaN").trim());

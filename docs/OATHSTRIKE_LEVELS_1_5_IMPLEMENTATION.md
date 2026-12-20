@@ -4,13 +4,15 @@
 **Target:** Minecraft 26.3 · Fabric Loader 0.20.1 · Fabric API 0.167.0+26.3 · Java 25.  
 **Authority:** This record supersedes older Oathstrike values in `ArcaneVault_idea.md`.
 
-## Current combat override — Stage 4.8 (19 December 2026)
+## Current combat override — Stage 4.9 (20 December 2026)
 
-This section is authoritative over older historical snapshots later in this record:
+This section is authoritative over older historical snapshots later in this record, including the historical Level II and Level III details below:
 
-- **Parry Counter Attack:** after a successful Parry, the parrier has **10 ticks (0.5 seconds)** to melee-counter the same attacker. The counter deals exactly the damage value of the parried melee strike and heals the parrier **3 HP**. Parrying a projectile redirects it toward its original shooter and heals **2 HP**. Counter execution plays a distinct sweep/crit sound and emits Sweep Attack, Soul Fire Flame, and Crit particles. The Fallen Oathkeeper shares the LivingEntity path and has a **160-tick (8-second)** internal Parry cooldown.
-- **Lunge:** the available bank determines XP spent (0–15); each XP removes 4 charge-refill ticks, down to a safe 4-tick minimum. Any positive XP spend grants Speed II and Absorption I for 20 ticks.
-- **Whirlwind:** requires two successful basic hits on the same target plus a targeted Lunge hit on that target. The timer cooldown is gone; the player's 8 Leyline XP cost remains.
+- **Parry Counter Attack:** after a successful Parry, the parrier has **25 ticks** to counter. Melee counter mirrors the parried damage and heals **3 HP**; projectile Parry reflects to its shooter and heals **2 HP**. Thorns reflection is excluded from Parry to prevent recursive handling. The Fallen Oathkeeper has a **160-tick** internal Parry cooldown.
+- **Lunge:** spends 0–15 available Leyline XP, but recharge remains fixed at **30 ticks** regardless of spend. The dash is movement-only and deals no weapon or bonus damage. Speed II and Absorption I last **20 ticks**, including zero-bank use. Targeted gap-close requires a surface gap greater than **3.0** and at most **7.0** blocks, stopping at a **3.0-block** surface gap.
+- **Strike Critical:** chance is **90%**; the bonus remains 200% of Sword base attack damage and the additional durability surcharge remains 5.
+- **Samsara:** cooldown is **6,000 ticks (300 seconds)**.
+- **Whirlwind:** two successful Sweeping Attack credits are required before the next successful Targeted Lunge reaches a target. Target identities need not match. The Lunge contact triggers Whirlwind even though the dash itself deals no damage; each activation costs 8 Leyline XP, has no timer cooldown, and leaves one sweep credit.
 
 ## Global decisions
 
@@ -657,3 +659,16 @@ Automated verification for the runtime snapshot is recorded in the AV-Build Acti
 - The burst is centered on the server-calculated collision point rather than the defender's feet, so melee and projectile parries share the same impact presentation.
 - Audio is layered: the custom Oathstrike Parry cue is reinforced by a louder Anvil Land and a sharp Anvil Use metallic accent. All three sounds use the impact position and are broadcast to nearby clients.
 - The change is visual/audio only; Parry timing, cooldown, damage eligibility, and Stage 1 quest/progress rules remain unchanged.
+
+
+## Stage 4.9 combat update — 20 December 2026
+
+The following mechanics supersede earlier Oathstrike notes that describe the older fixed Lunge recharge, same-target Whirlwind combo, or 50% Whirlwind enchantment inheritance.
+
+- **Lunge Leyline scaling:** a Lunge spends up to 15 available Leyline XP. Each XP spent reduces charge recharge by 4 ticks from the 30-tick base, with a 4-tick minimum. The existing armor-piercing bonus remains +0.4 damage per XP (maximum +6.0). Every Lunge grants Speed II and Absorption I for 20 ticks, including a zero-bank Lunge.
+- **Whirlwind trigger:** two successful Sweeping Attack credits must be accumulated before the next successful Targeted Lunge. The two sweeps and the Lunge may involve different targets. Lunge is the trigger and does not add a sweep credit.
+- **Whirlwind carry-over:** each Whirlwind activation contributes one sweep credit toward the next activation. One additional successful sweep followed by another successful Targeted Lunge can therefore activate the next Whirlwind; there is no timer-based cooldown. Each player activation costs 8 Leyline XP.
+- **Whirlwind enchantment inheritance:** Whirlwind inherits 75% of the Sword's Sharpness/Smite/Bane bonus damage, Fire Aspect duration, and Knockback strength. Strike Critical and vanilla critical effects remain excluded.
+- **Parry Counter Attack:** a successful melee Parry opens a 25-tick counter window. The counter mirrors the parried melee damage and heals the defender by 3 HP. A parried projectile is reflected to its shooter and heals the defender by 2 HP. The attacker receives Blindness and 1.5× incoming damage vulnerability for 30 ticks.
+
+These values are covered by the Oathstrike and aggregate ArcaneVault GameTests. Build/GameTest and manual gameplay remain separate verification states.

@@ -94,15 +94,15 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(OathstrikeService.shouldParryDamageSource(false,false),"Ordinary melee, projectiles, explosions, and magic are parryable");
   h.assertTrue(!OathstrikeService.shouldParryDamageSource(true,false),"Damage bypassing invulnerability cannot be parried");
   h.assertTrue(!OathstrikeService.shouldParryDamageSource(false,true),"Starvation is explicitly excluded");
-  h.assertTrue(OathstrikeService.shouldParryDamageSource(false,false,true),"Thorns reflection is explicitly parryable even when classified separately");
+  h.assertTrue(!OathstrikeService.shouldParryDamageSource(false,false,true),"Thorns reflection is excluded to prevent recursive Parry handling");
   ServerPlayer holder=h.makeMockServerPlayerInLevel();
-  h.assertTrue(OathstrikeService.isParryableDamage(h.getLevel().damageSources().thorns(holder)),"Actual Thorns DamageSource is accepted by the Parry filter");
+  h.assertTrue(!OathstrikeService.isParryableDamage(h.getLevel().damageSources().thorns(holder)),"Actual Thorns DamageSource is rejected by the Parry filter");
   h.succeed();
  }
-@GameTest public void strikeCriticalChanceIsSeventyFivePercent(GameTestHelper h){
+@GameTest public void strikeCriticalChanceIsNinetyPercent(GameTestHelper h){
   h.assertTrue(OathstrikeService.rollStrikeCritical(0.0F),"Zero roll should trigger Strike Critical");
-  h.assertTrue(OathstrikeService.rollStrikeCritical(0.7499F),"Roll below 0.75 should trigger Strike Critical");
-  h.assertTrue(!OathstrikeService.rollStrikeCritical(0.75F),"Roll at 0.75 should not trigger Strike Critical");
+  h.assertTrue(OathstrikeService.rollStrikeCritical(0.8999F),"Roll below 0.90 should trigger Strike Critical");
+  h.assertTrue(!OathstrikeService.rollStrikeCritical(0.90F),"Roll at 0.90 should not trigger Strike Critical");
   h.assertTrue(!OathstrikeService.rollStrikeCritical(1.0F),"Roll at 1.0 should not trigger Strike Critical"); h.succeed();
  }
  @GameTest public void strikeCriticalAddsTwoTimesSwordBaseDamage(GameTestHelper h){
@@ -176,11 +176,11 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(!OathstrikeService.isSamsaraChargeReady(100,199,200),"Active cooldown blocks charge readiness");
   h.succeed();
  }
- @GameTest public void samsaraCooldownIsNinetySecondsAndTooltipTimerIsAccurate(GameTestHelper h){
-  h.assertTrue(OathstrikeService.SAMSARA_COOLDOWN_TICKS==1800,"Samsara cooldown is 1,800 ticks");
-  h.assertTrue(OathstrikeService.getSamsaraCooldownRemainingTicks(100,1900)==1800,"Fresh cooldown displays 1,800 remaining ticks");
-  h.assertTrue(OathstrikeService.getSamsaraCooldownRemainingTicks(1900,1900)==0,"Completed cooldown displays zero");
-  h.assertTrue(OathstrikeService.formatSamsaraDuration(1800).equals("90.0s"),"Cooldown tooltip formats 1,800 ticks as 90.0 seconds");
+ @GameTest public void samsaraCooldownIsFiveMinutesAndTooltipTimerIsAccurate(GameTestHelper h){
+  h.assertTrue(OathstrikeService.SAMSARA_COOLDOWN_TICKS==6000,"Samsara cooldown is 6,000 ticks");
+  h.assertTrue(OathstrikeService.getSamsaraCooldownRemainingTicks(100,6100)==6000,"Fresh cooldown displays 6,000 remaining ticks");
+  h.assertTrue(OathstrikeService.getSamsaraCooldownRemainingTicks(6100,6100)==0,"Completed cooldown displays zero");
+  h.assertTrue(OathstrikeService.formatSamsaraDuration(6000).equals("300.0s"),"Cooldown tooltip formats 6,000 ticks as 300.0 seconds");
   h.succeed();
  }
  @GameTest public void samsaraReadyAuraUsesRedDarkGreenAndPurple(GameTestHelper h){
@@ -193,87 +193,77 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(OathstrikeService.getStrikeCriticalDurabilityCost()==5,"Each Strike Critical adds exactly five durability damage");
   h.succeed();
  }
- @GameTest public void lungeLeylineScalingAddsArmorPierceAndReducesRecharge(GameTestHelper h){
-  h.assertTrue(OathstrikeService.getLungeXpCostForBalance(0)==0
-          &&OathstrikeService.getLungeXpCostForBalance(4)==4
-          &&OathstrikeService.getLungeXpCostForBalance(40)==15,
-          "Lunge consumes between zero and fifteen available Leyline XP based on the bank balance.");
-  h.assertTrue(OathstrikeService.getLungeRechargeTicksForXp(0)==30
-          &&OathstrikeService.getLungeRechargeTicksForXp(1)==26
-          &&OathstrikeService.getLungeRechargeTicksForXp(5)==10
-          &&OathstrikeService.getLungeRechargeTicksForXp(6)==6
-          &&OathstrikeService.getLungeRechargeTicksForXp(7)==4
-          &&OathstrikeService.getLungeRechargeTicksForXp(15)==4,
-          "Each Leyline XP reduces charge recharge by four ticks, down to the four-tick minimum.");
-  h.assertTrue(Math.abs(OathstrikeService.getLungeBonusDamageForXp(0))<0.001F
-          &&Math.abs(OathstrikeService.getLungeBonusDamageForXp(5)-2.0F)<0.001F
-          &&Math.abs(OathstrikeService.getLungeBonusDamageForXp(15)-6.0F)<0.001F
-          &&Math.abs(OathstrikeService.getLungeArmorPiercingBonusDamage(15)-6.0F)<0.001F,
-          "Each Leyline XP retains the +0.4 armor-piercing bonus damage, capped at +6.0.");
-  OathstrikeService.LungeChargeState state=new OathstrikeService.LungeChargeState();
-  state.consume(100,5);
-  h.assertTrue(state.refillTicks(100)==10,"Five XP reduces the charge refill to ten ticks.");
-  state.update(109);
-  h.assertTrue(state.charges()==2,"The charge does not return before its scaled refill completes.");
-  state.update(110);
-  h.assertTrue(state.charges()==3,"The charge returns at the ten-tick refill boundary.");
-  OathstrikeService.LungeChargeState maxState=new OathstrikeService.LungeChargeState();
-  maxState.consume(200,15);
-  h.assertTrue(maxState.refillTicks(200)==4,"Fifteen XP reaches the four-tick minimum.");
-  maxState.update(204);
-  h.assertTrue(maxState.charges()==3,"The charge returns at the four-tick minimum boundary.");
-  ServerPlayer player=h.makeMockServerPlayerInLevel();
-  OathstrikeService.applyLungeBuffForGameTest(player,5);
-  var speed=player.getEffect(MobEffects.SPEED);
-  var absorption=player.getEffect(MobEffects.ABSORPTION);
-  h.assertTrue(speed!=null&&speed.getAmplifier()==1&&speed.getDuration()==20,
-          "Spending Leyline XP grants Speed II for exactly twenty ticks.");
-  h.assertTrue(absorption!=null&&absorption.getAmplifier()==0&&absorption.getDuration()==20,
-          "Spending Leyline XP grants Absorption I for exactly twenty ticks.");
-  ServerPlayer bankedPlayer=h.makeMockServerPlayerInLevel();
-  ItemStack lungeSword=new ItemStack(Items.NETHERITE_SWORD);
-  Holder<Enchantment> oathstrike=bankedPlayer.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
-  ItemEnchantments.Mutable lungeEnchantments=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-  lungeEnchantments.set(oathstrike,3);
-  lungeSword.set(DataComponents.ENCHANTMENTS,lungeEnchantments.toImmutable());
-  bankedPlayer.setItemInHand(InteractionHand.MAIN_HAND,lungeSword);
-  LeylineSavedData bank=LeylineSavedData.get(bankedPlayer.level().getServer());
-  bank.recordExperience(bankedPlayer.getUUID(),75,1000);
-  h.assertTrue(bank.getBalance(bankedPlayer.getUUID()).bank()==5,
-          "Seventy-five player XP must create five Leyline bank XP.");
-  OathstrikeService.requestLunge(bankedPlayer);
-  h.assertTrue(bank.getBalance(bankedPlayer.getUUID()).bank()==0
-          &&OathstrikeService.getLungeChargeCount(bankedPlayer)==2,
-          "A real Lunge spends the available five XP and consumes one charge.");
-  h.assertTrue(bankedPlayer.hasEffect(MobEffects.SPEED)
-          &&bankedPlayer.getEffect(MobEffects.SPEED).getAmplifier()==1
-          &&bankedPlayer.hasEffect(MobEffects.ABSORPTION),
-          "A real five-XP Lunge applies Speed II and Absorption I.");
-  ServerPlayer freePlayer=h.makeMockServerPlayerInLevel();
-  freePlayer.setItemInHand(InteractionHand.MAIN_HAND,lungeSword.copy());
-  OathstrikeService.requestLunge(freePlayer);
-  h.assertTrue(OathstrikeService.getLungeChargeCount(freePlayer)==2
-          &&freePlayer.hasEffect(MobEffects.SPEED)
-          &&freePlayer.getEffect(MobEffects.SPEED).getAmplifier()==1
-          &&freePlayer.hasEffect(MobEffects.ABSORPTION)
-          &&freePlayer.getEffect(MobEffects.ABSORPTION).getDuration()==20,
-          "A zero-bank Lunge remains usable and still grants the twenty-tick buff.");
-  h.succeed();
- }
+ @GameTest public void lungeLeylineSpendDoesNotChangeDamageOrRecharge(GameTestHelper h){
+   h.assertTrue(OathstrikeService.getLungeXpCostForBalance(0)==0
+           &&OathstrikeService.getLungeXpCostForBalance(4)==4
+           &&OathstrikeService.getLungeXpCostForBalance(40)==15,
+           "Lunge consumes between zero and fifteen available Leyline XP based on the bank balance.");
+   for(int xp:new int[]{0,1,5,6,7,15}){
+    h.assertTrue(OathstrikeService.getLungeRechargeTicksForXp(xp)==30,"Recharge remains thirty ticks regardless of XP: "+xp);
+    h.assertTrue(OathstrikeService.getLungeBonusDamageForXp(xp)==0.0F
+            &&OathstrikeService.getLungeArmorPiercingBonusDamage(xp)==0.0F,"XP adds no Lunge damage: "+xp);
+   }
+   OathstrikeService.LungeChargeState state=new OathstrikeService.LungeChargeState();
+   state.consume(100,5);
+   h.assertTrue(state.refillTicks(100)==30,"Five XP does not shorten recharge.");
+   state.update(129);h.assertTrue(state.charges()==2,"No charge returns before thirty ticks.");
+   state.update(130);h.assertTrue(state.charges()==3,"Charge returns at thirty ticks.");
+   OathstrikeService.LungeChargeState maxState=new OathstrikeService.LungeChargeState();
+   maxState.consume(200,15);
+   h.assertTrue(maxState.refillTicks(200)==30,"Fifteen XP also retains the thirty-tick refill.");
+   maxState.update(230);h.assertTrue(maxState.charges()==3,"Maximum XP does not alter the refill boundary.");
+   ServerPlayer player=h.makeMockServerPlayerInLevel();
+   OathstrikeService.applyLungeBuffForGameTest(player,5);
+   var speed=player.getEffect(MobEffects.SPEED);
+   var absorption=player.getEffect(MobEffects.ABSORPTION);
+   h.assertTrue(speed!=null&&speed.getAmplifier()==1&&speed.getDuration()==20,
+           "Spending Leyline XP grants Speed II for exactly twenty ticks.");
+   h.assertTrue(absorption!=null&&absorption.getAmplifier()==0&&absorption.getDuration()==20,
+           "Spending Leyline XP grants Absorption I for exactly twenty ticks.");
+   ServerPlayer bankedPlayer=h.makeMockServerPlayerInLevel();
+   ItemStack lungeSword=new ItemStack(Items.NETHERITE_SWORD);
+   Holder<Enchantment> oathstrike=bankedPlayer.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+   ItemEnchantments.Mutable lungeEnchantments=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+   lungeEnchantments.set(oathstrike,3);
+   lungeSword.set(DataComponents.ENCHANTMENTS,lungeEnchantments.toImmutable());
+   bankedPlayer.setItemInHand(InteractionHand.MAIN_HAND,lungeSword);
+   LeylineSavedData bank=LeylineSavedData.get(bankedPlayer.level().getServer());
+   bank.recordExperience(bankedPlayer.getUUID(),75,1000);
+   h.assertTrue(bank.getBalance(bankedPlayer.getUUID()).bank()==5,
+           "Seventy-five player XP must create five Leyline bank XP.");
+   OathstrikeService.requestLunge(bankedPlayer);
+   h.assertTrue(bank.getBalance(bankedPlayer.getUUID()).bank()==0
+           &&OathstrikeService.getLungeChargeCount(bankedPlayer)==2,
+           "A real Lunge spends the available five XP and consumes one charge.");
+   h.assertTrue(bankedPlayer.hasEffect(MobEffects.SPEED)
+           &&bankedPlayer.getEffect(MobEffects.SPEED).getAmplifier()==1
+           &&bankedPlayer.hasEffect(MobEffects.ABSORPTION),
+           "A real five-XP Lunge applies Speed II and Absorption I.");
+   ServerPlayer freePlayer=h.makeMockServerPlayerInLevel();
+   freePlayer.setItemInHand(InteractionHand.MAIN_HAND,lungeSword.copy());
+   OathstrikeService.requestLunge(freePlayer);
+   h.assertTrue(OathstrikeService.getLungeChargeCount(freePlayer)==2
+           &&freePlayer.hasEffect(MobEffects.SPEED)
+           &&freePlayer.getEffect(MobEffects.SPEED).getAmplifier()==1
+           &&freePlayer.hasEffect(MobEffects.ABSORPTION)
+           &&freePlayer.getEffect(MobEffects.ABSORPTION).getDuration()==20,
+           "A zero-bank Lunge remains usable and still grants the twenty-tick buff.");
+   h.succeed();
+  }
 
- @GameTest public void lungeCannotActivateWhileElytraFlying(GameTestHelper h){
+  @GameTest public void lungeCannotActivateWhileElytraFlying(GameTestHelper h){
   h.assertTrue(OathstrikeService.isLungeAllowed(true,false,3),"Alive Level III player may Lunge outside Elytra flight");
   h.assertTrue(!OathstrikeService.isLungeAllowed(true,true,3),"Elytra flight blocks Lunge");
   h.assertTrue(!OathstrikeService.isLungeAllowed(false,false,3),"Dead player cannot Lunge");
   h.assertTrue(!OathstrikeService.isLungeAllowed(true,false,2),"Level II cannot Lunge");
   h.succeed();
  }
- @GameTest public void lungeDashDamageUsesHalfWeaponBaseDamage(GameTestHelper h){
+ @GameTest public void lungeDashDoesNotDealWeaponDamage(GameTestHelper h){
   ItemStack sword=new ItemStack(Items.DIAMOND_SWORD);
   float base=OathstrikeService.getLungeWeaponBaseDamage(sword);
   float dash=OathstrikeService.getLungeDashDamage(sword);
   h.assertTrue(base>0.0F,"Diamond sword exposes its base attack-damage modifier");
-  h.assertTrue(Math.abs(dash-base*0.5F)<0.001F,"Lunge deals exactly half the weapon's base attack damage");
+  h.assertTrue(dash==0.0F,"Lunge deals no weapon or bonus damage");
   h.succeed();
  }
  @GameTest public void lungeDashOnlyHitsAlongForwardSegment(GameTestHelper h){
@@ -343,9 +333,9 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   state.grantCharge(102);
   h.assertTrue(state.charges()==3,"Kill charge cannot exceed the maximum");
   h.assertTrue(OathstrikeService.isLungeTargetTooClose(2.5D),"Targets at 2.5 blocks or closer are rejected");
-  h.assertTrue(OathstrikeService.isLungeTargetTooClose(2.75D),"Targets at or inside the 2.75-block safe-stop gap are rejected");
-  h.assertTrue(!OathstrikeService.isLungeTargetTooClose(2.7501D),"Targets beyond the 2.75-block safe-stop gap may be approached");
-  h.assertTrue(Math.abs(OathstrikeService.getLungeSafeStopGap()-2.75D)<0.001D,"Targeted Lunge stops 2.75 blocks from the target surface");
+  h.assertTrue(OathstrikeService.isLungeTargetTooClose(3.0D),"Targets at or inside the three-block safe-stop gap are rejected");
+  h.assertTrue(!OathstrikeService.isLungeTargetTooClose(3.0001D),"Targets beyond the three-block safe-stop gap may be approached");
+  h.assertTrue(Math.abs(OathstrikeService.getLungeSafeStopGap()-3.0D)<0.001D,"Targeted Lunge stops 2.75 blocks from the target surface");
   h.succeed();
  }
  @GameTest public void samsaraOrbPickupUsesRawXpWithAlveusUnlocked(GameTestHelper h){
@@ -393,8 +383,8 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
 
  @GameTest public void targetedLungeRangeIsBoundedToSevenBlocks(GameTestHelper h){
   h.assertTrue(!OathstrikeService.isLungeTargetWithinRange(2.5D),"Surface gap at 2.5 blocks is not eligible");
-  h.assertTrue(!OathstrikeService.isLungeTargetWithinRange(2.75D),"Surface gap at the 2.75-block safe-stop gap is not eligible");
-  h.assertTrue(OathstrikeService.isLungeTargetWithinRange(2.7501D),"Surface gap just beyond 2.75 is eligible");
+  h.assertTrue(!OathstrikeService.isLungeTargetWithinRange(3.0D),"Surface gap at the three-block safe-stop gap is not eligible");
+  h.assertTrue(OathstrikeService.isLungeTargetWithinRange(3.0001D),"Surface gap just beyond three blocks is eligible");
   h.assertTrue(OathstrikeService.isLungeTargetWithinRange(7.0D),"Surface gap exactly 7.0 is eligible");
   h.assertTrue(!OathstrikeService.isLungeTargetWithinRange(7.0001D),"Surface gap beyond 7.0 falls back to ordinary dash");
   h.assertTrue(!OathstrikeService.isLungeTargetWithinRange(50.0D),"Distant target cannot be pulled");
@@ -470,14 +460,14 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   float expectedDamage=OathstrikeService.getLungeDashDamage(sword)+OathstrikeService.getLungeBonusDamageForXp(xpSpent);
   OathstrikeService.requestLunge(player);
   h.assertTrue(OathstrikeService.hasTargetedLungeDash(player),"An in-range visible target starts a targeted gap-closer");
-  player.setPos(target.getX(),target.getY(),target.getZ()-3.35D);
+  player.setPos(target.getX(),target.getY(),target.getZ()-3.6D);
   double safeGap=target.distanceTo(player)-(target.getBbWidth()+player.getBbWidth())*0.5D;
-  h.assertTrue(Math.abs(safeGap-OathstrikeService.getLungeSafeStopGap())<0.01D,"Player is positioned at the 2.75-block surface safe stop");
+  h.assertTrue(Math.abs(safeGap-OathstrikeService.getLungeSafeStopGap())<0.01D,"Player is positioned at the three-block surface safe stop");
   h.assertTrue(player.hasLineOfSight(target),"Line of sight remains clear at the safe stop");
   OathstrikeService.tickLungeDash(player,now+1);
   h.assertTrue(!OathstrikeService.hasTargetedLungeDash(player),"The dash ends at the safe-stop point");
   float actualDamage=healthBefore-target.getHealth();
-  h.assertTrue(Math.abs(actualDamage-expectedDamage)<0.2F,"Target receives 50 percent base Sword damage plus the Leyline-scaled piercing bonus at safe stop; expected="+expectedDamage+", actual="+actualDamage);
+  h.assertTrue(expectedDamage==0.0F&&Math.abs(actualDamage)<0.001F,"Target receives no damage at the three-block safe stop; expected="+expectedDamage+", actual="+actualDamage);
   float healthAfter=target.getHealth();
   OathstrikeService.tickLungeDash(player,now+2);
   h.assertTrue(Math.abs(target.getHealth()-healthAfter)<0.001F,"The targeted safe-stop hit cannot be applied twice");

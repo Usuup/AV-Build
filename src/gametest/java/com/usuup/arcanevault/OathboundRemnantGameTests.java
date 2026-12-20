@@ -65,6 +65,19 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         h.succeed();
     }
 
+    @GameTest public void remnantKeepsVanillaHuskMovementSpeed(GameTestHelper h) {
+        Husk husk = EntityTypes.HUSK.create(h.getLevel(), EntitySpawnReason.EVENT);
+        if (husk == null) throw new AssertionError("Could not create Remnant");
+        double vanillaSpeed = husk.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue();
+        OathboundRemnantService.prepareRemnant(husk, h.getLevel());
+        double preparedSpeed = husk.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue();
+        h.assertTrue(Math.abs(preparedSpeed - vanillaSpeed) < 0.000001D,
+                "Remnant preparation must preserve the vanilla Husk movement-speed attribute.");
+        h.assertTrue(Math.abs(OathboundRemnantService.getRemnantMovementSpeed(vanillaSpeed) - vanillaSpeed) < 0.000001D,
+                "Remnant speed helper must not apply an artificial speed multiplier.");
+        h.succeed();
+    }
+
     @GameTest public void remnantGlowIsMaintainedAndHasNoPhaseState(GameTestHelper h) {
         Husk husk = EntityTypes.HUSK.create(h.getLevel(), EntitySpawnReason.EVENT);
         if (husk == null) throw new AssertionError("Could not create Remnant");

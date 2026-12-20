@@ -1,3 +1,13 @@
+## Stage 4.9 — Oathstrike, Remnant, Loot & Arena Performance Corrections (20 December 2026)
+
+- Mirrors ArcaneVault source snapshot b22ab115a720ffd2fc1cd0202fded39190f7a2e1.
+- Oathstrike: Strike Critical 90%; Samsara cooldown 6,000 ticks (300 seconds); Thorns reflection excluded from Parry.
+- Lunge: 0–15 Leyline XP spend, fixed 30-tick recharge, movement-only/no dash damage, 20-tick Speed II + Absorption I, and 3-block targeted safe-stop. Target contact remains the Whirlwind trigger.
+- Remnant preserves vanilla Husk navigation goals and movement-speed attribute.
+- Tailwind: 50% Wandering Trader offer and 50% Trial Chambers reward/reward_unique/reward_ominous chest loot. Thermal Glide: 45% Nether Bridge chest loot.
+- Void Arena ordinary-Lantern cleanup filters the StructureTemplate block list; Soul Lanterns are preserved. Sanctuary generation and oathkeeper_arena.nbt are unchanged.
+- CI verification pending.
+
 ## Stage 1 — Combat, Fallen Oathkeeper & Night Remnant Regression (19 December 2026)
 
 - Mirrored ArcaneVault source/test snapshot `00dcfbc21d891da19aee223d4e4d2e68616f6dec`.

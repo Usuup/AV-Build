@@ -662,7 +662,7 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
 
     @GameTest
     public void buildProfileEmbedsExpectedTailwindTraderChance(GameTestHelper helper) {
-        float expected = ArcaneVaultBuildProfile.isTestProfile() ? 1.0F : 0.07F;
+        float expected = ArcaneVaultBuildProfile.isTestProfile() ? 1.0F : 0.50F;
         helper.assertTrue(Math.abs(TailwindTraderTrades.getOfferChance() - expected) < 1.0E-6F,
                 "Trader offer chance must match " + ArcaneVaultBuildProfile.name() + " profile");
         helper.succeed();
@@ -672,8 +672,8 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     public void releaseProfileAndNaturalTradeTagsAreCorrect(GameTestHelper helper) {
         helper.assertTrue("release".equals(ArcaneVaultBuildProfile.name()),
                 "GameTest release artifact must embed profile=release");
-        helper.assertTrue(Math.abs(TailwindTraderTrades.getOfferChance() - 0.07F) < 1.0E-6F,
-                "Wandering Trader Tailwind offer chance must be 7% in release");
+        helper.assertTrue(Math.abs(TailwindTraderTrades.getOfferChance() - 0.50F) < 1.0E-6F,
+                "Wandering Trader Tailwind offer chance must be 50% in release");
         helper.assertTrue(TailwindTraderTrades.getOfferPrice() == 24,
                 "Wandering Trader Tailwind offer must cost 24 emeralds");
         helper.assertTrue(TailwindTraderTrades.getOfferStock() == 1,
@@ -704,7 +704,7 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void releaseChestLootTablesGenerateTailwindAndThermalBooksAtFivePercent(GameTestHelper helper) {
+    public void releaseChestLootTablesGenerateTailwindAndThermalBooksAtApprovedRates(GameTestHelper helper) {
         var level = helper.getLevel();
         var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         Holder<Enchantment> tailwind = enchantments.getOrThrow(TAILWIND);
@@ -713,35 +713,35 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         var params = new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
                 .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, origin)
                 .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
-        var trialKey = ResourceKey.create(Registries.LOOT_TABLE,
-                Identifier.fromNamespaceAndPath("minecraft", "chests/trial_chambers/reward_rare"));
-        var netherKey = ResourceKey.create(Registries.LOOT_TABLE,
-                Identifier.fromNamespaceAndPath("minecraft", "chests/nether_bridge"));
-        var trialTable = level.getServer().reloadableRegistries().getLootTable(trialKey);
-        var netherTable = level.getServer().reloadableRegistries().getLootTable(netherKey);
+        String[] trialTables = {"reward", "reward_unique", "reward_ominous"};
         int tailwindBooks = 0;
-        int thermalBooks = 0;
-        for (int seed = 0; seed < 400; seed++) {
-            for (ItemStack stack : trialTable.getRandomItems(params, RandomSource.create(seed))) {
-                if (stack.is(Items.ENCHANTED_BOOK)) {
-                    ItemEnchantments stored = stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
-                    if (stored.getLevel(tailwind) > 0) tailwindBooks++;
-                }
-            }
-            for (ItemStack stack : netherTable.getRandomItems(params, RandomSource.create(seed))) {
-                if (stack.is(Items.ENCHANTED_BOOK)) {
-                    ItemEnchantments stored = stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY);
-                    if (stored.getLevel(thermal) > 0) thermalBooks++;
+        for (String tableName : trialTables) {
+            var key = ResourceKey.create(Registries.LOOT_TABLE,
+                    Identifier.fromNamespaceAndPath("minecraft", "chests/trial_chambers/" + tableName));
+            var table = level.getServer().reloadableRegistries().getLootTable(key);
+            for (int seed = 0; seed < 400; seed++) {
+                for (ItemStack stack : table.getRandomItems(params, RandomSource.create(seed))) {
+                    if (stack.is(Items.ENCHANTED_BOOK)
+                            && stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).getLevel(tailwind) > 0) tailwindBooks++;
                 }
             }
         }
-        helper.assertTrue(tailwindBooks >= 6 && tailwindBooks <= 34,
-                "Trial Chambers reward rare loot should generate Tailwind books near the 5% release rate; observed " + tailwindBooks + "/400");
-        helper.assertTrue(thermalBooks >= 6 && thermalBooks <= 34,
-                "Nether Bridge loot should generate Thermal Glide books near the 5% release rate; observed " + thermalBooks + "/400");
+        var netherKey = ResourceKey.create(Registries.LOOT_TABLE,
+                Identifier.fromNamespaceAndPath("minecraft", "chests/nether_bridge"));
+        var netherTable = level.getServer().reloadableRegistries().getLootTable(netherKey);
+        int thermalBooks = 0;
+        for (int seed = 0; seed < 400; seed++) {
+            for (ItemStack stack : netherTable.getRandomItems(params, RandomSource.create(seed))) {
+                if (stack.is(Items.ENCHANTED_BOOK)
+                        && stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).getLevel(thermal) > 0) thermalBooks++;
+            }
+        }
+        helper.assertTrue(tailwindBooks >= 520 && tailwindBooks <= 680,
+                "Trial Chambers reward/reward_unique/reward_ominous loot should generate Tailwind near 50%; observed " + tailwindBooks + "/1200");
+        helper.assertTrue(thermalBooks >= 140 && thermalBooks <= 220,
+                "Nether Bridge loot should generate Thermal Glide near 45%; observed " + thermalBooks + "/400");
         helper.succeed();
     }
-
     @GameTest
     public void newWanderingTraderCanReceiveTailwindOffer(GameTestHelper helper) {
         boolean foundOffer = false;
@@ -762,7 +762,7 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
             trader.discard();
         }
         helper.assertTrue(foundOffer,
-                "Repeated newly spawned Wandering Traders should eventually receive the 7% Tailwind offer");
+                "Repeated newly spawned Wandering Traders should eventually receive the 50% Tailwind offer");
         helper.succeed();
     }
 
