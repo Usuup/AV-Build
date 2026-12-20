@@ -493,6 +493,8 @@ public final class OathstrikeService {
   WhirlwindComboState state=WHIRLWIND_COMBOS.computeIfAbsent(attacker.getUUID(),ignored->new WhirlwindComboState());
   if(state.lastHitTick>0L&&now-state.lastHitTick>100L)state.reset();
   // Lunge is the trigger, not a sweep credit. Two sweep credits must already exist.
+  if(state.sweepHits<WHIRLWIND_SWEEP_THRESHOLD)return;
+  state.targetedLungeHit=true;
   tryActivateComboWhirlwind(attacker);
  }
  private static int tryActivateComboWhirlwind(LivingEntity attacker){
@@ -957,9 +959,9 @@ public final class OathstrikeService {
   CounterAttackState(UUID targetId,float damage,long expiresAt){this.targetId=targetId;this.damage=Math.max(0.0F,damage);this.expiresAt=expiresAt;}
  }
  private static final class WhirlwindComboState{
-  int sweepHits;long lastHitTick,lastSweepTick=Long.MIN_VALUE;
-  boolean ready(){return sweepHits>=WHIRLWIND_SWEEP_THRESHOLD;}
-  void reset(){sweepHits=0;lastHitTick=0L;lastSweepTick=Long.MIN_VALUE;}
+  int sweepHits;boolean targetedLungeHit;long lastHitTick,lastSweepTick=Long.MIN_VALUE;
+  boolean ready(){return sweepHits>=WHIRLWIND_SWEEP_THRESHOLD&&targetedLungeHit;}
+  void reset(){sweepHits=0;targetedLungeHit=false;lastHitTick=0L;lastSweepTick=Long.MIN_VALUE;}
  }
 static int advanceTelegraphSchedule(int remaining){return Math.max(0,remaining-1);}
 }

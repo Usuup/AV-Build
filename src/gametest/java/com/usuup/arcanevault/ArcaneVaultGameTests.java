@@ -1627,6 +1627,7 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         OathstrikeService.recordSweepAttackForGameTest(player, firstSweepTarget, now + 1L);
         OathstrikeService.recordSweepAttackForGameTest(player, secondSweepTarget, now + 2L);
         helper.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(player) == 2
+                        && !OathstrikeService.isWhirlwindComboReadyForGameTest(player)
                         && bank.getBalance(player.getUUID()).bank() == 16,
                 "Two Sweeping Attacks against different targets prepare Whirlwind but do not activate it yet.");
 
@@ -1881,8 +1882,9 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         long now = level.getGameTime();
         OathstrikeService.recordBasicHitForGameTest(attacker, firstSweepTarget, now);
         OathstrikeService.recordBasicHitForGameTest(attacker, secondSweepTarget, now + 1L);
-        helper.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(attacker) == 2,
-                "Two successful basic hits against different targets prepare the non-player Whirlwind.");
+        helper.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(attacker) == 2
+                        && !OathstrikeService.isWhirlwindComboReadyForGameTest(attacker),
+                "Two successful basic hits against different targets prepare but do not activate the non-player Whirlwind.");
         float firstBefore = firstLungeTarget.getHealth();
         OathstrikeService.recordTargetedLungeHitForGameTest(attacker, firstLungeTarget, now + 2L);
         helper.assertTrue(firstLungeTarget.getHealth() < firstBefore
