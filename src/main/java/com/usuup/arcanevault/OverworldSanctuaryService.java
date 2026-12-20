@@ -3,12 +3,15 @@ package com.usuup.arcanevault;
 import com.mojang.brigadier.CommandDispatcher;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.util.ProblemReporter;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -22,31 +25,62 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.LanternBlock;
 import net.minecraft.world.level.block.RedstoneLampBlock;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemDisplayContext;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.storage.TagValueInput;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
 import java.util.ArrayList;
+import java.util.ArrayDeque;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Random;
+import java.util.Set;
 import java.util.UUID;
 
 public final class OverworldSanctuaryService {
     public static final int MINIMUM_DISTANCE_BLOCKS = 5_000;
+    public static final int MINIMUM_PLAYER_DISTANCE_BLOCKS = 500;
     public static final int TEMPLATE_WIDTH = 98;
     public static final int TEMPLATE_HEIGHT = 135;
     public static final int TEMPLATE_FLOOR_LOCAL_Y = 120;
+    public static final int FRAGMENT_SIZE = 5;
+    public static final int SOURCE_TILE_COUNT = (TEMPLATE_WIDTH + FRAGMENT_SIZE - 1) / FRAGMENT_SIZE;
+    public static final int SCATTER_GRID_SIZE = 21;
+    public static final int SCATTER_SLOT_SPACING = 7;
+    public static final int SCATTER_FIELD_SIZE = SCATTER_GRID_SIZE * SCATTER_SLOT_SPACING;
+    public static final int SCATTER_FIELD_HALF = SCATTER_FIELD_SIZE / 2;
+    private static final int FRAGMENT_COUNT = SOURCE_TILE_COUNT * SOURCE_TILE_COUNT;
     private static final long MINIMUM_DISTANCE_SQUARED = (long) MINIMUM_DISTANCE_BLOCKS * MINIMUM_DISTANCE_BLOCKS;
+    private static final long MINIMUM_PLAYER_DISTANCE_SQUARED = (long) MINIMUM_PLAYER_DISTANCE_BLOCKS * MINIMUM_PLAYER_DISTANCE_BLOCKS;
     private static final Identifier TEMPLATE_ID = Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "oathkeeper_arena");
     private static final int AUTO_PLACEMENT_INTERVAL_TICKS = 1_200;
-    private static final int AUTO_PLACEMENT_OFFSET_MIN = 64;
-    private static final int AUTO_PLACEMENT_OFFSET_MAX = 80;
+    private static final int AUTO_PLACEMENT_OFFSET_MIN = 620;
+    private static final int AUTO_PLACEMENT_OFFSET_MAX = 720;
     private static final int GATE_OFFSET_Z = 38;
     private static final int GATE_RUNE_COUNT = 5;
+    private static final String GATE_SWORD_TAG = "arcanevault_sanctuary_gate_sword";
     private static final Map<UUID, GateActivation> GATE_ACTIVATIONS = new HashMap<>();
+    private static final Map<PlanKey, List<FragmentPlacement>> SCATTER_LAYOUT_CACHE = new HashMap<>();
+    private static final int MAX_FRAGMENT_JOBS_PER_TICK = 3;
+    private static final ArrayDeque<FragmentJob> FRAGMENT_QUEUE = new ArrayDeque<>();
+    private static final Set<FragmentJob> QUEUED_FRAGMENT_JOBS = new HashSet<>();
+    private static StructureTemplate cachedFragmentTemplate;
+    private static Map<Integer, List<StructureTemplate.StructureBlockInfo>> cachedFragmentBlocks;
     private static final class GateActivation {
         final BlockPos anchor; final long startedAt; int litRunes;
         GateActivation(BlockPos anchor,long startedAt){this.anchor=anchor.immutable();this.startedAt=startedAt;}
@@ -57,6 +91,8 @@ public final class OverworldSanctuaryService {
 
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(OverworldSanctuaryService::tickServer);
+        ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> onChunkLoad(level, chunk));
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(server -> clearTransientState());
         CommandRegistrationCallback.EVENT.register((dispatcher, registryAccess, environment) -> registerCommands(dispatcher));
         UseBlockCallback.EVENT.register((player, world, hand, hit) -> {
             if (hand != InteractionHand.MAIN_HAND || !world.dimension().equals(Level.OVERWORLD)
@@ -118,38 +154,52 @@ public final class OverworldSanctuaryService {
         }
         int blockX = net.minecraft.util.Mth.floor(x);
         int blockZ = net.minecraft.util.Mth.floor(z);
-        int floorY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, blockX, blockZ) - 1;
-        BlockPos center = new BlockPos(blockX, floorY, blockZ);
-        if (!placeSanctuaryAt(level, center)) {
-            source.sendFailure(Component.literal("Sanctuary placement rejected: the site must be 5,000+ blocks from world spawn and every recorded sanctuary, with the full template area loaded and inside the world border."));
+        if (!level.hasChunkAt(new BlockPos(blockX, level.getMinY(), blockZ))) {
+            source.sendFailure(Component.literal("The target chunk must already be loaded; Sanctuary placement never force-loads chunks."));
             return 0;
         }
-        source.sendSuccess(() -> Component.literal("Placed Void Arena Sanctuary at "
-                + center.getX() + " " + center.getY() + " " + center.getZ() + ".").withStyle(ChatFormatting.GREEN), true);
+        int floorY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, blockX, blockZ) - 1;
+        BlockPos center = new BlockPos(blockX, floorY, blockZ);
+        if (!createSanctuaryPlan(level, center)) {
+            source.sendFailure(Component.literal("Sanctuary plan rejected: it must be 5,000+ blocks from world spawn and other Sanctuaries, 500+ blocks from every player, and inside the world border."));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("Registered Scattered Ruins plan at "
+                + center.getX() + " " + center.getY() + " " + center.getZ()
+                + ". Fragments appear as their chunks are naturally loaded.").withStyle(ChatFormatting.GREEN), true);
         return 1;
     }
 
     private static void tickServer(MinecraftServer server) {
         ServerLevel level = server.overworld();
         tickGateActivations(server, level);
+        processFragmentQueue(level);
         if (level.getGameTime() % AUTO_PLACEMENT_INTERVAL_TICKS != 0L) return;
+
         OverworldSanctuarySavedData data = OverworldSanctuarySavedData.get(server);
         for (OverworldSanctuarySavedData.Location location : data.getLocations()) {
             BlockPos center = new BlockPos(location.x(), location.y(), location.z());
             BlockPos anchor = gateAnchor(center);
-            if (level.hasChunkAt(anchor) && !level.getBlockState(anchor).is(Blocks.CRYING_OBSIDIAN)) placeOathboundGate(level, center);
+            if (isAreaLoaded(level, anchor.getX() - 2, anchor.getZ(), anchor.getX() + 2, anchor.getZ(),
+                    anchor.getY(), anchor.getY() + 5)) {
+                placeOathboundGate(level, center);
+            }
         }
+
         BlockPos spawn = level.getRespawnData().pos();
         for (ServerPlayer player : level.players()) {
             if (!player.isAlive() || horizontalDistanceSquared(player.blockPosition(), spawn) < MINIMUM_DISTANCE_SQUARED) continue;
+            BlockPos playerPos = player.blockPosition();
             for (int attempt = 0; attempt < 12; attempt++) {
                 double angle = level.getRandom().nextDouble() * Math.PI * 2.0D;
                 int distance = AUTO_PLACEMENT_OFFSET_MIN
                         + level.getRandom().nextInt(AUTO_PLACEMENT_OFFSET_MAX - AUTO_PLACEMENT_OFFSET_MIN + 1);
-                int x = player.blockPosition().getX() + (int) Math.round(Math.cos(angle) * distance);
-                int z = player.blockPosition().getZ() + (int) Math.round(Math.sin(angle) * distance);
-                int floorY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1;
-                if (placeSanctuaryAt(level, new BlockPos(x, floorY, z))) return;
+                int gateX = playerPos.getX() + (int) Math.round(Math.cos(angle) * distance);
+                int gateZ = playerPos.getZ() + (int) Math.round(Math.sin(angle) * distance);
+                int floorY = level.getChunkSource().getGenerator().getBaseHeight(gateX, gateZ,
+                        Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, level, level.getChunkSource().randomState()) - 1;
+                BlockPos center = new BlockPos(gateX, floorY, gateZ - GATE_OFFSET_Z);
+                if (createSanctuaryPlan(level, center)) return;
             }
         }
     }
@@ -171,50 +221,315 @@ public final class OverworldSanctuaryService {
         return dx * dx + dz * dz;
     }
 
-    private static boolean placeSanctuaryAt(ServerLevel level, BlockPos center) {
+    private static boolean createSanctuaryPlan(ServerLevel level, BlockPos center) {
         if (level == null || center == null) return false;
         OverworldSanctuarySavedData data = OverworldSanctuarySavedData.get(level.getServer());
-        if (!isLocationAllowed(center, level.getRespawnData().pos(), data.getLocations())) return false;
-
-        BlockPos origin = new BlockPos(center.getX() - 49, center.getY() - TEMPLATE_FLOOR_LOCAL_Y,
-                center.getZ() - 49);
-        if (!isFootprintLoaded(level, origin) || !isInsideWorldBorder(level, origin)) return false;
+        if (!isLocationAllowed(center, level.getRespawnData().pos(), data.getLocations())
+                || !isFootprintAtLeastDistanceFromPlayers(center, level.players())
+                || !isInsideWorldBorder(level, center)) return false;
 
         Optional<StructureTemplate> optional = level.getServer().getStructureTemplateManager().get(TEMPLATE_ID);
         if (optional.isEmpty()) {
-            ArcaneVault.LOGGER.warn("Cannot place Overworld Sanctuary: missing structure template {}.", TEMPLATE_ID);
+            ArcaneVault.LOGGER.warn("Cannot register Overworld Sanctuary: missing structure template {}.", TEMPLATE_ID);
             return false;
         }
         StructureTemplate template = optional.get();
         var size = template.getSize();
         if (size.getX() != TEMPLATE_WIDTH || size.getY() != TEMPLATE_HEIGHT || size.getZ() != TEMPLATE_WIDTH) {
-            ArcaneVault.LOGGER.warn("Cannot place Overworld Sanctuary: oathkeeper_arena template has unexpected size {}.", size);
+            ArcaneVault.LOGGER.warn("Cannot register Overworld Sanctuary: oathkeeper_arena template has unexpected size {}.", size);
             return false;
         }
-        if (!template.placeInWorld(level, origin, origin, new StructurePlaceSettings(), level.getRandom(), 3)) return false;
 
-        applyTemplatePostProcessing(level, origin, center);
-        placeFortressWallLanterns(level, center);
-        placeOathboundGate(level, center);
-        data.addLocation(center.getX(), center.getY(), center.getZ());
+        long seed = level.getSeed() ^ center.asLong();
+        if (!data.addPlan(center.getX(), center.getY(), center.getZ(), seed)) return false;
+        SCATTER_LAYOUT_CACHE.remove(new PlanKey(center.getX(), center.getY(), center.getZ(), seed));
+        enqueueReadyFragments(level, null);
+        ensureLoadedGates(level, null);
         return true;
+    }
+
+    private static void onChunkLoad(ServerLevel level, LevelChunk chunk) {
+        if (level == null || !level.dimension().equals(Level.OVERWORLD)) return;
+        enqueueReadyFragments(level, chunk.getPos());
+        ensureLoadedGates(level, chunk.getPos());
+    }
+
+    private static void enqueueReadyFragments(ServerLevel level, ChunkPos changedChunk) {
+        if (level == null || !level.dimension().equals(Level.OVERWORLD)) return;
+        OverworldSanctuarySavedData data = OverworldSanctuarySavedData.get(level.getServer());
+        for (OverworldSanctuarySavedData.Plan plan : data.getPlans()) {
+            for (FragmentPlacement fragment : getScatterLayout(plan)) {
+                if (data.isFragmentGenerated(plan.x(), plan.y(), plan.z(), fragment.fragmentId())) continue;
+                FragmentJob job = new FragmentJob(plan.x(), plan.y(), plan.z(), plan.seed(), fragment.fragmentId());
+                if (QUEUED_FRAGMENT_JOBS.contains(job)) continue;
+                if (changedChunk != null && !fragmentIntersectsChunk(fragment, changedChunk)) continue;
+                if (!isAreaLoaded(level, fragment.minX(), fragment.minZ(),
+                        fragment.minX() + FRAGMENT_SIZE - 1, fragment.minZ() + FRAGMENT_SIZE - 1, plan.y())) continue;
+                QUEUED_FRAGMENT_JOBS.add(job);
+                FRAGMENT_QUEUE.addLast(job);
+            }
+        }
+    }
+
+    private static boolean fragmentIntersectsChunk(FragmentPlacement fragment, ChunkPos chunk) {
+        int chunkMinX = chunk.getMinBlockX();
+        int chunkMaxX = chunkMinX + 15;
+        int chunkMinZ = chunk.getMinBlockZ();
+        int chunkMaxZ = chunkMinZ + 15;
+        return fragment.minX() <= chunkMaxX && fragment.minX() + FRAGMENT_SIZE - 1 >= chunkMinX
+                && fragment.minZ() <= chunkMaxZ && fragment.minZ() + FRAGMENT_SIZE - 1 >= chunkMinZ;
+    }
+
+    private static void processFragmentQueue(ServerLevel level) {
+        if (FRAGMENT_QUEUE.isEmpty() || level == null || !level.dimension().equals(Level.OVERWORLD)) return;
+        Optional<StructureTemplate> optional = level.getServer().getStructureTemplateManager().get(TEMPLATE_ID);
+        if (optional.isEmpty()) return;
+        StructureTemplate template = optional.get();
+        var size = template.getSize();
+        if (size.getX() != TEMPLATE_WIDTH || size.getY() != TEMPLATE_HEIGHT || size.getZ() != TEMPLATE_WIDTH) return;
+
+        Map<Integer, List<StructureTemplate.StructureBlockInfo>> fragmentBlocks = getFragmentBlockCache(template);
+        OverworldSanctuarySavedData data = OverworldSanctuarySavedData.get(level.getServer());
+        for (int processed = 0; processed < MAX_FRAGMENT_JOBS_PER_TICK && !FRAGMENT_QUEUE.isEmpty(); processed++) {
+            FragmentJob job = FRAGMENT_QUEUE.removeFirst();
+            QUEUED_FRAGMENT_JOBS.remove(job);
+            OverworldSanctuarySavedData.Plan plan = data.getPlan(job.x(), job.y(), job.z());
+            if (plan == null || data.isFragmentGenerated(job.x(), job.y(), job.z(), job.fragmentId())) continue;
+
+            FragmentPlacement fragment = getScatterLayout(plan).get(job.fragmentId());
+            if (!isAreaLoaded(level, fragment.minX(), fragment.minZ(),
+                    fragment.minX() + FRAGMENT_SIZE - 1, fragment.minZ() + FRAGMENT_SIZE - 1, plan.y())) continue;
+
+            placeFragment(level, new BlockPos(plan.x(), plan.y(), plan.z()), fragment,
+                    fragmentBlocks.getOrDefault(fragment.fragmentId(), List.of()));
+            data.markFragmentGenerated(job.x(), job.y(), job.z(), job.fragmentId());
+        }
+    }
+
+    private static void ensureLoadedGates(ServerLevel level, ChunkPos changedChunk) {
+        OverworldSanctuarySavedData data = OverworldSanctuarySavedData.get(level.getServer());
+        for (OverworldSanctuarySavedData.Location location : data.getLocations()) {
+            BlockPos center = new BlockPos(location.x(), location.y(), location.z());
+            BlockPos anchor = gateAnchor(center);
+            if (changedChunk != null && !gateIntersectsChunk(anchor, changedChunk)) continue;
+            if (isAreaLoaded(level, anchor.getX() - 2, anchor.getZ(), anchor.getX() + 2, anchor.getZ(),
+                    anchor.getY(), anchor.getY() + 5)) {
+                placeOathboundGate(level, center);
+            }
+        }
+    }
+
+    private static boolean gateIntersectsChunk(BlockPos anchor, ChunkPos chunk) {
+        int chunkMinX = chunk.getMinBlockX();
+        int chunkMaxX = chunkMinX + 15;
+        int chunkMinZ = chunk.getMinBlockZ();
+        int chunkMaxZ = chunkMinZ + 15;
+        return anchor.getX() - 2 <= chunkMaxX && anchor.getX() + 2 >= chunkMinX
+                && anchor.getZ() >= chunkMinZ && anchor.getZ() <= chunkMaxZ;
+    }
+
+    private static void clearTransientState() {
+        FRAGMENT_QUEUE.clear();
+        QUEUED_FRAGMENT_JOBS.clear();
+        SCATTER_LAYOUT_CACHE.clear();
+        cachedFragmentTemplate = null;
+        cachedFragmentBlocks = null;
+    }
+
+    private static Map<Integer, List<StructureTemplate.StructureBlockInfo>> getFragmentBlockCache(StructureTemplate template) {
+        if (cachedFragmentTemplate == template && cachedFragmentBlocks != null) return cachedFragmentBlocks;
+
+        Map<Integer, List<StructureTemplate.StructureBlockInfo>> fragments = new HashMap<>();
+        StructurePlaceSettings settings = new StructurePlaceSettings();
+        for (var block : BuiltInRegistries.BLOCK) {
+            if (block == Blocks.AIR || block == Blocks.LANTERN) continue;
+            for (StructureTemplate.StructureBlockInfo info :
+                    template.filterBlocks(BlockPos.ZERO, settings, block, false)) {
+                BlockPos local = info.pos();
+                if (local.getY() < TEMPLATE_FLOOR_LOCAL_Y || local.getY() >= TEMPLATE_HEIGHT) continue;
+                int tileX = local.getX() / FRAGMENT_SIZE;
+                int tileZ = local.getZ() / FRAGMENT_SIZE;
+                int fragmentId = tileZ * SOURCE_TILE_COUNT + tileX;
+                fragments.computeIfAbsent(fragmentId, ignored -> new ArrayList<>()).add(info);
+            }
+        }
+        Map<Integer, List<StructureTemplate.StructureBlockInfo>> immutable = new HashMap<>();
+        fragments.forEach((id, blocks) -> immutable.put(id, List.copyOf(blocks)));
+        cachedFragmentTemplate = template;
+        cachedFragmentBlocks = Map.copyOf(immutable);
+        return cachedFragmentBlocks;
+    }
+
+    private static List<FragmentPlacement> getScatterLayout(OverworldSanctuarySavedData.Plan plan) {
+        PlanKey key = new PlanKey(plan.x(), plan.y(), plan.z(), plan.seed());
+        return SCATTER_LAYOUT_CACHE.computeIfAbsent(key, ignored -> {
+            List<ScatterSlot> slots = new ArrayList<>();
+            for (int slotZ = 0; slotZ < SCATTER_GRID_SIZE; slotZ++) {
+                for (int slotX = 0; slotX < SCATTER_GRID_SIZE; slotX++) {
+                    boolean gateClearance = slotX >= 9 && slotX <= 11 && slotZ >= 9 && slotZ <= 11;
+                    if (!gateClearance) slots.add(new ScatterSlot(slotX, slotZ));
+                }
+            }
+            Collections.shuffle(slots, new Random(plan.seed()));
+
+            BlockPos gateCenter = gateAnchor(new BlockPos(plan.x(), plan.y(), plan.z()));
+            int fieldOriginX = gateCenter.getX() - SCATTER_FIELD_HALF;
+            int fieldOriginZ = gateCenter.getZ() - SCATTER_FIELD_HALF;
+            List<FragmentPlacement> placements = new ArrayList<>(FRAGMENT_COUNT);
+            for (int fragmentId = 0; fragmentId < FRAGMENT_COUNT; fragmentId++) {
+                int sourceTileX = fragmentId % SOURCE_TILE_COUNT;
+                int sourceTileZ = fragmentId / SOURCE_TILE_COUNT;
+                ScatterSlot slot = slots.get(fragmentId);
+                placements.add(new FragmentPlacement(fragmentId, sourceTileX, sourceTileZ, slot.x(), slot.z(),
+                        fieldOriginX + slot.x() * SCATTER_SLOT_SPACING,
+                        fieldOriginZ + slot.z() * SCATTER_SLOT_SPACING));
+            }
+            return List.copyOf(placements);
+        });
+    }
+
+    private static void placeFragment(ServerLevel level, BlockPos center, FragmentPlacement fragment,
+                                      List<StructureTemplate.StructureBlockInfo> blocks) {
+        try (ProblemReporter.ScopedCollector reporter = new ProblemReporter.ScopedCollector(ArcaneVault.LOGGER)) {
+            for (StructureTemplate.StructureBlockInfo info : blocks) {
+                BlockPos local = info.pos();
+                BlockPos target = new BlockPos(
+                        fragment.minX() + local.getX() - fragment.sourceTileX() * FRAGMENT_SIZE,
+                        center.getY() + local.getY() - TEMPLATE_FLOOR_LOCAL_Y,
+                        fragment.minZ() + local.getZ() - fragment.sourceTileZ() * FRAGMENT_SIZE);
+                if (target.getY() < level.getMinY() || target.getY() >= level.getMaxY()) continue;
+
+                BlockState existing = level.getBlockState(target);
+                if (!canPlaceFragmentBlock(existing)) continue;
+                if (!level.setBlock(target, info.state(), 3)) continue;
+
+                if (info.nbt() != null) {
+                    BlockEntity blockEntity = level.getBlockEntity(target);
+                    if (blockEntity != null) {
+                        blockEntity.loadWithComponents(TagValueInput.create(
+                                reporter.forChild(blockEntity.problemPath()), level.registryAccess(), info.nbt().copy()));
+                        blockEntity.setChanged();
+                    }
+                }
+            }
+        }
+    }
+
+    private static boolean canPlaceFragmentBlock(BlockState existing) {
+        return existing.isAir() || existing.canBeReplaced();
+    }
+
+    private static boolean isFootprintAtLeastDistanceFromPlayers(BlockPos center, List<ServerPlayer> players) {
+        BlockPos fieldCenter = gateAnchor(center);
+        int minX = fieldCenter.getX() - SCATTER_FIELD_HALF;
+        int maxX = minX + SCATTER_FIELD_SIZE - 1;
+        int minZ = fieldCenter.getZ() - SCATTER_FIELD_HALF;
+        int maxZ = minZ + SCATTER_FIELD_SIZE - 1;
+        for (ServerPlayer player : players) {
+            if (!player.isAlive()) continue;
+            BlockPos position = player.blockPosition();
+            int dx = position.getX() < minX ? minX - position.getX()
+                    : position.getX() > maxX ? position.getX() - maxX : 0;
+            int dz = position.getZ() < minZ ? minZ - position.getZ()
+                    : position.getZ() > maxZ ? position.getZ() - maxZ : 0;
+            if ((long) dx * dx + (long) dz * dz < MINIMUM_PLAYER_DISTANCE_SQUARED) return false;
+        }
+        return true;
+    }
+
+    private static boolean isAreaLoaded(ServerLevel level, int minX, int minZ, int maxX, int maxZ, int y) {
+        int minChunkX = minX >> 4;
+        int maxChunkX = maxX >> 4;
+        int minChunkZ = minZ >> 4;
+        int maxChunkZ = maxZ >> 4;
+        for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
+            for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
+                if (!level.hasChunkAt(new BlockPos((chunkX << 4) + 8, y, (chunkZ << 4) + 8))) return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isInsideWorldBorder(ServerLevel level, BlockPos center) {
+        BlockPos fieldCenter = gateAnchor(center);
+        BlockPos origin = new BlockPos(fieldCenter.getX() - SCATTER_FIELD_HALF, center.getY(),
+                fieldCenter.getZ() - SCATTER_FIELD_HALF);
+        return level.getWorldBorder().isWithinBounds(origin)
+                && level.getWorldBorder().isWithinBounds(origin.offset(SCATTER_FIELD_SIZE - 1, 0, SCATTER_FIELD_SIZE - 1));
     }
 
     private static BlockPos gateAnchor(BlockPos center){return center.offset(0,1,GATE_OFFSET_Z);}
     static BlockPos gateAnchorForGameTest(BlockPos center){return gateAnchor(center);}
-    static void placeOathboundGateForGameTest(ServerLevel level,BlockPos center){placeOathboundGate(level,center);}
-    private static void placeOathboundGate(ServerLevel level,BlockPos center){
-        if(level==null||center==null)return;BlockPos anchor=gateAnchor(center);
-        if(level.getBlockState(anchor).is(Blocks.CRYING_OBSIDIAN))return;
-        var brick=Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
-        var lamp=Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT,false);
-        for(int x=-2;x<=2;x++)level.setBlock(center.offset(x,0,GATE_OFFSET_Z),brick,3);
-        for(int y=1;y<=4;y++){level.setBlock(center.offset(-2,y,GATE_OFFSET_Z),brick,3);level.setBlock(center.offset(2,y,GATE_OFFSET_Z),brick,3);}
-        for(int x=-1;x<=1;x++)level.setBlock(center.offset(x,4,GATE_OFFSET_Z),brick,3);
-        for(int x=-2;x<=2;x++)level.setBlock(center.offset(x,5,GATE_OFFSET_Z),lamp,3);
-        level.setBlock(anchor,Blocks.CRYING_OBSIDIAN.defaultBlockState(),3);
-        level.setBlock(anchor.below(),Blocks.POLISHED_BLACKSTONE.defaultBlockState(),3);
+    private static void placeOathboundGate(ServerLevel level, BlockPos center) {
+        if (level == null || center == null) return;
+        BlockPos anchor = gateAnchor(center);
+        if (!level.getBlockState(anchor).is(Blocks.CRYING_OBSIDIAN)) {
+            if (!isGateSiteClear(level, center)) return;
+            var brick = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
+            var lamp = Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT, false);
+            for (int x = -2; x <= 2; x++) level.setBlock(center.offset(x, 0, GATE_OFFSET_Z), brick, 3);
+            for (int y = 1; y <= 4; y++) {
+                level.setBlock(center.offset(-2, y, GATE_OFFSET_Z), brick, 3);
+                level.setBlock(center.offset(2, y, GATE_OFFSET_Z), brick, 3);
+            }
+            for (int x = -1; x <= 1; x++) level.setBlock(center.offset(x, 4, GATE_OFFSET_Z), brick, 3);
+            for (int x = -2; x <= 2; x++) level.setBlock(center.offset(x, 5, GATE_OFFSET_Z), lamp, 3);
+            level.setBlock(anchor, Blocks.CRYING_OBSIDIAN.defaultBlockState(), 3);
+        }
+        BlockState base = level.getBlockState(anchor.below());
+        if (base.is(Blocks.POLISHED_BLACKSTONE_BRICKS) || base.isAir() || base.canBeReplaced()
+                || isNaturalGateGround(base)) {
+            level.setBlock(anchor.below(), Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+        }
+        ensureGateSword(level, anchor);
     }
+
+    private static boolean isGateSiteClear(ServerLevel level, BlockPos center) {
+        for (int x = -2; x <= 2; x++) {
+            BlockState base = level.getBlockState(center.offset(x, 0, GATE_OFFSET_Z));
+            if (!base.isAir() && !base.canBeReplaced() && !isNaturalGateGround(base)
+                    && !base.is(Blocks.POLISHED_BLACKSTONE_BRICKS) && !base.is(Blocks.GOLD_BLOCK)) return false;
+        }
+        for (int x = -2; x <= 2; x++) {
+            for (int y = 1; y <= 5; y++) {
+                BlockState existing = level.getBlockState(center.offset(x, y, GATE_OFFSET_Z));
+                if (!existing.isAir() && !existing.canBeReplaced()
+                        && !existing.is(Blocks.POLISHED_BLACKSTONE_BRICKS)
+                        && !existing.is(Blocks.REDSTONE_LAMP)
+                        && !existing.is(Blocks.CRYING_OBSIDIAN)) return false;
+            }
+        }
+        return true;
+    }
+
+    private static boolean isNaturalGateGround(BlockState state) {
+        return state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.DIRT) || state.is(Blocks.COARSE_DIRT)
+                || state.is(Blocks.ROOTED_DIRT) || state.is(Blocks.PODZOL) || state.is(Blocks.MYCELIUM)
+                || state.is(Blocks.STONE) || state.is(Blocks.DEEPSLATE) || state.is(Blocks.GRAVEL)
+                || state.is(Blocks.SAND) || state.is(Blocks.RED_SAND) || state.is(Blocks.CLAY)
+                || state.is(Blocks.MOSS_BLOCK) || state.is(Blocks.TUFF) || state.is(Blocks.ANDESITE)
+                || state.is(Blocks.DIORITE) || state.is(Blocks.GRANITE) || state.is(Blocks.CALCITE)
+                || state.is(Blocks.DRIPSTONE_BLOCK);
+    }
+
+    private static void ensureGateSword(ServerLevel level, BlockPos anchor) {
+        AABB search = new AABB(anchor.getX() - 1, anchor.getY(), anchor.getZ() - 1,
+                anchor.getX() + 2, anchor.getY() + 3, anchor.getZ() + 2);
+        boolean exists = !level.getEntitiesOfClass(Display.ItemDisplay.class, search,
+                entity -> entity.getTags().contains(GATE_SWORD_TAG)).isEmpty();
+        if (exists) return;
+
+        Display.ItemDisplay sword = new Display.ItemDisplay(EntityType.ITEM_DISPLAY, level);
+        sword.setPos(anchor.getX() + 0.5D, anchor.getY() + 1.0D, anchor.getZ() + 0.5D);
+        sword.setItemStack(new ItemStack(Items.NETHERITE_SWORD));
+        sword.setItemTransform(ItemDisplayContext.FIXED);
+        sword.setNoGravity(true);
+        sword.setInvulnerable(true);
+        sword.setSilent(true);
+        sword.addTag(GATE_SWORD_TAG);
+        level.addFreshEntity(sword);
+    }
+
     static boolean isGateAnchorAt(Level world,BlockPos pos){
         if(!(world instanceof ServerLevel level)||pos==null||!level.getBlockState(pos).is(Blocks.CRYING_OBSIDIAN))return false;
         for(var loc:OverworldSanctuarySavedData.get(level.getServer()).getLocations())
@@ -253,82 +568,60 @@ public final class OverworldSanctuaryService {
         }
     }
 
-    private static boolean isFootprintLoaded(ServerLevel level, BlockPos origin) {
-        int minChunkX = origin.getX() >> 4, maxChunkX = (origin.getX() + TEMPLATE_WIDTH - 1) >> 4;
-        int minChunkZ = origin.getZ() >> 4, maxChunkZ = (origin.getZ() + TEMPLATE_WIDTH - 1) >> 4;
-        for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
-            for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
-                if (!level.hasChunkAt(new BlockPos((chunkX << 4) + 8,
-                        origin.getY() + TEMPLATE_FLOOR_LOCAL_Y, (chunkZ << 4) + 8))) return false;
-            }
-        }
-        return true;
-    }
-
-    private static boolean isInsideWorldBorder(ServerLevel level, BlockPos origin) {
-        return level.getWorldBorder().isWithinBounds(origin)
-                && level.getWorldBorder().isWithinBounds(origin.offset(TEMPLATE_WIDTH - 1, 0, TEMPLATE_WIDTH - 1));
-    }
-
-    private static void applyTemplatePostProcessing(ServerLevel level, BlockPos origin, BlockPos center) {
-        BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
-        for (int x = origin.getX(); x < origin.getX() + TEMPLATE_WIDTH; x++) {
-            for (int y = origin.getY(); y < origin.getY() + TEMPLATE_HEIGHT; y++) {
-                for (int z = origin.getZ(); z < origin.getZ() + TEMPLATE_WIDTH; z++) {
-                    cursor.set(x, y, z);
-                    if (level.getBlockState(cursor).is(Blocks.LANTERN))
-                        level.setBlock(cursor, Blocks.AIR.defaultBlockState(), 3);
-                }
-            }
-        }
-
-        var redstoneBlock = Blocks.REDSTONE_BLOCK.defaultBlockState();
-        var litLamp = Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT, true);
-        var floorGlass = Blocks.STAINED_GLASS.black().defaultBlockState();
-        for (int localX = 0; localX < TEMPLATE_WIDTH; localX += 7) {
-            for (int localZ = 0; localZ < TEMPLATE_WIDTH; localZ += 7) {
-                int x = origin.getX() + localX, z = origin.getZ() + localZ;
-                long dx = (long) x - center.getX(), dz = (long) z - center.getZ();
-                if (dx * dx + dz * dz <= 36L) continue;
-                BlockPos floorPos = new BlockPos(x, center.getY(), z);
-                if (!level.getBlockState(floorPos).isSolidRender() || !level.getBlockState(floorPos.above()).isAir()) continue;
-                level.setBlock(floorPos.below(2), redstoneBlock, 3);
-                level.setBlock(floorPos.below(), litLamp, 3);
-                level.setBlock(floorPos, floorGlass, 3);
-            }
-        }
-    }
-
-    private static void placeFortressWallLanterns(ServerLevel level, BlockPos center) {
-        var lantern = Blocks.SOUL_LANTERN.defaultBlockState().setValue(LanternBlock.HANGING, false);
-        for (int coordinate = -48; coordinate <= 48; coordinate += 4) {
-            placeWallLantern(level, center.getX() - 48, center.getZ() + coordinate, center.getY(), lantern);
-            placeWallLantern(level, center.getX() + 48, center.getZ() + coordinate, center.getY(), lantern);
-            placeWallLantern(level, center.getX() + coordinate, center.getZ() - 48, center.getY(), lantern);
-            placeWallLantern(level, center.getX() + coordinate, center.getZ() + 48, center.getY(), lantern);
-        }
-    }
-
-    private static void placeWallLantern(ServerLevel level, int x, int z, int centerY,
-                                         net.minecraft.world.level.block.state.BlockState lantern) {
-        for (int y = centerY + 26; y >= centerY - 4; y--) {
-            if (!level.getBlockState(new BlockPos(x, y, z)).isSolidRender()) continue;
-            BlockPos position = new BlockPos(x, y + 1, z);
-            if (level.getBlockState(position).isAir()) level.setBlock(position, lantern, 3);
-            return;
-        }
-    }
-
     static boolean isLocationAllowedForGameTest(BlockPos center, BlockPos spawn,
                                                 List<OverworldSanctuarySavedData.Location> existing) {
         return isLocationAllowed(center, spawn, existing);
     }
 
-    static void applyTemplatePostProcessingForGameTest(ServerLevel level, BlockPos origin, BlockPos center) {
-        applyTemplatePostProcessing(level, origin, center);
+    static boolean isFootprintAtLeastDistanceFromPlayerForGameTest(BlockPos center, BlockPos player) {
+        BlockPos fieldCenter = gateAnchor(center);
+        int minX = fieldCenter.getX() - SCATTER_FIELD_HALF;
+        int maxX = minX + SCATTER_FIELD_SIZE - 1;
+        int minZ = fieldCenter.getZ() - SCATTER_FIELD_HALF;
+        int maxZ = minZ + SCATTER_FIELD_SIZE - 1;
+        int dx = player.getX() < minX ? minX - player.getX()
+                : player.getX() > maxX ? player.getX() - maxX : 0;
+        int dz = player.getZ() < minZ ? minZ - player.getZ()
+                : player.getZ() > maxZ ? player.getZ() - maxZ : 0;
+        return (long) dx * dx + (long) dz * dz >= MINIMUM_PLAYER_DISTANCE_SQUARED;
     }
 
-    static boolean placeSanctuaryAtForGameTest(ServerLevel level, BlockPos center) {
-        return placeSanctuaryAt(level, center);
+    static BlockPos scatterSlotForGameTest(long seed, int fragmentId) {
+        OverworldSanctuarySavedData.Plan plan = new OverworldSanctuarySavedData.Plan(0, 64, 0, seed, List.of());
+        FragmentPlacement placement = getScatterLayout(plan).get(fragmentId);
+        return new BlockPos(placement.slotX(), 0, placement.slotZ());
+    }
+
+    static BlockPos fragmentPositionForGameTest(BlockPos center, long seed, int fragmentId,
+                                                int localX, int localY, int localZ) {
+        OverworldSanctuarySavedData.Plan plan =
+                new OverworldSanctuarySavedData.Plan(center.getX(), center.getY(), center.getZ(), seed, List.of());
+        FragmentPlacement placement = getScatterLayout(plan).get(fragmentId);
+        return new BlockPos(placement.minX() + localX, center.getY() + localY, placement.minZ() + localZ);
+    }
+
+    static boolean canPlaceFragmentBlockForGameTest(BlockState existing) {
+        return canPlaceFragmentBlock(existing);
+    }
+
+    static boolean shouldIncludeTemplateBlockForGameTest(net.minecraft.world.level.block.Block block) {
+        return block != Blocks.AIR && block != Blocks.LANTERN;
+    }
+
+    static void placeOathboundGateForGameTest(ServerLevel level, BlockPos center) {
+        placeOathboundGate(level, center);
+    }
+
+    private record PlanKey(int x, int y, int z, long seed) {
+    }
+
+    private record FragmentJob(int x, int y, int z, long seed, int fragmentId) {
+    }
+
+    private record ScatterSlot(int x, int z) {
+    }
+
+    private record FragmentPlacement(int fragmentId, int sourceTileX, int sourceTileZ,
+                                     int slotX, int slotZ, int minX, int minZ) {
     }
 }
