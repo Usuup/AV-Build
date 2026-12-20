@@ -6,7 +6,9 @@
 - Remnant preserves vanilla Husk navigation goals and movement-speed attribute.
 - Tailwind: 50% Wandering Trader offer and 50% Trial Chambers reward/reward_unique/reward_ominous chest loot. Thermal Glide: 45% Nether Bridge chest loot.
 - Void Arena ordinary-Lantern cleanup filters the StructureTemplate block list; Soul Lanterns are preserved. Sanctuary generation and oathkeeper_arena.nbt are unchanged.
-- Corrected stale GameTests for Samsara's 300-second cooldown, movement-only Lunge, template-relative lantern cleanup, and deterministic Rain Arrow line of sight; CI verification pending.
+- Corrected stale GameTests for Samsara's 300-second cooldown, movement-only Lunge, template-relative lantern cleanup, and deterministic Rain Arrow line of sight.
+- CI: [Build #888 — SUCCESS](https://github.com/Usuup/AV-Build/actions/runs/50631576106); [GameTest #734 — 195/195 SUCCESS](https://github.com/Usuup/AV-Build/actions/runs/50631576119).
+- Release artifact: [AV-test-Oathbound-Stage2-Combat-Revision](https://api.github.com/repos/Usuup/AV-Build/actions/artifacts/17367982764/zip) (SHA-256: 5810e0fe0b8bdbacb11a9adcf8b6e0c6ae244e240b5bbb3ffffb163b0157eba5).
 
 ## Stage 1 — Combat, Fallen Oathkeeper & Night Remnant Regression (19 December 2026)
 
