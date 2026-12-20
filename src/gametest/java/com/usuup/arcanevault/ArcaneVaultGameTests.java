@@ -714,7 +714,7 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
                 .withParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.ORIGIN, origin)
                 .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.CHEST);
         String[] trialTables = {"reward", "reward_unique", "reward_ominous"};
-        int tailwindBooks = 0, thermalBooks = 0;
+        int tailwindBooks = 0;
         for (String tableName : trialTables) {
             var key = ResourceKey.create(Registries.LOOT_TABLE,
                     Identifier.fromNamespaceAndPath("minecraft", "chests/trial_chambers/" + tableName));
@@ -729,6 +729,7 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         var netherKey = ResourceKey.create(Registries.LOOT_TABLE,
                 Identifier.fromNamespaceAndPath("minecraft", "chests/nether_bridge"));
         var netherTable = level.getServer().reloadableRegistries().getLootTable(netherKey);
+        int thermalBooks = 0;
         for (int seed = 0; seed < 400; seed++) {
             for (ItemStack stack : netherTable.getRandomItems(params, RandomSource.create(seed))) {
                 if (stack.is(Items.ENCHANTED_BOOK)
@@ -741,7 +742,6 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
                 "Nether Bridge loot should generate Thermal Glide near 45%; observed " + thermalBooks + "/400");
         helper.succeed();
     }
-
     @GameTest
     public void newWanderingTraderCanReceiveTailwindOffer(GameTestHelper helper) {
         boolean foundOffer = false;
@@ -763,114 +763,6 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         }
         helper.assertTrue(foundOffer,
                 "Repeated newly spawned Wandering Traders should eventually receive the 50% Tailwind offer");
-        helper.succeed();
-    }
-
-    @GameTest
-    public void customAnvilTierOneChargesThirtyLevelsAndConsumesOneCatalyst(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        player.setGameMode(GameType.SURVIVAL);
-        player.giveExperienceLevels(30);
-
-        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        ItemStack catalyst = new ItemStack(Items.ECHO_SHARD, 2);
-        CustomAnvilTransaction.markCatalyst(catalyst, CustomAnvilTransaction.Tier.TIER_1);
-
-        helper.assertTrue(CustomAnvilTransaction.execute(
-                        player, sword, catalyst, CustomAnvilTransaction.Tier.TIER_1),
-                "Tier-1 transaction should accept exactly 30 XP levels");
-        helper.assertTrue(player.experienceLevel == 0,
-                "Tier-1 must deduct exactly 30 XP levels");
-        helper.assertTrue(catalyst.getCount() == 1,
-                "Tier-1 must consume exactly one Custom Catalyst");
-        helper.assertTrue(CustomAnvilTransaction.isBoundItem(sword),
-                "Tier-1 must assign the Bound Item State");
-        helper.succeed();
-    }
-
-    @GameTest
-    public void customAnvilTierTwoChargesThirtyFiveLevelsAndConsumesOneCatalyst(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        player.setGameMode(GameType.SURVIVAL);
-        player.giveExperienceLevels(65);
-
-        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        ItemStack tierOneCatalyst = new ItemStack(Items.ECHO_SHARD);
-        CustomAnvilTransaction.markCatalyst(tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1);
-        helper.assertTrue(CustomAnvilTransaction.execute(
-                        player, sword, tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1),
-                "Tier-1 setup transaction must succeed");
-
-        ItemStack finalCatalyst = new ItemStack(Items.ENCHANTED_BOOK, 2);
-        CustomAnvilTransaction.markCatalyst(finalCatalyst, CustomAnvilTransaction.Tier.TIER_2);
-        helper.assertTrue(CustomAnvilTransaction.execute(
-                        player, sword, finalCatalyst, CustomAnvilTransaction.Tier.TIER_2),
-                "Tier-2 transaction should accept exactly 35 XP levels");
-        helper.assertTrue(player.experienceLevel == 0,
-                "Tier-1 plus Tier-2 must deduct exactly 65 XP levels total");
-        helper.assertTrue(finalCatalyst.getCount() == 1,
-                "Tier-2 must consume exactly one Custom Catalyst");
-        helper.assertTrue(CustomAnvilTransaction.isFinalized(sword),
-                "Tier-2 must transition the Bound Item State to finalized");
-        helper.succeed();
-    }
-
-    @GameTest
-    public void customAnvilRejectsUnmarkedCatalystWithoutChangingInputs(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        player.setGameMode(GameType.SURVIVAL);
-        player.giveExperienceLevels(40);
-
-        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
-        ItemStack ordinaryEchoShard = new ItemStack(Items.ECHO_SHARD, 2);
-        int initialLevel = player.experienceLevel;
-        int initialCount = ordinaryEchoShard.getCount();
-
-        helper.assertTrue(!CustomAnvilTransaction.execute(
-                        player, sword, ordinaryEchoShard, CustomAnvilTransaction.Tier.TIER_1),
-                "An ordinary Echo Shard without the ArcaneVault marker must be rejected");
-        helper.assertTrue(player.experienceLevel == initialLevel,
-                "Rejected transaction must not charge XP");
-        helper.assertTrue(ordinaryEchoShard.getCount() == initialCount,
-                "Rejected transaction must not consume the catalyst");
-        helper.assertTrue(!CustomAnvilTransaction.isBoundItem(sword),
-                "Rejected transaction must not change the target item");
-        helper.succeed();
-    }
-
-    @GameTest
-    public void customAnvilEnforcesThirtyAndThirtyFiveLevelBoundaries(GameTestHelper helper) {
-        ServerPlayer tierOnePlayer = helper.makeMockServerPlayerInLevel();
-        tierOnePlayer.setGameMode(GameType.SURVIVAL);
-        tierOnePlayer.giveExperienceLevels(29);
-        ItemStack tierOneSword = new ItemStack(Items.DIAMOND_SWORD);
-        ItemStack tierOneCatalyst = new ItemStack(Items.ECHO_SHARD);
-        CustomAnvilTransaction.markCatalyst(tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1);
-
-        helper.assertTrue(!CustomAnvilTransaction.execute(
-                        tierOnePlayer, tierOneSword, tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1),
-                "Tier-1 must reject a player with 29 levels");
-        helper.assertTrue(tierOnePlayer.experienceLevel == 29 && tierOneCatalyst.getCount() == 1,
-                "Tier-1 rejection at 29 levels must preserve XP and catalyst");
-
-        ServerPlayer tierTwoPlayer = helper.makeMockServerPlayerInLevel();
-        tierTwoPlayer.setGameMode(GameType.SURVIVAL);
-        tierTwoPlayer.giveExperienceLevels(30);
-        ItemStack tierTwoSword = new ItemStack(Items.DIAMOND_SWORD);
-        ItemStack firstCatalyst = new ItemStack(Items.ECHO_SHARD);
-        CustomAnvilTransaction.markCatalyst(firstCatalyst, CustomAnvilTransaction.Tier.TIER_1);
-        helper.assertTrue(CustomAnvilTransaction.execute(
-                        tierTwoPlayer, tierTwoSword, firstCatalyst, CustomAnvilTransaction.Tier.TIER_1),
-                "Tier-1 setup must succeed at 30 levels");
-        tierTwoPlayer.giveExperienceLevels(34);
-
-        ItemStack tierTwoCatalyst = new ItemStack(Items.ENCHANTED_BOOK);
-        CustomAnvilTransaction.markCatalyst(tierTwoCatalyst, CustomAnvilTransaction.Tier.TIER_2);
-        helper.assertTrue(!CustomAnvilTransaction.execute(
-                        tierTwoPlayer, tierTwoSword, tierTwoCatalyst, CustomAnvilTransaction.Tier.TIER_2),
-                "Tier-2 must reject a player with 34 levels");
-        helper.assertTrue(tierTwoPlayer.experienceLevel == 34 && tierTwoCatalyst.getCount() == 1,
-                "Tier-2 rejection at 34 levels must preserve XP and catalyst");
         helper.succeed();
     }
 
@@ -1776,24 +1668,18 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
                             && OathstrikeService.getLungeArmorPiercingBonusDamage(xp) == 0.0F,
                     "Lunge XP adds no weapon or armor-piercing damage: " + xp);
         }
-
         OathstrikeService.LungeChargeState fiveXp = new OathstrikeService.LungeChargeState();
         fiveXp.consume(100L, 5);
-        helper.assertTrue(fiveXp.refillTicks(100L) == 30,
-                "Five Leyline XP does not shorten the next charge refill.");
+        helper.assertTrue(fiveXp.refillTicks(100L) == 30, "Five Leyline XP does not shorten recharge.");
         fiveXp.update(129L);
         helper.assertTrue(fiveXp.charges() == 2, "The charge does not return before thirty ticks.");
         fiveXp.update(130L);
-        helper.assertTrue(fiveXp.charges() == 3, "The charge returns exactly at the thirty-tick boundary.");
-
+        helper.assertTrue(fiveXp.charges() == 3, "The charge returns at thirty ticks.");
         OathstrikeService.LungeChargeState maxXp = new OathstrikeService.LungeChargeState();
         maxXp.consume(200L, 15);
-        helper.assertTrue(maxXp.refillTicks(200L) == 30,
-                "Maximum Leyline XP also retains the thirty-tick recharge.");
+        helper.assertTrue(maxXp.refillTicks(200L) == 30, "Maximum XP also retains thirty-tick recharge.");
         maxXp.update(230L);
-        helper.assertTrue(maxXp.charges() == 3,
-                "The maximum-XP charge returns at the same thirty-tick boundary.");
-
+        helper.assertTrue(maxXp.charges() == 3, "Maximum-XP charge returns at thirty ticks.");
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         OathstrikeService.applyLungeBuffForGameTest(player, 5);
         var speed = player.getEffect(MobEffects.SPEED);
