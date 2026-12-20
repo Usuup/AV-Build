@@ -461,7 +461,7 @@ public final class OathstrikeService {
   long availableBank=leyline.getBalance(player.getUUID()).bank();
   int activations=(int)Math.min(requestedActivations,Math.max(0L,availableBank/getWhirlwindXpCost()));
   if(activations<=0)return 0;
-  long totalCost=(long)activations*getWhirlwindXpCost();
+  int totalCost=activations*getWhirlwindXpCost();
   if(!leyline.spend(player.getUUID(),totalCost))return 0;
   OathstrikeSavedData data=OathstrikeSavedData.get(player.level().getServer());
   OathstrikeSavedData.PlayerProgress progress=data.get(player.getUUID());
