@@ -42,6 +42,8 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 
 import java.util.ArrayList;
 import java.util.ArrayDeque;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -76,7 +78,10 @@ public final class OverworldSanctuaryService {
     private static final String GATE_SWORD_NAME = "ArcaneVault Sanctuary Gate Sword";
     private static final Map<UUID, GateActivation> GATE_ACTIVATIONS = new HashMap<>();
     private static final Map<PlanKey, List<FragmentPlacement>> SCATTER_LAYOUT_CACHE = new HashMap<>();
-    private static final int MAX_FRAGMENT_JOBS_PER_TICK = 3;
+    private static final int MAX_PLACEMENT_OPERATIONS_PER_TICK = 2;
+    private static final ConcurrentLinkedQueue<Long> CHUNK_LOAD_QUEUE = new ConcurrentLinkedQueue<>();
+    private static final Set<Long> QUEUED_CHUNK_LOADS = ConcurrentHashMap.newKeySet();
+    private static final Set<Long> PROCESSED_GATE_POSITIONS = ConcurrentHashMap.newKeySet();
     private static final ArrayDeque<FragmentJob> FRAGMENT_QUEUE = new ArrayDeque<>();
     private static final Set<FragmentJob> QUEUED_FRAGMENT_JOBS = new HashSet<>();
     private static StructureTemplate cachedFragmentTemplate;
@@ -173,16 +178,17 @@ public final class OverworldSanctuaryService {
     private static void tickServer(MinecraftServer server) {
         ServerLevel level = server.overworld();
         tickGateActivations(server, level);
-        processFragmentQueue(level);
+        int processedCandidates = processChunkLoadQueue(level, MAX_PLACEMENT_OPERATIONS_PER_TICK);
+        processFragmentQueue(level, MAX_PLACEMENT_OPERATIONS_PER_TICK - processedCandidates);
         if (level.getGameTime() % AUTO_PLACEMENT_INTERVAL_TICKS != 0L) return;
 
         OverworldSanctuarySavedData data = OverworldSanctuarySavedData.get(server);
         for (OverworldSanctuarySavedData.Location location : data.getLocations()) {
-            BlockPos center = new BlockPos(location.x(), location.y(), location.z());
-            BlockPos anchor = gateAnchor(center);
-            if (isAreaLoaded(level, anchor.getX() - 2, anchor.getZ(), anchor.getX() + 2, anchor.getZ(),
-                    anchor.getY())) {
-                placeOathboundGate(level, center);
+            BlockPos anchor = gateAnchor(new BlockPos(location.x(), location.y(), location.z()));
+            for (int chunkX = (anchor.getX() - 2) >> 4; chunkX <= (anchor.getX() + 2) >> 4; chunkX++) {
+                for (int chunkZ = (anchor.getZ() - 1) >> 4; chunkZ <= (anchor.getZ() + 1) >> 4; chunkZ++) {
+                    enqueueChunkLoadCandidate(new ChunkPos(chunkX, chunkZ));
+                }
             }
         }
 
@@ -243,15 +249,48 @@ public final class OverworldSanctuaryService {
         long seed = level.getSeed() ^ center.asLong();
         if (!data.addPlan(center.getX(), center.getY(), center.getZ(), seed)) return false;
         SCATTER_LAYOUT_CACHE.remove(new PlanKey(center.getX(), center.getY(), center.getZ(), seed));
-        enqueueReadyFragments(level, null);
-        ensureLoadedGates(level, null);
+        queueLoadedPlanChunks(level, data.getPlan(center.getX(), center.getY(), center.getZ()));
         return true;
     }
 
     private static void onChunkLoad(ServerLevel level, LevelChunk chunk) {
-        if (level == null || !level.dimension().equals(Level.OVERWORLD)) return;
-        enqueueReadyFragments(level, chunk.getPos());
-        ensureLoadedGates(level, chunk.getPos());
+        if (level == null || !level.dimension().equals(Level.OVERWORLD) || chunk == null) return;
+        enqueueChunkLoadCandidate(chunk.getPos());
+    }
+
+    private static void enqueueChunkLoadCandidate(ChunkPos chunkPos) {
+        if (chunkPos == null) return;
+        long key = chunkPos.toLong();
+        if (QUEUED_CHUNK_LOADS.add(key)) CHUNK_LOAD_QUEUE.add(key);
+    }
+
+    private static int processChunkLoadQueue(ServerLevel level, int budget) {
+        if (level == null || budget <= 0 || !level.dimension().equals(Level.OVERWORLD)) return 0;
+        int processed = 0;
+        while (processed < budget) {
+            Long key = CHUNK_LOAD_QUEUE.poll();
+            if (key == null) break;
+            QUEUED_CHUNK_LOADS.remove(key);
+            ChunkPos chunkPos = new ChunkPos(key);
+            enqueueReadyFragments(level, chunkPos);
+            ensureLoadedGates(level, chunkPos);
+            processed++;
+        }
+        return processed;
+    }
+
+    private static void queueLoadedPlanChunks(ServerLevel level, OverworldSanctuarySavedData.Plan plan) {
+        if (level == null || plan == null) return;
+        BlockPos fieldCenter = gateAnchor(new BlockPos(plan.x(), plan.y(), plan.z()));
+        int minX = fieldCenter.getX() - SCATTER_FIELD_HALF;
+        int maxX = minX + SCATTER_FIELD_SIZE - 1;
+        int minZ = fieldCenter.getZ() - SCATTER_FIELD_HALF;
+        int maxZ = minZ + SCATTER_FIELD_SIZE - 1;
+        for (int chunkX = minX >> 4; chunkX <= maxX >> 4; chunkX++) {
+            for (int chunkZ = minZ >> 4; chunkZ <= maxZ >> 4; chunkZ++) {
+                enqueueChunkLoadCandidate(new ChunkPos(chunkX, chunkZ));
+            }
+        }
     }
 
     private static void enqueueReadyFragments(ServerLevel level, ChunkPos changedChunk) {
@@ -280,8 +319,8 @@ public final class OverworldSanctuaryService {
                 && fragment.minZ() <= chunkMaxZ && fragment.minZ() + FRAGMENT_SIZE - 1 >= chunkMinZ;
     }
 
-    private static void processFragmentQueue(ServerLevel level) {
-        if (FRAGMENT_QUEUE.isEmpty() || level == null || !level.dimension().equals(Level.OVERWORLD)) return;
+    private static void processFragmentQueue(ServerLevel level, int budget) {
+        if (budget <= 0 || FRAGMENT_QUEUE.isEmpty() || level == null || !level.dimension().equals(Level.OVERWORLD)) return;
         Optional<StructureTemplate> optional = level.getServer().getStructureTemplateManager().get(TEMPLATE_ID);
         if (optional.isEmpty()) return;
         StructureTemplate template = optional.get();
@@ -290,7 +329,7 @@ public final class OverworldSanctuaryService {
 
         Map<Integer, List<StructureTemplate.StructureBlockInfo>> fragmentBlocks = getFragmentBlockCache(template);
         OverworldSanctuarySavedData data = OverworldSanctuarySavedData.get(level.getServer());
-        for (int processed = 0; processed < MAX_FRAGMENT_JOBS_PER_TICK && !FRAGMENT_QUEUE.isEmpty(); processed++) {
+        for (int processed = 0; processed < budget && !FRAGMENT_QUEUE.isEmpty(); processed++) {
             FragmentJob job = FRAGMENT_QUEUE.removeFirst();
             QUEUED_FRAGMENT_JOBS.remove(job);
             OverworldSanctuarySavedData.Plan plan = data.getPlan(job.x(), job.y(), job.z());
@@ -311,10 +350,10 @@ public final class OverworldSanctuaryService {
         for (OverworldSanctuarySavedData.Location location : data.getLocations()) {
             BlockPos center = new BlockPos(location.x(), location.y(), location.z());
             BlockPos anchor = gateAnchor(center);
+            if (PROCESSED_GATE_POSITIONS.contains(anchor.asLong())) continue;
             if (changedChunk != null && !gateIntersectsChunk(anchor, changedChunk)) continue;
-            if (isAreaLoaded(level, anchor.getX() - 2, anchor.getZ(), anchor.getX() + 2, anchor.getZ(),
-                    anchor.getY())) {
-                placeOathboundGate(level, center);
+            if (isGateAreaLoaded(level, anchor) && placeOathboundGate(level, center)) {
+                PROCESSED_GATE_POSITIONS.add(anchor.asLong());
             }
         }
     }
@@ -329,6 +368,9 @@ public final class OverworldSanctuaryService {
     }
 
     private static void clearTransientState() {
+        CHUNK_LOAD_QUEUE.clear();
+        QUEUED_CHUNK_LOADS.clear();
+        PROCESSED_GATE_POSITIONS.clear();
         FRAGMENT_QUEUE.clear();
         QUEUED_FRAGMENT_JOBS.clear();
         SCATTER_LAYOUT_CACHE.clear();
@@ -438,16 +480,22 @@ public final class OverworldSanctuaryService {
     }
 
     private static boolean isAreaLoaded(ServerLevel level, int minX, int minZ, int maxX, int maxZ, int y) {
+        if (level == null || y < level.getMinY() || y >= level.getMaxY()) return false;
         int minChunkX = minX >> 4;
         int maxChunkX = maxX >> 4;
         int minChunkZ = minZ >> 4;
         int maxChunkZ = maxZ >> 4;
         for (int chunkX = minChunkX; chunkX <= maxChunkX; chunkX++) {
             for (int chunkZ = minChunkZ; chunkZ <= maxChunkZ; chunkZ++) {
-                if (!level.hasChunkAt(new BlockPos((chunkX << 4) + 8, y, (chunkZ << 4) + 8))) return false;
+                if (level.getChunkSource().getChunkNow(chunkX, chunkZ) == null) return false;
             }
         }
         return true;
+    }
+
+    private static boolean isGateAreaLoaded(ServerLevel level, BlockPos anchor) {
+        return isAreaLoaded(level, anchor.getX() - 2, anchor.getZ() - 1,
+                anchor.getX() + 2, anchor.getZ() + 1, anchor.getY() - 1);
     }
 
     private static boolean isInsideWorldBorder(ServerLevel level, BlockPos center) {
@@ -460,15 +508,16 @@ public final class OverworldSanctuaryService {
 
     private static BlockPos gateAnchor(BlockPos center){return center.offset(0,1,GATE_OFFSET_Z);}
     static BlockPos gateAnchorForGameTest(BlockPos center){return gateAnchor(center);}
-    private static void placeOathboundGate(ServerLevel level, BlockPos center) {
-        placeOathboundGate(level, center, false);
+    private static boolean placeOathboundGate(ServerLevel level, BlockPos center) {
+        return placeOathboundGate(level, center, false);
     }
 
-    private static void placeOathboundGate(ServerLevel level, BlockPos center, boolean bypassSiteClearance) {
-        if (level == null || center == null) return;
+    private static boolean placeOathboundGate(ServerLevel level, BlockPos center, boolean bypassSiteClearance) {
+        if (level == null || center == null) return false;
         BlockPos anchor = gateAnchor(center);
+        if (!isGateAreaLoaded(level, anchor)) return false;
         if (!level.getBlockState(anchor).is(Blocks.CRYING_OBSIDIAN)) {
-            if (!bypassSiteClearance && !isGateSiteClear(level, center)) return;
+            if (!bypassSiteClearance && !isGateSiteClear(level, center)) return false;
             var brick = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
             var lamp = Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT, false);
             for (int x = -2; x <= 2; x++) level.setBlock(center.offset(x, 0, GATE_OFFSET_Z), brick, 3);
@@ -486,6 +535,7 @@ public final class OverworldSanctuaryService {
             level.setBlock(anchor.below(), Blocks.GOLD_BLOCK.defaultBlockState(), 3);
         }
         ensureGateSword(level, anchor);
+        return true;
     }
 
     private static boolean isGateSiteClear(ServerLevel level, BlockPos center) {
@@ -535,7 +585,8 @@ public final class OverworldSanctuaryService {
     }
 
     static boolean isGateAnchorAt(Level world,BlockPos pos){
-        if(!(world instanceof ServerLevel level)||pos==null||!level.getBlockState(pos).is(Blocks.CRYING_OBSIDIAN))return false;
+        if(!(world instanceof ServerLevel level)||pos==null||!isGateAreaLoaded(level,pos)
+                ||!level.getBlockState(pos).is(Blocks.CRYING_OBSIDIAN))return false;
         for(var loc:OverworldSanctuarySavedData.get(level.getServer()).getLocations())
             if(gateAnchor(new BlockPos(loc.x(),loc.y(),loc.z())).equals(pos))return true;
         return false;
@@ -544,13 +595,14 @@ public final class OverworldSanctuaryService {
         if(level==null||player==null)return null;BlockPos nearest=null;double best=64.0001D;
         for(var loc:OverworldSanctuarySavedData.get(level.getServer()).getLocations()){
             BlockPos anchor=gateAnchor(new BlockPos(loc.x(),loc.y(),loc.z()));
-            if(!level.hasChunkAt(anchor)||!level.getBlockState(anchor).is(Blocks.CRYING_OBSIDIAN))continue;
+            if(!isGateAreaLoaded(level,anchor)||!level.getBlockState(anchor).is(Blocks.CRYING_OBSIDIAN))continue;
             double d=player.distanceToSqr(anchor.getX()+0.5D,anchor.getY()+0.5D,anchor.getZ()+0.5D);
             if(d<=64.0D&&d<best){nearest=anchor;best=d;}
         }return nearest;
     }
     private static BlockPos gateRune(BlockPos anchor,int index){return anchor.offset(index-2,4,0);}
     private static void resetGateRunes(ServerLevel level,BlockPos anchor){
+        if (!isGateAreaLoaded(level, anchor)) return;
         for(int i=0;i<GATE_RUNE_COUNT;i++){BlockPos rune=gateRune(anchor,i);if(level.getBlockState(rune).is(Blocks.REDSTONE_LAMP))
             level.setBlock(rune,Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT,false),3);}
     }
@@ -613,7 +665,21 @@ public final class OverworldSanctuaryService {
     }
 
     static void placeOathboundGateForGameTest(ServerLevel level, BlockPos center) {
-        placeOathboundGate(level, center, true);
+        if (placeOathboundGate(level, center, true)) PROCESSED_GATE_POSITIONS.add(gateAnchor(center).asLong());
+    }
+
+    static boolean queueChunkLoadCandidateForGameTest(ChunkPos chunkPos) {
+        int before = QUEUED_CHUNK_LOADS.size();
+        enqueueChunkLoadCandidate(chunkPos);
+        return QUEUED_CHUNK_LOADS.size() == before + 1;
+    }
+
+    static int queuedChunkLoadCountForGameTest() {
+        return QUEUED_CHUNK_LOADS.size();
+    }
+
+    static boolean isAreaLoadedForGameTest(ServerLevel level, int minX, int minZ, int maxX, int maxZ, int y) {
+        return isAreaLoaded(level, minX, minZ, maxX, maxZ, y);
     }
 
     private record PlanKey(int x, int y, int z, long seed) {
