@@ -117,14 +117,53 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         h.succeed();
     }
 
-    @GameTest public void remnantWeaponSwitchUsesSevenBlockThreshold(GameTestHelper h) {
+    @GameTest public void remnantWeaponSwitchUsesSevenPointFiveBlockThreshold(GameTestHelper h) {
         Husk husk = EntityTypes.HUSK.create(h.getLevel(), EntitySpawnReason.EVENT);
         if (husk == null) throw new AssertionError("Could not create Remnant");
         OathboundRemnantService.prepareRemnant(husk, h.getLevel());
-        OathboundRemnantService.selectWeaponForDistance(husk, 7.1D);
-        h.assertTrue(husk.getMainHandItem().is(Items.CROSSBOW), "Crossbow is selected beyond seven blocks");
-        OathboundRemnantService.selectWeaponForDistance(husk, 7.0D);
-        h.assertTrue(husk.getMainHandItem().is(Items.IRON_SWORD), "Sword is selected at seven blocks");
+        OathboundRemnantService.selectWeaponForDistance(husk, 7.6D);
+        h.assertTrue(husk.getMainHandItem().is(Items.CROSSBOW), "Crossbow is selected beyond 7.5 blocks");
+        OathboundRemnantService.selectWeaponForDistance(husk, 7.5D);
+        h.assertTrue(husk.getMainHandItem().is(Items.IRON_SWORD), "Sword is selected at or inside 7.5 blocks");
+        h.assertTrue(OathboundRemnantService.getWeaponSwitchDistance() == 7.5D, "Weapon switch range is 7.5 blocks");
+        h.assertTrue(OathboundRemnantService.getCrossbowShotIntervalTicks() == 40, "Normal three-arrow Crossbow volleys are spaced by 40 ticks");
+        h.succeed();
+    }
+
+    @GameTest public void remnantNaturalSpawnUsesFiftyBlockRadius(GameTestHelper h) {
+        h.assertTrue(OathboundRemnantService.getNaturalSpawnRadiusMin() == 50.0D, "Natural spawn minimum radius is 50 blocks");
+        h.assertTrue(OathboundRemnantService.getNaturalSpawnRadiusMax() == 50.0D, "Natural spawn maximum radius is 50 blocks");
+        h.succeed();
+    }
+
+    @GameTest public void remnantRapidFireUsesFiveSecondBurstAndTwentySecondCooldown(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        Husk remnant = createRemnant(h, h.absolutePos(BlockPos.ZERO));
+        Husk target = EntityTypes.HUSK.create(level, EntitySpawnReason.EVENT);
+        if (target == null) throw new AssertionError("Could not create Rapid Fire target");
+        target.setPos(remnant.getX() + 12.0D, remnant.getY(), remnant.getZ());
+        if (!level.addFreshEntity(target)) throw new AssertionError("Could not add Rapid Fire target");
+        ItemStack crossbow = OathboundRemnantService.getInternalBackupWeapon(remnant);
+        long start = level.getGameTime();
+
+        h.assertTrue(OathvolleyService.getRapidFireDurationTicks() == 100, "Rapid Fire phase lasts five seconds");
+        h.assertTrue(OathvolleyService.getRemnantRapidFireIntervalTicks() == 4, "Remnant emits each three-arrow burst every 0.2 seconds");
+        h.assertTrue(OathvolleyService.getRemnantRapidFireCooldownTicks() == 400, "Post-burst Rapid Fire cooldown is twenty seconds");
+        h.assertTrue(OathvolleyService.getBossRapidFireShotCount() == 3, "Each Rapid Fire burst retains three arrows");
+        h.assertTrue(OathvolleyService.getRemnantRapidFireCooldownUntilForGameTest(remnant.getUUID()) == 0L,
+                "Cooldown has not started when the firing phase begins");
+        h.assertTrue(OathvolleyService.startBossLightRapidFire(remnant, target, level, crossbow), "Remnant can begin Rapid Fire when ready");
+        h.assertTrue(OathvolleyService.isBossRapidFireActive(remnant), "Rapid Fire state remains active during its five-second phase");
+        h.assertTrue(!OathvolleyService.startBossLightRapidFire(remnant, target, level, crossbow), "An active Rapid Fire phase cannot be restarted");
+
+        OathvolleyService.tickBossRapidFire(remnant, level, start + OathvolleyService.getRapidFireDurationTicks());
+        long cooldownUntil = start + OathvolleyService.getRapidFireDurationTicks() + OathvolleyService.getRemnantRapidFireCooldownTicks();
+        h.assertTrue(!OathvolleyService.isBossRapidFireActive(remnant), "Rapid Fire ends after five seconds");
+        h.assertTrue(OathvolleyService.getRemnantRapidFireCooldownUntilForGameTest(remnant.getUUID()) == cooldownUntil,
+                "Twenty-second cooldown begins only after the five-second firing phase ends");
+        h.assertTrue(!OathvolleyService.isRemnantRapidFireReady(cooldownUntil - 1L, cooldownUntil), "Rapid Fire remains unavailable one tick before cooldown ends");
+        h.assertTrue(OathvolleyService.isRemnantRapidFireReady(cooldownUntil, cooldownUntil), "Rapid Fire is ready at the exact cooldown boundary");
+        OathvolleyService.clearBoss(remnant);
         h.succeed();
     }
 

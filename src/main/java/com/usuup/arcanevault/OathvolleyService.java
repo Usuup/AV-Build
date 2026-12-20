@@ -41,6 +41,7 @@ public final class OathvolleyService {
  public static final int MAX_CHARGES=500,RAPID_FIRE_TICKS=100,CHARGE_REGEN_TICKS=20,SKYFALL_COOLDOWN_TICKS=400,PINNING_COOLDOWN_TICKS=240;
  private static final Set<UUID> PINNING_PROJECTILES=new HashSet<>(),BOSS_PINNING_PROJECTILES=new HashSet<>();
  private static final Map<UUID,BossRapidFireState> BOSS_RAPID_FIRE=new HashMap<>();
+ private static final Map<UUID,Long> REMNANT_RAPID_FIRE_COOLDOWN_UNTIL=new HashMap<>();
  private static final Map<UUID,PlayerState> PLAYERS=new HashMap<>();
  private static final Map<UUID,Long> BOSS_SKYFALL=new HashMap<>(),BOSS_PINNING=new HashMap<>();
  private static final Map<UUID,Boolean> HUD_VISIBLE=new HashMap<>();
@@ -67,7 +68,7 @@ public final class OathvolleyService {
  static int trackedArrowCountForGameTest(){return TRACKED_SKILL_ARROWS.size();}
  static void applyCrossbowEnchantmentsForGameTest(AbstractArrow arrow,ItemStack crossbow,ServerLevel level){applyCrossbowEnchantments(arrow,crossbow,level);}
  static int arrowPierceLevelForGameTest(AbstractArrow arrow){return arrow==null?0:((AbstractArrowAccessor)arrow).arcanevault$getPierceLevel();}
- public static void clearShooter(LivingEntity shooter){if(shooter!=null){UUID id=shooter.getUUID();BOSS_SKYFALL.remove(id);BOSS_PINNING.remove(id);BOSS_RAPID_FIRE.remove(id);}}
+ public static void clearShooter(LivingEntity shooter){if(shooter!=null){UUID id=shooter.getUUID();BOSS_SKYFALL.remove(id);BOSS_PINNING.remove(id);BOSS_RAPID_FIRE.remove(id);REMNANT_RAPID_FIRE_COOLDOWN_UNTIL.remove(id);}}
  public static void tickLivingEntity(LivingEntity shooter){if(shooter!=null&&shooter.level() instanceof ServerLevel level)tickBossRapidFire(shooter,level,level.getGameTime());}
  public static int getMaxCharges(){return MAX_CHARGES;} public static int getRapidFireDurationTicks(){return RAPID_FIRE_TICKS;} public static int getSkyfallCooldownTicks(){return SKYFALL_COOLDOWN_TICKS;} public static int getPinningCooldownTicks(){return PINNING_COOLDOWN_TICKS;}
  public static boolean isCooldownReady(long now,long until){return now>=until;}
@@ -115,7 +116,10 @@ public final class OathvolleyService {
  public static int getBossRapidFireIntervalTicks(){return 5;}
  public static int getFallenOathkeeperRapidFireIntervalTicks(){return 3;}
  public static int getFallenOathkeeperRapidFireShotCount(){return (RAPID_FIRE_TICKS+2)/3;}
- public static int getRemnantRapidFireIntervalTicks(){return 2;}
+ public static int getRemnantRapidFireIntervalTicks(){return 4;}
+ static int getRemnantRapidFireCooldownTicks(){return 400;}
+ static boolean isRemnantRapidFireReady(long now,long cooldownUntil){return now>=cooldownUntil;}
+ static long getRemnantRapidFireCooldownUntilForGameTest(UUID id){return REMNANT_RAPID_FIRE_COOLDOWN_UNTIL.getOrDefault(id,0L);}
  public static float getRemnantSkyfallDamageMultiplier(){return 1.25F;}
  public static int getBossSkyfallTelegraphTicks(){return 30;}
  public static float getRapidFireInaccuracy(){return 0.25F;}
@@ -246,12 +250,19 @@ public final class OathvolleyService {
  public static void fireBossSingleShot(LivingEntity shooter,LivingEntity target,ServerLevel level,ItemStack crossbow){
   fireBossBasicRangedAttack(shooter,target,level,crossbow);
  }
- public static void startBossLightRapidFire(LivingEntity boss,LivingEntity target,ServerLevel level,ItemStack crossbow){
-  if(boss==null||target==null||level==null||crossbow==null||crossbow.isEmpty()||target==boss||!target.isAlive())return;
-  if(OathkeeperStage3Service.isOathkeeperBossForVolley(boss)&&boss instanceof Mob mob&&!mob.getSensing().hasLineOfSight(target))return;
-  if(OathkeeperStage3Service.isOathkeeperBossForVolley(boss)&&(boss.distanceTo(target)<8.0D||boss.distanceTo(target)>32.0D))return;
-  if(OathvolleyEnchantment.getLevel(crossbow)<1)return;
-  BOSS_RAPID_FIRE.put(boss.getUUID(),new BossRapidFireState(target.getUUID(),crossbow.copy(),Integer.MAX_VALUE,level.getGameTime()+RAPID_FIRE_TICKS,level.getGameTime(),true));
+ public static boolean startBossLightRapidFire(LivingEntity boss,LivingEntity target,ServerLevel level,ItemStack crossbow){
+  if(boss==null||target==null||level==null||crossbow==null||crossbow.isEmpty()||target==boss||!target.isAlive())return false;
+  if(OathkeeperStage3Service.isOathkeeperBossForVolley(boss)&&boss instanceof Mob mob&&!mob.getSensing().hasLineOfSight(target))return false;
+  if(OathkeeperStage3Service.isOathkeeperBossForVolley(boss)&&(boss.distanceTo(target)<8.0D||boss.distanceTo(target)>32.0D))return false;
+  if(OathvolleyEnchantment.getLevel(crossbow)<1)return false;
+  long now=level.getGameTime();UUID id=boss.getUUID();
+  boolean remnant=boss instanceof Husk husk&&OathboundRemnantService.isRemnant(husk);
+  if(remnant&&(BOSS_RAPID_FIRE.containsKey(id)||!isRemnantRapidFireReady(now,REMNANT_RAPID_FIRE_COOLDOWN_UNTIL.getOrDefault(id,0L))))return false;
+  BOSS_RAPID_FIRE.put(id,new BossRapidFireState(target.getUUID(),crossbow.copy(),Integer.MAX_VALUE,now+RAPID_FIRE_TICKS,now,true));
+  return true;
+ }
+ public static boolean isBossRapidFireActive(LivingEntity boss){
+  if(boss==null)return false;BossRapidFireState state=BOSS_RAPID_FIRE.get(boss.getUUID());return state!=null&&state.durationBased;
  }
  public static void fireBossVolley(Husk boss,ServerPlayer target,ServerLevel level,ItemStack crossbow){
   if(boss==null||target==null||level==null||crossbow==null||crossbow.isEmpty())return;long now=level.getGameTime();UUID id=boss.getUUID();
@@ -265,7 +276,11 @@ public final class OathvolleyService {
   if(boss==null||level==null)return;
   BossRapidFireState state=BOSS_RAPID_FIRE.get(boss.getUUID());
   if(state==null||now<state.nextShotTick)return;
-  if(state.durationBased&&now>=state.endsAt){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
+  if(state.durationBased&&now>=state.endsAt){
+   if(boss instanceof Husk remnant&&OathboundRemnantService.isRemnant(remnant))
+    REMNANT_RAPID_FIRE_COOLDOWN_UNTIL.put(boss.getUUID(),now+getRemnantRapidFireCooldownTicks());
+   BOSS_RAPID_FIRE.remove(boss.getUUID());return;
+  }
   Entity entity=level.getEntity(state.targetId);
   if(!(entity instanceof LivingEntity target)||target==boss||!target.isAlive()){BOSS_RAPID_FIRE.remove(boss.getUUID());return;}
   if(state.durationBased&&OathkeeperStage3Service.isOathkeeperBossForVolley(boss)

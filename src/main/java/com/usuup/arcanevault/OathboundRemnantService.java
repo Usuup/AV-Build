@@ -72,10 +72,10 @@ public final class OathboundRemnantService {
     private static final int NIGHT_START_TICK = 13_000, NIGHT_END_TICK = 23_000;
     private static final int BOSS_PARRY_WINDOW_TICKS = 9;
     static final int BOSS_LUNGE_COOLDOWN_TICKS = 60;
-    private static final double MIN_SPAWN_RADIUS = 12.0D, MAX_SPAWN_RADIUS = 24.0D;
+    private static final double MIN_SPAWN_RADIUS = 50.0D, MAX_SPAWN_RADIUS = 50.0D;
     private static final int SPAWN_POSITION_ATTEMPTS = 32;
-    private static final double WEAPON_SWITCH_DISTANCE = 7.0D;
-    private static final int CROSSBOW_SHOT_INTERVAL_TICKS = 30;
+    private static final double WEAPON_SWITCH_DISTANCE = 7.5D;
+    private static final int CROSSBOW_SHOT_INTERVAL_TICKS = 40;
     static final long RETURN_HOME_DELAY_TICKS = 1000L;
     private static final int TERRITORY_RADIUS = 20;
     private static final int TERRITORY_PARTICLE_INTERVAL_TICKS = 10;
@@ -451,7 +451,7 @@ public final class OathboundRemnantService {
         double distance = husk.distanceTo(target);
         husk.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0.065D);
 
-        if (distance <= 7.0D) {
+        if (distance <= WEAPON_SWITCH_DISTANCE) {
             selectWeaponForDistance(husk, distance, false);
             if (distance > 2.8D && (now >= state.nextNavigationUpdateTick || husk.getNavigation().isDone())) {
                 husk.getNavigation().moveTo(target, 0.065D);
@@ -479,11 +479,13 @@ public final class OathboundRemnantService {
             husk.getNavigation().moveTo(target, 0.065D);
             state.nextNavigationUpdateTick = now + 8L;
         }
-        if (now >= state.nextRangedAttackTick && husk.hasLineOfSight(target)) {
+        if (now >= state.nextRangedAttackTick && husk.hasLineOfSight(target)
+                && !OathvolleyService.isBossRapidFireActive(husk)) {
             boolean rapid = husk.getRandom().nextBoolean();
-            if (rapid) OathvolleyService.startBossLightRapidFire(husk, target, level, husk.getMainHandItem());
-            else OathvolleyService.fireBossSingleShot(husk, target, level, husk.getMainHandItem());
-            state.nextRangedAttackTick = now + 30L;
+            if (!rapid || !OathvolleyService.startBossLightRapidFire(husk, target, level, husk.getMainHandItem())) {
+                OathvolleyService.fireBossSingleShot(husk, target, level, husk.getMainHandItem());
+            }
+            state.nextRangedAttackTick = now + CROSSBOW_SHOT_INTERVAL_TICKS;
         }
     }
 
@@ -517,6 +519,11 @@ public final class OathboundRemnantService {
     static double getRoamRadius(double randomValue) {
         return 8.0D + Math.max(0.0D, Math.min(1.0D, randomValue)) * 4.0D;
     }
+
+    static double getNaturalSpawnRadiusMin() { return MIN_SPAWN_RADIUS; }
+    static double getNaturalSpawnRadiusMax() { return MAX_SPAWN_RADIUS; }
+    static double getWeaponSwitchDistance() { return WEAPON_SWITCH_DISTANCE; }
+    static int getCrossbowShotIntervalTicks() { return CROSSBOW_SHOT_INTERVAL_TICKS; }
 
     static int getSpawnPillarLayerCount() { return 9; }
     static int getSpawnPillarPointCount() { return 120; }
