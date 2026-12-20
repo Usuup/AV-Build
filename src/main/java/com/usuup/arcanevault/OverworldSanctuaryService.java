@@ -178,8 +178,8 @@ public final class OverworldSanctuaryService {
     private static void tickServer(MinecraftServer server) {
         ServerLevel level = server.overworld();
         tickGateActivations(server, level);
-        int processedCandidates = processChunkLoadQueue(level, MAX_PLACEMENT_OPERATIONS_PER_TICK);
-        processFragmentQueue(level, MAX_PLACEMENT_OPERATIONS_PER_TICK - processedCandidates);
+        processChunkLoadQueue(level, 1);
+        processFragmentQueue(level, MAX_PLACEMENT_OPERATIONS_PER_TICK - 1);
         if (level.getGameTime() % AUTO_PLACEMENT_INTERVAL_TICKS != 0L) return;
 
         OverworldSanctuarySavedData data = OverworldSanctuarySavedData.get(server);
@@ -354,6 +354,7 @@ public final class OverworldSanctuaryService {
             if (changedChunk != null && !gateIntersectsChunk(anchor, changedChunk)) continue;
             if (isGateAreaLoaded(level, anchor) && placeOathboundGate(level, center)) {
                 PROCESSED_GATE_POSITIONS.add(anchor.asLong());
+                break;
             }
         }
     }
