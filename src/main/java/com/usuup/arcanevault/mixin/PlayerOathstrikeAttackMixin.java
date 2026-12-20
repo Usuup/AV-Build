@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Counts only the vanilla attack path that has already classified the attack as a sweep.
+ * Records every successful vanilla melee hit for the Oathstrike IV Whirlwind combo.
  */
 @Mixin(Player.class)
 public abstract class PlayerOathstrikeAttackMixin {
@@ -25,7 +25,7 @@ public abstract class PlayerOathstrikeAttackMixin {
             method = "attackVisualEffects(Lnet/minecraft/world/entity/Entity;ZZZZF)V",
             at = @At("TAIL")
     )
-    private void arcanevault$recordSuccessfulSweep(Entity target, boolean criticalAttack,
+    private void arcanevault$recordSuccessfulMeleeHit(Entity target, boolean criticalAttack,
                                                    boolean sweepAttack, boolean fullStrengthAttack,
                                                    boolean stabAttack, float magicBoost,
                                                    CallbackInfo ci) {
