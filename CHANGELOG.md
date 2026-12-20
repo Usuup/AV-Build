@@ -1,3 +1,15 @@
+## ArcaneVault 2.8.0 — Stable Release Verification (20 December 2026)
+
+- Source of truth: `Usuup/ArcaneVault`, branch `feature/oathbound-stage-4-final-forging`, source commit `297d0fdf3496984233581dcfab4898baef46d65e`.
+- This mirror's version metadata is `mod_version=2.8.0`; the verified JAR is `arcane-vault-2.8.0.jar`.
+- Build **#893 — SUCCESS**: https://github.com/Usuup/AV-Build/actions/runs/50641791254.
+- GameTest **#739 — SUCCESS, 195/195 required tests passed**: https://github.com/Usuup/AV-Build/actions/runs/50641791158.
+- Artifact: `AV-release-ArcaneVault-2.8.0`, ID `17372058482`, ZIP size 1,438,085 bytes: https://api.github.com/repos/Usuup/AV-Build/actions/artifacts/17372058482/zip.
+- Artifact ZIP SHA-256: `3b9de43c853ce4ee2de7e2f0130a6d8c8648736d975a0a510dbb129bce2d50e1`. Expires 19 January 2027.
+- The initial #892/#738 attempt stopped in the upstream-source shell gate because the newly inserted allowlist separator was escaped incorrectly. It failed before compilation or GameTests; the workflow was corrected in mirror commit `2a70b116f834280781206c2bb6fc4e7a48c4a1dd`, after which #893/#739 passed.
+- Verification covers the release build, resource/JAR contents and metadata checks, and the registered 195-test GameTest suite. It does not claim separate manual client, live-world multiplayer, or dedicated-server soak verification.
+- Mirror boundaries remain intact: `CustomAnvilTransaction.java` stays source-only, and workflow files remain exclusive to AV-Build.
+
 ## ArcaneVault 2.8.0 — Stable Build/Test Mirror Sync (20 December 2026)
 
 - Synced the release metadata to source commit `297d0fdf3496984233581dcfab4898baef46d65e` from `feature/oathbound-stage-4-final-forging`.
