@@ -845,27 +845,25 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(!attacker.hasEffect(MobEffects.SLOWNESS),"Counter buff does not apply Slowness");
   h.succeed();
  }
- @GameTest public void playerWhirlwindRequiresTwoBasicHitsThenTargetedLungeAndCarriesCredit(GameTestHelper h){
-  ServerPlayer player=h.makeMockServerPlayerInLevel();BlockPos origin=h.absolutePos(new BlockPos(2,2,2));player.setPos(origin.getX()+.5D,origin.getY(),origin.getZ()+.5D);
+ @GameTest public void playerLungeTriggersWhirlwindAndRepeatingSwirlWithoutStackReset(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();
   Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
-  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);ench.set(oath,4);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());player.setItemInHand(InteractionHand.MAIN_HAND,sword);
-  Husk sweepOne=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT),sweepTwo=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT),lungeOne=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT),sweepNext=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT),lungeNext=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
-  if(sweepOne==null||sweepTwo==null||lungeOne==null||sweepNext==null||lungeNext==null)throw new AssertionError("Could not create Whirlwind targets");
-  sweepOne.setPos(origin.getX()+2.5D,origin.getY(),origin.getZ()+.5D);sweepTwo.setPos(origin.getX()+2.5D,origin.getY(),origin.getZ()+1.5D);lungeOne.setPos(origin.getX()+.5D,origin.getY(),origin.getZ()+2.5D);sweepNext.setPos(origin.getX()+2.5D,origin.getY(),origin.getZ()+.5D);lungeNext.setPos(origin.getX()+20.5D,origin.getY(),origin.getZ()+20.5D);
-  for(Husk target:java.util.List.of(sweepOne,sweepTwo,lungeOne,sweepNext,lungeNext))h.getLevel().addFreshEntity(target);
-  LeylineSavedData bank=LeylineSavedData.get(player.level().getServer());bank.recordExperience(player.getUUID(),240,1000);long now=h.getLevel().getGameTime();
-  OathstrikeService.onVanillaAttackVisual(player,sweepOne,false);OathstrikeService.recordBasicHitForGameTest(player,sweepTwo,now+101L);
-  h.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(player)==2&&!OathstrikeService.isWhirlwindComboReadyForGameTest(player)&&bank.getBalance(player.getUUID()).bank()==16,"Two ordinary successful hits against different targets prepare Whirlwind, even when separated by more than five seconds.");
-  float firstBefore=lungeOne.getHealth();OathstrikeService.recordTargetedLungeHitForGameTest(player,lungeOne,now+102L);
-  h.assertTrue(lungeOne.getHealth()<firstBefore&&bank.getBalance(player.getUUID()).bank()==8&&OathstrikeService.getWhirlwindSweepCountForGameTest(player)==1,"Lunge triggers Whirlwind; Whirlwind leaves one sweep credit.");
-  OathstrikeService.recordTargetedLungeHitForGameTest(player,lungeNext,now+103L);
-  h.assertTrue(bank.getBalance(player.getUUID()).bank()==8&&OathstrikeService.getWhirlwindSweepCountForGameTest(player)==1,"Lunge itself is not a sweep and cannot trigger the next Whirlwind.");
-  OathstrikeService.recordBasicHitForGameTest(player,sweepNext,now+104L);lungeNext.setPos(origin.getX()+.5D,origin.getY(),origin.getZ()+3.0D);float secondBefore=lungeNext.getHealth();OathstrikeService.recordTargetedLungeHitForGameTest(player,lungeNext,now+105L);
-  h.assertTrue(lungeNext.getHealth()<secondBefore&&bank.getBalance(player.getUUID()).bank()==0&&OathstrikeService.getWhirlwindSweepCountForGameTest(player)==1,"One new sweep plus the previous Whirlwind credit enables the next Lunge-triggered Whirlwind.");
-  h.assertTrue(OathstrikeService.getWhirlwindCooldownTicks()==0,"Whirlwind has no timer-based cooldown.");h.succeed();
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));ench.set(oath,4);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());player.setItemInHand(InteractionHand.MAIN_HAND,sword);
+  LeylineSavedData bank=LeylineSavedData.get(player.level().getServer());bank.recordExperience(player.getUUID(),640,1000);
+  h.assertTrue(OathstrikeService.getWhirlwindStackForGameTest(player)==0,"Player starts with no Whirlwind stacks.");
+  int first=OathstrikeService.triggerPlayerLungeWhirlwindsForGameTest(player);
+  h.assertTrue(first==1&&OathstrikeService.getWhirlwindStackForGameTest(player)==1&&bank.getBalance(player.getUUID()).bank()==56,"First Lunge produces one Whirlwind and one stack for 8 Leyline XP.");
+  int second=OathstrikeService.triggerPlayerLungeWhirlwindsForGameTest(player);
+  h.assertTrue(second==1&&OathstrikeService.getWhirlwindStackForGameTest(player)==2&&bank.getBalance(player.getUUID()).bank()==48,"Second Lunge produces one Whirlwind and fills the two-stack Swirl threshold.");
+  int third=OathstrikeService.triggerPlayerLungeWhirlwindsForGameTest(player);
+  h.assertTrue(third==2&&OathstrikeService.getWhirlwindStackForGameTest(player)==2&&bank.getBalance(player.getUUID()).bank()==32,"Third Lunge produces two Whirlwinds (Swirl), consumes the two stored stacks, and replenishes two stacks.");
+  int fourth=OathstrikeService.triggerPlayerLungeWhirlwindsForGameTest(player);
+  h.assertTrue(fourth==2&&OathstrikeService.getWhirlwindStackForGameTest(player)==2&&bank.getBalance(player.getUUID()).bank()==16,"Every later Lunge repeats Swirl and leaves the stack at two.");
+  h.assertTrue(OathstrikeService.getWhirlwindCooldownTicks()==0,"Whirlwind and Swirl have no timer cooldown.");
+  h.succeed();
  }
 
- @GameTest public void lungeDashDoesNotDamageArmoredOrUnarmoredTargets(GameTestHelper h){
+@GameTest public void lungeDashDoesNotDamageArmoredOrUnarmoredTargets(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
   ench.set(oath,3);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());player.setItemInHand(InteractionHand.MAIN_HAND,sword);

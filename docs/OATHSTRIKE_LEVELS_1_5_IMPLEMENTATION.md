@@ -672,3 +672,14 @@ The following mechanics supersede earlier Oathstrike notes that describe the old
 - **Parry Counter Attack:** a successful melee Parry opens a 25-tick counter window. The counter mirrors the parried melee damage and heals the defender by 3 HP. A parried projectile is reflected to its shooter and heals the defender by 2 HP. The attacker receives Blindness and 1.5× incoming damage vulnerability for 30 ticks.
 
 These values are covered by the Oathstrike and aggregate ArcaneVault GameTests. Build/GameTest and manual gameplay remain separate verification states.
+
+
+## 2.8.0 Player Lunge → Whirlwind / Swirl correction — 20 December 2026
+
+- Every accepted Player Lunge at Oathstrike IV or higher triggers Whirlwind directly, without requiring a target hit, ordinary melee hits, or Sweeping Attack credits. The trigger is attached to the accepted Lunge activation, so a Targeted Lunge does not depend on its later collision/damage result.
+- Lunge remains mobility-only and deals no direct damage. Whirlwind is the damage executor.
+- Each Whirlwind activation costs 8 Leyline XP. The first two Lunge activations each produce one Whirlwind and build one stack apiece. Once two stacks are present, every later Lunge produces **Swirl: two separate Whirlwind activations**, costing 16 Leyline XP.
+- Swirl consumes the two stored stacks and replenishes them through its two Whirlwind activations. The resulting stack remains at two, allowing the next Lunge to Swirl again. There is no timer reset, failure reset, target-change reset, or cooldown.
+- If the Leyline bank can pay for one Whirlwind but not both Swirl activations, one Whirlwind is produced and the two-stack state is retained for a later Lunge. No unpaid activation is executed.
+- Player melee hits and Sweeping Attacks no longer generate Whirlwind stacks. Non-player Oathstrike combo behavior is unchanged.
+- Added a GameTest for the exact one → one → double → double sequence, stack carry-over, and Leyline XP cost. Automated Build/GameTest and in-client checks are pending.
