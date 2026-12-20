@@ -1,3 +1,11 @@
+## ArcaneVault 2.8.0 — Stable Build/Test Mirror Sync (20 December 2026)
+
+- Synced the release metadata to source commit `297d0fdf3496984233581dcfab4898baef46d65e` from `feature/oathbound-stage-4-final-forging`.
+- Advanced mirrored `mod_version` to `2.8.0`; the build workflow now expects `arcane-vault-2.8.0.jar` and Fabric metadata version `2.8.0`.
+- Updated both workflow source allowlists and renamed the uploaded release artifact to `AV-release-ArcaneVault-2.8.0`.
+- The previous code snapshot passed Build #891 and GameTest #737 (195/195); the post-version-bump CI run is triggered by this sync and must pass before the 2.8.0 artifact is treated as the distributable release.
+- The mirror continues to exclude source-only `CustomAnvilTransaction.java`; workflow files remain exclusive to this repository.
+
 ## Stage 4.9 — Oathstrike, Remnant, Loot & Arena Performance Corrections (20 December 2026)
 
 - Mirrors ArcaneVault source snapshot 59a5d086db256e7285da954e4cc02f1a78007c51.

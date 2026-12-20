@@ -69,7 +69,7 @@ jobs:
             8933147b4e850265f75482a02153129d1f88801b|aef95b5220209c4c673ae3736248d22c5e2aa513|00dcfbc21d891da19aee223d4e4d2e68616f6dec) ;;
             f9b49f249d22a104c10b75540b6d76b28d64b365) ;;
             cde2dd54446cc7bee917637b0065fc11845be96a) ;;
-            59a5d086db256e7285da954e4cc02f1a78007c51) ;;
+            59a5d086db256e7285da954e4cc02f1a78007c51) ;;\n            297d0fdf3496984233581dcfab4898baef46d65e) ;;
             33fa77143f27a75cfafe678e6257b09a3847a5a5) ;;
             19144803d49794d9bccd4635fcebe2e773b9c2ef) ;;
             b22ab115a720ffd2fc1cd0202fded39190f7a2e1) ;;
@@ -108,7 +108,7 @@ jobs:
         run: |
           set -euo pipefail
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          JAR=build/libs/arcane-vault-2.7.0.jar
+          JAR=build/libs/arcane-vault-2.8.0.jar
           test -s "$JAR"
           for entry in fabric.mod.json arcanevault-build.properties arcanevault.mixins.json resourcepacks/talent_tree/pack.mcmeta resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/root.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_1.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_2.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_3.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/utility/alveus.json data/arcanevault/recipe/wellspring_vessel.json assets/arcanevault/items/wellspring_vessel.json data/arcanevault/enchantment/quarry.json data/arcanevault/enchantment/thermal_glide.json data/arcanevault/enchantment/tailwind.json data/arcanevault/enchantment/preservation.json data/arcanevault/enchantment/leyline.json data/arcanevault/tags/item/leyline_supported.json data/arcanevault/enchantment/oathstrike.json data/arcanevault/enchantment/oathvolley.json data/arcanevault/recipe/oathkeepers_heirloom.json data/arcanevault/recipe/egapple.json data/arcanevault/dimension/void_arena.json data/arcanevault/dimension_type/void_arena.json data/minecraft/worldgen/world_preset/normal.json resourcepacks/void_arena/pack.mcmeta resourcepacks/void_arena/data/arcanevault/dimension/void_arena.json resourcepacks/void_arena/data/arcanevault/dimension_type/void_arena.json resourcepacks/void_arena/data/minecraft/worldgen/world_preset/normal.json data/arcanevault/structure/oathkeeper_arena.nbt assets/arcanevault/items/damaged_heirloom.json assets/arcanevault/items/oathkeepers_heirloom.json assets/arcanevault/items/oathkeepers_sigil.json assets/arcanevault/items/karsha.json assets/arcanevault/lang/id_id.json data/penchant/tags/enchantment/disabled.json data/penchant/tags/enchantment/no_leveling.json assets/arcanevault/sounds.json assets/arcanevault/sounds/enchantment/oathstrike/parry.ogg resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_1.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_2.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_3.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_4.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_5.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_6.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_7.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_8.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_9.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_10.json; do
             jar tf "$JAR" | grep -Fxq "$entry"
@@ -155,7 +155,7 @@ jobs:
             fi
           fi
           unzip -p "$JAR" fabric.mod.json | grep -q '"id": "arcanevault"'
-          unzip -p "$JAR" fabric.mod.json | grep -q '"version": "2.7.0"'
+          unzip -p "$JAR" fabric.mod.json | grep -q '"version": "2.8.0"'
           if unzip -p "$JAR" fabric.mod.json | grep -q '"icon"'; then
             echo "JAR metadata declares an icon that is intentionally excluded from this release." >&2
             exit 1
@@ -176,7 +176,7 @@ jobs:
       - name: Upload clearly labeled profile artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AV-test-Oathbound-Stage2-Combat-Revision
-          path: build/libs/arcane-vault-2.7.0.jar
+          name: AV-release-ArcaneVault-2.8.0
+          path: build/libs/arcane-vault-2.8.0.jar
           if-no-files-found: error
           retention-days: 30
