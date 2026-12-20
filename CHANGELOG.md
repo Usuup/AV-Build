@@ -1,6 +1,6 @@
 ## Stage 4.9 — Oathstrike, Remnant, Loot & Arena Performance Corrections (20 December 2026)
 
-- Mirrors ArcaneVault source snapshot 33fa77143f27a75cfafe678e6257b09a3847a5a5.
+- Mirrors ArcaneVault source snapshot 59a5d086db256e7285da954e4cc02f1a78007c51.
 - Oathstrike: Strike Critical 90%; Samsara cooldown 6,000 ticks (300 seconds); Thorns reflection excluded from Parry.
 - Lunge: 0–15 Leyline XP spend, fixed 30-tick recharge, movement-only/no dash damage, 20-tick Speed II + Absorption I, and 3-block targeted safe-stop. Target contact remains the Whirlwind trigger.
 - Remnant preserves vanilla Husk navigation goals and movement-speed attribute.

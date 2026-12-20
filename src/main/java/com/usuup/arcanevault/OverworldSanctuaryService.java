@@ -703,7 +703,13 @@ public final class OverworldSanctuaryService {
     }
 
     static void placeOathboundGateForGameTest(ServerLevel level, BlockPos center) {
-        if (placeOathboundGate(level, center, true)) PROCESSED_GATE_POSITIONS.add(gateAnchor(center).asLong());
+        BlockPos anchor = gateAnchor(center);
+        for (int x = anchor.getX() - 2; x <= anchor.getX() + 2; x++) {
+            for (int z = anchor.getZ() - 1; z <= anchor.getZ() + 1; z++) {
+                level.getChunk(x >> 4, z >> 4);
+            }
+        }
+        if (placeOathboundGate(level, center, true)) PROCESSED_GATE_POSITIONS.add(anchor.asLong());
     }
 
     static boolean queueChunkLoadCandidateForGameTest(ChunkPos chunkPos) {
