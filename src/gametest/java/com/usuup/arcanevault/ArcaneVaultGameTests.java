@@ -1659,40 +1659,31 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void oathstrikeLungeLeylineXpScalingUsesDynamicRechargeAndTwentyTickBuff(GameTestHelper helper) {
+    public void oathstrikeLungeLeylineSpendKeepsFixedRechargeAndTwentyTickBuff(GameTestHelper helper) {
         helper.assertTrue(OathstrikeService.getLungeXpCostForBalance(0) == 0
                         && OathstrikeService.getLungeXpCostForBalance(5) == 5
                         && OathstrikeService.getLungeXpCostForBalance(15) == 15
                         && OathstrikeService.getLungeXpCostForBalance(40) == 15,
                 "Lunge spends between zero and fifteen available Leyline XP.");
-        helper.assertTrue(OathstrikeService.getLungeRechargeTicksForXp(0) == 30
-                        && OathstrikeService.getLungeRechargeTicksForXp(1) == 26
-                        && OathstrikeService.getLungeRechargeTicksForXp(5) == 10
-                        && OathstrikeService.getLungeRechargeTicksForXp(6) == 6
-                        && OathstrikeService.getLungeRechargeTicksForXp(7) == 4
-                        && OathstrikeService.getLungeRechargeTicksForXp(15) == 4,
-                "Each Leyline XP reduces recharge by four ticks, down to the four-tick minimum.");
-        helper.assertTrue(Math.abs(OathstrikeService.getLungeBonusDamageForXp(5) - 2.0F) < 0.001F
-                        && Math.abs(OathstrikeService.getLungeBonusDamageForXp(15) - 6.0F) < 0.001F,
-                "The existing armor-piercing Lunge bonus remains +0.4 damage per spent Leyline XP.");
-
+        for (int xp : new int[]{0, 1, 5, 6, 7, 15}) {
+            helper.assertTrue(OathstrikeService.getLungeRechargeTicksForXp(xp) == 30,
+                    "Lunge recharge remains fixed at thirty ticks regardless of XP: " + xp);
+            helper.assertTrue(OathstrikeService.getLungeBonusDamageForXp(xp) == 0.0F
+                            && OathstrikeService.getLungeArmorPiercingBonusDamage(xp) == 0.0F,
+                    "Lunge XP adds no weapon or armor-piercing damage: " + xp);
+        }
         OathstrikeService.LungeChargeState fiveXp = new OathstrikeService.LungeChargeState();
         fiveXp.consume(100L, 5);
-        helper.assertTrue(fiveXp.refillTicks(100L) == 10,
-                "Five Leyline XP reduces the next charge refill to ten ticks.");
-        fiveXp.update(109L);
-        helper.assertTrue(fiveXp.charges() == 2, "The charge does not return before its scaled refill completes.");
-        fiveXp.update(110L);
-        helper.assertTrue(fiveXp.charges() == 3, "The charge returns exactly at the ten-tick refill boundary.");
-
+        helper.assertTrue(fiveXp.refillTicks(100L) == 30, "Five Leyline XP does not shorten recharge.");
+        fiveXp.update(129L);
+        helper.assertTrue(fiveXp.charges() == 2, "The charge does not return before thirty ticks.");
+        fiveXp.update(130L);
+        helper.assertTrue(fiveXp.charges() == 3, "The charge returns at thirty ticks.");
         OathstrikeService.LungeChargeState maxXp = new OathstrikeService.LungeChargeState();
         maxXp.consume(200L, 15);
-        helper.assertTrue(maxXp.refillTicks(200L) == 4,
-                "Maximum Leyline XP reaches the four-tick minimum recharge.");
-        maxXp.update(204L);
-        helper.assertTrue(maxXp.charges() == 3,
-                "The maximum-XP charge returns at the four-tick boundary.");
-
+        helper.assertTrue(maxXp.refillTicks(200L) == 30, "Maximum XP also retains thirty-tick recharge.");
+        maxXp.update(230L);
+        helper.assertTrue(maxXp.charges() == 3, "Maximum-XP charge returns at thirty ticks.");
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         OathstrikeService.applyLungeBuffForGameTest(player, 5);
         var speed = player.getEffect(MobEffects.SPEED);

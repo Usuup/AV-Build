@@ -157,6 +157,16 @@ public final class VoidArenaService {
         applyTemplatePostProcessing(level);
     }
 
+    static BlockPos firstTemplateBlockPositionForGameTest(ServerLevel level,
+                                                           net.minecraft.world.level.block.Block block) {
+        if (level == null || block == null) return null;
+        return level.getServer().getStructureTemplateManager().get(TEMPLATE_ID)
+                .flatMap(template -> template.filterBlocks(
+                        BlockPos.ZERO, new StructurePlaceSettings(), block, false).stream().findFirst())
+                .map(info -> arenaTemplateOrigin().offset(info.pos()))
+                .orElse(null);
+    }
+
     /**
      * Applies the authored-arena cleanup and flush floor-light grid after the
      * structure template has been placed. Coordinates are bounded to the exact

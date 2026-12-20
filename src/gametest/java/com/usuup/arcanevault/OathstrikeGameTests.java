@@ -319,9 +319,9 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(Math.abs(player.getFoodData().getSaturationLevel()-20.0F)<0.001F,"Samsara fills saturation");
   net.minecraft.world.effect.MobEffectInstance resistance=player.getEffect(net.minecraft.world.effect.MobEffects.RESISTANCE);
   h.assertTrue(resistance!=null&&resistance.getAmplifier()==4&&resistance.getDuration()==40,"Samsara grants Resistance V for exactly 40 ticks");
-  h.assertTrue(progress.karma==0&&progress.samsaraCooldownUntil==now+1800,
-    "Activation consumes Karma and starts the 90-second cooldown; karma="+progress.karma
-      +", cooldown="+progress.samsaraCooldownUntil+", expected="+(now+1800));
+  h.assertTrue(progress.karma==0&&progress.samsaraCooldownUntil==now+6000,
+    "Activation consumes Karma and starts the 300-second cooldown; karma="+progress.karma
+      +", cooldown="+progress.samsaraCooldownUntil+", expected="+(now+6000));
   h.succeed();
  }
  @GameTest public void lungeKillChargeAndSafeStopAreBounded(GameTestHelper h){
@@ -335,7 +335,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(OathstrikeService.isLungeTargetTooClose(2.5D),"Targets at 2.5 blocks or closer are rejected");
   h.assertTrue(OathstrikeService.isLungeTargetTooClose(3.0D),"Targets at or inside the three-block safe-stop gap are rejected");
   h.assertTrue(!OathstrikeService.isLungeTargetTooClose(3.0001D),"Targets beyond the three-block safe-stop gap may be approached");
-  h.assertTrue(Math.abs(OathstrikeService.getLungeSafeStopGap()-3.0D)<0.001D,"Targeted Lunge stops 2.75 blocks from the target surface");
+  h.assertTrue(Math.abs(OathstrikeService.getLungeSafeStopGap()-3.0D)<0.001D,"Targeted Lunge stops three blocks from the target surface");
   h.succeed();
  }
  @GameTest public void samsaraOrbPickupUsesRawXpWithAlveusUnlocked(GameTestHelper h){
@@ -405,7 +405,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   player.level().setBlock(wall,Blocks.STONE.defaultBlockState(),3);
   h.assertTrue(!player.hasLineOfSight(target),"A solid block cancels targeted gap-closing line of sight");
   double surfaceGap=target.distanceTo(player)-(target.getBbWidth()+player.getBbWidth())*0.5D;
-  h.assertTrue(OathstrikeService.isLungeTargetWithinRange(surfaceGap),"LOS test target is inside the 2.75–7.0 range");
+  h.assertTrue(OathstrikeService.isLungeTargetWithinRange(surfaceGap),"LOS test target is inside the 3.0–7.0 range");
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
   Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
   ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
@@ -865,7 +865,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(OathstrikeService.getWhirlwindCooldownTicks()==0,"Whirlwind has no timer-based cooldown.");h.succeed();
  }
 
- @GameTest public void lungeBonusDamageBypassesArmorAndScalesByLeylineXp(GameTestHelper h){
+ @GameTest public void lungeDashDoesNotDamageArmoredOrUnarmoredTargets(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
   ench.set(oath,3);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());player.setItemInHand(InteractionHand.MAIN_HAND,sword);
@@ -881,8 +881,9 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   float normalBefore=normal.getHealth(),piercedBefore=pierced.getHealth();
   OathstrikeService.damageTargetedLungeForGameTest(player,normal,0);
   OathstrikeService.damageTargetedLungeForGameTest(player,pierced,15);
-  h.assertTrue((piercedBefore-pierced.getHealth())-(normalBefore-normal.getHealth())>=5.5F,
-          "Fifteen Leyline XP adds six armor-piercing damage against full netherite armor.");
+  h.assertTrue(Math.abs(normalBefore-normal.getHealth())<0.001F
+          &&Math.abs(piercedBefore-pierced.getHealth())<0.001F,
+          "Lunge deals no damage regardless of armor or Leyline XP spent.");
   h.succeed();
  }
 

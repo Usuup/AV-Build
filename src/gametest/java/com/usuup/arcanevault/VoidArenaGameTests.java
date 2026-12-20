@@ -49,8 +49,11 @@ public final class VoidArenaGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void voidArenaTemplatePostProcessingCleansLanternsAndPlantsFlushSevenBlockGrid(GameTestHelper helper) {
         ServerLevel arena = helper.getLevel();
-        BlockPos ordinaryLantern = new BlockPos(30, 70, 30);
-        BlockPos soulLantern = new BlockPos(31, 70, 31);
+        BlockPos ordinaryLantern = VoidArenaService.firstTemplateBlockPositionForGameTest(arena, Blocks.LANTERN);
+        BlockPos soulLantern = VoidArenaService.firstTemplateBlockPositionForGameTest(arena, Blocks.SOUL_LANTERN);
+        helper.assertTrue(ordinaryLantern != null && soulLantern != null,
+                "The authored arena template must contain ordinary and Soul Lantern fixtures.");
+        if (ordinaryLantern == null || soulLantern == null) return;
         arena.setBlock(ordinaryLantern.below(), Blocks.STONE.defaultBlockState(), 3);
         arena.setBlock(soulLantern.below(), Blocks.STONE.defaultBlockState(), 3);
         arena.setBlock(ordinaryLantern, Blocks.LANTERN.defaultBlockState(), 3);
