@@ -461,10 +461,14 @@ public final class OverworldSanctuaryService {
     private static BlockPos gateAnchor(BlockPos center){return center.offset(0,1,GATE_OFFSET_Z);}
     static BlockPos gateAnchorForGameTest(BlockPos center){return gateAnchor(center);}
     private static void placeOathboundGate(ServerLevel level, BlockPos center) {
+        placeOathboundGate(level, center, false);
+    }
+
+    private static void placeOathboundGate(ServerLevel level, BlockPos center, boolean bypassSiteClearance) {
         if (level == null || center == null) return;
         BlockPos anchor = gateAnchor(center);
         if (!level.getBlockState(anchor).is(Blocks.CRYING_OBSIDIAN)) {
-            if (!isGateSiteClear(level, center)) return;
+            if (!bypassSiteClearance && !isGateSiteClear(level, center)) return;
             var brick = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState();
             var lamp = Blocks.REDSTONE_LAMP.defaultBlockState().setValue(RedstoneLampBlock.LIT, false);
             for (int x = -2; x <= 2; x++) level.setBlock(center.offset(x, 0, GATE_OFFSET_Z), brick, 3);
@@ -609,7 +613,7 @@ public final class OverworldSanctuaryService {
     }
 
     static void placeOathboundGateForGameTest(ServerLevel level, BlockPos center) {
-        placeOathboundGate(level, center);
+        placeOathboundGate(level, center, true);
     }
 
     private record PlanKey(int x, int y, int z, long seed) {
