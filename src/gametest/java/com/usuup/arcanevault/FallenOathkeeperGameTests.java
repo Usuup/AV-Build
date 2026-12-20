@@ -897,9 +897,9 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
                         && OathvolleyService.getBossRapidFireIntervalTicks() == 5
                         && OathvolleyService.getBossRapidFireShotCount() == 3,
                 "Player Rapid Fire keeps its two-tick interval; Fallen Oathkeeper Piercing Volley lasts 100 ticks with three-arrow waves every three ticks.");
-        helper.assertTrue(OathvolleyService.getRemnantRapidFireIntervalTicks() == 2
+        helper.assertTrue(OathvolleyService.getRemnantRapidFireIntervalTicks() == 4
                         && Math.abs(OathvolleyService.getRemnantSkyfallDamageMultiplier() - 1.25F) < 0.001F,
-                "Stage 2 Oathbound Remnant retains its two-tick duration volley cadence and 1.25x Skyfall damage.");
+                "Stage 2 Oathbound Remnant uses a four-tick (0.2-second) Rapid Fire interval and retains 1.25x Skyfall damage.");
         helper.assertTrue(Math.abs(predicted.x - (center.x + 2.0D)) < 0.0001D
                         && Math.abs(predicted.y - (center.y + 10.0D)) < 0.0001D,
                 "Smart Ballistic must lead by target velocity over flight time and compensate gravity at 0.05.");
