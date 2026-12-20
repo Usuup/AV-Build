@@ -849,7 +849,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   ServerPlayer player=h.makeMockServerPlayerInLevel();
   Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));ench.set(oath,4);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());player.setItemInHand(InteractionHand.MAIN_HAND,sword);
-  LeylineSavedData bank=LeylineSavedData.get(player.level().getServer());bank.recordExperience(player.getUUID(),640,1000);
+  LeylineSavedData bank=LeylineSavedData.get(player.level().getServer());bank.recordExperience(player.getUUID(),960,1000);
   h.assertTrue(OathstrikeService.getWhirlwindStackForGameTest(player)==0,"Player starts with no Whirlwind stacks.");
   int first=OathstrikeService.triggerPlayerLungeWhirlwindsForGameTest(player);
   h.assertTrue(first==1&&OathstrikeService.getWhirlwindStackForGameTest(player)==1&&bank.getBalance(player.getUUID()).bank()==56,"First Lunge produces one Whirlwind and one stack for 8 Leyline XP.");
