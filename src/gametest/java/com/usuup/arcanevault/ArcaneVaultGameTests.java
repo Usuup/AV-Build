@@ -1576,66 +1576,155 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
 
 
     @GameTest
-    public void whirlwindUsesTwoConsecutiveSweepsOrAnySuccessfulTargetedLunge(GameTestHelper helper) {
+    public void whirlwindRequiresTwoSweepsBeforeTargetedLungeAndCarriesOneSweepCredit(GameTestHelper helper) {
         helper.assertTrue(OathstrikeService.getWhirlwindSweepThreshold() == 2,
-                "Two consecutive successful Sweeping Attacks must trigger Whirlwind");
+                "Two sweep credits must be prepared before a successful Targeted Lunge.");
         helper.assertTrue(OathstrikeService.isWhirlwindReady(0L, Long.MAX_VALUE)
                         && OathstrikeService.isWhirlwindReady(1_000L, 100_000L),
-                "Whirlwind must not retain an internal or hidden cooldown");
+                "Whirlwind must not retain an internal or hidden timer cooldown.");
         helper.assertTrue(OathstrikeService.getWhirlwindXpCost() == 8,
-                "Each Whirlwind activation must consume exactly eight Leyline XP");
+                "Each player Whirlwind activation consumes exactly eight Leyline XP.");
 
         var level = helper.getLevel();
-        ServerPlayer sweeper = helper.makeMockServerPlayerInLevel();
-        sweeper.setPos(2.5D, 2.0D, 2.5D);
-        ItemStack sweepSword = new ItemStack(Items.NETHERITE_SWORD);
-        addEnchantment(helper, sweepSword, OATHSTRIKE, 4);
-        sweeper.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sweepSword);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(2.5D, 2.0D, 2.5D);
+        ItemStack sword = new ItemStack(Items.NETHERITE_SWORD);
+        addEnchantment(helper, sword, OATHSTRIKE, 4);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+
         var firstSweepTarget = EntityTypes.HUSK.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
         var secondSweepTarget = EntityTypes.HUSK.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
-        helper.assertTrue(firstSweepTarget != null && secondSweepTarget != null,
-                "Both sweep targets must be created");
-        if (firstSweepTarget == null || secondSweepTarget == null) return;
+        var firstLungeTarget = EntityTypes.HUSK.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        var secondSweep = EntityTypes.HUSK.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        var secondLungeTarget = EntityTypes.HUSK.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(firstSweepTarget != null && secondSweepTarget != null && firstLungeTarget != null
+                        && secondSweep != null && secondLungeTarget != null,
+                "All distinct sweep and Lunge targets must be created.");
+        if (firstSweepTarget == null || secondSweepTarget == null || firstLungeTarget == null
+                || secondSweep == null || secondLungeTarget == null) return;
+
         firstSweepTarget.setPos(4.0D, 2.0D, 2.5D);
-        secondSweepTarget.setPos(4.0D, 2.0D, 3.8D);
+        secondSweepTarget.setPos(4.0D, 2.0D, 3.5D);
+        firstLungeTarget.setPos(2.5D, 2.0D, 4.0D);
+        secondSweep.setPos(4.5D, 2.0D, 2.5D);
+        secondLungeTarget.setPos(2.5D, 2.0D, 4.5D);
         level.addFreshEntity(firstSweepTarget);
         level.addFreshEntity(secondSweepTarget);
-        LeylineSavedData leyline = LeylineSavedData.get(level.getServer());
-        leyline.recordExperience(sweeper.getUUID(), 120, 2_000);
-        long now = level.getGameTime();
-        OathstrikeService.recordSweepAttackForGameTest(sweeper, firstSweepTarget, now);
-        helper.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(sweeper) == 1,
-                "The first successful sweep must start the consecutive-sweep sequence");
-        OathstrikeService.onVanillaAttackVisual(sweeper, firstSweepTarget, false);
-        helper.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(sweeper) == 0,
-                "A non-sweep attack must break the consecutive-sweep sequence");
-        float firstTargetHealth = firstSweepTarget.getHealth();
-        float secondTargetHealth = secondSweepTarget.getHealth();
-        OathstrikeService.recordSweepAttackForGameTest(sweeper, firstSweepTarget, now + 1L);
-        OathstrikeService.recordSweepAttackForGameTest(sweeper, secondSweepTarget, now + 2L);
-        helper.assertTrue(leyline.getBalance(sweeper.getUUID()).bank() == 0,
-                "Two consecutive sweeps against different enemies must spend eight Leyline XP");
-        helper.assertTrue(firstSweepTarget.getHealth() < firstTargetHealth
-                        || secondSweepTarget.getHealth() < secondTargetHealth,
-                "The second consecutive sweep must activate Whirlwind against nearby enemies");
+        level.addFreshEntity(firstLungeTarget);
+        level.addFreshEntity(secondSweep);
+        level.addFreshEntity(secondLungeTarget);
 
-        ServerPlayer lunger = helper.makeMockServerPlayerInLevel();
-        lunger.setPos(2.5D, 2.0D, 8.5D);
-        ItemStack lungeSword = new ItemStack(Items.NETHERITE_SWORD);
-        addEnchantment(helper, lungeSword, OATHSTRIKE, 4);
-        lunger.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, lungeSword);
-        var lungeTarget = EntityTypes.HUSK.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
-        helper.assertTrue(lungeTarget != null, "The Targeted Lunge target must be created");
-        if (lungeTarget == null) return;
-        lungeTarget.setPos(4.0D, 2.0D, 8.5D);
-        level.addFreshEntity(lungeTarget);
-        leyline.recordExperience(lunger.getUUID(), 120, 2_000);
-        float lungeTargetHealth = lungeTarget.getHealth();
-        OathstrikeService.recordTargetedLungeHitForGameTest(lunger, lungeTarget);
-        helper.assertTrue(leyline.getBalance(lunger.getUUID()).bank() == 0,
-                "A successful Targeted Lunge must independently spend eight Leyline XP");
-        helper.assertTrue(lungeTarget.getHealth() < lungeTargetHealth,
-                "A successful Targeted Lunge must independently activate Whirlwind without prior sweeps");
+        LeylineSavedData bank = LeylineSavedData.get(level.getServer());
+        bank.recordExperience(player.getUUID(), 240, 2_000);
+        helper.assertTrue(bank.getBalance(player.getUUID()).bank() == 16,
+                "The fixture starts with enough Leyline XP for two Whirlwind activations.");
+
+        long now = level.getGameTime();
+        OathstrikeService.recordSweepAttackForGameTest(player, firstSweepTarget, now);
+        OathstrikeService.onVanillaAttackVisual(player, firstSweepTarget, false);
+        helper.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(player) == 0,
+                "A non-sweeping attack resets the consecutive sweep sequence.");
+        OathstrikeService.recordSweepAttackForGameTest(player, firstSweepTarget, now + 1L);
+        OathstrikeService.recordSweepAttackForGameTest(player, secondSweepTarget, now + 2L);
+        helper.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(player) == 2
+                        && bank.getBalance(player.getUUID()).bank() == 16,
+                "Two Sweeping Attacks against different targets prepare Whirlwind but do not activate it yet.");
+
+        float firstLungeBefore = firstLungeTarget.getHealth();
+        OathstrikeService.recordTargetedLungeHitForGameTest(player, firstLungeTarget);
+        helper.assertTrue(bank.getBalance(player.getUUID()).bank() == 8
+                        && OathstrikeService.getWhirlwindSweepCountForGameTest(player) == 1
+                        && firstLungeTarget.getHealth() < firstLungeBefore,
+                "A successful Targeted Lunge triggers Whirlwind and the Whirlwind contributes one sweep credit.");
+
+        OathstrikeService.recordTargetedLungeHitForGameTest(player, secondLungeTarget);
+        helper.assertTrue(bank.getBalance(player.getUUID()).bank() == 8
+                        && OathstrikeService.getWhirlwindSweepCountForGameTest(player) == 1,
+                "Lunge itself is not a sweep and cannot immediately trigger a second Whirlwind.");
+
+        OathstrikeService.recordSweepAttackForGameTest(player, secondSweep, now + 3L);
+        helper.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(player) == 2,
+                "One additional Sweeping Attack combines with the prior Whirlwind credit.");
+        float secondLungeBefore = secondLungeTarget.getHealth();
+        OathstrikeService.recordTargetedLungeHitForGameTest(player, secondLungeTarget);
+        helper.assertTrue(bank.getBalance(player.getUUID()).bank() == 0
+                        && OathstrikeService.getWhirlwindSweepCountForGameTest(player) == 1
+                        && secondLungeTarget.getHealth() < secondLungeBefore,
+                "The next successful Targeted Lunge activates the second Whirlwind without a timer cooldown.");
+        helper.assertTrue(OathstrikeService.getWhirlwindCooldownTicks() == 0,
+                "Whirlwind remains free of timer-based cooldowns.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathstrikeLungeLeylineXpScalingUsesDynamicRechargeAndTwentyTickBuff(GameTestHelper helper) {
+        helper.assertTrue(OathstrikeService.getLungeXpCostForBalance(0) == 0
+                        && OathstrikeService.getLungeXpCostForBalance(5) == 5
+                        && OathstrikeService.getLungeXpCostForBalance(15) == 15
+                        && OathstrikeService.getLungeXpCostForBalance(40) == 15,
+                "Lunge spends between zero and fifteen available Leyline XP.");
+        helper.assertTrue(OathstrikeService.getLungeRechargeTicksForXp(0) == 30
+                        && OathstrikeService.getLungeRechargeTicksForXp(1) == 26
+                        && OathstrikeService.getLungeRechargeTicksForXp(5) == 10
+                        && OathstrikeService.getLungeRechargeTicksForXp(6) == 6
+                        && OathstrikeService.getLungeRechargeTicksForXp(7) == 4
+                        && OathstrikeService.getLungeRechargeTicksForXp(15) == 4,
+                "Each Leyline XP reduces recharge by four ticks, down to the four-tick minimum.");
+        helper.assertTrue(Math.abs(OathstrikeService.getLungeBonusDamageForXp(5) - 2.0F) < 0.001F
+                        && Math.abs(OathstrikeService.getLungeBonusDamageForXp(15) - 6.0F) < 0.001F,
+                "The existing armor-piercing Lunge bonus remains +0.4 damage per spent Leyline XP.");
+
+        OathstrikeService.LungeChargeState fiveXp = new OathstrikeService.LungeChargeState();
+        fiveXp.consume(100L, 5);
+        helper.assertTrue(fiveXp.refillTicks(100L) == 10,
+                "Five Leyline XP reduces the next charge refill to ten ticks.");
+        fiveXp.update(109L);
+        helper.assertTrue(fiveXp.charges() == 2, "The charge does not return before its scaled refill completes.");
+        fiveXp.update(110L);
+        helper.assertTrue(fiveXp.charges() == 3, "The charge returns exactly at the ten-tick refill boundary.");
+
+        OathstrikeService.LungeChargeState maxXp = new OathstrikeService.LungeChargeState();
+        maxXp.consume(200L, 15);
+        helper.assertTrue(maxXp.refillTicks(200L) == 4,
+                "Maximum Leyline XP reaches the four-tick minimum recharge.");
+        maxXp.update(204L);
+        helper.assertTrue(maxXp.charges() == 3,
+                "The maximum-XP charge returns at the four-tick boundary.");
+
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        OathstrikeService.applyLungeBuffForGameTest(player, 5);
+        var speed = player.getEffect(MobEffects.SPEED);
+        var absorption = player.getEffect(MobEffects.ABSORPTION);
+        helper.assertTrue(speed != null && speed.getAmplifier() == 1 && speed.getDuration() == 20,
+                "Lunge grants Speed II for exactly twenty ticks.");
+        helper.assertTrue(absorption != null && absorption.getAmplifier() == 0 && absorption.getDuration() == 20,
+                "Lunge grants Absorption I for exactly twenty ticks.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void oathstrikeParryCounterMirrorsMeleeDamageAndHealsWithinTwentyFiveTicks(GameTestHelper helper) {
+        ServerPlayer defender = helper.makeMockServerPlayerInLevel();
+        var attacker = EntityTypes.HUSK.create(helper.getLevel(), net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(attacker != null, "The melee Parry attacker must be created.");
+        if (attacker == null) return;
+        attacker.setPos(defender.getX() + 5.0D, defender.getY(), defender.getZ());
+        helper.getLevel().addFreshEntity(attacker);
+        defender.setHealth(10.0F);
+        long now = defender.level().getGameTime();
+
+        OathstrikeService.performParry(defender, attacker, attacker.damageSources().mobAttack(attacker), 7.5F, defender);
+        helper.assertTrue(OathstrikeService.getCounterAttackWindowTicksForGameTest() == 25
+                        && OathstrikeService.isCounterAttackWindowActive(defender, now + 24L)
+                        && !OathstrikeService.isCounterAttackWindowActive(defender, now + 25L),
+                "The melee Counter Attack window is active through tick 24 and expires at tick 25.");
+
+        float mirroredDamage = OathstrikeService.applyCounterAttackForGameTest(
+                attacker, defender.damageSources().playerAttack(defender), 1.0F);
+        helper.assertTrue(Math.abs(mirroredDamage - 7.5F) < 0.001F,
+                "The Counter Attack returns exactly the damage value of the parried melee hit.");
+        helper.assertTrue(Math.abs(defender.getHealth() - 13.0F) < 0.001F,
+                "A successful melee Counter Attack restores exactly three HP.");
         helper.succeed();
     }
 
@@ -1754,50 +1843,60 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void whirlwindRequiresTwoBasicHitsAndTargetedLungeWithoutCooldown(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+    public void whirlwindNonPlayerUsesSharedSweepCreditsWithoutTargetLock(GameTestHelper helper) {
+        var level = helper.getLevel();
+        var attacker = EntityTypes.SKELETON.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        var firstSweepTarget = EntityTypes.HUSK.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        var secondSweepTarget = EntityTypes.HUSK.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        var firstLungeTarget = EntityTypes.HUSK.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        var nextSweepTarget = EntityTypes.HUSK.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        var secondLungeTarget = EntityTypes.HUSK.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(attacker != null && firstSweepTarget != null && secondSweepTarget != null
+                        && firstLungeTarget != null && nextSweepTarget != null && secondLungeTarget != null,
+                "All non-player Whirlwind combo fixtures must be created.");
+        if (attacker == null || firstSweepTarget == null || secondSweepTarget == null
+                || firstLungeTarget == null || nextSweepTarget == null || secondLungeTarget == null) return;
+
+        BlockPos origin = helper.absolutePos(new BlockPos(2, 2, 2));
+        attacker.setPos(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 0.5D);
+        firstSweepTarget.setPos(origin.getX() + 2.5D, origin.getY(), origin.getZ() + 0.5D);
+        secondSweepTarget.setPos(origin.getX() + 2.5D, origin.getY(), origin.getZ() + 1.5D);
+        firstLungeTarget.setPos(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 2.5D);
+        nextSweepTarget.setPos(origin.getX() + 2.5D, origin.getY(), origin.getZ() + 0.5D);
+        secondLungeTarget.setPos(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 3.0D);
+        level.addFreshEntity(attacker);
+        level.addFreshEntity(firstSweepTarget);
+        level.addFreshEntity(secondSweepTarget);
+        level.addFreshEntity(firstLungeTarget);
+        level.addFreshEntity(nextSweepTarget);
+        level.addFreshEntity(secondLungeTarget);
+
+        Holder<Enchantment> oathstrike = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OATHSTRIKE);
         ItemStack sword = new ItemStack(Items.NETHERITE_SWORD);
-        addEnchantment(helper, sword, OATHSTRIKE, 4);
-        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, sword);
+        ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        enchantments.set(oathstrike, 4);
+        sword.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
+        attacker.setItemSlot(EquipmentSlot.MAINHAND, sword);
 
-        var target = EntityTypes.HUSK.create(player.level(), net.minecraft.world.entity.EntitySpawnReason.EVENT);
-        if (target == null) throw new AssertionError("Could not create the Whirlwind combo target.");
-        target.setPos(player.getX() + 2.0D, player.getY(), player.getZ());
-        player.level().addFreshEntity(target);
+        long now = level.getGameTime();
+        OathstrikeService.recordBasicHitForGameTest(attacker, firstSweepTarget, now);
+        OathstrikeService.recordBasicHitForGameTest(attacker, secondSweepTarget, now + 1L);
+        helper.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(attacker) == 2,
+                "Two successful basic hits against different targets prepare the non-player Whirlwind.");
+        float firstBefore = firstLungeTarget.getHealth();
+        OathstrikeService.recordTargetedLungeHitForGameTest(attacker, firstLungeTarget);
+        helper.assertTrue(firstLungeTarget.getHealth() < firstBefore
+                        && OathstrikeService.getWhirlwindSweepCountForGameTest(attacker) == 1,
+                "The targeted Lunge triggers Whirlwind and leaves one Whirlwind sweep credit.");
 
-        LeylineSavedData bank = LeylineSavedData.get(player.level().getServer());
-        bank.recordExperience(player.getUUID(), 240, 2_000);
-        helper.assertTrue(bank.getBalance(player.getUUID()).bank() == 16,
-                "The fixture must start with enough Leyline XP for two Whirlwind activations.");
-
-        OathstrikeService.recordBasicHitForGameTest(player, target);
-        helper.assertTrue(OathstrikeService.getWhirlwindComboBasicHitsForGameTest(player) == 1
-                        && !OathstrikeService.isWhirlwindComboReadyForGameTest(player),
-                "One basic hit cannot activate Whirlwind.");
-
-        OathstrikeService.recordBasicHitForGameTest(player, target);
-        helper.assertTrue(OathstrikeService.getWhirlwindComboBasicHitsForGameTest(player) == 2
-                        && !OathstrikeService.isWhirlwindComboReadyForGameTest(player),
-                "Two basic hits still require a successful targeted Lunge against the same target.");
-
-        float healthBeforeFirstCombo = target.getHealth();
-        OathstrikeService.recordTargetedLungeHitForGameTest(player, target);
-        helper.assertTrue(target.getHealth() < healthBeforeFirstCombo
-                        && OathstrikeService.getWhirlwindComboBasicHitsForGameTest(player) == 0
-                        && !OathstrikeService.isWhirlwindComboReadyForGameTest(player),
-                "A targeted Lunge hit completes Whirlwind and resets the combo counters.");
-
-        var secondTarget = EntityTypes.HUSK.create(player.level(), net.minecraft.world.entity.EntitySpawnReason.EVENT);
-        if (secondTarget == null) throw new AssertionError("Could not create the second Whirlwind combo target.");
-        secondTarget.setPos(player.getX() + 2.0D, player.getY(), player.getZ() + 1.0D);
-        player.level().addFreshEntity(secondTarget);
-        OathstrikeService.recordBasicHitForGameTest(player, secondTarget);
-        OathstrikeService.recordBasicHitForGameTest(player, secondTarget);
-        float healthBeforeSecondCombo = secondTarget.getHealth();
-        OathstrikeService.recordTargetedLungeHitForGameTest(player, secondTarget);
-        helper.assertTrue(secondTarget.getHealth() < healthBeforeSecondCombo
-                        && bank.getBalance(player.getUUID()).bank() == 0,
-                "The next two-hit plus targeted-Lunge sequence activates immediately without a timer cooldown.");
+        OathstrikeService.recordBasicHitForGameTest(attacker, nextSweepTarget, now + 2L);
+        helper.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(attacker) == 2,
+                "One new basic hit combines with the prior Whirlwind credit.");
+        float secondBefore = secondLungeTarget.getHealth();
+        OathstrikeService.recordTargetedLungeHitForGameTest(attacker, secondLungeTarget);
+        helper.assertTrue(secondLungeTarget.getHealth() < secondBefore
+                        && OathstrikeService.getWhirlwindSweepCountForGameTest(attacker) == 1,
+                "A second targeted Lunge triggers the next Whirlwind without a timer cooldown.");
         helper.assertTrue(OathstrikeService.getWhirlwindCooldownTicks() == 0,
                 "Whirlwind has no time-based cooldown.");
         helper.succeed();

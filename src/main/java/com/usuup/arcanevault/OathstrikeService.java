@@ -209,7 +209,7 @@ public final class OathstrikeService {
  public static int getLungeStreak(int current,boolean success){return success?Math.max(0,current)+1:0;}
  public static int getLungeXpCost(){return LUNGE_XP_COST;}
  public static int getLungeXpCostForBalance(int balance){return Math.max(0,Math.min(LUNGE_XP_COST,balance));}
- public static int getLungeRechargeTicksForXp(int xp){return LUNGE_RECHARGE_TICKS;}
+ public static int getLungeRechargeTicksForXp(int xp){int spent=Math.max(0,Math.min(LUNGE_XP_COST,xp));return Math.max(LUNGE_MIN_RECHARGE_TICKS,LUNGE_RECHARGE_TICKS-spent*4);}
  public static float getLungeBonusDamageForXp(int xp){return Math.max(0,Math.min(LUNGE_XP_COST,xp))*0.4F;}
  public static float getLungeArmorPiercingBonusDamage(int xp){return getLungeBonusDamageForXp(xp);}
  public static int getLungeBuffDurationTicks(){return 20;}
@@ -240,16 +240,17 @@ public final class OathstrikeService {
  public static double getEffectiveLungeFallDistance(LivingEntity victim,double vanillaFallDistance){if(victim==null)return vanillaFallDistance;FallMitigationState state=FALL_MITIGATIONS.get(victim.getUUID());if(state==null||!isFallMitigationActive(victim.level().getGameTime(),state.expiresAt)||!state.apexReached)return vanillaFallDistance;return getOriginBasedLungeFallDistance(state.originY,victim.getY());}
  public static boolean shouldSuppressLungeFallDamage(LivingEntity victim,DamageSource source,double ignoredFallDistance){if(victim==null||!source.is(DamageTypeTags.IS_FALL))return false;FallMitigationState state=FALL_MITIGATIONS.get(victim.getUUID());if(state==null)return false;if(!isFallMitigationActive(victim.level().getGameTime(),state.expiresAt)){FALL_MITIGATIONS.remove(victim.getUUID());return false;}return !state.apexReached||isSafeOriginLanding(state.originY,victim.getY());}
  public static float applyFallDamageMitigation(LivingEntity victim,DamageSource source,float damage){if(victim==null||!source.is(DamageTypeTags.IS_FALL))return damage;FallMitigationState state=FALL_MITIGATIONS.get(victim.getUUID());if(state==null)return damage;if(!isFallMitigationActive(victim.level().getGameTime(),state.expiresAt)){FALL_MITIGATIONS.remove(victim.getUUID());return damage;}if(!state.apexReached||isSafeOriginLanding(state.originY,victim.getY()))return damage;FALL_MITIGATIONS.remove(victim.getUUID());return Math.max(0.0F,damage*getLungeFallDamageMultiplier());}
- static float getWhirlwindEnchantmentDamageBonus(float baseDamage,float enchantedDamage){return Math.max(0.0F,enchantedDamage-baseDamage)*0.5F;}
- public static int getWhirlwindFireAspectDurationTicks(int level){return Math.max(0,level)*40;}
- public static double getWhirlwindKnockbackStrength(int level){return Math.max(0,level)*0.25D;}
+ static float getWhirlwindEnchantmentDamageBonus(float baseDamage,float enchantedDamage){return Math.max(0.0F,enchantedDamage-baseDamage)*0.75F;}
+ public static int getWhirlwindFireAspectDurationTicks(int level){return Math.max(0,level)*60;}
+ public static double getWhirlwindKnockbackStrength(int level){return Math.max(0,level)*0.375D;}
  public static boolean isWhirlwindReady(long now,long ignoredCooldownUntil){return true;}
  public static int getWhirlwindSweepThreshold(){return WHIRLWIND_SWEEP_THRESHOLD;}
  public static int getWhirlwindCooldownTicks(){return 0;}
  static boolean shouldDisableShieldAfterHit(boolean wasBlocking,boolean hit){return wasBlocking&&hit;}
  static boolean isWhirlwindComboReadyForGameTest(LivingEntity attacker){WhirlwindComboState s=attacker==null?null:WHIRLWIND_COMBOS.get(attacker.getUUID());return s!=null&&s.ready();}
- static int getWhirlwindComboBasicHitsForGameTest(LivingEntity attacker){WhirlwindComboState s=attacker==null?null:WHIRLWIND_COMBOS.get(attacker.getUUID());return s==null?0:s.basicHits;}
+ static int getWhirlwindComboBasicHitsForGameTest(LivingEntity attacker){return getWhirlwindSweepCountForGameTest(attacker);}
  static void recordBasicHitForGameTest(LivingEntity attacker,LivingEntity target){recordBasicHit(attacker,target);}
+ static void recordBasicHitForGameTest(LivingEntity attacker,LivingEntity target,long tick){recordBasicHit(attacker,target,tick);}
  static void recordTargetedLungeHitForGameTest(LivingEntity attacker,LivingEntity target){recordTargetedLungeHit(attacker,target);}
  static boolean activateComboWhirlwindForGameTest(LivingEntity attacker){return tryActivateComboWhirlwind(attacker)>0;}
  static int getCounterAttackWindowTicks(){return COUNTER_ATTACK_WINDOW_TICKS;}
@@ -439,56 +440,66 @@ public final class OathstrikeService {
   if(player==null||OathstrikeEnchantment.getLevel(player.getMainHandItem())<4)return;
   if(sweepAttack)onVanillaSweepAttack(player,target);else resetSweepSequence(player);
  }
- private static void resetSweepSequence(LivingEntity attacker){WhirlwindComboState state=attacker==null?null:WHIRLWIND_COMBOS.get(attacker.getUUID());if(state!=null){state.sweepHits=0;state.lastSweepTick=Long.MIN_VALUE;state.targetId=null;state.lastHitTick=0L;}}
+ private static void resetSweepSequence(LivingEntity attacker){
+  WhirlwindComboState state=attacker==null?null:WHIRLWIND_COMBOS.get(attacker.getUUID());
+  if(state!=null)state.reset();
+ }
  private static void recordSweepHit(LivingEntity attacker,LivingEntity target){recordSweepHit(attacker,target,attacker==null?0L:attacker.level().getGameTime());}
  private static void recordSweepHit(LivingEntity attacker,LivingEntity target,long now){
   if(!isWhirlwindComboTarget(attacker,target)||getLivingOathstrikeLevel(attacker)<4)return;
   WhirlwindComboState state=WHIRLWIND_COMBOS.computeIfAbsent(attacker.getUUID(),ignored->new WhirlwindComboState());
-  if(state.lastHitTick>0L&&now-state.lastHitTick>100L)state.reset();if(state.lastSweepTick==now)return;
-  state.sweepHits=Math.min(2,state.sweepHits+1);state.lastSweepTick=now;state.lastHitTick=now;if(state.sweepHits>=WHIRLWIND_SWEEP_THRESHOLD)activateWhirlwindImmediately(attacker);
+  if(state.lastHitTick>0L&&now-state.lastHitTick>100L)state.reset();
+  if(state.lastSweepTick==now)return;
+  state.sweepHits=Math.min(WHIRLWIND_SWEEP_THRESHOLD,state.sweepHits+1);
+  state.lastSweepTick=now;state.lastHitTick=now;
  }
  private static int activateWhirlwindImmediately(LivingEntity attacker){
   if(attacker==null||!attacker.isAlive()||!(attacker.level() instanceof ServerLevel level)||getLivingOathstrikeLevel(attacker)<4)return 0;
-  if(attacker instanceof ServerPlayer player){LeylineSavedData leyline=LeylineSavedData.get(player.level().getServer());if(leyline.getBalance(player.getUUID()).bank()<getWhirlwindXpCost()||!leyline.spend(player.getUUID(),getWhirlwindXpCost()))return 0;}
-  WhirlwindComboState state=WHIRLWIND_COMBOS.get(attacker.getUUID());if(state!=null)state.reset();int hits=executeWhirlwindInternal(attacker,level);
-  if(attacker instanceof ServerPlayer player&&hits>=3){OathstrikeSavedData data=OathstrikeSavedData.get(player.level().getServer());OathstrikeSavedData.PlayerProgress progress=data.get(player.getUUID());progress.whirlwindMastery++;data.markDirty();if(progress.whirlwindMastery>=100)player.sendSystemMessage(Component.literal("Master of Blades: 100 Whirlwind activations hit 3+ enemies!"),true);}
-  return hits;
- }
- private static boolean isWhirlwindComboTarget(LivingEntity attacker,LivingEntity target){
-  return attacker!=null&&target!=null&&target!=attacker&&!attacker.isAlliedTo(target)
-    &&(target instanceof Enemy||target instanceof ServerPlayer);
- }
- private static void recordBasicHit(LivingEntity attacker,LivingEntity target){
-  if(!isWhirlwindComboTarget(attacker,target)||getLivingOathstrikeLevel(attacker)<4)return;
-  long now=attacker.level().getGameTime();WhirlwindComboState state=WHIRLWIND_COMBOS.computeIfAbsent(attacker.getUUID(),ignored->new WhirlwindComboState());
-  if(state.lastHitTick>0L&&now-state.lastHitTick>100L)state.reset();
-  if(state.targetId!=null&&!state.targetId.equals(target.getUUID()))state.reset();
-  state.targetId=target.getUUID();state.basicHits=Math.min(2,state.basicHits+1);state.lastHitTick=now;
-  tryActivateComboWhirlwind(attacker);
- }
- private static void recordTargetedLungeHit(LivingEntity attacker,LivingEntity target){
-  if(!isWhirlwindComboTarget(attacker,target)||getLivingOathstrikeLevel(attacker)<4)return;
-  if(attacker instanceof ServerPlayer){activateWhirlwindImmediately(attacker);return;}
-  long now=attacker.level().getGameTime();WhirlwindComboState state=WHIRLWIND_COMBOS.computeIfAbsent(attacker.getUUID(),ignored->new WhirlwindComboState());
-  if(state.lastHitTick>0L&&now-state.lastHitTick>100L)state.reset();
-  if(state.targetId!=null&&!state.targetId.equals(target.getUUID()))state.reset();
-  state.targetId=target.getUUID();state.targetedLungeHit=true;state.lastHitTick=now;tryActivateComboWhirlwind(attacker);
- }
- private static int tryActivateComboWhirlwind(LivingEntity attacker){
-  if(attacker==null||!attacker.isAlive()||!(attacker.level() instanceof ServerLevel level))return 0;
-  WhirlwindComboState state=WHIRLWIND_COMBOS.get(attacker.getUUID());
-  if(state==null||!state.ready()||getLivingOathstrikeLevel(attacker)<4)return 0;
   if(attacker instanceof ServerPlayer player){
    LeylineSavedData leyline=LeylineSavedData.get(player.level().getServer());
    if(leyline.getBalance(player.getUUID()).bank()<getWhirlwindXpCost()||!leyline.spend(player.getUUID(),getWhirlwindXpCost()))return 0;
   }
-  state.reset();int hits=executeWhirlwindInternal(attacker,level);
+  int hits=executeWhirlwindInternal(attacker,level);
+  WhirlwindComboState state=WHIRLWIND_COMBOS.computeIfAbsent(attacker.getUUID(),ignored->new WhirlwindComboState());
+  state.reset();
+  // The Whirlwind itself contributes one sweep credit toward the next activation.
+  state.sweepHits=1;
+  state.lastSweepTick=level.getGameTime();
+  state.lastHitTick=level.getGameTime();
   if(attacker instanceof ServerPlayer player&&hits>=3){
    OathstrikeSavedData data=OathstrikeSavedData.get(player.level().getServer());OathstrikeSavedData.PlayerProgress progress=data.get(player.getUUID());
    progress.whirlwindMastery++;data.markDirty();
    if(progress.whirlwindMastery>=100)player.sendSystemMessage(Component.literal("Master of Blades: 100 Whirlwind activations hit 3+ enemies!"),true);
   }
   return hits;
+ }
+ private static boolean isWhirlwindComboTarget(LivingEntity attacker,LivingEntity target){
+  return attacker!=null&&target!=null&&target!=attacker&&!attacker.isAlliedTo(target)
+    &&(target instanceof Enemy||target instanceof ServerPlayer);
+ }
+ private static void recordBasicHit(LivingEntity attacker,LivingEntity target){recordBasicHit(attacker,target,attacker==null?0L:attacker.level().getGameTime());}
+ private static void recordBasicHit(LivingEntity attacker,LivingEntity target,long now){
+  if(!isWhirlwindComboTarget(attacker,target)||getLivingOathstrikeLevel(attacker)<4)return;
+  WhirlwindComboState state=WHIRLWIND_COMBOS.computeIfAbsent(attacker.getUUID(),ignored->new WhirlwindComboState());
+  if(state.lastHitTick>0L&&now-state.lastHitTick>100L)state.reset();
+  if(state.lastSweepTick==now)return;
+  state.sweepHits=Math.min(WHIRLWIND_SWEEP_THRESHOLD,state.sweepHits+1);
+  state.lastSweepTick=now;state.lastHitTick=now;
+ }
+ private static void recordTargetedLungeHit(LivingEntity attacker,LivingEntity target){
+  if(!isWhirlwindComboTarget(attacker,target)||getLivingOathstrikeLevel(attacker)<4)return;
+  long now=attacker.level().getGameTime();
+  WhirlwindComboState state=WHIRLWIND_COMBOS.computeIfAbsent(attacker.getUUID(),ignored->new WhirlwindComboState());
+  if(state.lastHitTick>0L&&now-state.lastHitTick>100L)state.reset();
+  // Lunge is the trigger, not a sweep credit. Two sweep credits must already exist.
+  tryActivateComboWhirlwind(attacker);
+ }
+ private static int tryActivateComboWhirlwind(LivingEntity attacker){
+  if(attacker==null||!attacker.isAlive()||!(attacker.level() instanceof ServerLevel)
+      ||getLivingOathstrikeLevel(attacker)<4)return 0;
+  WhirlwindComboState state=WHIRLWIND_COMBOS.get(attacker.getUUID());
+  if(state==null||!state.ready())return 0;
+  return activateWhirlwindImmediately(attacker);
  }
  private static int getSweepingEdgeLevel(LivingEntity entity,ServerLevel level){
   Holder<Enchantment> edge=level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.SWEEPING_EDGE);
@@ -502,7 +513,7 @@ public final class OathstrikeService {
  }
  public static int executeWhirlwind(LivingEntity attacker,ServerLevel level){
   if(attacker==null||level==null||attacker.level()!=level)return 0;
-  return attacker instanceof ServerPlayer?activateWhirlwindImmediately(attacker):tryActivateComboWhirlwind(attacker);
+  return tryActivateComboWhirlwind(attacker);
  }
  private static int executeWhirlwindInternal(LivingEntity attacker,ServerLevel level){
   ItemStack weapon=getWhirlwindWeapon(attacker);
@@ -945,9 +956,9 @@ public final class OathstrikeService {
   CounterAttackState(UUID targetId,float damage,long expiresAt){this.targetId=targetId;this.damage=Math.max(0.0F,damage);this.expiresAt=expiresAt;}
  }
  private static final class WhirlwindComboState{
-  UUID targetId;int basicHits,sweepHits;boolean targetedLungeHit;long lastHitTick,lastSweepTick=Long.MIN_VALUE;
-  boolean ready(){return basicHits>=2&&targetedLungeHit&&targetId!=null;}
-  void reset(){targetId=null;basicHits=0;sweepHits=0;targetedLungeHit=false;lastHitTick=0L;lastSweepTick=Long.MIN_VALUE;}
+  int sweepHits;long lastHitTick,lastSweepTick=Long.MIN_VALUE;
+  boolean ready(){return sweepHits>=WHIRLWIND_SWEEP_THRESHOLD;}
+  void reset(){sweepHits=0;lastHitTick=0L;lastSweepTick=Long.MIN_VALUE;}
  }
 static int advanceTelegraphSchedule(int remaining){return Math.max(0,remaining-1);}
 }
