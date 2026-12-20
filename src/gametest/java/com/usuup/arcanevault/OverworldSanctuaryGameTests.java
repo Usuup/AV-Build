@@ -161,4 +161,21 @@ public final class OverworldSanctuaryGameTests implements CustomTestMethodInvoke
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);
     }
+
+    @GameTest
+    public void chunkLoadCallbackOnlyQueuesDeferredWorkAndNeverLoadsDistantChunks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        net.minecraft.world.level.ChunkPos distantChunk = new net.minecraft.world.level.ChunkPos(5_000 >> 4, 5_000 >> 4);
+        int before = OverworldSanctuaryService.queuedChunkLoadCountForGameTest();
+
+        helper.assertTrue(OverworldSanctuaryService.queueChunkLoadCandidateForGameTest(distantChunk),
+                "A distant CHUNK_LOAD candidate must be queued without reading or placing world blocks.");
+        helper.assertTrue(OverworldSanctuaryService.queuedChunkLoadCountForGameTest() == before + 1,
+                "The callback path must only add one deduplicated queue entry.");
+        helper.assertTrue(!OverworldSanctuaryService.isAreaLoadedForGameTest(
+                        level, 5_000, 5_000, 5_004, 5_004, 64),
+                "An unloaded distant footprint must be rejected by getChunkNow without force-loading it.");
+        helper.succeed();
+    }
+
 }
