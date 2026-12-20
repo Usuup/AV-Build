@@ -1607,7 +1607,7 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         secondSweepTarget.setPos(4.0D, 2.0D, 3.5D);
         firstLungeTarget.setPos(2.5D, 2.0D, 4.0D);
         secondSweep.setPos(4.5D, 2.0D, 2.5D);
-        secondLungeTarget.setPos(2.5D, 2.0D, 4.5D);
+        secondLungeTarget.setPos(22.5D, 2.0D, 22.5D);
         level.addFreshEntity(firstSweepTarget);
         level.addFreshEntity(secondSweepTarget);
         level.addFreshEntity(firstLungeTarget);
@@ -1646,6 +1646,7 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         OathstrikeService.recordSweepAttackForGameTest(player, secondSweep, now + 5L);
         helper.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(player) == 2,
                 "One additional Sweeping Attack combines with the prior Whirlwind credit.");
+        secondLungeTarget.setPos(2.5D, 2.0D, 4.5D);
         float secondLungeBefore = secondLungeTarget.getHealth();
         OathstrikeService.recordTargetedLungeHitForGameTest(player, secondLungeTarget, now + 6L);
         helper.assertTrue(bank.getBalance(player.getUUID()).bank() == 0
@@ -1864,7 +1865,7 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         secondSweepTarget.setPos(origin.getX() + 2.5D, origin.getY(), origin.getZ() + 1.5D);
         firstLungeTarget.setPos(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 2.5D);
         nextSweepTarget.setPos(origin.getX() + 2.5D, origin.getY(), origin.getZ() + 0.5D);
-        secondLungeTarget.setPos(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 3.0D);
+        secondLungeTarget.setPos(origin.getX() + 20.5D, origin.getY(), origin.getZ() + 20.5D);
         level.addFreshEntity(attacker);
         level.addFreshEntity(firstSweepTarget);
         level.addFreshEntity(secondSweepTarget);
@@ -1894,6 +1895,7 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         OathstrikeService.recordBasicHitForGameTest(attacker, nextSweepTarget, now + 3L);
         helper.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(attacker) == 2,
                 "One new basic hit combines with the prior Whirlwind credit.");
+        secondLungeTarget.setPos(origin.getX() + 0.5D, origin.getY(), origin.getZ() + 3.0D);
         float secondBefore = secondLungeTarget.getHealth();
         OathstrikeService.recordTargetedLungeHitForGameTest(attacker, secondLungeTarget, now + 4L);
         helper.assertTrue(secondLungeTarget.getHealth() < secondBefore
