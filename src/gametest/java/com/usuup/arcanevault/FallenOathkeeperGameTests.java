@@ -709,7 +709,16 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         if (boss == null) return;
         boss.setPos(0.5D, 65.0D, 0.5D);
         OathkeeperStage3Service.equipWeaponForGameTest(level, boss, "CROSSBOW");
+        for (int x = 1; x < 18; x++) {
+            for (int y = 65; y <= 68; y++) {
+                for (int z = -1; z <= 1; z++) {
+                    level.setBlock(new BlockPos(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+                }
+            }
+        }
         boss.getSensing().tick();
+        helper.assertTrue(boss.getSensing().hasLineOfSight(target),
+                "Rain Arrow fixture must have a clear line of sight after removing test-world obstructions.");
         Vec3 locked = target.position();
         helper.assertTrue(OathvolleyService.getBossSkyfallTelegraphTicks() == 30
                         && OathvolleyService.getBossRainArrowCount() == 317
@@ -721,7 +730,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         var rainArrows = level.getEntitiesOfClass(AbstractArrow.class,
                 target.getBoundingBox().inflate(6.0D, 24.0D, 6.0D), AbstractArrow::isAlive);
         helper.assertTrue(rainArrows.size() == OathvolleyService.getBossRainArrowCount(),
-                "Rain Arrow must create every grid point inside the ten-by-ten circle.");
+                "Rain Arrow must create every grid point inside the ten-by-ten circle; expected "
+                        + OathvolleyService.getBossRainArrowCount() + ", found " + rainArrows.size() + ".");
         java.util.Set<Double> xCoordinates = new java.util.HashSet<>();
         java.util.Set<Double> zCoordinates = new java.util.HashSet<>();
         for (AbstractArrow arrow : rainArrows) {
