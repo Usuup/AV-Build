@@ -150,7 +150,8 @@ public final class OverworldSanctuaryGameTests implements CustomTestMethodInvoke
         AABB swordArea = new AABB(anchor.getX() - 1, anchor.getY(), anchor.getZ() - 1,
                 anchor.getX() + 2, anchor.getY() + 3, anchor.getZ() + 2);
         var swords = level.getEntitiesOfClass(Display.ItemDisplay.class, swordArea,
-                entity -> entity.getTags().contains("arcanevault_sanctuary_gate_sword"));
+                entity -> entity.hasCustomName()
+                        && "ArcaneVault Sanctuary Gate Sword".equals(entity.getCustomName().getString()));
         helper.assertTrue(!swords.isEmpty(),
                 "The persistent Netherite Sword display entity must stand above the central pedestal.");
         helper.succeed();

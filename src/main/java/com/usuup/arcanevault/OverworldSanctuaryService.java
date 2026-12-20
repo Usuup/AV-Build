@@ -28,7 +28,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedstoneLampBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.entity.Display;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -73,7 +73,7 @@ public final class OverworldSanctuaryService {
     private static final int AUTO_PLACEMENT_OFFSET_MAX = 720;
     private static final int GATE_OFFSET_Z = 38;
     private static final int GATE_RUNE_COUNT = 5;
-    private static final String GATE_SWORD_TAG = "arcanevault_sanctuary_gate_sword";
+    private static final String GATE_SWORD_NAME = "ArcaneVault Sanctuary Gate Sword";
     private static final Map<UUID, GateActivation> GATE_ACTIVATIONS = new HashMap<>();
     private static final Map<PlanKey, List<FragmentPlacement>> SCATTER_LAYOUT_CACHE = new HashMap<>();
     private static final int MAX_FRAGMENT_JOBS_PER_TICK = 3;
@@ -181,7 +181,7 @@ public final class OverworldSanctuaryService {
             BlockPos center = new BlockPos(location.x(), location.y(), location.z());
             BlockPos anchor = gateAnchor(center);
             if (isAreaLoaded(level, anchor.getX() - 2, anchor.getZ(), anchor.getX() + 2, anchor.getZ(),
-                    anchor.getY(), anchor.getY() + 5)) {
+                    anchor.getY())) {
                 placeOathboundGate(level, center);
             }
         }
@@ -313,7 +313,7 @@ public final class OverworldSanctuaryService {
             BlockPos anchor = gateAnchor(center);
             if (changedChunk != null && !gateIntersectsChunk(anchor, changedChunk)) continue;
             if (isAreaLoaded(level, anchor.getX() - 2, anchor.getZ(), anchor.getX() + 2, anchor.getZ(),
-                    anchor.getY(), anchor.getY() + 5)) {
+                    anchor.getY())) {
                 placeOathboundGate(level, center);
             }
         }
@@ -516,17 +516,17 @@ public final class OverworldSanctuaryService {
         AABB search = new AABB(anchor.getX() - 1, anchor.getY(), anchor.getZ() - 1,
                 anchor.getX() + 2, anchor.getY() + 3, anchor.getZ() + 2);
         boolean exists = !level.getEntitiesOfClass(Display.ItemDisplay.class, search,
-                entity -> entity.getTags().contains(GATE_SWORD_TAG)).isEmpty();
+                entity -> entity.hasCustomName() && GATE_SWORD_NAME.equals(entity.getCustomName().getString())).isEmpty();
         if (exists) return;
 
-        Display.ItemDisplay sword = new Display.ItemDisplay(EntityType.ITEM_DISPLAY, level);
+        Display.ItemDisplay sword = new Display.ItemDisplay(EntityTypes.ITEM_DISPLAY, level);
         sword.setPos(anchor.getX() + 0.5D, anchor.getY() + 1.0D, anchor.getZ() + 0.5D);
         sword.setItemStack(new ItemStack(Items.NETHERITE_SWORD));
         sword.setItemTransform(ItemDisplayContext.FIXED);
         sword.setNoGravity(true);
-        sword.setInvulnerable(true);
         sword.setSilent(true);
-        sword.addTag(GATE_SWORD_TAG);
+        sword.setCustomName(Component.literal(GATE_SWORD_NAME));
+        sword.setCustomNameVisible(false);
         level.addFreshEntity(sword);
     }
 
