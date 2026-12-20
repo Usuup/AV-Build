@@ -641,9 +641,9 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);ench.set(oath,4);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());attacker.setItemSlot(EquipmentSlot.MAINHAND,sword);
   long now=h.getLevel().getGameTime();OathstrikeService.recordBasicHitForGameTest(attacker,firstSweep,now);OathstrikeService.recordBasicHitForGameTest(attacker,secondSweep,now+1L);
   h.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(attacker)==2,"Two basic hits against different targets prepare Whirlwind.");
-  float before=firstLunge.getHealth();OathstrikeService.recordTargetedLungeHitForGameTest(attacker,firstLunge);
+  float before=firstLunge.getHealth();OathstrikeService.recordTargetedLungeHitForGameTest(attacker,firstLunge,now+2L);
   h.assertTrue(firstLunge.getHealth()<before&&OathstrikeService.getWhirlwindSweepCountForGameTest(attacker)==1,"Targeted Lunge activates Whirlwind and leaves one sweep credit.");
-  OathstrikeService.recordBasicHitForGameTest(attacker,nextSweep,now+2L);float secondBefore=secondLunge.getHealth();OathstrikeService.recordTargetedLungeHitForGameTest(attacker,secondLunge);
+  OathstrikeService.recordBasicHitForGameTest(attacker,nextSweep,now+3L);float secondBefore=secondLunge.getHealth();OathstrikeService.recordTargetedLungeHitForGameTest(attacker,secondLunge,now+4L);
   h.assertTrue(secondLunge.getHealth()<secondBefore&&OathstrikeService.getWhirlwindSweepCountForGameTest(attacker)==1,"One new basic hit plus the Whirlwind credit enables the next activation.");
   h.assertTrue(OathstrikeService.getWhirlwindCooldownTicks()==0,"Whirlwind has no timer-based cooldown.");h.succeed();
  }
@@ -722,10 +722,10 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(boss.hasLineOfSight(target),"The Lunge test fixtures must have line of sight.");
   h.assertTrue(OathstrikeService.executeLunge(boss,target,h.getLevel()),"The non-player boss starts the same targeted Lunge dash executor used by players.");
   target.setPos(origin.getX()+2.5D,origin.getY(),origin.getZ()+.5D);float before=target.getHealth();
-  OathstrikeService.executeWhirlwind(boss,h.getLevel());
-  OathstrikeService.recordBasicHitForGameTest(boss,target);
-  OathstrikeService.recordBasicHitForGameTest(boss,target);
-  OathstrikeService.recordTargetedLungeHitForGameTest(boss,target);
+  long now=h.getLevel().getGameTime();
+  OathstrikeService.recordBasicHitForGameTest(boss,target,now);
+  OathstrikeService.recordBasicHitForGameTest(boss,target,now+1L);
+  OathstrikeService.recordTargetedLungeHitForGameTest(boss,target,now+2L);
   h.assertTrue(target.getHealth()<before,"The non-player boss activates shared Whirlwind after two basic hits and a targeted Lunge.");
   h.assertTrue(OathstrikeService.getWhirlwindCooldownTicks()==0,"Boss Whirlwind also has no time-based cooldown.");
   h.succeed();
@@ -865,11 +865,11 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   LeylineSavedData bank=LeylineSavedData.get(player.level().getServer());bank.recordExperience(player.getUUID(),240,1000);long now=h.getLevel().getGameTime();
   OathstrikeService.recordSweepAttackForGameTest(player,sweepOne,now);OathstrikeService.recordSweepAttackForGameTest(player,sweepTwo,now+1L);
   h.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(player)==2&&bank.getBalance(player.getUUID()).bank()==16,"Two sweeps against different targets prepare Whirlwind without activating it.");
-  float firstBefore=lungeOne.getHealth();OathstrikeService.recordTargetedLungeHitForGameTest(player,lungeOne);
+  float firstBefore=lungeOne.getHealth();OathstrikeService.recordTargetedLungeHitForGameTest(player,lungeOne,now+2L);
   h.assertTrue(lungeOne.getHealth()<firstBefore&&bank.getBalance(player.getUUID()).bank()==8&&OathstrikeService.getWhirlwindSweepCountForGameTest(player)==1,"Lunge triggers Whirlwind; Whirlwind leaves one sweep credit.");
-  OathstrikeService.recordTargetedLungeHitForGameTest(player,lungeNext);
+  OathstrikeService.recordTargetedLungeHitForGameTest(player,lungeNext,now+3L);
   h.assertTrue(bank.getBalance(player.getUUID()).bank()==8&&OathstrikeService.getWhirlwindSweepCountForGameTest(player)==1,"Lunge itself is not a sweep and cannot trigger the next Whirlwind.");
-  OathstrikeService.recordSweepAttackForGameTest(player,sweepNext,now+2L);float secondBefore=lungeNext.getHealth();OathstrikeService.recordTargetedLungeHitForGameTest(player,lungeNext);
+  OathstrikeService.recordSweepAttackForGameTest(player,sweepNext,now+4L);float secondBefore=lungeNext.getHealth();OathstrikeService.recordTargetedLungeHitForGameTest(player,lungeNext,now+5L);
   h.assertTrue(lungeNext.getHealth()<secondBefore&&bank.getBalance(player.getUUID()).bank()==0&&OathstrikeService.getWhirlwindSweepCountForGameTest(player)==1,"One new sweep plus the previous Whirlwind credit enables the next Lunge-triggered Whirlwind.");
   h.assertTrue(OathstrikeService.getWhirlwindCooldownTicks()==0,"Whirlwind has no timer-based cooldown.");h.succeed();
  }

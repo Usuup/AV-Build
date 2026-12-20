@@ -252,6 +252,7 @@ public final class OathstrikeService {
  static void recordBasicHitForGameTest(LivingEntity attacker,LivingEntity target){recordBasicHit(attacker,target);}
  static void recordBasicHitForGameTest(LivingEntity attacker,LivingEntity target,long tick){recordBasicHit(attacker,target,tick);}
  static void recordTargetedLungeHitForGameTest(LivingEntity attacker,LivingEntity target){recordTargetedLungeHit(attacker,target);}
+ static void recordTargetedLungeHitForGameTest(LivingEntity attacker,LivingEntity target,long tick){recordTargetedLungeHit(attacker,target,tick);}
  static boolean activateComboWhirlwindForGameTest(LivingEntity attacker){return tryActivateComboWhirlwind(attacker)>0;}
  static int getCounterAttackWindowTicks(){return COUNTER_ATTACK_WINDOW_TICKS;}
  static boolean hasCounterAttackForGameTest(LivingEntity defender){return defender!=null&&COUNTER_ATTACKS.containsKey(defender.getUUID());}
@@ -486,9 +487,9 @@ public final class OathstrikeService {
   state.sweepHits=Math.min(WHIRLWIND_SWEEP_THRESHOLD,state.sweepHits+1);
   state.lastSweepTick=now;state.lastHitTick=now;
  }
- private static void recordTargetedLungeHit(LivingEntity attacker,LivingEntity target){
+ private static void recordTargetedLungeHit(LivingEntity attacker,LivingEntity target){recordTargetedLungeHit(attacker,target,attacker==null?0L:attacker.level().getGameTime());}
+ private static void recordTargetedLungeHit(LivingEntity attacker,LivingEntity target,long now){
   if(!isWhirlwindComboTarget(attacker,target)||getLivingOathstrikeLevel(attacker)<4)return;
-  long now=attacker.level().getGameTime();
   WhirlwindComboState state=WHIRLWIND_COMBOS.computeIfAbsent(attacker.getUUID(),ignored->new WhirlwindComboState());
   if(state.lastHitTick>0L&&now-state.lastHitTick>100L)state.reset();
   // Lunge is the trigger, not a sweep credit. Two sweep credits must already exist.

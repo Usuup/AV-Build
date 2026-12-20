@@ -1739,22 +1739,22 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
                 "Two Sweeping Attacks against different targets prepare Whirlwind but do not activate it yet.");
 
         float firstLungeBefore = firstLungeTarget.getHealth();
-        OathstrikeService.recordTargetedLungeHitForGameTest(player, firstLungeTarget);
+        OathstrikeService.recordTargetedLungeHitForGameTest(player, firstLungeTarget, now + 3L);
         helper.assertTrue(bank.getBalance(player.getUUID()).bank() == 8
                         && OathstrikeService.getWhirlwindSweepCountForGameTest(player) == 1
                         && firstLungeTarget.getHealth() < firstLungeBefore,
                 "A successful Targeted Lunge triggers Whirlwind and the Whirlwind contributes one sweep credit.");
 
-        OathstrikeService.recordTargetedLungeHitForGameTest(player, secondLungeTarget);
+        OathstrikeService.recordTargetedLungeHitForGameTest(player, secondLungeTarget, now + 4L);
         helper.assertTrue(bank.getBalance(player.getUUID()).bank() == 8
                         && OathstrikeService.getWhirlwindSweepCountForGameTest(player) == 1,
                 "Lunge itself is not a sweep and cannot immediately trigger a second Whirlwind.");
 
-        OathstrikeService.recordSweepAttackForGameTest(player, secondSweep, now + 3L);
+        OathstrikeService.recordSweepAttackForGameTest(player, secondSweep, now + 5L);
         helper.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(player) == 2,
                 "One additional Sweeping Attack combines with the prior Whirlwind credit.");
         float secondLungeBefore = secondLungeTarget.getHealth();
-        OathstrikeService.recordTargetedLungeHitForGameTest(player, secondLungeTarget);
+        OathstrikeService.recordTargetedLungeHitForGameTest(player, secondLungeTarget, now + 6L);
         helper.assertTrue(bank.getBalance(player.getUUID()).bank() == 0
                         && OathstrikeService.getWhirlwindSweepCountForGameTest(player) == 1
                         && secondLungeTarget.getHealth() < secondLungeBefore,
@@ -1992,16 +1992,16 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(attacker) == 2,
                 "Two successful basic hits against different targets prepare the non-player Whirlwind.");
         float firstBefore = firstLungeTarget.getHealth();
-        OathstrikeService.recordTargetedLungeHitForGameTest(attacker, firstLungeTarget);
+        OathstrikeService.recordTargetedLungeHitForGameTest(attacker, firstLungeTarget, now + 2L);
         helper.assertTrue(firstLungeTarget.getHealth() < firstBefore
                         && OathstrikeService.getWhirlwindSweepCountForGameTest(attacker) == 1,
                 "The targeted Lunge triggers Whirlwind and leaves one Whirlwind sweep credit.");
 
-        OathstrikeService.recordBasicHitForGameTest(attacker, nextSweepTarget, now + 2L);
+        OathstrikeService.recordBasicHitForGameTest(attacker, nextSweepTarget, now + 3L);
         helper.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(attacker) == 2,
                 "One new basic hit combines with the prior Whirlwind credit.");
         float secondBefore = secondLungeTarget.getHealth();
-        OathstrikeService.recordTargetedLungeHitForGameTest(attacker, secondLungeTarget);
+        OathstrikeService.recordTargetedLungeHitForGameTest(attacker, secondLungeTarget, now + 4L);
         helper.assertTrue(secondLungeTarget.getHealth() < secondBefore
                         && OathstrikeService.getWhirlwindSweepCountForGameTest(attacker) == 1,
                 "A second targeted Lunge triggers the next Whirlwind without a timer cooldown.");
