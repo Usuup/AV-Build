@@ -71,6 +71,7 @@ public final class ArcaneVault implements ModInitializer {
             OathboundService.restoreSoulbound(player);
             KarshaService.onPlayerJoin(player);
             OathkeeperStage3Service.onJoin(player);
+            OverworldSanctuaryService.onPlayerJoin(player);
             OathboundQuestService.syncPlayer(player);
             PenchantProgressIntegration.onPlayerJoin(player);
             Identifier rootId = Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree/root");

@@ -19,15 +19,21 @@ public final class OverworldSanctuarySavedData extends SavedData {
         ).apply(i, Location::new));
     }
 
-    public record Plan(int x, int y, int z, long seed, List<Integer> completedFragments) {
+    public record Plan(int x, int y, int z, long seed, List<Integer> completedFragments,
+                       boolean generationStarted) {
         private static final Codec<Plan> CODEC = RecordCodecBuilder.create(i -> i.group(
                 Codec.INT.fieldOf("x").forGetter(Plan::x),
                 Codec.INT.fieldOf("y").forGetter(Plan::y),
                 Codec.INT.fieldOf("z").forGetter(Plan::z),
                 Codec.LONG.fieldOf("seed").forGetter(Plan::seed),
                 Codec.list(Codec.INT).optionalFieldOf("completed_fragments", List.of())
-                        .forGetter(Plan::completedFragments)
+                        .forGetter(Plan::completedFragments),
+                Codec.BOOL.optionalFieldOf("generation_started", false).forGetter(Plan::generationStarted)
         ).apply(i, Plan::new));
+
+        public Plan(int x, int y, int z, long seed, List<Integer> completedFragments) {
+            this(x, y, z, seed, completedFragments, false);
+        }
 
         public Plan {
             completedFragments = completedFragments == null ? List.of() : List.copyOf(completedFragments);
@@ -89,7 +95,7 @@ public final class OverworldSanctuarySavedData extends SavedData {
 
     public boolean addPlan(int x, int y, int z, long seed) {
         if (locations.contains(new Location(x, y, z)) || containsPlan(x, y, z)) return false;
-        plans.add(new Plan(x, y, z, seed, List.of()));
+        plans.add(new Plan(x, y, z, seed, List.of(), false));
         setDirty();
         return true;
     }
@@ -103,13 +109,31 @@ public final class OverworldSanctuarySavedData extends SavedData {
         return false;
     }
 
+    public boolean isGenerationStarted(int x, int y, int z) {
+        Plan plan = getPlan(x, y, z);
+        return plan != null && plan.generationStarted();
+    }
+
+    public boolean markGenerationStarted(int x, int y, int z) {
+        for (int i = 0; i < plans.size(); i++) {
+            Plan plan = plans.get(i);
+            if (plan.x() != x || plan.y() != y || plan.z() != z || plan.generationStarted()) continue;
+            plans.set(i, new Plan(plan.x(), plan.y(), plan.z(), plan.seed(),
+                    plan.completedFragments(), true));
+            setDirty();
+            return true;
+        }
+        return false;
+    }
+
     public boolean markFragmentGenerated(int x, int y, int z, int fragmentId) {
         for (int i = 0; i < plans.size(); i++) {
             Plan plan = plans.get(i);
             if (plan.x() != x || plan.y() != y || plan.z() != z || plan.hasCompletedFragment(fragmentId)) continue;
             List<Integer> completed = new ArrayList<>(plan.completedFragments());
             completed.add(fragmentId);
-            plans.set(i, new Plan(plan.x(), plan.y(), plan.z(), plan.seed(), completed));
+            plans.set(i, new Plan(plan.x(), plan.y(), plan.z(), plan.seed(), completed,
+                    plan.generationStarted()));
             setDirty();
             return true;
         }

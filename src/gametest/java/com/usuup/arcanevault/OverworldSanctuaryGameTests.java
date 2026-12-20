@@ -16,6 +16,28 @@ import net.minecraft.world.phys.AABB;
 
 public final class OverworldSanctuaryGameTests implements CustomTestMethodInvoker {
     @GameTest
+    public void sanctuaryLazyGenerationUsesFiveHundredTwelveBlockTriggerAndStickyStartedState(GameTestHelper helper) {
+        BlockPos sanctuary = new BlockPos(8_000, 70, -3_000);
+        BlockPos outside = new BlockPos(8_000, 70, -2_487);
+        BlockPos boundary = new BlockPos(8_000, 70, -2_488);
+        helper.assertTrue(!OverworldSanctuaryService.isWithinGenerationDistanceForGameTest(sanctuary, outside),
+                "A player 513 blocks away must not start Sanctuary generation.");
+        helper.assertTrue(OverworldSanctuaryService.isWithinGenerationDistanceForGameTest(sanctuary, boundary),
+                "A player exactly 512 horizontal blocks away must start Sanctuary generation.");
+
+        OverworldSanctuarySavedData data = OverworldSanctuarySavedData.get(helper.getLevel().getServer());
+        int x = 18_765, y = 70, z = -12_345;
+        helper.assertTrue(data.addPlan(x, y, z, 0x512L), "A pending Sanctuary plan must be saved.");
+        helper.assertTrue(!data.isGenerationStarted(x, y, z),
+                "A newly saved plan must remain dormant until the trigger is reached.");
+        helper.assertTrue(data.markGenerationStarted(x, y, z) && data.isGenerationStarted(x, y, z),
+                "Crossing the trigger must persist the started state.");
+        helper.assertTrue(!data.markGenerationStarted(x, y, z),
+                "Once started, generation state must remain sticky and cannot be reset by leaving the area.");
+        helper.succeed();
+    }
+
+    @GameTest
     public void sanctuaryPlacementRequiresFiveThousandBlocksFromSpawnAndOtherSanctuaries(GameTestHelper helper) {
         BlockPos spawn = new BlockPos(0, 64, 0);
         var existing = List.of(new OverworldSanctuarySavedData.Location(10_000, 64, 0));

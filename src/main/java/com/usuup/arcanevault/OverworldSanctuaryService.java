@@ -70,9 +70,9 @@ public final class OverworldSanctuaryService {
     private static final long MINIMUM_DISTANCE_SQUARED = (long) MINIMUM_DISTANCE_BLOCKS * MINIMUM_DISTANCE_BLOCKS;
     private static final long MINIMUM_PLAYER_DISTANCE_SQUARED = (long) MINIMUM_PLAYER_DISTANCE_BLOCKS * MINIMUM_PLAYER_DISTANCE_BLOCKS;
     private static final Identifier TEMPLATE_ID = Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "oathkeeper_arena");
-    private static final int AUTO_PLACEMENT_INTERVAL_TICKS = 1_200;
-    private static final int AUTO_PLACEMENT_OFFSET_MIN = 620;
-    private static final int AUTO_PLACEMENT_OFFSET_MAX = 720;
+    private static final int INITIAL_PLAN_RETRY_INTERVAL_TICKS = 1_200;
+    public static final int GENERATION_TRIGGER_DISTANCE_BLOCKS = 512;
+    private static final int INITIAL_LOCATION_MAX_DISTANCE_BLOCKS = 10_000;
     private static final int GATE_OFFSET_Z = 38;
     private static final int GATE_RUNE_COUNT = 5;
     private static final String GATE_SWORD_NAME = "ArcaneVault Sanctuary Gate Sword";
@@ -128,6 +128,40 @@ public final class OverworldSanctuaryService {
                                         })))));
     }
 
+    public static void onPlayerJoin(ServerPlayer player) {
+        if (player == null || !(player.level() instanceof ServerLevel level)
+                || !level.dimension().equals(Level.OVERWORLD)) return;
+        OverworldSanctuarySavedData data = OverworldSanctuarySavedData.get(level.getServer());
+        if (!data.getLocations().isEmpty()) return;
+        tryCreateInitialPlan(level);
+    }
+
+    private static boolean tryCreateInitialPlan(ServerLevel level) {
+        if (level == null || !level.dimension().equals(Level.OVERWORLD)) return false;
+        OverworldSanctuarySavedData data = OverworldSanctuarySavedData.get(level.getServer());
+        if (!data.getLocations().isEmpty()) return false;
+        BlockPos spawn = level.getRespawnData().pos();
+        for (int attempt = 0; attempt < 64; attempt++) {
+            double angle = level.getRandom().nextDouble() * Math.PI * 2.0D;
+            int distance = MINIMUM_DISTANCE_BLOCKS
+                    + level.getRandom().nextInt(INITIAL_LOCATION_MAX_DISTANCE_BLOCKS - MINIMUM_DISTANCE_BLOCKS + 1);
+            int x = spawn.getX() + (int) Math.round(Math.cos(angle) * distance);
+            int z = spawn.getZ() + (int) Math.round(Math.sin(angle) * distance);
+            int floorY = level.getChunkSource().getGenerator().getBaseHeight(x, z,
+                    Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, level, level.getChunkSource().randomState()) - 1;
+            if (createSanctuaryPlan(level, new BlockPos(x, floorY, z))) return true;
+        }
+        ArcaneVault.LOGGER.warn("Could not select an initial Overworld Sanctuary location after 64 candidates; will retry later.");
+        return false;
+    }
+
+    private static boolean isWithinGenerationDistance(BlockPos location, BlockPos player) {
+        long dx = (long) location.getX() - player.getX();
+        long dz = (long) location.getZ() - player.getZ();
+        long triggerSquared = (long) GENERATION_TRIGGER_DISTANCE_BLOCKS * GENERATION_TRIGGER_DISTANCE_BLOCKS;
+        return dx * dx + dz * dz <= triggerSquared;
+    }
+
     private static int locate(CommandSourceStack source) {
         if (!source.getLevel().dimension().equals(Level.OVERWORLD)) {
             source.sendFailure(Component.literal("Sanctuary locations are stored in the Overworld."));
@@ -145,9 +179,15 @@ public final class OverworldSanctuaryService {
                     double dx = location.x() - sx, dz = location.z() - sz;
                     return dx * dx + dz * dz;
                 })).orElseThrow();
+        OverworldSanctuarySavedData.Plan nearestPlan = OverworldSanctuarySavedData.get(source.getServer())
+                .getPlan(nearest.x(), nearest.y(), nearest.z());
+        String generationStatus = nearestPlan == null ? "legacy location"
+                : nearestPlan.generationStarted() ? "generation started; resumes as chunks load"
+                : "planned; generation starts within " + GENERATION_TRIGGER_DISTANCE_BLOCKS + " blocks";
         source.sendSuccess(() -> Component.literal("Nearest Void Arena Sanctuary: "
                 + nearest.x() + " " + nearest.y() + " " + nearest.z()
-                + " (total recorded: " + locations.size() + ").").withStyle(ChatFormatting.AQUA), false);
+                + " (" + generationStatus + "; total recorded: " + locations.size() + ").")
+                .withStyle(ChatFormatting.AQUA), false);
         return 1;
     }
 
@@ -171,7 +211,8 @@ public final class OverworldSanctuaryService {
         }
         source.sendSuccess(() -> Component.literal("Registered Scattered Ruins plan at "
                 + center.getX() + " " + center.getY() + " " + center.getZ()
-                + ". Fragments appear as their chunks are naturally loaded.").withStyle(ChatFormatting.GREEN), true);
+                + ". Generation begins within " + GENERATION_TRIGGER_DISTANCE_BLOCKS
+                + " blocks; unloaded chunks are processed when naturally loaded.").withStyle(ChatFormatting.GREEN), true);
         return 1;
     }
 
@@ -180,33 +221,23 @@ public final class OverworldSanctuaryService {
         tickGateActivations(server, level);
         processChunkLoadQueue(level, 1);
         processFragmentQueue(level, MAX_PLACEMENT_OPERATIONS_PER_TICK - 1);
-        if (level.getGameTime() % AUTO_PLACEMENT_INTERVAL_TICKS != 0L) return;
-
         OverworldSanctuarySavedData data = OverworldSanctuarySavedData.get(server);
-        for (OverworldSanctuarySavedData.Location location : data.getLocations()) {
-            BlockPos anchor = gateAnchor(new BlockPos(location.x(), location.y(), location.z()));
-            for (int chunkX = (anchor.getX() - 2) >> 4; chunkX <= (anchor.getX() + 2) >> 4; chunkX++) {
-                for (int chunkZ = (anchor.getZ() - 1) >> 4; chunkZ <= (anchor.getZ() + 1) >> 4; chunkZ++) {
-                    enqueueChunkLoadCandidate(new ChunkPos(chunkX, chunkZ));
-                }
-            }
+
+        for (OverworldSanctuarySavedData.Plan plan : data.getPlans()) {
+            if (plan.generationStarted()) continue;
+            boolean nearby = level.players().stream().filter(ServerPlayer::isAlive)
+                    .anyMatch(player -> isWithinGenerationDistance(
+                            new BlockPos(plan.x(), plan.y(), plan.z()), player.blockPosition()));
+            if (!nearby || !data.markGenerationStarted(plan.x(), plan.y(), plan.z())) continue;
+            OverworldSanctuarySavedData.Plan startedPlan = data.getPlan(plan.x(), plan.y(), plan.z());
+            queueLoadedPlanChunks(level, startedPlan);
+            ArcaneVault.LOGGER.info("Lazy Sanctuary generation started at {}, {}, {} after a player entered the {}-block trigger radius.",
+                    plan.x(), plan.y(), plan.z(), GENERATION_TRIGGER_DISTANCE_BLOCKS);
         }
 
-        BlockPos spawn = level.getRespawnData().pos();
-        for (ServerPlayer player : level.players()) {
-            if (!player.isAlive() || horizontalDistanceSquared(player.blockPosition(), spawn) < MINIMUM_DISTANCE_SQUARED) continue;
-            BlockPos playerPos = player.blockPosition();
-            for (int attempt = 0; attempt < 12; attempt++) {
-                double angle = level.getRandom().nextDouble() * Math.PI * 2.0D;
-                int distance = AUTO_PLACEMENT_OFFSET_MIN
-                        + level.getRandom().nextInt(AUTO_PLACEMENT_OFFSET_MAX - AUTO_PLACEMENT_OFFSET_MIN + 1);
-                int gateX = playerPos.getX() + (int) Math.round(Math.cos(angle) * distance);
-                int gateZ = playerPos.getZ() + (int) Math.round(Math.sin(angle) * distance);
-                int floorY = level.getChunkSource().getGenerator().getBaseHeight(gateX, gateZ,
-                        Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, level, level.getChunkSource().randomState()) - 1;
-                BlockPos center = new BlockPos(gateX, floorY, gateZ - GATE_OFFSET_Z);
-                if (createSanctuaryPlan(level, center)) return;
-            }
+        if (level.getGameTime() % INITIAL_PLAN_RETRY_INTERVAL_TICKS == 0L
+                && data.getLocations().isEmpty() && !level.players().isEmpty()) {
+            tryCreateInitialPlan(level);
         }
     }
 
@@ -249,7 +280,6 @@ public final class OverworldSanctuaryService {
         long seed = level.getSeed() ^ center.asLong();
         if (!data.addPlan(center.getX(), center.getY(), center.getZ(), seed)) return false;
         SCATTER_LAYOUT_CACHE.remove(new PlanKey(center.getX(), center.getY(), center.getZ(), seed));
-        queueLoadedPlanChunks(level, data.getPlan(center.getX(), center.getY(), center.getZ()));
         return true;
     }
 
@@ -297,6 +327,7 @@ public final class OverworldSanctuaryService {
         if (level == null || !level.dimension().equals(Level.OVERWORLD)) return;
         OverworldSanctuarySavedData data = OverworldSanctuarySavedData.get(level.getServer());
         for (OverworldSanctuarySavedData.Plan plan : data.getPlans()) {
+            if (!plan.generationStarted()) continue;
             for (FragmentPlacement fragment : getScatterLayout(plan)) {
                 if (data.isFragmentGenerated(plan.x(), plan.y(), plan.z(), fragment.fragmentId())) continue;
                 FragmentJob job = new FragmentJob(plan.x(), plan.y(), plan.z(), plan.seed(), fragment.fragmentId());
@@ -348,6 +379,8 @@ public final class OverworldSanctuaryService {
     private static void ensureLoadedGates(ServerLevel level, ChunkPos changedChunk) {
         OverworldSanctuarySavedData data = OverworldSanctuarySavedData.get(level.getServer());
         for (OverworldSanctuarySavedData.Location location : data.getLocations()) {
+            OverworldSanctuarySavedData.Plan plan = data.getPlan(location.x(), location.y(), location.z());
+            if (plan != null && !plan.generationStarted()) continue;
             BlockPos center = new BlockPos(location.x(), location.y(), location.z());
             BlockPos anchor = gateAnchor(center);
             if (PROCESSED_GATE_POSITIONS.contains(anchor.asLong())) continue;
@@ -623,6 +656,10 @@ public final class OverworldSanctuaryService {
                 level.playSound(null,a.anchor,SoundEvents.WITHER_SPAWN,SoundSource.BLOCKS,0.65F,1.5F);
                 OathkeeperStage3Service.requestGateConfirmation(p,a.anchor);GATE_ACTIVATIONS.remove(id);}
         }
+    }
+
+    static boolean isWithinGenerationDistanceForGameTest(BlockPos location, BlockPos player) {
+        return isWithinGenerationDistance(location, player);
     }
 
     static boolean isLocationAllowedForGameTest(BlockPos center, BlockPos spawn,
