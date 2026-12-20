@@ -260,7 +260,7 @@ public final class OverworldSanctuaryService {
 
     private static void enqueueChunkLoadCandidate(ChunkPos chunkPos) {
         if (chunkPos == null) return;
-        long key = chunkPos.toLong();
+        long key = ((long) chunkPos.x() & 0xffffffffL) | ((long) chunkPos.z() << 32);
         if (QUEUED_CHUNK_LOADS.add(key)) CHUNK_LOAD_QUEUE.add(key);
     }
 
@@ -271,7 +271,7 @@ public final class OverworldSanctuaryService {
             Long key = CHUNK_LOAD_QUEUE.poll();
             if (key == null) break;
             QUEUED_CHUNK_LOADS.remove(key);
-            ChunkPos chunkPos = new ChunkPos(key);
+            ChunkPos chunkPos = new ChunkPos((int) (key & 0xffffffffL), (int) (key >> 32));
             enqueueReadyFragments(level, chunkPos);
             ensureLoadedGates(level, chunkPos);
             processed++;
