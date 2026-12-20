@@ -16,8 +16,12 @@ from typing import Any
 
 
 ELYTRA_ENCHANTMENTS = {
-    "tailwind": "minecraft:chests/trial_chambers/reward_rare",
-    "thermal_glide": "minecraft:chests/nether_bridge",
+    "tailwind": [
+        "minecraft:chests/trial_chambers/reward",
+        "minecraft:chests/trial_chambers/reward_unique",
+        "minecraft:chests/trial_chambers/reward_ominous",
+    ],
+    "thermal_glide": ["minecraft:chests/nether_bridge"],
 }
 QUARRY_ENCHANTMENT = "quarry"
 PRESERVATION_ENCHANTMENT = "preservation"
@@ -195,7 +199,7 @@ def validate_penchant_definition(root: Path, name: str) -> None:
 
 
 def validate_loot_modification(
-    root: Path, name: str, expected_target: str, profile: str
+    root: Path, name: str, expected_targets: list[str], profile: str
 ) -> None:
     path = root / "data" / "arcanevault" / "penchant" / "loot_modification" / f"{name}.json"
     data = require_object(load_json(path), str(path))
@@ -204,7 +208,7 @@ def validate_loot_modification(
     require(isinstance(targets, list) and targets, f"{path}.targets: expected a non-empty array")
     for index, target in enumerate(targets):
         require_resource_id(target, f"{path}.targets[{index}]")
-    require(targets == [expected_target], f"{path}.targets: expected {[expected_target]}")
+    require(targets == expected_targets, f"{path}.targets: expected {expected_targets}")
 
     pools = data.get("pools")
     require(isinstance(pools, list) and len(pools) == 1, f"{path}.pools: expected one appended pool")
@@ -216,8 +220,9 @@ def validate_loot_modification(
     if profile in ("release", "approved"):
         require(len(entries) == 2, f"{path}: expected empty + enchanted book entries")
         empty = require_object(entries[0], f"{path}.entries[0]")
-        require(empty.get("type") == "minecraft:empty" and empty.get("weight") == 19,
-                f"{path}: approved empty entry must retain weight 19")
+        expected_empty, expected_book = (1, 1) if name == "tailwind" else (11, 9)
+        require(empty.get("type") == "minecraft:empty" and empty.get("weight") == expected_empty,
+                f"{path}: approved empty entry must have weight {expected_empty}")
         book = require_object(entries[1], f"{path}.entries[1]")
     elif profile == "test-100":
         require(len(entries) == 1, f"{path}: test profile must have only a guaranteed book entry")
@@ -226,7 +231,7 @@ def validate_loot_modification(
         raise ValidationError(f"Unsupported loot profile: {profile}")
 
     require(book.get("type") == "minecraft:item", f"{path}: book entry must be an item")
-    require(book.get("name") == "minecraft:book" and book.get("weight") == 1,
+    require(book.get("name") == "minecraft:book" and book.get("weight") == (1 if profile == "test-100" else expected_book),
             f"{path}: enchanted-book entry must be minecraft:book with weight 1")
 
     modifier = require_object(book.get("modifier"), f"{path}.entries[0].modifier")
@@ -523,7 +528,7 @@ def validate_build_profile(root: Path, profile: str) -> None:
     except OSError as error:
         raise ValidationError(f"{path}: could not read profile metadata: {error}") from error
 
-    expected = 1.0 if profile == "test-100" else 0.07
+    expected = 1.0 if profile == "test-100" else 0.50
     require(properties.get("profile") == profile,
             f"{path}: expected profile={profile}, found {properties.get('profile')!r}")
     try:
@@ -778,10 +783,10 @@ def main() -> int:
         load_json(path)
 
     profile = "release" if args.loot_profile == "approved" else args.loot_profile
-    for name, target in ELYTRA_ENCHANTMENTS.items():
+    for name, targets in ELYTRA_ENCHANTMENTS.items():
         validate_native_enchantment(root, name)
         validate_penchant_definition(root, name)
-        validate_loot_modification(root, name, target, profile)
+        validate_loot_modification(root, name, targets, profile)
 
     validate_build_profile(root, profile)
     validate_quarry_enchantment(root)
