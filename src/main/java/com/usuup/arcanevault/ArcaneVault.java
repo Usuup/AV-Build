@@ -74,6 +74,7 @@ public final class ArcaneVault implements ModInitializer {
             OathkeeperStage3Service.onJoin(player);
             OverworldSanctuaryService.onPlayerJoin(player);
             OathboundQuestService.syncPlayer(player);
+            OathstrikeProgressionService.syncPlayer(player);
             PenchantProgressIntegration.onPlayerJoin(player);
             Identifier rootId = Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree/root");
             AdvancementHolder root = server.getAdvancements().get(rootId);
@@ -86,6 +87,7 @@ public final class ArcaneVault implements ModInitializer {
             OathboundService.restoreSoulbound(newPlayer);
             OathkeeperStage3Service.onJoin(newPlayer);
             OathboundQuestService.syncPlayer(newPlayer);
+            OathstrikeProgressionService.syncPlayer(newPlayer);
         });
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
