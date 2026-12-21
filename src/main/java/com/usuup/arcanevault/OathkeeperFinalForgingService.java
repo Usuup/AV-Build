@@ -113,10 +113,6 @@ public final class OathkeeperFinalForgingService {
             player.sendSystemMessage(Component.literal("All five Stage 2 oaths and a Stage 3 victory must belong to this exact sword UUID.").withStyle(ChatFormatting.RED));
             return false;
         }
-        if (OathstrikeEnchantment.getLevel(sword) != OathstrikeEnchantment.MAX_LEVEL - 1) {
-            player.sendSystemMessage(Component.literal("Final Forging requires Oathstrike IV on the registered Oathbound Sword.").withStyle(ChatFormatting.RED));
-            return false;
-        }
         if (isStage4Forged(player, sword) || sigilSlot < 0 || sigilSlot >= player.getInventory().getContainerSize()
                 || findBoundSigilSlot(player, weaponId, player.getUUID()) != sigilSlot) {
             player.sendSystemMessage(Component.literal("The Sigil or sword ownership validation failed; nothing was consumed.").withStyle(ChatFormatting.RED));
@@ -255,20 +251,13 @@ public final class OathkeeperFinalForgingService {
     public static ItemStack createFinalForgingPreview(Player player, ItemStack target, ItemStack sigil) {
         if (player == null || target == null || target.isEmpty() || target.getCount() != 1
                 || !OathboundService.isOathbound(target)
-                || OathstrikeEnchantment.getLevel(target) != OathstrikeEnchantment.MAX_LEVEL - 1
                 || isMarkedAscended(target) || !OathkeepersSigilItem.isBoundSigil(sigil)) return ItemStack.EMPTY;
         UUID weapon = OathboundService.getWeaponUuid(target);
         if (weapon == null || !matchesBoundSigil(player.getUUID(), weapon, sigil)) return ItemStack.EMPTY;
         ItemStack preview = target.copy();
         ItemEnchantments current = target.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
-        Holder<Enchantment> oathstrike = null;
-        for (Holder<Enchantment> holder : current.keySet()) {
-            if (holder.is(OathstrikeEnchantment.KEY)) {
-                oathstrike = holder;
-                break;
-            }
-        }
-        if (oathstrike == null) return ItemStack.EMPTY;
+        Holder<Enchantment> oathstrike = player.level().registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
         ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(current);
         enchantments.set(oathstrike, 1);
         preview.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
@@ -283,7 +272,6 @@ public final class OathkeeperFinalForgingService {
     public static boolean canTakeFinalForging(Player player, ItemStack target, ItemStack sigil) {
         if (!(player instanceof ServerPlayer serverPlayer) || serverPlayer.isRemoved()
                 || serverPlayer.isSpectator() || !OathboundService.isOathbound(target)
-                || OathstrikeEnchantment.getLevel(target) != OathstrikeEnchantment.MAX_LEVEL - 1
                 || !matchesBoundSigil(serverPlayer.getUUID(), OathboundService.getWeaponUuid(target), sigil)) return false;
         UUID weapon = OathboundService.getWeaponUuid(target);
         MinecraftServer server = serverPlayer.level().getServer();

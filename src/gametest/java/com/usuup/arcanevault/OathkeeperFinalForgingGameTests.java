@@ -41,11 +41,6 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
             tag.putString(OathboundService.WEAPON_UUID, weapon.toString());
             tag.putString(OathboundService.WEAPON_STATE, "unawakened");
         });
-        Holder<Enchantment> oathstrike = player.level().registryAccess()
-                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
-        ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-        enchantments.set(oathstrike, OathstrikeEnchantment.MAX_LEVEL - 1);
-        sword.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
         return sword;
     }
 
@@ -126,7 +121,7 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
     }
 
     @GameTest
-    public void finalForgingConsumesMatchingSigilAndPermanentlySetsOathstrikeFive(GameTestHelper helper) {
+    public void finalForgingConsumesMatchingSigilAndStartsSwordOathstrikeOne(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         UUID weapon = UUID.randomUUID();
         completeStage2(player, weapon);
@@ -174,8 +169,8 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
                 "A Sigil bound to another owner UUID must be rejected.");
         helper.assertTrue(!player.getInventory().getItem(1).isEmpty(),
                 "An owner-mismatched Sigil must not be consumed.");
-        helper.assertTrue(OathstrikeEnchantment.getLevel(player.getMainHandItem()) == 1 - 1,
-                "Rejected attempts must leave Oathstrike IV unchanged.");
+        helper.assertTrue(OathstrikeEnchantment.getLevel(player.getMainHandItem()) == 0,
+                "Rejected attempts must leave the unenchanted Oathbound Sword unchanged.");
         helper.succeed();
     }
 
@@ -192,17 +187,8 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
             tag.putString(OathboundService.WEAPON_UUID, weapon.toString());
             tag.putString(OathboundService.WEAPON_STATE, "unawakened");
         });
-        Holder<Enchantment> oathstrike = player.level().registryAccess()
-                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
-        ItemEnchantments.Mutable diamondEnchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-        diamondEnchantments.set(oathstrike, OathstrikeEnchantment.MAX_LEVEL - 1);
-        diamond.set(DataComponents.ENCHANTMENTS, diamondEnchantments.toImmutable());
-
         ItemStack netherite = new ItemStack(Items.NETHERITE_SWORD);
         OathboundService.copyIdentity(diamond, netherite);
-        ItemEnchantments.Mutable upgradedEnchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-        upgradedEnchantments.set(oathstrike, OathstrikeEnchantment.MAX_LEVEL - 1);
-        netherite.set(DataComponents.ENCHANTMENTS, upgradedEnchantments.toImmutable());
         player.setItemInHand(InteractionHand.MAIN_HAND, netherite);
         player.getInventory().setItem(1, createSigil(weapon, player.getUUID()));
 
@@ -243,9 +229,9 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
         ItemStack preview = OathkeeperFinalForgingService.createFinalForgingPreview(player, sword, sigil);
         helper.assertTrue(!preview.isEmpty(), "A matching Stage 3 Sigil must create the Stage 4 Anvil preview.");
         helper.assertTrue(OathstrikeEnchantment.getLevel(preview) == 1,
-                "The Anvil preview must display Oathstrike I.");
-        helper.assertTrue(OathstrikeEnchantment.getLevel(sword) == OathstrikeEnchantment.MAX_LEVEL - 1,
-                "Preview generation must not mutate the input Oathstrike IV sword.");
+                "The Anvil preview must display Sword Oathstrike I.");
+        helper.assertTrue(OathstrikeEnchantment.getLevel(sword) == 0,
+                "Preview generation must not mutate the unenchanted input Oathbound Sword.");
         helper.assertTrue(!sigil.isEmpty(), "Preview generation must not consume the Sigil.");
         helper.assertTrue(OathkeeperFinalForgingService.FINAL_FORGING_XP_COST == 500,
                 "Stage 4 Final Forging must advertise a fixed 500 XP-level cost.");
