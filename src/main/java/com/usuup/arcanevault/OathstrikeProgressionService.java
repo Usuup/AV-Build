@@ -23,7 +23,7 @@ import java.util.UUID;
 /** Quest progression and Advancement-gated level unlocks for Sword Oathstrike. */
 public final class OathstrikeProgressionService {
     private static final int PARRY_GOAL = 50, COUNTER_KILL_GOAL = 20;
-    private static final int STRIKE_KILL_GOAL = 100, LUNGE_DISTANCE_GOAL = 500;
+    private static final int STRIKE_KILL_GOAL = 250, LUNGE_DISTANCE_GOAL = 1000;
     private static final int WHIRLWIND_KILL_GOAL = 200;
     private static final Map<UUID, MarkedKill> COUNTER_KILLS = new HashMap<>();
     private static final Map<UUID, MarkedKill> STRIKE_KILLS = new HashMap<>();
@@ -44,6 +44,7 @@ public final class OathstrikeProgressionService {
         OathstrikeQuestSavedData data = OathstrikeQuestSavedData.get(player.level().getServer());
         if (data != null) data.reset(player.getUUID());
         award(player, "talent_tree/skill/offensive/oathstrike");
+        syncPlayer(player);
         notify(player, "Sword Oathstrike I unlocked. Master Parry to progress.");
     }
 
@@ -62,6 +63,7 @@ public final class OathstrikeProgressionService {
         if (progress.parries < PARRY_GOAL) {
             progress.parries++;
             data.markDirty();
+            syncPlayer(player);
             if (progress.parries == PARRY_GOAL) notify(player, "Parry mastery complete: 50 / 50.");
         }
     }
@@ -116,8 +118,9 @@ public final class OathstrikeProgressionService {
         }
         data.markDirty();
         if (level == 1 && p.counterKills == COUNTER_KILL_GOAL) notify(player, "Attack Counter mastery complete: 20 / 20.");
-        if (level == 2 && p.strikeKills == STRIKE_KILL_GOAL) notify(player, "Strike mastery complete: 100 / 100.");
+        if (level == 2 && p.strikeKills == STRIKE_KILL_GOAL) notify(player, "Strike mastery complete: 250 / 250.");
         if (level == 4 && p.whirlwindKills == WHIRLWIND_KILL_GOAL) notify(player, "Whirlwind mastery complete: 200 / 200.");
+        syncPlayer(player);
     }
 
     public static void beginLunge(ServerPlayer player, long now) {
@@ -139,9 +142,12 @@ public final class OathstrikeProgressionService {
             OathstrikeQuestSavedData.PlayerProgress progress = data.get(player.getUUID());
             double previous = progress.lungeDistance;
             progress.lungeDistance = Math.min(LUNGE_DISTANCE_GOAL, previous + distance);
-            if (progress.lungeDistance != previous) data.markDirty();
+            if (progress.lungeDistance != previous) {
+                data.markDirty();
+                if ((int) previous != (int) progress.lungeDistance || progress.lungeDistance >= LUNGE_DISTANCE_GOAL) syncPlayer(player);
+            }
             if (previous < LUNGE_DISTANCE_GOAL && progress.lungeDistance >= LUNGE_DISTANCE_GOAL) {
-                notify(player, "Lunge mastery complete: 500 / 500 blocks.");
+                notify(player, "Lunge mastery complete: 1000 / 1000 blocks.");
             }
         }
         if (now >= travel.expiresAt) LUNGE_TRAVEL.remove(player.getUUID());
@@ -193,6 +199,7 @@ public final class OathstrikeProgressionService {
         notify(player, masteredLevel == 4
                 ? "Sword Oathstrike V unlocked: Samsara. Oathstrike progression complete."
                 : "Sword Oathstrike " + (masteredLevel + 1) + " unlocked.");
+        syncPlayer(player);
         return true;
     }
 
@@ -234,13 +241,20 @@ public final class OathstrikeProgressionService {
     private static String progressText(int level, OathstrikeQuestSavedData.PlayerProgress p) {
         return switch (level) {
             case 1 -> "Parry " + p.parries + "/50; Attack Counter kills " + p.counterKills + "/20.";
-            case 2 -> "Strike kills while its effect is active: " + p.strikeKills + "/100.";
-            case 3 -> "Lunge distance: " + (int) p.lungeDistance + "/500 blocks.";
+            case 2 -> "Strike kills while its effect is active: " + p.strikeKills + "/250.";
+            case 3 -> "Lunge distance: " + (int) p.lungeDistance + "/1000 blocks.";
             case 4 -> "Whirlwind kills: " + p.whirlwindKills + "/200.";
             default -> "No mastery objective.";
         };
     }
 
+    public static void syncPlayer(ServerPlayer player) {
+        if (player == null || player.isRemoved()) return;
+        OathstrikeQuestSavedData.PlayerProgress p = OathstrikeQuestSavedData.get(player.level().getServer()).get(player.getUUID());
+        ServerPlayNetworking.send(player, new OathstrikeQuestSyncPayload(p.parries, p.counterKills, p.strikeKills, p.lungeDistance, p.whirlwindKills));
+    }
+    public static int getStrikeKillGoalForGameTest() { return STRIKE_KILL_GOAL; }
+    public static int getLungeDistanceGoalForGameTest() { return LUNGE_DISTANCE_GOAL; }
     private static void notify(ServerPlayer player, String message) {
         player.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.GOLD), true);
     }
