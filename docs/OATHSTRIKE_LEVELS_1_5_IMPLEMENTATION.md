@@ -683,3 +683,17 @@ These values are covered by the Oathstrike and aggregate ArcaneVault GameTests. 
 - If the Leyline bank can pay for one Whirlwind but not both Swirl activations, one Whirlwind is produced and the two-stack state is retained for a later Lunge. No unpaid activation is executed.
 - Player melee hits and Sweeping Attacks no longer generate Whirlwind stacks. Non-player Oathstrike combo behavior is unchanged.
 - Added a GameTest for the exact one → one → double → double sequence, stack carry-over, and Leyline XP cost. Automated Build/GameTest and in-client checks are pending.
+
+
+## 2.8.1 Oathstrike mastery and delayed Whirlwind hotfix — 21 December 2026
+
+This hotfix supersedes the earlier Stage 4.9/2.8.0 mastery target values for Sword Oathstrike II and III.
+
+- Strike mastery now requires **250 hostile kills while Strike is unlocked**. Every direct player hit against a hostile target is marked for mastery, regardless of whether the random Strike Critical proc occurs; only a final kill by that same player is counted.
+- Lunge mastery now requires **1,000 cumulative horizontal blocks** travelled during accepted Lunge tracking windows.
+- Other mastery targets remain unchanged: Parry 50, Attack Counter kills 20, and Whirlwind kills 200.
+- Mastery progress is server-authoritative and synchronized to the client. The Advancement hover tooltip for each Oathstrike mastery node and the Sword Oathstrike item tooltip show numeric current/target values only; no progress bars are used.
+- Player Lunge schedules its Whirlwind follow-up **two server ticks (0.1 seconds)** after activation.
+- Direct Whirlwind hits may trigger Strike Critical. Lunge damage and Thorns reflection cannot. Strike does not require vanilla jump-critical conditions.
+- To offset the added Strike interaction, Whirlwind inherits 50% of Sharpness/Smite/Bane bonus damage, Fire Aspect duration, and Knockback strength instead of 75%. Its existing base damage and radius remain unchanged.
+
