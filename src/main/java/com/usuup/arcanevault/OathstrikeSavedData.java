@@ -23,7 +23,12 @@ public final class OathstrikeSavedData extends SavedData {
   Codec.LONG.optionalFieldOf("samsaraCooldownUntil",0L).forGetter(p->p.samsaraCooldownUntil),
   Codec.INT.optionalFieldOf("samsaraQuestCycles",0).forGetter(p->p.samsaraQuestCycles),
   Codec.INT.optionalFieldOf("activeCycleKills",0).forGetter(p->p.activeCycleKills),
-  Codec.LONG.optionalFieldOf("activeCycleDeadline",0L).forGetter(p->p.activeCycleDeadline)
+  Codec.LONG.optionalFieldOf("activeCycleDeadline",0L).forGetter(p->p.activeCycleDeadline),
+  Codec.LONG.optionalFieldOf("parryCooldownUntil",0L).forGetter(p->p.parryCooldownUntil),
+  Codec.INT.optionalFieldOf("lungeCharges",3).forGetter(p->p.lungeCharges),
+  Codec.LONG.optionalFieldOf("lungeLastUseTick",Long.MIN_VALUE).forGetter(p->p.lungeLastUseTick),
+  Codec.LONG.optionalFieldOf("lungeNextRechargeTick",0L).forGetter(p->p.lungeNextRechargeTick),
+  Codec.INT.optionalFieldOf("lungeCurrentRechargeTicks",30).forGetter(p->p.lungeCurrentRechargeTicks)
  ).apply(i,PlayerProgress::new));
  private static final Codec<Map<String,PlayerProgress>> PLAYER_MAP_CODEC=Codec.unboundedMap(Codec.STRING,PROGRESS_CODEC);
  private static final Codec<OathstrikeSavedData> CODEC=PLAYER_MAP_CODEC.xmap(OathstrikeSavedData::new,data->data.players);
@@ -36,10 +41,11 @@ public final class OathstrikeSavedData extends SavedData {
  public void markDirty(){setDirty();}
  public static final class PlayerProgress {
   public int karma,samsaraOrbXpRemainder,parryCount,parryStunKills,strikeCritKills,lungeStreak,bestLungeStreak,sweepAttackCount,whirlwindMastery,samsaraQuestCycles,activeCycleKills;
-  public long whirlwindCooldownUntil,samsaraCooldownUntil,activeCycleDeadline;
+  public long whirlwindCooldownUntil,samsaraCooldownUntil,activeCycleDeadline,parryCooldownUntil,lungeLastUseTick=Long.MIN_VALUE,lungeNextRechargeTick;
+  public int lungeCharges=3,lungeCurrentRechargeTicks=30;
   public PlayerProgress(){}
-  public PlayerProgress(int karma,int samsaraOrbXpRemainder,int parryCount,int parryStunKills,int strikeCritKills,int lungeStreak,int bestLungeStreak,int sweepAttackCount,long whirlwindCooldownUntil,int whirlwindMastery,long samsaraCooldownUntil,int samsaraQuestCycles,int activeCycleKills,long activeCycleDeadline){
-   this.karma=Math.max(0,Math.min(100,karma));this.samsaraOrbXpRemainder=Math.max(0,Math.min(4,samsaraOrbXpRemainder));this.parryCount=Math.max(0,parryCount);this.parryStunKills=Math.max(0,parryStunKills);this.strikeCritKills=Math.max(0,strikeCritKills);this.lungeStreak=Math.max(0,lungeStreak);this.bestLungeStreak=Math.max(0,bestLungeStreak);this.sweepAttackCount=Math.max(0,sweepAttackCount);this.whirlwindCooldownUntil=whirlwindCooldownUntil;this.whirlwindMastery=Math.max(0,whirlwindMastery);this.samsaraCooldownUntil=samsaraCooldownUntil;this.samsaraQuestCycles=Math.max(0,samsaraQuestCycles);this.activeCycleKills=Math.max(0,activeCycleKills);this.activeCycleDeadline=activeCycleDeadline;
+  public PlayerProgress(int karma,int samsaraOrbXpRemainder,int parryCount,int parryStunKills,int strikeCritKills,int lungeStreak,int bestLungeStreak,int sweepAttackCount,long whirlwindCooldownUntil,int whirlwindMastery,long samsaraCooldownUntil,int samsaraQuestCycles,int activeCycleKills,long activeCycleDeadline,long parryCooldownUntil,int lungeCharges,long lungeLastUseTick,long lungeNextRechargeTick,int lungeCurrentRechargeTicks){
+   this.karma=Math.max(0,Math.min(100,karma));this.samsaraOrbXpRemainder=Math.max(0,Math.min(4,samsaraOrbXpRemainder));this.parryCount=Math.max(0,parryCount);this.parryStunKills=Math.max(0,parryStunKills);this.strikeCritKills=Math.max(0,strikeCritKills);this.lungeStreak=Math.max(0,lungeStreak);this.bestLungeStreak=Math.max(0,bestLungeStreak);this.sweepAttackCount=Math.max(0,sweepAttackCount);this.whirlwindCooldownUntil=whirlwindCooldownUntil;this.whirlwindMastery=Math.max(0,whirlwindMastery);this.samsaraCooldownUntil=samsaraCooldownUntil;this.samsaraQuestCycles=Math.max(0,samsaraQuestCycles);this.activeCycleKills=Math.max(0,activeCycleKills);this.activeCycleDeadline=activeCycleDeadline;this.parryCooldownUntil=Math.max(0L,parryCooldownUntil);this.lungeCharges=Math.max(0,Math.min(3,lungeCharges));this.lungeLastUseTick=lungeLastUseTick;this.lungeNextRechargeTick=Math.max(0L,lungeNextRechargeTick);this.lungeCurrentRechargeTicks=Math.max(1,Math.min(12000,lungeCurrentRechargeTicks));
   }
  }
 }
