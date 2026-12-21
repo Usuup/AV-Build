@@ -318,19 +318,19 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
                         && OathstrikeEnchantment.getLevel(sword) == 2,
                 "Completing Parry and Attack Counter mastery unlocks Strike II.");
 
-        OathstrikeProgressionService.setQuestProgressForGameTest(player, 50, 20, 100, 0, 0);
+        OathstrikeProgressionService.setQuestProgressForGameTest(player, 50, 20, 250, 0, 0);
         helper.assertTrue(OathstrikeProgressionService.unlockForGameTest(player,
                         "arcanevault:talent_tree/skill/offensive/oathstrike_2")
                         && OathstrikeEnchantment.getLevel(sword) == 3,
-                "Completing 100 Strike kills unlocks Lunge III.");
+                "Completing 250 Strike kills unlocks Lunge III.");
 
-        OathstrikeProgressionService.setQuestProgressForGameTest(player, 50, 20, 100, 500, 0);
+        OathstrikeProgressionService.setQuestProgressForGameTest(player, 50, 20, 250, 1000, 0);
         helper.assertTrue(OathstrikeProgressionService.unlockForGameTest(player,
                         "arcanevault:talent_tree/skill/offensive/oathstrike_3")
                         && OathstrikeEnchantment.getLevel(sword) == 4,
-                "Completing 500 blocks of Lunge travel unlocks Whirlwind IV.");
+                "Completing 1000 blocks of Lunge travel unlocks Whirlwind IV.");
 
-        OathstrikeProgressionService.setQuestProgressForGameTest(player, 50, 20, 100, 500, 200);
+        OathstrikeProgressionService.setQuestProgressForGameTest(player, 50, 20, 250, 1000, 200);
         helper.assertTrue(OathstrikeProgressionService.unlockForGameTest(player,
                         "arcanevault:talent_tree/skill/offensive/oathstrike_4")
                         && OathstrikeEnchantment.getLevel(sword) == 5,
