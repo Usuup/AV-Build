@@ -1,10 +1,19 @@
-# ArcaneVault 2.8.0 — Stable Build/Test Mirror
+# ArcaneVault 2.8.1 — Stable Build/Test Mirror
 
 An enchantment-focused Fabric mod for Minecraft Java Edition 26.3.
 
-**Stable release: 2.8.0 (20 December 2026).** This public repository is the audited build/test mirror, not the development source. The latest mirrored source snapshot is `79babb9ab77e58703fcc179d59e3f6d3ff6846af`. Release implementation details and the authoritative design remain in the private `Usuup/ArcaneVault` repository.
+**Stable release: 2.8.1 (21 December 2026).** This public repository is the audited build/test mirror, not the development source. The latest mirrored source snapshot is `9c11cd02a8aa165b34877e9a55c3ae3bd21b00ea`. Release implementation details and the authoritative design remain in the private `Usuup/ArcaneVault` repository.
 
 ArcaneVault 2.0.0 is rebuilt from the `oathbound` gameplay foundation. This release line contains five implemented enchantments and their gameplay systems. The legacy Gacha Repair system, custom Talent screens, inventory buttons, and GUI demo catalogue are not part of this branch.
+
+## Oathstrike 2.8.1 hotfix
+
+- Strike mastery: 250 hostile kills while Strike is unlocked.
+- Lunge mastery: 1,000 cumulative blocks.
+- Other mastery targets are unchanged.
+- Oathstrike node hover tooltips and the weapon tooltip show numeric progress only.
+- Lunge is followed by Whirlwind after 0.1 seconds. Whirlwind hits can trigger Strike; Thorns cannot.
+- Whirlwind inherits 50% of enchantment bonus damage, Fire Aspect duration, and Knockback.
 
 ## Enchantments
 
