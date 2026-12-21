@@ -23,7 +23,7 @@ jobs:
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
           case "$UPSTREAM" in
-            79babb9ab77e58703fcc179d59e3f6d3ff6846af) ;;
+            79babb9ab77e58703fcc179d59e3f6d3ff6846af|9c11cd02a8aa165b34877e9a55c3ae3bd21b00ea) ;;
             f490ecf42cdbb72fd17452b53a085c42598b65d1) ;;
             aed3cfb4955a7554e8ad27c063f93e22cc96215f) ;;
             52a3ce4304e1c0a632ecb8486763d8fc17f02c81) ;;
@@ -110,12 +110,12 @@ jobs:
         run: |
           set -euo pipefail
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          JAR=build/libs/arcane-vault-2.8.0.jar
+          JAR=build/libs/arcane-vault-2.8.1.jar
           test -s "$JAR"
           for entry in fabric.mod.json arcanevault-build.properties arcanevault.mixins.json resourcepacks/talent_tree/pack.mcmeta resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/root.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_1.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_2.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_3.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/utility/alveus.json data/arcanevault/recipe/wellspring_vessel.json assets/arcanevault/items/wellspring_vessel.json data/arcanevault/enchantment/quarry.json data/arcanevault/enchantment/thermal_glide.json data/arcanevault/enchantment/tailwind.json data/arcanevault/enchantment/preservation.json data/arcanevault/enchantment/leyline.json data/arcanevault/tags/item/leyline_supported.json data/arcanevault/enchantment/oathstrike.json data/arcanevault/enchantment/oathvolley.json data/arcanevault/recipe/oathkeepers_heirloom.json data/arcanevault/recipe/egapple.json data/arcanevault/dimension/void_arena.json data/arcanevault/dimension_type/void_arena.json data/minecraft/worldgen/world_preset/normal.json resourcepacks/void_arena/pack.mcmeta resourcepacks/void_arena/data/arcanevault/dimension/void_arena.json resourcepacks/void_arena/data/arcanevault/dimension_type/void_arena.json resourcepacks/void_arena/data/minecraft/worldgen/world_preset/normal.json data/arcanevault/structure/oathkeeper_arena.nbt assets/arcanevault/items/damaged_heirloom.json assets/arcanevault/items/oathkeepers_heirloom.json assets/arcanevault/items/oathkeepers_sigil.json assets/arcanevault/items/karsha.json assets/arcanevault/lang/id_id.json data/penchant/tags/enchantment/disabled.json data/penchant/tags/enchantment/no_leveling.json assets/arcanevault/sounds.json assets/arcanevault/sounds/enchantment/oathstrike/parry.ogg resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_1.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_2.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_3.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_4.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_5.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_6.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_7.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_8.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_9.json resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/skill/offensive/oathstrike_10.json; do
             jar tf "$JAR" | grep -Fxq "$entry"
           done
-          for class in ArcaneVault ArcaneVaultBuildProfile QuarryEnchantment ElytraEnchantments PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting AlveusRepairService AlveusUnlockPayload PenchantProgressIntegration LeylineClientInput LeylineNetworking LeylineReleasePayload LeylineItemFlexData LeylineItemFlexCommands WellspringVesselItem WellspringVesselService WellspringUnlockPayload OathstrikeClientInput OathstrikeEnchantment OathstrikeLungePayload OathstrikeNetworking OathstrikeParryPayload OathstrikeSavedData OathstrikeQuestSavedData OathstrikeProgressionService OathstrikeUnlockPayload OathstrikeService OathstrikeSounds OathboundSavedData OathboundService OathboundQuestService OathboundQuestNetworking OathboundQuestSyncPayload OathboundRemnantSavedData OathboundRemnantService OathvolleyEnchantment OathvolleyService OathvolleyActivationPayload OathvolleyClientInput OathvolleyClientNetworking OathvolleyHud OathvolleyHudState OathvolleyHudSyncPayload OathstrikeClientNetworking OathstrikeHud OathstrikeHudState OathstrikeHudSyncPayload SamsaraClientState SamsaraStatusSyncPayload DamagedHeirloomItem VoidArenaDimensions VoidArenaSavedData VoidArenaService OathkeeperStage3SavedData OathkeeperStage3Service OathkeeperFinalForgingService OathkeepersHeirloomItem OathkeepersSigilItem OverworldSanctuarySavedData OverworldSanctuaryService; do
+          for class in ArcaneVault ArcaneVaultBuildProfile QuarryEnchantment ElytraEnchantments PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting AlveusRepairService AlveusUnlockPayload PenchantProgressIntegration LeylineClientInput LeylineNetworking LeylineReleasePayload LeylineItemFlexData LeylineItemFlexCommands WellspringVesselItem WellspringVesselService WellspringUnlockPayload OathstrikeClientInput OathstrikeEnchantment OathstrikeLungePayload OathstrikeNetworking OathstrikeParryPayload OathstrikeSavedData OathstrikeQuestSavedData OathstrikeQuestSyncPayload OathstrikeQuestClientState OathstrikeProgressionService OathstrikeUnlockPayload OathstrikeService OathstrikeSounds OathboundSavedData OathboundService OathboundQuestService OathboundQuestNetworking OathboundQuestSyncPayload OathboundRemnantSavedData OathboundRemnantService OathvolleyEnchantment OathvolleyService OathvolleyActivationPayload OathvolleyClientInput OathvolleyClientNetworking OathvolleyHud OathvolleyHudState OathvolleyHudSyncPayload OathstrikeClientNetworking OathstrikeHud OathstrikeHudState OathstrikeHudSyncPayload SamsaraClientState SamsaraStatusSyncPayload DamagedHeirloomItem VoidArenaDimensions VoidArenaSavedData VoidArenaService OathkeeperStage3SavedData OathkeeperStage3Service OathkeeperFinalForgingService OathkeepersHeirloomItem OathkeepersSigilItem OverworldSanctuarySavedData OverworldSanctuaryService; do
             jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/$class.class"
           done
           for class in AdvancementTabAccessor AdvancementsScreenAccessor AdvancementsScreenWindowMixin AdvancementsScreenZoomMixin AdvancementTabTypeLayoutMixin AdvancementTabZoomMixin AdvancementWidgetSelectionMixin TalentTreeNodeOrderMixin AdvancementTabEndGatewayBackgroundMixin TalentTreeVisibilityMixin LivingEntityOathstrikeMixin MinecraftOathstrikeLungeMixin PlayerOathstrikeAttackMixin PlayerRendererOathstrikeParryMixin AnvilBlockMixin AnvilMenuAccessor AnvilMenuMixin AnvilScreenMixin AbstractArrowAccessor AbstractContainerMenuAccessor ItemCombinerMenuAccessor ItemEntityOathboundMixin LivingEntityOathboundDeathMixin MobGoalSelectorAccessor RaidOathboundMixin SlotAccessor SmithingMenuMixin ZombieVillagerOathboundMixin; do
@@ -157,7 +157,7 @@ jobs:
             fi
           fi
           unzip -p "$JAR" fabric.mod.json | grep -q '"id": "arcanevault"'
-          unzip -p "$JAR" fabric.mod.json | grep -q '"version": "2.8.0"'
+          unzip -p "$JAR" fabric.mod.json | grep -q '"version": "2.8.1"'
           if unzip -p "$JAR" fabric.mod.json | grep -q '"icon"'; then
             echo "JAR metadata declares an icon that is intentionally excluded from this release." >&2
             exit 1
@@ -178,7 +178,7 @@ jobs:
       - name: Upload clearly labeled profile artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AV-release-ArcaneVault-2.8.0
-          path: build/libs/arcane-vault-2.8.0.jar
+          name: AV-release-ArcaneVault-2.8.1
+          path: build/libs/arcane-vault-2.8.1.jar
           if-no-files-found: error
           retention-days: 30
