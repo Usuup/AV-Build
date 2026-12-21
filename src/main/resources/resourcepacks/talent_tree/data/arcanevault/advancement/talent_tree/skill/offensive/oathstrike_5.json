@@ -6,74 +6,33 @@
     },
     "title": [
       {
-        "text": "Oathstrike Talent 5",
-        "color": "#FFD166",
-        "bold": true
+        "text": "Oathstrike V — Samsara",
+        "color": "#FFD166"
       }
     ],
     "description": [
       {
-        "text": "Jalur Talent: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Oathstrike",
-        "color": "#FFAA00"
-      },
-      {
-        "text": "\n",
+        "text": "Samsara terbuka otomatis setelah quest Whirlwind Level IV selesai dan node Level IV diklaim. Tidak ada quest tambahan. Progression Sword Oathstrike selesai.",
         "color": "#D4D8E8"
-      },
-      {
-        "text": "Progres: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Level 5 / 10",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Syarat: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Milestone Enchantment Oathstrike dan quest terkait. Validasi unlock serta efek Talent belum diaktifkan pada tahap struktur ini.",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Status: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Node struktur / placeholder.",
-        "color": "#FFAA00"
       }
     ],
-    "frame": "task",
+    "frame": "challenge",
     "show_toast": false,
     "announce_to_chat": false,
     "hidden": false,
     "position": {
       "x": 0,
-      "y": 1
+      "y": 6
     }
   },
   "criteria": {
-    "unimplemented": {
+    "automatic_samsara_unlock": {
       "trigger": "minecraft:impossible"
     }
   },
   "requirements": [
     [
-      "unimplemented"
+      "automatic_samsara_unlock"
     ]
   ]
 }

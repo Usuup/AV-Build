@@ -89,7 +89,7 @@ public final class OathkeeperFinalForgingService {
             return false;
         }
         if (isStage4Forged(player, sword)) {
-            player.sendSystemMessage(Component.literal("This Oathbound Sword has already reached its pinnacle: Oathstrike V is permanent.").withStyle(ChatFormatting.GOLD));
+            player.sendSystemMessage(Component.literal("This weapon has already completed Final Forge and unlocked Sword Oathstrike.").withStyle(ChatFormatting.GOLD));
             return false;
         }
         UUID weaponId = OathboundService.getWeaponUuid(sword);
@@ -140,13 +140,14 @@ public final class OathkeeperFinalForgingService {
             return false;
         }
 
-        enchantments.set(oathstrike, OathstrikeEnchantment.MAX_LEVEL);
+        enchantments.set(oathstrike, 1);
         sword.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
         CustomData.update(DataComponents.CUSTOM_DATA, sword, tag -> {
             tag.putBoolean(FORGED_MARKER, true);
             tag.putString(OathboundService.WEAPON_STATE, "ascended");
         });
         applyAscendedLore(sword);
+        OathstrikeProgressionService.onFinalForge(player, sword);
         player.getInventory().setChanged();
 
         ServerLevel level = (ServerLevel) player.level();
@@ -158,8 +159,8 @@ public final class OathkeeperFinalForgingService {
                 effectPos.getZ() + 0.5D, 18, 0.45D, 0.35D, 0.45D, 0.025D);
         level.sendParticles(ParticleTypes.CRIT, player.getX(), player.getY() + 1.0D,
                 player.getZ(), 24, 0.5D, 0.7D, 0.5D, 0.12D);
-        player.sendSystemMessage(Component.literal("FINAL FORGING COMPLETE — Oathstrike V is now permanently ascended.")
-                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        player.sendSystemMessage(Component.literal("FINAL FORGING COMPLETE — Sword Oathstrike I unlocked. Master its quest to unlock higher levels.")
+                .withStyle(ChatFormatting.GOLD));
         return true;
     }
 
@@ -216,14 +217,18 @@ public final class OathkeeperFinalForgingService {
     }
 
     private static void applyAscendedLore(ItemStack sword) {
+        sword.set(DataComponents.CUSTOM_NAME,
+                Component.literal("Sword Oathstrike").withStyle(ChatFormatting.GOLD)
+                        .withStyle(style -> style.withItalic(false)));
         List<Component> lore = new ArrayList<>();
         ItemLore oldLore = sword.get(DataComponents.LORE);
         if (oldLore != null) for (Component line : oldLore.lines()) {
             String plain = line.getString();
-            if (!plain.startsWith("Oathbound (") && !plain.startsWith("Stage 4") && !plain.startsWith("Oathstrike V —")) lore.add(line);
+            if (!plain.startsWith("Oathbound (") && !plain.startsWith("Stage 4")
+                    && !plain.startsWith("Oathstrike ")) lore.add(line);
         }
-        lore.add(Component.literal("Oathbound (Stage 4 — Ascended)").withStyle(ChatFormatting.GOLD));
-        lore.add(Component.literal("Oathstrike V — Permanent").withStyle(ChatFormatting.LIGHT_PURPLE));
+        lore.add(Component.literal("Sword Oathstrike").withStyle(ChatFormatting.GOLD));
+        lore.add(Component.literal("Oathstrike I").withStyle(ChatFormatting.LIGHT_PURPLE));
         sword.set(DataComponents.LORE, new ItemLore(lore));
         sword.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
     }
@@ -265,7 +270,7 @@ public final class OathkeeperFinalForgingService {
         }
         if (oathstrike == null) return ItemStack.EMPTY;
         ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(current);
-        enchantments.set(oathstrike, OathstrikeEnchantment.MAX_LEVEL);
+        enchantments.set(oathstrike, 1);
         preview.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
         CustomData.update(DataComponents.CUSTOM_DATA, preview, tag -> {
             tag.putBoolean(FORGED_MARKER, true);
@@ -295,28 +300,29 @@ public final class OathkeeperFinalForgingService {
         if (!canTakeFinalForging(player, target, sigil) || output == null || output.isEmpty()) return false;
         UUID weapon = OathboundService.getWeaponUuid(target);
         if (weapon == null || !weapon.equals(OathboundService.getWeaponUuid(output))
-                || OathstrikeEnchantment.getLevel(output) != OathstrikeEnchantment.MAX_LEVEL) return false;
+                || OathstrikeEnchantment.getLevel(output) != 1) return false;
         OathboundSavedData saved = OathboundSavedData.get(player.level().getServer());
         if (!saved.markStage4Forged(player.getUUID(), weapon)) return false;
         Holder<Enchantment> oathstrike = player.level().registryAccess()
                 .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
         ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(
                 output.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
-        enchantments.set(oathstrike, OathstrikeEnchantment.MAX_LEVEL);
+        enchantments.set(oathstrike, 1);
         output.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
         CustomData.update(DataComponents.CUSTOM_DATA, output, tag -> {
             tag.putBoolean(FORGED_MARKER, true);
             tag.putString(OathboundService.WEAPON_STATE, "ascended");
         });
         applyAscendedLore(output);
+        OathstrikeProgressionService.onFinalForge(player, output);
         ServerLevel level = (ServerLevel) player.level();
         BlockPos pos = player.blockPosition();
         level.playSound(null, pos, SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 1.4F, 0.75F);
         level.playSound(null, pos, SoundEvents.TRIDENT_THUNDER.value(), SoundSource.BLOCKS, 0.8F, 1.25F);
         level.sendParticles(ParticleTypes.WAX_ON, pos.getX()+0.5D, pos.getY()+1.0D, pos.getZ()+0.5D, 24, 0.5D, 0.4D, 0.5D, 0.06D);
         level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, pos.getX()+0.5D, pos.getY()+1.0D, pos.getZ()+0.5D, 12, 0.35D, 0.3D, 0.35D, 0.02D);
-        player.sendSystemMessage(Component.literal("FINAL FORGING COMPLETE — Oathstrike V is now permanently ascended.")
-                .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD));
+        player.sendSystemMessage(Component.literal("FINAL FORGING COMPLETE — Sword Oathstrike I unlocked. Master its quest to unlock higher levels.")
+                .withStyle(ChatFormatting.GOLD));
         return true;
     }
 }

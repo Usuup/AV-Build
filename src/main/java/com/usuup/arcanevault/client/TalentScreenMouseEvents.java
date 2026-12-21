@@ -1,6 +1,7 @@
 package com.usuup.arcanevault.client;
 
 import com.usuup.arcanevault.AlveusUnlockPayload;
+import com.usuup.arcanevault.OathstrikeUnlockPayload;
 import com.usuup.arcanevault.ArcaneVault;
 import com.usuup.arcanevault.mixin.AdvancementTabAccessor;
 import com.usuup.arcanevault.mixin.AdvancementsScreenAccessor;
@@ -100,6 +101,16 @@ public final class TalentScreenMouseEvents {
             return false;
         }
 
+        if (event.button() == 1 && oathstrikeMasteryLevel(id) > 0) {
+            if (ClientPlayNetworking.canSend(OathstrikeUnlockPayload.TYPE)) {
+                ClientPlayNetworking.send(new OathstrikeUnlockPayload(id.toString()));
+                showActionbar("Sword Oathstrike mastery unlock request sent");
+            } else {
+                showActionbar("Sword Oathstrike unlock unavailable: network channel missing");
+            }
+            return false;
+        }
+
         if (event.button() == 1 && "talent_tree/skill/utility/alveus".equals(id.getPath())) {
             if (ClientPlayNetworking.canSend(AlveusUnlockPayload.TYPE)) {
                 ClientPlayNetworking.send(new AlveusUnlockPayload());
@@ -111,6 +122,17 @@ public final class TalentScreenMouseEvents {
         }
 
         return true;
+    }
+
+    private static int oathstrikeMasteryLevel(Identifier id) {
+        if (!ArcaneVault.MOD_ID.equals(id.getNamespace())) return 0;
+        return switch (id.getPath()) {
+            case "talent_tree/skill/offensive/oathstrike_1" -> 1;
+            case "talent_tree/skill/offensive/oathstrike_2" -> 2;
+            case "talent_tree/skill/offensive/oathstrike_3" -> 3;
+            case "talent_tree/skill/offensive/oathstrike_4" -> 4;
+            default -> 0;
+        };
     }
 
     private static boolean isInsideCanvas(MouseButtonEvent event, int leftPos, int topPos) {

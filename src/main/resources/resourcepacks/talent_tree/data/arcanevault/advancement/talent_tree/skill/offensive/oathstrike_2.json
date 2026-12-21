@@ -6,55 +6,14 @@
     },
     "title": [
       {
-        "text": "Oathstrike Talent 2",
-        "color": "#FFD166",
-        "bold": true
+        "text": "Oathstrike II — Strike",
+        "color": "#FFD166"
       }
     ],
     "description": [
       {
-        "text": "Jalur Talent: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Oathstrike",
-        "color": "#FFAA00"
-      },
-      {
-        "text": "\n",
+        "text": "Quest Level II: Bunuh 100 Hostile Mob saat efek Strike aktif. Setelah terpenuhi, klik kanan node ini untuk membuka Oathstrike III — Lunge.",
         "color": "#D4D8E8"
-      },
-      {
-        "text": "Progres: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Level 2 / 10",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Syarat: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Milestone Enchantment Oathstrike dan quest terkait. Validasi unlock serta efek Talent belum diaktifkan pada tahap struktur ini.",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Status: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Node struktur / placeholder.",
-        "color": "#FFAA00"
       }
     ],
     "frame": "task",
@@ -63,17 +22,17 @@
     "hidden": false,
     "position": {
       "x": 0,
-      "y": 1
+      "y": 3
     }
   },
   "criteria": {
-    "unimplemented": {
+    "mastery_complete": {
       "trigger": "minecraft:impossible"
     }
   },
   "requirements": [
     [
-      "unimplemented"
+      "mastery_complete"
     ]
   ]
 }

@@ -138,17 +138,20 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
                 "A valid owner-bound Sigil must complete final forging.");
         helper.assertTrue(player.getInventory().getItem(1).isEmpty(),
                 "Exactly one matching Sigil must be consumed.");
-        helper.assertTrue(OathstrikeEnchantment.getLevel(player.getMainHandItem()) == OathstrikeEnchantment.MAX_LEVEL,
-                "The sword must permanently receive Oathstrike V.");
+        helper.assertTrue(OathstrikeEnchantment.getLevel(player.getMainHandItem()) == 1,
+                "The sword must begin Sword Oathstrike at Level I.");
         helper.assertTrue(OathboundFinalForgingState(player, weapon),
                 "Both the item component and OathboundSavedData must record Stage 4 ascension.");
         helper.assertTrue(OathboundService.isOathbound(player.getMainHandItem()),
                 "An ascended sword must retain its Oathbound identity.");
+        helper.assertTrue(player.getMainHandItem().get(DataComponents.CUSTOM_NAME) != null
+                        && "Sword Oathstrike".equals(player.getMainHandItem().get(DataComponents.CUSTOM_NAME).getString()),
+                "Final Forge renames the item to Sword Oathstrike.");
 
         helper.assertTrue(!OathkeeperFinalForgingService.performFinalForgingForGameTest(player, 1),
                 "A second final-forging attempt must be rejected.");
-        helper.assertTrue(OathstrikeEnchantment.getLevel(player.getMainHandItem()) == OathstrikeEnchantment.MAX_LEVEL,
-                "A rejected repeat attempt must not lower or otherwise alter Oathstrike V.");
+        helper.assertTrue(OathstrikeEnchantment.getLevel(player.getMainHandItem()) == 1,
+                "A rejected repeat attempt must not lower or otherwise alter Sword Oathstrike I.");
         helper.succeed();
     }
 
@@ -171,7 +174,7 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
                 "A Sigil bound to another owner UUID must be rejected.");
         helper.assertTrue(!player.getInventory().getItem(1).isEmpty(),
                 "An owner-mismatched Sigil must not be consumed.");
-        helper.assertTrue(OathstrikeEnchantment.getLevel(player.getMainHandItem()) == OathstrikeEnchantment.MAX_LEVEL - 1,
+        helper.assertTrue(OathstrikeEnchantment.getLevel(player.getMainHandItem()) == 1 - 1,
                 "Rejected attempts must leave Oathstrike IV unchanged.");
         helper.succeed();
     }
@@ -208,8 +211,8 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
                 "Smithing a registered Diamond Oathbound Sword into Netherite must preserve its independent UUID.");
         helper.assertTrue(OathkeeperFinalForgingService.performFinalForgingForGameTest(player, 1),
                 "A Smithing-upgraded Netherite Oathbound Sword must accept its matching Sigil.");
-        helper.assertTrue(OathstrikeEnchantment.getLevel(player.getMainHandItem()) == OathstrikeEnchantment.MAX_LEVEL,
-                "The upgraded Netherite Sword must permanently reach Oathstrike V.");
+        helper.assertTrue(OathstrikeEnchantment.getLevel(player.getMainHandItem()) == 1,
+                "The upgraded Netherite Sword must begin Sword Oathstrike at Level I.");
         helper.succeed();
     }
 
@@ -239,8 +242,8 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
 
         ItemStack preview = OathkeeperFinalForgingService.createFinalForgingPreview(player, sword, sigil);
         helper.assertTrue(!preview.isEmpty(), "A matching Stage 3 Sigil must create the Stage 4 Anvil preview.");
-        helper.assertTrue(OathstrikeEnchantment.getLevel(preview) == OathstrikeEnchantment.MAX_LEVEL,
-                "The Anvil preview must display Oathstrike V.");
+        helper.assertTrue(OathstrikeEnchantment.getLevel(preview) == 1,
+                "The Anvil preview must display Oathstrike I.");
         helper.assertTrue(OathstrikeEnchantment.getLevel(sword) == OathstrikeEnchantment.MAX_LEVEL - 1,
                 "Preview generation must not mutate the input Oathstrike IV sword.");
         helper.assertTrue(!sigil.isEmpty(), "Preview generation must not consume the Sigil.");
@@ -254,8 +257,8 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
 
         helper.assertTrue(OathkeeperFinalForgingService.commitFinalForging(player, sword, sigil, preview),
                 "Taking the Anvil result must commit permanent Stage 4 ascension.");
-        helper.assertTrue(OathstrikeEnchantment.getLevel(preview) == OathstrikeEnchantment.MAX_LEVEL,
-                "The taken output must retain Oathstrike V.");
+        helper.assertTrue(OathstrikeEnchantment.getLevel(preview) == 1,
+                "The taken output must retain Oathstrike I.");
         var custom = preview.get(DataComponents.CUSTOM_DATA);
         helper.assertTrue(custom != null && custom.copyTag().getBooleanOr("arcanevault:stage4_ascended", false),
                 "The output must carry the permanent Stage 4 marker.");
@@ -291,6 +294,67 @@ public final class OathkeeperFinalForgingGameTests implements CustomTestMethodIn
                 "A duplicate world drop must be removed after the inventory copy is restored.");
         helper.assertTrue(registry.takePendingSoulbound(owner.getUUID()).isEmpty(),
                 "A successfully restored sword must be removed from the pending Soulbound queue.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void swordOathstrikeMasteryUnlocksLevelsSequentiallyAndSamsaraAutomatically(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.DIAMOND_SWORD));
+        UUID weapon = OathboundService.initializeOathboundForAdmin(player);
+        helper.assertTrue(weapon != null, "The test sword receives a registered Oathbound identity.");
+
+        ItemStack sword = player.getMainHandItem();
+        CustomData.update(DataComponents.CUSTOM_DATA, sword, tag -> {
+            tag.putString(OathboundService.WEAPON_STATE, "ascended");
+            tag.putBoolean("arcanevault:stage4_ascended", true);
+        });
+        OathboundSavedData registry = OathboundSavedData.get(player.level().getServer());
+        helper.assertTrue(registry.markStage4Forged(player.getUUID(), weapon),
+                "The registered sword is marked as Final Forged.");
+        Holder<Enchantment> oathstrike = player.level().registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+        ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        enchantments.set(oathstrike, 1);
+        sword.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
+        sword.set(DataComponents.CUSTOM_NAME,
+                net.minecraft.network.chat.Component.literal("Sword Oathstrike")
+                        .withStyle(net.minecraft.ChatFormatting.GOLD)
+                        .withStyle(style -> style.withItalic(false)));
+        OathstrikeProgressionService.onFinalForge(player, sword);
+
+        helper.assertTrue(!OathstrikeProgressionService.unlockForGameTest(player,
+                        "arcanevault:talent_tree/skill/offensive/oathstrike_1"),
+                "Level II cannot unlock before both Level I objectives are complete.");
+        OathstrikeProgressionService.setQuestProgressForGameTest(player, 50, 20, 0, 0, 0);
+        helper.assertTrue(OathstrikeProgressionService.unlockForGameTest(player,
+                        "arcanevault:talent_tree/skill/offensive/oathstrike_1")
+                        && OathstrikeEnchantment.getLevel(sword) == 2,
+                "Completing Parry and Attack Counter mastery unlocks Strike II.");
+
+        OathstrikeProgressionService.setQuestProgressForGameTest(player, 50, 20, 100, 0, 0);
+        helper.assertTrue(OathstrikeProgressionService.unlockForGameTest(player,
+                        "arcanevault:talent_tree/skill/offensive/oathstrike_2")
+                        && OathstrikeEnchantment.getLevel(sword) == 3,
+                "Completing 100 Strike kills unlocks Lunge III.");
+
+        OathstrikeProgressionService.setQuestProgressForGameTest(player, 50, 20, 100, 500, 0);
+        helper.assertTrue(OathstrikeProgressionService.unlockForGameTest(player,
+                        "arcanevault:talent_tree/skill/offensive/oathstrike_3")
+                        && OathstrikeEnchantment.getLevel(sword) == 4,
+                "Completing 500 blocks of Lunge travel unlocks Whirlwind IV.");
+
+        OathstrikeProgressionService.setQuestProgressForGameTest(player, 50, 20, 100, 500, 200);
+        helper.assertTrue(OathstrikeProgressionService.unlockForGameTest(player,
+                        "arcanevault:talent_tree/skill/offensive/oathstrike_4")
+                        && OathstrikeEnchantment.getLevel(sword) == 5,
+                "Completing 200 Whirlwind kills unlocks Samsara V.");
+        var samsara = player.level().getServer().getAdvancements().get(
+                net.minecraft.resources.Identifier.fromNamespaceAndPath(
+                        ArcaneVault.MOD_ID, "talent_tree/skill/offensive/oathstrike_5"));
+        helper.assertTrue(samsara != null
+                        && player.getAdvancements().getOrStartProgress(samsara).isDone(),
+                "Samsara's Advancement is awarded automatically with no extra quest.");
         helper.succeed();
     }
 

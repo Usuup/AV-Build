@@ -56,6 +56,7 @@ public final class ArcaneVault implements ModInitializer {
         AlveusRepairService.register();
         OathstrikeSounds.register();
         OathstrikeService.register();
+        OathstrikeProgressionService.register();
         OathstrikeNetworking.register();
         OathvolleyService.register();
         OathboundQuestNetworking.register();

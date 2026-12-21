@@ -6,55 +6,14 @@
     },
     "title": [
       {
-        "text": "Oathstrike Talent 1",
-        "color": "#FFD166",
-        "bold": true
+        "text": "Oathstrike I — Parry",
+        "color": "#FFD166"
       }
     ],
     "description": [
       {
-        "text": "Jalur Talent: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Oathstrike",
-        "color": "#FFAA00"
-      },
-      {
-        "text": "\n",
+        "text": "Quest Level I: Berhasil Parry 50 kali DAN bunuh 20 Hostile Mob menggunakan Attack Counter. Setelah kedua syarat terpenuhi, klik kanan node ini untuk membuka Oathstrike II — Strike.",
         "color": "#D4D8E8"
-      },
-      {
-        "text": "Progres: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Level 1 / 10",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Syarat: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Milestone Enchantment Oathstrike dan quest terkait. Validasi unlock serta efek Talent belum diaktifkan pada tahap struktur ini.",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Status: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Node struktur / placeholder.",
-        "color": "#FFAA00"
       }
     ],
     "frame": "task",
@@ -63,17 +22,17 @@
     "hidden": false,
     "position": {
       "x": 0,
-      "y": 1
+      "y": 2
     }
   },
   "criteria": {
-    "unimplemented": {
+    "mastery_complete": {
       "trigger": "minecraft:impossible"
     }
   },
   "requirements": [
     [
-      "unimplemented"
+      "mastery_complete"
     ]
   ]
 }

@@ -167,6 +167,7 @@ public final class OathstrikeService {
   ItemStack weapon=p.getMainHandItem();
   float baseDamage=(float)p.getAttributeValue(Attributes.ATTACK_DAMAGE);
   if(baseDamage<=0.0F)return damage;
+  OathstrikeProgressionService.markStrikeProc(p,target);
   applyStrikeCriticalDurability(weapon,p);
   if(OathstrikeEnchantment.getLevel(p.getMainHandItem())>=5)addKarma(p,SAMSARA_STRIKE_KARMA);
   level.playSound(null,target.blockPosition(),SoundEvents.PLAYER_ATTACK_CRIT,SoundSource.PLAYERS,1.5F,0.9F);
@@ -361,6 +362,7 @@ public final class OathstrikeService {
   int xpSpent=getLungeXpCostForBalance(availableXp);
   if(xpSpent>0&&!leyline.spend(id,xpSpent))return;
   charges.consume(now,xpSpent);applyLungeBuff(p,xpSpent);
+  OathstrikeProgressionService.beginLunge(p,now);
   
   OathstrikeSavedData data=OathstrikeSavedData.get(p.level().getServer());OathstrikeSavedData.PlayerProgress progress=data.get(id);int streak=getLungeStreak(progress.lungeStreak,true);progress.lungeStreak=streak;progress.bestLungeStreak=Math.max(progress.bestLungeStreak,streak);data.markDirty();
   if(target!=null){
@@ -553,6 +555,7 @@ public final class OathstrikeService {
    if(!hit.add(target.getUUID()))continue;
    float enchantedDamage=EnchantmentHelper.modifyDamage(level,weapon,target,attackSource,base);
    float targetDamage=getWhirlwindDamage(base,edge,getWhirlwindEnchantmentDamageBonus(base,enchantedDamage));
+   OathstrikeProgressionService.markWhirlwindHit(attacker,target);
    WHIRLWIND_DAMAGE.set(true);boolean didHit;
    try{didHit=target.hurtServer(level,attackSource,targetDamage);}finally{WHIRLWIND_DAMAGE.set(false);}
    if(didHit){hitCount++;int fireTicks=getWhirlwindFireAspectDurationTicks(fireLevel);if(fireTicks>0)target.igniteForTicks(fireTicks);double knockback=getWhirlwindKnockbackStrength(knockLevel);if(knockback>0)target.knockback(knockback,attacker.getX()-target.getX(),attacker.getZ()-target.getZ(),attackSource,targetDamage);if(attacker instanceof ServerPlayer player&&OathstrikeEnchantment.getLevel(weapon)>=5)addKarma(player,SAMSARA_WHIRLWIND_KARMA);}
@@ -725,6 +728,7 @@ public final class OathstrikeService {
   if(entity instanceof ServerPlayer dead){LUNGE_DASHES.remove(dead.getUUID());}
   if(!(source.getEntity() instanceof ServerPlayer killer))return;
   UUID killerId=killer.getUUID();OathstrikeSavedData data=OathstrikeSavedData.get(killer.level().getServer());OathstrikeSavedData.PlayerProgress progress=data.get(killerId);
+  OathstrikeProgressionService.onEntityDeath(killer,entity);
   UUID parryOwner=PARRY_STUN_OWNERS.remove(entity.getUUID());if(killerId.equals(parryOwner)){progress.parryStunKills++;if(progress.parryStunKills>=100)killer.sendSystemMessage(Component.literal("Parry quest: 100 enemies defeated while stunned!"),true);}
   UUID strikeOwner=STRIKE_CRIT_OWNERS.remove(entity.getUUID());if(killerId.equals(strikeOwner)){progress.strikeCritKills++;if(progress.strikeCritKills>=700)killer.sendSystemMessage(Component.literal("Strike quest: 700 Strike Critical final blows!"),true);}
   if(OathstrikeEnchantment.getLevel(killer.getMainHandItem())>=1){LungeChargeState charges=LUNGE_CHARGES.computeIfAbsent(killerId,ignored->new LungeChargeState());charges.update(killer.level().getGameTime());charges.grantCharge(killer.level().getGameTime());}
@@ -817,7 +821,7 @@ public final class OathstrikeService {
   // Counter windows expire lazily against the defender's own dimension clock.
   for(ServerPlayer p:server.getPlayerList().getPlayers()){
    long now=p.level().getGameTime();UUID id=p.getUUID();
-   tickLungeDash(p,now);tickLungeFallTracking(p,now);
+   tickLungeDash(p,now);tickLungeFallTracking(p,now);OathstrikeProgressionService.tickLunge(p,now);
    tickWhirlwindAnimations(p);
       boolean showLungeHud=OathstrikeEnchantment.getLevel(p.getMainHandItem())>=3;
    boolean wasVisible=LUNGE_HUD_VISIBLE.getOrDefault(id,false);
@@ -935,6 +939,7 @@ public final class OathstrikeService {
    parryingPlayer.sendSystemMessage(Component.literal("PARRY!"),true);
    if(attacker!=null)PARRY_STUN_OWNERS.put(attacker.getUUID(),parryingPlayer.getUUID());
    OathstrikeSavedData data=OathstrikeSavedData.get(parryingPlayer.level().getServer());OathstrikeSavedData.PlayerProgress progress=data.get(parryingPlayer.getUUID());progress.parryCount++;
+    OathstrikeProgressionService.recordParry(parryingPlayer);
    if(OathstrikeEnchantment.getLevel(parryingPlayer.getMainHandItem())>=5)addKarma(parryingPlayer,SAMSARA_PARRY_KARMA);data.markDirty();
   }
  }
@@ -948,7 +953,11 @@ public final class OathstrikeService {
   if(!(found instanceof LivingEntity target)||!target.isAlive()||!target.getUUID().equals(state.targetId)||target.level()!=level)return false;
   Vec3 offset=target.position().subtract(defender.position());Vec3 horizontal=new Vec3(offset.x,0,offset.z);if(horizontal.lengthSqr()>1.0E-8D){double step=Math.min(2.5D,Math.max(0.0D,horizontal.length()-1.8D));if(step>0.0D)defender.move(MoverType.SELF,horizontal.normalize().scale(step));}
   if(defender.distanceTo(target)>6.0D)return false;
-  defender.connection.send(new ClientboundSetEntityMotionPacket(defender));defender.swing(InteractionHand.MAIN_HAND,SwingAnimation.DEFAULT,true);boolean hit=target.hurtServer(level,defender.damageSources().playerAttack(defender),1.0F);if(!hit)COUNTER_ATTACKS.remove(defender.getUUID());return hit;
+  defender.connection.send(new ClientboundSetEntityMotionPacket(defender));defender.swing(InteractionHand.MAIN_HAND,SwingAnimation.DEFAULT,true);
+   OathstrikeProgressionService.markCounterAttack(defender,target);
+   boolean hit=target.hurtServer(level,defender.damageSources().playerAttack(defender),1.0F);
+   if(!target.isDeadOrDying())OathstrikeProgressionService.cancelCounterAttackMark(target);
+   if(!hit)COUNTER_ATTACKS.remove(defender.getUUID());return hit;
  }
  private static void playCounterAttackEffects(ServerLevel level,LivingEntity defender,LivingEntity target){
   if(level==null||defender==null)return;
