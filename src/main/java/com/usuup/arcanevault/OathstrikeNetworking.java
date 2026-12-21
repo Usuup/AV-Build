@@ -9,6 +9,7 @@ public final class OathstrikeNetworking {
   PayloadTypeRegistry.serverboundPlay().register(OathvolleyActivationPayload.TYPE,OathvolleyActivationPayload.CODEC);
   ServerPlayNetworking.registerGlobalReceiver(OathvolleyActivationPayload.TYPE,(payload,context)->OathvolleyService.activate(context.player(),payload.ability()));
   PayloadTypeRegistry.clientboundPlay().register(SamsaraStatusSyncPayload.TYPE,SamsaraStatusSyncPayload.CODEC);
+  PayloadTypeRegistry.clientboundPlay().register(OathstrikeQuestSyncPayload.TYPE,OathstrikeQuestSyncPayload.CODEC);
   PayloadTypeRegistry.serverboundPlay().register(OathstrikeParryPayload.TYPE,OathstrikeParryPayload.CODEC);
   PayloadTypeRegistry.serverboundPlay().register(OathstrikeLungePayload.TYPE,OathstrikeLungePayload.CODEC);
   ServerPlayNetworking.registerGlobalReceiver(OathstrikeParryPayload.TYPE,(payload,context)->{if(payload.pressed())OathstrikeService.requestParry(context.player());else OathstrikeService.releaseParry(context.player());});
