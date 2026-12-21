@@ -60,8 +60,8 @@ public final class OathstrikeQuestSavedData extends SavedData {
                               double lungeDistance, int whirlwindKills) {
             this.parries = Math.max(0, Math.min(50, parries));
             this.counterKills = Math.max(0, Math.min(20, counterKills));
-            this.strikeKills = Math.max(0, Math.min(100, strikeKills));
-            this.lungeDistance = Math.max(0.0D, Math.min(500.0D, lungeDistance));
+            this.strikeKills = Math.max(0, Math.min(250, strikeKills));
+            this.lungeDistance = Math.max(0.0D, Math.min(1000.0D, lungeDistance));
             this.whirlwindKills = Math.max(0, Math.min(200, whirlwindKills));
         }
     }
