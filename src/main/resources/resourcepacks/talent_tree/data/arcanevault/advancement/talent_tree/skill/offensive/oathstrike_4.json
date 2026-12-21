@@ -7,12 +7,65 @@
     "title": [
       {
         "text": "Oathstrike IV — Whirlwind",
-        "color": "#FFD166"
+        "color": "#FFD166",
+        "bold": true
       }
     ],
     "description": [
       {
-        "text": "Quest Level IV: Bunuh 200 Hostile Mob menggunakan Whirlwind. Setelah terpenuhi, klik kanan node ini untuk membuka Oathstrike V — Samsara.",
+        "text": "Tipe: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Multi-level Talent",
+        "color": "#FFAA00"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Efek: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Membuka serangan Whirlwind setelah rangkaian serangan yang disyaratkan.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Prasyarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Sword Oathstrike IV belum terbuka; level saat ini harus III.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Syarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Kalahkan 200 Hostile Mob menggunakan Whirlwind.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Cara membuka: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Klik kanan node ini setelah syarat mastery terpenuhi.",
         "color": "#D4D8E8"
       }
     ],

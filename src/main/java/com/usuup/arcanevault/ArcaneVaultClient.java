@@ -35,15 +35,28 @@ public final class ArcaneVaultClient implements ClientModInitializer {
             appendQuarryTooltip(stack, lines);
             appendSamsaraTooltip(stack, lines);
             appendOathboundQuestTooltip(stack, lines);
+            removeDuplicateOathstrikeTooltipLines(stack, lines);
 
         });
+    }
+
+
+    static void removeDuplicateOathstrikeTooltipLines(ItemStack stack, java.util.List<Component> lines) {
+        if (OathstrikeEnchantment.getLevel(stack) <= 0 || lines == null || lines.size() < 2) return;
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (int i = 0; i < lines.size();) {
+            String plain = lines.get(i).getString();
+            if (!plain.isBlank() && !seen.add(plain)) lines.remove(i);
+            else i++;
+        }
     }
 
     private static void appendOathboundQuestTooltip(ItemStack stack, java.util.List<Component> lines) {
         java.util.UUID weaponId = OathboundService.getWeaponUuid(stack);
         if (weaponId == null) return;
-        lines.add(Component.translatable("tooltip.arcanevault.oathbound.quests.title").withStyle(ChatFormatting.GOLD));
         OathboundQuestClientState.Progress p = OathboundQuestClientState.get(weaponId);
+        if (p != null && p.questListHidden()) return;
+        lines.add(Component.translatable("tooltip.arcanevault.oathbound.quests.title").withStyle(ChatFormatting.GOLD));
         if (p == null) {
             lines.add(Component.translatable("tooltip.arcanevault.oathbound.quests.sync").withStyle(ChatFormatting.DARK_GRAY));
             return;

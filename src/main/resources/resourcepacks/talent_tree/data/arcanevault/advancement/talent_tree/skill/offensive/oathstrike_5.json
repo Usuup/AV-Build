@@ -7,12 +7,65 @@
     "title": [
       {
         "text": "Oathstrike V — Samsara",
-        "color": "#FFD166"
+        "color": "#FFD166",
+        "bold": true
       }
     ],
     "description": [
       {
-        "text": "Samsara terbuka otomatis setelah quest Whirlwind Level IV selesai dan node Level IV diklaim. Tidak ada quest tambahan. Progression Sword Oathstrike selesai.",
+        "text": "Tipe: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Final Talent",
+        "color": "#FFAA00"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Efek: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Samsara memulihkan pemain secara otomatis saat kondisi aktivasi terpenuhi.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Prasyarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Sword Oathstrike IV dan quest Whirlwind selesai.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Syarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Tidak ada quest tambahan.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Cara membuka: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Terbuka otomatis setelah node Oathstrike IV berhasil diklaim.",
         "color": "#D4D8E8"
       }
     ],

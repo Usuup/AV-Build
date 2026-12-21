@@ -16,10 +16,7 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
-import net.minecraft.world.item.component.ItemLore;
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -189,7 +186,6 @@ public final class OathstrikeProgressionService {
                 sword.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
         enchantments.set(holder, masteredLevel + 1);
         sword.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
-        updateItemLore(sword, masteredLevel + 1);
         player.getAdvancements().award(current, "mastery_complete");
         if (masteredLevel == 4) player.getAdvancements().award(next, "automatic_samsara_unlock");
         player.getInventory().setChanged();
@@ -235,16 +231,6 @@ public final class OathstrikeProgressionService {
         else ArcaneVault.LOGGER.error("Cannot award Sword Oathstrike root Advancement: {}", path);
     }
 
-    private static void updateItemLore(ItemStack sword, int level) {
-        List<Component> lore = new ArrayList<>();
-        ItemLore old = sword.get(DataComponents.LORE);
-        if (old != null) for (Component line : old.lines()) {
-            if (!line.getString().startsWith("Oathstrike ")) lore.add(line);
-        }
-        lore.add(Component.literal("Oathstrike " + roman(level)).withStyle(ChatFormatting.LIGHT_PURPLE));
-        sword.set(DataComponents.LORE, new ItemLore(lore));
-    }
-
     private static String progressText(int level, OathstrikeQuestSavedData.PlayerProgress p) {
         return switch (level) {
             case 1 -> "Parry " + p.parries + "/50; Attack Counter kills " + p.counterKills + "/20.";
@@ -252,12 +238,6 @@ public final class OathstrikeProgressionService {
             case 3 -> "Lunge distance: " + (int) p.lungeDistance + "/500 blocks.";
             case 4 -> "Whirlwind kills: " + p.whirlwindKills + "/200.";
             default -> "No mastery objective.";
-        };
-    }
-
-    private static String roman(int level) {
-        return switch (level) {
-            case 1 -> "I"; case 2 -> "II"; case 3 -> "III"; case 4 -> "IV"; case 5 -> "V"; default -> "?";
         };
     }
 

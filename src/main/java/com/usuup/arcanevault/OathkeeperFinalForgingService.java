@@ -212,7 +212,7 @@ public final class OathkeeperFinalForgingService {
         return -1;
     }
 
-    private static void applyAscendedLore(ItemStack sword) {
+    static void applyAscendedLore(ItemStack sword) {
         sword.set(DataComponents.CUSTOM_NAME,
                 Component.literal("Sword Oathstrike").withStyle(ChatFormatting.GOLD)
                         .withStyle(style -> style.withItalic(false)));
@@ -221,10 +221,8 @@ public final class OathkeeperFinalForgingService {
         if (oldLore != null) for (Component line : oldLore.lines()) {
             String plain = line.getString();
             if (!plain.startsWith("Oathbound (") && !plain.startsWith("Stage 4")
-                    && !plain.startsWith("Oathstrike ")) lore.add(line);
+                    && !plain.startsWith("Oathstrike ") && !plain.equals("Sword Oathstrike")) lore.add(line);
         }
-        lore.add(Component.literal("Sword Oathstrike").withStyle(ChatFormatting.GOLD));
-        lore.add(Component.literal("Oathstrike I").withStyle(ChatFormatting.LIGHT_PURPLE));
         sword.set(DataComponents.LORE, new ItemLore(lore));
         sword.set(DataComponents.ENCHANTMENT_GLINT_OVERRIDE, true);
     }

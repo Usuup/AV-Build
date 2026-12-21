@@ -7,12 +7,65 @@
     "title": [
       {
         "text": "Oathstrike II — Strike",
-        "color": "#FFD166"
+        "color": "#FFD166",
+        "bold": true
       }
     ],
     "description": [
       {
-        "text": "Quest Level II: Bunuh 100 Hostile Mob saat efek Strike aktif. Setelah terpenuhi, klik kanan node ini untuk membuka Oathstrike III — Lunge.",
+        "text": "Tipe: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Multi-level Talent",
+        "color": "#FFAA00"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Efek: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Strike Critical dengan peluang 90% dan bonus 200% damage dasar senjata.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Prasyarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Sword Oathstrike II belum terbuka; level saat ini harus I.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Syarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Kalahkan 100 Hostile Mob saat efek Strike aktif.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Cara membuka: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Klik kanan node ini setelah syarat mastery terpenuhi.",
         "color": "#D4D8E8"
       }
     ],

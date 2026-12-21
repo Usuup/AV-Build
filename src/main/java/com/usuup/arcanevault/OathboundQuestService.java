@@ -27,7 +27,8 @@ import net.minecraft.world.item.Items;
 import java.util.*;
 
 public final class OathboundQuestService {
- private static final Map<UUID,Map<UUID,OathboundSavedData.QuestProgress>> LAST_SENT=new HashMap<>();
+ private static final Map<UUID,Map<UUID,QuestSyncSnapshot>> LAST_SENT=new HashMap<>();
+ private record QuestSyncSnapshot(OathboundSavedData.QuestProgress progress,boolean questListHidden) {}
  private static int syncTicker;
  private OathboundQuestService(){}
  public static void register(){
@@ -199,15 +200,17 @@ public final class OathboundQuestService {
  public static void syncPlayer(ServerPlayer player){
   if(player==null||player.isRemoved())return;MinecraftServer server=player.level().getServer();if(server==null)return;
   OathboundSavedData data=OathboundSavedData.get(server);
-  Map<UUID,OathboundSavedData.QuestProgress> sent=LAST_SENT.computeIfAbsent(player.getUUID(),k->new HashMap<>());
+  Map<UUID,QuestSyncSnapshot> sent=LAST_SENT.computeIfAbsent(player.getUUID(),k->new HashMap<>());
   for(int slot=0;slot<player.getInventory().getContainerSize();slot++){
    ItemStack ownedStack=player.getInventory().getItem(slot);
    UUID id=OathboundService.isOwnedSword(player,ownedStack)?OathboundService.getWeaponUuid(ownedStack):null;
    if(id==null)continue;
    OathboundSavedData.QuestProgress p=data.getQuestProgress(id);
-   if(player.connection!=null&&!p.equals(sent.get(id))){
+   boolean questListHidden=OathkeeperStage3SavedData.get(server).hasClaimedSigil(id);
+   QuestSyncSnapshot snapshot=new QuestSyncSnapshot(p,questListHidden);
+   if(player.connection!=null&&!snapshot.equals(sent.get(id))){
     ServerPlayNetworking.send(player,new OathboundQuestSyncPayload(id,p.defenderOfTheRealm(),p.slayersDuty(),
-     p.shieldOfTheRealm(),p.guardianOfTheVillage(),p.aCureForThePlague()));sent.put(id,p);
+     p.shieldOfTheRealm(),p.guardianOfTheVillage(),p.aCureForThePlague(),questListHidden));sent.put(id,snapshot);
    }
    awardMilestones(player,p);
   }

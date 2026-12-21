@@ -485,6 +485,7 @@ public final class OathkeeperStage3Service {
         boss.getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(0.7D);
         boss.setHealth(MAX_HEALTH);
         boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE, Integer.MAX_VALUE, 0, true, false, false));
+        ensureBossGlowing(boss);
         equipBoss(level, boss);
         boss.setTarget(challenger);
         if (!level.addFreshEntity(boss)) return null;
@@ -575,6 +576,15 @@ public final class OathkeeperStage3Service {
                 stack.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY));
         enchantments.set(holder, enchantmentLevel);
         stack.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
+    }
+
+    private static void ensureBossGlowing(Skeleton boss) {
+        if (boss == null || !boss.isAlive() || !isBoss(boss)) return;
+        net.minecraft.world.effect.MobEffectInstance glowing = boss.getEffect(net.minecraft.world.effect.MobEffects.GLOWING);
+        if (glowing == null || glowing.getDuration() < 20) {
+            boss.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                    net.minecraft.world.effect.MobEffects.GLOWING, 40, 0, true, false, false));
+        }
     }
 
     private static boolean isBoss(Skeleton boss) {
@@ -815,6 +825,7 @@ public final class OathkeeperStage3Service {
 
     private static void tickBoss(ServerLevel level, Skeleton boss, OathkeeperStage3SavedData data,
                                  ServerPlayer forcedTarget) {
+        ensureBossGlowing(boss);
         ServerPlayer target = forcedTarget;
         if (target == null) {
             UUID adminTargetId = ADMIN_TARGETS.get(boss.getUUID());
@@ -2103,7 +2114,10 @@ public final class OathkeeperStage3Service {
         if (player != null) restoreTrialForPlayer(player, duel, server);
         KarshaService.awardOathkeeperVictory(server, player, duel.playerId(), boss.getUUID());
         awardSigil(player, duel, level, boss.position());
-        if (player != null) showVictoryTitle(player, level, boss);
+        if (player != null) {
+            OathboundQuestService.syncPlayer(player);
+            showVictoryTitle(player, level, boss);
+        }
     }
 
     private static void awardSigil(ServerPlayer player, OathkeeperStage3SavedData.DuelRecord duel,

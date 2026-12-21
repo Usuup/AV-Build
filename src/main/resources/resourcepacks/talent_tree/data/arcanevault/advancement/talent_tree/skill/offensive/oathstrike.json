@@ -7,12 +7,65 @@
     "title": [
       {
         "text": "Sword Oathstrike",
-        "color": "#FFD166"
+        "color": "#FFD166",
+        "bold": true
       }
     ],
     "description": [
       {
-        "text": "Final Forge membuka Sword Oathstrike I. Kuasai kemampuan pada setiap level dan klik kanan node quest untuk membuka level berikutnya.",
+        "text": "Tipe: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Multi-level Talent",
+        "color": "#FFAA00"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Efek: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Membuka jalur kemampuan Sword Oathstrike I–V melalui Final Forge dan penguasaan setiap level.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Prasyarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Final Forge berhasil diselesaikan pada Oathbound Sword.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Syarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Selesaikan Final Forge untuk membuka Oathstrike I.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Cara membuka: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Selesaikan Final Forge. Level I akan terbuka otomatis.",
         "color": "#D4D8E8"
       }
     ],

@@ -7,12 +7,65 @@
     "title": [
       {
         "text": "Oathstrike III — Lunge",
-        "color": "#FFD166"
+        "color": "#FFD166",
+        "bold": true
       }
     ],
     "description": [
       {
-        "text": "Quest Level III: Tempuh total jarak 500 blok menggunakan Lunge. Jarak terakumulasi. Setelah terpenuhi, klik kanan node ini untuk membuka Oathstrike IV — Whirlwind.",
+        "text": "Tipe: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Multi-level Talent",
+        "color": "#FFAA00"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Efek: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Lunge untuk menerjang ke depan dengan tiga charge yang terisi ulang bertahap.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Prasyarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Sword Oathstrike III belum terbuka; level saat ini harus II.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Syarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Tempuh total jarak 500 blok menggunakan Lunge. Jarak terakumulasi.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Cara membuka: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Klik kanan node ini setelah syarat mastery terpenuhi.",
         "color": "#D4D8E8"
       }
     ],

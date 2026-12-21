@@ -908,4 +908,46 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.succeed();
  }
 
+ @GameTest public void fiveOathsQuestListHidesAfterBossVictoryWithoutLosingProgress(GameTestHelper h){
+  UUID weaponId=UUID.randomUUID();
+  OathboundQuestClientState.clear();
+  OathboundQuestClientState.update(new OathboundQuestSyncPayload(weaponId,5,500,100,100,50,true));
+  OathboundQuestClientState.Progress progress=OathboundQuestClientState.get(weaponId);
+  h.assertTrue(progress!=null&&progress.questListHidden(),"Boss victory sync must hide the Five Oaths tooltip list.");
+  h.assertTrue(progress.isComplete(),"Hiding the list must preserve all five quest counters.");
+  OathboundQuestClientState.clear();
+  h.succeed();
+ }
+ @GameTest public void finalForgingLoreDoesNotRepeatSwordNameOrOathstrikeLevel(GameTestHelper h){
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
+  sword.set(DataComponents.LORE,new net.minecraft.world.item.component.ItemLore(java.util.List.of(
+   net.minecraft.network.chat.Component.literal("Oathbound (Unawakened)"),
+   net.minecraft.network.chat.Component.literal("UUID: test-weapon"),
+   net.minecraft.network.chat.Component.literal("Sword Oathstrike"),
+   net.minecraft.network.chat.Component.literal("Oathstrike I"))));
+  OathkeeperFinalForgingService.applyAscendedLore(sword);
+  java.util.List<String> lore=sword.get(DataComponents.LORE).lines().stream().map(net.minecraft.network.chat.Component::getString).toList();
+  h.assertTrue(lore.size()==1&&lore.get(0).equals("UUID: test-weapon"),
+   "Final Forge lore must retain the UUID only, not repeat the custom name or native enchantment line.");
+  h.succeed();
+ }
+
+ @GameTest public void oathstrikeTooltipRemovesRepeatedNameEnchantmentAndStatRows(GameTestHelper h){
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
+  Holder<Enchantment> oathstrike=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+  enchantments.set(oathstrike,1);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
+  java.util.List<net.minecraft.network.chat.Component> lines=new java.util.ArrayList<>(java.util.List.of(
+   net.minecraft.network.chat.Component.literal("Sword Oathstrike"),
+   net.minecraft.network.chat.Component.literal("Attack Damage: +7"),
+   net.minecraft.network.chat.Component.literal("Sword Oathstrike"),
+   net.minecraft.network.chat.Component.literal("Oathstrike I"),
+   net.minecraft.network.chat.Component.literal("Oathstrike I"),
+   net.minecraft.network.chat.Component.literal("Attack Damage: +7")));
+  ArcaneVaultClient.removeDuplicateOathstrikeTooltipLines(sword,lines);
+  h.assertTrue(lines.stream().map(net.minecraft.network.chat.Component::getString).distinct().count()==lines.size(),
+   "A Sword Oathstrike tooltip must show each identical information or stat row only once.");
+  h.succeed();
+ }
+
 }

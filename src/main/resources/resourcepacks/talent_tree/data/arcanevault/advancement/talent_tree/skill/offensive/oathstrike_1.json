@@ -7,12 +7,65 @@
     "title": [
       {
         "text": "Oathstrike I — Parry",
-        "color": "#FFD166"
+        "color": "#FFD166",
+        "bold": true
       }
     ],
     "description": [
       {
-        "text": "Quest Level I: Berhasil Parry 50 kali DAN bunuh 20 Hostile Mob menggunakan Attack Counter. Setelah kedua syarat terpenuhi, klik kanan node ini untuk membuka Oathstrike II — Strike.",
+        "text": "Tipe: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Multi-level Talent",
+        "color": "#FFAA00"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Efek: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Parry dan Attack Counter untuk menahan serangan serta membalas musuh.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Prasyarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Sword Oathstrike I dari Final Forge.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Syarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Berhasil Parry 50 kali DAN kalahkan 20 Hostile Mob menggunakan Attack Counter.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Cara membuka: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Klik kanan node ini setelah kedua syarat mastery terpenuhi.",
         "color": "#D4D8E8"
       }
     ],
