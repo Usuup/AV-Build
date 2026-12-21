@@ -607,18 +607,20 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(Math.abs(damage-10.0F)<0.001F,"Disconnect cleanup removes pending fall mitigation");
   h.succeed();
  }
- @GameTest public void whirlwindInheritsSeventyFivePercentSwordEnchantmentEffects(GameTestHelper h){
-  h.assertTrue(Math.abs(OathstrikeService.getWhirlwindEnchantmentDamageBonus(10.0F,14.0F)-3.0F)<0.001F,"Whirlwind inherits 75% of a four-point Sword enchantment damage bonus.");
-  h.assertTrue(Math.abs(OathstrikeService.getWhirlwindDamage(10.0F,0,3.0F)-9.0F)<0.001F,"75% enchantment damage bonus is added to base Whirlwind damage.");
-  h.assertTrue(OathstrikeService.getWhirlwindFireAspectDurationTicks(1)==60&&OathstrikeService.getWhirlwindFireAspectDurationTicks(2)==120,"Fire Aspect duration inheritance is 75% of vanilla.");
-  h.assertTrue(Math.abs(OathstrikeService.getWhirlwindKnockbackStrength(1)-0.375D)<0.0001D&&Math.abs(OathstrikeService.getWhirlwindKnockbackStrength(2)-0.75D)<0.0001D,"Knockback inheritance is 75% of vanilla.");
+ @GameTest public void whirlwindInheritsFiftyPercentSwordEnchantmentEffects(GameTestHelper h){
+  h.assertTrue(Math.abs(OathstrikeService.getWhirlwindEnchantmentDamageBonus(10.0F,14.0F)-2.0F)<0.001F,"Whirlwind inherits 50% of a four-point Sword enchantment damage bonus.");
+  h.assertTrue(Math.abs(OathstrikeService.getWhirlwindDamage(10.0F,0,2.0F)-8.0F)<0.001F,"50% enchantment damage bonus is added to base Whirlwind damage.");
+  h.assertTrue(OathstrikeService.getWhirlwindFireAspectDurationTicks(1)==40&&OathstrikeService.getWhirlwindFireAspectDurationTicks(2)==80,"Fire Aspect duration inheritance is 50% of vanilla.");
+  h.assertTrue(Math.abs(OathstrikeService.getWhirlwindKnockbackStrength(1)-0.25D)<0.0001D&&Math.abs(OathstrikeService.getWhirlwindKnockbackStrength(2)-0.50D)<0.0001D,"Knockback inheritance is 50% of vanilla.");
   h.succeed();
  }
 
- @GameTest public void whirlwindExcludesStrikeCriticalAndVanillaCriticalProcessing(GameTestHelper h){
-  h.assertTrue(OathstrikeService.shouldApplyStrikeCritical(false,false),"Ordinary attacks may use Strike Critical");
-  h.assertTrue(!OathstrikeService.shouldApplyStrikeCritical(true,false),"Whirlwind damage suppresses Strike Critical");
-  h.assertTrue(!OathstrikeService.shouldApplyStrikeCritical(false,true),"Lunge damage suppresses Strike Critical");
+ @GameTest public void whirlwindCanTriggerStrikeButLungeAndThornsCannot(GameTestHelper h){
+  h.assertTrue(OathstrikeService.shouldApplyStrikeCritical(false,false),"Ordinary direct attacks may use Strike Critical");
+  h.assertTrue(OathstrikeService.shouldApplyStrikeCritical(true,false),"Direct Whirlwind hits may trigger Strike Critical");
+  h.assertTrue(!OathstrikeService.shouldApplyStrikeCritical(false,true),"Lunge damage cannot trigger Strike Critical");
+  h.assertTrue(!OathstrikeService.shouldApplyStrikeCritical(true,false,true),"Thorns reflection cannot trigger Strike Critical");
+  h.assertTrue(OathstrikeService.getLungeWhirlwindDelayTicks()==2,"Lunge schedules its Whirlwind follow-up two ticks later");
   h.succeed();
  }
  @GameTest public void whirlwindRequiresTwoBasicHitsAndTargetedLungeWithoutTimerCooldown(GameTestHelper h){
@@ -932,6 +934,12 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.succeed();
  }
 
+ @GameTest public void oathstrikeMasteryGoalsUseApprovedTargets(GameTestHelper h){
+  h.assertTrue(OathstrikeProgressionService.getStrikeKillGoalForGameTest()==250,"Strike mastery target is 250 hostile kills.");
+  h.assertTrue(OathstrikeProgressionService.getLungeDistanceGoalForGameTest()==1000,"Lunge mastery target is 1000 cumulative blocks.");
+  h.succeed();
+ }
+
  @GameTest public void oathstrikeTooltipRemovesRepeatedNameEnchantmentAndStatRows(GameTestHelper h){
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
   Holder<Enchantment> oathstrike=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
@@ -944,9 +952,14 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
    net.minecraft.network.chat.Component.literal("Oathstrike I"),
    net.minecraft.network.chat.Component.literal("Oathstrike I"),
    net.minecraft.network.chat.Component.literal("Attack Damage: +7")));
+  lines.add(net.minecraft.network.chat.Component.literal("Oathstrike II"));
   ArcaneVaultClient.removeDuplicateOathstrikeTooltipLines(sword,lines);
   h.assertTrue(lines.stream().map(net.minecraft.network.chat.Component::getString).distinct().count()==lines.size(),
    "A Sword Oathstrike tooltip must show each identical information or stat row only once.");
+  h.assertTrue(lines.stream().noneMatch(line->line.getString().matches("Oathstrike (I|II|III|IV|V|[0-9]+)")),
+   "The colored native Oathstrike level row must stay hidden after level upgrades.");
+  h.assertTrue(lines.stream().anyMatch(line->line.getString().equals("Sword Oathstrike")),
+   "The custom Sword Oathstrike item name must remain visible.");
   h.succeed();
  }
 
