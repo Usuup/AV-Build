@@ -2,7 +2,7 @@
 
 An enchantment-focused Fabric mod for Minecraft Java Edition 26.3.
 
-**Stable release: 2.8.1 (21 December 2026).** This public repository is the audited build/test mirror, not the development source. The latest mirrored source snapshot is `9c11cd02a8aa165b34877e9a55c3ae3bd21b00ea`. Release implementation details and the authoritative design remain in the private `Usuup/ArcaneVault` repository.
+**Stable release: 2.8.1 (21 December 2026).** This public repository is the audited build/test mirror, not the development source. The latest mirrored source snapshot is `b9dd8510153d6952daf397ba3e55bf0224323a88`. Release implementation details and the authoritative design remain in the private `Usuup/ArcaneVault` repository.
 
 ArcaneVault 2.0.0 is rebuilt from the `oathbound` gameplay foundation. This release line contains five implemented enchantments and their gameplay systems. The legacy Gacha Repair system, custom Talent screens, inventory buttons, and GUI demo catalogue are not part of this branch.
 
