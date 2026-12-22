@@ -356,6 +356,7 @@ public final class ToolTalentsService {
             int budget=BLOCKS_PER_PLAYER_PER_TICK;
             while (budget>0 && !job.queue.isEmpty()) {
                 Target target=job.queue.removeFirst();
+                budget--;
                 BlockPos pos=target.pos();
                 if (!job.level.hasChunkAt(pos)) continue;
                 BlockState current=job.level.getBlockState(pos);
@@ -372,7 +373,6 @@ public final class ToolTalentsService {
                 } else {
                     mineExtra(job,player,pos,current);
                 }
-                budget--;
                 if (!canContinueAfterToolDamage(job.tool)) {
                     job.queue.clear();
                     break;

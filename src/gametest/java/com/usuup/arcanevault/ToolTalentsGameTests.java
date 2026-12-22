@@ -106,6 +106,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         ServerLevel level = h.getLevel();
         BlockPos pos = new BlockPos(1, 1, 1);
         BlockState mature = Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7);
+        level.setBlock(pos.below(), Blocks.FARMLAND.defaultBlockState(), 3);
         level.setBlock(pos, mature, 3);
         ArrayList<ItemStack> withSeed = new ArrayList<>();
         withSeed.add(new ItemStack(Items.WHEAT_SEEDS, 1));
@@ -139,9 +140,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                 "A player's queued blocks must not be merged with another player's queue");
 
         ItemStack fragile = new ItemStack(Items.WOODEN_PICKAXE);
-        fragile.setDamageValue(fragile.getMaxDamage() - 1);
-        fragile.hurtAndBreak(1, level, first,
-                broken -> first.onEquippedItemBroken(broken, EquipmentSlot.MAINHAND));
+        fragile.setDamageValue(fragile.getMaxDamage());
         h.assertTrue(!ToolTalentsService.canContinueAfterToolDamage(fragile),
                 "A broken tool must stop queued block processing");
         ToolTalentsService.clearJobsForGameTest();
