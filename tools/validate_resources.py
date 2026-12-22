@@ -525,7 +525,7 @@ def validate_language(root: Path) -> None:
     required_items = {
         "item.arcanevault.wellspring_vessel", "item.arcanevault.damaged_heirloom",
         "item.arcanevault.oathkeepers_heirloom", "item.arcanevault.oathkeepers_sigil",
-        "item.arcanevault.crimson_crystal", "item.arcanevault.azure_crystal", "item.arcanevault.magnet",
+        "item.arcanevault.crimson_crystal", "item.arcanevault.azure_crystal", "item.arcanevault.crimson_pole", "item.arcanevault.azure_pole", "item.arcanevault.magnet",
     }
     required_lore = {
         f"lore.arcanevault.{item}.{line}"
@@ -566,7 +566,7 @@ def validate_build_profile(root: Path, profile: str) -> None:
             f"{path}: expected Tailwind trader chance {expected}, found {chance}")
 
     expected_magnetism = 1.0 if profile == "test-100" else 0.30
-    for key in ("magnetism_crimson_crystal_drop_chance", "magnetism_azure_crystal_drop_chance"):
+    for key in ("magnetism_crimson_pole_drop_chance", "magnetism_azure_pole_drop_chance"):
         try:
             magnetism_chance = float(properties.get(key, "nan"))
         except ValueError as error:
@@ -695,7 +695,7 @@ def validate_custom_item_resources(root: Path) -> None:
     require(recipe.get("result") == {"id": "arcanevault:oathkeepers_heirloom", "count": 1},
             f"{recipe_path}: First Forging catalyst must use the registered ArcaneVault item")
 
-    for item_id in ("crimson_crystal", "azure_crystal", "magnet"):
+    for item_id in ("crimson_crystal", "azure_crystal", "crimson_pole", "azure_pole", "magnet"):
         item_path = root / "assets" / "arcanevault" / "items" / f"{item_id}.json"
         item_data = require_object(load_json(item_path), str(item_path))
         require(item_data.get("model") == {"type": "minecraft:model", "model": f"arcanevault:item/{item_id}"},
@@ -709,13 +709,22 @@ def validate_custom_item_resources(root: Path) -> None:
         require(texture_path.is_file() and texture_path.stat().st_size > 32,
                 f"{texture_path}: Magnetism item texture is missing or empty")
 
+    for color in ("crimson", "azure"):
+        pole_recipe_path = root / "data" / "arcanevault" / "recipe" / f"{color}_pole.json"
+        pole_recipe = require_object(load_json(pole_recipe_path), str(pole_recipe_path))
+        require(pole_recipe.get("type") == "minecraft:crafting_shaped"
+                and pole_recipe.get("pattern") == ["I", "C", "I"]
+                and pole_recipe.get("key") == {"I": "minecraft:iron_ingot", "C": f"arcanevault:{color}_crystal"}
+                and pole_recipe.get("result") == {"id": f"arcanevault:{color}_pole", "count": 1},
+                f"{pole_recipe_path}: {color.title()} Pole must be crafted vertically from its Crystal and two Iron Ingots")
+
     magnet_recipe_path = root / "data" / "arcanevault" / "recipe" / "magnet.json"
     magnet_recipe = require_object(load_json(magnet_recipe_path), str(magnet_recipe_path))
     require(magnet_recipe.get("type") == "minecraft:crafting_shaped"
-            and magnet_recipe.get("pattern") == ["CA"]
-            and magnet_recipe.get("key") == {"C": "arcanevault:crimson_crystal", "A": "arcanevault:azure_crystal"}
+            and magnet_recipe.get("pattern") == ["PA"]
+            and magnet_recipe.get("key") == {"P": "arcanevault:crimson_pole", "A": "arcanevault:azure_pole"}
             and magnet_recipe.get("result") == {"id": "arcanevault:magnet", "count": 1},
-            f"{magnet_recipe_path}: Magnet must be crafted from one Crimson Crystal and one Azure Crystal")
+            f"{magnet_recipe_path}: Magnet must be crafted from one Crimson Pole and one Azure Pole")
 
 
 

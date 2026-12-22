@@ -138,4 +138,4 @@ The 2.9.0 source snapshot adds three vanilla-style enchantments and one Skill/Ut
 - **Bastion I**: halves post-mitigation incoming damage above 5 HP and heals half of the prevented damage, rounded up.
 - **Magnetism**: a single-level Talent unlocked by right-clicking its node while carrying a Magnet. Item pickup and XP-orb attraction ranges extend by 1.5 blocks; hand-dropped player items are excluded.
 
-Crimson Crystal and Azure Crystal are Trial Chambers container drops (30% each in release). The `test-100` profile guarantees both drops for testing; it is never the release profile. The Magnet is crafted from one of each Crystal and is not consumed by the Talent unlock.
+Crimson Pole and Azure Pole are Trial Chambers container drops (30% each in release); the `test-100` profile guarantees both drops for testing and is never the release profile. Crystals are not loot drops: each Pole is crafted vertically from its matching Crystal with Iron Ingots above and below. The Magnet is crafted from one Crimson Pole and one Azure Pole, and is not consumed by the Talent unlock.

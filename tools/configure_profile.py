@@ -80,8 +80,8 @@ def main() -> int:
     magnetism_chance = MAGNETISM_DROP_CHANCES[args.profile]
     metadata.write_text(
         f"profile={args.profile}\ntailwind_trader_offer_chance={chance:.2f}\n"
-        f"magnetism_crimson_crystal_drop_chance={magnetism_chance:.2f}\n"
-        f"magnetism_azure_crystal_drop_chance={magnetism_chance:.2f}\n",
+        f"magnetism_crimson_pole_drop_chance={magnetism_chance:.2f}\n"
+        f"magnetism_azure_pole_drop_chance={magnetism_chance:.2f}\n",
         encoding="utf-8",
     )
     print(f"Configured profile={args.profile} under {root}")
