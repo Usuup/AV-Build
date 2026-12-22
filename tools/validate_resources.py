@@ -443,21 +443,24 @@ def validate_oathstrike_sounds(root: Path) -> None:
 def validate_2_9_enchantments(root: Path) -> None:
     """Validate the three single-level vanilla-style enchantments added in 2.9.0."""
     expected = {
-        "glowcap": ("head_armor", "head", 8),
-        "echolocator": ("head_armor", "head", 2),
-        "bastion": ("chest_armor", "chest", 3),
+        "glowcap": ("head_armor", "head", 8, 1),
+        "echolocator": ("head_armor", "head", 2, 1),
+        "bastion": ("chest_armor", "chest", 3, 5),
     }
     require(not (root / "data" / "arcanevault" / "enchantment" / "magnetism.json").exists(),
             "Magnetism must remain a Talent, not a registered enchantment")
-    for name, (item_tag, slot, weight) in expected.items():
+    for name, (item_tag, slot, weight, max_level) in expected.items():
         path = root / "data" / "arcanevault" / "enchantment" / f"{name}.json"
         data = require_object(load_json(path), str(path))
         require(data.get("supported_items") == f"#minecraft:enchantable/{item_tag}",
                 f"{path}: unsupported item tag")
         require(data.get("primary_items") == f"#minecraft:enchantable/{item_tag}",
                 f"{path}: primary item tag must match supported items")
-        require(data.get("max_level") == 1 and data.get("slots") == [slot],
-                f"{path}: expected a single-level {slot}-slot enchantment")
+        require(data.get("max_level") == max_level and data.get("slots") == [slot],
+                f"{path}: expected a level-{max_level} {slot}-slot enchantment")
+        if name == "bastion":
+            require(data.get("exclusive_set") == "minecraft:protection",
+                    f"{path}: Bastion must be mutually exclusive with Protection")
         require(data.get("weight") == weight and data.get("effects") == {},
                 f"{path}: rarity weight or data-driven effects changed unexpectedly")
 
