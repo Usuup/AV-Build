@@ -325,14 +325,14 @@ public final class ToolTalentsService {
     private static boolean isTreeLog(BlockState state) {
         if (state.is(BlockTags.LOGS)) return true;
         String path=BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
-        return path.endsWith("_stem") || path.endsWith("_hyphae") || path.endsWith("_wood")
+        return path.endsWith("_log") || path.endsWith("_stem") || path.endsWith("_hyphae") || path.endsWith("_wood")
                 || path.equals("mangrove_roots") || path.equals("muddy_mangrove_roots");
     }
 
     private static boolean isTreeFoliage(BlockState state) {
         if (state.is(BlockTags.LEAVES)) return true;
         String path=BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
-        return path.endsWith("_wart_block") || path.equals("shroomlight");
+        return path.endsWith("_leaves") || path.endsWith("_wart_block") || path.equals("shroomlight");
     }
 
     private static boolean isTreeUnit(BlockState state) {
@@ -403,7 +403,7 @@ public final class ToolTalentsService {
             // Delegates ore XP and Silk Touch suppression to the vanilla block implementation.
             state.spawnAfterBreak(job.level,pos,job.lootTool,true);
         }
-        damageTool(job,player);
+        if (job.mode!=Mode.TIMBER || isTreeLog(state)) damageTool(job,player);
     }
 
     private static void harvest(Job job, ServerPlayer player, BlockPos pos, BlockState state) {
@@ -504,6 +504,8 @@ public final class ToolTalentsService {
         return tool!=null && !tool.isEmpty()
                 && (!tool.isDamageableItem() || tool.getDamageValue()<tool.getMaxDamage());
     }
+
+    static boolean timberBlockConsumesDurabilityForGameTest(BlockState state) { return isTreeLog(state); }
 
     static int scanOreCountForGameTest(ServerLevel level, BlockPos origin, Block ore) {
         return scanOre(level, origin, ore).size();

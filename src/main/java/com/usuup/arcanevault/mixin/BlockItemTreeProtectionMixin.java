@@ -26,9 +26,15 @@ public abstract class BlockItemTreeProtectionMixin {
         var state = serverLevel.getBlockState(pos);
         if (state.is(net.minecraft.tags.BlockTags.LOGS)
                 || state.is(net.minecraft.tags.BlockTags.LEAVES)
+                 || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().endsWith("_log")
+                || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().endsWith("_leaves")
                 || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().endsWith("_stem")
                 || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().endsWith("_hyphae")
-                || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().endsWith("_wood")) {
+                 || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().endsWith("_wood")
+                || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().equals("mangrove_roots")
+                || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().equals("muddy_mangrove_roots")
+                || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().endsWith("_wart_block")
+                || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().equals("shroomlight")) {
             PlayerPlacedTreeData.get(serverLevel).add(pos);
         }
     }

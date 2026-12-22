@@ -56,6 +56,9 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         int connected = ToolTalentsService.scanTreeCountForGameTest(level, origin);
         h.assertTrue(connected == 2,
                 "Timber must include the adjacent trunk and foliage but must not cross foliage into a second trunk; found " + connected);
+        h.assertTrue(ToolTalentsService.timberBlockConsumesDurabilityForGameTest(Blocks.OAK_LOG.defaultBlockState())
+                && !ToolTalentsService.timberBlockConsumesDurabilityForGameTest(Blocks.OAK_LEAVES.defaultBlockState()),
+                "Timber logs consume durability, while foliage does not");
         h.succeed();
     }
 
