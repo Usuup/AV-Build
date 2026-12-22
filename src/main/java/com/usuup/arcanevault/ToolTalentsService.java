@@ -353,41 +353,49 @@ public final class ToolTalentsService {
                 iterator.remove();
                 continue;
             }
-            int budget=BLOCKS_PER_PLAYER_PER_TICK;
-            while (budget>0 && !job.queue.isEmpty()) {
-                Target target=job.queue.removeFirst();
-                budget--;
-                BlockPos pos=target.pos();
-                if (!job.level.hasChunkAt(pos)) continue;
-                BlockState current=job.level.getBlockState(pos);
-                if (current.isAir() || current.getBlock()!=target.expected().getBlock()) continue;
-                if (job.mode==Mode.TIMBER) {
-                    if (!isTreeUnit(current) || PlayerPlacedTreeData.get(job.level).contains(pos)) continue;
-                } else if (job.mode==Mode.VEINMINER) {
-                    if (!isOre(current) || current.getBlock()!=target.expected().getBlock()
-                            || !player.hasCorrectToolForDrops(current)) continue;
-                } else if (!isMaturePlant(job.level,pos,current)) continue;
-
-                if (job.mode==Mode.HARVESTER) {
-                    harvest(job,player,pos,current);
-                } else {
-                    mineExtra(job,player,pos,current);
-                }
-                if (!canContinueAfterToolDamage(job.tool)) {
-                    job.queue.clear();
-                    break;
-                }
-            }
+            processJob(job,player,BLOCKS_PER_PLAYER_PER_TICK);
             if (job.queue.isEmpty()) iterator.remove();
         }
         JOBS.keySet().removeIf(id -> server.getPlayerList().getPlayer(id)==null);
+    }
+
+    private static void processJob(Job job, ServerPlayer player, int budget) {
+        while (budget>0 && !job.queue.isEmpty()) {
+            Target target=job.queue.removeFirst();
+            budget--;
+            BlockPos pos=target.pos();
+            if (!job.level.hasChunkAt(pos)) continue;
+            BlockState current=job.level.getBlockState(pos);
+            if (current.isAir() || current.getBlock()!=target.expected().getBlock()) continue;
+            if (job.mode==Mode.TIMBER) {
+                if (!isTreeUnit(current) || PlayerPlacedTreeData.get(job.level).contains(pos)) continue;
+            } else if (job.mode==Mode.VEINMINER) {
+                if (!isOre(current) || current.getBlock()!=target.expected().getBlock()
+                        || !player.hasCorrectToolForDrops(current)) continue;
+            } else if (!isMaturePlant(job.level,pos,current)) continue;
+
+            if (job.mode==Mode.HARVESTER) harvest(job,player,pos,current);
+            else mineExtra(job,player,pos,current);
+            if (!canContinueAfterToolDamage(job.tool)) {
+                job.queue.clear();
+                break;
+            }
+        }
+    }
+
+    static void processJobForGameTest(ServerPlayer player, int budget) {
+        if (player == null) return;
+        Job job=JOBS.get(player.getUUID());
+        if (job == null) return;
+        processJob(job,player,budget);
+        if (job.queue.isEmpty()) JOBS.remove(player.getUUID());
     }
 
     private static void mineExtra(Job job, ServerPlayer player, BlockPos pos, BlockState state) {
         BlockEntity blockEntity=job.level.getBlockEntity(pos);
         List<ItemStack> drops=new ArrayList<>(Block.getDrops(state,job.level,pos,blockEntity,player,job.lootTool));
         if (!job.level.destroyBlock(pos,false)) return;
-        PlayerPlacedTreeData.get(job.level).remove(pos);
+        if (job.mode==Mode.TIMBER) PlayerPlacedTreeData.get(job.level).remove(pos);
         spawnAtOrigin(job,drops);
         if (job.mode==Mode.VEINMINER) {
             // Delegates ore XP and Silk Touch suppression to the vanilla block implementation.

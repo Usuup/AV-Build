@@ -123,6 +123,55 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void veinminerQueueProcessesConnectedOreAcrossServerTicks(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        ItemStack tool = new ItemStack(Items.IRON_PICKAXE);
+        player.setItemSlot(EquipmentSlot.MAINHAND, tool);
+        BlockPos origin = new BlockPos(1, 1, 1);
+        level.setBlock(origin, Blocks.IRON_ORE.defaultBlockState(), 3);
+        level.setBlock(origin.east(), Blocks.IRON_ORE.defaultBlockState(), 3);
+        level.setBlock(origin.east(2), Blocks.IRON_ORE.defaultBlockState(), 3);
+        level.setBlock(origin.east(3), Blocks.IRON_ORE.defaultBlockState(), 3);
+        ToolTalentsService.enqueueTestJob(player, level, origin, tool, 3);
+
+        ToolTalentsService.processJobForGameTest(player, 1);
+        h.assertTrue(level.getBlockState(origin.east()).isAir()
+                && ToolTalentsService.queuedBlocksForGameTest(player) == 2,
+                "The first server-tick budget must process one ore and preserve the remaining queue");
+        ToolTalentsService.processJobForGameTest(player, 1);
+        h.assertTrue(level.getBlockState(origin.east(2)).isAir()
+                && ToolTalentsService.queuedBlocksForGameTest(player) == 1,
+                "The next server tick must continue the same connected ore queue");
+        ToolTalentsService.processJobForGameTest(player, 1);
+        h.assertTrue(level.getBlockState(origin.east(3)).isAir()
+                && ToolTalentsService.queuedBlocksForGameTest(player) == 0,
+                "The final server tick must finish the queue without a total-block cap");
+        h.succeed();
+    }
+
+    @GameTest
+    public void brokenToolStopsTheRemainingQueue(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        ItemStack tool = new ItemStack(Items.WOODEN_PICKAXE);
+        tool.setDamageValue(tool.getMaxDamage() - 1);
+        player.setItemSlot(EquipmentSlot.MAINHAND, tool);
+        BlockPos origin = new BlockPos(1, 1, 1);
+        level.setBlock(origin.east(), Blocks.IRON_ORE.defaultBlockState(), 3);
+        level.setBlock(origin.east(2), Blocks.IRON_ORE.defaultBlockState(), 3);
+        ToolTalentsService.enqueueTestJob(player, level, origin, tool, 2);
+        ToolTalentsService.processJobForGameTest(player, 2);
+        h.assertTrue(level.getBlockState(origin.east()).isAir(),
+                "The first queued ore should be mined with the final durability point");
+        h.assertTrue(!ToolTalentsService.canContinueAfterToolDamage(tool)
+                && !level.getBlockState(origin.east(2)).isAir()
+                && ToolTalentsService.queuedBlocksForGameTest(player) == 0,
+                "The tool breaking must clear the remaining queue before another block is mined");
+        h.succeed();
+    }
+
+    @GameTest
     public void playerQueuesAreIsolatedAndToolBreakStopsFurtherWork(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer first = h.makeMockServerPlayerInLevel();
