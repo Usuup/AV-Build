@@ -5,7 +5,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.ItemStack;
@@ -17,7 +17,7 @@ public final class ArcaneVault29GameTests implements CustomTestMethodInvoker {
   h.assertTrue(GlowcapService.LIGHT_LEVEL==14,"Glowcap light level is 14");h.succeed();
  }
  @GameTest public void echolocatorRangeAndHostileCategory(GameTestHelper h){
-  ServerPlayer p=h.makeMockServerPlayerInLevel();var hostile=EntityType.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  ServerPlayer p=h.makeMockServerPlayerInLevel();var hostile=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
   h.assertTrue(hostile!=null&&hostile instanceof Enemy,"Husks are hostile");h.assertTrue(EcholocatorService.classify(hostile)==EcholocatorService.HOSTILE,"Hostiles use red");
   h.assertTrue(EcholocatorService.RANGE==30.0D,"Radar range is 30 blocks");h.assertTrue(EcholocatorService.CLUSTER_RANGE==2.0D,"Cluster range is two blocks");h.succeed();
  }
