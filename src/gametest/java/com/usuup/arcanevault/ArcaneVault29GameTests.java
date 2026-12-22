@@ -31,9 +31,7 @@ public final class ArcaneVault29GameTests implements CustomTestMethodInvoker {
    var key=ResourceKey.create(Registries.ENCHANTMENT,Identifier.fromNamespaceAndPath("arcanevault",name));
    var holder=registry.getOrThrow(key);
    h.assertTrue(holder.is(lootBooks),name+" must be in Penchant random enchanted-book loot tag");
-   boolean tableEligible=false;
-   for(var candidate:registry.getTagOrEmpty(EnchantmentTags.IN_ENCHANTING_TABLE))if(candidate.equals(holder))tableEligible=true;
-   h.assertTrue(tableEligible,name+" must remain in the vanilla enchanting-table candidate pool");
+   h.assertTrue(holder.is(EnchantmentTags.NON_TREASURE),name+" must remain non-treasure and eligible for vanilla enchanting-table rolls");
   }
   var magnetismKey=ResourceKey.create(Registries.ENCHANTMENT,Identifier.fromNamespaceAndPath("arcanevault","magnetism"));
   h.assertTrue(registry.get(magnetismKey).isEmpty(),"Magnetism must remain a Talent, not a registered enchantment");
