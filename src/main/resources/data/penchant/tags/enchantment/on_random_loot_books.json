@@ -3,6 +3,9 @@
   "values": [
     "arcanevault:thermal_glide",
     "arcanevault:tailwind",
-    "arcanevault:leyline"
+    "arcanevault:leyline",
+    "arcanevault:glowcap",
+    "arcanevault:echolocator",
+    "arcanevault:bastion"
   ]
 }

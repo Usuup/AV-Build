@@ -1,0 +1,28 @@
+{
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:empty",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:book",
+          "weight": 1,
+          "modifier": {
+            "type": "minecraft:set_enchantments",
+            "enchantments": {
+              "arcanevault:glowcap": 1
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "targets": [
+    "minecraft:chests/abandoned_mineshaft",
+    "minecraft:chests/simple_dungeon"
+  ]
+}

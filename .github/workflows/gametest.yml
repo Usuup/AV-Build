@@ -12,6 +12,10 @@ jobs:
   gametest:
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        profile: [release, test-100]
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -36,7 +40,7 @@ jobs:
             a342804f8a16f414ea7cd9830d604558ae47c38d) ;;
             38d6de10a4235eddbfb658fb0efb22819765e264) ;;
             54b1a0dea4a6dd1e3bfc66ed0e5a3a6b65b4b692) ;;
-            c52086d439fcd7b0d7fa3ddb24aac9cc13174d3a) ;;
+            c52086d439fcd7b0d7fa3ddb24aac9cc13174d3a|aa6640fc237f22e54e000ac140b7f89da3b9c622) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Restore custom Oathkeeper arena template
@@ -53,10 +57,10 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.8.1'
-      - name: Configure test-100 profile
-        run: python3 tools/configure_profile.py --profile test-100
-      - name: Validate test-100 resources
-        run: python3 tools/validate_resources.py --root src/main/resources --loot-profile test-100
-      - name: Run Minecraft 26.3 Fabric GameTests against test-100 profile
+      - name: Configure ${{ matrix.profile }} profile
+        run: python3 tools/configure_profile.py --profile "${{ matrix.profile }}"
+      - name: Validate ${{ matrix.profile }} resources
+        run: python3 tools/validate_resources.py --root src/main/resources --loot-profile "${{ matrix.profile }}"
+      - name: Run Minecraft 26.3 Fabric GameTests against ${{ matrix.profile }} profile
         run: |
           gradle --no-daemon clean build --info

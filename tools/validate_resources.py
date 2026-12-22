@@ -23,6 +23,11 @@ ELYTRA_ENCHANTMENTS = {
     ],
     "thermal_glide": ["minecraft:chests/nether_bridge"],
 }
+NEW_ENCHANTMENT_LOOT = {
+    "glowcap": (["minecraft:chests/abandoned_mineshaft", "minecraft:chests/simple_dungeon"], 1, 1),
+    "echolocator": (["minecraft:chests/ancient_city"], 9, 11),
+    "bastion": (["minecraft:chests/bastion_treasure"], 1, 9),
+}
 QUARRY_ENCHANTMENT = "quarry"
 PRESERVATION_ENCHANTMENT = "preservation"
 LEYLINE_ENCHANTMENT = "leyline"
@@ -220,7 +225,7 @@ def validate_loot_modification(
     if profile in ("release", "approved"):
         require(len(entries) == 2, f"{path}: expected empty + enchanted book entries")
         empty = require_object(entries[0], f"{path}.entries[0]")
-        expected_empty, expected_book = (1, 1) if name == "tailwind" else (11, 9)
+        expected_empty, expected_book = {"tailwind": (1, 1), "thermal_glide": (11, 9), "glowcap": (1, 1), "echolocator": (9, 11), "bastion": (1, 9)}[name]
         require(empty.get("type") == "minecraft:empty" and empty.get("weight") == expected_empty,
                 f"{path}: approved empty entry must have weight {expected_empty}")
         book = require_object(entries[1], f"{path}.entries[1]")
@@ -442,6 +447,8 @@ def validate_2_9_enchantments(root: Path) -> None:
         "echolocator": ("head_armor", "head", 2),
         "bastion": ("chest_armor", "chest", 3),
     }
+    require(not (root / "data" / "arcanevault" / "enchantment" / "magnetism.json").exists(),
+            "Magnetism must remain a Talent, not a registered enchantment")
     for name, (item_tag, slot, weight) in expected.items():
         path = root / "data" / "arcanevault" / "enchantment" / f"{name}.json"
         data = require_object(load_json(path), str(path))
@@ -484,7 +491,8 @@ def validate_tags(root: Path) -> None:
     require(tag_values(disabled_path) == EXPECTED_DISABLED,
             f"{disabled_path}: only Oathstrike must be hidden from the Penchant menu")
     require(tag_values(loot_books_path) == {
-                "arcanevault:thermal_glide", "arcanevault:tailwind", "arcanevault:leyline"
+                "arcanevault:thermal_glide", "arcanevault:tailwind", "arcanevault:leyline",
+                "arcanevault:glowcap", "arcanevault:echolocator", "arcanevault:bastion"
             },
             f"{loot_books_path}: bookshelf keys must include Thermal Glide, Tailwind and Leyline")
     non_treasure_path = root / "data" / "minecraft" / "tags" / "enchantment" / "non_treasure.json"
@@ -564,6 +572,15 @@ def validate_build_profile(root: Path, profile: str) -> None:
         raise ValidationError(f"{path}: invalid Tailwind trader offer chance") from error
     require(abs(chance - expected) < 1.0e-6,
             f"{path}: expected Tailwind trader chance {expected}, found {chance}")
+
+    for name, release_chance in {"glowcap": 0.50, "echolocator": 0.55, "bastion": 0.90}.items():
+        try:
+            actual = float(properties.get(f"{name}_loot_chance", "nan"))
+        except ValueError as error:
+            raise ValidationError(f"{path}: invalid {name}_loot_chance") from error
+        expected_chance = 1.0 if profile == "test-100" else release_chance
+        require(abs(actual - expected_chance) < 1.0e-6,
+                f"{path}: expected {name}_loot_chance={expected_chance}, found {actual}")
 
     expected_magnetism = 1.0 if profile == "test-100" else 0.30
     for key in ("magnetism_crimson_pole_drop_chance", "magnetism_azure_pole_drop_chance"):
@@ -870,6 +887,9 @@ def main() -> int:
     for name, targets in ELYTRA_ENCHANTMENTS.items():
         validate_native_enchantment(root, name)
         validate_penchant_definition(root, name)
+        validate_loot_modification(root, name, targets, profile)
+
+    for name, (targets, _empty_weight, _book_weight) in NEW_ENCHANTMENT_LOOT.items():
         validate_loot_modification(root, name, targets, profile)
 
     validate_build_profile(root, profile)

@@ -3,6 +3,11 @@ import java.lang.reflect.Method;
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
@@ -11,7 +16,28 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 public final class ArcaneVault29GameTests implements CustomTestMethodInvoker {
- @GameTest public void glowcapThresholdAndCost(GameTestHelper h){
+
+ @GameTest public void enchantedBookLootProfilesAndEnchantmentEligibility(GameTestHelper h){
+  float glow=ArcaneVaultBuildProfile.isTestProfile()?1.0F:0.50F;
+  float echo=ArcaneVaultBuildProfile.isTestProfile()?1.0F:0.55F;
+  float bastion=ArcaneVaultBuildProfile.isTestProfile()?1.0F:0.90F;
+  h.assertTrue(Math.abs(ArcaneVaultBuildProfile.glowcapLootChance()-glow)<1.0E-6F,"Glowcap loot chance must match release/test profile");
+  h.assertTrue(Math.abs(ArcaneVaultBuildProfile.echolocatorLootChance()-echo)<1.0E-6F,"Echolocator loot chance must match release/test profile");
+  h.assertTrue(Math.abs(ArcaneVaultBuildProfile.bastionLootChance()-bastion)<1.0E-6F,"Bastion loot chance must match release/test profile");
+  var registry=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+  TagKey<Enchantment> lootBooks=TagKey.create(Registries.ENCHANTMENT,Identifier.fromNamespaceAndPath("penchant","on_random_loot_books"));
+  TagKey<Enchantment> enchanting=TagKey.create(Registries.ENCHANTMENT,Identifier.fromNamespaceAndPath("minecraft","in_enchanting_table"));
+  for(String name:new String[]{"glowcap","echolocator","bastion"}){
+   var key=ResourceKey.create(Registries.ENCHANTMENT,Identifier.fromNamespaceAndPath("arcanevault",name));
+   var holder=registry.getOrThrow(key);
+   h.assertTrue(holder.is(lootBooks),name+" must be in Penchant random enchanted-book loot tag");
+   h.assertTrue(holder.is(enchanting),name+" must remain eligible for enchanting tables");
+  }
+  var magnetismKey=ResourceKey.create(Registries.ENCHANTMENT,Identifier.fromNamespaceAndPath("arcanevault","magnetism"));
+  h.assertTrue(registry.get(magnetismKey).isEmpty(),"Magnetism must remain a Talent, not a registered enchantment");
+  h.succeed();
+ }
+\n @GameTest public void glowcapThresholdAndCost(GameTestHelper h){
   h.assertTrue(GlowcapService.isDark(0),"Glowcap works at light 0");h.assertTrue(GlowcapService.isDark(7),"Glowcap works through light 7");
   h.assertTrue(!GlowcapService.isDark(8),"Glowcap pauses at light 8");h.assertTrue(GlowcapService.COST_INTERVAL_TICKS==2400,"One Leyline XP per 120 seconds");
   h.assertTrue(GlowcapService.LIGHT_LEVEL==14,"Glowcap light level is 14");h.succeed();

@@ -1,0 +1,27 @@
+{
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:empty",
+          "weight": 9
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:book",
+          "weight": 11,
+          "modifier": {
+            "type": "minecraft:set_enchantments",
+            "enchantments": {
+              "arcanevault:echolocator": 1
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "targets": [
+    "minecraft:chests/ancient_city"
+  ]
+}

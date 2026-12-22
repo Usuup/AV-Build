@@ -1,0 +1,27 @@
+{
+  "pools": [
+    {
+      "rolls": 1,
+      "entries": [
+        {
+          "type": "minecraft:empty",
+          "weight": 1
+        },
+        {
+          "type": "minecraft:item",
+          "name": "minecraft:book",
+          "weight": 9,
+          "modifier": {
+            "type": "minecraft:set_enchantments",
+            "enchantments": {
+              "arcanevault:bastion": 1
+            }
+          }
+        }
+      ]
+    }
+  ],
+  "targets": [
+    "minecraft:chests/bastion_treasure"
+  ]
+}
