@@ -445,9 +445,9 @@ def validate_2_9_enchantments(root: Path) -> None:
     for name, (item_tag, slot, weight) in expected.items():
         path = root / "data" / "arcanevault" / "enchantment" / f"{name}.json"
         data = require_object(load_json(path), str(path))
-        require(data.get("supported_items") == f"minecraft:enchantable/{item_tag}",
+        require(data.get("supported_items") == f"#minecraft:enchantable/{item_tag}",
                 f"{path}: unsupported item tag")
-        require(data.get("primary_items") == f"minecraft:enchantable/{item_tag}",
+        require(data.get("primary_items") == f"#minecraft:enchantable/{item_tag}",
                 f"{path}: primary item tag must match supported items")
         require(data.get("max_level") == 1 and data.get("slots") == [slot],
                 f"{path}: expected a single-level {slot}-slot enchantment")

@@ -2,8 +2,8 @@
   "description": {
     "translate": "enchantment.arcanevault.echolocator"
   },
-  "supported_items": "minecraft:enchantable/head_armor",
-  "primary_items": "minecraft:enchantable/head_armor",
+  "supported_items": "#minecraft:enchantable/head_armor",
+  "primary_items": "#minecraft:enchantable/head_armor",
   "weight": 2,
   "max_level": 1,
   "min_cost": {

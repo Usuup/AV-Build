@@ -2,8 +2,8 @@
   "description": {
     "translate": "enchantment.arcanevault.glowcap"
   },
-  "supported_items": "minecraft:enchantable/head_armor",
-  "primary_items": "minecraft:enchantable/head_armor",
+  "supported_items": "#minecraft:enchantable/head_armor",
+  "primary_items": "#minecraft:enchantable/head_armor",
   "weight": 8,
   "max_level": 1,
   "min_cost": {
