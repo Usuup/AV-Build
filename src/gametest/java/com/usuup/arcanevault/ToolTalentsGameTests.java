@@ -155,7 +155,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     public void brokenToolStopsTheRemainingQueue(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer player = h.makeMockServerPlayerInLevel();
-        ItemStack tool = new ItemStack(Items.WOODEN_PICKAXE);
+        ItemStack tool = new ItemStack(Items.STONE_PICKAXE);
         tool.setDamageValue(tool.getMaxDamage() - 1);
         player.setItemSlot(EquipmentSlot.MAINHAND, tool);
         BlockPos origin = new BlockPos(1, 1, 1);
