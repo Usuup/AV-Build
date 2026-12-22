@@ -41,7 +41,7 @@ public abstract class LivingEntityBastionMixin {
             float actual=Math.min(healing,entity.getMaxHealth()-entity.getHealth());
             if(actual>0.0F){
                 entity.heal(actual);
-                level.playSound(null,entity.blockPosition(),SoundEvents.EXPERIENCE_ORB_PICKUP.value(),SoundSource.PLAYERS,0.45F,1.45F);
+                level.playSound(null,entity.blockPosition(),SoundEvents.EXPERIENCE_ORB_PICKUP,SoundSource.PLAYERS,0.45F,1.45F);
                 level.sendParticles(ParticleTypes.HAPPY_VILLAGER,entity.getX(),entity.getY()+entity.getBbHeight()*0.65D,entity.getZ(),6,0.25D,0.35D,0.25D,0.02D);
             }
         }
