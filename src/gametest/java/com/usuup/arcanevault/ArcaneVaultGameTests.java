@@ -743,8 +743,13 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
             helper.assertTrue(tailwindBooks >= 520 && tailwindBooks <= 680,
                     "Release Trial Chambers reward tables should generate Tailwind near 50%; observed " + tailwindBooks + "/1200");
         }
-        helper.assertTrue(thermalBooks >= 140 && thermalBooks <= 220,
-                "Nether Bridge loot should generate Thermal Glide near 45%; observed " + thermalBooks + "/400");
+        if (ArcaneVaultBuildProfile.isTestProfile()) {
+            helper.assertTrue(thermalBooks >= 380,
+                    "test-100 profile should guarantee Thermal Glide book drops in Nether Bridge loot; observed " + thermalBooks + "/400");
+        } else {
+            helper.assertTrue(thermalBooks >= 140 && thermalBooks <= 220,
+                    "Release Nether Bridge loot should generate Thermal Glide near 45%; observed " + thermalBooks + "/400");
+        }
         helper.succeed();
     }
 

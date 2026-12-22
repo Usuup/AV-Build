@@ -718,15 +718,6 @@ def validate_custom_item_resources(root: Path) -> None:
                 and pole_recipe.get("result") == {"id": f"arcanevault:{color}_pole", "count": 1},
                 f"{pole_recipe_path}: {color.title()} Pole must be crafted vertically from its Crystal and two Iron Ingots")
 
-    for color in ("crimson", "azure"):
-        pole_recipe_path = root / "data" / "arcanevault" / "recipe" / f"{color}_pole.json"
-        pole_recipe = require_object(load_json(pole_recipe_path), str(pole_recipe_path))
-        require(pole_recipe.get("type") == "minecraft:crafting_shaped"
-                and pole_recipe.get("pattern") == ["I", "C", "I"]
-                and pole_recipe.get("key") == {"I": "minecraft:iron_ingot", "C": f"arcanevault:{color}_crystal"}
-                and pole_recipe.get("result") == {"id": f"arcanevault:{color}_pole", "count": 1},
-                f"{pole_recipe_path}: {color.title()} Pole must be crafted vertically from its Crystal and two Iron Ingots")
-
     magnet_recipe_path = root / "data" / "arcanevault" / "recipe" / "magnet.json"
     magnet_recipe = require_object(load_json(magnet_recipe_path), str(magnet_recipe_path))
     require(magnet_recipe.get("type") == "minecraft:crafting_shaped"
