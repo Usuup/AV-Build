@@ -13,7 +13,9 @@ public abstract class ItemEntityMagnetismMixin {
     @Inject(method="tick",at=@At("TAIL"))
     private void arcanevault$extendPickupRange(CallbackInfo ci){
         ItemEntity item=(ItemEntity)(Object)this;
-        if(!(item.level() instanceof ServerLevel level)||item.isRemoved()||MagnetismService.isManualDrop(item))return;
+        if(!(item.level() instanceof ServerLevel level))return;
+        if(item.isRemoved()){MagnetismService.clearManualDrop(item);return;}
+        if(MagnetismService.isManualDrop(item))return;
         AABB search=item.getBoundingBox().inflate(2.0D);
         for(ServerPlayer player:level.getEntitiesOfClass(ServerPlayer.class,search,MagnetismService::isActive)){
             if(!MagnetismService.isWithinExtendedPickupRange(item,player))continue;

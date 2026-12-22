@@ -19,7 +19,7 @@ public final class GlowcapClientState {
         clearLight();
         if(!level.hasChunkAt(target)||!level.getBlockState(target).isAir()) {
             BlockPos found=null;
-            for(BlockPos pos:BlockPos.withinManhattan(target,1,1,1)) {
+            for(BlockPos pos:BlockPos.withinManhattan(target,1)) {
                 if(level.hasChunkAt(pos)&&level.getBlockState(pos).isAir()) { found=pos.immutable(); break; }
             }
             if(found==null) return; target=found;

@@ -19,7 +19,7 @@ public final class MagnetismLoot {
         return !path.substring("chests/trial_chambers/".length()).contains("/");
     }
     private static void addCrystals(Holder<LootTable> table,LootContext context,List<ItemStack> drops){
-        Identifier id=table.unwrapKey().map(key->key.location()).orElse(null);
+        Identifier id=table.unwrapKey().map(key->key.identifier()).orElse(null);
         if(!isTrialChamberContainerTable(id))return;
         if(context.getRandom().nextFloat()<ArcaneVaultBuildProfile.magnetismCrimsonCrystalDropChance())drops.add(new ItemStack(MagnetismItems.CRIMSON_CRYSTAL));
         if(context.getRandom().nextFloat()<ArcaneVaultBuildProfile.magnetismAzureCrystalDropChance())drops.add(new ItemStack(MagnetismItems.AZURE_CRYSTAL));

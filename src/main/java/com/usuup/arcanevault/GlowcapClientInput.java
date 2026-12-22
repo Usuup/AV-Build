@@ -11,7 +11,7 @@ public final class GlowcapClientInput {
     private static KeyMapping toggleKey;
     private GlowcapClientInput() {}
     public static void register() {
-        toggleKey=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.glowcap_toggle",InputConstants.Type.KEYSYM,InputConstants.KEY_H,CATEGORY));
+        toggleKey=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.glowcap_toggle",InputConstants.Type.KEYBOARD,InputConstants.KEY_H,CATEGORY));
         ClientTickEvents.END_CLIENT_TICK.register(client->{
             while(toggleKey.consumeClick()) if(client.player!=null&&client.level!=null
                     &&GlowcapEnchantment.getLevel(client.player.getItemBySlot(EquipmentSlot.HEAD))>0

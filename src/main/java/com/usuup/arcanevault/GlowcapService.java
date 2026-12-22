@@ -25,11 +25,11 @@ public final class GlowcapService {
     public static void onDisconnect(ServerPlayer p) { UUID id=p.getUUID(); TOGGLED.remove(id); ACTIVE.remove(id); REMAINING_TICKS.remove(id); }
     private static void toggle(ServerPlayer p) {
         if (GlowcapEnchantment.getLevel(p.getItemBySlot(EquipmentSlot.HEAD))<=0) {
-            p.displayClientMessage(Component.literal("Glowcap requires an enchanted helmet."),true); return;
+            p.sendSystemMessage(Component.literal("Glowcap requires an enchanted helmet."),true); return;
         }
         UUID id=p.getUUID(); boolean enabled=!TOGGLED.getOrDefault(id,false); TOGGLED.put(id,enabled);
         if(!enabled) REMAINING_TICKS.put(id,COST_INTERVAL_TICKS);
-        p.displayClientMessage(Component.literal(enabled?"Glowcap enabled":"Glowcap disabled"),true);
+        p.sendSystemMessage(Component.literal(enabled?"Glowcap enabled":"Glowcap disabled"),true);
         if(!enabled) setActive(p,false);
     }
     private static void tick(MinecraftServer server) {
