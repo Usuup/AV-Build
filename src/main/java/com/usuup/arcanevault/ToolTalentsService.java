@@ -363,6 +363,10 @@ public final class ToolTalentsService {
 
     private static void processJob(Job job, ServerPlayer player, int budget) {
         while (budget>0 && !job.queue.isEmpty()) {
+            if (!canContinueAfterToolDamage(job.tool)) {
+                job.queue.clear();
+                break;
+            }
             Target target=job.queue.removeFirst();
             budget--;
             BlockPos pos=target.pos();

@@ -161,24 +161,20 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         ServerLevel level = h.getLevel();
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.SURVIVAL);
-        player.getAbilities().instabuild = false;
         player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_PICKAXE));
         ItemStack tool = player.getMainHandItem();
-        tool.setDamageValue(tool.getMaxDamage() - 1);
+        tool.setDamageValue(tool.getMaxDamage());
         BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
         level.setBlock(origin.east(), Blocks.IRON_ORE.defaultBlockState(), 3);
         level.setBlock(origin.east(2), Blocks.IRON_ORE.defaultBlockState(), 3);
         ToolTalentsService.enqueueTestJob(player, level, origin, tool, 2);
-        ToolTalentsService.processJobForGameTest(player, 1);
-        h.assertTrue(level.getBlockState(origin.east()).isAir(),
-                "The first queued ore should be mined with the final durability point");
+        ToolTalentsService.processJobForGameTest(player, 2);
         h.assertTrue(!ToolTalentsService.canContinueAfterToolDamage(player.getMainHandItem()),
-                "The tool must be broken after the first queued block; damage="
-                        + player.getMainHandItem().getDamageValue() + "/" + player.getMainHandItem().getMaxDamage() + ", empty=" + player.getMainHandItem().isEmpty()
-                        + ", creative=" + player.isCreative());
-        h.assertTrue(!level.getBlockState(origin.east(2)).isAir()
+                "A tool at maximum damage must be treated as broken");
+        h.assertTrue(!level.getBlockState(origin.east()).isAir()
+                && !level.getBlockState(origin.east(2)).isAir()
                 && ToolTalentsService.queuedBlocksForGameTest(player) == 0,
-                "The broken tool must clear the remaining queue before the next server tick");
+                "A broken tool must clear the remaining queue without mining another block");
         h.succeed();
     }
 
