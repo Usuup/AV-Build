@@ -48,7 +48,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void timberLeavesCannotBridgeSeparateTrunks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = new BlockPos(1, 1, 1);
+        BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
         level.setBlock(origin, Blocks.OAK_LOG.defaultBlockState(), 3);
         level.setBlock(origin.east(), Blocks.OAK_LOG.defaultBlockState(), 3);
         level.setBlock(origin.east(2), Blocks.OAK_LEAVES.defaultBlockState(), 3);
@@ -62,7 +62,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void veinminerMatchesOnlySameOreBlockAcrossDiagonalConnections(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = new BlockPos(1, 1, 1);
+        BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
         level.setBlock(origin, Blocks.IRON_ORE.defaultBlockState(), 3);
         level.setBlock(origin.offset(1, 1, 1), Blocks.IRON_ORE.defaultBlockState(), 3);
         level.setBlock(origin.offset(2, 2, 2), Blocks.IRON_ORE.defaultBlockState(), 3);
@@ -76,7 +76,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     public void veinminerSilkTouchAndFortuneUseVanillaLootAndXp(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer player = h.makeMockServerPlayerInLevel();
-        BlockPos pos = new BlockPos(1, 1, 1);
+        BlockPos pos = h.absolutePos(new BlockPos(1, 1, 1));
         BlockState ore = Blocks.DIAMOND_ORE.defaultBlockState();
         level.setBlock(pos, ore, 3);
         var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
@@ -104,7 +104,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void harvesterReplantsOnlyWhenMatchingSeedExists(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos pos = new BlockPos(1, 1, 1);
+        BlockPos pos = h.absolutePos(new BlockPos(1, 1, 1));
         BlockState mature = Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7);
         level.setBlock(pos.below(), Blocks.FARMLAND.defaultBlockState(), 3);
         level.setBlock(pos, mature, 3);
@@ -129,7 +129,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         ItemStack tool = new ItemStack(Items.IRON_PICKAXE);
         player.setItemSlot(EquipmentSlot.MAINHAND, tool);
-        BlockPos origin = new BlockPos(1, 1, 1);
+        BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
         level.setBlock(origin, Blocks.IRON_ORE.defaultBlockState(), 3);
         level.setBlock(origin.east(), Blocks.IRON_ORE.defaultBlockState(), 3);
         level.setBlock(origin.east(2), Blocks.IRON_ORE.defaultBlockState(), 3);
@@ -158,7 +158,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         ItemStack tool = new ItemStack(Items.STONE_PICKAXE);
         tool.setDamageValue(tool.getMaxDamage() - 1);
         player.setItemSlot(EquipmentSlot.MAINHAND, tool);
-        BlockPos origin = new BlockPos(1, 1, 1);
+        BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
         level.setBlock(origin.east(), Blocks.IRON_ORE.defaultBlockState(), 3);
         level.setBlock(origin.east(2), Blocks.IRON_ORE.defaultBlockState(), 3);
         ToolTalentsService.enqueueTestJob(player, level, origin, tool, 2);
@@ -181,7 +181,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         ItemStack secondTool = new ItemStack(Items.IRON_PICKAXE);
         first.setItemSlot(EquipmentSlot.MAINHAND, firstTool);
         second.setItemSlot(EquipmentSlot.MAINHAND, secondTool);
-        BlockPos origin = new BlockPos(1, 1, 1);
+        BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
         ToolTalentsService.enqueueTestJob(first, level, origin, firstTool, 3);
         ToolTalentsService.enqueueTestJob(second, level, origin, secondTool, 5);
         h.assertTrue(ToolTalentsService.queuedJobsForGameTest() == 2, "Each player must own a separate active job");
