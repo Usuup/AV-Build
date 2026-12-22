@@ -98,6 +98,7 @@ jobs:
             0d9a5a5b5cdc47133f0796b45c321bff327796e4) ;;
             284bba986880eae190d059e14194a63d3b34c136) ;;
             7f38b6ea2c361ec6621209fb0f63c16540c54429) ;;
+            c352d8483a9d43b944ce15a1b207fd2d1066090c) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Restore custom Oathkeeper arena template
