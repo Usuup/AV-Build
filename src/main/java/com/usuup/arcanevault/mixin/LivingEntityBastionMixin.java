@@ -34,14 +34,14 @@ public abstract class LivingEntityBastionMixin {
         this.arcanevault$pendingBastionHeal=0.0F;
         LivingEntity entity=(LivingEntity)(Object)this;
         if(prevented>0.0F&&entity.isAlive()){
-            level.playSound(null,entity.blockPosition(),SoundEvents.SHIELD_BLOCK,SoundSource.PLAYERS,0.55F,1.25F);
+            level.playSound(null,entity.blockPosition(),SoundEvents.SHIELD_BLOCK.value(),SoundSource.PLAYERS,0.55F,1.25F);
             level.sendParticles(ParticleTypes.ENCHANT,entity.getX(),entity.getY()+entity.getBbHeight()*0.55D,entity.getZ(),8,0.32D,0.35D,0.32D,0.02D);
         }
         if(healing>0.0F&&entity.isAlive()){
             float actual=Math.min(healing,entity.getMaxHealth()-entity.getHealth());
             if(actual>0.0F){
                 entity.heal(actual);
-                level.playSound(null,entity.blockPosition(),SoundEvents.EXPERIENCE_ORB_PICKUP,SoundSource.PLAYERS,0.45F,1.45F);
+                level.playSound(null,entity.blockPosition(),SoundEvents.EXPERIENCE_ORB_PICKUP.value(),SoundSource.PLAYERS,0.45F,1.45F);
                 level.sendParticles(ParticleTypes.HAPPY_VILLAGER,entity.getX(),entity.getY()+entity.getBbHeight()*0.65D,entity.getZ(),6,0.25D,0.35D,0.25D,0.02D);
             }
         }
