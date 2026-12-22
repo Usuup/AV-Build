@@ -19,6 +19,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
@@ -130,6 +131,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     public void veinminerQueueProcessesConnectedOreAcrossServerTicks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer player = h.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
         ItemStack tool = new ItemStack(Items.IRON_PICKAXE);
         player.setItemSlot(EquipmentSlot.MAINHAND, tool);
         BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
@@ -158,6 +160,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     public void brokenToolStopsTheRemainingQueue(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer player = h.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
         ItemStack tool = new ItemStack(Items.STONE_PICKAXE);
         tool.setDamageValue(tool.getMaxDamage() - 1);
         player.setItemSlot(EquipmentSlot.MAINHAND, tool);
