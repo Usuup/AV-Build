@@ -51,6 +51,7 @@ import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -188,6 +189,10 @@ public final class OathboundRemnantService {
         return isNightTime(dayTime);
     }
 
+    static boolean isDarkSpawnLocation(int blockLightLevel) {
+        return blockLightLevel == 0;
+    }
+
     private static long getOverworldTimeOfDay(ServerLevel level) {
         return level.registryAccess().get(Timelines.OVERWORLD_DAY)
                 .map(timeline -> timeline.value().getCurrentTicks(level.clockManager()))
@@ -300,7 +305,8 @@ public final class OathboundRemnantService {
     }
 
     private static Husk spawnRemnantAt(ServerLevel level, BlockPos pos, OathboundRemnantSavedData data) {
-        if (!isNightSpawnAllowed(getOverworldTimeOfDay(level))) return null;
+        if (!isNightSpawnAllowed(getOverworldTimeOfDay(level))
+                || !isDarkSpawnLocation(level.getBrightness(LightLayer.BLOCK, pos))) return null;
         Husk husk = EntityTypes.HUSK.create(level, EntitySpawnReason.EVENT);
         if (husk == null) return null;
         husk.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
@@ -386,6 +392,7 @@ public final class OathboundRemnantService {
             if (!level.getFluidState(pos).isEmpty() || !level.getBlockState(pos).isAir()
                     || !level.getBlockState(pos.above()).isAir() || level.getBlockState(pos.below()).isAir()
                     || !level.getFluidState(pos.below()).isEmpty()) continue;
+            if (!isDarkSpawnLocation(level.getBrightness(LightLayer.BLOCK, pos))) continue;
             return pos;
         }
         return null;
