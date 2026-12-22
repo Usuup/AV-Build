@@ -27,7 +27,18 @@ public final class ArcaneVault29GameTests implements CustomTestMethodInvoker {
   h.assertTrue(BastionEnchantment.healingFor(8.0F,4.0F)==2.0F,"Half prevented damage heals");
   h.assertTrue(BastionEnchantment.healingFor(9.0F,4.5F)==3.0F,"Healing rounds up");h.succeed();
  }
- @GameTest public void magnetismUnlockAndManualDropExclusion(GameTestHelper h){
+   @GameTest public void magnetismPoleLootProfileAndTableTargetsAreCorrect(GameTestHelper h){
+    float expected=ArcaneVaultBuildProfile.isTestProfile()?1.0F:0.30F;
+    h.assertTrue(Math.abs(ArcaneVaultBuildProfile.magnetismCrimsonPoleDropChance()-expected)<1.0E-6F,"Crimson Pole drop chance must match the active profile");
+    h.assertTrue(Math.abs(ArcaneVaultBuildProfile.magnetismAzurePoleDropChance()-expected)<1.0E-6F,"Azure Pole drop chance must match the active profile");
+    h.assertTrue(MagnetismLoot.isTrialChamberContainerTable(net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft","chests/trial_chambers/reward")),"Trial Chambers reward table must receive Pole drops");
+    h.assertTrue(MagnetismLoot.isTrialChamberContainerTable(net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft","chests/trial_chambers/chests/entrance")),"Trial Chambers chest tables must receive Pole drops");
+    h.assertTrue(!MagnetismLoot.isTrialChamberContainerTable(net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft","chests/trial_chambers/chests/flower_pot")),"Decorative pot tables must not receive Pole drops");
+    h.assertTrue(MagnetismItems.CRIMSON_POLE!=null&&MagnetismItems.AZURE_POLE!=null,"Both Pole items must be registered");
+    h.succeed();
+  }
+
+@GameTest public void magnetismUnlockAndManualDropExclusion(GameTestHelper h){
   ServerPlayer p=h.makeMockServerPlayerInLevel();h.assertTrue(!MagnetismService.hasMagnet(p),"Requires Magnet in inventory");
   ItemStack magnet=new ItemStack(MagnetismItems.MAGNET);p.getInventory().setItem(0,magnet);
   h.assertTrue(MagnetismService.hasMagnet(p),"Magnet satisfies requirement");h.assertTrue(MagnetismService.unlock(p),"Node unlocks");

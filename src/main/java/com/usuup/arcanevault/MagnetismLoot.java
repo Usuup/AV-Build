@@ -8,7 +8,7 @@ import net.minecraft.world.level.storage.loot.LootContext;
 import net.minecraft.world.level.storage.loot.LootTable;
 public final class MagnetismLoot {
     private MagnetismLoot(){}
-    public static void register(){LootTableEvents.MODIFY_DROPS.register(MagnetismLoot::addCrystals);}
+    public static void register(){LootTableEvents.MODIFY_DROPS.register(MagnetismLoot::addPoles);}
     public static boolean isTrialChamberContainerTable(Identifier id){
         if(id==null||!"minecraft".equals(id.getNamespace()))return false;
         String path=id.getPath();
@@ -18,10 +18,10 @@ public final class MagnetismLoot {
         if(!path.startsWith("chests/trial_chambers/")||path.contains("pot")||path.contains("reward_"))return false;
         return !path.substring("chests/trial_chambers/".length()).contains("/");
     }
-    private static void addCrystals(Holder<LootTable> table,LootContext context,List<ItemStack> drops){
+    private static void addPoles(Holder<LootTable> table,LootContext context,List<ItemStack> drops){
         Identifier id=table.unwrapKey().map(key->key.identifier()).orElse(null);
         if(!isTrialChamberContainerTable(id))return;
-        if(context.getRandom().nextFloat()<ArcaneVaultBuildProfile.magnetismCrimsonCrystalDropChance())drops.add(new ItemStack(MagnetismItems.CRIMSON_CRYSTAL));
-        if(context.getRandom().nextFloat()<ArcaneVaultBuildProfile.magnetismAzureCrystalDropChance())drops.add(new ItemStack(MagnetismItems.AZURE_CRYSTAL));
+        if(context.getRandom().nextFloat()<ArcaneVaultBuildProfile.magnetismCrimsonPoleDropChance())drops.add(new ItemStack(MagnetismItems.CRIMSON_POLE));
+        if(context.getRandom().nextFloat()<ArcaneVaultBuildProfile.magnetismAzurePoleDropChance())drops.add(new ItemStack(MagnetismItems.AZURE_POLE));
     }
 }

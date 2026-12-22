@@ -2,11 +2,11 @@
   "type": "minecraft:crafting_shaped",
   "category": "misc",
   "pattern": [
-    "CA"
+    "PA"
   ],
   "key": {
-    "C": "arcanevault:crimson_crystal",
-    "A": "arcanevault:azure_crystal"
+    "P": "arcanevault:crimson_pole",
+    "A": "arcanevault:azure_pole"
   },
   "result": {
     "id": "arcanevault:magnet",

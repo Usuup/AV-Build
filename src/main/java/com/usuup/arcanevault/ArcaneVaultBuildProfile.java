@@ -4,7 +4,7 @@ import java.io.InputStream;
 import java.util.Properties;
 public final class ArcaneVaultBuildProfile {
     private static final String PROFILE;
-    private static final float TAILWIND_TRADER_OFFER_CHANCE,MAGNETISM_CRIMSON_DROP_CHANCE,MAGNETISM_AZURE_DROP_CHANCE;
+    private static final float TAILWIND_TRADER_OFFER_CHANCE,MAGNETISM_CRIMSON_POLE_DROP_CHANCE,MAGNETISM_AZURE_POLE_DROP_CHANCE;
     static {
         Properties p=new Properties();
         try(InputStream in=ArcaneVaultBuildProfile.class.getResourceAsStream("/arcanevault-build.properties")){
@@ -15,8 +15,8 @@ public final class ArcaneVaultBuildProfile {
         if(!PROFILE.equals("release")&&!PROFILE.equals("test-100"))throw new IllegalStateException("Unsupported ArcaneVault build profile: "+PROFILE);
         float traderExpected=PROFILE.equals("test-100")?1.0F:0.50F,magExpected=PROFILE.equals("test-100")?1.0F:0.30F;
         TAILWIND_TRADER_OFFER_CHANCE=read(p,"tailwind_trader_offer_chance",traderExpected);
-        MAGNETISM_CRIMSON_DROP_CHANCE=read(p,"magnetism_crimson_crystal_drop_chance",magExpected);
-        MAGNETISM_AZURE_DROP_CHANCE=read(p,"magnetism_azure_crystal_drop_chance",magExpected);
+        MAGNETISM_CRIMSON_POLE_DROP_CHANCE=read(p,"magnetism_crimson_pole_drop_chance",magExpected);
+        MAGNETISM_AZURE_POLE_DROP_CHANCE=read(p,"magnetism_azure_pole_drop_chance",magExpected);
     }
     private ArcaneVaultBuildProfile(){}
     private static float read(Properties p,String key,float expected){
@@ -27,6 +27,6 @@ public final class ArcaneVaultBuildProfile {
     public static String name(){return PROFILE;}
     public static boolean isTestProfile(){return PROFILE.equals("test-100");}
     public static float tailwindTraderOfferChance(){return TAILWIND_TRADER_OFFER_CHANCE;}
-    public static float magnetismCrimsonCrystalDropChance(){return MAGNETISM_CRIMSON_DROP_CHANCE;}
-    public static float magnetismAzureCrystalDropChance(){return MAGNETISM_AZURE_DROP_CHANCE;}
+    public static float magnetismCrimsonPoleDropChance(){return MAGNETISM_CRIMSON_POLE_DROP_CHANCE;}
+    public static float magnetismAzurePoleDropChance(){return MAGNETISM_AZURE_POLE_DROP_CHANCE;}
 }

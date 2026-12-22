@@ -1,0 +1,17 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "I",
+    "C",
+    "I"
+  ],
+  "key": {
+    "I": "minecraft:iron_ingot",
+    "C": "arcanevault:crimson_crystal"
+  },
+  "result": {
+    "id": "arcanevault:crimson_pole",
+    "count": 1
+  }
+}

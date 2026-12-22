@@ -9,6 +9,8 @@ import net.minecraft.world.item.Rarity;
 public final class MagnetismItems {
     public static final Item CRIMSON_CRYSTAL=register("crimson_crystal",64,Rarity.UNCOMMON);
     public static final Item AZURE_CRYSTAL=register("azure_crystal",64,Rarity.UNCOMMON);
+    public static final Item CRIMSON_POLE=register("crimson_pole",64,Rarity.UNCOMMON);
+    public static final Item AZURE_POLE=register("azure_pole",64,Rarity.UNCOMMON);
     public static final Item MAGNET=register("magnet",1,Rarity.RARE);
     private MagnetismItems(){}
     private static Item register(String name,int stackSize,Rarity rarity){
