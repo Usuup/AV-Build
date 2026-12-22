@@ -8,21 +8,23 @@ import java.util.UUID;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.NeutralMob;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 public final class EcholocatorService {
     public static final double RANGE=24.0D;
     public static final int SCAN_INTERVAL_TICKS=5, HOSTILE=0, NEUTRAL=1, PASSIVE=2, PLAYER=3;
+    private static final int SURFACE_BUFFER_BLOCKS=6;
     private static final Map<UUID,Boolean> ACTIVE=new HashMap<>();
     private EcholocatorService() {}
     public static void register() {
@@ -47,11 +49,19 @@ public final class EcholocatorService {
             if(p.level().getGameTime()%SCAN_INTERVAL_TICKS==0) ServerPlayNetworking.send(p,new EcholocatorSyncPayload(scan(p)));
         }
     }
+    private static boolean isSurfaceLayer(ServerLevel level,LivingEntity entity) {
+        BlockPos pos=entity.blockPosition();
+        int surfaceY=level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,pos.getX(),pos.getZ());
+        return level.canSeeSky(pos)||pos.getY()>=surfaceY-SURFACE_BUFFER_BLOCKS;
+    }
     public static List<EcholocatorSyncPayload.Contact> scan(ServerPlayer p) {
         ServerLevel level=p.level(); double x=p.getX(),y=p.getY(),z=p.getZ();
+        boolean playerOnSurface=isSurfaceLayer(level,p);
         AABB bounds=new AABB(x-RANGE,y-RANGE,z-RANGE,x+RANGE,y+RANGE,z+RANGE);
         List<LivingEntity> entities=level.getEntitiesOfClass(LivingEntity.class,bounds,e->e!=p&&e.isAlive()
-                &&(e instanceof Player other?!other.isSpectator():e instanceof Mob)&&e.distanceToSqr(p)<=RANGE*RANGE);
+                &&(e instanceof Player other?!other.isSpectator():e instanceof Mob)
+                &&e.distanceToSqr(p)<=RANGE*RANGE
+                &&isSurfaceLayer(level,e)==playerOnSurface);
         entities.sort(Comparator.comparingDouble(e->e.distanceToSqr(p)));
         List<EcholocatorSyncPayload.Contact> result=new ArrayList<>();
         for(int i=0;i<Math.min(EcholocatorSyncPayload.MAX_CONTACTS,entities.size());i++){
