@@ -7,6 +7,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
+import net.minecraft.tags.EnchantmentTags;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -26,12 +27,13 @@ public final class ArcaneVault29GameTests implements CustomTestMethodInvoker {
   h.assertTrue(Math.abs(ArcaneVaultBuildProfile.bastionLootChance()-bastion)<1.0E-6F,"Bastion loot chance must match release/test profile");
   var registry=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
   TagKey<Enchantment> lootBooks=TagKey.create(Registries.ENCHANTMENT,Identifier.fromNamespaceAndPath("penchant","on_random_loot_books"));
-  TagKey<Enchantment> enchanting=TagKey.create(Registries.ENCHANTMENT,Identifier.fromNamespaceAndPath("minecraft","in_enchanting_table"));
   for(String name:new String[]{"glowcap","echolocator","bastion"}){
    var key=ResourceKey.create(Registries.ENCHANTMENT,Identifier.fromNamespaceAndPath("arcanevault",name));
    var holder=registry.getOrThrow(key);
    h.assertTrue(holder.is(lootBooks),name+" must be in Penchant random enchanted-book loot tag");
-   h.assertTrue(holder.is(enchanting),name+" must remain eligible for enchanting tables");
+   boolean tableEligible=false;
+   for(var candidate:registry.getTagOrEmpty(EnchantmentTags.IN_ENCHANTING_TABLE))if(candidate.equals(holder))tableEligible=true;
+   h.assertTrue(tableEligible,name+" must remain in the vanilla enchanting-table candidate pool");
   }
   var magnetismKey=ResourceKey.create(Registries.ENCHANTMENT,Identifier.fromNamespaceAndPath("arcanevault","magnetism"));
   h.assertTrue(registry.get(magnetismKey).isEmpty(),"Magnetism must remain a Talent, not a registered enchantment");
