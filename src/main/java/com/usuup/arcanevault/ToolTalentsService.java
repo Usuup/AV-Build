@@ -20,6 +20,8 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.Items;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -439,20 +441,17 @@ public final class ToolTalentsService {
         return null;
     }
 
-    private static ItemStack getSeedStack(BlockState state) {
+    private static Item getReplantItem(BlockState state) {
         String path=BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
-        String item=switch(path) {
-            case "wheat" -> "wheat_seeds";
-            case "beetroots" -> "beetroot_seeds";
-            case "carrots" -> "carrot";
-            case "potatoes" -> "potato";
-            case "nether_wart" -> "nether_wart";
-            default -> path+"_seeds";
+        Item item=switch(path) {
+            case "wheat" -> Items.WHEAT_SEEDS;
+            case "beetroots" -> Items.BEETROOT_SEEDS;
+            case "carrots" -> Items.CARROT;
+            case "potatoes" -> Items.POTATO;
+            case "nether_wart" -> Items.NETHER_WART;
+            default -> BuiltInRegistries.ITEM.getOptional(Identifier.withDefaultNamespace(path+"_seeds")).orElse(state.getBlock().asItem());
         };
-        var registered=BuiltInRegistries.ITEM.getOptional(Identifier.withDefaultNamespace(item));
-        if (registered.isPresent()) return new ItemStack(registered.get());
-        ItemStack fallback=new ItemStack(state.getBlock().asItem());
-        return fallback.isEmpty()?null:fallback;
+        return item == Items.AIR ? null : item;
     }
 
     private static boolean consumeOne(List<ItemStack> drops, net.minecraft.world.item.Item item) {
@@ -486,8 +485,8 @@ public final class ToolTalentsService {
 
     static boolean applyCropReplant(ServerLevel level, BlockPos pos, BlockState state, List<ItemStack> drops) {
         BlockState replanted=resetAge(state);
-        ItemStack seed=getSeedStack(state);
-        boolean hasSeed=seed!=null && consumeOne(drops,seed.getItem());
+        Item seed=getReplantItem(state);
+        boolean hasSeed=seed!=null && consumeOne(drops,seed);
         if (hasSeed && replanted!=null && replanted.canSurvive(level,pos)) {
             level.setBlock(pos,replanted,3);
             return true;

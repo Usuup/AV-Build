@@ -108,6 +108,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         BlockState mature = Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7);
         level.setBlock(pos.below(), Blocks.FARMLAND.defaultBlockState(), 3);
         level.setBlock(pos, mature, 3);
+        h.assertTrue(mature.canSurvive(level, pos), "Test wheat must have valid farmland below it");
         ArrayList<ItemStack> withSeed = new ArrayList<>();
         withSeed.add(new ItemStack(Items.WHEAT_SEEDS, 1));
         h.assertTrue(ToolTalentsService.applyCropReplant(level, pos, mature, withSeed),
