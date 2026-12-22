@@ -3,6 +3,7 @@ package com.usuup.arcanevault;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -11,6 +12,8 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.monster.zombie.ZombieVillager;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -200,6 +203,37 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                 "A broken tool must stop queued block processing");
         ToolTalentsService.clearJobForGameTest(first);
         ToolTalentsService.clearJobForGameTest(second);
+        h.succeed();
+    }
+
+
+    @GameTest
+    public void curePlagueTracksOwnedSwordWhileGoldenAppleIsInMainHand(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+
+        UUID swordId = OathboundService.initializeOathboundForAdmin(player);
+        h.assertTrue(swordId != null, "The test player must receive a registered Oathbound Sword");
+        ItemStack oathboundSword = player.getMainHandItem().copy();
+
+        // Curing requires the Golden Apple in hand; the Oathbound Sword remains in inventory.
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.GOLDEN_APPLE));
+        player.getInventory().setItem(1, oathboundSword);
+        ZombieVillager zombie = EntityTypes.ZOMBIE_VILLAGER.create(level);
+        h.assertTrue(zombie != null, "The test must create a Zombie Villager");
+
+        OathboundQuestService.recordCureStart(zombie, player);
+        OathboundSavedData data = OathboundSavedData.get(level.getServer());
+        OathboundSavedData.CureContext context = data.getCureContext(zombie.getUUID());
+        h.assertTrue(context != null && context.weaponUuid().equals(swordId.toString())
+                        && context.playerUuid().equals(player.getUUID().toString()),
+                "Cure start must capture the player's owned sword from inventory, not require it in main hand");
+
+        OathboundQuestService.completeCure(level.getServer(), zombie.getUUID());
+        h.assertTrue(data.getQuestProgress(swordId).aCureForThePlague() == 1,
+                "A successful cure must increment the matching Oathbound Sword's Cure Plague progress");
         h.succeed();
     }
 
