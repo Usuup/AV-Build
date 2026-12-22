@@ -136,7 +136,10 @@ public final class OathboundQuestService {
  private static com.mojang.brigadier.builder.LiteralArgumentBuilder<CommandSourceStack> addQuestCommand(
    String name,OathboundSavedData.Quest quest,int maximum){
   return Commands.literal(name).then(Commands.argument("amount",IntegerArgumentType.integer(1,maximum))
-   .executes(c->addHeldQuestProgress(c.getSource(),quest,IntegerArgumentType.getInteger(c,"amount"))));
+   .executes(c->addHeldQuestProgress(c.getSource(),quest,IntegerArgumentType.getInteger(c,"amount")))
+   .then(Commands.argument("player",EntityArgument.player())
+    .executes(c->addPlayerQuestProgress(c.getSource(),quest,IntegerArgumentType.getInteger(c,"amount"),
+     EntityArgument.getPlayer(c,"player")))));
  }
  private static int resetForgeHistory(CommandSourceStack source) throws com.mojang.brigadier.exceptions.CommandSyntaxException{
   return resetForgeHistory(source,source.getPlayerOrException());
@@ -186,12 +189,20 @@ public final class OathboundQuestService {
   source.sendSuccess(()->Component.literal("Updated "+quest.name()+" progress to "+value+"/"+quest.maximum()+"."),false);return 1;
  }
  private static int addHeldQuestProgress(CommandSourceStack source,OathboundSavedData.Quest quest,int amount) throws com.mojang.brigadier.exceptions.CommandSyntaxException{
-  ServerPlayer player=source.getPlayerOrException();UUID id=getHeldRegisteredSwordUuid(player);
-  if(id==null){source.sendFailure(Component.literal("Hold a registered Oathbound Sword."));return 0;}
+  return addPlayerQuestProgress(source,quest,amount,source.getPlayerOrException(),true);
+ }
+ private static int addPlayerQuestProgress(CommandSourceStack source,OathboundSavedData.Quest quest,int amount,ServerPlayer target){
+  return addPlayerQuestProgress(source,quest,amount,target,false);
+ }
+ private static int addPlayerQuestProgress(CommandSourceStack source,OathboundSavedData.Quest quest,int amount,ServerPlayer target,boolean self) {
+  UUID id=getRegisteredSwordUuidInInventory(target);
+  if(id==null){source.sendFailure(Component.literal("No registered Oathbound Sword found in "+target.getName().getString()+"'s inventory."));return 0;}
   OathboundSavedData data=OathboundSavedData.get(source.getServer());
-  data.addQuestProgress(id,quest,amount);syncPlayer(player);
+  data.addQuestProgress(id,quest,amount);syncPlayer(target);
   int value=data.getQuestProgress(id).value(quest);
-  source.sendSuccess(()->Component.literal("Added "+amount+" to "+quest.name()+" progress: "+value+"/"+quest.maximum()+"."),false);return 1;
+  String targetName=target.getName().getString();
+  source.sendSuccess(()->Component.literal("Added "+amount+" to "+quest.name()+" progress for "+targetName+": "+value+"/"+quest.maximum()+"."),false);
+  return 1;
  }
  private static UUID getHeldRegisteredSwordUuid(ServerPlayer player){
   if(player==null||player.isRemoved()||!OathboundService.isOwnedSword(player,player.getMainHandItem()))return null;
