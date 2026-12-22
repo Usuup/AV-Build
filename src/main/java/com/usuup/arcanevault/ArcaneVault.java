@@ -54,6 +54,7 @@ public final class ArcaneVault implements ModInitializer {
         EcholocatorService.register();
         MagnetismService.register();
         MagnetismLoot.register();
+        ToolTalentsService.register();
         LeylineItemFlexData.register();
         LeylineItemFlexCommands.register();
         LeylineNetworking.register();
@@ -81,6 +82,7 @@ public final class ArcaneVault implements ModInitializer {
             OathboundQuestService.syncPlayer(player);
             OathstrikeProgressionService.syncPlayer(player);
             PenchantProgressIntegration.onPlayerJoin(player);
+            ToolTalentsService.onJoin(player);
             Identifier rootId = Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree/root");
             AdvancementHolder root = server.getAdvancements().get(rootId);
             if (root != null) {
@@ -102,6 +104,7 @@ public final class ArcaneVault implements ModInitializer {
             OathvolleyService.onDisconnect(handler.getPlayer());
             OathboundQuestService.onDisconnect(handler.getPlayer());
             PenchantProgressIntegration.onPlayerDisconnect(handler.getPlayer());
+            ToolTalentsService.onDisconnect(handler.getPlayer());
         });
 
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
@@ -132,6 +135,6 @@ public final class ArcaneVault implements ModInitializer {
             GlowcapService.onJoin(newPlayer);
             EcholocatorService.onJoin(newPlayer);
         });
-        LOGGER.info("ArcaneVault initialized (Wellspring, Leyline, Alveus, Glowcap, Echolocator, Bastion, Magnetism, Oathstrike, Oathbound Stages 1-4).");
+        LOGGER.info("ArcaneVault initialized (Wellspring, Leyline, Alveus, Glowcap, Echolocator, Bastion, Magnetism, Timber, Harvester, Veinminer, Oathstrike, Oathbound Stages 1-4).");
     }
 }

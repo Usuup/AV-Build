@@ -81,5 +81,8 @@
   "enchantment.arcanevault.bastion": "Bastion",
   "key.arcanevault.glowcap_toggle": "Toggle Glowcap",
   "item.arcanevault.crimson_pole": "Crimson Pole",
-  "item.arcanevault.azure_pole": "Azure Pole"
+  "item.arcanevault.azure_pole": "Azure Pole",
+  "talent.arcanevault.timber": "Timber",
+  "talent.arcanevault.harvester": "Harvester",
+  "talent.arcanevault.veinminer": "Veinminer"
 }

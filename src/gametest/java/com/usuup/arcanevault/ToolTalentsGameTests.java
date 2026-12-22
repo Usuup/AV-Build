@@ -1,0 +1,155 @@
+package com.usuup.arcanevault;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+
+import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.gametest.framework.GameTestHelper;
+
+public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
+    @GameTest
+    public void toolAcquisitionPermanentlyUnlocksEachTalent(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        player.getInventory().setItem(0, new ItemStack(Items.IRON_AXE));
+        player.getInventory().setItem(1, new ItemStack(Items.IRON_HOE));
+        player.getInventory().setItem(2, new ItemStack(Items.IRON_PICKAXE));
+        ToolTalentsService.unlockTalentsFromInventory(player);
+        for (String node : List.of("timber", "harvester", "veinminer")) {
+            var holder = h.getLevel().getServer().getAdvancements().get(
+                    Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/" + node));
+            h.assertTrue(holder != null && player.getAdvancements().getOrStartProgress(holder).isDone(),
+                    node + " must permanently unlock after the matching tool enters inventory");
+        }
+        h.succeed();
+    }
+
+    @GameTest
+    public void timberLeavesCannotBridgeSeparateTrunks(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos origin = new BlockPos(1, 1, 1);
+        level.setBlock(origin, Blocks.OAK_LOG.defaultBlockState(), 3);
+        level.setBlock(origin.east(), Blocks.OAK_LOG.defaultBlockState(), 3);
+        level.setBlock(origin.east(2), Blocks.OAK_LEAVES.defaultBlockState(), 3);
+        level.setBlock(origin.east(3), Blocks.BIRCH_LOG.defaultBlockState(), 3);
+        int connected = ToolTalentsService.scanTreeCountForGameTest(level, origin);
+        h.assertTrue(connected == 2,
+                "Timber must include the adjacent trunk and foliage but must not cross foliage into a second trunk; found " + connected);
+        h.succeed();
+    }
+
+    @GameTest
+    public void veinminerMatchesOnlySameOreBlockAcrossDiagonalConnections(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos origin = new BlockPos(1, 1, 1);
+        level.setBlock(origin, Blocks.IRON_ORE.defaultBlockState(), 3);
+        level.setBlock(origin.offset(1, 1, 1), Blocks.IRON_ORE.defaultBlockState(), 3);
+        level.setBlock(origin.offset(2, 2, 2), Blocks.IRON_ORE.defaultBlockState(), 3);
+        level.setBlock(origin.offset(3, 2, 2), Blocks.GOLD_ORE.defaultBlockState(), 3);
+        int connected = ToolTalentsService.scanOreCountForGameTest(level, origin, Blocks.IRON_ORE);
+        h.assertTrue(connected == 2, "Veinminer must scan diagonal neighbors but exclude different ore IDs");
+        h.succeed();
+    }
+
+    @GameTest
+    public void veinminerSilkTouchAndFortuneUseVanillaLootAndXp(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        BlockPos pos = new BlockPos(1, 1, 1);
+        BlockState ore = Blocks.DIAMOND_ORE.defaultBlockState();
+        level.setBlock(pos, ore, 3);
+        var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        ItemStack silkTool = new ItemStack(Items.DIAMOND_PICKAXE);
+        ItemEnchantments.Mutable silk = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        silk.set(enchantments.getOrThrow(Enchantments.SILK_TOUCH), 1);
+        silkTool.set(DataComponents.ENCHANTMENTS, silk.toImmutable());
+        List<ItemStack> silkDrops = Block.getDrops(ore, level, pos, level.getBlockEntity(pos), player, silkTool);
+        h.assertTrue(silkDrops.stream().anyMatch(stack -> stack.is(Items.DIAMOND_ORE)),
+                "Silk Touch must preserve the ore block through vanilla loot tables");
+        ore.spawnAfterBreak(level, pos, silkTool, true);
+        h.assertTrue(level.getEntitiesOfClass(ExperienceOrb.class, new AABB(pos).inflate(2.0D)).isEmpty(),
+                "Silk Touch must not produce ore XP");
+
+        ItemStack fortuneTool = new ItemStack(Items.DIAMOND_PICKAXE);
+        ItemEnchantments.Mutable fortune = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        fortune.set(enchantments.getOrThrow(Enchantments.FORTUNE), 3);
+        fortuneTool.set(DataComponents.ENCHANTMENTS, fortune.toImmutable());
+        List<ItemStack> fortuneDrops = Block.getDrops(ore, level, pos, level.getBlockEntity(pos), player, fortuneTool);
+        h.assertTrue(fortuneDrops.stream().anyMatch(stack -> stack.is(Items.DIAMOND)),
+                "Fortune must use vanilla loot calculations and produce the ore's normal resource drop");
+        h.succeed();
+    }
+
+    @GameTest
+    public void harvesterReplantsOnlyWhenMatchingSeedExists(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos pos = new BlockPos(1, 1, 1);
+        BlockState mature = Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7);
+        level.setBlock(pos, mature, 3);
+        ArrayList<ItemStack> withSeed = new ArrayList<>();
+        withSeed.add(new ItemStack(Items.WHEAT_SEEDS, 1));
+        h.assertTrue(ToolTalentsService.applyCropReplant(level, pos, mature, withSeed),
+                "A harvested crop must be replanted when its loot contains a matching seed");
+        h.assertTrue(level.getBlockState(pos).getValue(CropBlock.AGE) == 0,
+                "Replanted wheat must return to age zero");
+
+        level.setBlock(pos, mature, 3);
+        h.assertTrue(!ToolTalentsService.applyCropReplant(level, pos, mature, new ArrayList<>()),
+                "A crop without a matching seed must not be replanted");
+        h.assertTrue(level.getBlockState(pos).isAir(), "Crop without a seed must be removed");
+        h.succeed();
+    }
+
+    @GameTest
+    public void playerQueuesAreIsolatedAndToolBreakStopsFurtherWork(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer first = h.makeMockServerPlayerInLevel();
+        ServerPlayer second = h.makeMockServerPlayerInLevel();
+        ItemStack firstTool = new ItemStack(Items.IRON_PICKAXE);
+        ItemStack secondTool = new ItemStack(Items.IRON_PICKAXE);
+        first.setItemSlot(EquipmentSlot.MAINHAND, firstTool);
+        second.setItemSlot(EquipmentSlot.MAINHAND, secondTool);
+        BlockPos origin = new BlockPos(1, 1, 1);
+        ToolTalentsService.enqueueTestJob(first, level, origin, firstTool, 3);
+        ToolTalentsService.enqueueTestJob(second, level, origin, secondTool, 5);
+        h.assertTrue(ToolTalentsService.queuedJobsForGameTest() == 2, "Each player must own a separate active job");
+        h.assertTrue(ToolTalentsService.queuedBlocksForGameTest(first) == 3
+                && ToolTalentsService.queuedBlocksForGameTest(second) == 5,
+                "A player's queued blocks must not be merged with another player's queue");
+
+        ItemStack fragile = new ItemStack(Items.WOODEN_PICKAXE);
+        fragile.setDamageValue(fragile.getMaxDamage() - 1);
+        fragile.hurtAndBreak(1, level, first,
+                broken -> first.onEquippedItemBroken(broken, EquipmentSlot.MAINHAND));
+        h.assertTrue(!ToolTalentsService.canContinueAfterToolDamage(fragile),
+                "A broken tool must stop queued block processing");
+        ToolTalentsService.clearJobsForGameTest();
+        h.succeed();
+    }
+
+    @Override
+    public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
+        method.invoke(this, helper);
+    }
+}

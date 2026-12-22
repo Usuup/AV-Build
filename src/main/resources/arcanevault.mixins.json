@@ -31,7 +31,8 @@
     "LivingEntityBastionMixin",
     "ItemEntityMagnetismMixin",
     "ExperienceOrbMagnetismMixin",
-    "ServerPlayerMagnetismDropMixin"
+    "ServerPlayerMagnetismDropMixin",
+    "BlockItemTreeProtectionMixin"
   ],
   "client": [
     "AdvancementTabAccessor",

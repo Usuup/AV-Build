@@ -1,0 +1,67 @@
+{
+  "parent": "arcanevault:talent_tree/skill/utility",
+  "display": {
+    "icon": {
+      "id": "minecraft:iron_pickaxe"
+    },
+    "title": [
+      {
+        "text": "Veinminer",
+        "color": "#FFAA00",
+        "bold": false
+      }
+    ],
+    "description": [
+      {
+        "text": "Tipe: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Single-level Talent",
+        "color": "#FFAA00"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Efek: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Menambang bijih dengan jenis blok yang sama dan saling terhubung saat Shift + Break. Fortune dan Silk Touch mengikuti loot vanilla.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Syarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Pernah memperoleh Pickaxe; unlock permanen per pemain.",
+        "color": "#D4D8E8"
+      }
+    ],
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false,
+    "position": {
+      "x": 2,
+      "y": 2
+    }
+  },
+  "criteria": {
+    "unlock": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "unlock"
+    ]
+  ]
+}

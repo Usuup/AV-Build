@@ -1,0 +1,35 @@
+package com.usuup.arcanevault.mixin;
+
+import com.usuup.arcanevault.PlayerPlacedTreeData;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Player;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+@Mixin(BlockItem.class)
+public abstract class BlockItemTreeProtectionMixin {
+    @Inject(method = "place", at = @At("RETURN"))
+    private void arcanevault$recordTreePlacement(BlockPlaceContext context,
+            CallbackInfoReturnable<InteractionResult> cir) {
+        InteractionResult result = cir.getReturnValue();
+        if (result == null || !result.consumesAction()) return;
+        Level level = context.getLevel();
+        Player player = context.getPlayer();
+        if (!(level instanceof ServerLevel serverLevel) || player == null) return;
+        var pos = context.getClickedPos();
+        var state = serverLevel.getBlockState(pos);
+        if (state.is(net.minecraft.tags.BlockTags.LOGS)
+                || state.is(net.minecraft.tags.BlockTags.LEAVES)
+                || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().endsWith("_stem")
+                || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().endsWith("_hyphae")
+                || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().endsWith("_wood")) {
+            PlayerPlacedTreeData.get(serverLevel).add(pos);
+        }
+    }
+}

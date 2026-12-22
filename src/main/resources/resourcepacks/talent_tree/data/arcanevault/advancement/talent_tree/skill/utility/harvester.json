@@ -1,0 +1,67 @@
+{
+  "parent": "arcanevault:talent_tree/skill/utility",
+  "display": {
+    "icon": {
+      "id": "minecraft:iron_hoe"
+    },
+    "title": [
+      {
+        "text": "Harvester",
+        "color": "#FFAA00",
+        "bold": false
+      }
+    ],
+    "description": [
+      {
+        "text": "Tipe: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Single-level Talent",
+        "color": "#FFAA00"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Efek: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Memanen tanaman matang yang saling terhubung saat Shift + klik kanan dengan cangkul. Tanaman ditanam kembali jika hasil panen menyediakan benih atau item tanam yang sesuai.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Syarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Pernah memperoleh Hoe; unlock permanen per pemain.",
+        "color": "#D4D8E8"
+      }
+    ],
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false,
+    "position": {
+      "x": 0,
+      "y": 2
+    }
+  },
+  "criteria": {
+    "unlock": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "unlock"
+    ]
+  ]
+}

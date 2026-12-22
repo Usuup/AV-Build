@@ -35,5 +35,8 @@
   "enchantment.arcanevault.bastion": "Bastion",
   "key.arcanevault.glowcap_toggle": "Aktifkan/Nonaktifkan Glowcap",
   "item.arcanevault.crimson_pole": "Tiang Crimson",
-  "item.arcanevault.azure_pole": "Tiang Azure"
+  "item.arcanevault.azure_pole": "Tiang Azure",
+  "talent.arcanevault.timber": "Penebang",
+  "talent.arcanevault.harvester": "Pemanen",
+  "talent.arcanevault.veinminer": "Penambang Urat"
 }
