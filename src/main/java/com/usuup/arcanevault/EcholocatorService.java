@@ -21,7 +21,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 public final class EcholocatorService {
-    public static final double RANGE=30.0D, CLUSTER_RANGE=2.0D;
+    public static final double RANGE=24.0D;
     public static final int SCAN_INTERVAL_TICKS=5, HOSTILE=0, NEUTRAL=1, PASSIVE=2, PLAYER=3;
     private static final Map<UUID,Boolean> ACTIVE=new HashMap<>();
     private EcholocatorService() {}
@@ -52,21 +52,12 @@ public final class EcholocatorService {
         AABB bounds=new AABB(x-RANGE,y-RANGE,z-RANGE,x+RANGE,y+RANGE,z+RANGE);
         List<LivingEntity> entities=level.getEntitiesOfClass(LivingEntity.class,bounds,e->e!=p&&e.isAlive()
                 &&(e instanceof Player other?!other.isSpectator():e instanceof Mob)&&e.distanceToSqr(p)<=RANGE*RANGE);
-        List<Cluster> clusters=new ArrayList<>();
-        for(LivingEntity e:entities){
-            int category=classify(e);EntityType<?> type=e.getType();Cluster found=null;
-            for(Cluster c:clusters)if(c.type==type&&c.category==category&&e.position().distanceToSqr(c.anchor)<=CLUSTER_RANGE*CLUSTER_RANGE){found=c;break;}
-            if(found==null)clusters.add(new Cluster(type,category,e.position()));else found.add(e.position());
-        }
-        clusters.sort(Comparator.comparingDouble(c->c.center().distanceToSqr(p.position())));
+        entities.sort(Comparator.comparingDouble(e->e.distanceToSqr(p)));
         List<EcholocatorSyncPayload.Contact> result=new ArrayList<>();
-        for(int i=0;i<Math.min(EcholocatorSyncPayload.MAX_CONTACTS,clusters.size());i++){Cluster c=clusters.get(i);Vec3 v=c.center();result.add(new EcholocatorSyncPayload.Contact(v.x,v.y,v.z,c.category,c.count));}
+        for(int i=0;i<Math.min(EcholocatorSyncPayload.MAX_CONTACTS,entities.size());i++){
+            LivingEntity e=entities.get(i);Vec3 v=e.position();
+            result.add(new EcholocatorSyncPayload.Contact(v.x,v.y,v.z,classify(e),1));
+        }
         return List.copyOf(result);
-    }
-    private static final class Cluster {
-        final EntityType<?> type;final int category;final Vec3 anchor;double x,y,z;int count=1;
-        Cluster(EntityType<?> t,int c,Vec3 p){type=t;category=c;anchor=p;x=p.x;y=p.y;z=p.z;}
-        void add(Vec3 p){x+=p.x;y+=p.y;z+=p.z;count++;}
-        Vec3 center(){return new Vec3(x/count,y/count,z/count);}
     }
 }

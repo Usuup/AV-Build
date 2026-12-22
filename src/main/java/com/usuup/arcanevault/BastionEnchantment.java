@@ -8,19 +8,23 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 public final class BastionEnchantment {
     public static final ResourceKey<Enchantment> KEY = ResourceKey.create(Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "bastion"));
-    public static final float DAMAGE_THRESHOLD = 5.0F;
+    public static final int MAX_LEVEL = 5;
+    private static final float[] RATES = {0.0F, 0.25F, 0.30F, 0.45F, 0.55F, 0.75F};
     private BastionEnchantment() {}
     public static int getLevel(ItemStack stack) { return ArcaneVaultEnchantmentLevels.getLevel(stack, KEY); }
-    public static float reduceAmount(float damage) {
-        return Float.isFinite(damage) && damage > DAMAGE_THRESHOLD ? damage * 0.5F : damage;
+    public static float rate(int level) { return level >= 1 && level <= MAX_LEVEL ? RATES[level] : 0.0F; }
+    public static float reduceAmount(float damage, int level) {
+        if (!Float.isFinite(damage) || damage <= 0.0F) return damage;
+        return damage * (1.0F - rate(level));
     }
     public static float reduceDamage(LivingEntity entity, float damage) {
-        if (!(entity instanceof net.minecraft.server.level.ServerPlayer)
-                || getLevel(entity.getItemBySlot(EquipmentSlot.CHEST)) <= 0) return damage;
-        return reduceAmount(damage);
+        if (!(entity instanceof net.minecraft.server.level.ServerPlayer)) return damage;
+        int level = getLevel(entity.getItemBySlot(EquipmentSlot.CHEST));
+        return level <= 0 ? damage : reduceAmount(damage, level);
     }
-    public static float healingFor(float originalDamage, float reducedDamage) {
+    public static float healingFor(float originalDamage, float reducedDamage, int level) {
         float prevented = Math.max(0.0F, originalDamage - reducedDamage);
-        return prevented <= 0.0F ? 0.0F : (float)Math.ceil(prevented * 0.5F);
+        if (prevented < 1.0F || rate(level) <= 0.0F) return 0.0F;
+        return (float)Math.ceil(prevented * rate(level));
     }
 }

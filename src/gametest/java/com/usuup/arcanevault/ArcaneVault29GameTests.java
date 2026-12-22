@@ -32,6 +32,7 @@ public final class ArcaneVault29GameTests implements CustomTestMethodInvoker {
    var holder=registry.getOrThrow(key);
    h.assertTrue(holder.is(lootBooks),name+" must be in Penchant random enchanted-book loot tag");
    h.assertTrue(holder.is(EnchantmentTags.NON_TREASURE),name+" must remain non-treasure and eligible for vanilla enchanting-table rolls");
+   if(name.equals("bastion"))h.assertTrue(holder.value().getMaxLevel()==5,"Bastion registry maximum level must be V");
   }
   var magnetismKey=ResourceKey.create(Registries.ENCHANTMENT,Identifier.fromNamespaceAndPath("arcanevault","magnetism"));
   h.assertTrue(registry.get(magnetismKey).isEmpty(),"Magnetism must remain a Talent, not a registered enchantment");
@@ -46,13 +47,28 @@ public final class ArcaneVault29GameTests implements CustomTestMethodInvoker {
  @GameTest public void echolocatorRangeAndHostileCategory(GameTestHelper h){
   ServerPlayer p=h.makeMockServerPlayerInLevel();var hostile=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
   h.assertTrue(hostile!=null&&hostile instanceof Enemy,"Husks are hostile");h.assertTrue(EcholocatorService.classify(hostile)==EcholocatorService.HOSTILE,"Hostiles use red");
-  h.assertTrue(EcholocatorService.RANGE==30.0D,"Radar range is 30 blocks");h.assertTrue(EcholocatorService.CLUSTER_RANGE==2.0D,"Cluster range is two blocks");h.succeed();
+  h.assertTrue(EcholocatorService.RANGE==24.0D,"Radar range is reduced to 24 blocks");
+  var second=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  h.assertTrue(second!=null,"Second test Husk is created");
+  hostile.moveTo(p.getX()+3.0D,p.getY(),p.getZ(),0.0F,0.0F);
+  second.moveTo(p.getX()+4.0D,p.getY(),p.getZ(),0.0F,0.0F);
+  h.getLevel().addFreshEntity(hostile);h.getLevel().addFreshEntity(second);
+  var contacts=EcholocatorService.scan(p);
+  h.assertTrue(contacts.size()>=2,"Nearby mobs remain separate contacts instead of being clustered");
+  h.assertTrue(contacts.stream().filter(c->c.count()==1).count()>=2,"Each mob contact has an independent marker");
+  h.succeed();
  }
  @GameTest public void bastionPostMitigationMath(GameTestHelper h){
-  h.assertTrue(BastionEnchantment.reduceAmount(5.0F)==5.0F,"Five damage is not reduced");
-  h.assertTrue(BastionEnchantment.reduceAmount(8.0F)==4.0F,"Damage above five is halved");
-  h.assertTrue(BastionEnchantment.healingFor(8.0F,4.0F)==2.0F,"Half prevented damage heals");
-  h.assertTrue(BastionEnchantment.healingFor(9.0F,4.5F)==3.0F,"Healing rounds up");h.succeed();
+  float[] rates={0.0F,0.25F,0.30F,0.45F,0.55F,0.75F};
+  for(int level=1;level<=5;level++){
+   h.assertTrue(Math.abs(BastionEnchantment.rate(level)-rates[level])<1.0E-6F,"Bastion level "+level+" rate");
+   float incoming=8.0F;float reduced=BastionEnchantment.reduceAmount(incoming,level);float prevented=incoming-reduced;
+   h.assertTrue(Math.abs(reduced-incoming*(1.0F-rates[level]))<1.0E-6F,"Bastion level "+level+" damage reduction");
+   h.assertTrue(BastionEnchantment.healingFor(incoming,reduced,level)==(float)Math.ceil(prevented*rates[level]),"Bastion level "+level+" prevented-damage healing");
+  }
+  h.assertTrue(BastionEnchantment.healingFor(2.0F,BastionEnchantment.reduceAmount(2.0F,1),1)==0.0F,"Less than one prevented damage does not heal");
+  h.assertTrue(BastionEnchantment.healingFor(4.0F,BastionEnchantment.reduceAmount(4.0F,1),1)==1.0F,"One prevented damage reaches the healing threshold");
+  h.succeed();
  }
    @GameTest public void magnetismPoleLootProfileAndTableTargetsAreCorrect(GameTestHelper h){
     float expected=ArcaneVaultBuildProfile.isTestProfile()?1.0F:0.30F;

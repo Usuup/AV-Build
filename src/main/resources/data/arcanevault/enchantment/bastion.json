@@ -5,7 +5,7 @@
   "supported_items": "#minecraft:enchantable/chest_armor",
   "primary_items": "#minecraft:enchantable/chest_armor",
   "weight": 3,
-  "max_level": 1,
+  "max_level": 5,
   "min_cost": {
     "base": 16,
     "per_level_above_first": 0
@@ -18,5 +18,6 @@
   "slots": [
     "chest"
   ],
-  "effects": {}
+  "effects": {},
+  "exclusive_set": "minecraft:protection"
 }
