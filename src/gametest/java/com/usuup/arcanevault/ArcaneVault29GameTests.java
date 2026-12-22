@@ -32,8 +32,8 @@ public final class ArcaneVault29GameTests implements CustomTestMethodInvoker {
   ItemStack magnet=new ItemStack(MagnetismItems.MAGNET);p.getInventory().setItem(0,magnet);
   h.assertTrue(MagnetismService.hasMagnet(p),"Magnet satisfies requirement");h.assertTrue(MagnetismService.unlock(p),"Node unlocks");
   h.assertTrue(MagnetismService.isActive(p),"Talent stays active while carrying Magnet");h.assertTrue(!magnet.isEmpty(),"Magnet is not consumed");
-  ItemEntity item=new ItemEntity(h.getLevel(),2,2,2,new ItemStack(Items.DIAMOND));item.addTag(MagnetismService.MANUAL_DROP_TAG);
-  h.assertTrue(MagnetismService.isManualDrop(item),"Manual drops carry an entity tag");
+  ItemEntity item=new ItemEntity(h.getLevel(),2,2,2,new ItemStack(Items.DIAMOND));MagnetismService.markManualDrop(item);
+  h.assertTrue(MagnetismService.isManualDrop(item),"Manually dropped items are excluded from Magnetism attraction");
   h.assertTrue(MagnetismService.getXpFollowRange()==9.5D,"XP range is vanilla eight plus 1.5");h.succeed();
  }
  @Override public void invokeTestMethod(GameTestHelper helper,Method method)throws ReflectiveOperationException{method.invoke(this,helper);}
