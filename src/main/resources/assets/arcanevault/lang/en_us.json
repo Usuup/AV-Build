@@ -72,5 +72,12 @@
   "lore.arcanevault.karsha.1": "An ancient gold coin from a forgotten vault.",
   "lore.arcanevault.karsha.2": "Placeholder item for the ArcaneVault currency foundation.",
   "lore.arcanevault.karsha.3": "Concept foundation only; not yet used for purchases.",
-  "death.attack.arcanevault.lunge_piercing": "%1$s was pierced by %2$s"
+  "death.attack.arcanevault.lunge_piercing": "%1$s was pierced by %2$s",
+  "item.arcanevault.crimson_crystal": "Crimson Crystal",
+  "item.arcanevault.azure_crystal": "Azure Crystal",
+  "item.arcanevault.magnet": "Magnet",
+  "enchantment.arcanevault.glowcap": "Glowcap",
+  "enchantment.arcanevault.echolocator": "Echolocator",
+  "enchantment.arcanevault.bastion": "Bastion",
+  "key.arcanevault.glowcap_toggle": "Toggle Glowcap"
 }

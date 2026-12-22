@@ -1,0 +1,91 @@
+{
+  "parent": "arcanevault:talent_tree/skill/utility",
+  "display": {
+    "icon": {
+      "id": "arcanevault:magnet"
+    },
+    "title": [
+      {
+        "text": "Magnetism",
+        "color": "#65D6E8",
+        "bold": false
+      }
+    ],
+    "description": [
+      {
+        "text": "Tipe: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Single-level Talent",
+        "color": "#FFAA00"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Efek: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Memperluas jangkauan pickup item sebesar 1,5 blok dan jangkauan tarikan XP orb sebesar 1,5 blok.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Syarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Magnet berada di inventory.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Biaya Unlock: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Tidak ada XP; item Magnet tidak dikonsumsi.",
+        "color": "#FFAA00"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Cara membuka: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Klik kanan node ini saat Magnet ada di inventory. Item yang sengaja dijatuhkan pemain tidak ditarik.",
+        "color": "#D4D8E8"
+      }
+    ],
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false,
+    "position": {
+      "x": 2,
+      "y": 1
+    }
+  },
+  "criteria": {
+    "unlock": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "unlock"
+    ]
+  ]
+}

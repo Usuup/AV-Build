@@ -27,7 +27,11 @@
     "AbstractArrowAccessor",
     "PlayerOathstrikeAttackMixin",
     "RaidOathboundMixin",
-    "ZombieVillagerOathboundMixin"
+    "ZombieVillagerOathboundMixin",
+    "LivingEntityBastionMixin",
+    "ItemEntityMagnetismMixin",
+    "ExperienceOrbMagnetismMixin",
+    "ServerPlayerMagnetismDropMixin"
   ],
   "client": [
     "AdvancementTabAccessor",

@@ -43,12 +43,17 @@ public final class ArcaneVault implements ModInitializer {
         OathkeepersHeirloomItem.register();
         OathkeepersSigilItem.register();
         KarshaItem.register();
+        MagnetismItems.register();
         WellspringVesselService.register();
 
         ElytraEnchantments.register();
         TailwindTraderTrades.register();
         QuarryEnchantment.register();
         PreservationEnchantment.register();
+        GlowcapService.register();
+        EcholocatorService.register();
+        MagnetismService.register();
+        MagnetismLoot.register();
         LeylineItemFlexData.register();
         LeylineItemFlexCommands.register();
         LeylineNetworking.register();
@@ -114,6 +119,19 @@ public final class ArcaneVault implements ModInitializer {
                     }
                 });
 
-        LOGGER.info("ArcaneVault initialized (Wellspring, Leyline, Alveus, Oathstrike, Oathbound Stages 1-4).");
+
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            GlowcapService.onJoin(handler.getPlayer());
+            EcholocatorService.onJoin(handler.getPlayer());
+        });
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
+            GlowcapService.onDisconnect(handler.getPlayer());
+            EcholocatorService.onDisconnect(handler.getPlayer());
+        });
+        net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            GlowcapService.onJoin(newPlayer);
+            EcholocatorService.onJoin(newPlayer);
+        });
+        LOGGER.info("ArcaneVault initialized (Wellspring, Leyline, Alveus, Glowcap, Echolocator, Bastion, Magnetism, Oathstrike, Oathbound Stages 1-4).");
     }
 }

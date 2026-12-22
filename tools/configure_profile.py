@@ -10,6 +10,7 @@ from typing import Any
 
 
 PROFILE_CHANCES = {"test-100": 1.0, "release": 0.50}
+MAGNETISM_DROP_CHANCES = {"test-100": 1.0, "release": 0.30}
 LOOT_FILES = ("tailwind.json", "thermal_glide.json")
 
 
@@ -76,8 +77,11 @@ def main() -> int:
 
     chance = PROFILE_CHANCES[args.profile]
     metadata = root / "arcanevault-build.properties"
+    magnetism_chance = MAGNETISM_DROP_CHANCES[args.profile]
     metadata.write_text(
-        f"profile={args.profile}\ntailwind_trader_offer_chance={chance:.2f}\n",
+        f"profile={args.profile}\ntailwind_trader_offer_chance={chance:.2f}\n"
+        f"magnetism_crimson_crystal_drop_chance={magnetism_chance:.2f}\n"
+        f"magnetism_azure_crystal_drop_chance={magnetism_chance:.2f}\n",
         encoding="utf-8",
     )
     print(f"Configured profile={args.profile} under {root}")

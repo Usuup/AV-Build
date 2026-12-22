@@ -26,5 +26,12 @@
   "lore.arcanevault.karsha.1": "Koin emas kuno dari brankas yang terlupakan.",
   "lore.arcanevault.karsha.2": "Item placeholder untuk fondasi mata uang ArcaneVault.",
   "lore.arcanevault.karsha.3": "Fondasi konsep awal; belum digunakan untuk transaksi.",
-  "death.attack.arcanevault.lunge_piercing": "%1$s tertusuk oleh %2$s"
+  "death.attack.arcanevault.lunge_piercing": "%1$s tertusuk oleh %2$s",
+  "item.arcanevault.crimson_crystal": "Kristal Crimson",
+  "item.arcanevault.azure_crystal": "Kristal Azure",
+  "item.arcanevault.magnet": "Magnet",
+  "enchantment.arcanevault.glowcap": "Glowcap",
+  "enchantment.arcanevault.echolocator": "Echolocator",
+  "enchantment.arcanevault.bastion": "Bastion",
+  "key.arcanevault.glowcap_toggle": "Aktifkan/Nonaktifkan Glowcap"
 }

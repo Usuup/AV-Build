@@ -19,6 +19,9 @@ public final class ArcaneVaultClient implements ClientModInitializer {
         LeylineClientInput.register();
         OathstrikeClientInput.register();
         OathstrikeClientNetworking.register();
+        GlowcapClientNetworking.register();
+        GlowcapClientInput.register();
+        EcholocatorClientNetworking.register();
         OathvolleyClientNetworking.register();
         OathvolleyClientInput.register();
         OathboundQuestClientNetworking.register();
@@ -26,6 +29,7 @@ public final class ArcaneVaultClient implements ClientModInitializer {
         OathvolleyHud.register();
         LeylineHud.register();
         QuarryHud.register();
+        EcholocatorHud.register();
         ItemTooltipCallback.EVENT.register((stack, context, tooltipType, lines) -> {
             if (stack.isEmpty()) {
                 return;
@@ -190,5 +194,10 @@ public final class ArcaneVaultClient implements ClientModInitializer {
         int g = Math.round(((from >> 8) & 0xFF) * (1.0F - t) + ((to >> 8) & 0xFF) * t);
         int b = Math.round((from & 0xFF) * (1.0F - t) + (to & 0xFF) * t);
         return (r << 16) | (g << 8) | b;
+
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            GlowcapClientState.clear();
+            EcholocatorClientState.clear();
+        });
     }
 }

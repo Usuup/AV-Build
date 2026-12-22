@@ -111,6 +111,19 @@ public final class TalentScreenMouseEvents {
             return false;
         }
 
+        if (event.button() == 1 && "talent_tree/skill/utility/magnetism".equals(id.getPath())) {
+            net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+            if (mc.player == null || !com.usuup.arcanevault.MagnetismService.hasMagnet(mc.player)) {
+                if (mc.player != null) mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("Magnet not found in inventory"), true);
+                return false;
+            }
+            if (net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.canSend(com.usuup.arcanevault.MagnetismUnlockPayload.TYPE)) {
+                net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new com.usuup.arcanevault.MagnetismUnlockPayload());
+                mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("Magnetism unlock request sent"), true);
+            }
+            return false;
+        }
+
         if (event.button() == 1 && "talent_tree/skill/utility/alveus".equals(id.getPath())) {
             if (ClientPlayNetworking.canSend(AlveusUnlockPayload.TYPE)) {
                 ClientPlayNetworking.send(new AlveusUnlockPayload());

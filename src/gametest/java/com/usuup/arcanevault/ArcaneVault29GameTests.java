@@ -1,0 +1,40 @@
+package com.usuup.arcanevault;
+import java.lang.reflect.Method;
+import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+public final class ArcaneVault29GameTests implements CustomTestMethodInvoker {
+ @GameTest public void glowcapThresholdAndCost(GameTestHelper h){
+  h.assertTrue(GlowcapService.isDark(0),"Glowcap works at light 0");h.assertTrue(GlowcapService.isDark(7),"Glowcap works through light 7");
+  h.assertTrue(!GlowcapService.isDark(8),"Glowcap pauses at light 8");h.assertTrue(GlowcapService.COST_INTERVAL_TICKS==2400,"One Leyline XP per 120 seconds");
+  h.assertTrue(GlowcapService.LIGHT_LEVEL==14,"Glowcap light level is 14");h.succeed();
+ }
+ @GameTest public void echolocatorRangeAndHostileCategory(GameTestHelper h){
+  ServerPlayer p=h.makeMockServerPlayerInLevel();var hostile=EntityType.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  h.assertTrue(hostile!=null&&hostile instanceof Enemy,"Husks are hostile");h.assertTrue(EcholocatorService.classify(hostile)==EcholocatorService.HOSTILE,"Hostiles use red");
+  h.assertTrue(EcholocatorService.RANGE==30.0D,"Radar range is 30 blocks");h.assertTrue(EcholocatorService.CLUSTER_RANGE==2.0D,"Cluster range is two blocks");h.succeed();
+ }
+ @GameTest public void bastionPostMitigationMath(GameTestHelper h){
+  h.assertTrue(BastionEnchantment.reduceAmount(5.0F)==5.0F,"Five damage is not reduced");
+  h.assertTrue(BastionEnchantment.reduceAmount(8.0F)==4.0F,"Damage above five is halved");
+  h.assertTrue(BastionEnchantment.healingFor(8.0F,4.0F)==2.0F,"Half prevented damage heals");
+  h.assertTrue(BastionEnchantment.healingFor(9.0F,4.5F)==3.0F,"Healing rounds up");h.succeed();
+ }
+ @GameTest public void magnetismUnlockAndManualDropExclusion(GameTestHelper h){
+  ServerPlayer p=h.makeMockServerPlayerInLevel();h.assertTrue(!MagnetismService.hasMagnet(p),"Requires Magnet in inventory");
+  ItemStack magnet=new ItemStack(MagnetismItems.MAGNET);p.getInventory().setItem(0,magnet);
+  h.assertTrue(MagnetismService.hasMagnet(p),"Magnet satisfies requirement");h.assertTrue(MagnetismService.unlock(p),"Node unlocks");
+  h.assertTrue(MagnetismService.isActive(p),"Talent stays active while carrying Magnet");h.assertTrue(!magnet.isEmpty(),"Magnet is not consumed");
+  ItemEntity item=new ItemEntity(h.getLevel(),2,2,2,new ItemStack(Items.DIAMOND));item.addTag(MagnetismService.MANUAL_DROP_TAG);
+  h.assertTrue(MagnetismService.isManualDrop(item),"Manual drops carry an entity tag");
+  h.assertTrue(MagnetismService.getXpFollowRange()==9.5D,"XP range is vanilla eight plus 1.5");h.succeed();
+ }
+ @Override public void invokeTestMethod(GameTestHelper helper,Method method)throws ReflectiveOperationException{method.invoke(this,helper);}
+}

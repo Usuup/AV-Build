@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "arcanevault-gametest",
-  "version": "2.7.0",
+  "version": "2.9.0",
   "name": "ArcaneVault GameTests",
   "environment": "*",
   "entrypoints": {
@@ -12,7 +12,8 @@
       "com.usuup.arcanevault.VoidArenaGameTests",
       "com.usuup.arcanevault.FallenOathkeeperGameTests",
       "com.usuup.arcanevault.OverworldSanctuaryGameTests",
-      "com.usuup.arcanevault.OathkeeperFinalForgingGameTests"
+      "com.usuup.arcanevault.OathkeeperFinalForgingGameTests",
+      "com.usuup.arcanevault.ArcaneVault29GameTests"
     ]
   },
   "depends": {

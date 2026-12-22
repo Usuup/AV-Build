@@ -28,7 +28,7 @@ PRESERVATION_ENCHANTMENT = "preservation"
 LEYLINE_ENCHANTMENT = "leyline"
 OATHSTRIKE_ENCHANTMENT = "oathstrike"
 OATHVOLLEY_ENCHANTMENT = "oathvolley"
-ALL_ENCHANTMENTS = {*ELYTRA_ENCHANTMENTS, QUARRY_ENCHANTMENT, PRESERVATION_ENCHANTMENT, LEYLINE_ENCHANTMENT, OATHSTRIKE_ENCHANTMENT, OATHVOLLEY_ENCHANTMENT}
+ALL_ENCHANTMENTS = {*ELYTRA_ENCHANTMENTS, QUARRY_ENCHANTMENT, PRESERVATION_ENCHANTMENT, LEYLINE_ENCHANTMENT, OATHSTRIKE_ENCHANTMENT, OATHVOLLEY_ENCHANTMENT, 'glowcap', 'echolocator', 'bastion'}
 EXPECTED_UNIQUE = {f"arcanevault:{name}" for name in ELYTRA_ENCHANTMENTS} | {
     "arcanevault:leyline"
 }
@@ -434,6 +434,28 @@ def validate_oathstrike_sounds(root: Path) -> None:
             f"{ogg_path}: Parry OGG asset is missing or empty")
 
 
+
+def validate_2_9_enchantments(root: Path) -> None:
+    """Validate the three single-level vanilla-style enchantments added in 2.9.0."""
+    expected = {
+        "glowcap": ("head_armor", "head", 8),
+        "echolocator": ("head_armor", "head", 2),
+        "bastion": ("chest_armor", "chest", 3),
+    }
+    for name, (item_tag, slot, weight) in expected.items():
+        path = root / "data" / "arcanevault" / "enchantment" / f"{name}.json"
+        data = require_object(load_json(path), str(path))
+        require(data.get("supported_items") == f"minecraft:enchantable/{item_tag}",
+                f"{path}: unsupported item tag")
+        require(data.get("primary_items") == f"minecraft:enchantable/{item_tag}",
+                f"{path}: primary item tag must match supported items")
+        require(data.get("max_level") == 1 and data.get("slots") == [slot],
+                f"{path}: expected a single-level {slot}-slot enchantment")
+        require(data.get("weight") == weight and data.get("effects") == {},
+                f"{path}: rarity weight or data-driven effects changed unexpectedly")
+
+
+
 def validate_tags(root: Path) -> None:
     common_path = root / "data" / "penchant" / "tags" / "enchantment" / "common.json"
     uncommon_path = root / "data" / "penchant" / "tags" / "enchantment" / "uncommon.json"
@@ -450,7 +472,7 @@ def validate_tags(root: Path) -> None:
             f"{common_path}: Quarry and Preservation must be direct Penchant Common table entries")
     require(tag_values(uncommon_path) == EXPECTED_UNCOMMON,
             f"{uncommon_path}: Preservation must not remain in the book-only Uncommon pool")
-    require(tag_values(enchanting_table_path) == {"arcanevault:quarry", "arcanevault:preservation"},
+    require(tag_values(enchanting_table_path) == {"arcanevault:quarry", "arcanevault:preservation", "arcanevault:glowcap", "arcanevault:echolocator", "arcanevault:bastion"},
             f"{enchanting_table_path}: Preservation must be directly eligible for enchanting tables")
     if book_required_path.exists():
         require("arcanevault:preservation" not in tag_values(book_required_path),
@@ -465,6 +487,10 @@ def validate_tags(root: Path) -> None:
                 "arcanevault:thermal_glide", "arcanevault:tailwind", "arcanevault:leyline"
             },
             f"{loot_books_path}: bookshelf keys must include Thermal Glide, Tailwind and Leyline")
+    non_treasure_path = root / "data" / "minecraft" / "tags" / "enchantment" / "non_treasure.json"
+    require({"arcanevault:glowcap", "arcanevault:echolocator", "arcanevault:bastion"} <= tag_values(non_treasure_path),
+            f"{non_treasure_path}: new utility/armor enchantments must remain non-treasure")
+
     require(tag_values(treasure_path) == EXPECTED_UNIQUE,
             f"{treasure_path}: treasure enchantments must match the approved Unique set")
     require(tag_values(thermal_path) == EXPECTED_THERMAL_SOURCES,
@@ -499,6 +525,7 @@ def validate_language(root: Path) -> None:
     required_items = {
         "item.arcanevault.wellspring_vessel", "item.arcanevault.damaged_heirloom",
         "item.arcanevault.oathkeepers_heirloom", "item.arcanevault.oathkeepers_sigil",
+        "item.arcanevault.crimson_crystal", "item.arcanevault.azure_crystal", "item.arcanevault.magnet",
     }
     required_lore = {
         f"lore.arcanevault.{item}.{line}"
@@ -537,6 +564,15 @@ def validate_build_profile(root: Path, profile: str) -> None:
         raise ValidationError(f"{path}: invalid Tailwind trader offer chance") from error
     require(abs(chance - expected) < 1.0e-6,
             f"{path}: expected Tailwind trader chance {expected}, found {chance}")
+
+    expected_magnetism = 1.0 if profile == "test-100" else 0.30
+    for key in ("magnetism_crimson_crystal_drop_chance", "magnetism_azure_crystal_drop_chance"):
+        try:
+            magnetism_chance = float(properties.get(key, "nan"))
+        except ValueError as error:
+            raise ValidationError(f"{path}: invalid {key}") from error
+        require(abs(magnetism_chance - expected_magnetism) < 1.0e-6,
+                f"{path}: expected {key}={expected_magnetism}, found {magnetism_chance}")
 
 
 
@@ -659,6 +695,29 @@ def validate_custom_item_resources(root: Path) -> None:
     require(recipe.get("result") == {"id": "arcanevault:oathkeepers_heirloom", "count": 1},
             f"{recipe_path}: First Forging catalyst must use the registered ArcaneVault item")
 
+    for item_id in ("crimson_crystal", "azure_crystal", "magnet"):
+        item_path = root / "assets" / "arcanevault" / "items" / f"{item_id}.json"
+        item_data = require_object(load_json(item_path), str(item_path))
+        require(item_data.get("model") == {"type": "minecraft:model", "model": f"arcanevault:item/{item_id}"},
+                f"{item_path}: Magnetism item must use its dedicated model")
+        model_path = root / "assets" / "arcanevault" / "models" / "item" / f"{item_id}.json"
+        model_data = require_object(load_json(model_path), str(model_path))
+        require(model_data.get("parent") == "minecraft:item/generated"
+                and model_data.get("textures", {}).get("layer0") == f"arcanevault:item/{item_id}",
+                f"{model_path}: invalid generated item model or texture")
+        texture_path = root / "assets" / "arcanevault" / "textures" / "item" / f"{item_id}.png"
+        require(texture_path.is_file() and texture_path.stat().st_size > 32,
+                f"{texture_path}: Magnetism item texture is missing or empty")
+
+    magnet_recipe_path = root / "data" / "arcanevault" / "recipe" / "magnet.json"
+    magnet_recipe = require_object(load_json(magnet_recipe_path), str(magnet_recipe_path))
+    require(magnet_recipe.get("type") == "minecraft:crafting_shaped"
+            and magnet_recipe.get("pattern") == ["CA"]
+            and magnet_recipe.get("key") == {"C": "arcanevault:crimson_crystal", "A": "arcanevault:azure_crystal"}
+            and magnet_recipe.get("result") == {"id": "arcanevault:magnet", "count": 1},
+            f"{magnet_recipe_path}: Magnet must be crafted from one Crimson Crystal and one Azure Crystal")
+
+
 
 def validate_talent_tree(root: Path) -> None:
     """Validate colored Text Component arrays and the complete Talent Tree layout."""
@@ -752,6 +811,22 @@ def validate_talent_tree(root: Path) -> None:
 
     alveus_path = base / "skill" / "utility" / "alveus.json"
     require(alveus_path.is_file(), f"{base}: Alveus Talent node is missing")
+
+    magnetism_path = base / "skill" / "utility" / "magnetism.json"
+    require(magnetism_path.is_file(), f"{base}: Magnetism Talent node is missing")
+    magnetism = require_object(load_json(magnetism_path), str(magnetism_path))
+    require(magnetism.get("parent") == "arcanevault:talent_tree/skill/utility",
+            f"{magnetism_path}: Magnetism must be a Skill/Utility child")
+    magnetism_display = require_object(magnetism.get("display"), f"{magnetism_path}.display")
+    require(require_component_array(magnetism_display.get("title"), f"{magnetism_path}.display.title") == "Magnetism",
+            f"{magnetism_path}: incorrect node title")
+    require(require_object(magnetism_display.get("icon"), f"{magnetism_path}.display.icon").get("id") == "arcanevault:magnet",
+            f"{magnetism_path}: node icon must be the Magnet item")
+    magnetism_description = require_component_array(magnetism_display.get("description"),
+                                                     f"{magnetism_path}.display.description").lower()
+    require("magnet" in magnetism_description and "1,5" in magnetism_description and "xp orb" in magnetism_description,
+            f"{magnetism_path}: missing Magnet requirement or approved range bonuses")
+
     require(not (base / "talent.json").exists() and not (base / "talent").exists(),
             f"{base}: obsolete Talent branch must be renamed to Skill")
 
@@ -795,6 +870,7 @@ def main() -> int:
     validate_leyline_enchantment(root)
     validate_oathstrike_enchantment(root)
     validate_oathvolley_enchantment(root)
+    validate_2_9_enchantments(root)
     validate_tags(root)
     validate_language(root)
     validate_custom_item_resources(root)
@@ -803,7 +879,7 @@ def main() -> int:
     validate_talent_tree(root)
 
     print(f"Validated JSON syntax for {len(json_files)} resource files.")
-    print(f"Validated Minecraft enchantment structure including Oathstrike and Oathvolley, Penchant definitions/exclusions, Parry sound resources, loot profile={profile}, embedded build profile, tags, and en_us/id_id translations and registered custom item models.")
+    print(f"Validated Minecraft enchantment structure including Oathstrike, Oathvolley, Glowcap, Echolocator and Bastion, Magnetism item/Talent resources, Penchant definitions/exclusions, Parry sound resources, loot profile={profile}, embedded build profile, tags, and en_us/id_id translations and registered custom item models.")
     return 0
 
 

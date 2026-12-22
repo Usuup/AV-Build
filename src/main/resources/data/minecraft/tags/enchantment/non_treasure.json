@@ -1,6 +1,9 @@
 {
   "replace": false,
   "values": [
-    "arcanevault:quarry"
+    "arcanevault:quarry",
+    "arcanevault:glowcap",
+    "arcanevault:echolocator",
+    "arcanevault:bastion"
   ]
 }

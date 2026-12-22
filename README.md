@@ -127,3 +127,15 @@ A passing build or GameTest suite is not, by itself, proof of manual in-world or
 ## Rights
 
 ArcaneVault is distributed under **All Rights Reserved**. No permission is granted to redistribute, modify, sublicense, or create derivative works except where the copyright holder gives separate written permission. Third-party dependencies remain subject to their own licenses.
+
+
+## ArcaneVault 2.9.0
+
+The 2.9.0 source snapshot adds three vanilla-style enchantments and one Skill/Utility Talent:
+
+- **Glowcap I**: toggleable helmet light at block-light levels 0–7, emitting level 14 and consuming one Leyline XP per 120 seconds of active darkness.
+- **Echolocator I**: a 30-block 3D radar with hostile, neutral, passive, and player contacts, including two-block same-type clustering.
+- **Bastion I**: halves post-mitigation incoming damage above 5 HP and heals half of the prevented damage, rounded up.
+- **Magnetism**: a single-level Talent unlocked by right-clicking its node while carrying a Magnet. Item pickup and XP-orb attraction ranges extend by 1.5 blocks; hand-dropped player items are excluded.
+
+Crimson Crystal and Azure Crystal are Trial Chambers container drops (30% each in release). The `test-100` profile guarantees both drops for testing; it is never the release profile. The Magnet is crafted from one of each Crystal and is not consumed by the Talent unlock.
