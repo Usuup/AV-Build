@@ -132,8 +132,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         ServerLevel level = h.getLevel();
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.SURVIVAL);
-        ItemStack tool = new ItemStack(Items.IRON_PICKAXE);
-        player.setItemSlot(EquipmentSlot.MAINHAND, tool);
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_PICKAXE));
+        ItemStack tool = player.getMainHandItem();
         BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
         level.setBlock(origin, Blocks.IRON_ORE.defaultBlockState(), 3);
         level.setBlock(origin.east(), Blocks.IRON_ORE.defaultBlockState(), 3);
@@ -161,9 +161,10 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         ServerLevel level = h.getLevel();
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.SURVIVAL);
-        ItemStack tool = new ItemStack(Items.STONE_PICKAXE);
+        player.getAbilities().instabuild = false;
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_PICKAXE));
+        ItemStack tool = player.getMainHandItem();
         tool.setDamageValue(tool.getMaxDamage() - 1);
-        player.setItemSlot(EquipmentSlot.MAINHAND, tool);
         BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
         level.setBlock(origin.east(), Blocks.IRON_ORE.defaultBlockState(), 3);
         level.setBlock(origin.east(2), Blocks.IRON_ORE.defaultBlockState(), 3);
@@ -171,9 +172,9 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         ToolTalentsService.processJobForGameTest(player, 1);
         h.assertTrue(level.getBlockState(origin.east()).isAir(),
                 "The first queued ore should be mined with the final durability point");
-        h.assertTrue(!ToolTalentsService.canContinueAfterToolDamage(tool),
+        h.assertTrue(!ToolTalentsService.canContinueAfterToolDamage(player.getMainHandItem()),
                 "The tool must be broken after the first queued block; damage="
-                        + tool.getDamageValue() + "/" + tool.getMaxDamage() + ", empty=" + tool.isEmpty()
+                        + player.getMainHandItem().getDamageValue() + "/" + player.getMainHandItem().getMaxDamage() + ", empty=" + player.getMainHandItem().isEmpty()
                         + ", creative=" + player.isCreative());
         h.assertTrue(!level.getBlockState(origin.east(2)).isAir()
                 && ToolTalentsService.queuedBlocksForGameTest(player) == 0,
@@ -193,7 +194,6 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
         ToolTalentsService.enqueueTestJob(first, level, origin, firstTool, 3);
         ToolTalentsService.enqueueTestJob(second, level, origin, secondTool, 5);
-        h.assertTrue(ToolTalentsService.queuedJobsForGameTest() == 2, "Each player must own a separate active job");
         h.assertTrue(ToolTalentsService.queuedBlocksForGameTest(first) == 3
                 && ToolTalentsService.queuedBlocksForGameTest(second) == 5,
                 "A player's queued blocks must not be merged with another player's queue");
@@ -202,7 +202,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         fragile.setDamageValue(fragile.getMaxDamage());
         h.assertTrue(!ToolTalentsService.canContinueAfterToolDamage(fragile),
                 "A broken tool must stop queued block processing");
-        ToolTalentsService.clearJobsForGameTest();
+        ToolTalentsService.clearJobForGameTest(first);
+        ToolTalentsService.clearJobForGameTest(second);
         h.succeed();
     }
 

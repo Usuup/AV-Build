@@ -481,6 +481,7 @@ public final class ToolTalentsService {
         return job==null?0:job.queue.size();
     }
     public static void clearJobsForGameTest() { JOBS.clear(); }
+    static void clearJobForGameTest(ServerPlayer player) { if (player != null) JOBS.remove(player.getUUID()); }
 
 
     static boolean applyCropReplant(ServerLevel level, BlockPos pos, BlockState state, List<ItemStack> drops) {
@@ -522,6 +523,7 @@ public final class ToolTalentsService {
             BlockPos pos = origin.offset(i, 0, 0);
             targets.add(new Target(pos, level.getBlockState(pos)));
         }
-        JOBS.put(player.getUUID(), new Job(player, level, origin, tool, Mode.VEINMINER, targets));
+        ItemStack activeTool = player.getMainHandItem().isEmpty() ? tool : player.getMainHandItem();
+        JOBS.put(player.getUUID(), new Job(player, level, origin, activeTool, Mode.VEINMINER, targets));
     }
 }
