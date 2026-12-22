@@ -52,4 +52,4 @@ jobs:
         run: python3 tools/validate_resources.py --root src/main/resources --loot-profile test-100
       - name: Run Minecraft 26.3 Fabric GameTests against test-100 profile
         run: |
-          gradle --no-daemon clean build --info
+          gradle --no-daemon clean build runGameTestServer --info
