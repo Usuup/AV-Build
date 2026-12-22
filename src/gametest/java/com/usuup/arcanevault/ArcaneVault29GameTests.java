@@ -3,6 +3,7 @@ import java.lang.reflect.Method;
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
@@ -14,6 +15,7 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 public final class ArcaneVault29GameTests implements CustomTestMethodInvoker {
@@ -50,12 +52,25 @@ public final class ArcaneVault29GameTests implements CustomTestMethodInvoker {
   h.assertTrue(EcholocatorService.RANGE==24.0D,"Radar range is reduced to 24 blocks");
   var second=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
   h.assertTrue(second!=null,"Second test Husk is created");
-  hostile.moveTo(p.getX()+3.0D,p.getY(),p.getZ(),0.0F,0.0F);
-  second.moveTo(p.getX()+4.0D,p.getY(),p.getZ(),0.0F,0.0F);
+  hostile.setPos(p.getX()+3.0D,p.getY(),p.getZ());
+  second.setPos(p.getX()+4.0D,p.getY(),p.getZ());
   h.getLevel().addFreshEntity(hostile);h.getLevel().addFreshEntity(second);
   var contacts=EcholocatorService.scan(p);
   h.assertTrue(contacts.size()>=2,"Nearby mobs remain separate contacts instead of being clustered");
   h.assertTrue(contacts.stream().filter(c->c.count()==1).count()>=2,"Each mob contact has an independent marker");
+  h.succeed();
+ }
+ @GameTest public void echolocatorSeparatesSurfaceAndCaveContacts(GameTestHelper h){
+  ServerPlayer p=h.makeMockServerPlayerInLevel();p.setPos(2.0D,2.0D,2.0D);
+  for(int x=0;x<=5;x++)for(int z=0;z<=5;z++)h.getLevel().setBlock(new BlockPos(x,12,z),Blocks.STONE.defaultBlockState(),3);
+  var caveTarget=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  var surfaceTarget=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  h.assertTrue(caveTarget!=null&&surfaceTarget!=null,"Both layer test targets are created");
+  caveTarget.setPos(4.0D,2.0D,2.0D);surfaceTarget.setPos(8.0D,2.0D,2.0D);
+  h.getLevel().addFreshEntity(caveTarget);h.getLevel().addFreshEntity(surfaceTarget);
+  var contacts=EcholocatorService.scan(p);
+  h.assertTrue(contacts.stream().anyMatch(c->Math.abs(c.x()-caveTarget.getX())<0.01D),"Cave player detects targets in the same cave layer");
+  h.assertTrue(contacts.stream().noneMatch(c->Math.abs(c.x()-surfaceTarget.getX())<0.01D),"Cave player does not detect surface targets");
   h.succeed();
  }
  @GameTest public void bastionPostMitigationMath(GameTestHelper h){
