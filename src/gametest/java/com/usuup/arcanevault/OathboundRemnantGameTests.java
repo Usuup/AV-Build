@@ -143,6 +143,16 @@ public final class OathboundRemnantGameTests implements CustomTestMethodInvoker 
         h.succeed();
     }
 
+    @GameTest public void remnantNaturalSpawnRequiresZeroBlockLight(GameTestHelper h) {
+        h.assertTrue(OathboundRemnantService.isDarkSpawnLocation(0),
+                "A spawn location with block light level zero is dark enough.");
+        h.assertTrue(!OathboundRemnantService.isDarkSpawnLocation(1),
+                "Even block light level one prevents Remnant spawning.");
+        h.assertTrue(!OathboundRemnantService.isDarkSpawnLocation(15),
+                "A fully lit location cannot be used for Remnant spawning.");
+        h.succeed();
+    }
+
     @GameTest public void remnantNaturalSpawnUsesFiftyBlockRadius(GameTestHelper h) {
         h.assertTrue(OathboundRemnantService.getNaturalSpawnRadiusMin() == 50.0D, "Natural spawn minimum radius is 50 blocks");
         h.assertTrue(OathboundRemnantService.getNaturalSpawnRadiusMax() == 50.0D, "Natural spawn maximum radius is 50 blocks");
