@@ -37,7 +37,8 @@ public final class ArcaneVault29GameTests implements CustomTestMethodInvoker {
   h.assertTrue(registry.get(magnetismKey).isEmpty(),"Magnetism must remain a Talent, not a registered enchantment");
   h.succeed();
  }
-\n @GameTest public void glowcapThresholdAndCost(GameTestHelper h){
+
+ @GameTest public void glowcapThresholdAndCost(GameTestHelper h){
   h.assertTrue(GlowcapService.isDark(0),"Glowcap works at light 0");h.assertTrue(GlowcapService.isDark(7),"Glowcap works through light 7");
   h.assertTrue(!GlowcapService.isDark(8),"Glowcap pauses at light 8");h.assertTrue(GlowcapService.COST_INTERVAL_TICKS==2400,"One Leyline XP per 120 seconds");
   h.assertTrue(GlowcapService.LIGHT_LEVEL==14,"Glowcap light level is 14");h.succeed();
