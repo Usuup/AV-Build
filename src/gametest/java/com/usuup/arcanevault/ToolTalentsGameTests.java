@@ -13,6 +13,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.monster.zombie.ZombieVillager;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.item.ItemStack;
@@ -221,7 +222,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         // Curing requires the Golden Apple in hand; the Oathbound Sword remains in inventory.
         player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.GOLDEN_APPLE));
         player.getInventory().setItem(1, oathboundSword);
-        ZombieVillager zombie = EntityTypes.ZOMBIE_VILLAGER.create(level);
+        ZombieVillager zombie = EntityTypes.ZOMBIE_VILLAGER.create(level, EntitySpawnReason.EVENT);
         h.assertTrue(zombie != null, "The test must create a Zombie Villager");
 
         OathboundQuestService.recordCureStart(zombie, player);
