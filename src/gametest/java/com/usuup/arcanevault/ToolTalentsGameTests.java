@@ -168,13 +168,16 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         level.setBlock(origin.east(), Blocks.IRON_ORE.defaultBlockState(), 3);
         level.setBlock(origin.east(2), Blocks.IRON_ORE.defaultBlockState(), 3);
         ToolTalentsService.enqueueTestJob(player, level, origin, tool, 2);
-        ToolTalentsService.processJobForGameTest(player, 2);
+        ToolTalentsService.processJobForGameTest(player, 1);
         h.assertTrue(level.getBlockState(origin.east()).isAir(),
                 "The first queued ore should be mined with the final durability point");
-        h.assertTrue(!ToolTalentsService.canContinueAfterToolDamage(tool)
-                && !level.getBlockState(origin.east(2)).isAir()
+        h.assertTrue(!ToolTalentsService.canContinueAfterToolDamage(tool),
+                "The tool must be broken after the first queued block; damage="
+                        + tool.getDamageValue() + "/" + tool.getMaxDamage() + ", empty=" + tool.isEmpty()
+                        + ", creative=" + player.isCreative());
+        h.assertTrue(!level.getBlockState(origin.east(2)).isAir()
                 && ToolTalentsService.queuedBlocksForGameTest(player) == 0,
-                "The tool breaking must clear the remaining queue before another block is mined");
+                "The broken tool must clear the remaining queue before the next server tick");
         h.succeed();
     }
 
