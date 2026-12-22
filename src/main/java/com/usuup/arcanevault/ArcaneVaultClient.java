@@ -30,6 +30,10 @@ public final class ArcaneVaultClient implements ClientModInitializer {
         LeylineHud.register();
         QuarryHud.register();
         EcholocatorHud.register();
+        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
+            GlowcapClientState.clear();
+            EcholocatorClientState.clear();
+        });
         ItemTooltipCallback.EVENT.register((stack, context, tooltipType, lines) -> {
             if (stack.isEmpty()) {
                 return;
@@ -195,9 +199,5 @@ public final class ArcaneVaultClient implements ClientModInitializer {
         int b = Math.round((from & 0xFF) * (1.0F - t) + (to & 0xFF) * t);
         return (r << 16) | (g << 8) | b;
 
-        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
-            GlowcapClientState.clear();
-            EcholocatorClientState.clear();
-        });
     }
 }
