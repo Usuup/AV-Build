@@ -85,7 +85,7 @@ public final class OathboundQuestService {
  }
  public static void recordCureStart(ZombieVillager zombie,ServerPlayer player){
   if(zombie==null||player==null||player.isRemoved())return;
-  MinecraftServer server=player.level().getServer();UUID id=getHeldRegisteredSwordUuid(player);if(id==null)return;
+  MinecraftServer server=player.level().getServer();UUID id=getRegisteredSwordUuidInInventory(player);if(id==null)return;
   OathboundSavedData.get(server).recordCureStart(zombie.getUUID(),player.getUUID(),id,
    zombie.level().dimension().toString(),zombie.level().getGameTime());
  }
