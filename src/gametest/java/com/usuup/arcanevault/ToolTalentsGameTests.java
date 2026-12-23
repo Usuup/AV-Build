@@ -253,6 +253,21 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void triggerSnapshotDoesNotOverwriteAStillHeldTool(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        ItemStack tool = new ItemStack(Items.DIAMOND_PICKAXE);
+        tool.setDamageValue(tool.getMaxDamage() - 20);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, tool.copy());
+
+        ToolTalentsService.restoreTriggerToolForGameTest(player, tool);
+        ItemStack stillHeld = player.getMainHandItem();
+        h.assertTrue(stillHeld.is(Items.DIAMOND_PICKAXE)
+                        && stillHeld.getDamageValue() == tool.getDamageValue(),
+                "A trigger snapshot must not overwrite vanilla durability when the held tool survived");
+        h.succeed();
+    }
+
+    @GameTest
     public void legacyUltraVeinChopProtectionAndSafeAreaDataRemainReadable(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos protectedPos = h.absolutePos(new BlockPos(1, 1, 1)).offset(4096, 0, 4096);
