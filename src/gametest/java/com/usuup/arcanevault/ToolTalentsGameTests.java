@@ -692,14 +692,20 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         }
         h.assertTrue(destroyBlockThroughGameMode(fortunePlayer, gravelTrigger),
                 "Fortune III Gravel trigger must break through the real GameMode path");
+        h.assertTrue(SmartMineSelectorService.hasActiveJobForGameTest(fortunePlayer),
+                "The real destroyBlock tail must queue the connected Fortune Gravel blocks");
         SmartMineSelectorService.processJobForGameTest(fortunePlayer);
+        h.assertTrue(SmartMineSelectorService.hasActiveJobForGameTest(fortunePlayer)
+                        && SmartMineSelectorService.getProcessedBlocksForGameTest(fortunePlayer) == 33,
+                "The first SMS tick must process 32 queued Fortune Gravel blocks");
         SmartMineSelectorService.processJobForGameTest(fortunePlayer);
         int flintCount = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                         new AABB(gravelTrigger).inflate(12.0D)).stream()
                 .filter(entity -> entity.getItem().is(Items.FLINT))
                 .mapToInt(entity -> entity.getItem().getCount()).sum();
         h.assertTrue(flintCount > 1,
-                "Fortune III must affect multiple Gravel drops in the SMS chain, not only the vanilla trigger");
+                "Fortune III must affect multiple Gravel drops in the SMS chain, not only the vanilla trigger; flintCount="
+                        + flintCount + ", processed=" + SmartMineSelectorService.getProcessedBlocksForGameTest(fortunePlayer));
         SmartMineSelectorService.clearForGameTest(silkPlayer);
         SmartMineSelectorService.clearForGameTest(fortunePlayer);
         h.succeed();
