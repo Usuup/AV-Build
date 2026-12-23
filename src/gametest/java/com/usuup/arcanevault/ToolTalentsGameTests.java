@@ -242,13 +242,28 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         ItemStack almostBroken = new ItemStack(Items.IRON_AXE);
         almostBroken.setDamageValue(almostBroken.getMaxDamage() - 1);
-        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, almostBroken);
 
-        ToolTalentsService.restoreTriggerToolForGameTest(player, almostBroken);
+        ToolTalentsService.simulateVanillaTriggerBreakForGameTest(player);
         ItemStack restored = player.getMainHandItem();
         h.assertTrue(restored.is(Items.IRON_AXE)
                         && restored.getMaxDamage() - restored.getDamageValue() == 1,
-                "The vanilla trigger block must not destroy a tool's final durability point");
+                "A real vanilla hurtAndBreak call must not destroy the final tool durability");
+        h.succeed();
+    }
+
+    @GameTest
+    public void triggerBreakWithTwoDurabilityLeavesOneWithoutReplacingTool(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        ItemStack tool = new ItemStack(Items.IRON_PICKAXE);
+        tool.setDamageValue(tool.getMaxDamage() - 2);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, tool);
+
+        ToolTalentsService.simulateVanillaTriggerBreakForGameTest(player);
+        ItemStack remaining = player.getMainHandItem();
+        h.assertTrue(remaining.is(Items.IRON_PICKAXE)
+                        && remaining.getMaxDamage() - remaining.getDamageValue() == 1,
+                "Vanilla durability damage must consume one point from a two-durability tool and preserve the last");
         h.succeed();
     }
 
