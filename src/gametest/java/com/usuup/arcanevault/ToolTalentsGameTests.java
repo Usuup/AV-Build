@@ -336,6 +336,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         ToolTalentsService.register();
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.SURVIVAL);
+        player.getAbilities().instabuild = false;
+        player.getAbilities().mayBuild = true;
         player.setShiftKeyDown(true);
         ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
         pickaxe.setDamageValue(pickaxe.getMaxDamage() - 1);
@@ -393,6 +395,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         ToolTalentsService.register();
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.SURVIVAL);
+        player.getAbilities().instabuild = false;
+        player.getAbilities().mayBuild = true;
         player.setShiftKeyDown(true);
         ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
         int initialDamage = pickaxe.getMaxDamage() - 4;
