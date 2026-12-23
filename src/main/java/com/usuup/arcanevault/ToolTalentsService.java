@@ -67,6 +67,7 @@ public final class ToolTalentsService {
     private static final Identifier HARVESTER = id("talent_tree/skill/utility/harvester");
     private static final Identifier VEINMINER = id("talent_tree/skill/utility/veinminer");
     private static final Identifier SMART_MINE_SELECTOR = id("talent_tree/skill/utility/smart_mine_selector");
+    private static final Identifier BROADWORK = id("talent_tree/skill/utility/broadwork");
 
     private enum Mode { TIMBER, VEINMINER, HARVESTER }
 
@@ -109,12 +110,13 @@ public final class ToolTalentsService {
             if (isHoe(stack)) hoe = true;
             if (isPickaxe(stack)) pickaxe = true;
             if (isShovel(stack)) shovel = true;
-            if (axe && hoe && pickaxe) break;
+            if (axe && hoe && pickaxe && shovel) break;
         }
         if (axe) award(player, TIMBER, "unlock");
         if (hoe) award(player, HARVESTER, "unlock");
         if (pickaxe) award(player, VEINMINER, "unlock");
         if (pickaxe || shovel) award(player, SMART_MINE_SELECTOR, "unlock");
+        if (axe || hoe || pickaxe || shovel) award(player, BROADWORK, "unlock");
     }
 
     private static void award(ServerPlayer player, Identifier id, String criterion) {
@@ -761,7 +763,7 @@ public final class ToolTalentsService {
     }
 
     private static ToolTalentPreviewPayload computePreview(ServerPlayer player) {
-        if (!player.isShiftKeyDown() || player.isCreative() || player.isSpectator()) return emptyPreview();
+        if (player.isCreative() || player.isSpectator()) return emptyPreview();
         ItemStack tool = player.getMainHandItem();
         if (tool.isEmpty() || !canContinueChain(tool)) return emptyPreview();
 
@@ -774,6 +776,11 @@ public final class ToolTalentsService {
 
         BlockPos origin = hit.getBlockPos();
         BlockState state = level.getBlockState(origin);
+        if (BroadworkService.canPreview(player, origin, state, tool)) {
+            return new ToolTalentPreviewPayload(ToolTalentPreviewPayload.MODE_BROADWORK,
+                    BroadworkService.collectPreview(level, origin, player.getYRot(), player.getXRot()));
+        }
+        if (!player.isShiftKeyDown()) return emptyPreview();
         if (SmartMineSelectorService.canPreview(player, origin, state, tool)) {
             return new ToolTalentPreviewPayload(ToolTalentPreviewPayload.MODE_SMS,
                     SmartMineSelectorService.collectPreview(level, origin, state.getBlock()));

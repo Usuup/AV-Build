@@ -41,5 +41,8 @@
   "talent.arcanevault.veinminer": "Penambang Urat",
   "key.arcanevault.smart_mine_selector_toggle": "Smart Mine Selector: Aktif/Nonaktif",
   "key.categories.arcanevault.smart_mine_selector": "ArcaneVault: Smart Mine Selector",
-  "talent.arcanevault.smart_mine_selector": "Pemilih Tambang Cerdas"
+  "talent.arcanevault.smart_mine_selector": "Pemilih Tambang Cerdas",
+  "talent.arcanevault.broadwork": "Broadwork",
+  "key.arcanevault.broadwork_toggle": "Broadwork: Aktif/Nonaktif",
+  "key.categories.arcanevault.broadwork": "ArcaneVault: Broadwork"
 }

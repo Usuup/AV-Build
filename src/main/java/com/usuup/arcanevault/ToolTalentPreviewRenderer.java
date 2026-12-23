@@ -38,7 +38,8 @@ public final class ToolTalentPreviewRenderer {
                 case ToolTalentPreviewPayload.MODE_TIMBER,
                      ToolTalentPreviewPayload.MODE_VEINMINER,
                      ToolTalentPreviewPayload.MODE_HARVESTER,
-                     ToolTalentPreviewPayload.MODE_SMS -> 0xFFFFFFFF;
+                     ToolTalentPreviewPayload.MODE_SMS,
+                     ToolTalentPreviewPayload.MODE_BROADWORK -> 0xFFFFFFFF;
                 default -> 0;
             };
             if (color == 0) return;

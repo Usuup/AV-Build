@@ -156,7 +156,7 @@ public final class SmartMineSelectorService {
         PENDING.remove(id);
         if (player.isCreative() || player.isSpectator() || !player.isShiftKeyDown()
                 || !isEnabled(serverPlayer) || !isUnlocked(serverPlayer)
-                || !isEligible(state) || PlayerPlacedBlockData.get(serverLevel).contains(pos)
+                || !isEligible(state)
                 || !matchesTool(serverPlayer, state, player.getMainHandItem())) {
             return true;
         }
@@ -199,8 +199,7 @@ public final class SmartMineSelectorService {
                     BlockPos next = center.offset(dx, dy, dz);
                     if (!job.level.hasChunkAt(next) || !job.visited.add(next.asLong())) continue;
                     if (++job.scanned > MAX_SCANNED_POSITIONS_PER_ACTION) return;
-                    if (job.level.getBlockState(next).getBlock() != job.block
-                            || PlayerPlacedBlockData.get(job.level).contains(next)) continue;
+                    if (job.level.getBlockState(next).getBlock() != job.block) continue;
                     if (job.frontier.size() >= MAX_FRONTIER_SIZE) return;
                     job.frontier.addLast(next.immutable());
                 }
@@ -245,7 +244,7 @@ public final class SmartMineSelectorService {
             inspectedThisTick++;
             if (!job.level.hasChunkAt(pos)) continue;
             BlockState state = job.level.getBlockState(pos);
-            if (state.getBlock() != job.block || PlayerPlacedBlockData.get(job.level).contains(pos)
+            if (state.getBlock() != job.block
                     || !matchesTool(player, state, player.getMainHandItem())) continue;
 
             BlockEntity blockEntity = job.level.getBlockEntity(pos);
@@ -319,7 +318,6 @@ public final class SmartMineSelectorService {
 
     public static boolean canPreview(ServerPlayer player, BlockPos pos, BlockState state, ItemStack tool) {
         return isEnabled(player) && isUnlocked(player) && isEligible(state)
-                && !PlayerPlacedBlockData.get(player.level()).contains(pos)
                 && matchesTool(player, state, tool);
     }
 
@@ -337,8 +335,7 @@ public final class SmartMineSelectorService {
                     for (int dz = -1; dz <= 1; dz++) {
                         if (dx == 0 && dy == 0 && dz == 0) continue;
                         BlockPos next = center.offset(dx, dy, dz);
-                        if (!level.hasChunkAt(next) || !visited.add(next.asLong())
-                                || PlayerPlacedBlockData.get(level).contains(next)) continue;
+                        if (!level.hasChunkAt(next) || !visited.add(next.asLong())) continue;
                         if (level.getBlockState(next).getBlock() == block) {
                             positions.add(next.immutable());
                             frontier.addLast(next.immutable());

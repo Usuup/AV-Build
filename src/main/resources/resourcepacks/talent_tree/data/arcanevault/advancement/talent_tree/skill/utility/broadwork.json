@@ -1,0 +1,67 @@
+{
+  "parent": "arcanevault:talent_tree/skill/utility",
+  "display": {
+    "icon": {
+      "id": "minecraft:iron_pickaxe"
+    },
+    "title": [
+      {
+        "text": "Broadwork",
+        "color": "#FFAA00",
+        "bold": false
+      }
+    ],
+    "description": [
+      {
+        "text": "Tipe: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Single-level Talent",
+        "color": "#FFAA00"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Efek: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Klik kiri memecah hingga 9 blok yang cocok dengan tool. Klik kanan menerapkan interaksi tool vanilla pada hingga 9 blok, termasuk blok yang ditempatkan pemain. Bidang 3x3 mengikuti arah yaw dan pitch kamera: melihat ke bawah membentuk bidang horizontal, sedangkan arah lurus/atas membentuk bidang vertikal. Tidak memerlukan Sneak.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Syarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Pernah memperoleh Pickaxe, Axe, Shovel, atau Hoe; unlock permanen per pemain. Toggle default OFF dengan Left Alt.",
+        "color": "#D4D8E8"
+      }
+    ],
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false,
+    "position": {
+      "x": 6,
+      "y": 2
+    }
+  },
+  "criteria": {
+    "unlock": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "unlock"
+    ]
+  ]
+}

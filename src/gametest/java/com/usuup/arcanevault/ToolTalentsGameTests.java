@@ -49,7 +49,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         player.getInventory().setItem(1, new ItemStack(Items.IRON_HOE));
         player.getInventory().setItem(2, new ItemStack(Items.IRON_PICKAXE));
         ToolTalentsService.unlockTalentsFromInventory(player);
-        for (String node : List.of("timber", "harvester", "veinminer")) {
+        for (String node : List.of("timber", "harvester", "veinminer", "broadwork")) {
             var holder = h.getLevel().getServer().getAdvancements().get(
                     Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/" + node));
             h.assertTrue(holder != null && player.getAdvancements().getOrStartProgress(holder).isDone(),
@@ -768,14 +768,14 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         h.assertTrue(SmartMineSelectorService.canPreview(player, target, granite, pickaxe),
                 "SMS preview must appear only after both unlock and ON state");
         PlayerPlacedBlockData.get(h.getLevel()).add(target);
-        h.assertTrue(!SmartMineSelectorService.canPreview(player, target, granite, pickaxe),
-                "Player-placed eligible blocks must not be previewed as natural SMS targets");
+        h.assertTrue(SmartMineSelectorService.canPreview(player, target, granite, pickaxe),
+                "SMS preview must include eligible blocks even when they carry a player-placement marker");
         SmartMineSelectorService.clearForGameTest(player);
         h.succeed();
     }
 
     @GameTest
-    public void smartMineSelectorNeverChainsPlayerPlacedBlocks(GameTestHelper h) {
+    public void smartMineSelectorCanChainPlayerPlacedBlocks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer player = createSurvivalServerPlayer(h);
         player.setShiftKeyDown(true);
@@ -796,9 +796,227 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         SmartMineSelectorService.processJobForGameTest(player);
         h.assertTrue(level.getBlockState(natural).isAir(),
                 "Natural connected Granite must be processed");
-        h.assertTrue(level.getBlockState(placed).is(Blocks.GRANITE),
-                "A player-placed Granite block must be excluded from the SMS chain");
+        h.assertTrue(level.getBlockState(placed).isAir(),
+                "A player-placed Granite block must remain eligible for the SMS chain");
         SmartMineSelectorService.clearForGameTest(player);
+        h.succeed();
+    }
+
+
+    @GameTest
+    public void broadworkToggleIsOffByDefaultIsolatedAndRequiresOneOfFourToolClasses(GameTestHelper h) {
+        ServerPlayer first = createSurvivalServerPlayer(h);
+        ServerPlayer second = createSurvivalServerPlayer(h);
+        first.getInventory().setItem(0, new ItemStack(Items.IRON_HOE));
+        ToolTalentsService.unlockTalentsFromInventory(first);
+        unlockToolTalent(h.getLevel(), second, "broadwork");
+
+        h.assertTrue(!BroadworkService.isEnabledForGameTest(first)
+                        && !BroadworkService.isEnabledForGameTest(second),
+                "Broadwork must default OFF independently for each player UUID");
+        h.assertTrue(BroadworkService.isValidToolForGameTest(new ItemStack(Items.IRON_PICKAXE))
+                        && BroadworkService.isValidToolForGameTest(new ItemStack(Items.IRON_AXE))
+                        && BroadworkService.isValidToolForGameTest(new ItemStack(Items.IRON_SHOVEL))
+                        && BroadworkService.isValidToolForGameTest(new ItemStack(Items.IRON_HOE))
+                        && !BroadworkService.isValidToolForGameTest(new ItemStack(Items.STICK)),
+                "Broadwork accepts only Pickaxe, Axe, Shovel, or Hoe");
+        BroadworkService.setEnabledForGameTest(first, true);
+        h.assertTrue(BroadworkService.isEnabledForGameTest(first)
+                        && !BroadworkService.isEnabledForGameTest(second),
+                "Enabling Broadwork must affect only the unlocked player's UUID");
+        BroadworkService.clearForGameTest(first);
+        BroadworkService.clearForGameTest(second);
+        h.succeed();
+    }
+
+    @GameTest
+    public void broadworkAreaUsesFourYawQuadrantsAndPitchThreshold(GameTestHelper h) {
+        BlockPos center = h.absolutePos(new BlockPos(4, 4, 4));
+        List<BlockPos> north = BroadworkService.collectAreaForGameTest(center, 180.0F, 0.0F);
+        List<BlockPos> east = BroadworkService.collectAreaForGameTest(center, 270.0F, 0.0F);
+        List<BlockPos> south = BroadworkService.collectAreaForGameTest(center, 0.0F, 0.0F);
+        List<BlockPos> west = BroadworkService.collectAreaForGameTest(center, 90.0F, 0.0F);
+        h.assertTrue(north.size() == 9 && north.stream().allMatch(pos -> pos.getZ() == center.getZ()),
+                "North-facing horizontal camera must use the vertical X-Y plane");
+        h.assertTrue(south.size() == 9 && south.stream().allMatch(pos -> pos.getZ() == center.getZ()),
+                "South-facing horizontal camera must use the vertical X-Y plane");
+        h.assertTrue(east.size() == 9 && east.stream().allMatch(pos -> pos.getX() == center.getX()),
+                "East-facing horizontal camera must use the vertical Z-Y plane");
+        h.assertTrue(west.size() == 9 && west.stream().allMatch(pos -> pos.getX() == center.getX()),
+                "West-facing horizontal camera must use the vertical Z-Y plane");
+
+        for (float yaw : new float[]{0.0F, 90.0F, 180.0F, 270.0F}) {
+            List<BlockPos> horizontal = BroadworkService.collectAreaForGameTest(center, yaw, 45.0F);
+            h.assertTrue(horizontal.size() == 9
+                            && horizontal.stream().allMatch(pos -> pos.getY() == center.getY()),
+                    "Pitch >= 45 degrees must use the horizontal X-Z plane for yaw " + yaw);
+        }
+        List<BlockPos> lookingUp = BroadworkService.collectAreaForGameTest(center, 180.0F, -20.0F);
+        h.assertTrue(lookingUp.stream().allMatch(pos -> pos.getZ() == center.getZ()),
+                "Pitch below 45 degrees, including looking upward, must use the vertical plane");
+        h.succeed();
+    }
+
+    @GameTest
+    public void broadworkBreaksNineBlocksWithoutSneakAndIncludesPlayerPlacedBlocks(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        player.setShiftKeyDown(false);
+        player.setYRot(0.0F);
+        player.setXRot(60.0F);
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_PICKAXE));
+        unlockToolTalent(level, player, "broadwork");
+        BroadworkService.setEnabledForGameTest(player, true);
+
+        BlockPos center = h.absolutePos(new BlockPos(4, 1, 4));
+        List<BlockPos> area = BroadworkService.collectAreaForGameTest(center, 0.0F, 60.0F);
+        for (BlockPos pos : area) level.setBlock(pos, Blocks.STONE.defaultBlockState(), 3);
+        PlayerPlacedBlockData.get(level).add(area.get(1));
+        PlayerPlacedTreeData.get(level).add(area.get(2));
+
+        h.assertTrue(destroyBlockThroughGameMode(player, center),
+                "Broadwork must start from an ordinary left-click break without Sneak");
+        BroadworkService.processJobForGameTest(player);
+        h.assertTrue(BroadworkService.hasActiveJobForGameTest(player)
+                        && BroadworkService.getProcessedBlocksForGameTest(player) == 5,
+                "The first tick must process only four queued blocks in addition to the vanilla trigger");
+        BroadworkService.processJobForGameTest(player);
+        h.assertTrue(!BroadworkService.hasActiveJobForGameTest(player),
+                "The second tick must finish the remaining four blocks");
+        for (BlockPos pos : area) {
+            h.assertTrue(level.getBlockState(pos).isAir(),
+                    "Broadwork must break every compatible block, including player-placed/safeplace-marked blocks");
+        }
+        BroadworkService.clearForGameTest(player);
+        h.succeed();
+    }
+
+    @GameTest
+    public void broadworkRightClickStripsNinePlayerPlacedLogsWithAxe(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        player.setShiftKeyDown(false);
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_AXE));
+        unlockToolTalent(level, player, "broadwork");
+        BroadworkService.setEnabledForGameTest(player, true);
+
+        BlockPos center = h.absolutePos(new BlockPos(4, 1, 4));
+        List<BlockPos> area = BroadworkService.collectAreaForGameTest(center, 0.0F, 60.0F);
+        for (BlockPos pos : area) {
+            level.setBlock(pos, Blocks.OAK_LOG.defaultBlockState(), 3);
+            PlayerPlacedBlockData.get(level).add(pos);
+            PlayerPlacedTreeData.get(level).add(pos);
+        }
+
+        int changed = BroadworkService.processRightClickForGameTest(
+                player, center, 0.0F, 60.0F, net.minecraft.core.Direction.UP);
+        h.assertTrue(changed == 9,
+                "Vanilla Axe useOn must strip all nine log blocks in one Broadwork right-click action");
+        for (BlockPos pos : area) {
+            h.assertTrue(level.getBlockState(pos).is(Blocks.STRIPPED_OAK_LOG),
+                    "A player-placed log must still receive the vanilla strip interaction");
+        }
+        BroadworkService.clearForGameTest(player);
+        h.succeed();
+    }
+
+    @GameTest
+    public void broadworkPreservesSilkTouchFortuneAndSuppressesSilkTouchOreXp(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        ServerPlayer silkPlayer = createSurvivalServerPlayer(h);
+        silkPlayer.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_PICKAXE));
+        ItemStack silkPickaxe = silkPlayer.getMainHandItem();
+        ItemEnchantments.Mutable silk = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        silk.set(enchantments.getOrThrow(Enchantments.SILK_TOUCH), 1);
+        silkPickaxe.set(DataComponents.ENCHANTMENTS, silk.toImmutable());
+        unlockToolTalent(level, silkPlayer, "broadwork");
+        BroadworkService.setEnabledForGameTest(silkPlayer, true);
+
+        BlockPos silkCenter = h.absolutePos(new BlockPos(2, 1, 2));
+        List<BlockPos> silkArea = BroadworkService.collectAreaForGameTest(silkCenter, 0.0F, 60.0F);
+        for (BlockPos pos : silkArea) level.setBlock(pos, Blocks.COAL_ORE.defaultBlockState(), 3);
+        h.assertTrue(destroyBlockThroughGameMode(silkPlayer, silkCenter),
+                "Silk Touch Broadwork trigger must break through the real GameMode path");
+        BroadworkService.processJobForGameTest(silkPlayer);
+        BroadworkService.processJobForGameTest(silkPlayer);
+        int oreDrops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                        new AABB(silkCenter).inflate(5.0D)).stream()
+                .filter(entity -> entity.getItem().is(Blocks.COAL_ORE.asItem()))
+                .mapToInt(entity -> entity.getItem().getCount()).sum();
+        int coalDrops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                        new AABB(silkCenter).inflate(5.0D)).stream()
+                .filter(entity -> entity.getItem().is(Items.COAL))
+                .mapToInt(entity -> entity.getItem().getCount()).sum();
+        int silkXp = level.getEntitiesOfClass(ExperienceOrb.class, new AABB(silkCenter).inflate(5.0D)).size();
+        h.assertTrue(oreDrops == 9 && coalDrops == 0 && silkXp == 0,
+                "Silk Touch must preserve all nine ore blocks and suppress extra ore XP");
+
+        ServerPlayer fortunePlayer = createSurvivalServerPlayer(h);
+        ItemStack fortunePickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+        ItemEnchantments.Mutable fortune = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        fortune.set(enchantments.getOrThrow(Enchantments.FORTUNE), 3);
+        fortunePickaxe.set(DataComponents.ENCHANTMENTS, fortune.toImmutable());
+        fortunePlayer.setItemSlot(EquipmentSlot.MAINHAND, fortunePickaxe);
+        unlockToolTalent(level, fortunePlayer, "broadwork");
+        BroadworkService.setEnabledForGameTest(fortunePlayer, true);
+        BlockPos fortuneCenter = h.absolutePos(new BlockPos(10, 1, 2));
+        List<BlockPos> fortuneArea = BroadworkService.collectAreaForGameTest(fortuneCenter, 0.0F, 60.0F);
+        for (BlockPos pos : fortuneArea) level.setBlock(pos, Blocks.COAL_ORE.defaultBlockState(), 3);
+        h.assertTrue(destroyBlockThroughGameMode(fortunePlayer, fortuneCenter),
+                "Fortune III Broadwork trigger must break through the real GameMode path");
+        BroadworkService.processJobForGameTest(fortunePlayer);
+        BroadworkService.processJobForGameTest(fortunePlayer);
+        int fortuneCoal = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                        new AABB(fortuneCenter).inflate(5.0D)).stream()
+                .filter(entity -> entity.getItem().is(Items.COAL))
+                .mapToInt(entity -> entity.getItem().getCount()).sum();
+        h.assertTrue(fortuneCoal > 9,
+                "Fortune III must affect the drops of the connected Broadwork blocks");
+        BroadworkService.clearForGameTest(silkPlayer);
+        BroadworkService.clearForGameTest(fortunePlayer);
+        h.succeed();
+    }
+
+    @GameTest
+    public void broadworkProtectsFinalDurabilityForLeftAndRightActions(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer leftPlayer = createSurvivalServerPlayer(h);
+        ItemStack leftPickaxe = new ItemStack(Items.IRON_PICKAXE);
+        leftPickaxe.setDamageValue(leftPickaxe.getMaxDamage() - 2);
+        leftPlayer.setItemSlot(EquipmentSlot.MAINHAND, leftPickaxe);
+        unlockToolTalent(level, leftPlayer, "broadwork");
+        BroadworkService.setEnabledForGameTest(leftPlayer, true);
+        BlockPos leftCenter = h.absolutePos(new BlockPos(2, 1, 12));
+        List<BlockPos> leftArea = BroadworkService.collectAreaForGameTest(leftCenter, 0.0F, 60.0F);
+        for (BlockPos pos : leftArea) level.setBlock(pos, Blocks.STONE.defaultBlockState(), 3);
+        h.assertTrue(destroyBlockThroughGameMode(leftPlayer, leftCenter),
+                "The left-click trigger should consume the first of two durability points");
+        h.assertTrue(leftPlayer.getMainHandItem().getMaxDamage()
+                        - leftPlayer.getMainHandItem().getDamageValue() == 1
+                        && leftArea.subList(1, 9).stream().allMatch(pos -> level.getBlockState(pos).is(Blocks.STONE)),
+                "Left-click Broadwork must stop before a chained block can consume the final durability");
+
+        ServerPlayer rightPlayer = createSurvivalServerPlayer(h);
+        ItemStack rightAxe = new ItemStack(Items.IRON_AXE);
+        rightAxe.setDamageValue(rightAxe.getMaxDamage() - 2);
+        rightPlayer.setItemSlot(EquipmentSlot.MAINHAND, rightAxe);
+        unlockToolTalent(level, rightPlayer, "broadwork");
+        BroadworkService.setEnabledForGameTest(rightPlayer, true);
+        BlockPos rightCenter = h.absolutePos(new BlockPos(10, 1, 12));
+        List<BlockPos> rightArea = BroadworkService.collectAreaForGameTest(rightCenter, 0.0F, 60.0F);
+        for (BlockPos pos : rightArea) level.setBlock(pos, Blocks.OAK_LOG.defaultBlockState(), 3);
+        int changed = BroadworkService.processRightClickForGameTest(
+                rightPlayer, rightCenter, 0.0F, 60.0F, net.minecraft.core.Direction.UP);
+        h.assertTrue(changed == 1
+                        && rightPlayer.getMainHandItem().getMaxDamage()
+                        - rightPlayer.getMainHandItem().getDamageValue() == 1,
+                "Right-click Broadwork must process one successful strip and preserve the final durability");
+        h.assertTrue(level.getBlockState(rightCenter).is(Blocks.STRIPPED_OAK_LOG)
+                        && rightArea.subList(1, 9).stream().allMatch(pos -> level.getBlockState(pos).is(Blocks.OAK_LOG)),
+                "Right-click Broadwork must stop before stripping a second block at one durability");
+        BroadworkService.clearForGameTest(leftPlayer);
+        BroadworkService.clearForGameTest(rightPlayer);
         h.succeed();
     }
 

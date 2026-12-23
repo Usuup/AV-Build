@@ -22,5 +22,6 @@ public abstract class ServerPlayerGameModeDestroyBlockMixin {
     private void arcanevault$afterVanillaTriggerDurability(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
         ToolTalentsService.onVanillaBlockBreakCompleted(player, pos, cir.getReturnValue());
         SmartMineSelectorService.onVanillaBlockBreakCompleted(player, pos, cir.getReturnValue());
+        BroadworkService.onVanillaBlockBreakCompleted(player, pos, cir.getReturnValue());
     }
 }
