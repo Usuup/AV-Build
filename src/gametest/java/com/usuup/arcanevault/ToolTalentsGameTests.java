@@ -30,6 +30,7 @@ import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.level.ServerPlayerGameMode;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.gametest.framework.GameTestHelper;
 
@@ -537,7 +538,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
             Field playerModeField = ServerPlayer.class.getDeclaredField("gameMode");
             playerModeField.setAccessible(true);
             Object playerMode = playerModeField.get(player);
-            Field modeField = playerMode.getClass().getDeclaredField("gameModeForPlayer");
+            Field modeField = ServerPlayerGameMode.class.getDeclaredField("gameModeForPlayer");
             modeField.setAccessible(true);
             modeField.set(playerMode, GameType.SURVIVAL);
         } catch (ReflectiveOperationException exception) {
