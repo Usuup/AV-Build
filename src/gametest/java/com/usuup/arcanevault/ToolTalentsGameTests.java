@@ -339,7 +339,10 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
         pickaxe.setDamageValue(pickaxe.getMaxDamage() - 1);
         player.setItemSlot(EquipmentSlot.MAINHAND, pickaxe);
-        ToolTalentsService.unlockTalentsFromInventory(player);
+        var veinminer = level.getServer().getAdvancements().get(
+                Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/veinminer"));
+        h.assertTrue(veinminer != null, "The Veinminer advancement must be registered");
+        player.getAdvancements().award(veinminer, "unlock");
         BlockPos trigger = h.absolutePos(new BlockPos(2, 1, 2));
         level.setBlock(trigger, Blocks.IRON_ORE.defaultBlockState(), 3);
         BlockState before = level.getBlockState(trigger);
@@ -372,7 +375,10 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         int initialDamage = pickaxe.getMaxDamage() - 4;
         pickaxe.setDamageValue(initialDamage);
         player.setItemSlot(EquipmentSlot.MAINHAND, pickaxe);
-        ToolTalentsService.unlockTalentsFromInventory(player);
+        var veinminer = level.getServer().getAdvancements().get(
+                Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/veinminer"));
+        h.assertTrue(veinminer != null, "The Veinminer advancement must be registered");
+        player.getAdvancements().award(veinminer, "unlock");
 
         BlockPos trigger = h.absolutePos(new BlockPos(1, 1, 1));
         BlockPos first = trigger.east();
