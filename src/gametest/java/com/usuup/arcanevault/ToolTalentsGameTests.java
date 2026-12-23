@@ -347,9 +347,20 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         level.setBlock(trigger, Blocks.IRON_ORE.defaultBlockState(), 3);
         BlockState before = level.getBlockState(trigger);
 
+        h.assertTrue(player.isShiftKeyDown(), "Mock player must be sneaking before Fabric BEFORE");
+        h.assertTrue(player.getMainHandItem().is(Items.IRON_PICKAXE),
+                "Mock player main hand must contain the trigger pickaxe");
+        h.assertTrue(player.hasCorrectToolForDrops(before),
+                "Mock player pickaxe must be valid for the trigger ore");
+        var unlocked = level.getServer().getAdvancements().get(
+                Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/veinminer"));
+        h.assertTrue(unlocked != null && player.getAdvancements().getOrStartProgress(unlocked).isDone(),
+                "Veinminer must be unlocked before the event callback");
         h.assertTrue(PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(
                         level, player, trigger, before, level.getBlockEntity(trigger)),
                 "Registered Fabric BEFORE listeners must allow the trigger break");
+        h.assertTrue(ToolTalentsService.hasTriggerToolSnapshotForGameTest(player),
+                "Registered BEFORE listener must capture the trigger tool snapshot");
         ItemStack held = player.getMainHandItem();
         held.hurtAndBreak(1, level, player, item -> {});
         player.setItemSlot(EquipmentSlot.MAINHAND, held);
@@ -390,9 +401,20 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         level.setBlock(third, Blocks.IRON_ORE.defaultBlockState(), 3);
         BlockState triggerState = level.getBlockState(trigger);
 
+        h.assertTrue(player.isShiftKeyDown(), "Mock player must be sneaking before the chain event");
+        h.assertTrue(player.getMainHandItem().is(Items.IRON_PICKAXE),
+                "Mock player main hand must contain the chain pickaxe");
+        h.assertTrue(player.hasCorrectToolForDrops(triggerState),
+                "Mock player pickaxe must be valid for the trigger ore");
+        var unlocked = level.getServer().getAdvancements().get(
+                Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/veinminer"));
+        h.assertTrue(unlocked != null && player.getAdvancements().getOrStartProgress(unlocked).isDone(),
+                "Veinminer must be unlocked before the chain event callback");
         h.assertTrue(PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(
                         level, player, trigger, triggerState, null),
                 "Registered BEFORE callback must accept the trigger");
+        h.assertTrue(ToolTalentsService.hasTriggerToolSnapshotForGameTest(player),
+                "Registered BEFORE listener must capture the chain trigger snapshot");
         ItemStack held = player.getMainHandItem();
         held.hurtAndBreak(1, level, player, item -> {});
         player.setItemSlot(EquipmentSlot.MAINHAND, held);

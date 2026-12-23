@@ -678,6 +678,10 @@ public final class ToolTalentsService {
         return canContinueChain(tool);
     }
 
+    static boolean hasTriggerToolSnapshotForGameTest(ServerPlayer player) {
+        return player != null && TRIGGER_TOOL_SNAPSHOTS.containsKey(player.getUUID());
+    }
+
     static void restoreTriggerToolForGameTest(ServerPlayer player, ItemStack snapshot) {
         TRIGGER_TOOL_SNAPSHOTS.put(player.getUUID(),
                 new TriggerToolSnapshot(EquipmentSlot.MAINHAND, snapshot.copy()));
