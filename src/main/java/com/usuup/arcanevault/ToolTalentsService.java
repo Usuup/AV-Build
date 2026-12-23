@@ -76,6 +76,8 @@ public final class ToolTalentsService {
         PayloadTypeRegistry.clientboundPlay().register(ToolTalentPreviewPayload.TYPE, ToolTalentPreviewPayload.CODEC);
         PlayerBlockBreakEvents.BEFORE.register(ToolTalentsService::beforePlayerBreak);
         PlayerBlockBreakEvents.AFTER.register(ToolTalentsService::afterPlayerBreak);
+        PlayerBlockBreakEvents.CANCELED.register((level, player, pos, state, blockEntity) ->
+                TRIGGER_TOOL_SNAPSHOTS.remove(player.getUUID()));
         UseBlockCallback.EVENT.register(ToolTalentsService::onUseBlock);
         ServerTickEvents.END_SERVER_TICK.register(ToolTalentsService::tick);
     }
@@ -127,10 +129,10 @@ public final class ToolTalentsService {
 
         ItemStack tool = player.getMainHandItem();
         Mode mode = breakMode(serverLevel, serverPlayer, state, tool);
-        if (mode != null && tool.isDamageableItem()
-                && tool.getMaxDamage() - tool.getDamageValue() <= 1) {
-            // Vanilla processes the trigger block before AFTER fires. Preserve its tool if that
-            // ordinary break would consume the final durability point.
+        if (mode != null && tool.isDamageableItem()) {
+            // Capture every eligible trigger before vanilla calls mineBlock(). AFTER only
+            // restores this snapshot if vanilla actually broke the stack; otherwise vanilla's
+            // durability result (including Unbreaking) is left untouched.
             TRIGGER_TOOL_SNAPSHOTS.put(player.getUUID(), tool.copy());
         }
         return true;
@@ -159,6 +161,11 @@ public final class ToolTalentsService {
     private static void restoreTriggerToolAtOne(ServerPlayer player) {
         ItemStack snapshot = TRIGGER_TOOL_SNAPSHOTS.remove(player.getUUID());
         if (snapshot == null || snapshot.isEmpty() || !snapshot.isDamageableItem()) return;
+
+        // AFTER runs after vanilla's mining damage. Only restore when that damage actually
+        // destroyed the held stack; do not overwrite successful Unbreaking rolls or other
+        // durability changes on a still-existing item.
+        if (!player.getMainHandItem().isEmpty()) return;
         snapshot.setDamageValue(Math.max(0, snapshot.getMaxDamage() - 1));
         player.setItemInHand(InteractionHand.MAIN_HAND, snapshot);
     }
