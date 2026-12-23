@@ -604,6 +604,13 @@ public final class ToolTalentsService {
         restoreTriggerToolAtOne(player);
     }
 
+    static void simulateVanillaTriggerBreakForGameTest(ServerPlayer player) {
+        ItemStack held = player.getMainHandItem();
+        TRIGGER_TOOL_SNAPSHOTS.put(player.getUUID(), held.copy());
+        held.hurtAndBreak(1, player, InteractionHand.MAIN_HAND);
+        restoreTriggerToolAtOne(player);
+    }
+
     private static boolean canContinueChain(ItemStack tool) {
         return tool != null && !tool.isEmpty()
                 && (!tool.isDamageableItem() || tool.getMaxDamage() - tool.getDamageValue() > 1);
