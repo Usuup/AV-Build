@@ -10,7 +10,6 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EntitySpawnReason;
@@ -18,8 +17,6 @@ import net.minecraft.world.entity.monster.zombie.ZombieVillager;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.enchantment.Enchantment;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.core.component.DataComponents;
@@ -60,10 +57,10 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         level.setBlock(origin.east(3), Blocks.BIRCH_LOG.defaultBlockState(), 3);
         int connected = ToolTalentsService.scanTreeCountForGameTest(level, origin);
         h.assertTrue(connected == 2,
-                "Timber must include the adjacent trunk and foliage but must not cross foliage into a second trunk; found " + connected);
+                "Timber must include connected trunk and foliage but foliage cannot bridge into another trunk");
         h.assertTrue(ToolTalentsService.timberBlockConsumesDurabilityForGameTest(Blocks.OAK_LOG.defaultBlockState())
-                && !ToolTalentsService.timberBlockConsumesDurabilityForGameTest(Blocks.OAK_LEAVES.defaultBlockState()),
-                "Timber logs consume durability, while foliage does not");
+                        && !ToolTalentsService.timberBlockConsumesDurabilityForGameTest(Blocks.OAK_LEAVES.defaultBlockState()),
+                "Logs consume durability while foliage does not");
         h.succeed();
     }
 
@@ -88,6 +85,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         BlockState ore = Blocks.DIAMOND_ORE.defaultBlockState();
         level.setBlock(pos, ore, 3);
         var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+
         ItemStack silkTool = new ItemStack(Items.DIAMOND_PICKAXE);
         ItemEnchantments.Mutable silk = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
         silk.set(enchantments.getOrThrow(Enchantments.SILK_TOUCH), 1);
@@ -132,81 +130,88 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void veinminerQueueProcessesConnectedOreAcrossServerTicks(GameTestHelper h) {
+    public void veinminerProcessesImmediatelyAndStopsAtOneDurability(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.SURVIVAL);
-        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_PICKAXE));
-        ItemStack tool = player.getMainHandItem();
+        ItemStack tool = new ItemStack(Items.DIAMOND_PICKAXE);
+        tool.setDamageValue(tool.getMaxDamage() - 2); // Exactly two durability remaining.
+        player.setItemSlot(EquipmentSlot.MAINHAND, tool);
+
         BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
-        level.setBlock(origin, Blocks.IRON_ORE.defaultBlockState(), 3);
         level.setBlock(origin.east(), Blocks.IRON_ORE.defaultBlockState(), 3);
         level.setBlock(origin.east(2), Blocks.IRON_ORE.defaultBlockState(), 3);
         level.setBlock(origin.east(3), Blocks.IRON_ORE.defaultBlockState(), 3);
-        ToolTalentsService.enqueueTestJob(player, level, origin, tool, 3);
 
-        ToolTalentsService.processJobForGameTest(player, 1);
-        h.assertTrue(level.getBlockState(origin.east()).isAir()
-                && ToolTalentsService.queuedBlocksForGameTest(player) == 2,
-                "The first server-tick budget must process one ore and preserve the remaining queue");
-        ToolTalentsService.processJobForGameTest(player, 1);
-        h.assertTrue(level.getBlockState(origin.east(2)).isAir()
-                && ToolTalentsService.queuedBlocksForGameTest(player) == 1,
-                "The next server tick must continue the same connected ore queue");
-        ToolTalentsService.processJobForGameTest(player, 1);
-        h.assertTrue(level.getBlockState(origin.east(3)).isAir()
-                && ToolTalentsService.queuedBlocksForGameTest(player) == 0,
-                "The final server tick must finish the queue without a total-block cap");
+        ToolTalentsService.processVeinminerForGameTest(level, player, origin, Blocks.IRON_ORE, tool);
+        h.assertTrue(level.getBlockState(origin.east()).isAir(),
+                "The first connected ore must be processed during the same trigger execution");
+        h.assertTrue(!level.getBlockState(origin.east(2)).isAir()
+                        && !level.getBlockState(origin.east(3)).isAir(),
+                "The chain must stop as soon as the tool reaches one remaining durability");
+        h.assertTrue(tool.getMaxDamage() - tool.getDamageValue() == 1,
+                "Veinminer must preserve the final durability point");
         h.succeed();
     }
 
     @GameTest
-    public void brokenToolStopsTheRemainingQueue(GameTestHelper h) {
+    public void toolWithOneDurabilityDoesNotStartExtraChainWork(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.SURVIVAL);
-        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.STONE_PICKAXE));
-        ItemStack tool = player.getMainHandItem();
-        tool.setDamageValue(tool.getMaxDamage());
+        ItemStack tool = new ItemStack(Items.IRON_PICKAXE);
+        tool.setDamageValue(tool.getMaxDamage() - 1);
+        player.setItemSlot(EquipmentSlot.MAINHAND, tool);
         BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
         level.setBlock(origin.east(), Blocks.IRON_ORE.defaultBlockState(), 3);
-        level.setBlock(origin.east(2), Blocks.IRON_ORE.defaultBlockState(), 3);
-        ToolTalentsService.enqueueTestJob(player, level, origin, tool, 2);
-        ToolTalentsService.processJobForGameTest(player, 2);
-        h.assertTrue(!ToolTalentsService.canContinueAfterToolDamage(player.getMainHandItem()),
-                "A tool at maximum damage must be treated as broken");
-        h.assertTrue(!level.getBlockState(origin.east()).isAir()
-                && !level.getBlockState(origin.east(2)).isAir()
-                && ToolTalentsService.queuedBlocksForGameTest(player) == 0,
-                "A broken tool must clear the remaining queue without mining another block");
+
+        ToolTalentsService.processVeinminerForGameTest(level, player, origin, Blocks.IRON_ORE, tool);
+        h.assertTrue(!level.getBlockState(origin.east()).isAir(),
+                "A chain must not begin when the tool already has only one durability remaining");
+        h.assertTrue(tool.getMaxDamage() - tool.getDamageValue() == 1,
+                "The final durability point must remain intact");
         h.succeed();
     }
 
     @GameTest
-    public void playerQueuesAreIsolatedAndToolBreakStopsFurtherWork(GameTestHelper h) {
+    public void timberReplantsMatchingSaplingAndPreservesFinalDurability(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        ServerPlayer first = h.makeMockServerPlayerInLevel();
-        ServerPlayer second = h.makeMockServerPlayerInLevel();
-        ItemStack firstTool = new ItemStack(Items.IRON_PICKAXE);
-        ItemStack secondTool = new ItemStack(Items.IRON_PICKAXE);
-        first.setItemSlot(EquipmentSlot.MAINHAND, firstTool);
-        second.setItemSlot(EquipmentSlot.MAINHAND, secondTool);
-        BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
-        ToolTalentsService.enqueueTestJob(first, level, origin, firstTool, 3);
-        ToolTalentsService.enqueueTestJob(second, level, origin, secondTool, 5);
-        h.assertTrue(ToolTalentsService.queuedBlocksForGameTest(first) == 3
-                && ToolTalentsService.queuedBlocksForGameTest(second) == 5,
-                "A player's queued blocks must not be merged with another player's queue");
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        ItemStack axe = new ItemStack(Items.IRON_AXE);
+        axe.setDamageValue(axe.getMaxDamage() - 2);
+        player.setItemSlot(EquipmentSlot.MAINHAND, axe);
+        player.getInventory().setItem(1, new ItemStack(Items.OAK_SAPLING));
 
-        ItemStack fragile = new ItemStack(Items.WOODEN_PICKAXE);
-        fragile.setDamageValue(fragile.getMaxDamage());
-        h.assertTrue(!ToolTalentsService.canContinueAfterToolDamage(fragile),
-                "A broken tool must stop queued block processing");
-        ToolTalentsService.clearJobForGameTest(first);
-        ToolTalentsService.clearJobForGameTest(second);
+        BlockPos origin = h.absolutePos(new BlockPos(2, 1, 2));
+        level.setBlock(origin.below(), Blocks.DIRT.defaultBlockState(), 3);
+        level.setBlock(origin.east(), Blocks.OAK_LOG.defaultBlockState(), 3);
+
+        ToolTalentsService.processTimberForGameTest(level, player, origin,
+                Blocks.OAK_LOG.defaultBlockState(), axe);
+        h.assertTrue(level.getBlockState(origin).is(Blocks.OAK_SAPLING),
+                "Timber must replant a matching sapling at the original tree base when one is available");
+        h.assertTrue(level.getBlockState(origin.east()).isAir(),
+                "The connected trunk block must be chopped immediately");
+        h.assertTrue(axe.getMaxDamage() - axe.getDamageValue() == 1,
+                "Timber must stop its chain with one durability remaining");
         h.succeed();
     }
 
+    @GameTest
+    public void legacyUltraVeinChopProtectionAndSafeAreaDataRemainReadable(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos protectedPos = h.absolutePos(new BlockPos(1, 1, 1));
+        int chunkX = protectedPos.getX() >> 4;
+        int chunkZ = protectedPos.getZ() >> 4;
+        h.assertTrue(ToolTalentsService.addLegacyProtectedBlockForGameTest(level, protectedPos),
+                "ArcaneVault must still recognize the legacy veinchop_player_blocks SavedData");
+        h.assertTrue(ToolTalentsService.addLegacySafeAreaForGameTest(level, chunkX, chunkZ, protectedPos),
+                "ArcaneVault must still recognize the legacy veinchop_safe_areas SavedData");
+        h.assertTrue(!PlayerPlacedTreeData.get(level).contains(protectedPos),
+                "Reading legacy UltraVeinChop records must not rewrite or move them into ArcaneVault's new registry");
+        h.succeed();
+    }
 
     @GameTest
     public void curePlagueTracksOwnedSwordWhileGoldenAppleIsInMainHand(GameTestHelper h) {
@@ -219,7 +224,6 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         h.assertTrue(swordId != null, "The test player must receive a registered Oathbound Sword");
         ItemStack oathboundSword = player.getMainHandItem().copy();
 
-        // Curing requires the Golden Apple in hand; the Oathbound Sword remains in inventory.
         player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.GOLDEN_APPLE));
         player.getInventory().setItem(1, oathboundSword);
         ZombieVillager zombie = EntityTypes.ZOMBIE_VILLAGER.create(level, EntitySpawnReason.EVENT);
