@@ -529,7 +529,7 @@ public final class ToolTalentsService {
     }
 
     private static void damageToolAboveOne(ServerLevel level, ServerPlayer player, ItemStack tool) {
-        if (player.isCreative() || !tool.isDamageableItem()) return;
+        if (!tool.isDamageableItem()) return;
         int remaining = tool.getMaxDamage() - tool.getDamageValue();
         if (remaining > 1) {
             tool.hurtAndBreak(1, level, player,
