@@ -240,6 +240,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void vanillaTriggerBreakCannotDestroyTheFinalToolDurability(GameTestHelper h) {
         ServerPlayer player = h.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
         ItemStack almostBroken = new ItemStack(Items.IRON_AXE);
         almostBroken.setDamageValue(almostBroken.getMaxDamage() - 1);
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, almostBroken);
@@ -255,6 +256,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void triggerBreakWithTwoDurabilityLeavesOneWithoutReplacingTool(GameTestHelper h) {
         ServerPlayer player = h.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
         ItemStack tool = new ItemStack(Items.IRON_PICKAXE);
         tool.setDamageValue(tool.getMaxDamage() - 2);
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, tool);
