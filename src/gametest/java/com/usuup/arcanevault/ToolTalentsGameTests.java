@@ -696,8 +696,9 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                 "The real destroyBlock tail must queue the connected Fortune Gravel blocks");
         SmartMineSelectorService.processJobForGameTest(fortunePlayer);
         h.assertTrue(SmartMineSelectorService.hasActiveJobForGameTest(fortunePlayer)
-                        && SmartMineSelectorService.getProcessedBlocksForGameTest(fortunePlayer) == 33,
-                "The first SMS tick must process 32 queued Fortune Gravel blocks");
+                        && SmartMineSelectorService.getProcessedBlocksForGameTest(fortunePlayer) == 32,
+                "The first SMS tick must process exactly 32 queued Fortune Gravel blocks; processed="
+                        + SmartMineSelectorService.getProcessedBlocksForGameTest(fortunePlayer));
         SmartMineSelectorService.processJobForGameTest(fortunePlayer);
         int flintCount = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                         new AABB(gravelTrigger).inflate(12.0D)).stream()
