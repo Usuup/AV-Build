@@ -679,17 +679,19 @@ public final class ToolTalentsService {
     }
 
     static void restoreTriggerToolForGameTest(ServerPlayer player, ItemStack snapshot) {
-        TRIGGER_TOOL_SNAPSHOTS.put(player.getUUID(), snapshot.copy());
+        TRIGGER_TOOL_SNAPSHOTS.put(player.getUUID(),
+                new TriggerToolSnapshot(EquipmentSlot.MAINHAND, snapshot.copy()));
         restoreTriggerToolAtOne(player);
     }
 
     static void simulateVanillaTriggerBreakForGameTest(ServerPlayer player) {
         ItemStack held = player.getMainHandItem();
-        TRIGGER_TOOL_SNAPSHOTS.put(player.getUUID(), held.copy());
+        TRIGGER_TOOL_SNAPSHOTS.put(player.getUUID(),
+                new TriggerToolSnapshot(EquipmentSlot.MAINHAND, held.copy()));
         held.hurtAndBreak(1, player, InteractionHand.MAIN_HAND);
-        // GameTest's mock player may return a detached hand stack. Write back a surviving
-        // stack so this helper models the inventory mutation performed by a real player.
-        if (!held.isEmpty()) player.setItemInHand(InteractionHand.MAIN_HAND, held);
+        // GameTest's mock player may return a detached hand stack. Write back the actual
+        // surviving/broken slot state before running the same registered AFTER restoration.
+        player.setItemSlot(EquipmentSlot.MAINHAND, held);
         restoreTriggerToolAtOne(player);
     }
 
