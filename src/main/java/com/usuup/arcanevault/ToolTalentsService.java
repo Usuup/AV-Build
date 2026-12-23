@@ -205,6 +205,7 @@ public final class ToolTalentsService {
                                        BlockState originState, ItemStack tool) {
         ArrayDeque<BlockPos> frontier = new ArrayDeque<>();
         LongOpenHashSet visited = new LongOpenHashSet();
+        visited.add(origin.asLong());
         ArrayList<ItemStack> drops = new ArrayList<>();
         enqueueTreeNeighbors(level, origin, true, frontier, visited);
 
@@ -254,6 +255,7 @@ public final class ToolTalentsService {
                                          Block ore, ItemStack tool) {
         ArrayDeque<BlockPos> frontier = new ArrayDeque<>();
         LongOpenHashSet visited = new LongOpenHashSet();
+        visited.add(origin.asLong());
         enqueueOreNeighbors(level, origin, ore, frontier, visited);
 
         while (!frontier.isEmpty() && canContinueChain(tool)) {
@@ -647,6 +649,7 @@ public final class ToolTalentsService {
     private static List<BlockPos> collectTreePreview(ServerLevel level, BlockPos origin) {
         ArrayDeque<BlockPos> frontier = new ArrayDeque<>();
         LongOpenHashSet visited = new LongOpenHashSet();
+        visited.add(origin.asLong());
         ArrayList<BlockPos> result = new ArrayList<>();
         enqueueTreeNeighbors(level, origin, true, frontier, visited);
         while (!frontier.isEmpty() && result.size() < ToolTalentPreviewPayload.MAX_POSITIONS) {
@@ -667,6 +670,7 @@ public final class ToolTalentsService {
     private static List<BlockPos> collectOrePreview(ServerLevel level, BlockPos origin, Block ore) {
         ArrayDeque<BlockPos> frontier = new ArrayDeque<>();
         LongOpenHashSet visited = new LongOpenHashSet();
+        visited.add(origin.asLong());
         ArrayList<BlockPos> result = new ArrayList<>();
         enqueueOreNeighbors(level, origin, ore, frontier, visited);
         while (!frontier.isEmpty() && result.size() < ToolTalentPreviewPayload.MAX_POSITIONS) {
