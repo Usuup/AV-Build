@@ -186,6 +186,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         BlockPos origin = h.absolutePos(new BlockPos(2, 1, 2));
         level.setBlock(origin.below(), Blocks.DIRT.defaultBlockState(), 3);
         level.setBlock(origin.east(), Blocks.OAK_LOG.defaultBlockState(), 3);
+        level.setBlock(origin.east(2), Blocks.OAK_LOG.defaultBlockState(), 3);
 
         ToolTalentsService.processTimberForGameTest(level, player, origin,
                 Blocks.OAK_LOG.defaultBlockState(), axe);
@@ -193,8 +194,52 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                 "Timber must replant a matching sapling at the original tree base when one is available");
         h.assertTrue(level.getBlockState(origin.east()).isAir(),
                 "The connected trunk block must be chopped immediately");
+        h.assertTrue(!level.getBlockState(origin.east(2)).isAir(),
+                "Timber must stop processing connected trunk blocks when the axe reaches one durability");
         h.assertTrue(axe.getMaxDamage() - axe.getDamageValue() == 1,
                 "Timber must stop its chain with one durability remaining");
+        h.succeed();
+    }
+
+    @GameTest
+    public void harvesterProcessesConnectedCropsImmediatelyAndStopsAtOneDurability(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        ItemStack hoe = new ItemStack(Items.IRON_HOE);
+        hoe.setDamageValue(hoe.getMaxDamage() - 2);
+        player.setItemSlot(EquipmentSlot.MAINHAND, hoe);
+
+        BlockPos first = h.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos second = first.east();
+        level.setBlock(first.below(), Blocks.FARMLAND.defaultBlockState(), 3);
+        level.setBlock(second.below(), Blocks.FARMLAND.defaultBlockState(), 3);
+        BlockState mature = Blocks.WHEAT.defaultBlockState().setValue(CropBlock.AGE, 7);
+        level.setBlock(first, mature, 3);
+        level.setBlock(second, mature, 3);
+
+        ToolTalentsService.processHarvesterForGameTest(level, player, first, hoe);
+        h.assertTrue(level.getBlockState(first).getValue(CropBlock.AGE) == 0,
+                "The first connected crop must be harvested and replanted immediately");
+        h.assertTrue(level.getBlockState(second).getValue(CropBlock.AGE) == 7,
+                "The next crop must remain mature after the hoe reaches one durability");
+        h.assertTrue(hoe.getMaxDamage() - hoe.getDamageValue() == 1,
+                "Harvester must preserve the final durability point");
+        h.succeed();
+    }
+
+    @GameTest
+    public void vanillaTriggerBreakCannotDestroyTheFinalToolDurability(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        ItemStack almostBroken = new ItemStack(Items.IRON_AXE);
+        almostBroken.setDamageValue(almostBroken.getMaxDamage() - 1);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+
+        ToolTalentsService.restoreTriggerToolForGameTest(player, almostBroken);
+        ItemStack restored = player.getMainHandItem();
+        h.assertTrue(restored.is(Items.IRON_AXE)
+                        && restored.getMaxDamage() - restored.getDamageValue() == 1,
+                "The vanilla trigger block must not destroy a tool's final durability point");
         h.succeed();
     }
 
