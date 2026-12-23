@@ -55,6 +55,7 @@ public final class ArcaneVault implements ModInitializer {
         MagnetismService.register();
         MagnetismLoot.register();
         ToolTalentsService.register();
+        SmartMineSelectorService.register();
         LeylineItemFlexData.register();
         LeylineItemFlexCommands.register();
         LeylineNetworking.register();
@@ -83,6 +84,7 @@ public final class ArcaneVault implements ModInitializer {
             OathstrikeProgressionService.syncPlayer(player);
             PenchantProgressIntegration.onPlayerJoin(player);
             ToolTalentsService.onJoin(player);
+            SmartMineSelectorService.onJoin(player);
             Identifier rootId = Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree/root");
             AdvancementHolder root = server.getAdvancements().get(rootId);
             if (root != null) {
@@ -95,6 +97,7 @@ public final class ArcaneVault implements ModInitializer {
             OathkeeperStage3Service.onJoin(newPlayer);
             OathboundQuestService.syncPlayer(newPlayer);
             OathstrikeProgressionService.syncPlayer(newPlayer);
+            SmartMineSelectorService.onRespawn(newPlayer);
         });
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -105,6 +108,7 @@ public final class ArcaneVault implements ModInitializer {
             OathboundQuestService.onDisconnect(handler.getPlayer());
             PenchantProgressIntegration.onPlayerDisconnect(handler.getPlayer());
             ToolTalentsService.onDisconnect(handler.getPlayer());
+            SmartMineSelectorService.onDisconnect(handler.getPlayer());
         });
 
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
@@ -135,6 +139,6 @@ public final class ArcaneVault implements ModInitializer {
             GlowcapService.onJoin(newPlayer);
             EcholocatorService.onJoin(newPlayer);
         });
-        LOGGER.info("ArcaneVault initialized (Wellspring, Leyline, Alveus, Glowcap, Echolocator, Bastion, Magnetism, Timber, Harvester, Veinminer, Oathstrike, Oathbound Stages 1-4).");
+        LOGGER.info("ArcaneVault initialized (Wellspring, Leyline, Alveus, Glowcap, Echolocator, Bastion, Magnetism, Timber, Harvester, Veinminer, Smart Mine Selector, Oathstrike, Oathbound Stages 1-4).");
     }
 }

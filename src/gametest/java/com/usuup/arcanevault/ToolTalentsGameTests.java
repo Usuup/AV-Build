@@ -463,6 +463,345 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         h.succeed();
     }
 
+
+    @GameTest
+    public void smartMineSelectorToggleDefaultsOffAndIsolatedByPlayerUuid(GameTestHelper h) {
+        ServerPlayer first = h.makeMockServerPlayerInLevel();
+        ServerPlayer second = h.makeMockServerPlayerInLevel();
+        unlockToolTalent(h.getLevel(), first, "smart_mine_selector");
+        unlockToolTalent(h.getLevel(), second, "smart_mine_selector");
+
+        h.assertTrue(!SmartMineSelectorService.isEnabledForGameTest(first)
+                        && !SmartMineSelectorService.isEnabledForGameTest(second),
+                "SMS must default to OFF for every player UUID");
+        SmartMineSelectorService.setEnabledForGameTest(first, true);
+        h.assertTrue(SmartMineSelectorService.isEnabledForGameTest(first),
+                "Enabling SMS for one player must update that player's UUID state");
+        h.assertTrue(!SmartMineSelectorService.isEnabledForGameTest(second),
+                "A second player's SMS toggle must remain OFF and isolated");
+        SmartMineSelectorService.clearForGameTest(first);
+        h.assertTrue(!SmartMineSelectorService.isEnabledForGameTest(first),
+                "Clearing a disconnected player must remove its toggle state");
+        h.succeed();
+    }
+
+    @GameTest
+    public void smartMineSelectorTagContainsOnlyTheSevenApprovedBlocks(GameTestHelper h) {
+        var tag = SmartMineSelectorService.SMART_MINE_SELECTOR_BLOCKS;
+        for (Block block : List.of(Blocks.GRANITE, Blocks.DIORITE, Blocks.ANDESITE,
+                Blocks.TUFF, Blocks.CALCITE, Blocks.GRAVEL, Blocks.CLAY)) {
+            h.assertTrue(block.defaultBlockState().is(tag),
+                    "The SMS data tag must include " + block);
+        }
+        for (Block block : List.of(Blocks.STONE, Blocks.DEEPSLATE, Blocks.SAND, Blocks.RED_SAND,
+                Blocks.BASALT, Blocks.SMOOTH_BASALT, Blocks.BLACKSTONE, Blocks.SOUL_SAND,
+                Blocks.SOUL_SOIL, Blocks.DIRT, Blocks.GRASS_BLOCK, Blocks.NETHERRACK,
+                Blocks.MUD, Blocks.PODZOL, Blocks.MYCELIUM, Blocks.SNOW_BLOCK,
+                Blocks.DRIPSTONE_BLOCK, Blocks.PRISMARINE, Blocks.IRON_ORE, Blocks.DIAMOND_ORE,
+                Blocks.OAK_LOG, Blocks.POLISHED_GRANITE)) {
+            h.assertTrue(!block.defaultBlockState().is(tag),
+                    "The SMS data tag must exclude terrain, ores, logs, and processed blocks: " + block);
+        }
+        h.succeed();
+    }
+
+    @GameTest
+    public void smartMineSelectorDoesNotChainWhenToggleIsOff(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        player.setShiftKeyDown(true);
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_PICKAXE));
+        unlockToolTalent(level, player, "smart_mine_selector");
+        SmartMineSelectorService.setEnabledForGameTest(player, false);
+
+        BlockPos trigger = h.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos connected = trigger.offset(1, 1, 1);
+        level.setBlock(trigger, Blocks.GRANITE.defaultBlockState(), 3);
+        level.setBlock(connected, Blocks.GRANITE.defaultBlockState(), 3);
+        h.assertTrue(destroyBlockThroughGameMode(player, trigger),
+                "The vanilla trigger block should still break while SMS is OFF");
+        h.assertTrue(level.getBlockState(connected).is(Blocks.GRANITE),
+                "SMS must not mine connected blocks while its per-player toggle is OFF");
+        SmartMineSelectorService.clearForGameTest(player);
+        h.succeed();
+    }
+
+    @GameTest
+    public void smartMineSelectorMatchesExactBlockIdAcrossAllTwentySixDirections(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        player.setShiftKeyDown(true);
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_PICKAXE));
+        unlockToolTalent(level, player, "smart_mine_selector");
+        SmartMineSelectorService.setEnabledForGameTest(player, true);
+
+        BlockPos trigger = h.absolutePos(new BlockPos(2, 2, 2));
+        BlockPos diagonal = trigger.offset(1, 1, 1);
+        BlockPos diorite = trigger.east();
+        BlockPos stone = trigger.north();
+        BlockPos deepslate = trigger.offset(0, 1, -1);
+        BlockPos sand = trigger.offset(-1, 0, 0);
+        BlockPos basalt = trigger.offset(0, 1, 1);
+        level.setBlock(trigger, Blocks.GRANITE.defaultBlockState(), 3);
+        level.setBlock(diagonal, Blocks.GRANITE.defaultBlockState(), 3);
+        level.setBlock(diorite, Blocks.DIORITE.defaultBlockState(), 3);
+        level.setBlock(stone, Blocks.STONE.defaultBlockState(), 3);
+        level.setBlock(deepslate, Blocks.DEEPSLATE.defaultBlockState(), 3);
+        level.setBlock(sand, Blocks.SAND.defaultBlockState(), 3);
+        level.setBlock(basalt, Blocks.BASALT.defaultBlockState(), 3);
+
+        h.assertTrue(destroyBlockThroughGameMode(player, trigger),
+                "The vanilla trigger Granite block must break");
+        SmartMineSelectorService.processJobForGameTest(player);
+        h.assertTrue(level.getBlockState(diagonal).isAir(),
+                "The same Granite ID must be discovered diagonally through 26-direction adjacency");
+        h.assertTrue(level.getBlockState(diorite).is(Blocks.DIORITE)
+                        && level.getBlockState(stone).is(Blocks.STONE)
+                        && level.getBlockState(deepslate).is(Blocks.DEEPSLATE)
+                        && level.getBlockState(sand).is(Blocks.SAND)
+                        && level.getBlockState(basalt).is(Blocks.BASALT),
+                "Different block IDs and excluded terrain blocks must not be chained");
+        SmartMineSelectorService.clearForGameTest(player);
+        h.succeed();
+    }
+
+    @GameTest
+    public void smartMineSelectorRequiresMatchingPickaxeOrShovelClass(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+        ItemStack shovel = new ItemStack(Items.DIAMOND_SHOVEL);
+        player.setItemSlot(EquipmentSlot.MAINHAND, pickaxe);
+        h.assertTrue(SmartMineSelectorService.matchesToolForGameTest(player,
+                        Blocks.GRANITE.defaultBlockState(), pickaxe)
+                        && SmartMineSelectorService.matchesToolForGameTest(player,
+                        Blocks.CALCITE.defaultBlockState(), pickaxe),
+                "Pickaxes must match the five pickaxe-only SMS blocks");
+        h.assertTrue(!SmartMineSelectorService.matchesToolForGameTest(player,
+                        Blocks.GRAVEL.defaultBlockState(), pickaxe)
+                        && !SmartMineSelectorService.matchesToolForGameTest(player,
+                        Blocks.CLAY.defaultBlockState(), pickaxe),
+                "Pickaxes must not match Gravel or Clay");
+        player.setItemSlot(EquipmentSlot.MAINHAND, shovel);
+        h.assertTrue(SmartMineSelectorService.matchesToolForGameTest(player,
+                        Blocks.GRAVEL.defaultBlockState(), shovel)
+                        && SmartMineSelectorService.matchesToolForGameTest(player,
+                        Blocks.CLAY.defaultBlockState(), shovel),
+                "Shovels must match Gravel and Clay");
+        h.assertTrue(!SmartMineSelectorService.matchesToolForGameTest(player,
+                        Blocks.GRANITE.defaultBlockState(), shovel),
+                "Shovels must not match the five pickaxe-only SMS blocks");
+        h.succeed();
+    }
+
+    @GameTest
+    public void smartMineSelectorQueueProcessesAtMostThirtyTwoBlocksPerTick(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        player.setShiftKeyDown(true);
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_PICKAXE));
+        unlockToolTalent(level, player, "smart_mine_selector");
+        SmartMineSelectorService.setEnabledForGameTest(player, true);
+
+        BlockPos trigger = h.absolutePos(new BlockPos(1, 1, 1));
+        level.setBlock(trigger, Blocks.GRANITE.defaultBlockState(), 3);
+        int total = 0;
+        for (int x = 1; x <= 5; x++) {
+            for (int y = 0; y < 4; y++) {
+                for (int z = 0; z < 4; z++) {
+                    level.setBlock(trigger.offset(x, y, z), Blocks.GRANITE.defaultBlockState(), 3);
+                    total++;
+                }
+            }
+        }
+        h.assertTrue(total == 80, "The bounded queue fixture must contain eighty connected blocks");
+        h.assertTrue(destroyBlockThroughGameMode(player, trigger),
+                "The vanilla trigger block must start the queued SMS action");
+
+        SmartMineSelectorService.processJobForGameTest(player);
+        h.assertTrue(SmartMineSelectorService.getProcessedBlocksForGameTest(player) == 32
+                        && SmartMineSelectorService.hasActiveJobForGameTest(player),
+                "One server-tick action must process no more than 32 extra blocks");
+        SmartMineSelectorService.processJobForGameTest(player);
+        h.assertTrue(SmartMineSelectorService.getProcessedBlocksForGameTest(player) == 64
+                        && SmartMineSelectorService.hasActiveJobForGameTest(player),
+                "The remaining connected blocks must stay queued for a later server tick");
+        SmartMineSelectorService.processJobForGameTest(player);
+        h.assertTrue(!SmartMineSelectorService.hasActiveJobForGameTest(player),
+                "The queue must finish after its final bounded tick");
+        for (int x = 1; x <= 5; x++) {
+            for (int y = 0; y < 4; y++) {
+                for (int z = 0; z < 4; z++) {
+                    h.assertTrue(level.getBlockState(trigger.offset(x, y, z)).isAir(),
+                            "All eighty connected blocks should be processed across multiple ticks");
+                }
+            }
+        }
+        SmartMineSelectorService.clearForGameTest(player);
+        h.succeed();
+    }
+
+    @GameTest
+    public void smartMineSelectorPreservesSilkTouchAndFortuneVanillaDrops(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+
+        ServerPlayer silkPlayer = createSurvivalServerPlayer(h);
+        silkPlayer.setShiftKeyDown(true);
+        ItemStack silkPickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+        ItemEnchantments.Mutable silk = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        silk.set(enchantments.getOrThrow(Enchantments.SILK_TOUCH), 1);
+        silkPickaxe.set(DataComponents.ENCHANTMENTS, silk.toImmutable());
+        silkPlayer.setItemSlot(EquipmentSlot.MAINHAND, silkPickaxe);
+        unlockToolTalent(level, silkPlayer, "smart_mine_selector");
+        SmartMineSelectorService.setEnabledForGameTest(silkPlayer, true);
+
+        BlockPos graniteTrigger = h.absolutePos(new BlockPos(2, 1, 2));
+        BlockPos graniteChain = graniteTrigger.east();
+        level.setBlock(graniteTrigger, Blocks.GRANITE.defaultBlockState(), 3);
+        level.setBlock(graniteChain, Blocks.GRANITE.defaultBlockState(), 3);
+        h.assertTrue(destroyBlockThroughGameMode(silkPlayer, graniteTrigger),
+                "Silk Touch trigger block must break through the real GameMode path");
+        SmartMineSelectorService.processJobForGameTest(silkPlayer);
+        boolean graniteDropped = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                        new AABB(graniteTrigger).inflate(4.0D)).stream()
+                .anyMatch(entity -> entity.getItem().is(Blocks.GRANITE.asItem()));
+        int graniteDropCount = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                        new AABB(graniteTrigger).inflate(4.0D)).stream()
+                .filter(entity -> entity.getItem().is(Blocks.GRANITE.asItem()))
+                .mapToInt(entity -> entity.getItem().getCount()).sum();
+        h.assertTrue(graniteDropped && graniteDropCount >= 2,
+                "Both the vanilla trigger and SMS chain must retain Silk Touch through Block.getDrops");
+
+        ServerPlayer fortunePlayer = createSurvivalServerPlayer(h);
+        fortunePlayer.setShiftKeyDown(true);
+        ItemStack fortuneShovel = new ItemStack(Items.DIAMOND_SHOVEL);
+        ItemEnchantments.Mutable fortune = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        fortune.set(enchantments.getOrThrow(Enchantments.FORTUNE), 3);
+        fortuneShovel.set(DataComponents.ENCHANTMENTS, fortune.toImmutable());
+        fortunePlayer.setItemSlot(EquipmentSlot.MAINHAND, fortuneShovel);
+        unlockToolTalent(level, fortunePlayer, "smart_mine_selector");
+        SmartMineSelectorService.setEnabledForGameTest(fortunePlayer, true);
+
+        BlockPos gravelTrigger = h.absolutePos(new BlockPos(2, 1, 10));
+        level.setBlock(gravelTrigger.below(), Blocks.STONE.defaultBlockState(), 3);
+        level.setBlock(gravelTrigger, Blocks.GRAVEL.defaultBlockState(), 3);
+        for (int i = 1; i <= 48; i++) {
+            BlockPos pos = gravelTrigger.offset((i - 1) % 4 + 1, 0, (i - 1) / 4);
+            level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), 3);
+            level.setBlock(pos, Blocks.GRAVEL.defaultBlockState(), 3);
+        }
+        h.assertTrue(destroyBlockThroughGameMode(fortunePlayer, gravelTrigger),
+                "Fortune III Gravel trigger must break through the real GameMode path");
+        SmartMineSelectorService.processJobForGameTest(fortunePlayer);
+        SmartMineSelectorService.processJobForGameTest(fortunePlayer);
+        int flintCount = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                        new AABB(gravelTrigger).inflate(12.0D)).stream()
+                .filter(entity -> entity.getItem().is(Items.FLINT))
+                .mapToInt(entity -> entity.getItem().getCount()).sum();
+        h.assertTrue(flintCount > 1,
+                "Fortune III must affect multiple Gravel drops in the SMS chain, not only the vanilla trigger");
+        SmartMineSelectorService.clearForGameTest(silkPlayer);
+        SmartMineSelectorService.clearForGameTest(fortunePlayer);
+        h.succeed();
+    }
+
+    @GameTest
+    public void smartMineSelectorExcludesPlayerPlacedTargetsAndProtectsFinalDurability(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        player.setShiftKeyDown(true);
+        ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+        pickaxe.setDamageValue(pickaxe.getMaxDamage() - 2);
+        player.setItemSlot(EquipmentSlot.MAINHAND, pickaxe);
+        unlockToolTalent(level, player, "smart_mine_selector");
+        SmartMineSelectorService.setEnabledForGameTest(player, true);
+
+        BlockPos trigger = h.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos natural = trigger.east();
+        BlockPos placed = trigger.offset(1, 1, 1);
+        level.setBlock(trigger, Blocks.GRANITE.defaultBlockState(), 3);
+        level.setBlock(natural, Blocks.GRANITE.defaultBlockState(), 3);
+        level.setBlock(placed, Blocks.GRANITE.defaultBlockState(), 3);
+        PlayerPlacedBlockData.get(level).add(placed);
+
+        h.assertTrue(destroyBlockThroughGameMode(player, trigger),
+                "A trigger with two durability remaining must break normally");
+        h.assertTrue(pickaxe.getMaxDamage() - pickaxe.getDamageValue() == 1,
+                "Vanilla trigger damage must leave the tool at one durability");
+        h.assertTrue(level.getBlockState(natural).is(Blocks.GRANITE)
+                        && level.getBlockState(placed).is(Blocks.GRANITE),
+                "SMS must not start another chain block after the trigger leaves only one durability");
+        SmartMineSelectorService.clearForGameTest(player);
+
+        ServerPlayer oneDurabilityPlayer = createSurvivalServerPlayer(h);
+        oneDurabilityPlayer.setShiftKeyDown(true);
+        ItemStack almostBroken = new ItemStack(Items.IRON_PICKAXE);
+        almostBroken.setDamageValue(almostBroken.getMaxDamage() - 1);
+        oneDurabilityPlayer.setItemSlot(EquipmentSlot.MAINHAND, almostBroken);
+        unlockToolTalent(level, oneDurabilityPlayer, "smart_mine_selector");
+        SmartMineSelectorService.setEnabledForGameTest(oneDurabilityPlayer, true);
+        BlockPos protectedTrigger = h.absolutePos(new BlockPos(5, 1, 1));
+        level.setBlock(protectedTrigger, Blocks.GRANITE.defaultBlockState(), 3);
+        boolean broken = destroyBlockThroughGameMode(oneDurabilityPlayer, protectedTrigger);
+        h.assertTrue(!broken && level.getBlockState(protectedTrigger).is(Blocks.GRANITE),
+                "BEFORE must cancel the vanilla trigger break when only one durability remains");
+        h.assertTrue(almostBroken.getMaxDamage() - almostBroken.getDamageValue() == 1,
+                "The last durability point must remain intact");
+        SmartMineSelectorService.clearForGameTest(oneDurabilityPlayer);
+        h.succeed();
+    }
+
+
+    @GameTest
+    public void smartMineSelectorPreviewRequiresPermanentUnlockAndEnabledToggle(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+        player.setItemSlot(EquipmentSlot.MAINHAND, pickaxe);
+        BlockPos target = h.absolutePos(new BlockPos(1, 1, 1));
+        BlockState granite = Blocks.GRANITE.defaultBlockState();
+        h.assertTrue(!SmartMineSelectorService.canPreview(player, target, granite, pickaxe),
+                "SMS preview must remain hidden before the permanent advancement is unlocked");
+        unlockToolTalent(h.getLevel(), player, "smart_mine_selector");
+        h.assertTrue(!SmartMineSelectorService.canPreview(player, target, granite, pickaxe),
+                "SMS preview must remain hidden while the per-player toggle is OFF");
+        SmartMineSelectorService.setEnabledForGameTest(player, true);
+        h.assertTrue(SmartMineSelectorService.canPreview(player, target, granite, pickaxe),
+                "SMS preview must appear only after both unlock and ON state");
+        PlayerPlacedBlockData.get(h.getLevel()).add(target);
+        h.assertTrue(!SmartMineSelectorService.canPreview(player, target, granite, pickaxe),
+                "Player-placed eligible blocks must not be previewed as natural SMS targets");
+        SmartMineSelectorService.clearForGameTest(player);
+        h.succeed();
+    }
+
+    @GameTest
+    public void smartMineSelectorNeverChainsPlayerPlacedBlocks(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        player.setShiftKeyDown(true);
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_PICKAXE));
+        unlockToolTalent(level, player, "smart_mine_selector");
+        SmartMineSelectorService.setEnabledForGameTest(player, true);
+
+        BlockPos trigger = h.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos natural = trigger.east();
+        BlockPos placed = trigger.offset(1, 1, 1);
+        level.setBlock(trigger, Blocks.GRANITE.defaultBlockState(), 3);
+        level.setBlock(natural, Blocks.GRANITE.defaultBlockState(), 3);
+        level.setBlock(placed, Blocks.GRANITE.defaultBlockState(), 3);
+        PlayerPlacedBlockData.get(level).add(placed);
+
+        h.assertTrue(destroyBlockThroughGameMode(player, trigger),
+                "Natural trigger Granite must start the SMS chain");
+        SmartMineSelectorService.processJobForGameTest(player);
+        h.assertTrue(level.getBlockState(natural).isAir(),
+                "Natural connected Granite must be processed");
+        h.assertTrue(level.getBlockState(placed).is(Blocks.GRANITE),
+                "A player-placed Granite block must be excluded from the SMS chain");
+        SmartMineSelectorService.clearForGameTest(player);
+        h.succeed();
+    }
+
     private static void unlockToolTalent(ServerLevel level, ServerPlayer player, String talent) {
         var holder = level.getServer().getAdvancements().get(
                 Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/" + talent));

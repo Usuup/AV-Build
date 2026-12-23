@@ -14,6 +14,7 @@ public record ToolTalentPreviewPayload(int mode, List<BlockPos> positions) imple
     public static final int MODE_TIMBER = 1;
     public static final int MODE_VEINMINER = 2;
     public static final int MODE_HARVESTER = 3;
+    public static final int MODE_SMS = 4;
     public static final int MAX_POSITIONS = 4096;
 
     public static final Type<ToolTalentPreviewPayload> TYPE = new Type<>(
@@ -36,7 +37,7 @@ public record ToolTalentPreviewPayload(int mode, List<BlockPos> positions) imple
     );
 
     public ToolTalentPreviewPayload {
-        mode = mode < MODE_NONE || mode > MODE_HARVESTER ? MODE_NONE : mode;
+        mode = mode < MODE_NONE || mode > MODE_SMS ? MODE_NONE : mode;
         positions = List.copyOf(positions.size() > MAX_POSITIONS
                 ? positions.subList(0, MAX_POSITIONS) : positions);
     }

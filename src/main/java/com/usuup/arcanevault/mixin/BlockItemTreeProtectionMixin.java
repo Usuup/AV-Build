@@ -1,6 +1,7 @@
 package com.usuup.arcanevault.mixin;
 
 import com.usuup.arcanevault.PlayerPlacedTreeData;
+import com.usuup.arcanevault.SmartMineSelectorService;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.context.BlockPlaceContext;
@@ -24,6 +25,7 @@ public abstract class BlockItemTreeProtectionMixin {
         if (!(level instanceof ServerLevel serverLevel) || player == null) return;
         var pos = context.getClickedPos();
         var state = serverLevel.getBlockState(pos);
+        SmartMineSelectorService.recordPlacedBlock(serverLevel, pos, state);
         if (state.is(net.minecraft.tags.BlockTags.LOGS)
                 || state.is(net.minecraft.tags.BlockTags.LEAVES)
                  || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath().endsWith("_log")

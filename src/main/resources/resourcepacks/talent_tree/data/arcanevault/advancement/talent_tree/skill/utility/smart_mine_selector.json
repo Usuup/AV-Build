@@ -1,0 +1,67 @@
+{
+  "parent": "arcanevault:talent_tree/skill/utility",
+  "display": {
+    "icon": {
+      "id": "minecraft:diamond_pickaxe"
+    },
+    "title": [
+      {
+        "text": "Smart Mine Selector",
+        "color": "#FFAA00",
+        "bold": false
+      }
+    ],
+    "description": [
+      {
+        "text": "Tipe: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Single-level Talent",
+        "color": "#FFAA00"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Efek: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Saat aktif, Shift + Break pada blok sisipan yang didukung akan menambang blok dengan ID sama yang terhubung dalam 26 arah. Pickaxe untuk Granite, Diorite, Andesite, Tuff, dan Calcite; Shovel untuk Gravel dan Clay. Antrean diproses bertahap agar server tetap aman.",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "\n",
+        "color": "#D4D8E8"
+      },
+      {
+        "text": "Syarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Pernah memperoleh Pickaxe atau Shovel; unlock permanen per pemain. Toggle default OFF dengan tombol V.",
+        "color": "#D4D8E8"
+      }
+    ],
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false,
+    "position": {
+      "x": 4,
+      "y": 2
+    }
+  },
+  "criteria": {
+    "unlock": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "unlock"
+    ]
+  ]
+}

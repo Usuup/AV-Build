@@ -37,7 +37,8 @@ public final class ToolTalentPreviewRenderer {
             int color = switch (ToolTalentPreviewClientState.mode()) {
                 case ToolTalentPreviewPayload.MODE_TIMBER,
                      ToolTalentPreviewPayload.MODE_VEINMINER,
-                     ToolTalentPreviewPayload.MODE_HARVESTER -> 0xFFFFFFFF;
+                     ToolTalentPreviewPayload.MODE_HARVESTER,
+                     ToolTalentPreviewPayload.MODE_SMS -> 0xFFFFFFFF;
                 default -> 0;
             };
             if (color == 0) return;

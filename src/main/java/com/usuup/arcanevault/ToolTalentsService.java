@@ -66,6 +66,7 @@ public final class ToolTalentsService {
     private static final Identifier TIMBER = id("talent_tree/skill/utility/timber");
     private static final Identifier HARVESTER = id("talent_tree/skill/utility/harvester");
     private static final Identifier VEINMINER = id("talent_tree/skill/utility/veinminer");
+    private static final Identifier SMART_MINE_SELECTOR = id("talent_tree/skill/utility/smart_mine_selector");
 
     private enum Mode { TIMBER, VEINMINER, HARVESTER }
 
@@ -100,18 +101,20 @@ public final class ToolTalentsService {
     }
 
     static void unlockTalentsFromInventory(ServerPlayer player) {
-        boolean axe = false, hoe = false, pickaxe = false;
+        boolean axe = false, hoe = false, pickaxe = false, shovel = false;
         for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
             ItemStack stack = player.getInventory().getItem(i);
             if (stack.isEmpty()) continue;
             if (isAxe(stack)) axe = true;
             if (isHoe(stack)) hoe = true;
             if (isPickaxe(stack)) pickaxe = true;
+            if (isShovel(stack)) shovel = true;
             if (axe && hoe && pickaxe) break;
         }
         if (axe) award(player, TIMBER, "unlock");
         if (hoe) award(player, HARVESTER, "unlock");
         if (pickaxe) award(player, VEINMINER, "unlock");
+        if (pickaxe || shovel) award(player, SMART_MINE_SELECTOR, "unlock");
     }
 
     private static void award(ServerPlayer player, Identifier id, String criterion) {
@@ -708,6 +711,10 @@ public final class ToolTalentsService {
         return stack.is(ItemTags.PICKAXES) || itemPathEndsWith(stack, "_pickaxe");
     }
 
+    private static boolean isShovel(ItemStack stack) {
+        return stack.is(ItemTags.SHOVELS) || itemPathEndsWith(stack, "_shovel");
+    }
+
     private static boolean itemPathEndsWith(ItemStack stack, String suffix) {
         return !stack.isEmpty() && BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().endsWith(suffix);
     }
@@ -767,6 +774,10 @@ public final class ToolTalentsService {
 
         BlockPos origin = hit.getBlockPos();
         BlockState state = level.getBlockState(origin);
+        if (SmartMineSelectorService.canPreview(player, origin, state, tool)) {
+            return new ToolTalentPreviewPayload(ToolTalentPreviewPayload.MODE_SMS,
+                    SmartMineSelectorService.collectPreview(level, origin, state.getBlock()));
+        }
         if (isTreeLog(state) && isAxe(tool) && isUnlocked(player, TIMBER)
                 && !isProtectedTreePosition(level, origin)) {
             return new ToolTalentPreviewPayload(ToolTalentPreviewPayload.MODE_TIMBER,
