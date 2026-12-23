@@ -7,6 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import com.mojang.authlib.GameProfile;
+
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
@@ -29,6 +31,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerPlayerGameMode;
 import net.minecraft.server.level.ServerLevel;
@@ -533,7 +536,10 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     }
 
     private static ServerPlayer createSurvivalServerPlayer(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = new ServerPlayer(level.getServer(), level,
+                new GameProfile(UUID.randomUUID(), "ArcaneVaultGameTest"),
+                ClientInformation.createDefault());
         try {
             Field playerModeField = ServerPlayer.class.getDeclaredField("gameMode");
             playerModeField.setAccessible(true);
@@ -542,7 +548,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
             modeField.setAccessible(true);
             modeField.set(playerMode, GameType.SURVIVAL);
         } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException("Unable to set mock ServerPlayer game mode for integration test", exception);
+            throw new IllegalStateException("Unable to configure survival ServerPlayer for integration test", exception);
         }
         player.getAbilities().instabuild = false;
         player.getAbilities().mayBuild = true;
