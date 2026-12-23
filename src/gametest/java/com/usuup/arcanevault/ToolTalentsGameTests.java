@@ -263,7 +263,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         ItemStack remaining = player.getMainHandItem();
         h.assertTrue(remaining.is(Items.IRON_PICKAXE)
                         && remaining.getMaxDamage() - remaining.getDamageValue() == 1,
-                "Vanilla durability damage must consume one point from a two-durability tool and preserve the last");
+                "Vanilla durability damage must consume one point from a two-durability tool and preserve the last; item=" + remaining.getItem() + ", damage=" + remaining.getDamageValue() + ", max=" + remaining.getMaxDamage() + ", empty=" + remaining.isEmpty());
         h.succeed();
     }
 
