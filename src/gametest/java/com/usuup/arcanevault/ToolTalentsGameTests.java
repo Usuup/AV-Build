@@ -333,6 +333,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void fabricBreakEventsRestoreTheLastDurabilityOnTheTriggerBlock(GameTestHelper h) {
         ServerLevel level = h.getLevel();
+        ToolTalentsService.register();
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.SURVIVAL);
         player.setShiftKeyDown(true);
@@ -379,6 +380,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void fabricBreakEventsDamageEveryVeinBlockOnceAndStopAtOneDurability(GameTestHelper h) {
         ServerLevel level = h.getLevel();
+        ToolTalentsService.register();
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         player.setGameMode(GameType.SURVIVAL);
         player.setShiftKeyDown(true);

@@ -61,6 +61,7 @@ public final class ToolTalentsService {
     private static final Map<UUID, TriggerToolSnapshot> TRIGGER_TOOL_SNAPSHOTS = new HashMap<>();
     private static final Map<UUID, ToolTalentPreviewPayload> LAST_PREVIEWS = new HashMap<>();
     private static int previewTickCounter;
+    private static boolean registered;
 
     private static final Identifier TIMBER = id("talent_tree/skill/utility/timber");
     private static final Identifier HARVESTER = id("talent_tree/skill/utility/harvester");
@@ -74,6 +75,8 @@ public final class ToolTalentsService {
     private ToolTalentsService() {}
 
     public static void register() {
+        if (registered) return;
+        registered = true;
         PayloadTypeRegistry.clientboundPlay().register(ToolTalentPreviewPayload.TYPE, ToolTalentPreviewPayload.CODEC);
         PlayerBlockBreakEvents.BEFORE.register(ToolTalentsService::beforePlayerBreak);
         PlayerBlockBreakEvents.AFTER.register(ToolTalentsService::afterPlayerBreak);
