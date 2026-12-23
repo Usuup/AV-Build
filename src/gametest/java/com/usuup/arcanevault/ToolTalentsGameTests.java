@@ -940,7 +940,12 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         for (BlockPos pos : silkArea) level.setBlock(pos, Blocks.COAL_ORE.defaultBlockState(), 3);
         h.assertTrue(destroyBlockThroughGameMode(silkPlayer, silkCenter),
                 "Silk Touch Broadwork trigger must break through the real GameMode path");
+        h.assertTrue(BroadworkService.hasActiveJobForGameTest(silkPlayer),
+                "The real destroyBlock tail must queue the eight surrounding Silk Touch blocks");
         BroadworkService.processJobForGameTest(silkPlayer);
+        h.assertTrue(BroadworkService.hasActiveJobForGameTest(silkPlayer)
+                        && BroadworkService.getProcessedBlocksForGameTest(silkPlayer) == 5,
+                "The first Broadwork tick must process four queued Silk Touch blocks");
         BroadworkService.processJobForGameTest(silkPlayer);
         int oreDrops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                         new AABB(silkCenter).inflate(5.0D)).stream()
@@ -952,7 +957,9 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                 .mapToInt(entity -> entity.getItem().getCount()).sum();
         int silkXp = level.getEntitiesOfClass(ExperienceOrb.class, new AABB(silkCenter).inflate(5.0D)).size();
         h.assertTrue(oreDrops == 9 && coalDrops == 0 && silkXp == 0,
-                "Silk Touch must preserve all nine ore blocks and suppress extra ore XP");
+                "Silk Touch must preserve all nine ore blocks and suppress extra ore XP; oreDrops=" + oreDrops
+                        + ", coalDrops=" + coalDrops + ", xpOrbs=" + silkXp
+                        + ", pitch=" + silkPlayer.getXRot() + ", yaw=" + silkPlayer.getYRot());
 
         ServerPlayer fortunePlayer = createSurvivalServerPlayer(h);
         fortunePlayer.setYRot(0.0F);
