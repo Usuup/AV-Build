@@ -359,6 +359,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
             player.setShiftKeyDown(true);
             ItemStack tool = new ItemStack(timber ? Items.DIAMOND_AXE : Items.DIAMOND_PICKAXE);
             tool.setDamageValue(tool.getMaxDamage() - 20);
+            int initialDamage = tool.getDamageValue();
             ItemEnchantments.Mutable enchantmentsOnTool = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
             enchantmentsOnTool.set(efficiency, 1);
             enchantmentsOnTool.set(unbreakingHolder, 3);
@@ -379,9 +380,10 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
             h.assertTrue(level.getBlockState(trigger.above(12)).isAir(),
                     "All twelve connected chain blocks must use the shared durability pipeline");
             h.assertTrue(held.is(timber ? Items.DIAMOND_AXE : Items.DIAMOND_PICKAXE)
-                            && held.getDamageValue() < 13,
+                            && held.getDamageValue() - initialDamage < 13,
                     "Unbreaking III must reduce the total damage from thirteen normal block-break events; item="
-                            + held.getItem() + ", damage=" + held.getDamageValue());
+                            + held.getItem() + ", initialDamage=" + initialDamage
+                            + ", finalDamage=" + held.getDamageValue());
             int progress = readPenchantProgress(held, efficiency);
             h.assertTrue(progress == 13,
                     "Penchant must retain one progress increment for each of thirteen normal damage events; actual=" + progress);
@@ -409,22 +411,21 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
 
             BlockPos trigger = h.absolutePos(new BlockPos(2 + modeIndex * 6, 1, 4));
             BlockState state = timber ? Blocks.OAK_LOG.defaultBlockState() : Blocks.IRON_ORE.defaultBlockState();
-            level.setBlock(trigger, state, 3);
-            h.assertTrue(destroyBlockThroughGameMode(player, trigger),
-                    "The real trigger block must break before testing the modified chain cost");
-            h.assertTrue(player.getMainHandItem().getMaxDamage()
-                            - player.getMainHandItem().getDamageValue() == 2,
-                    "The trigger's vanilla damage must leave two durability points");
-
             BlockPos first = trigger.above();
             BlockPos second = trigger.above(2);
+            level.setBlock(trigger, state, 3);
             level.setBlock(first, state, 3);
             level.setBlock(second, state, 3);
-            if (timber) {
-                ToolTalentsService.processTimberForGameTest(level, player, trigger, state, tool, 2);
-            } else {
-                ToolTalentsService.processVeinminerForGameTest(level, player, trigger, Blocks.IRON_ORE, tool, 2);
+
+            boolean triggerBroken;
+            ToolTalentsService.setChainDamagePerBlockForGameTest(2);
+            try {
+                triggerBroken = destroyBlockThroughGameMode(player, trigger);
+            } finally {
+                ToolTalentsService.clearChainDamagePerBlockForGameTest();
             }
+            h.assertTrue(triggerBroken,
+                    "The real ServerPlayerGameMode trigger must break before the modified chain cost is applied");
 
             ItemStack restored = player.getMainHandItem();
             h.assertTrue(restored.is(timber ? Items.IRON_AXE : Items.IRON_PICKAXE)

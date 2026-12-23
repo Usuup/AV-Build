@@ -58,6 +58,8 @@ public final class ToolTalentsService {
     private static final double PREVIEW_REACH = 4.5D;
     private static final int PREVIEW_INTERVAL_TICKS = 2;
     private static final Map<UUID, ToolTalentPreviewPayload> LAST_PREVIEWS = new HashMap<>();
+    private static final Map<UUID, PendingBlockBreak> PENDING_TRIGGER_BREAKS = new HashMap<>();
+    private static final ThreadLocal<Integer> GAME_TEST_CHAIN_DAMAGE = new ThreadLocal<>();
     private static int previewTickCounter;
     private static boolean registered;
 
@@ -68,6 +70,7 @@ public final class ToolTalentsService {
     private enum Mode { TIMBER, VEINMINER, HARVESTER }
 
     private record TreeReplantSpec(Item item, Block block, int count) {}
+    private record PendingBlockBreak(BlockPos pos, Mode mode, BlockState state, ItemStack tool) {}
 
     private ToolTalentsService() {}
 
@@ -76,7 +79,6 @@ public final class ToolTalentsService {
         registered = true;
         PayloadTypeRegistry.clientboundPlay().register(ToolTalentPreviewPayload.TYPE, ToolTalentPreviewPayload.CODEC);
         PlayerBlockBreakEvents.BEFORE.register(ToolTalentsService::beforePlayerBreak);
-        PlayerBlockBreakEvents.AFTER.register(ToolTalentsService::afterPlayerBreak);
         UseBlockCallback.EVENT.register(ToolTalentsService::onUseBlock);
         ServerTickEvents.END_SERVER_TICK.register(ToolTalentsService::tick);
     }
@@ -89,6 +91,7 @@ public final class ToolTalentsService {
     public static void onDisconnect(ServerPlayer player) {
         if (player != null) {
             LAST_PREVIEWS.remove(player.getUUID());
+            PENDING_TRIGGER_BREAKS.remove(player.getUUID());
         }
     }
 
@@ -121,33 +124,67 @@ public final class ToolTalentsService {
     private static boolean beforePlayerBreak(Level level, Player player, BlockPos pos,
                                              BlockState state, BlockEntity blockEntity) {
         if (!(level instanceof ServerLevel serverLevel)
-                || !(player instanceof ServerPlayer serverPlayer)
-                || player.isSpectator()) return true;
+                || !(player instanceof ServerPlayer serverPlayer)) return true;
+
+        UUID playerId = serverPlayer.getUUID();
+        PENDING_TRIGGER_BREAKS.remove(playerId);
+        if (player.isCreative() || player.isSpectator()) return true;
 
         ItemStack held = player.getMainHandItem();
         Mode mode = breakMode(serverLevel, serverPlayer, state, held);
-        boolean activeBlockBreaker = mode == Mode.TIMBER || mode == Mode.VEINMINER;
-        return !BlockBreakingToolDurability.cancelTriggerBreakAtLastDurability(
-                serverPlayer, held, activeBlockBreaker);
+        if (mode == null || mode == Mode.HARVESTER) return true;
+
+        if (BlockBreakingToolDurability.cancelTriggerBreakAtLastDurability(
+                serverPlayer, held, true)) {
+            return false;
+        }
+
+        // Fabric's AFTER callback runs before vanilla applies the trigger tool damage.
+        // The Mixin tail completes this pending job only after destroyBlock() has
+        // returned, so the chain sees the post-trigger durability value.
+        PENDING_TRIGGER_BREAKS.put(playerId,
+                new PendingBlockBreak(pos.immutable(), mode, state, held));
+        return true;
     }
 
-    private static void afterPlayerBreak(Level level, Player player, BlockPos pos,
-                                         BlockState state, BlockEntity blockEntity) {
-        if (!(level instanceof ServerLevel serverLevel)
-                || !(player instanceof ServerPlayer serverPlayer)) return;
-
-        if (player.isCreative() || player.isSpectator() || !player.isShiftKeyDown()) return;
+    /**
+     * Called by ServerPlayerGameModeDestroyBlockMixin at the real destroyBlock()
+     * method tail, after vanilla has applied the trigger block's durability cost.
+     */
+    public static void onVanillaBlockBreakCompleted(ServerPlayer player, BlockPos pos, boolean broken) {
+        if (player == null) return;
+        PendingBlockBreak pending = PENDING_TRIGGER_BREAKS.remove(player.getUUID());
+        if (pending == null || !pending.pos().equals(pos) || !broken
+                || player.isCreative() || player.isSpectator() || !player.isShiftKeyDown()) {
+            return;
+        }
 
         ItemStack tool = player.getMainHandItem();
-        Mode mode = breakMode(serverLevel, serverPlayer, state, tool);
-        if (mode == Mode.TIMBER) {
-            PlayerPlacedTreeData placed = PlayerPlacedTreeData.get(serverLevel);
-            if (placed.remove(pos)) return;
-            if (isProtectedTreePosition(serverLevel, pos)) return;
-            processTimber(serverLevel, serverPlayer, pos, state, tool);
-        } else if (mode == Mode.VEINMINER) {
-            processVeinminer(serverLevel, serverPlayer, pos, state.getBlock(), tool);
+        if (tool != pending.tool()) return;
+
+        ServerLevel level = player.level();
+        int durabilityDamagePerBlock = currentChainDamagePerBlock();
+        if (pending.mode() == Mode.TIMBER) {
+            PlayerPlacedTreeData placed = PlayerPlacedTreeData.get(level);
+            if (placed.remove(pos) || isProtectedTreePosition(level, pos)) return;
+            processTimber(level, player, pos, pending.state(), tool, durabilityDamagePerBlock);
+        } else if (pending.mode() == Mode.VEINMINER) {
+            processVeinminer(level, player, pos, pending.state().getBlock(), tool, durabilityDamagePerBlock);
         }
+    }
+
+    private static int currentChainDamagePerBlock() {
+        Integer override = GAME_TEST_CHAIN_DAMAGE.get();
+        return override == null ? 1 : override;
+    }
+
+    static void setChainDamagePerBlockForGameTest(int amount) {
+        if (amount <= 0) throw new IllegalArgumentException("GameTest chain damage must be positive");
+        GAME_TEST_CHAIN_DAMAGE.set(amount);
+    }
+
+    static void clearChainDamagePerBlockForGameTest() {
+        GAME_TEST_CHAIN_DAMAGE.remove();
     }
 
     private static Mode breakMode(ServerLevel level, ServerPlayer player, BlockState state, ItemStack tool) {

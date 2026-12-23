@@ -32,7 +32,8 @@
     "ItemEntityMagnetismMixin",
     "ExperienceOrbMagnetismMixin",
     "ServerPlayerMagnetismDropMixin",
-    "BlockItemTreeProtectionMixin"
+    "BlockItemTreeProtectionMixin",
+    "ServerPlayerGameModeDestroyBlockMixin"
   ],
   "client": [
     "AdvancementTabAccessor",
