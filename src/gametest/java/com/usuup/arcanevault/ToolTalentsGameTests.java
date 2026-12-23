@@ -349,6 +349,15 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         BlockState before = level.getBlockState(trigger);
 
         h.assertTrue(player.isShiftKeyDown(), "Mock player must be sneaking before Fabric BEFORE");
+        h.assertTrue(!player.isCreative() && !player.isSpectator(),
+                "Mock player must be in survival mode for the trigger event");
+        h.assertTrue(ToolTalentsService.canVeinminerTriggerForGameTest(level, player, before),
+                "All Veinminer trigger predicates must pass before event dispatch");
+        boolean[] beforeEventReached = {false};
+        PlayerBlockBreakEvents.BEFORE.register((eventLevel, eventPlayer, eventPos, eventState, eventEntity) -> {
+            beforeEventReached[0] = true;
+            return true;
+        });
         h.assertTrue(player.getMainHandItem().is(Items.IRON_PICKAXE),
                 "Mock player main hand must contain the trigger pickaxe");
         h.assertTrue(player.hasCorrectToolForDrops(before),
@@ -360,6 +369,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         h.assertTrue(PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(
                         level, player, trigger, before, level.getBlockEntity(trigger)),
                 "Registered Fabric BEFORE listeners must allow the trigger break");
+        h.assertTrue(beforeEventReached[0], "Fabric BEFORE event invoker must dispatch registered listeners");
         h.assertTrue(ToolTalentsService.hasTriggerToolSnapshotForGameTest(player),
                 "Registered BEFORE listener must capture the trigger tool snapshot");
         ItemStack held = player.getMainHandItem();
@@ -404,6 +414,15 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         BlockState triggerState = level.getBlockState(trigger);
 
         h.assertTrue(player.isShiftKeyDown(), "Mock player must be sneaking before the chain event");
+        h.assertTrue(!player.isCreative() && !player.isSpectator(),
+                "Mock player must be in survival mode for the trigger event");
+        h.assertTrue(ToolTalentsService.canVeinminerTriggerForGameTest(level, player, triggerState),
+                "All Veinminer trigger predicates must pass before event dispatch");
+        boolean[] beforeEventReached = {false};
+        PlayerBlockBreakEvents.BEFORE.register((eventLevel, eventPlayer, eventPos, eventState, eventEntity) -> {
+            beforeEventReached[0] = true;
+            return true;
+        });
         h.assertTrue(player.getMainHandItem().is(Items.IRON_PICKAXE),
                 "Mock player main hand must contain the chain pickaxe");
         h.assertTrue(player.hasCorrectToolForDrops(triggerState),
@@ -415,6 +434,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         h.assertTrue(PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(
                         level, player, trigger, triggerState, null),
                 "Registered BEFORE callback must accept the trigger");
+        h.assertTrue(beforeEventReached[0], "Fabric BEFORE event invoker must dispatch registered listeners");
         h.assertTrue(ToolTalentsService.hasTriggerToolSnapshotForGameTest(player),
                 "Registered BEFORE listener must capture the chain trigger snapshot");
         ItemStack held = player.getMainHandItem();

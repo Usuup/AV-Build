@@ -681,6 +681,10 @@ public final class ToolTalentsService {
         return canContinueChain(tool);
     }
 
+    static boolean canVeinminerTriggerForGameTest(ServerLevel level, ServerPlayer player, BlockState state) {
+        return breakMode(level, player, state, player.getMainHandItem()) == Mode.VEINMINER;
+    }
+
     static boolean hasTriggerToolSnapshotForGameTest(ServerPlayer player) {
         return player != null && TRIGGER_TOOL_SNAPSHOTS.containsKey(player.getUUID());
     }
