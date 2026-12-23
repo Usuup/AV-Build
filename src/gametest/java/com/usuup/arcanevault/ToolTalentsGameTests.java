@@ -56,8 +56,10 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         level.setBlock(origin.east(2), Blocks.OAK_LEAVES.defaultBlockState(), 3);
         level.setBlock(origin.east(3), Blocks.BIRCH_LOG.defaultBlockState(), 3);
         int connected = ToolTalentsService.scanTreeCountForGameTest(level, origin);
+        h.assertTrue(level.hasChunkAt(origin.east()) && level.getBlockState(origin.east()).is(Blocks.OAK_LOG),
+                "Timber scan test must have a loaded adjacent log");
         h.assertTrue(connected == 2,
-                "Timber must include connected trunk and foliage but foliage cannot bridge into another trunk");
+                "Timber must include connected trunk and foliage but foliage cannot bridge into another trunk; actual=" + connected);
         h.assertTrue(ToolTalentsService.timberBlockConsumesDurabilityForGameTest(Blocks.OAK_LOG.defaultBlockState())
                         && !ToolTalentsService.timberBlockConsumesDurabilityForGameTest(Blocks.OAK_LEAVES.defaultBlockState()),
                 "Logs consume durability while foliage does not");
@@ -73,7 +75,11 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         level.setBlock(origin.offset(2, 2, 2), Blocks.IRON_ORE.defaultBlockState(), 3);
         level.setBlock(origin.offset(3, 2, 2), Blocks.GOLD_ORE.defaultBlockState(), 3);
         int connected = ToolTalentsService.scanOreCountForGameTest(level, origin, Blocks.IRON_ORE);
-        h.assertTrue(connected == 2, "Veinminer must scan diagonal neighbors but exclude different ore IDs");
+        h.assertTrue(level.hasChunkAt(origin.offset(1, 1, 1))
+                        && level.getBlockState(origin.offset(1, 1, 1)).is(Blocks.IRON_ORE),
+                "Veinminer scan test must have a loaded diagonal ore");
+        h.assertTrue(connected == 2,
+                "Veinminer must scan diagonal neighbors but exclude different ore IDs; actual=" + connected);
         h.succeed();
     }
 
@@ -148,7 +154,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                 "The first connected ore must be processed during the same trigger execution");
         h.assertTrue(!level.getBlockState(origin.east(2)).isAir()
                         && !level.getBlockState(origin.east(3)).isAir(),
-                "The chain must stop as soon as the tool reaches one remaining durability");
+                "The chain must stop as soon as the tool reaches one remaining durability; remaining="
+                        + (tool.getMaxDamage() - tool.getDamageValue()));
         h.assertTrue(tool.getMaxDamage() - tool.getDamageValue() == 1,
                 "Veinminer must preserve the final durability point");
         h.succeed();
@@ -195,7 +202,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         h.assertTrue(level.getBlockState(origin.east()).isAir(),
                 "The connected trunk block must be chopped immediately");
         h.assertTrue(!level.getBlockState(origin.east(2)).isAir(),
-                "Timber must stop processing connected trunk blocks when the axe reaches one durability");
+                "Timber must stop processing connected trunk blocks when the axe reaches one durability; remaining="
+                        + (axe.getMaxDamage() - axe.getDamageValue()));
         h.assertTrue(axe.getMaxDamage() - axe.getDamageValue() == 1,
                 "Timber must stop its chain with one durability remaining");
         h.succeed();
@@ -222,7 +230,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         h.assertTrue(level.getBlockState(first).getValue(CropBlock.AGE) == 0,
                 "The first connected crop must be harvested and replanted immediately");
         h.assertTrue(level.getBlockState(second).getValue(CropBlock.AGE) == 7,
-                "The next crop must remain mature after the hoe reaches one durability");
+                "The next crop must remain mature after the hoe reaches one durability; remaining="
+                        + (hoe.getMaxDamage() - hoe.getDamageValue()));
         h.assertTrue(hoe.getMaxDamage() - hoe.getDamageValue() == 1,
                 "Harvester must preserve the final durability point");
         h.succeed();
@@ -246,7 +255,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void legacyUltraVeinChopProtectionAndSafeAreaDataRemainReadable(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos protectedPos = h.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos protectedPos = h.absolutePos(new BlockPos(1, 1, 1)).offset(4096, 0, 4096);
         int chunkX = protectedPos.getX() >> 4;
         int chunkZ = protectedPos.getZ() >> 4;
         h.assertTrue(ToolTalentsService.addLegacyProtectedBlockForGameTest(level, protectedPos),
