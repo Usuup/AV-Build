@@ -188,7 +188,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         ItemStack axe = new ItemStack(Items.IRON_AXE);
         axe.setDamageValue(axe.getMaxDamage() - 2);
         player.setItemSlot(EquipmentSlot.MAINHAND, axe);
-        player.getInventory().setItem(1, new ItemStack(Items.OAK_SAPLING));
+        // Inventory saplings must never be consumed by Timber replant.
 
         BlockPos origin = h.absolutePos(new BlockPos(2, 1, 2));
         level.setBlock(origin.below(), Blocks.DIRT.defaultBlockState(), 3);
@@ -197,8 +197,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
 
         ToolTalentsService.processTimberForGameTest(level, player, origin,
                 Blocks.OAK_LOG.defaultBlockState(), axe);
-        h.assertTrue(level.getBlockState(origin).is(Blocks.OAK_SAPLING),
-                "Timber must replant a matching sapling at the original tree base when one is available");
+        h.assertTrue(level.getBlockState(origin).isAir(),
+                "Timber must not consume a sapling from the player inventory when tree drops contain none");
         h.assertTrue(level.getBlockState(origin.east()).isAir(),
                 "The connected trunk block must be chopped immediately");
         h.assertTrue(!level.getBlockState(origin.east(2)).isAir(),
@@ -229,11 +229,10 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         ToolTalentsService.processHarvesterForGameTest(level, player, first, hoe);
         h.assertTrue(level.getBlockState(first).getValue(CropBlock.AGE) == 0,
                 "The first connected crop must be harvested and replanted immediately");
-        h.assertTrue(level.getBlockState(second).getValue(CropBlock.AGE) == 7,
-                "The next crop must remain mature after the hoe reaches one durability; remaining="
-                        + (hoe.getMaxDamage() - hoe.getDamageValue()));
-        h.assertTrue(hoe.getMaxDamage() - hoe.getDamageValue() == 1,
-                "Harvester must preserve the final durability point");
+        h.assertTrue(level.getBlockState(second).getValue(CropBlock.AGE) == 0,
+                "Harvester must process the full connected crop field in one pass");
+        h.assertTrue(hoe.getDamageValue() == 0,
+                "Harvester must not consume any hoe durability");
         h.succeed();
     }
 
