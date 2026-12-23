@@ -1,6 +1,8 @@
 package com.usuup.arcanevault;
 
 import java.lang.reflect.Method;
+
+import com.mojang.authlib.GameProfile;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -27,6 +29,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -334,10 +337,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     public void fabricBreakEventsRestoreTheLastDurabilityOnTheTriggerBlock(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ToolTalentsService.register();
-        ServerPlayer player = h.makeMockServerPlayerInLevel();
-        player.setGameMode(GameType.SURVIVAL);
-        player.getAbilities().instabuild = false;
-        player.getAbilities().mayBuild = true;
+        ServerPlayer player = createSurvivalServerPlayer(level);
         player.setShiftKeyDown(true);
         ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
         pickaxe.setDamageValue(pickaxe.getMaxDamage() - 1);
@@ -393,10 +393,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     public void fabricBreakEventsDamageEveryVeinBlockOnceAndStopAtOneDurability(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ToolTalentsService.register();
-        ServerPlayer player = h.makeMockServerPlayerInLevel();
-        player.setGameMode(GameType.SURVIVAL);
-        player.getAbilities().instabuild = false;
-        player.getAbilities().mayBuild = true;
+        ServerPlayer player = createSurvivalServerPlayer(level);
         player.setShiftKeyDown(true);
         ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
         int initialDamage = pickaxe.getMaxDamage() - 4;
@@ -527,6 +524,14 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                     "Every cell of the valid 2x2 root patch must receive a Dark Oak sapling");
         }
         h.succeed();
+    }
+
+    private static ServerPlayer createSurvivalServerPlayer(ServerLevel level) {
+        ServerPlayer player = new ServerPlayer(level.getServer(), level,
+                new GameProfile(UUID.randomUUID(), "ArcaneVaultGameTest"),
+                ClientInformation.createDefault());
+        player.setGameMode(GameType.SURVIVAL);
+        return player;
     }
 
     @Override
