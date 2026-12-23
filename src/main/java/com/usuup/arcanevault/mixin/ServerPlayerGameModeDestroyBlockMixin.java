@@ -2,6 +2,7 @@ package com.usuup.arcanevault.mixin;
 
 import com.usuup.arcanevault.ToolTalentsService;
 import com.usuup.arcanevault.SmartMineSelectorService;
+import com.usuup.arcanevault.BroadworkService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerPlayerGameMode;
