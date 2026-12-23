@@ -633,8 +633,22 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     }
 
     private static ServerPlayer createSurvivalServerPlayer(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        player.setGameMode(GameType.SURVIVAL);
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = new ServerPlayer(level.getServer(), level,
+                new GameProfile(UUID.randomUUID(), "ArcaneVaultGameTest"),
+                ClientInformation.createDefault());
+        try {
+            Field playerModeField = ServerPlayer.class.getDeclaredField("gameMode");
+            playerModeField.setAccessible(true);
+            Object playerMode = playerModeField.get(player);
+            Field modeField = ServerPlayerGameMode.class.getDeclaredField("gameModeForPlayer");
+            modeField.setAccessible(true);
+            modeField.set(playerMode, GameType.SURVIVAL);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Unable to configure survival ServerPlayer for integration test", exception);
+        }
+        player.getAbilities().instabuild = false;
+        player.getAbilities().mayBuild = true;
         return player;
     }
 
