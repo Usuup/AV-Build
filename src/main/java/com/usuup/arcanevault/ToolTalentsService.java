@@ -70,7 +70,7 @@ public final class ToolTalentsService {
     private enum Mode { TIMBER, VEINMINER, HARVESTER }
 
     private record TreeReplantSpec(Item item, Block block, int count) {}
-    private record TriggerToolSnapshot(EquipmentSlot slot, ItemStack stack) {}
+    private record TriggerToolSnapshot(ItemStack stack) {}
 
     private ToolTalentsService() {}
 
@@ -133,11 +133,11 @@ public final class ToolTalentsService {
 
         ItemStack tool = player.getMainHandItem();
         Mode mode = breakMode(serverLevel, serverPlayer, state, tool);
-        if (mode != null && tool.isDamageableItem()) {
-            // Capture every eligible trigger before vanilla calls mineBlock(). AFTER only
-            // restores this snapshot if vanilla actually broke the stack; otherwise vanilla's
-            // durability result (including Unbreaking) is left untouched.
-            TRIGGER_TOOL_SNAPSHOTS.put(player.getUUID(), new TriggerToolSnapshot(EquipmentSlot.MAINHAND, tool.copy()));
+        if ((mode == Mode.TIMBER || mode == Mode.VEINMINER)
+                && tool.isDamageableItem()
+                && tool.getMaxDamage() - tool.getDamageValue() <= 1) {
+            // Match UltraVeinChop: preserve only a tool that vanilla is about to break.
+            TRIGGER_TOOL_SNAPSHOTS.put(player.getUUID(), new TriggerToolSnapshot(tool.copy()));
         }
         return true;
     }
@@ -166,22 +166,14 @@ public final class ToolTalentsService {
         TriggerToolSnapshot captured = TRIGGER_TOOL_SNAPSHOTS.remove(player.getUUID());
         if (captured == null) return;
 
-        ItemStack snapshot = captured.stack();
-        if (snapshot.isEmpty() || !snapshot.isDamageableItem()) return;
+        ItemStack preserved = captured.stack();
+        if (preserved.isEmpty() || !preserved.isDamageableItem()) return;
 
-        // Resolve the exact equipment slot captured in BEFORE. If vanilla kept the same
-        // stack, its normal durability/Unbreaking result is already authoritative. If it
-        // broke, restore only that slot; never overwrite a replacement item in the slot.
-        ItemStack current = player.getItemBySlot(captured.slot());
-        if (!current.isEmpty()) {
-            if (current.is(snapshot.getItem()) && current.getDamageValue() >= current.getMaxDamage()) {
-                current.setDamageValue(current.getMaxDamage() - 1);
-            }
-            return;
+        preserved.setDamageValue(Math.max(0, preserved.getMaxDamage() - 1));
+        ItemStack current = player.getMainHandItem();
+        if (current.isEmpty() || !current.is(preserved.getItem())) {
+            player.setItemInHand(InteractionHand.MAIN_HAND, preserved);
         }
-
-        snapshot.setDamageValue(snapshot.getMaxDamage() - 1);
-        player.setItemSlot(captured.slot(), snapshot);
     }
 
     private static Mode breakMode(ServerLevel level, ServerPlayer player, BlockState state, ItemStack tool) {
@@ -232,7 +224,7 @@ public final class ToolTalentsService {
         List<BlockPos> plantingPositions = findTreePlantingPositions(level, origin, originState);
         enqueueTreeNeighbors(level, origin, true, frontier, visited);
 
-        while (!frontier.isEmpty() && canContinueChain(tool)) {
+        while (!frontier.isEmpty() && isCurrentChainTool(player, tool) && canContinueChain(tool)) {
             BlockPos pos = frontier.removeFirst();
             if (!level.hasChunkAt(pos) || isProtectedTreePosition(level, pos)) continue;
             BlockState state = level.getBlockState(pos);
@@ -281,7 +273,7 @@ public final class ToolTalentsService {
         visited.add(origin.asLong());
         enqueueOreNeighbors(level, origin, ore, frontier, visited);
 
-        while (!frontier.isEmpty() && canContinueChain(tool)) {
+        while (!frontier.isEmpty() && isCurrentChainTool(player, tool) && canContinueChain(tool)) {
             BlockPos pos = frontier.removeFirst();
             if (!level.hasChunkAt(pos)) continue;
             BlockState state = level.getBlockState(pos);
@@ -670,10 +662,8 @@ public final class ToolTalentsService {
             // Use the vanilla ServerLevel/ServerPlayer durability pipeline so Unbreaking
             // and other durability hooks (including Penchant) observe every chained block.
             // With more than one durability remaining, one normal damage event cannot break it.
-            tool.hurtAndBreak(1, level, player, item -> {});
-            // Keep the mock-player GameTest path and the live equipment slot synchronized;
-            // on a real player this writes the same mutated ItemStack reference back.
-            player.setItemSlot(EquipmentSlot.MAINHAND, tool);
+            tool.hurtAndBreak(1, level, player,
+                    brokenItem -> player.onEquippedItemBroken(brokenItem, EquipmentSlot.MAINHAND));
         }
     }
 
@@ -691,19 +681,23 @@ public final class ToolTalentsService {
 
     static void restoreTriggerToolForGameTest(ServerPlayer player, ItemStack snapshot) {
         TRIGGER_TOOL_SNAPSHOTS.put(player.getUUID(),
-                new TriggerToolSnapshot(EquipmentSlot.MAINHAND, snapshot.copy()));
+                new TriggerToolSnapshot(snapshot.copy()));
         restoreTriggerToolAtOne(player);
     }
 
     static void simulateVanillaTriggerBreakForGameTest(ServerPlayer player) {
         ItemStack held = player.getMainHandItem();
         TRIGGER_TOOL_SNAPSHOTS.put(player.getUUID(),
-                new TriggerToolSnapshot(EquipmentSlot.MAINHAND, held.copy()));
+                new TriggerToolSnapshot(held.copy()));
         held.hurtAndBreak(1, player, InteractionHand.MAIN_HAND);
         // GameTest's mock player may return a detached hand stack. Write back the actual
         // surviving/broken slot state before running the same registered AFTER restoration.
         player.setItemSlot(EquipmentSlot.MAINHAND, held);
         restoreTriggerToolAtOne(player);
+    }
+
+    private static boolean isCurrentChainTool(ServerPlayer player, ItemStack tool) {
+        return tool != null && !tool.isEmpty() && player.getMainHandItem() == tool;
     }
 
     private static boolean canContinueChain(ItemStack tool) {
