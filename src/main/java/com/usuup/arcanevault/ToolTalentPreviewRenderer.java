@@ -42,8 +42,7 @@ public final class ToolTalentPreviewRenderer {
                 }
                 if (minX != Integer.MAX_VALUE) {
                     // One connected outer selection volume instead of a wireframe cube per block.
-                    Gizmos.cuboid(new AABB(minX, minY, minZ, maxX, maxY, maxZ), 0.002F, style)
-                            .setAlwaysOnTop();
+                    Gizmos.cuboid(new AABB(minX, minY, minZ, maxX, maxY, maxZ), style, true);
                 }
             }
         });
