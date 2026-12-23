@@ -1003,7 +1003,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         leftPlayer.setYRot(0.0F);
         leftPlayer.setXRot(60.0F);
         ItemStack leftPickaxe = new ItemStack(Items.IRON_PICKAXE);
-        leftPickaxe.setDamageValue(leftPickaxe.getMaxDamage() - 2);
+        leftPickaxe.setDamageValue(leftPickaxe.getMaxDamage() - 3);
         leftPlayer.setItemSlot(EquipmentSlot.MAINHAND, leftPickaxe);
         unlockToolTalent(level, leftPlayer, "broadwork");
         BroadworkService.setEnabledForGameTest(leftPlayer, true);
@@ -1011,11 +1011,32 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         List<BlockPos> leftArea = BroadworkService.collectAreaForGameTest(leftCenter, 0.0F, 60.0F);
         for (BlockPos pos : leftArea) level.setBlock(pos, Blocks.STONE.defaultBlockState(), 3);
         h.assertTrue(destroyBlockThroughGameMode(leftPlayer, leftCenter),
-                "The left-click trigger should consume the first of two durability points");
-        h.assertTrue(leftPlayer.getMainHandItem().getMaxDamage()
+                "The left-click trigger should consume one durability and queue the surrounding blocks");
+        h.assertTrue(BroadworkService.hasActiveJobForGameTest(leftPlayer),
+                "The left-click chain should start while two durability points remain");
+        BroadworkService.processJobForGameTest(leftPlayer);
+        h.assertTrue(!BroadworkService.hasActiveJobForGameTest(leftPlayer)
+                        && leftPlayer.getMainHandItem().getMaxDamage()
                         - leftPlayer.getMainHandItem().getDamageValue() == 1
-                        && leftArea.subList(1, 9).stream().allMatch(pos -> level.getBlockState(pos).is(Blocks.STONE)),
-                "Left-click Broadwork must stop before a chained block can consume the final durability");
+                        && level.getBlockState(leftArea.get(1)).isAir()
+                        && leftArea.subList(2, 9).stream().allMatch(pos -> level.getBlockState(pos).is(Blocks.STONE)),
+                "The left-click helper must break one chained block, then preserve the final durability point");
+
+        ServerPlayer lastPointPlayer = createSurvivalServerPlayer(h);
+        lastPointPlayer.setYRot(0.0F);
+        lastPointPlayer.setXRot(60.0F);
+        ItemStack lastPointPickaxe = new ItemStack(Items.IRON_PICKAXE);
+        lastPointPickaxe.setDamageValue(lastPointPickaxe.getMaxDamage() - 1);
+        lastPointPlayer.setItemSlot(EquipmentSlot.MAINHAND, lastPointPickaxe);
+        unlockToolTalent(level, lastPointPlayer, "broadwork");
+        BroadworkService.setEnabledForGameTest(lastPointPlayer, true);
+        BlockPos lastPointCenter = h.absolutePos(new BlockPos(6, 1, 12));
+        level.setBlock(lastPointCenter, Blocks.STONE.defaultBlockState(), 3);
+        h.assertTrue(!destroyBlockThroughGameMode(lastPointPlayer, lastPointCenter)
+                        && level.getBlockState(lastPointCenter).is(Blocks.STONE)
+                        && lastPointPlayer.getMainHandItem().getMaxDamage()
+                        - lastPointPlayer.getMainHandItem().getDamageValue() == 1,
+                "Broadwork BEFORE must cancel its trigger block at one remaining durability");
 
         ServerPlayer rightPlayer = createSurvivalServerPlayer(h);
         ItemStack rightAxe = new ItemStack(Items.IRON_AXE);
@@ -1036,6 +1057,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                         && rightArea.subList(1, 9).stream().allMatch(pos -> level.getBlockState(pos).is(Blocks.OAK_LOG)),
                 "Right-click Broadwork must stop before stripping a second block at one durability");
         BroadworkService.clearForGameTest(leftPlayer);
+        BroadworkService.clearForGameTest(lastPointPlayer);
         BroadworkService.clearForGameTest(rightPlayer);
         h.succeed();
     }
