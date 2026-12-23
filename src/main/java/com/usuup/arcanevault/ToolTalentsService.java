@@ -345,7 +345,7 @@ public final class ToolTalentsService {
     private static void tryReplantTree(ServerLevel level, ServerPlayer player, BlockPos origin,
                                        BlockState originalLog, List<ItemStack> drops) {
         TreeReplantSpec spec = treeReplantSpec(originalLog);
-        if (spec == null) return;
+        if (spec == null || isTreeLog(level.getBlockState(origin.above()))) return;
 
         List<BlockPos> plantingPositions = new ArrayList<>();
         plantingPositions.add(origin.immutable());
