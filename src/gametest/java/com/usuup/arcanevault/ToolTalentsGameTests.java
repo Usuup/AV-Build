@@ -351,7 +351,10 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
 
         h.assertTrue(player.isShiftKeyDown(), "Mock player must be sneaking before Fabric BEFORE");
         h.assertTrue(!player.isCreative() && !player.isSpectator(),
-                "Mock player must be in survival mode for the trigger event");
+                "Mock player must be in survival mode: creative=" + player.isCreative()
+                        + ", spectator=" + player.isSpectator() + ", gameMode=" + player.gameMode()
+                        + ", instabuild=" + player.getAbilities().instabuild
+                        + ", mayBuild=" + player.getAbilities().mayBuild);
         h.assertTrue(ToolTalentsService.canVeinminerTriggerForGameTest(level, player, before),
                 "All Veinminer trigger predicates must pass before event dispatch");
         boolean[] beforeEventReached = {false};
@@ -415,7 +418,10 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
 
         h.assertTrue(player.isShiftKeyDown(), "Mock player must be sneaking before the chain event");
         h.assertTrue(!player.isCreative() && !player.isSpectator(),
-                "Mock player must be in survival mode for the trigger event");
+                "Mock player must be in survival mode: creative=" + player.isCreative()
+                        + ", spectator=" + player.isSpectator() + ", gameMode=" + player.gameMode()
+                        + ", instabuild=" + player.getAbilities().instabuild
+                        + ", mayBuild=" + player.getAbilities().mayBuild);
         h.assertTrue(ToolTalentsService.canVeinminerTriggerForGameTest(level, player, triggerState),
                 "All Veinminer trigger predicates must pass before event dispatch");
         boolean[] beforeEventReached = {false};
