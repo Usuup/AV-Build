@@ -17,7 +17,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.phys.AABB;
@@ -58,7 +57,6 @@ public final class ToolTalentsService {
     private static final int HARVEST_VERTICAL_TOLERANCE = 8;
     private static final double PREVIEW_REACH = 4.5D;
     private static final int PREVIEW_INTERVAL_TICKS = 2;
-    private static final Map<UUID, TriggerToolSnapshot> TRIGGER_TOOL_SNAPSHOTS = new HashMap<>();
     private static final Map<UUID, ToolTalentPreviewPayload> LAST_PREVIEWS = new HashMap<>();
     private static int previewTickCounter;
     private static boolean registered;
@@ -70,7 +68,6 @@ public final class ToolTalentsService {
     private enum Mode { TIMBER, VEINMINER, HARVESTER }
 
     private record TreeReplantSpec(Item item, Block block, int count) {}
-    private record TriggerToolSnapshot(ItemStack stack) {}
 
     private ToolTalentsService() {}
 
@@ -80,8 +77,6 @@ public final class ToolTalentsService {
         PayloadTypeRegistry.clientboundPlay().register(ToolTalentPreviewPayload.TYPE, ToolTalentPreviewPayload.CODEC);
         PlayerBlockBreakEvents.BEFORE.register(ToolTalentsService::beforePlayerBreak);
         PlayerBlockBreakEvents.AFTER.register(ToolTalentsService::afterPlayerBreak);
-        PlayerBlockBreakEvents.CANCELED.register((level, player, pos, state, blockEntity) ->
-                TRIGGER_TOOL_SNAPSHOTS.remove(player.getUUID()));
         UseBlockCallback.EVENT.register(ToolTalentsService::onUseBlock);
         ServerTickEvents.END_SERVER_TICK.register(ToolTalentsService::tick);
     }
@@ -93,7 +88,6 @@ public final class ToolTalentsService {
 
     public static void onDisconnect(ServerPlayer player) {
         if (player != null) {
-            TRIGGER_TOOL_SNAPSHOTS.remove(player.getUUID());
             LAST_PREVIEWS.remove(player.getUUID());
         }
     }
@@ -126,20 +120,15 @@ public final class ToolTalentsService {
 
     private static boolean beforePlayerBreak(Level level, Player player, BlockPos pos,
                                              BlockState state, BlockEntity blockEntity) {
-        TRIGGER_TOOL_SNAPSHOTS.remove(player.getUUID());
         if (!(level instanceof ServerLevel serverLevel)
                 || !(player instanceof ServerPlayer serverPlayer)
-                || player.isCreative() || player.isSpectator() || !player.isShiftKeyDown()) return true;
+                || player.isSpectator()) return true;
 
-        ItemStack tool = player.getMainHandItem();
-        Mode mode = breakMode(serverLevel, serverPlayer, state, tool);
-        if ((mode == Mode.TIMBER || mode == Mode.VEINMINER)
-                && tool.isDamageableItem()
-                && tool.getMaxDamage() - tool.getDamageValue() <= 1) {
-            // Match UltraVeinChop: preserve only a tool that vanilla is about to break.
-            TRIGGER_TOOL_SNAPSHOTS.put(player.getUUID(), new TriggerToolSnapshot(tool.copy()));
-        }
-        return true;
+        ItemStack held = player.getMainHandItem();
+        Mode mode = breakMode(serverLevel, serverPlayer, state, held);
+        boolean activeBlockBreaker = mode == Mode.TIMBER || mode == Mode.VEINMINER;
+        return !BlockBreakingToolDurability.cancelTriggerBreakAtLastDurability(
+                serverPlayer, held, activeBlockBreaker);
     }
 
     private static void afterPlayerBreak(Level level, Player player, BlockPos pos,
@@ -147,7 +136,6 @@ public final class ToolTalentsService {
         if (!(level instanceof ServerLevel serverLevel)
                 || !(player instanceof ServerPlayer serverPlayer)) return;
 
-        restoreTriggerToolAtOne(serverPlayer);
         if (player.isCreative() || player.isSpectator() || !player.isShiftKeyDown()) return;
 
         ItemStack tool = player.getMainHandItem();
@@ -159,20 +147,6 @@ public final class ToolTalentsService {
             processTimber(serverLevel, serverPlayer, pos, state, tool);
         } else if (mode == Mode.VEINMINER) {
             processVeinminer(serverLevel, serverPlayer, pos, state.getBlock(), tool);
-        }
-    }
-
-    private static void restoreTriggerToolAtOne(ServerPlayer player) {
-        TriggerToolSnapshot captured = TRIGGER_TOOL_SNAPSHOTS.remove(player.getUUID());
-        if (captured == null) return;
-
-        ItemStack preserved = captured.stack();
-        if (preserved.isEmpty() || !preserved.isDamageableItem()) return;
-
-        preserved.setDamageValue(Math.max(0, preserved.getMaxDamage() - 1));
-        ItemStack current = player.getMainHandItem();
-        if (current.isEmpty() || !current.is(preserved.getItem())) {
-            player.setItemInHand(InteractionHand.MAIN_HAND, preserved);
         }
     }
 
@@ -217,6 +191,11 @@ public final class ToolTalentsService {
 
     private static void processTimber(ServerLevel level, ServerPlayer player, BlockPos origin,
                                        BlockState originState, ItemStack tool) {
+        processTimber(level, player, origin, originState, tool, 1);
+    }
+
+    private static void processTimber(ServerLevel level, ServerPlayer player, BlockPos origin,
+                                       BlockState originState, ItemStack tool, int durabilityDamagePerBlock) {
         ArrayDeque<BlockPos> frontier = new ArrayDeque<>();
         LongOpenHashSet visited = new LongOpenHashSet();
         visited.add(origin.asLong());
@@ -224,30 +203,37 @@ public final class ToolTalentsService {
         List<BlockPos> plantingPositions = findTreePlantingPositions(level, origin, originState);
         enqueueTreeNeighbors(level, origin, true, frontier, visited);
 
-        while (!frontier.isEmpty() && isCurrentChainTool(player, tool) && canContinueChain(tool)) {
-            BlockPos pos = frontier.removeFirst();
-            if (!level.hasChunkAt(pos) || isProtectedTreePosition(level, pos)) continue;
-            BlockState state = level.getBlockState(pos);
-            boolean log = isTreeLog(state);
-            if (!log && !isTreeFoliage(state)) continue;
+        try {
+            while (!frontier.isEmpty()) {
+                if (!BlockBreakingToolDurability.canContinueChain(player, tool)) break;
 
-            BlockEntity blockEntity = level.getBlockEntity(pos);
-            List<ItemStack> blockDrops = Block.getDrops(state, level, pos, blockEntity, player, tool.copy());
-            if (!level.destroyBlock(pos, false)) continue;
-            drops.addAll(blockDrops);
-            PlayerPlacedTreeData.get(level).remove(pos);
+                BlockPos pos = frontier.removeFirst();
+                if (!level.hasChunkAt(pos) || isProtectedTreePosition(level, pos)) continue;
+                BlockState state = level.getBlockState(pos);
+                boolean log = isTreeLog(state);
+                if (!log && !isTreeFoliage(state)) continue;
 
-            if (log) {
-                damageToolAboveOne(level, player, tool);
-                enqueueTreeNeighbors(level, pos, true, frontier, visited);
-            } else {
-                // Foliage can discover foliage only; it can never bridge into another trunk.
-                enqueueTreeNeighbors(level, pos, false, frontier, visited);
+                BlockEntity blockEntity = level.getBlockEntity(pos);
+                List<ItemStack> blockDrops = Block.getDrops(state, level, pos, blockEntity, player, tool.copy());
+                if (!level.destroyBlock(pos, false)) continue;
+                drops.addAll(blockDrops);
+                PlayerPlacedTreeData.get(level).remove(pos);
+
+                if (log) {
+                    if (!BlockBreakingToolDurability.damageAfterBlock(
+                            level, player, tool, durabilityDamagePerBlock)) break;
+                    enqueueTreeNeighbors(level, pos, true, frontier, visited);
+                } else {
+                    // Foliage can discover foliage only; it can never bridge into another trunk.
+                    enqueueTreeNeighbors(level, pos, false, frontier, visited);
+                }
             }
-        }
 
-        tryReplantTree(level, plantingPositions, originState, drops);
-        spawnAtOrigin(level, origin, drops);
+            tryReplantTree(level, plantingPositions, originState, drops);
+            spawnAtOrigin(level, origin, drops);
+        } finally {
+            BlockBreakingToolDurability.finishJob(player);
+        }
     }
 
     private static void enqueueTreeNeighbors(ServerLevel level, BlockPos center, boolean allowLogs,
@@ -268,31 +254,45 @@ public final class ToolTalentsService {
 
     private static void processVeinminer(ServerLevel level, ServerPlayer player, BlockPos origin,
                                          Block ore, ItemStack tool) {
+        processVeinminer(level, player, origin, ore, tool, 1);
+    }
+
+    private static void processVeinminer(ServerLevel level, ServerPlayer player, BlockPos origin,
+                                         Block ore, ItemStack tool, int durabilityDamagePerBlock) {
         ArrayDeque<BlockPos> frontier = new ArrayDeque<>();
         LongOpenHashSet visited = new LongOpenHashSet();
         visited.add(origin.asLong());
         enqueueOreNeighbors(level, origin, ore, frontier, visited);
 
-        while (!frontier.isEmpty() && isCurrentChainTool(player, tool) && canContinueChain(tool)) {
-            BlockPos pos = frontier.removeFirst();
-            if (!level.hasChunkAt(pos)) continue;
-            BlockState state = level.getBlockState(pos);
-            if (state.getBlock() != ore || !isOre(state) || !player.hasCorrectToolForDrops(state)) continue;
+        try {
+            while (!frontier.isEmpty()) {
+                if (!BlockBreakingToolDurability.canContinueChain(player, tool)) break;
 
-            BlockEntity blockEntity = level.getBlockEntity(pos);
-            List<ItemStack> drops = Block.getDrops(state, level, pos, blockEntity, player, tool.copy());
-            if (!level.destroyBlock(pos, false)) continue;
-            spawnAtOrigin(level, origin, drops);
-            List<ExperienceOrb> existingOrbs = level.getEntitiesOfClass(
-                    ExperienceOrb.class, new AABB(pos).inflate(1.0D));
-            // Vanilla computes the correct XP and Silk Touch suppression.
-            state.spawnAfterBreak(level, pos, tool.copy(), true);
-            // Relocate only XP orbs created by this block, never nearby pre-existing orbs.
-            for (ExperienceOrb orb : level.getEntitiesOfClass(ExperienceOrb.class, new AABB(pos).inflate(1.0D))) {
-                if (!existingOrbs.contains(orb)) orb.setPos(Vec3.atCenterOf(origin));
+                BlockPos pos = frontier.removeFirst();
+                if (!level.hasChunkAt(pos)) continue;
+                BlockState state = level.getBlockState(pos);
+                ItemStack activeTool = player.getMainHandItem();
+                if (state.getBlock() != ore || !isOre(state)
+                        || !player.hasCorrectToolForDrops(state) || activeTool != tool) continue;
+
+                BlockEntity blockEntity = level.getBlockEntity(pos);
+                List<ItemStack> drops = Block.getDrops(state, level, pos, blockEntity, player, activeTool.copy());
+                if (!level.destroyBlock(pos, false)) continue;
+                spawnAtOrigin(level, origin, drops);
+                List<ExperienceOrb> existingOrbs = level.getEntitiesOfClass(
+                        ExperienceOrb.class, new AABB(pos).inflate(1.0D));
+                // Vanilla computes the correct XP and Silk Touch suppression.
+                state.spawnAfterBreak(level, pos, activeTool.copy(), true);
+                // Relocate only XP orbs created by this block, never nearby pre-existing orbs.
+                for (ExperienceOrb orb : level.getEntitiesOfClass(ExperienceOrb.class, new AABB(pos).inflate(1.0D))) {
+                    if (!existingOrbs.contains(orb)) orb.setPos(Vec3.atCenterOf(origin));
+                }
+                if (!BlockBreakingToolDurability.damageAfterBlock(
+                        level, player, tool, durabilityDamagePerBlock)) break;
+                enqueueOreNeighbors(level, pos, ore, frontier, visited);
             }
-            damageToolAboveOne(level, player, tool);
-            enqueueOreNeighbors(level, pos, ore, frontier, visited);
+        } finally {
+            BlockBreakingToolDurability.finishJob(player);
         }
     }
 
@@ -655,54 +655,8 @@ public final class ToolTalentsService {
         }
     }
 
-    private static void damageToolAboveOne(ServerLevel level, ServerPlayer player, ItemStack tool) {
-        if (tool == null || tool.isEmpty() || !tool.isDamageableItem()) return;
-        int remaining = tool.getMaxDamage() - tool.getDamageValue();
-        if (remaining > 1) {
-            // Use the vanilla ServerLevel/ServerPlayer durability pipeline so Unbreaking
-            // and other durability hooks (including Penchant) observe every chained block.
-            // With more than one durability remaining, one normal damage event cannot break it.
-            tool.hurtAndBreak(1, level, player,
-                    brokenItem -> player.onEquippedItemBroken(brokenItem, EquipmentSlot.MAINHAND));
-        }
-    }
-
-    static boolean canContinueAfterToolDamage(ItemStack tool) {
-        return canContinueChain(tool);
-    }
-
-    static boolean canVeinminerTriggerForGameTest(ServerLevel level, ServerPlayer player, BlockState state) {
-        return breakMode(level, player, state, player.getMainHandItem()) == Mode.VEINMINER;
-    }
-
-    static boolean hasTriggerToolSnapshotForGameTest(ServerPlayer player) {
-        return player != null && TRIGGER_TOOL_SNAPSHOTS.containsKey(player.getUUID());
-    }
-
-    static void restoreTriggerToolForGameTest(ServerPlayer player, ItemStack snapshot) {
-        TRIGGER_TOOL_SNAPSHOTS.put(player.getUUID(),
-                new TriggerToolSnapshot(snapshot.copy()));
-        restoreTriggerToolAtOne(player);
-    }
-
-    static void simulateVanillaTriggerBreakForGameTest(ServerPlayer player) {
-        ItemStack held = player.getMainHandItem();
-        TRIGGER_TOOL_SNAPSHOTS.put(player.getUUID(),
-                new TriggerToolSnapshot(held.copy()));
-        held.hurtAndBreak(1, player, InteractionHand.MAIN_HAND);
-        // GameTest's mock player may return a detached hand stack. Write back the actual
-        // surviving/broken slot state before running the same registered AFTER restoration.
-        player.setItemSlot(EquipmentSlot.MAINHAND, held);
-        restoreTriggerToolAtOne(player);
-    }
-
-    private static boolean isCurrentChainTool(ServerPlayer player, ItemStack tool) {
-        return tool != null && !tool.isEmpty() && player.getMainHandItem() == tool;
-    }
-
     private static boolean canContinueChain(ItemStack tool) {
-        return tool != null && !tool.isEmpty()
-                && (!tool.isDamageableItem() || tool.getMaxDamage() - tool.getDamageValue() > 1);
+        return BlockBreakingToolDurability.hasDurabilityForAnotherBlock(tool);
     }
 
     private static boolean isAxe(ItemStack stack) {
@@ -876,9 +830,21 @@ public final class ToolTalentsService {
         processVeinminer(level, player, origin, ore, tool);
     }
 
+    static void processVeinminerForGameTest(ServerLevel level, ServerPlayer player,
+                                            BlockPos origin, Block ore, ItemStack tool,
+                                            int durabilityDamagePerBlock) {
+        processVeinminer(level, player, origin, ore, tool, durabilityDamagePerBlock);
+    }
+
     static void processTimberForGameTest(ServerLevel level, ServerPlayer player,
                                          BlockPos origin, BlockState originState, ItemStack tool) {
         processTimber(level, player, origin, originState, tool);
+    }
+
+    static void processTimberForGameTest(ServerLevel level, ServerPlayer player,
+                                         BlockPos origin, BlockState originState, ItemStack tool,
+                                         int durabilityDamagePerBlock) {
+        processTimber(level, player, origin, originState, tool, durabilityDamagePerBlock);
     }
 
     static void processHarvesterForGameTest(ServerLevel level, ServerPlayer player,

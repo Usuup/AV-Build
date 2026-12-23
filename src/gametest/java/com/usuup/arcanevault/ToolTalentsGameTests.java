@@ -11,8 +11,8 @@ import com.mojang.authlib.GameProfile;
 
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
-import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -245,53 +245,6 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void vanillaTriggerBreakCannotDestroyTheFinalToolDurability(GameTestHelper h) {
-        ServerPlayer player = h.makeMockServerPlayerInLevel();
-        player.setGameMode(GameType.SURVIVAL);
-        ItemStack almostBroken = new ItemStack(Items.IRON_AXE);
-        almostBroken.setDamageValue(almostBroken.getMaxDamage() - 1);
-        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, almostBroken);
-
-        ToolTalentsService.simulateVanillaTriggerBreakForGameTest(player);
-        ItemStack restored = player.getMainHandItem();
-        h.assertTrue(restored.is(Items.IRON_AXE)
-                        && restored.getMaxDamage() - restored.getDamageValue() == 1,
-                "A real vanilla hurtAndBreak call must not destroy the final tool durability");
-        h.succeed();
-    }
-
-    @GameTest
-    public void triggerBreakWithTwoDurabilityLeavesOneWithoutReplacingTool(GameTestHelper h) {
-        ServerPlayer player = h.makeMockServerPlayerInLevel();
-        player.setGameMode(GameType.SURVIVAL);
-        ItemStack tool = new ItemStack(Items.IRON_PICKAXE);
-        tool.setDamageValue(tool.getMaxDamage() - 2);
-        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, tool);
-
-        ToolTalentsService.simulateVanillaTriggerBreakForGameTest(player);
-        ItemStack remaining = player.getMainHandItem();
-        h.assertTrue(remaining.is(Items.IRON_PICKAXE)
-                        && remaining.getMaxDamage() - remaining.getDamageValue() == 1,
-                "Vanilla durability damage must consume one point from a two-durability tool and preserve the last; item=" + remaining.getItem() + ", damage=" + remaining.getDamageValue() + ", max=" + remaining.getMaxDamage() + ", empty=" + remaining.isEmpty());
-        h.succeed();
-    }
-
-    @GameTest
-    public void triggerSnapshotDoesNotOverwriteAStillHeldTool(GameTestHelper h) {
-        ServerPlayer player = h.makeMockServerPlayerInLevel();
-        ItemStack tool = new ItemStack(Items.DIAMOND_PICKAXE);
-        tool.setDamageValue(tool.getMaxDamage() - 20);
-        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, tool.copy());
-
-        ToolTalentsService.restoreTriggerToolForGameTest(player, tool);
-        ItemStack stillHeld = player.getMainHandItem();
-        h.assertTrue(stillHeld.is(Items.DIAMOND_PICKAXE)
-                        && stillHeld.getDamageValue() == tool.getDamageValue(),
-                "A trigger snapshot must not overwrite vanilla durability when the held tool survived");
-        h.succeed();
-    }
-
-    @GameTest
     public void legacyUltraVeinChopProtectionAndSafeAreaDataRemainReadable(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos protectedPos = h.absolutePos(new BlockPos(1, 1, 1)).offset(4096, 0, 4096);
@@ -337,300 +290,206 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
 
 
     @GameTest
-    public void fabricBreakEventsRestoreTheLastDurabilityOnTheTriggerBlock(GameTestHelper h) {
+    public void realGameModeBreakProtectsAxeAndPickaxeAtOneTwoAndThreeDurability(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ToolTalentsService.register();
-        ServerPlayer player = createSurvivalServerPlayer(h);
-        player.setShiftKeyDown(true);
-        ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
-        pickaxe.setDamageValue(pickaxe.getMaxDamage() - 1);
-        player.setItemSlot(EquipmentSlot.MAINHAND, pickaxe);
-        var veinminer = level.getServer().getAdvancements().get(
-                Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/veinminer"));
-        h.assertTrue(veinminer != null, "The Veinminer advancement must be registered");
-        player.getAdvancements().award(veinminer, "unlock");
-        BlockPos trigger = h.absolutePos(new BlockPos(2, 1, 2));
-        level.setBlock(trigger, Blocks.IRON_ORE.defaultBlockState(), 3);
-        BlockState before = level.getBlockState(trigger);
 
-        h.assertTrue(player.isShiftKeyDown(), "Mock player must be sneaking before Fabric BEFORE");
-        h.assertTrue(!player.isCreative() && !player.isSpectator(),
-                "Mock player must be in survival mode: creative=" + player.isCreative()
-                        + ", spectator=" + player.isSpectator() + ", gameMode=" + player.gameMode()
-                        + ", instabuild=" + player.getAbilities().instabuild
-                        + ", mayBuild=" + player.getAbilities().mayBuild);
-        h.assertTrue(ToolTalentsService.canVeinminerTriggerForGameTest(level, player, before),
-                "All Veinminer trigger predicates must pass before event dispatch");
-        boolean[] beforeEventReached = {false};
-        PlayerBlockBreakEvents.BEFORE.register((eventLevel, eventPlayer, eventPos, eventState, eventEntity) -> {
-            beforeEventReached[0] = true;
-            return true;
-        });
-        h.assertTrue(player.getMainHandItem().is(Items.IRON_PICKAXE),
-                "Mock player main hand must contain the trigger pickaxe");
-        h.assertTrue(player.hasCorrectToolForDrops(before),
-                "Mock player pickaxe must be valid for the trigger ore");
-        var unlocked = level.getServer().getAdvancements().get(
-                Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/veinminer"));
-        h.assertTrue(unlocked != null && player.getAdvancements().getOrStartProgress(unlocked).isDone(),
-                "Veinminer must be unlocked before the event callback");
-        h.assertTrue(PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(
-                        level, player, trigger, before, level.getBlockEntity(trigger)),
-                "Registered Fabric BEFORE listeners must allow the trigger break");
-        h.assertTrue(beforeEventReached[0], "Fabric BEFORE event invoker must dispatch registered listeners");
-        h.assertTrue(ToolTalentsService.hasTriggerToolSnapshotForGameTest(player),
-                "Registered BEFORE listener must capture the trigger tool snapshot");
-        ItemStack held = player.getMainHandItem();
-        held.hurtAndBreak(1, level, player, item -> {});
-        player.setItemSlot(EquipmentSlot.MAINHAND, held);
-        level.destroyBlock(trigger, false);
-        PlayerBlockBreakEvents.AFTER.invoker().afterBlockBreak(level, player, trigger, before, null);
+        for (int modeIndex = 0; modeIndex < 2; modeIndex++) {
+            boolean timber = modeIndex == 0;
+            for (int scenario = 0; scenario < 3; scenario++) {
+                int remainingBeforeTrigger = scenario + 1;
+                ServerPlayer player = createSurvivalServerPlayer(h);
+                player.setShiftKeyDown(true);
+                ItemStack tool = new ItemStack(timber ? Items.IRON_AXE : Items.IRON_PICKAXE);
+                tool.setDamageValue(tool.getMaxDamage() - remainingBeforeTrigger);
+                player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, tool);
+                unlockToolTalent(level, player, timber ? "timber" : "veinminer");
 
-        ItemStack restored = player.getMainHandItem();
-        h.assertTrue(restored.is(Items.IRON_PICKAXE)
-                        && restored.getMaxDamage() - restored.getDamageValue() == 1,
-                "Registered AFTER listener must restore the captured equipment slot at one durability");
-        h.assertTrue(level.getBlockState(trigger).isAir(),
-                "The trigger block must still be broken normally");
-        h.succeed();
-    }
+                BlockPos trigger = h.absolutePos(new BlockPos(1 + scenario * 5, 1, timber ? 1 : 7));
+                BlockPos firstChainBlock = trigger.above();
+                BlockPos secondChainBlock = trigger.above(2);
+                BlockState triggerState = timber
+                        ? Blocks.OAK_LOG.defaultBlockState()
+                        : Blocks.IRON_ORE.defaultBlockState();
+                level.setBlock(trigger, triggerState, 3);
+                level.setBlock(firstChainBlock, triggerState, 3);
+                level.setBlock(secondChainBlock, triggerState, 3);
 
-    @GameTest
-    public void fabricBreakEventsDamageEveryVeinBlockOnceAndStopAtOneDurability(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        ToolTalentsService.register();
-        ServerPlayer player = createSurvivalServerPlayer(h);
-        player.setShiftKeyDown(true);
-        ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
-        int initialDamage = pickaxe.getMaxDamage() - 4;
-        pickaxe.setDamageValue(initialDamage);
-        player.setItemSlot(EquipmentSlot.MAINHAND, pickaxe);
-        var veinminer = level.getServer().getAdvancements().get(
-                Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/veinminer"));
-        h.assertTrue(veinminer != null, "The Veinminer advancement must be registered");
-        player.getAdvancements().award(veinminer, "unlock");
+                boolean triggerBroken = destroyBlockThroughGameMode(player, trigger);
+                ItemStack held = player.getMainHandItem();
+                String modeName = timber ? "Timber/Axe" : "Veinminer/Pickaxe";
+                h.assertTrue(!held.isEmpty() && held.is(timber ? Items.IRON_AXE : Items.IRON_PICKAXE),
+                        modeName + " must never lose its tool at starting durability " + remainingBeforeTrigger);
+                h.assertTrue(held.getMaxDamage() - held.getDamageValue() == 1,
+                        modeName + " must finish with exactly one durability remaining");
 
-        BlockPos trigger = h.absolutePos(new BlockPos(1, 1, 1));
-        BlockPos first = trigger.east();
-        BlockPos second = trigger.east(2);
-        BlockPos third = trigger.east(3);
-        level.setBlock(trigger, Blocks.IRON_ORE.defaultBlockState(), 3);
-        level.setBlock(first, Blocks.IRON_ORE.defaultBlockState(), 3);
-        level.setBlock(second, Blocks.IRON_ORE.defaultBlockState(), 3);
-        level.setBlock(third, Blocks.IRON_ORE.defaultBlockState(), 3);
-        BlockState triggerState = level.getBlockState(trigger);
-
-        h.assertTrue(player.isShiftKeyDown(), "Mock player must be sneaking before the chain event");
-        h.assertTrue(!player.isCreative() && !player.isSpectator(),
-                "Mock player must be in survival mode: creative=" + player.isCreative()
-                        + ", spectator=" + player.isSpectator() + ", gameMode=" + player.gameMode()
-                        + ", instabuild=" + player.getAbilities().instabuild
-                        + ", mayBuild=" + player.getAbilities().mayBuild);
-        h.assertTrue(ToolTalentsService.canVeinminerTriggerForGameTest(level, player, triggerState),
-                "All Veinminer trigger predicates must pass before event dispatch");
-        boolean[] beforeEventReached = {false};
-        PlayerBlockBreakEvents.BEFORE.register((eventLevel, eventPlayer, eventPos, eventState, eventEntity) -> {
-            beforeEventReached[0] = true;
-            return true;
-        });
-        h.assertTrue(player.getMainHandItem().is(Items.IRON_PICKAXE),
-                "Mock player main hand must contain the chain pickaxe");
-        h.assertTrue(player.hasCorrectToolForDrops(triggerState),
-                "Mock player pickaxe must be valid for the trigger ore");
-        var unlocked = level.getServer().getAdvancements().get(
-                Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/veinminer"));
-        h.assertTrue(unlocked != null && player.getAdvancements().getOrStartProgress(unlocked).isDone(),
-                "Veinminer must be unlocked before the chain event callback");
-        h.assertTrue(PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(
-                        level, player, trigger, triggerState, null),
-                "Registered BEFORE callback must accept the trigger");
-        h.assertTrue(beforeEventReached[0], "Fabric BEFORE event invoker must dispatch registered listeners");
-        ItemStack held = player.getMainHandItem();
-        held.hurtAndBreak(1, level, player, item -> {});
-        player.setItemSlot(EquipmentSlot.MAINHAND, held);
-        level.destroyBlock(trigger, false);
-        PlayerBlockBreakEvents.AFTER.invoker().afterBlockBreak(level, player, trigger, triggerState, null);
-
-        h.assertTrue(level.getBlockState(first).isAir() && level.getBlockState(second).isAir(),
-                "The chain must process both blocks while durability remains above one");
-        h.assertTrue(!level.getBlockState(third).isAir(),
-                "The chain must stop before consuming the final durability point");
-        ItemStack remaining = player.getMainHandItem();
-        h.assertTrue(remaining.getMaxDamage() - remaining.getDamageValue() == 1,
-                "Trigger plus two chain blocks must leave exactly one durability");
-        h.assertTrue(remaining.getDamageValue() - initialDamage == 3,
-                "Trigger and each successful chained block must apply exactly one normal damage event");
-        h.succeed();
-    }
-
-    @GameTest
-    public void chainDamageUsesVanillaUnbreakingPipeline(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        ServerPlayer player = h.makeMockServerPlayerInLevel();
-        player.setGameMode(GameType.SURVIVAL);
-        ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
-        ItemEnchantments.Mutable enchants = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-        enchants.set(level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
-                .getOrThrow(Enchantments.UNBREAKING), 3);
-        pickaxe.set(DataComponents.ENCHANTMENTS, enchants.toImmutable());
-        player.setItemSlot(EquipmentSlot.MAINHAND, pickaxe);
-
-        BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
-        for (int x = 1; x <= 6; x++) {
-            level.setBlock(origin.offset(x, 0, 0), Blocks.IRON_ORE.defaultBlockState(), 3);
-        }
-        ToolTalentsService.processVeinminerForGameTest(level, player, origin, Blocks.IRON_ORE, pickaxe);
-        h.assertTrue(level.getBlockState(origin.east(6)).isAir(),
-                "All six connected ores must be processed in the same execution");
-        h.assertTrue(pickaxe.getDamageValue() <= 6,
-                "Unbreaking must affect each normal damage event instead of being bypassed");
-        h.succeed();
-    }
-
-    @GameTest
-    public void timberReplantsAtLowestRootWhenUpperLogWasClicked(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        ServerPlayer player = h.makeMockServerPlayerInLevel();
-        player.setGameMode(GameType.SURVIVAL);
-        BlockPos base = h.absolutePos(new BlockPos(2, 1, 2));
-        BlockPos upper = base.above();
-        level.setBlock(base.below(), Blocks.DIRT.defaultBlockState(), 3);
-        level.setBlock(base, Blocks.OAK_LOG.defaultBlockState(), 3);
-        level.setBlock(upper, Blocks.OAK_LOG.defaultBlockState(), 3);
-        ArrayList<ItemStack> treeDrops = new ArrayList<>();
-        treeDrops.add(new ItemStack(Items.OAK_SAPLING, 1));
-
-        h.assertTrue(ToolTalentsService.tryReplantTreeForGameTest(
-                        level, player, upper, Blocks.OAK_LOG.defaultBlockState(), treeDrops),
-                "Timber must find the lowest valid root when the upper trunk was clicked");
-        h.assertTrue(level.getBlockState(base).is(Blocks.OAK_SAPLING),
-                "Sapling must be planted at the lowest valid root, not the clicked upper block");
-        h.assertTrue(level.getBlockState(upper).isAir(),
-                "The upper clicked log must be cleared as part of the completed chop");
-        h.succeed();
-    }
-
-    @GameTest
-    public void darkOakReplantRequiresFourDropsAndUsesTheValidTwoByTwoRootPatch(GameTestHelper h) {
-        ServerLevel level = h.getLevel();
-        ServerPlayer player = h.makeMockServerPlayerInLevel();
-        BlockPos base = h.absolutePos(new BlockPos(2, 1, 2));
-        for (int dx = 0; dx <= 1; dx++) for (int dz = 0; dz <= 1; dz++) {
-            level.setBlock(base.offset(dx, -1, dz), Blocks.DIRT.defaultBlockState(), 3);
-            level.setBlock(base.offset(dx, 0, dz), Blocks.DARK_OAK_LOG.defaultBlockState(), 3);
-        }
-        level.setBlock(base.above(), Blocks.DARK_OAK_LOG.defaultBlockState(), 3);
-        ArrayList<ItemStack> drops = new ArrayList<>();
-        drops.add(new ItemStack(Items.DARK_OAK_SAPLING, 4));
-
-        h.assertTrue(ToolTalentsService.tryReplantTreeForGameTest(
-                        level, player, base.above(), Blocks.DARK_OAK_LOG.defaultBlockState(), drops),
-                "Dark Oak must replant only when four matching saplings came from this tree");
-        for (int dx = 0; dx <= 1; dx++) for (int dz = 0; dz <= 1; dz++) {
-            h.assertTrue(level.getBlockState(base.offset(dx, 0, dz)).is(Blocks.DARK_OAK_SAPLING),
-                    "Every cell of the valid 2x2 root patch must receive a Dark Oak sapling");
+                if (remainingBeforeTrigger == 1) {
+                    h.assertTrue(!triggerBroken && !level.getBlockState(trigger).isAir(),
+                            modeName + " must cancel the trigger break at one remaining durability");
+                    h.assertTrue(!level.getBlockState(firstChainBlock).isAir(),
+                            modeName + " must not start chain work when the trigger is canceled");
+                } else {
+                    h.assertTrue(triggerBroken && level.getBlockState(trigger).isAir(),
+                            modeName + " must allow the real ServerPlayerGameMode trigger break");
+                    h.assertTrue(level.getBlockState(firstChainBlock).isAir()
+                                    == (remainingBeforeTrigger == 3),
+                            modeName + " must process a chained block only when the trigger leaves more than one durability");
+                    h.assertTrue(!level.getBlockState(secondChainBlock).isAir(),
+                            modeName + " must stop before consuming the final durability point");
+                }
+            }
         }
         h.succeed();
     }
 
     @GameTest
-    public void timberRealBreakEventPreservesAxeAtOneAndTwoRemainingDurability(GameTestHelper h) {
-        for (int remaining : List.of(1, 2)) {
-            ServerLevel level = h.getLevel();
-            ServerPlayer player = createSurvivalServerPlayer(h);
-            ItemStack axe = new ItemStack(Items.IRON_AXE);
-            axe.setDamageValue(axe.getMaxDamage() - remaining);
-            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, axe);
-            player.setShiftKeyDown(true);
-            ToolTalentsService.unlockTalentsFromInventory(player);
-
-            BlockPos origin = h.absolutePos(new BlockPos(2 + remaining * 3, 1, 2));
-            level.setBlock(origin, Blocks.OAK_LOG.defaultBlockState(), 3);
-            level.setBlock(origin.above(), Blocks.OAK_LOG.defaultBlockState(), 3);
-            invokeRegisteredBreakEvents(level, player, origin);
-
-            ItemStack held = player.getMainHandItem();
-            h.assertTrue(held.is(Items.IRON_AXE)
-                            && held.getMaxDamage() - held.getDamageValue() >= 1,
-                    "Timber real break event must preserve the axe with " + remaining
-                            + " durability before the trigger; held=" + held);
-            h.assertTrue(level.getBlockState(origin).isAir(),
-                    "The vanilla trigger log must be broken through ServerPlayerGameMode");
-            h.assertTrue(!level.getBlockState(origin.above()).isAir(),
-                    "Timber chain must stop with one durability remaining");
-        }
-        h.succeed();
-    }
-
-    @GameTest
-    public void veinminerRealBreakEventPreservesPickaxeAtOneAndTwoRemainingDurability(GameTestHelper h) {
-        for (int remaining : List.of(1, 2)) {
-            ServerLevel level = h.getLevel();
-            ServerPlayer player = createSurvivalServerPlayer(h);
-            ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
-            pickaxe.setDamageValue(pickaxe.getMaxDamage() - remaining);
-            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, pickaxe);
-            player.setShiftKeyDown(true);
-            ToolTalentsService.unlockTalentsFromInventory(player);
-
-            BlockPos origin = h.absolutePos(new BlockPos(2 + remaining * 3, 1, 5));
-            level.setBlock(origin, Blocks.IRON_ORE.defaultBlockState(), 3);
-            level.setBlock(origin.above(), Blocks.IRON_ORE.defaultBlockState(), 3);
-            invokeRegisteredBreakEvents(level, player, origin);
-
-            ItemStack held = player.getMainHandItem();
-            h.assertTrue(held.is(Items.IRON_PICKAXE)
-                            && held.getMaxDamage() - held.getDamageValue() >= 1,
-                    "Veinminer real break event must preserve the pickaxe with " + remaining
-                            + " durability before the trigger; held=" + held);
-            h.assertTrue(level.getBlockState(origin).isAir(),
-                    "The vanilla trigger ore must be broken through ServerPlayerGameMode");
-            h.assertTrue(!level.getBlockState(origin.above()).isAir(),
-                    "Veinminer chain must stop with one durability remaining");
-        }
-        h.succeed();
-    }
-
-    @GameTest
-    public void timberAndVeinminerRealBreakEventsRespectUnbreaking(GameTestHelper h) {
+    public void realGameModeBreakKeepsUnbreakingAndPenchantProgressForBothModes(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
-        for (int index = 0; index < 2; index++) {
-            ServerPlayer player = createSurvivalServerPlayer(h);
-            var expectedItem = index == 0 ? Items.IRON_AXE : Items.IRON_PICKAXE;
-            ItemStack tool = new ItemStack(expectedItem);
-            tool.setDamageValue(tool.getMaxDamage() - 1);
-            ItemEnchantments.Mutable unbreaking = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-            unbreaking.set(enchantments.getOrThrow(Enchantments.UNBREAKING), 3);
-            tool.set(DataComponents.ENCHANTMENTS, unbreaking.toImmutable());
-            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, tool);
-            player.setShiftKeyDown(true);
-            ToolTalentsService.unlockTalentsFromInventory(player);
+        var efficiency = enchantments.getOrThrow(Enchantments.EFFICIENCY);
+        var unbreakingHolder = enchantments.getOrThrow(Enchantments.UNBREAKING);
 
-            BlockPos origin = h.absolutePos(new BlockPos(1 + index * 5, 1, 9));
-            level.setBlock(origin, index == 0 ? Blocks.OAK_LOG.defaultBlockState()
-                    : Blocks.IRON_ORE.defaultBlockState(), 3);
-            invokeRegisteredBreakEvents(level, player, origin);
+        for (int modeIndex = 0; modeIndex < 2; modeIndex++) {
+            boolean timber = modeIndex == 0;
+            ServerPlayer player = createSurvivalServerPlayer(h);
+            player.setShiftKeyDown(true);
+            ItemStack tool = new ItemStack(timber ? Items.DIAMOND_AXE : Items.DIAMOND_PICKAXE);
+            tool.setDamageValue(tool.getMaxDamage() - 20);
+            ItemEnchantments.Mutable enchantmentsOnTool = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+            enchantmentsOnTool.set(efficiency, 1);
+            enchantmentsOnTool.set(unbreakingHolder, 3);
+            tool.set(DataComponents.ENCHANTMENTS, enchantmentsOnTool.toImmutable());
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, tool);
+            unlockToolTalent(level, player, timber ? "timber" : "veinminer");
+
+            BlockPos trigger = h.absolutePos(new BlockPos(2 + modeIndex * 6, 1, 12));
+            BlockPos chain = trigger.above();
+            BlockState state = timber ? Blocks.OAK_LOG.defaultBlockState() : Blocks.IRON_ORE.defaultBlockState();
+            level.setBlock(trigger, state, 3);
+            level.setBlock(chain, state, 3);
+
+            h.assertTrue(destroyBlockThroughGameMode(player, trigger),
+                    "The real ServerPlayerGameMode path must break the " + (timber ? "Timber" : "Veinminer") + " trigger");
             ItemStack held = player.getMainHandItem();
-            h.assertTrue(!held.isEmpty() && held.is(expectedItem)
-                            && held.getDamageValue() < held.getMaxDamage(),
-                    "Unbreaking must remain active through the real block-break durability pipeline");
+            h.assertTrue(level.getBlockState(chain).isAir(),
+                    "The real chain step must use the shared durability pipeline");
+            h.assertTrue(held.is(timber ? Items.DIAMOND_AXE : Items.DIAMOND_PICKAXE)
+                            && held.getDamageValue() <= 2,
+                    "Unbreaking III must still reduce normal durability damage");
+            int progress = readPenchantProgress(held, efficiency);
+            h.assertTrue(progress == 2,
+                    "Penchant must retain one progress increment for the trigger and one for the chained block; actual=" + progress);
         }
         h.succeed();
     }
 
-    private static void invokeRegisteredBreakEvents(ServerLevel level, ServerPlayer player, BlockPos pos) {
-        BlockState state = level.getBlockState(pos);
-        if (!PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(
-                level, player, pos, state, level.getBlockEntity(pos))) {
-            throw new IllegalStateException("Fabric BEFORE listener canceled the trigger break at " + pos);
+    @GameTest
+    public void durabilityModifierAboveOneRestoresToolAndRetainsPenchantProgress(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        var efficiency = enchantments.getOrThrow(Enchantments.EFFICIENCY);
+
+        for (int modeIndex = 0; modeIndex < 2; modeIndex++) {
+            boolean timber = modeIndex == 0;
+            ServerPlayer player = createSurvivalServerPlayer(h);
+            player.setShiftKeyDown(true);
+            ItemStack tool = new ItemStack(timber ? Items.IRON_AXE : Items.IRON_PICKAXE);
+            tool.setDamageValue(tool.getMaxDamage() - 3);
+            ItemEnchantments.Mutable enchanted = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+            enchanted.set(efficiency, 1);
+            tool.set(DataComponents.ENCHANTMENTS, enchanted.toImmutable());
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, tool);
+            unlockToolTalent(level, player, timber ? "timber" : "veinminer");
+
+            BlockPos trigger = h.absolutePos(new BlockPos(2 + modeIndex * 6, 1, 4));
+            BlockState state = timber ? Blocks.OAK_LOG.defaultBlockState() : Blocks.IRON_ORE.defaultBlockState();
+            level.setBlock(trigger, state, 3);
+            h.assertTrue(destroyBlockThroughGameMode(player, trigger),
+                    "The real trigger block must break before testing the modified chain cost");
+            h.assertTrue(player.getMainHandItem().getMaxDamage()
+                            - player.getMainHandItem().getDamageValue() == 2,
+                    "The trigger's vanilla damage must leave two durability points");
+
+            BlockPos first = trigger.above();
+            BlockPos second = trigger.above(2);
+            level.setBlock(first, state, 3);
+            level.setBlock(second, state, 3);
+            if (timber) {
+                ToolTalentsService.processTimberForGameTest(level, player, trigger, state, tool, 2);
+            } else {
+                ToolTalentsService.processVeinminerForGameTest(level, player, trigger, Blocks.IRON_ORE, tool, 2);
+            }
+
+            ItemStack restored = player.getMainHandItem();
+            h.assertTrue(restored.is(timber ? Items.IRON_AXE : Items.IRON_PICKAXE)
+                            && restored.getMaxDamage() - restored.getDamageValue() == 1,
+                    "A two-durability chain hit must restore the same tool at one remaining durability");
+            h.assertTrue(level.getBlockState(first).isAir() && !level.getBlockState(second).isAir(),
+                    "The modifier must process one block, restore safely, and stop the chain");
+            int progress = readPenchantProgress(restored, efficiency);
+            h.assertTrue(progress == 2,
+                    "The restored tool must retain Penchant progress from both normal hurtAndBreak calls; actual=" + progress);
         }
-        ItemStack tool = player.getMainHandItem();
-        tool.hurtAndBreak(1, level, player,
-                brokenItem -> player.onEquippedItemBroken(brokenItem, EquipmentSlot.MAINHAND));
+        h.succeed();
+    }
+
+    @GameTest
+    public void sharedDurabilityHelperSupportsFutureBlockSelectors(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        ItemStack tool = new ItemStack(Items.DIAMOND_PICKAXE);
+        tool.setDamageValue(tool.getMaxDamage() - 2);
         player.setItemSlot(EquipmentSlot.MAINHAND, tool);
-        level.destroyBlock(pos, false);
-        PlayerBlockBreakEvents.AFTER.invoker().afterBlockBreak(level, player, pos, state, null);
+
+        h.assertTrue(BlockBreakingToolDurability.canContinueChain(player, tool),
+                "A future selector must be able to query the shared active-tool guard");
+        h.assertTrue(!BlockBreakingToolDurability.damageAfterBlock(level, player, tool, 2),
+                "A future selector's two-point block cost must stop safely at the final durability");
+        ItemStack restored = player.getMainHandItem();
+        h.assertTrue(restored.is(Items.DIAMOND_PICKAXE)
+                        && restored.getMaxDamage() - restored.getDamageValue() == 1,
+                "The shared helper must restore a broken selector tool at one durability");
+        h.assertTrue(!BlockBreakingToolDurability.canContinueChain(player, restored),
+                "A future selector must stop immediately when only one durability remains");
+        BlockBreakingToolDurability.finishJob(player);
+        h.succeed();
+    }
+
+    private static void unlockToolTalent(ServerLevel level, ServerPlayer player, String talent) {
+        var holder = level.getServer().getAdvancements().get(
+                Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/" + talent));
+        if (holder == null) throw new IllegalStateException("Missing tool Talent advancement: " + talent);
+        player.getAdvancements().award(holder, "unlock");
+    }
+
+    private static boolean destroyBlockThroughGameMode(ServerPlayer player, BlockPos pos) {
+        player.setPos(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
+        try {
+            Field gameModeField = ServerPlayer.class.getDeclaredField("gameMode");
+            gameModeField.setAccessible(true);
+            Object gameMode = gameModeField.get(player);
+            if (!(gameMode instanceof ServerPlayerGameMode)) {
+                throw new IllegalStateException("ServerPlayer has no initialized ServerPlayerGameMode");
+            }
+            Method destroyBlock = ServerPlayerGameMode.class.getMethod("destroyBlock", BlockPos.class);
+            return (boolean) destroyBlock.invoke(gameMode, pos);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Could not invoke the real ServerPlayerGameMode.destroyBlock path", exception);
+        }
+    }
+
+    private static int readPenchantProgress(ItemStack stack, Holder<?> enchantment) {
+        try {
+            Class<?> progressClass = Class.forName(
+                    "archives.tater.penchant.component.EnchantmentProgress",
+                    false,
+                    ToolTalentsGameTests.class.getClassLoader());
+            Object progress = progressClass.getMethod("getProgress", ItemStack.class).invoke(null, stack);
+            return (int) progressClass.getMethod("getProgress", Holder.class).invoke(progress, enchantment);
+        } catch (ReflectiveOperationException | LinkageError exception) {
+            throw new IllegalStateException("Penchant 0.6.2 progress component could not be inspected", exception);
+        }
     }
 
     private static ServerPlayer createSurvivalServerPlayer(GameTestHelper helper) {

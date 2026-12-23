@@ -13,14 +13,15 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Optional Penchant bridge. Availability and its public progress method are
- * resolved once when each player joins, never during individual orb pickups.
+ * Optional Penchant bridge. Penchant methods are resolved lazily and cached.
  * No Penchant classes are linked at compile time.
  */
 public final class PenchantProgressIntegration {
     private static final Set<UUID> ENABLED_PLAYERS = ConcurrentHashMap.newKeySet();
     private static volatile Method addToProgress;
     private static volatile boolean resolutionAttempted;
+    private static volatile Method onDurabilityDamage;
+    private static volatile boolean durabilityResolutionAttempted;
 
     private static final EquipmentSlot[] EQUIPMENT_SLOTS = {
             EquipmentSlot.MAINHAND,
@@ -90,6 +91,56 @@ public final class PenchantProgressIntegration {
                         player.getGameProfile().name(), exception);
                 return;
             }
+        }
+    }
+
+    /**
+     * Penchant applies this hook at the head of ItemStack.hurtAndBreak. If that
+     * call breaks and empties the stack, its updated component data is discarded
+     * with the stack. The block-break durability guard restores a pre-call copy;
+     * replay the exact Penchant hook once on that copy so the surviving tool
+     * retains the progress earned by the one normal damage event.
+     */
+    static void preserveBrokenToolProgress(ItemStack restoredStack, int damageAmount, ServerPlayer player) {
+        if (restoredStack == null || restoredStack.isEmpty() || player == null
+                || !FabricLoader.getInstance().isModLoaded("penchant")) {
+            return;
+        }
+
+        Method method = resolveDurabilityDamageMethod();
+        if (method == null) return;
+
+        try {
+            method.invoke(null, restoredStack, damageAmount, player);
+        } catch (IllegalAccessException | InvocationTargetException exception) {
+            ArcaneVault.LOGGER.error(
+                    "Could not preserve Penchant durability progress on a restored block-breaking tool.",
+                    exception);
+        }
+    }
+
+    private static Method resolveDurabilityDamageMethod() {
+        if (durabilityResolutionAttempted) return onDurabilityDamage;
+
+        synchronized (PenchantProgressIntegration.class) {
+            if (durabilityResolutionAttempted) return onDurabilityDamage;
+
+            try {
+                Class<?> progressClass = Class.forName(
+                        "archives.tater.penchant.component.EnchantmentProgress",
+                        false,
+                        PenchantProgressIntegration.class.getClassLoader());
+                onDurabilityDamage = progressClass.getMethod(
+                        "onDurabilityDamage", ItemStack.class, int.class, LivingEntity.class);
+            } catch (ReflectiveOperationException | LinkageError exception) {
+                ArcaneVault.LOGGER.warn(
+                        "Penchant is present, but its durability progress hook could not be resolved.",
+                        exception);
+                onDurabilityDamage = null;
+            }
+
+            durabilityResolutionAttempted = true;
+            return onDurabilityDamage;
         }
     }
 
