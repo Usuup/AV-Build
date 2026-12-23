@@ -32,6 +32,10 @@ import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.server.level.ClientInformation;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerPlayerGameMode;
 import net.minecraft.server.level.ServerLevel;
@@ -363,22 +367,24 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
             unlockToolTalent(level, player, timber ? "timber" : "veinminer");
 
             BlockPos trigger = h.absolutePos(new BlockPos(2 + modeIndex * 6, 1, 12));
-            BlockPos chain = trigger.above();
             BlockState state = timber ? Blocks.OAK_LOG.defaultBlockState() : Blocks.IRON_ORE.defaultBlockState();
             level.setBlock(trigger, state, 3);
-            level.setBlock(chain, state, 3);
+            for (int chainIndex = 1; chainIndex <= 12; chainIndex++) {
+                level.setBlock(trigger.above(chainIndex), state, 3);
+            }
 
             h.assertTrue(destroyBlockThroughGameMode(player, trigger),
                     "The real ServerPlayerGameMode path must break the " + (timber ? "Timber" : "Veinminer") + " trigger");
             ItemStack held = player.getMainHandItem();
-            h.assertTrue(level.getBlockState(chain).isAir(),
-                    "The real chain step must use the shared durability pipeline");
+            h.assertTrue(level.getBlockState(trigger.above(12)).isAir(),
+                    "All twelve connected chain blocks must use the shared durability pipeline");
             h.assertTrue(held.is(timber ? Items.DIAMOND_AXE : Items.DIAMOND_PICKAXE)
-                            && held.getDamageValue() <= 2,
-                    "Unbreaking III must still reduce normal durability damage");
+                            && held.getDamageValue() < 13,
+                    "Unbreaking III must reduce the total damage from thirteen normal block-break events; item="
+                            + held.getItem() + ", damage=" + held.getDamageValue());
             int progress = readPenchantProgress(held, efficiency);
-            h.assertTrue(progress == 2,
-                    "Penchant must retain one progress increment for the trigger and one for the chained block; actual=" + progress);
+            h.assertTrue(progress == 13,
+                    "Penchant must retain one progress increment for each of thirteen normal damage events; actual=" + progress);
         }
         h.succeed();
     }
@@ -492,6 +498,20 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         }
     }
 
+    private static void attachTestConnection(ServerPlayer player) {
+        try {
+            Connection connection = new Connection(PacketFlow.SERVERBOUND);
+            CommonListenerCookie cookie = CommonListenerCookie.createInitial(player.getGameProfile(), false);
+            ServerGamePacketListenerImpl listener = new ServerGamePacketListenerImpl(
+                    player.level().getServer(), connection, player, cookie);
+            Field connectionField = ServerPlayer.class.getDeclaredField("connection");
+            connectionField.setAccessible(true);
+            connectionField.set(player, listener);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Unable to attach a packet listener to the GameTest ServerPlayer", exception);
+        }
+    }
+
     private static ServerPlayer createSurvivalServerPlayer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = new ServerPlayer(level.getServer(), level,
@@ -509,6 +529,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         }
         player.getAbilities().instabuild = false;
         player.getAbilities().mayBuild = true;
+        attachTestConnection(player);
         return player;
     }
 
