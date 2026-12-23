@@ -597,7 +597,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         for (int index = 0; index < 2; index++) {
             ServerPlayer player = createSurvivalServerPlayer(h);
-            ItemStack tool = new ItemStack(index == 0 ? Items.IRON_AXE : Items.IRON_PICKAXE);
+            var expectedItem = index == 0 ? Items.IRON_AXE : Items.IRON_PICKAXE;
+            ItemStack tool = new ItemStack(expectedItem);
             tool.setDamageValue(tool.getMaxDamage() - 1);
             ItemEnchantments.Mutable unbreaking = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
             unbreaking.set(enchantments.getOrThrow(Enchantments.UNBREAKING), 3);
@@ -611,7 +612,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                     : Blocks.IRON_ORE.defaultBlockState(), 3);
             invokeRegisteredBreakEvents(level, player, origin);
             ItemStack held = player.getMainHandItem();
-            h.assertTrue(!held.isEmpty() && held.is(tool.getItem())
+            h.assertTrue(!held.isEmpty() && held.is(expectedItem)
                             && held.getDamageValue() < held.getMaxDamage(),
                     "Unbreaking must remain active through the real block-break durability pipeline");
         }
