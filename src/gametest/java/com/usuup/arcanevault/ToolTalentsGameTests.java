@@ -1,8 +1,8 @@
 package com.usuup.arcanevault;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 
-import com.mojang.authlib.GameProfile;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -29,7 +29,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
-import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -337,7 +336,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     public void fabricBreakEventsRestoreTheLastDurabilityOnTheTriggerBlock(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ToolTalentsService.register();
-        ServerPlayer player = createSurvivalServerPlayer(level);
+        ServerPlayer player = createSurvivalServerPlayer(h);
         player.setShiftKeyDown(true);
         ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
         pickaxe.setDamageValue(pickaxe.getMaxDamage() - 1);
@@ -393,7 +392,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     public void fabricBreakEventsDamageEveryVeinBlockOnceAndStopAtOneDurability(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ToolTalentsService.register();
-        ServerPlayer player = createSurvivalServerPlayer(level);
+        ServerPlayer player = createSurvivalServerPlayer(h);
         player.setShiftKeyDown(true);
         ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
         int initialDamage = pickaxe.getMaxDamage() - 4;
@@ -526,11 +525,20 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         h.succeed();
     }
 
-    private static ServerPlayer createSurvivalServerPlayer(ServerLevel level) {
-        ServerPlayer player = new ServerPlayer(level.getServer(), level,
-                new GameProfile(UUID.randomUUID(), "ArcaneVaultGameTest"),
-                ClientInformation.createDefault());
-        player.setGameMode(GameType.SURVIVAL);
+    private static ServerPlayer createSurvivalServerPlayer(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        try {
+            Field playerModeField = ServerPlayer.class.getDeclaredField("gameMode");
+            playerModeField.setAccessible(true);
+            Object playerMode = playerModeField.get(player);
+            Field modeField = playerMode.getClass().getDeclaredField("gameModeForPlayer");
+            modeField.setAccessible(true);
+            modeField.set(playerMode, GameType.SURVIVAL);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Unable to set mock ServerPlayer game mode for integration test", exception);
+        }
+        player.getAbilities().instabuild = false;
+        player.getAbilities().mayBuild = true;
         return player;
     }
 
