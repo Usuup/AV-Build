@@ -54,7 +54,7 @@ import java.util.UUID;
  */
 public final class ToolTalentsService {
     private static final int HARVEST_VERTICAL_TOLERANCE = 8;
-    private static final double PREVIEW_REACH = 6.0D;
+    private static final double PREVIEW_REACH = 4.5D;
     private static final int PREVIEW_INTERVAL_TICKS = 2;
     private static final Map<UUID, ItemStack> TRIGGER_TOOL_SNAPSHOTS = new HashMap<>();
     private static final Map<UUID, ToolTalentPreviewPayload> LAST_PREVIEWS = new HashMap<>();
@@ -539,6 +539,11 @@ public final class ToolTalentsService {
 
     static boolean canContinueAfterToolDamage(ItemStack tool) {
         return canContinueChain(tool);
+    }
+
+    static void restoreTriggerToolForGameTest(ServerPlayer player, ItemStack snapshot) {
+        TRIGGER_TOOL_SNAPSHOTS.put(player.getUUID(), snapshot.copy());
+        restoreTriggerToolAtOne(player);
     }
 
     private static boolean canContinueChain(ItemStack tool) {
