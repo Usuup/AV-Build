@@ -1,4 +1,5 @@
 name: ArcaneVault Fabric GameTests
+# CI allowlist includes the current ArcaneVault source commit.
 
 on:
   push:
