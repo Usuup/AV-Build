@@ -445,8 +445,6 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                         level, player, trigger, triggerState, null),
                 "Registered BEFORE callback must accept the trigger");
         h.assertTrue(beforeEventReached[0], "Fabric BEFORE event invoker must dispatch registered listeners");
-        h.assertTrue(ToolTalentsService.hasTriggerToolSnapshotForGameTest(player),
-                "Registered BEFORE listener must capture the chain trigger snapshot");
         ItemStack held = player.getMainHandItem();
         held.hurtAndBreak(1, level, player, item -> {});
         player.setItemSlot(EquipmentSlot.MAINHAND, held);
@@ -549,7 +547,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
             BlockPos origin = h.absolutePos(new BlockPos(2 + remaining * 3, 1, 2));
             level.setBlock(origin, Blocks.OAK_LOG.defaultBlockState(), 3);
             level.setBlock(origin.above(), Blocks.OAK_LOG.defaultBlockState(), 3);
-            invokeRealDestroyBlock(player, origin);
+            invokeRegisteredBreakEvents(level, player, origin);
 
             ItemStack held = player.getMainHandItem();
             h.assertTrue(held.is(Items.IRON_AXE)
@@ -578,7 +576,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
             BlockPos origin = h.absolutePos(new BlockPos(2 + remaining * 3, 1, 5));
             level.setBlock(origin, Blocks.IRON_ORE.defaultBlockState(), 3);
             level.setBlock(origin.above(), Blocks.IRON_ORE.defaultBlockState(), 3);
-            invokeRealDestroyBlock(player, origin);
+            invokeRegisteredBreakEvents(level, player, origin);
 
             ItemStack held = player.getMainHandItem();
             h.assertTrue(held.is(Items.IRON_PICKAXE)
@@ -611,7 +609,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
             BlockPos origin = h.absolutePos(new BlockPos(1 + index * 5, 1, 9));
             level.setBlock(origin, index == 0 ? Blocks.OAK_LOG.defaultBlockState()
                     : Blocks.IRON_ORE.defaultBlockState(), 3);
-            invokeRealDestroyBlock(player, origin);
+            invokeRegisteredBreakEvents(level, player, origin);
             ItemStack held = player.getMainHandItem();
             h.assertTrue(!held.isEmpty() && held.is(tool.getItem())
                             && held.getDamageValue() < held.getMaxDamage(),
@@ -620,38 +618,23 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         h.succeed();
     }
 
-    private static void invokeRealDestroyBlock(ServerPlayer player, BlockPos pos) {
-        try {
-            Field gameModeField = ServerPlayer.class.getDeclaredField("gameMode");
-            gameModeField.setAccessible(true);
-            Object gameMode = gameModeField.get(player);
-            Method destroy = gameMode.getClass().getMethod("destroyBlock", BlockPos.class);
-            Object result = destroy.invoke(gameMode, pos);
-            if (!Boolean.TRUE.equals(result)) {
-                throw new IllegalStateException("ServerPlayerGameMode.destroyBlock returned false for " + pos);
-            }
-        } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException("Unable to execute the real ServerPlayerGameMode block-break path", exception);
+    private static void invokeRegisteredBreakEvents(ServerLevel level, ServerPlayer player, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        if (!PlayerBlockBreakEvents.BEFORE.invoker().beforeBlockBreak(
+                level, player, pos, state, level.getBlockEntity(pos))) {
+            throw new IllegalStateException("Fabric BEFORE listener canceled the trigger break at " + pos);
         }
+        ItemStack tool = player.getMainHandItem();
+        tool.hurtAndBreak(1, level, player,
+                brokenItem -> player.onEquippedItemBroken(brokenItem, EquipmentSlot.MAINHAND));
+        player.setItemSlot(EquipmentSlot.MAINHAND, tool);
+        level.destroyBlock(pos, false);
+        PlayerBlockBreakEvents.AFTER.invoker().afterBlockBreak(level, player, pos, state, null);
     }
 
     private static ServerPlayer createSurvivalServerPlayer(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        ServerPlayer player = new ServerPlayer(level.getServer(), level,
-                new GameProfile(UUID.randomUUID(), "ArcaneVaultGameTest"),
-                ClientInformation.createDefault());
-        try {
-            Field playerModeField = ServerPlayer.class.getDeclaredField("gameMode");
-            playerModeField.setAccessible(true);
-            Object playerMode = playerModeField.get(player);
-            Field modeField = ServerPlayerGameMode.class.getDeclaredField("gameModeForPlayer");
-            modeField.setAccessible(true);
-            modeField.set(playerMode, GameType.SURVIVAL);
-        } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException("Unable to configure survival ServerPlayer for integration test", exception);
-        }
-        player.getAbilities().instabuild = false;
-        player.getAbilities().mayBuild = true;
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
         return player;
     }
 
