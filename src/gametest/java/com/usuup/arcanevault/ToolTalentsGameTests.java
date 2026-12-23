@@ -535,6 +535,106 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         h.succeed();
     }
 
+    @GameTest
+    public void timberRealBreakEventPreservesAxeAtOneAndTwoRemainingDurability(GameTestHelper h) {
+        for (int remaining : List.of(1, 2)) {
+            ServerLevel level = h.getLevel();
+            ServerPlayer player = createSurvivalServerPlayer(h);
+            ItemStack axe = new ItemStack(Items.IRON_AXE);
+            axe.setDamageValue(axe.getMaxDamage() - remaining);
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, axe);
+            player.setShiftKeyDown(true);
+            ToolTalentsService.unlockTalentsFromInventory(player);
+
+            BlockPos origin = h.absolutePos(new BlockPos(2 + remaining * 3, 1, 2));
+            level.setBlock(origin, Blocks.OAK_LOG.defaultBlockState(), 3);
+            level.setBlock(origin.above(), Blocks.OAK_LOG.defaultBlockState(), 3);
+            invokeRealDestroyBlock(player, origin);
+
+            ItemStack held = player.getMainHandItem();
+            h.assertTrue(held.is(Items.IRON_AXE)
+                            && held.getMaxDamage() - held.getDamageValue() >= 1,
+                    "Timber real break event must preserve the axe with " + remaining
+                            + " durability before the trigger; held=" + held);
+            h.assertTrue(level.getBlockState(origin).isAir(),
+                    "The vanilla trigger log must be broken through ServerPlayerGameMode");
+            h.assertTrue(!level.getBlockState(origin.above()).isAir(),
+                    "Timber chain must stop with one durability remaining");
+        }
+        h.succeed();
+    }
+
+    @GameTest
+    public void veinminerRealBreakEventPreservesPickaxeAtOneAndTwoRemainingDurability(GameTestHelper h) {
+        for (int remaining : List.of(1, 2)) {
+            ServerLevel level = h.getLevel();
+            ServerPlayer player = createSurvivalServerPlayer(h);
+            ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
+            pickaxe.setDamageValue(pickaxe.getMaxDamage() - remaining);
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, pickaxe);
+            player.setShiftKeyDown(true);
+            ToolTalentsService.unlockTalentsFromInventory(player);
+
+            BlockPos origin = h.absolutePos(new BlockPos(2 + remaining * 3, 1, 5));
+            level.setBlock(origin, Blocks.IRON_ORE.defaultBlockState(), 3);
+            level.setBlock(origin.above(), Blocks.IRON_ORE.defaultBlockState(), 3);
+            invokeRealDestroyBlock(player, origin);
+
+            ItemStack held = player.getMainHandItem();
+            h.assertTrue(held.is(Items.IRON_PICKAXE)
+                            && held.getMaxDamage() - held.getDamageValue() >= 1,
+                    "Veinminer real break event must preserve the pickaxe with " + remaining
+                            + " durability before the trigger; held=" + held);
+            h.assertTrue(level.getBlockState(origin).isAir(),
+                    "The vanilla trigger ore must be broken through ServerPlayerGameMode");
+            h.assertTrue(!level.getBlockState(origin.above()).isAir(),
+                    "Veinminer chain must stop with one durability remaining");
+        }
+        h.succeed();
+    }
+
+    @GameTest
+    public void timberAndVeinminerRealBreakEventsRespectUnbreaking(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+        for (int index = 0; index < 2; index++) {
+            ServerPlayer player = createSurvivalServerPlayer(h);
+            ItemStack tool = new ItemStack(index == 0 ? Items.IRON_AXE : Items.IRON_PICKAXE);
+            tool.setDamageValue(tool.getMaxDamage() - 1);
+            ItemEnchantments.Mutable unbreaking = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+            unbreaking.set(enchantments.getOrThrow(Enchantments.UNBREAKING), 3);
+            tool.set(DataComponents.ENCHANTMENTS, unbreaking.toImmutable());
+            player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, tool);
+            player.setShiftKeyDown(true);
+            ToolTalentsService.unlockTalentsFromInventory(player);
+
+            BlockPos origin = h.absolutePos(new BlockPos(1 + index * 5, 1, 9));
+            level.setBlock(origin, index == 0 ? Blocks.OAK_LOG.defaultBlockState()
+                    : Blocks.IRON_ORE.defaultBlockState(), 3);
+            invokeRealDestroyBlock(player, origin);
+            ItemStack held = player.getMainHandItem();
+            h.assertTrue(!held.isEmpty() && held.is(tool.getItem())
+                            && held.getDamageValue() < held.getMaxDamage(),
+                    "Unbreaking must remain active through the real block-break durability pipeline");
+        }
+        h.succeed();
+    }
+
+    private static void invokeRealDestroyBlock(ServerPlayer player, BlockPos pos) {
+        try {
+            Field gameModeField = ServerPlayer.class.getDeclaredField("gameMode");
+            gameModeField.setAccessible(true);
+            Object gameMode = gameModeField.get(player);
+            Method destroy = gameMode.getClass().getMethod("destroyBlock", BlockPos.class);
+            Object result = destroy.invoke(gameMode, pos);
+            if (!Boolean.TRUE.equals(result)) {
+                throw new IllegalStateException("ServerPlayerGameMode.destroyBlock returned false for " + pos);
+            }
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Unable to execute the real ServerPlayerGameMode block-break path", exception);
+        }
+    }
+
     private static ServerPlayer createSurvivalServerPlayer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = new ServerPlayer(level.getServer(), level,
