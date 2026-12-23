@@ -19,6 +19,8 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -182,8 +184,7 @@ public final class ToolTalentsService {
         BlockState state = serverLevel.getBlockState(clicked);
         BlockPos origin = plantBase(serverLevel, clicked, state);
         state = serverLevel.getBlockState(origin);
-        if (!isMaturePlant(serverLevel, origin, state)
-                || !canContinueChain(player.getMainHandItem())) return InteractionResult.PASS;
+        if (!isMaturePlant(serverLevel, origin, state)) return InteractionResult.PASS;
 
         processHarvester(serverLevel, serverPlayer, origin, player.getMainHandItem());
         serverLevel.playSound(null, origin, SoundEvents.CROP_BREAK, SoundSource.PLAYERS, 0.65F, 1.0F);
@@ -268,8 +269,14 @@ public final class ToolTalentsService {
             List<ItemStack> drops = Block.getDrops(state, level, pos, blockEntity, player, tool.copy());
             if (!level.destroyBlock(pos, false)) continue;
             spawnAtOrigin(level, origin, drops);
-            // The vanilla block implementation owns ore XP and Silk Touch suppression.
+            List<ExperienceOrb> existingOrbs = level.getEntitiesOfClass(
+                    ExperienceOrb.class, new AABB(pos).inflate(1.0D));
+            // Vanilla computes the correct XP and Silk Touch suppression.
             state.spawnAfterBreak(level, pos, tool.copy(), true);
+            // Relocate only XP orbs created by this block, never nearby pre-existing orbs.
+            for (ExperienceOrb orb : level.getEntitiesOfClass(ExperienceOrb.class, new AABB(pos).inflate(1.0D))) {
+                if (!existingOrbs.contains(orb)) orb.setPos(Vec3.atCenterOf(origin));
+            }
             damageToolAboveOne(level, player, tool);
             enqueueOreNeighbors(level, pos, ore, frontier, visited);
         }
@@ -295,7 +302,7 @@ public final class ToolTalentsService {
         frontier.add(base.immutable());
         visited.add(base.asLong());
 
-        while (!frontier.isEmpty() && canContinueChain(tool)) {
+        while (!frontier.isEmpty()) {
             BlockPos pos = frontier.removeFirst();
             if (!level.hasChunkAt(pos)) continue;
             BlockState state = level.getBlockState(pos);
@@ -307,9 +314,14 @@ public final class ToolTalentsService {
                 BlockEntity blockEntity = level.getBlockEntity(pos);
                 List<ItemStack> blockDrops = new ArrayList<>(
                         Block.getDrops(state, level, pos, blockEntity, player, tool.copy()));
-                applyCropReplant(level, pos, state, blockDrops);
+                if (state.getBlock() instanceof CropBlock || state.getBlock() instanceof NetherWartBlock) {
+                    applyCropReplant(level, pos, state, blockDrops);
+                } else {
+                    BlockState regrowth = resetAge(state);
+                    if (regrowth != null && regrowth.canSurvive(level, pos)) level.setBlock(pos, regrowth, 3);
+                    else if (regrowth == null) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                }
                 drops.addAll(blockDrops);
-                damageToolAboveOne(level, player, tool);
             }
 
             // Eight horizontal neighbors, with a vertical tolerance, form one connected field.
@@ -331,13 +343,12 @@ public final class ToolTalentsService {
         while (level.hasChunkAt(top.above()) && level.getBlockState(top.above()).is(block)) top = top.above();
 
         // Keep the bottom planting segment. All upper segments are handled in this same pass.
-        while (top.getY() > base.getY() && canContinueChain(tool)) {
+        while (top.getY() > base.getY()) {
             BlockState segmentState = level.getBlockState(top);
             List<ItemStack> drops = Block.getDrops(segmentState, level, top,
                     level.getBlockEntity(top), player, tool.copy());
             if (!level.destroyBlock(top, false)) break;
             allDrops.addAll(drops);
-            damageToolAboveOne(level, player, tool);
             top = top.below();
         }
     }
@@ -360,7 +371,7 @@ public final class ToolTalentsService {
             if (!level.hasChunkAt(pos) || !level.getBlockState(pos).canBeReplaced()
                     || !saplingState.canSurvive(level, pos)) return;
         }
-        if (countAvailable(drops, player, spec.item()) < spec.count()) return;
+        if (countAvailable(drops, spec.item()) < spec.count()) return;
 
         ArrayList<BlockPos> placed = new ArrayList<>();
         for (BlockPos pos : plantingPositions) {
@@ -370,7 +381,7 @@ public final class ToolTalentsService {
             }
             placed.add(pos);
         }
-        consumeAvailable(drops, player, spec.item(), spec.count());
+        consumeAvailable(drops, spec.item(), spec.count());
     }
 
     private static TreeReplantSpec treeReplantSpec(BlockState originalLog) {
@@ -405,27 +416,16 @@ public final class ToolTalentsService {
         };
     }
 
-    private static int countAvailable(List<ItemStack> drops, ServerPlayer player, Item item) {
+    private static int countAvailable(List<ItemStack> drops, Item item) {
         int count = 0;
         for (ItemStack stack : drops) if (!stack.isEmpty() && stack.is(item)) count += stack.getCount();
-        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            ItemStack stack = player.getInventory().getItem(i);
-            if (!stack.isEmpty() && stack.is(item)) count += stack.getCount();
-        }
         return count;
     }
 
-    private static void consumeAvailable(List<ItemStack> drops, ServerPlayer player, Item item, int amount) {
+    private static void consumeAvailable(List<ItemStack> drops, Item item, int amount) {
         int remaining = amount;
         for (ItemStack stack : drops) {
             if (remaining <= 0) break;
-            if (stack.isEmpty() || !stack.is(item)) continue;
-            int used = Math.min(remaining, stack.getCount());
-            stack.shrink(used);
-            remaining -= used;
-        }
-        for (int i = 0; i < player.getInventory().getContainerSize() && remaining > 0; i++) {
-            ItemStack stack = player.getInventory().getItem(i);
             if (stack.isEmpty() || !stack.is(item)) continue;
             int used = Math.min(remaining, stack.getCount());
             stack.shrink(used);
@@ -467,6 +467,14 @@ public final class ToolTalentsService {
         if (state.getBlock() instanceof NetherWartBlock) {
             return state.getValue(NetherWartBlock.AGE) >= NetherWartBlock.MAX_AGE;
         }
+        String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+        if (path.equals("sweet_berry_bush") || path.equals("cocoa")) {
+            Integer age = getIntegerProperty(state, "age");
+            return age != null && age >= 2;
+        }
+        if (path.equals("cave_vines") || path.equals("cave_vines_plant")) {
+            return Boolean.TRUE.equals(getBooleanProperty(state, "berries"));
+        }
         if (isVerticalPlant(state)) {
             BlockPos base = plantBase(level, pos, state);
             return level.hasChunkAt(base.above()) && level.getBlockState(base.above()).is(state.getBlock());
@@ -476,12 +484,53 @@ public final class ToolTalentsService {
 
     private static boolean isVerticalPlant(BlockState state) {
         String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
-        return path.equals("bamboo") || path.equals("sugar_cane");
+        return path.equals("bamboo") || path.equals("sugar_cane")
+                || path.equals("cactus") || path.equals("kelp") || path.equals("kelp_plant");
+    }
+
+    private static Integer getIntegerProperty(BlockState state, String name) {
+        for (var property : state.getProperties()) {
+            if (property.getName().equals(name)) {
+                Object value = state.getValue(property);
+                if (value instanceof Integer integer) return integer;
+            }
+        }
+        return null;
+    }
+
+    private static Boolean getBooleanProperty(BlockState state, String name) {
+        for (var property : state.getProperties()) {
+            if (property.getName().equals(name)) {
+                Object value = state.getValue(property);
+                if (value instanceof Boolean bool) return bool;
+            }
+        }
+        return null;
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static BlockState setIntegerProperty(BlockState state, String name, int value) {
+        for (var property : state.getProperties()) {
+            if (property.getName().equals(name)) return state.setValue((net.minecraft.world.level.block.state.properties.Property) property, value);
+        }
+        return state;
+    }
+
+    @SuppressWarnings({"rawtypes", "unchecked"})
+    private static BlockState setBooleanProperty(BlockState state, String name, boolean value) {
+        for (var property : state.getProperties()) {
+            if (property.getName().equals(name)) return state.setValue((net.minecraft.world.level.block.state.properties.Property) property, value);
+        }
+        return state;
     }
 
     private static BlockState resetAge(BlockState state) {
         if (state.getBlock() instanceof CropBlock) return state.setValue(CropBlock.AGE, 0);
         if (state.getBlock() instanceof NetherWartBlock) return state.setValue(NetherWartBlock.AGE, 0);
+        String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+        if (path.equals("sweet_berry_bush")) return setIntegerProperty(state, "age", 1);
+        if (path.equals("cocoa")) return setIntegerProperty(state, "age", 0);
+        if (path.equals("cave_vines") || path.equals("cave_vines_plant")) return setBooleanProperty(state, "berries", false);
         return null;
     }
 
@@ -534,8 +583,8 @@ public final class ToolTalentsService {
         if (!tool.isDamageableItem()) return;
         int remaining = tool.getMaxDamage() - tool.getDamageValue();
         if (remaining > 1) {
-            tool.hurtAndBreak(1, level, player,
-                    broken -> player.onEquippedItemBroken(broken, EquipmentSlot.MAINHAND));
+            // Do not route chain damage through hurtAndBreak: it can destroy the final point.
+            tool.setDamageValue(Math.min(tool.getMaxDamage() - 1, tool.getDamageValue() + 1));
         }
     }
 
@@ -731,10 +780,10 @@ public final class ToolTalentsService {
 
     static boolean tryReplantTreeForGameTest(ServerLevel level, ServerPlayer player,
                                              BlockPos origin, BlockState originalLog, List<ItemStack> drops) {
-        int before = countAvailable(drops, player, treeReplantSpec(originalLog) == null
+        int before = countAvailable(drops, treeReplantSpec(originalLog) == null
                 ? Items.AIR : treeReplantSpec(originalLog).item());
         tryReplantTree(level, player, origin, originalLog, drops);
-        return before > countAvailable(drops, player, treeReplantSpec(originalLog) == null
+        return before > countAvailable(drops, treeReplantSpec(originalLog) == null
                 ? Items.AIR : treeReplantSpec(originalLog).item());
     }
 
