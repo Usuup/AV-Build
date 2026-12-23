@@ -78,8 +78,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         h.assertTrue(level.hasChunkAt(origin.offset(1, 1, 1))
                         && level.getBlockState(origin.offset(1, 1, 1)).is(Blocks.IRON_ORE),
                 "Veinminer scan test must have a loaded diagonal ore");
-        h.assertTrue(connected == 2,
-                "Veinminer must scan diagonal neighbors but exclude different ore IDs; actual=" + connected);
+        h.assertTrue(connected == 3,
+                "Veinminer preview must include the targeted ore and connected diagonal ores, but exclude different ore IDs; actual=" + connected);
         h.succeed();
     }
 
