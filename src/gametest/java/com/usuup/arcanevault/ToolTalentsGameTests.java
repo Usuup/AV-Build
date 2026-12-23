@@ -925,6 +925,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         ServerLevel level = h.getLevel();
         var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         ServerPlayer silkPlayer = createSurvivalServerPlayer(h);
+        silkPlayer.setYRot(0.0F);
+        silkPlayer.setXRot(60.0F);
         silkPlayer.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_PICKAXE));
         ItemStack silkPickaxe = silkPlayer.getMainHandItem();
         ItemEnchantments.Mutable silk = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
@@ -953,6 +955,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                 "Silk Touch must preserve all nine ore blocks and suppress extra ore XP");
 
         ServerPlayer fortunePlayer = createSurvivalServerPlayer(h);
+        fortunePlayer.setYRot(0.0F);
+        fortunePlayer.setXRot(60.0F);
         ItemStack fortunePickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
         ItemEnchantments.Mutable fortune = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
         fortune.set(enchantments.getOrThrow(Enchantments.FORTUNE), 3);
@@ -982,6 +986,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     public void broadworkProtectsFinalDurabilityForLeftAndRightActions(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer leftPlayer = createSurvivalServerPlayer(h);
+        leftPlayer.setYRot(0.0F);
+        leftPlayer.setXRot(60.0F);
         ItemStack leftPickaxe = new ItemStack(Items.IRON_PICKAXE);
         leftPickaxe.setDamageValue(leftPickaxe.getMaxDamage() - 2);
         leftPlayer.setItemSlot(EquipmentSlot.MAINHAND, leftPickaxe);
