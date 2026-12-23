@@ -216,6 +216,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         player.setGameMode(GameType.SURVIVAL);
         ItemStack hoe = new ItemStack(Items.IRON_HOE);
         hoe.setDamageValue(hoe.getMaxDamage() - 2);
+        int initialHoeDamage = hoe.getDamageValue();
         player.setItemSlot(EquipmentSlot.MAINHAND, hoe);
 
         BlockPos first = h.absolutePos(new BlockPos(1, 1, 1));
@@ -231,7 +232,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                 "The first connected crop must be harvested and replanted immediately");
         h.assertTrue(level.getBlockState(second).getValue(CropBlock.AGE) == 0,
                 "Harvester must process the full connected crop field in one pass");
-        h.assertTrue(hoe.getDamageValue() == 0,
+        h.assertTrue(hoe.getDamageValue() == initialHoeDamage,
                 "Harvester must not consume any hoe durability");
         h.succeed();
     }
