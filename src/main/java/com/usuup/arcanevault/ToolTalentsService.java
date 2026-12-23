@@ -608,6 +608,9 @@ public final class ToolTalentsService {
         ItemStack held = player.getMainHandItem();
         TRIGGER_TOOL_SNAPSHOTS.put(player.getUUID(), held.copy());
         held.hurtAndBreak(1, player, InteractionHand.MAIN_HAND);
+        // GameTest's mock player may return a detached hand stack. Write back a surviving
+        // stack so this helper models the inventory mutation performed by a real player.
+        if (!held.isEmpty()) player.setItemInHand(InteractionHand.MAIN_HAND, held);
         restoreTriggerToolAtOne(player);
     }
 
