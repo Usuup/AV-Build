@@ -58,7 +58,7 @@ public final class ToolTalentsService {
     private static final int HARVEST_VERTICAL_TOLERANCE = 8;
     private static final double PREVIEW_REACH = 4.5D;
     private static final int PREVIEW_INTERVAL_TICKS = 2;
-    private static final Map<UUID, ItemStack> TRIGGER_TOOL_SNAPSHOTS = new HashMap<>();
+    private static final Map<UUID, TriggerToolSnapshot> TRIGGER_TOOL_SNAPSHOTS = new HashMap<>();
     private static final Map<UUID, ToolTalentPreviewPayload> LAST_PREVIEWS = new HashMap<>();
     private static int previewTickCounter;
 
@@ -69,6 +69,7 @@ public final class ToolTalentsService {
     private enum Mode { TIMBER, VEINMINER, HARVESTER }
 
     private record TreeReplantSpec(Item item, Block block, int count) {}
+    private record TriggerToolSnapshot(EquipmentSlot slot, ItemStack stack) {}
 
     private ToolTalentsService() {}
 
@@ -133,7 +134,7 @@ public final class ToolTalentsService {
             // Capture every eligible trigger before vanilla calls mineBlock(). AFTER only
             // restores this snapshot if vanilla actually broke the stack; otherwise vanilla's
             // durability result (including Unbreaking) is left untouched.
-            TRIGGER_TOOL_SNAPSHOTS.put(player.getUUID(), tool.copy());
+            TRIGGER_TOOL_SNAPSHOTS.put(player.getUUID(), new TriggerToolSnapshot(EquipmentSlot.MAINHAND, tool.copy()));
         }
         return true;
     }
@@ -159,15 +160,25 @@ public final class ToolTalentsService {
     }
 
     private static void restoreTriggerToolAtOne(ServerPlayer player) {
-        ItemStack snapshot = TRIGGER_TOOL_SNAPSHOTS.remove(player.getUUID());
-        if (snapshot == null || snapshot.isEmpty() || !snapshot.isDamageableItem()) return;
+        TriggerToolSnapshot captured = TRIGGER_TOOL_SNAPSHOTS.remove(player.getUUID());
+        if (captured == null) return;
 
-        // AFTER runs after vanilla's mining damage. Only restore when that damage actually
-        // destroyed the held stack; do not overwrite successful Unbreaking rolls or other
-        // durability changes on a still-existing item.
-        if (!player.getMainHandItem().isEmpty()) return;
-        snapshot.setDamageValue(Math.max(0, snapshot.getMaxDamage() - 1));
-        player.setItemInHand(InteractionHand.MAIN_HAND, snapshot);
+        ItemStack snapshot = captured.stack();
+        if (snapshot.isEmpty() || !snapshot.isDamageableItem()) return;
+
+        // Resolve the exact equipment slot captured in BEFORE. If vanilla kept the same
+        // stack, its normal durability/Unbreaking result is already authoritative. If it
+        // broke, restore only that slot; never overwrite a replacement item in the slot.
+        ItemStack current = player.getItemBySlot(captured.slot());
+        if (!current.isEmpty()) {
+            if (current.is(snapshot.getItem()) && current.getDamageValue() >= current.getMaxDamage()) {
+                current.setDamageValue(current.getMaxDamage() - 1);
+            }
+            return;
+        }
+
+        snapshot.setDamageValue(snapshot.getMaxDamage() - 1);
+        player.setItemSlot(captured.slot(), snapshot);
     }
 
     private static Mode breakMode(ServerLevel level, ServerPlayer player, BlockState state, ItemStack tool) {
@@ -215,6 +226,7 @@ public final class ToolTalentsService {
         LongOpenHashSet visited = new LongOpenHashSet();
         visited.add(origin.asLong());
         ArrayList<ItemStack> drops = new ArrayList<>();
+        List<BlockPos> plantingPositions = findTreePlantingPositions(level, origin, originState);
         enqueueTreeNeighbors(level, origin, true, frontier, visited);
 
         while (!frontier.isEmpty() && canContinueChain(tool)) {
@@ -239,7 +251,7 @@ public final class ToolTalentsService {
             }
         }
 
-        tryReplantTree(level, player, origin, originState, drops);
+        tryReplantTree(level, plantingPositions, originState, drops);
         spawnAtOrigin(level, origin, drops);
     }
 
@@ -360,25 +372,83 @@ public final class ToolTalentsService {
         }
     }
 
-    private static void tryReplantTree(ServerLevel level, ServerPlayer player, BlockPos origin,
+    private static List<BlockPos> findTreePlantingPositions(ServerLevel level, BlockPos origin,
+                                                              BlockState originalLog) {
+        TreeReplantSpec spec = treeReplantSpec(originalLog);
+        if (spec == null || !level.hasChunkAt(origin) || !isTreeLog(level.getBlockState(origin))) {
+            return List.of();
+        }
+
+        // Scan only connected logs in already-loaded chunks. Leaves never bridge trunks.
+        ArrayDeque<BlockPos> frontier = new ArrayDeque<>();
+        LongOpenHashSet visited = new LongOpenHashSet();
+        ArrayList<BlockPos> logs = new ArrayList<>();
+        frontier.add(origin.immutable());
+        visited.add(origin.asLong());
+        int lowestY = origin.getY();
+
+        while (!frontier.isEmpty()) {
+            BlockPos current = frontier.removeFirst();
+            if (!level.hasChunkAt(current) || !isTreeLog(level.getBlockState(current))) continue;
+            logs.add(current);
+            lowestY = Math.min(lowestY, current.getY());
+            for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++)
+                for (int dz = -1; dz <= 1; dz++) {
+                    if (dx == 0 && dy == 0 && dz == 0) continue;
+                    BlockPos next = current.offset(dx, dy, dz);
+                    if (level.hasChunkAt(next) && visited.add(next.asLong())
+                            && isTreeLog(level.getBlockState(next))) {
+                        frontier.addLast(next.immutable());
+                    }
+                }
+        }
+
+        BlockState saplingState = spec.block().defaultBlockState();
+        final int lowestRootY = lowestY;
+        if (spec.count() == 1) {
+            return logs.stream()
+                    .filter(pos -> pos.getY() == lowestRootY)
+                    .filter(pos -> level.hasChunkAt(pos) && saplingState.canSurvive(level, pos))
+                    .min((a, b) -> {
+                        int x = Integer.compare(a.getX(), b.getX());
+                        return x != 0 ? x : Integer.compare(a.getZ(), b.getZ());
+                    })
+                    .map(pos -> List.of(pos.immutable()))
+                    .orElseGet(List::of);
+        }
+
+        // Large-tree saplings (Dark Oak) need a complete 2x2 root patch. Require
+        // all four lowest logs and valid survival positions before selecting the patch.
+        LongOpenHashSet lowestLogs = new LongOpenHashSet();
+        for (BlockPos log : logs) if (log.getY() == lowestRootY) lowestLogs.add(log.asLong());
+        for (BlockPos anchor : logs) {
+            if (anchor.getY() != lowestRootY) continue;
+            List<BlockPos> square = List.of(anchor.immutable(), anchor.east().immutable(),
+                    anchor.south().immutable(), anchor.east().south().immutable());
+            boolean valid = true;
+            for (BlockPos pos : square) {
+                if (!lowestLogs.contains(pos.asLong()) || !level.hasChunkAt(pos)
+                        || !saplingState.canSurvive(level, pos)) {
+                    valid = false;
+                    break;
+                }
+            }
+            if (valid) return square;
+        }
+        return List.of();
+    }
+
+    private static void tryReplantTree(ServerLevel level, List<BlockPos> plantingPositions,
                                        BlockState originalLog, List<ItemStack> drops) {
         TreeReplantSpec spec = treeReplantSpec(originalLog);
-        if (spec == null || isTreeLog(level.getBlockState(origin.above()))) return;
-
-        List<BlockPos> plantingPositions = new ArrayList<>();
-        plantingPositions.add(origin.immutable());
-        if (spec.count() == 4) {
-            plantingPositions.add(origin.east().immutable());
-            plantingPositions.add(origin.south().immutable());
-            plantingPositions.add(origin.east().south().immutable());
-        }
+        if (spec == null || plantingPositions.size() != spec.count()
+                || countAvailable(drops, spec.item()) < spec.count()) return;
 
         BlockState saplingState = spec.block().defaultBlockState();
         for (BlockPos pos : plantingPositions) {
             if (!level.hasChunkAt(pos) || !level.getBlockState(pos).canBeReplaced()
                     || !saplingState.canSurvive(level, pos)) return;
         }
-        if (countAvailable(drops, spec.item()) < spec.count()) return;
 
         ArrayList<BlockPos> placed = new ArrayList<>();
         for (BlockPos pos : plantingPositions) {
@@ -580,18 +650,27 @@ public final class ToolTalentsService {
     private static void spawnAtOrigin(ServerLevel level, BlockPos origin, List<ItemStack> drops) {
         Vec3 at = Vec3.atCenterOf(origin);
         for (ItemStack stack : drops) {
-            if (!stack.isEmpty()) {
-                level.addFreshEntity(new ItemEntity(level, at.x, at.y, at.z, stack.copy()));
+            if (stack.isEmpty()) continue;
+            ItemStack remaining = stack.copy();
+            while (!remaining.isEmpty()) {
+                int amount = Math.min(remaining.getCount(), remaining.getMaxStackSize());
+                ItemStack split = remaining.split(amount);
+                level.addFreshEntity(new ItemEntity(level, at.x, at.y, at.z, split));
             }
         }
     }
 
     private static void damageToolAboveOne(ServerLevel level, ServerPlayer player, ItemStack tool) {
-        if (!tool.isDamageableItem()) return;
+        if (tool == null || tool.isEmpty() || !tool.isDamageableItem()) return;
         int remaining = tool.getMaxDamage() - tool.getDamageValue();
         if (remaining > 1) {
-            // Do not route chain damage through hurtAndBreak: it can destroy the final point.
-            tool.setDamageValue(Math.min(tool.getMaxDamage() - 1, tool.getDamageValue() + 1));
+            // Use the vanilla ServerLevel/ServerPlayer durability pipeline so Unbreaking
+            // and other durability hooks (including Penchant) observe every chained block.
+            // With more than one durability remaining, one normal damage event cannot break it.
+            tool.hurtAndBreak(1, level, player, item -> {});
+            // Keep the mock-player GameTest path and the live equipment slot synchronized;
+            // on a real player this writes the same mutated ItemStack reference back.
+            player.setItemSlot(EquipmentSlot.MAINHAND, tool);
         }
     }
 
@@ -802,11 +881,16 @@ public final class ToolTalentsService {
 
     static boolean tryReplantTreeForGameTest(ServerLevel level, ServerPlayer player,
                                              BlockPos origin, BlockState originalLog, List<ItemStack> drops) {
-        int before = countAvailable(drops, treeReplantSpec(originalLog) == null
-                ? Items.AIR : treeReplantSpec(originalLog).item());
-        tryReplantTree(level, player, origin, originalLog, drops);
-        return before > countAvailable(drops, treeReplantSpec(originalLog) == null
-                ? Items.AIR : treeReplantSpec(originalLog).item());
+        TreeReplantSpec spec = treeReplantSpec(originalLog);
+        if (spec == null) return false;
+        int before = countAvailable(drops, spec.item());
+        List<BlockPos> positions = findTreePlantingPositions(level, origin, originalLog);
+        // Model a completed Timber chop: clear the clicked log and all selected root logs
+        // only after the root scan has captured their original positions.
+        level.setBlock(origin, Blocks.AIR.defaultBlockState(), 3);
+        for (BlockPos pos : positions) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+        tryReplantTree(level, positions, originalLog, drops);
+        return before > countAvailable(drops, spec.item());
     }
 
     static void harvestForGameTest(ServerPlayer player, ServerLevel level, BlockPos pos, ItemStack tool) {
