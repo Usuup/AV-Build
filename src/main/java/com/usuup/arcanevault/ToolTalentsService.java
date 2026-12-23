@@ -735,6 +735,11 @@ public final class ToolTalentsService {
         LongOpenHashSet visited = new LongOpenHashSet();
         visited.add(origin.asLong());
         ArrayList<BlockPos> result = new ArrayList<>();
+        // The looked-at ore is part of the vein shape too. Include it in the payload;
+        // otherwise the preview outlines only its neighbors and leaves a visible hole.
+        if (level.hasChunkAt(origin) && level.getBlockState(origin).getBlock() == ore) {
+            result.add(origin.immutable());
+        }
         enqueueOreNeighbors(level, origin, ore, frontier, visited);
         while (!frontier.isEmpty() && result.size() < ToolTalentPreviewPayload.MAX_POSITIONS) {
             BlockPos pos = frontier.removeFirst();
