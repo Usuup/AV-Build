@@ -876,7 +876,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         BroadworkService.setEnabledForGameTest(player, true);
 
         BlockPos center = h.absolutePos(new BlockPos(4, 1, 4));
-        player.setPos(center.getX() + 0.5D, center.getY() + 4.0D, center.getZ() + 0.5D);
+        player.setPos(center.getX() + 0.5D, center.getY() + 8.0D, center.getZ() + 0.5D);
         List<BlockPos> area = BroadworkService.collectAreaForGameTest(center, 0.0F, 60.0F);
         for (BlockPos pos : area) level.setBlock(pos, Blocks.STONE.defaultBlockState(), 3);
         PlayerPlacedBlockData.get(level).add(area.get(1));
@@ -919,7 +919,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         int changed = BroadworkService.processRightClickForGameTest(
                 player, center, 0.0F, 60.0F, net.minecraft.core.Direction.UP);
         h.assertTrue(changed == 9,
-                "Vanilla Axe useOn must strip all nine log blocks in one Broadwork right-click action");
+                "Vanilla Axe useOn must strip all nine log blocks in one Broadwork right-click action; changed=" + changed + ", stripped=" + area.stream().filter(pos -> level.getBlockState(pos).is(Blocks.STRIPPED_OAK_LOG)).count());
         for (BlockPos pos : area) {
             h.assertTrue(level.getBlockState(pos).is(Blocks.STRIPPED_OAK_LOG),
                     "A player-placed log must still receive the vanilla strip interaction");
@@ -1131,17 +1131,17 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         BlockPos origin = h.absolutePos(new BlockPos(4, 1, 5));
         BlockPos candidate = h.absolutePos(new BlockPos(4, 1, 4));
         player.setPos(candidate.getX() - 3.5D, candidate.getY() + 0.88D, candidate.getZ() - 0.5D);
-        BlockPos wallA = h.absolutePos(new BlockPos(3, 1, 3));
-        BlockPos wallB = h.absolutePos(new BlockPos(3, 1, 4));
-        BlockPos wallC = h.absolutePos(new BlockPos(3, 2, 4));
-        BlockPos wallD = h.absolutePos(new BlockPos(3, 2, 3));
+        BlockPos wallA = h.absolutePos(new BlockPos(2, 1, 3));
+        BlockPos wallB = h.absolutePos(new BlockPos(2, 1, 4));
+        BlockPos wallC = h.absolutePos(new BlockPos(2, 2, 4));
+        BlockPos wallD = h.absolutePos(new BlockPos(2, 2, 3));
 
         level.setBlock(candidate, Blocks.OAK_LOG.defaultBlockState(), 3);
         level.setBlock(wallA, Blocks.STONE.defaultBlockState(), 3);
         level.setBlock(wallB, Blocks.STONE.defaultBlockState(), 3);
         level.setBlock(wallC, Blocks.STONE.defaultBlockState(), 3);
         h.assertTrue(BroadworkService.visibleSampleCountForGameTest(level, player, candidate) == 1,
-                "Exactly one inset corner ray should pass the partial wall");
+                "Exactly one inset corner ray should pass the partial wall; visible samples=" + BroadworkService.visibleSampleCountForGameTest(level, player, candidate));
         h.assertTrue(BroadworkVisibility.isVisible(level, player, origin, candidate),
                 "One visible corner ray makes the candidate eligible");
 
