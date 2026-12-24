@@ -129,16 +129,20 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         pile.setNoPickUpDelay();
         HoardholdService.markEligibleDrop(pile);
         level.addFreshEntity(pile);
-        GroundItemClumpService.setTotalCountForGameTest(pile, 128);
+        GroundItemClumpService.setTotalCountForGameTest(pile, 512);
 
         h.assertTrue(HoardholdService.isEligibleDrop(pile) && HoardholdService.canCapture(player, pile),
                 "The tagged drop must be recognized as eligible for this player's Hoardhold");
         h.assertTrue(GroundItemClumpService.shouldHandlePlayerTouch(pile, player),
                 "A marked raw-material pile must route through Hoardhold when the player has an active level");
         GroundItemClumpService.handlePlayerTouch(pile, player);
-        h.assertTrue(pile.isRemoved() && HoardholdService.storedCount(player) == 128,
-                "When inventory space is unavailable, Hoardhold must capture the full eligible overflow in its drawers; removed="
+        h.assertTrue(!pile.isRemoved() && HoardholdService.storedCount(player) == 128
+                        && GroundItemClumpService.totalCountForGameTest(pile) == 384
+                        && pile.getItem().getCount() >= 1
+                        && pile.getItem().getCount() <= pile.getItem().getMaxStackSize(),
+                "Hoardhold must capture only its 128-item capacity and leave the 384-item remainder on the ground; removed="
                         + pile.isRemoved() + ", stored=" + HoardholdService.storedCount(player)
+                        + ", ground=" + GroundItemClumpService.totalCountForGameTest(pile)
                         + ", level=" + HoardholdService.getLevel(player));
         h.succeed();
     }
