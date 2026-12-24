@@ -1,5 +1,7 @@
 package com.usuup.arcanevault.mixin;
 
+import com.usuup.arcanevault.HoardholdService;
+
 import com.usuup.arcanevault.OathboundService;
 import com.usuup.arcanevault.OathkeeperStage3Service;
 import net.minecraft.server.level.ServerLevel;
@@ -21,6 +23,7 @@ public abstract class LivingEntityOathboundDeathMixin {
             // from the inventory before the all-slot death snapshot can capture it.
             OathkeeperStage3Service.captureVoidArenaDeathInventory(player);
             OathboundService.captureSoulbound(player);
+            HoardholdService.onDeath(player);
         }
     }
 

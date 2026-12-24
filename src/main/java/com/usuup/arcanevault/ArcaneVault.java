@@ -45,6 +45,8 @@ public final class ArcaneVault implements ModInitializer {
         KarshaItem.register();
         MagnetismItems.register();
         WellspringVesselService.register();
+        GroundItemClumpService.register();
+        HoardholdService.register();
 
         ElytraEnchantments.register();
         TailwindTraderTrades.register();
@@ -88,6 +90,7 @@ public final class ArcaneVault implements ModInitializer {
             ToolTalentsService.onJoin(player);
             SmartMineSelectorService.onJoin(player);
             BroadworkService.onJoin(player);
+            HoardholdService.sync(player);
             Identifier rootId = Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree/root");
             AdvancementHolder root = server.getAdvancements().get(rootId);
             if (root != null) {
@@ -102,6 +105,7 @@ public final class ArcaneVault implements ModInitializer {
             OathstrikeProgressionService.syncPlayer(newPlayer);
             SmartMineSelectorService.onRespawn(newPlayer);
             BroadworkService.onRespawn(newPlayer);
+            HoardholdService.sync(newPlayer);
         });
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -144,6 +148,6 @@ public final class ArcaneVault implements ModInitializer {
             GlowcapService.onJoin(newPlayer);
             EcholocatorService.onJoin(newPlayer);
         });
-        LOGGER.info("ArcaneVault initialized (Wellspring, Leyline, Alveus, Glowcap, Echolocator, Bastion, Magnetism, Timber, Harvester, Veinminer, Smart Mine Selector, Broadwork, Oathstrike, Oathbound Stages 1-4).");
+        LOGGER.info("ArcaneVault initialized (ground item clumps, Hoardhold, Wellspring, Leyline, Alveus, Glowcap, Echolocator, Bastion, Magnetism, Timber, Harvester, Veinminer, Smart Mine Selector, Broadwork, Oathstrike, Oathbound Stages 1-4).");
     }
 }

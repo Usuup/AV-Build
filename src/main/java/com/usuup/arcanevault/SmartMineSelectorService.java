@@ -252,6 +252,7 @@ public final class SmartMineSelectorService {
             if (!job.level.destroyBlock(pos, false)) continue;
 
             UtilityTalentProgressionService.recordSmsChainBlock(player, state, player.getMainHandItem());
+            HoardholdService.recordProcessedBlocks(player, 1);
             spawnDrops(job.level, job.origin, drops);
             state.spawnAfterBreak(job.level, pos, job.tool.copy(), true);
             job.processed++;
@@ -286,7 +287,9 @@ public final class SmartMineSelectorService {
             while (!remaining.isEmpty()) {
                 int amount = Math.min(remaining.getCount(), remaining.getMaxStackSize());
                 ItemStack split = remaining.split(amount);
-                level.addFreshEntity(new ItemEntity(level, at.x, at.y, at.z, split));
+                ItemEntity entity = new ItemEntity(level, at.x, at.y, at.z, split);
+                HoardholdService.markEligibleDrop(entity);
+                level.addFreshEntity(entity);
             }
         }
     }

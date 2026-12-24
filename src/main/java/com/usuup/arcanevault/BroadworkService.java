@@ -224,6 +224,7 @@ public final class BroadworkService {
             if (!job.level.destroyBlock(pos, false)) continue;
 
             spawnDrops(job.level, job.origin, drops);
+            HoardholdService.recordProcessedBlocks(player, 1);
             state.spawnAfterBreak(job.level, pos, job.tool.copy(), true);
             job.processed++;
             processedThisTick++;
@@ -299,6 +300,7 @@ public final class BroadworkService {
         }
 
         if (changed > 0) {
+            HoardholdService.recordProcessedBlocks(player, changed);
             BlockBreakingToolDurability.finishJob(player);
             player.sendSystemMessage(Component.literal("Broadwork: " + changed + "/9 blocks"), true);
         }
@@ -313,7 +315,9 @@ public final class BroadworkService {
             while (!remaining.isEmpty()) {
                 int amount = Math.min(remaining.getCount(), remaining.getMaxStackSize());
                 ItemStack split = remaining.split(amount);
-                level.addFreshEntity(new ItemEntity(level, at.x, at.y, at.z, split));
+                ItemEntity entity = new ItemEntity(level, at.x, at.y, at.z, split);
+                HoardholdService.markEligibleDrop(entity);
+                level.addFreshEntity(entity);
             }
         }
     }

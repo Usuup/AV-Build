@@ -73,6 +73,40 @@ public final class TalentNodeTooltipFormatter {
         return List.copyOf(lines);
     }
 
+    /** Hoardhold requirements are server-synchronized because its seven levels use custom click-to-unlock progression. */
+    public static List<Component> formatHoardholdRequirements(HoardholdProgressPayload progress) {
+        if (progress == null) return List.of(Component.literal("Progres Hoardhold belum tersinkron.")
+                .withStyle(ChatFormatting.YELLOW));
+        ArrayList<Component> lines = new ArrayList<>();
+        lines.add(Component.literal("Level aktif: " + progress.level() + "/7").withStyle(ChatFormatting.GOLD));
+        lines.add(Component.literal("Cadangan: " + progress.storedItems() + "/" + progress.capacity() + " item")
+                .withStyle(ChatFormatting.AQUA));
+        if (progress.level() >= 7) {
+            lines.add(Component.literal("Level maksimum tercapai.").withStyle(ChatFormatting.GREEN));
+            return List.copyOf(lines);
+        }
+        int next = progress.level() + 1;
+        lines.add(Component.literal("Persyaratan Level " + next + ":").withStyle(ChatFormatting.YELLOW));
+        switch (next) {
+            case 1 -> { addRequirement(lines, "Talent Utility terbuka", progress.utilityTalents(), 2); addRequirement(lines, "Blok diproses dengan Talent Utility", progress.processedBlocks(), 128); }
+            case 2 -> { addRequirement(lines, "Blok diproses dengan Talent Utility", progress.processedBlocks(), 384); addRequirement(lines, "Memiliki Bundle", progress.bundle() ? 1 : 0, 1); }
+            case 3 -> { addRequirement(lines, "Talent Utility terbuka", progress.utilityTalents(), 3); addRequirement(lines, "Blok diproses dengan Talent Utility", progress.processedBlocks(), 768); }
+            case 4 -> { addRequirement(lines, "Blok diproses dengan Talent Utility", progress.processedBlocks(), 1536); addRequirement(lines, "Memiliki Chest", progress.chest() ? 1 : 0, 1); addRequirement(lines, "Memiliki Hopper", progress.hopper() ? 1 : 0, 1); }
+            case 5 -> { addRequirement(lines, "Talent Utility terbuka", progress.utilityTalents(), 4); addRequirement(lines, "Blok diproses dengan Talent Utility", progress.processedBlocks(), 2560); }
+            case 6 -> { addRequirement(lines, "Blok diproses dengan Talent Utility", progress.processedBlocks(), 4096); addRequirement(lines, "Memiliki Shulker Box", progress.shulkerBox() ? 1 : 0, 1); }
+            case 7 -> { addRequirement(lines, "Talent Utility terbuka", progress.utilityTalents(), 5); addRequirement(lines, "Blok diproses dengan Talent Utility", progress.processedBlocks(), 6144); }
+        }
+        lines.add(Component.literal("Klik kanan node untuk membeli level berikutnya setelah semua syarat terpenuhi.")
+                .withStyle(ChatFormatting.DARK_GRAY));
+        return List.copyOf(lines);
+    }
+
+    private static void addRequirement(List<Component> lines, String label, int current, int required) {
+        boolean complete = current >= required;
+        lines.add(Component.literal(label + ": " + Math.min(current, required) + "/" + required)
+                .withStyle(complete ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+    }
+
     private static String criterionLabel(String criterion) {
         if (criterion.equals("has_iron_axe")) return "Memiliki Iron Axe atau tier lebih tinggi";
         if (criterion.equals("has_iron_pickaxe")) return "Memiliki Iron Pickaxe atau tier lebih tinggi";

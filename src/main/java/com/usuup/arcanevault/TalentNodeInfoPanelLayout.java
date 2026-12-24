@@ -36,7 +36,7 @@ public final class TalentNodeInfoPanelLayout {
         int marginY = Math.min(OUTER_MARGIN, Math.max(0, (frameHeight - 1) / 2));
         int width = Math.min(DEFAULT_WIDTH, Math.max(1, frameWidth - marginX * 2));
         int height = Math.min(DEFAULT_HEIGHT, Math.max(1, frameHeight - marginY * 2));
-        int anchorRight = insideLeft + Math.min(frameWidth - marginX, DEFAULT_WIDTH + marginX);
+        int anchorRight = insideLeft + frameWidth - marginX;
         int anchorBottom = insideTop + frameHeight - marginY;
         int x = Math.max(insideLeft + marginX, anchorRight - width);
         int y = Math.max(insideTop + marginY, anchorBottom - height);

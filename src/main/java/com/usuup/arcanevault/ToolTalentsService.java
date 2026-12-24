@@ -228,6 +228,7 @@ public final class ToolTalentsService {
         LongOpenHashSet visited = new LongOpenHashSet();
         visited.add(origin.asLong());
         ArrayList<ItemStack> drops = new ArrayList<>();
+        int processedBlocks = 0;
         List<BlockPos> plantingPositions = findTreePlantingPositions(level, origin, originState);
         enqueueTreeNeighbors(level, origin, true, frontier, visited);
 
@@ -244,6 +245,7 @@ public final class ToolTalentsService {
                 BlockEntity blockEntity = level.getBlockEntity(pos);
                 List<ItemStack> blockDrops = Block.getDrops(state, level, pos, blockEntity, player, tool.copy());
                 if (!level.destroyBlock(pos, false)) continue;
+                processedBlocks++;
                 if (log) UtilityTalentProgressionService.recordTimberChainBlock(player, state, tool);
                 drops.addAll(blockDrops);
                 PlayerPlacedTreeData.get(level).remove(pos);
@@ -260,6 +262,7 @@ public final class ToolTalentsService {
 
             tryReplantTree(level, plantingPositions, originState, drops);
             spawnAtOrigin(level, origin, drops);
+            HoardholdService.recordProcessedBlocks(player, processedBlocks);
         } finally {
             BlockBreakingToolDurability.finishJob(player);
         }
@@ -292,6 +295,7 @@ public final class ToolTalentsService {
         LongOpenHashSet visited = new LongOpenHashSet();
         visited.add(origin.asLong());
         enqueueOreNeighbors(level, origin, ore, frontier, visited);
+        int processedBlocks = 0;
 
         try {
             while (!frontier.isEmpty()) {
@@ -307,6 +311,7 @@ public final class ToolTalentsService {
                 BlockEntity blockEntity = level.getBlockEntity(pos);
                 List<ItemStack> drops = Block.getDrops(state, level, pos, blockEntity, player, activeTool.copy());
                 if (!level.destroyBlock(pos, false)) continue;
+                processedBlocks++;
                 UtilityTalentProgressionService.recordVeinminerChainBlock(player, state, activeTool);
                 spawnAtOrigin(level, origin, drops);
                 List<ExperienceOrb> existingOrbs = level.getEntitiesOfClass(
@@ -322,6 +327,7 @@ public final class ToolTalentsService {
                 enqueueOreNeighbors(level, pos, ore, frontier, visited);
             }
         } finally {
+            HoardholdService.recordProcessedBlocks(player, processedBlocks);
             BlockBreakingToolDurability.finishJob(player);
         }
     }
@@ -342,6 +348,7 @@ public final class ToolTalentsService {
         ArrayDeque<BlockPos> frontier = new ArrayDeque<>();
         LongOpenHashSet visited = new LongOpenHashSet();
         ArrayList<ItemStack> drops = new ArrayList<>();
+        int processedBlocks = 0;
         BlockPos base = plantBase(level, origin, level.getBlockState(origin));
         frontier.add(base.immutable());
         visited.add(base.asLong());
@@ -353,7 +360,7 @@ public final class ToolTalentsService {
             if (!isMaturePlant(level, pos, state)) continue;
 
             if (isVerticalPlant(state)) {
-                harvestVerticalPlant(level, player, pos, state, tool, drops);
+                processedBlocks += harvestVerticalPlant(level, player, pos, state, tool, drops);
             } else {
                 BlockEntity blockEntity = level.getBlockEntity(pos);
                 List<ItemStack> blockDrops = new ArrayList<>(
@@ -366,6 +373,7 @@ public final class ToolTalentsService {
                     else if (regrowth == null) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
                 }
                 drops.addAll(blockDrops);
+                processedBlocks++;
             }
 
             // Eight horizontal neighbors, with a vertical tolerance, form one connected field.
@@ -378,23 +386,27 @@ public final class ToolTalentsService {
         }
 
         spawnAtOrigin(level, origin, drops);
+        HoardholdService.recordProcessedBlocks(player, processedBlocks);
     }
 
-    private static void harvestVerticalPlant(ServerLevel level, ServerPlayer player, BlockPos base,
+    private static int harvestVerticalPlant(ServerLevel level, ServerPlayer player, BlockPos base,
                                              BlockState state, ItemStack tool, List<ItemStack> allDrops) {
         Block block = state.getBlock();
         BlockPos top = base;
         while (level.hasChunkAt(top.above()) && level.getBlockState(top.above()).is(block)) top = top.above();
 
         // Keep the bottom planting segment. All upper segments are handled in this same pass.
+        int harvested = 0;
         while (top.getY() > base.getY()) {
             BlockState segmentState = level.getBlockState(top);
             List<ItemStack> drops = Block.getDrops(segmentState, level, top,
                     level.getBlockEntity(top), player, tool.copy());
             if (!level.destroyBlock(top, false)) break;
             allDrops.addAll(drops);
+            harvested++;
             top = top.below();
         }
+        return harvested;
     }
 
     private static List<BlockPos> findTreePlantingPositions(ServerLevel level, BlockPos origin,
@@ -680,7 +692,9 @@ public final class ToolTalentsService {
             while (!remaining.isEmpty()) {
                 int amount = Math.min(remaining.getCount(), remaining.getMaxStackSize());
                 ItemStack split = remaining.split(amount);
-                level.addFreshEntity(new ItemEntity(level, at.x, at.y, at.z, split));
+                ItemEntity entity = new ItemEntity(level, at.x, at.y, at.z, split);
+                HoardholdService.markEligibleDrop(entity);
+                level.addFreshEntity(entity);
             }
         }
     }

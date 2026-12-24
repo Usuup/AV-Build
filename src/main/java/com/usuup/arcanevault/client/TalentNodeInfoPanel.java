@@ -18,7 +18,7 @@ import net.minecraft.util.FormattedCharSequence;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Client-only renderer and input handler for the fixed bottom-left Talent node info panel. */
+/** Client-only renderer and input handler for the fixed bottom-right Talent node info panel. */
 public final class TalentNodeInfoPanel {
     private static final TalentNodeInfoPanelState STATE = new TalentNodeInfoPanelState();
     private static ActivePanel lastActivePanel;
@@ -108,9 +108,14 @@ public final class TalentNodeInfoPanel {
         var connection = minecraft.getConnection();
         AdvancementProgress progress = connection == null ? null
                 : connection.getAdvancements().progress().get(holder);
-        List<Component> content = mode == TalentNodeInfoPanelState.Mode.FULL_DESCRIPTION
-                ? TalentNodeTooltipFormatter.formatDescription(holder)
-                : TalentNodeTooltipFormatter.formatRequirements(holder, progress);
+        List<Component> content;
+        if (mode == TalentNodeInfoPanelState.Mode.FULL_DESCRIPTION) {
+            content = TalentNodeTooltipFormatter.formatDescription(holder);
+        } else if ("talent_tree/skill/utility/hoardhold".equals(holder.id().getPath())) {
+            content = TalentNodeTooltipFormatter.formatHoardholdRequirements(HoardholdClientState.get());
+        } else {
+            content = TalentNodeTooltipFormatter.formatRequirements(holder, progress);
+        }
         TalentNodeInfoPanelLayout.Bounds bounds = TalentNodeInfoPanelLayout.compute(
                 AdvancementScreenLayout.insideLeft(leftPos), AdvancementScreenLayout.insideTop(topPos),
                 AdvancementScreenLayout.insideWidth(), AdvancementScreenLayout.insideHeight());

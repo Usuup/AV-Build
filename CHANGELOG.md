@@ -1,6 +1,15 @@
-## [3.0.0-A7] — Stable Utility Talent & Advancement Panel Baseline (24 December 2026)
+## [3.0.0-A7] — Stable Utility Baseline, Ground Item Clumps & Hoardhold (24 December 2026)
 
-**Status: OWNER-APPROVED BASELINE.** The private source branch `develop/3.0.0` records the five tool-utility Talents (Harvester, Smart Mine Selector, Timber, Veinminer, Broadwork) and the universal compact tooltip/scrollable lower-right panel before the ground-item clump and Hoardhold additions. Source snapshot: `9a1e6831844c70c478600fc26050c9eef0e2e353`. Stable branch `stable/2.9.0` remains untouched.
+**Status: OWNER-APPROVED BASELINE EXTENDED WITH NEW FEATURES.** The stable starting snapshot is `d2c77518f7a4c549a26d95e8422da2171892d21b`, preserving Harvester, Smart Mine Selector (SMS), Timber, Veinminer, Broadwork, compact hover tooltips, and the scrollable lower-right Talent information panel. The A7 candidate extends that baseline with:
+
+- **Ground Item Clumps:** enabled by default without a Talent unlock; merges only identical item IDs and components within a close radius; caps each pile at 512; stores the true total in a persistent ItemEntity attachment while visible ItemStack counts remain within `getMaxStackSize()`; splits pickup into valid stacks and leaves any unaccepted remainder on the ground.
+- **Compatibility:** ArcaneVault ground-item merging and custom pickup interception are delegated to the `item_clumps` mod when it is detected.
+- **Hoardhold:** one seven-level Utility node, unlocked one level at a time by right-click after exact per-level requirements are met. A persistent per-player attachment tracks level, processed utility blocks, and two component-aware raw-material drawers. Total reserve capacity progresses through 128, 192, 256, 320, 384, 448, and 512 items.
+- **Inventory safety:** drawer templates and visible ItemEntity stacks use vanilla-valid counts; excess totals are stored separately in attachments. Inventory slots refill automatically when space becomes available. With `keep_inventory=false`, reserve contents drop at the death location while Hoardhold level and processed-block progress remain permanent.
+- **Talent UI:** Hoardhold reuses the compact hover tooltip; Left Ctrl shows next-level X/N requirements and progress in the scrollable lower-right panel.
+- **Verification:** added GameTests for clump merging, component separation, the 512 cap, attachment serialization, `item_clumps` compatibility, Hoardhold Levels 1–7, drawer capacity/refill, death rules, UUID isolation, and requirement-panel layout/formatting.
+
+Full baseline and implementation notes: [RELEASE_3.0.0-A7.md](docs/RELEASE_3.0.0-A7.md) and [HOARDHOLD_AND_GROUND_ITEM_CLUMPS.md](docs/HOARDHOLD_AND_GROUND_ITEM_CLUMPS.md).
 
 ## [3.0.0-A6] — Effective-hardness Broadwork and Utility Talent requirements (24 December 2026)
 

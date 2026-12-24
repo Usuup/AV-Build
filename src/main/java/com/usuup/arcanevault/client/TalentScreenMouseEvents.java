@@ -2,6 +2,8 @@ package com.usuup.arcanevault.client;
 
 import com.usuup.arcanevault.AlveusUnlockPayload;
 import com.usuup.arcanevault.OathstrikeUnlockPayload;
+import com.usuup.arcanevault.HoardholdUnlockPayload;
+import com.usuup.arcanevault.HoardholdClientState;
 import com.usuup.arcanevault.ArcaneVault;
 import com.usuup.arcanevault.mixin.AdvancementTabAccessor;
 import com.usuup.arcanevault.mixin.AdvancementsScreenAccessor;
@@ -78,9 +80,20 @@ public final class TalentScreenMouseEvents {
         }
 
         if (event.button() == 0) {
-            // Left-click remains vanilla selection/navigation; it does not
-            // create a persistent Wellspring selection state.
+            // Left-click remains vanilla selection/navigation.
             return true;
+        }
+
+        if (event.button() == 1 && "talent_tree/skill/utility/hoardhold".equals(id.getPath())) {
+            int nextLevel = HoardholdClientState.get() == null ? 1
+                    : Math.min(7, HoardholdClientState.get().level() + 1);
+            if (ClientPlayNetworking.canSend(HoardholdUnlockPayload.TYPE)) {
+                ClientPlayNetworking.send(new HoardholdUnlockPayload(nextLevel));
+                showActionbar("Hoardhold Level " + nextLevel + " unlock request sent");
+            } else {
+                showActionbar("Hoardhold unlock unavailable: network channel missing");
+            }
+            return false;
         }
 
         if (event.button() == 1 && isWellspringNode(id)) {
