@@ -21,6 +21,7 @@ import java.util.List;
 /** Client-only renderer and input handler for the fixed bottom-left Talent node info panel. */
 public final class TalentNodeInfoPanel {
     private static final TalentNodeInfoPanelState STATE = new TalentNodeInfoPanelState();
+    private static ActivePanel lastActivePanel;
     private static final int TEXT_COLOR = 0xFFE3E6F0;
     private static final int PANEL_COLOR = 0xE010121B;
     private static final int BORDER_COLOR = 0xFF747B91;
@@ -82,21 +83,26 @@ public final class TalentNodeInfoPanel {
     }
 
     private static ActivePanel prepare(AdvancementTab tab, int leftPos, int topPos) {
-        if (tab == null) { STATE.clear(); return null; }
+        if (tab == null) {
+            clear();
+            return null;
+        }
         AdvancementWidget widget = TalentHoverTracker.getHovered(tab);
         if (widget == null) widget = ((AdvancementTabAccessor) tab).arcanevault$getHovered();
-        if (widget == null) { STATE.clear(); return null; }
+        if (widget == null) return retainWhileModifierHeld(tab, leftPos, topPos);
+
         AdvancementHolder holder = widget.getAdvancement();
         if (!ArcaneVault.MOD_ID.equals(holder.id().getNamespace())
                 || !TalentNodeTooltipFormatter.isTalentNodePath(holder.id().getPath())) {
-            STATE.clear(); return null;
+            clear();
+            return null;
         }
 
-        boolean shiftDown = InputConstants.isKeyDown(InputConstants.KEY_LSHIFT);
-        boolean controlDown = InputConstants.isKeyDown(InputConstants.KEY_LCONTROL);
-        TalentNodeInfoPanelState.Mode mode = shiftDown ? TalentNodeInfoPanelState.Mode.FULL_DESCRIPTION
-                : controlDown ? TalentNodeInfoPanelState.Mode.REQUIREMENTS : null;
-        if (mode == null) { STATE.clear(); return null; }
+        TalentNodeInfoPanelState.Mode mode = heldMode();
+        if (mode == null) {
+            clear();
+            return null;
+        }
 
         Minecraft minecraft = Minecraft.getInstance();
         var connection = minecraft.getConnection();
@@ -116,10 +122,48 @@ public final class TalentNodeInfoPanel {
         }
         int contentHeight = wrapped.size() * TalentNodeInfoPanelLayout.LINE_HEIGHT;
         STATE.update(holder.id().toString(), mode, contentHeight, bounds.viewportHeight());
-        return new ActivePanel(widget.getDisplay().title(), mode, bounds, List.copyOf(wrapped), contentHeight);
+        lastActivePanel = new ActivePanel(tab, widget.getDisplay().title(), mode, bounds,
+                List.copyOf(wrapped), contentHeight);
+        return lastActivePanel;
     }
 
-    private record ActivePanel(Component title, TalentNodeInfoPanelState.Mode mode,
+    /*
+     * The panel overlays part of the canvas. Moving the pointer from a node into the
+     * panel clears vanilla's hovered widget, so retain the last node while the same
+     * modifier is held; otherwise the panel would disappear before its wheel can scroll.
+     */
+    private static ActivePanel retainWhileModifierHeld(AdvancementTab tab, int leftPos, int topPos) {
+        if (lastActivePanel == null || lastActivePanel.tab() != tab
+                || !STATE.isActive() || heldMode() != STATE.mode()) {
+            clear();
+            return null;
+        }
+        TalentNodeInfoPanelLayout.Bounds currentBounds = TalentNodeInfoPanelLayout.compute(
+                AdvancementScreenLayout.insideLeft(leftPos), AdvancementScreenLayout.insideTop(topPos),
+                AdvancementScreenLayout.insideWidth(), AdvancementScreenLayout.insideHeight());
+        if (!currentBounds.equals(lastActivePanel.bounds())) {
+            clear();
+            return null;
+        }
+        return lastActivePanel;
+    }
+
+    private static TalentNodeInfoPanelState.Mode heldMode() {
+        if (InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)) {
+            return TalentNodeInfoPanelState.Mode.FULL_DESCRIPTION;
+        }
+        if (InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)) {
+            return TalentNodeInfoPanelState.Mode.REQUIREMENTS;
+        }
+        return null;
+    }
+
+    private static void clear() {
+        STATE.clear();
+        lastActivePanel = null;
+    }
+
+    private record ActivePanel(AdvancementTab tab, Component title, TalentNodeInfoPanelState.Mode mode,
                                TalentNodeInfoPanelLayout.Bounds bounds,
                                List<FormattedCharSequence> lines, int contentHeight) {}
 }
