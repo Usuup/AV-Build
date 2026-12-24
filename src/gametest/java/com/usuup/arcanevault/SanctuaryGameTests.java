@@ -15,11 +15,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
+import net.minecraft.world.level.levelgen.structure.pools.StructurePoolElement;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
@@ -49,6 +53,9 @@ public final class SanctuaryGameTests implements CustomTestMethodInvoker {
     private static final TagKey<Biome> SANCTUARY_BIOME_TAG =
             TagKey.create(Registries.BIOME,
                     Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "has_structure/sanctuary"));
+    private static final TagKey<Biome> SPAWN_EXCLUSION_BIOME_TAG =
+            TagKey.create(Registries.BIOME,
+                    Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "spawn_exclusion_anchor"));
 
     @GameTest
     public void sanctuaryWorldgenRegistriesAndVanillaLocateAreAvailable(GameTestHelper helper) {
@@ -72,6 +79,11 @@ public final class SanctuaryGameTests implements CustomTestMethodInvoker {
         var biomeRegistry = level.registryAccess().lookupOrThrow(Registries.BIOME);
         helper.assertTrue(biomeRegistry.getTagOrEmpty(SANCTUARY_BIOME_TAG).iterator().hasNext(),
                 "arcanevault:has_structure/sanctuary biome tag is missing or empty");
+        helper.assertTrue(biomeRegistry.getTagOrEmpty(SPAWN_EXCLUSION_BIOME_TAG).iterator().hasNext(),
+                "Spawn-exclusion biome tag must be non-empty so vanilla includes its concentric-ring set");
+        var spawnAnchorStructure = structureRegistry.get(SPAWN_EXCLUSION_KEY).orElseThrow().value();
+        helper.assertTrue(spawnAnchorStructure.biomes().iterator().hasNext(),
+                "Spawn-exclusion anchor must be biome-eligible even though its empty pool places no blocks");
 
         Holder<Structure> holder = structureHolder.orElseThrow();
         level.findNearestMapStructure(HolderSet.direct(holder),
@@ -121,8 +133,8 @@ public final class SanctuaryGameTests implements CustomTestMethodInvoker {
                         && spawnPlacement.get("distance").getAsInt() == 2
                         && spawnPlacement.get("spread").getAsInt() == 8,
                 "Spawn exclusion anchor rings no longer cover the required 1,000-block radius");
-        helper.assertTrue(SanctuaryService.isSpawnExclusionPatternSafeForGameTest(),
-                "Spawn exclusion anchor pattern leaves a gap inside the 1,000-block safety radius");
+        helper.assertTrue(SanctuaryService.isSpawnExclusionPatternSafeForGameTest(level),
+                "Actual seed-specific concentric-ring anchors leave a chunk inside the 1,000-block world-spawn radius uncovered");
         helper.succeed();
     }
 
@@ -146,8 +158,16 @@ public final class SanctuaryGameTests implements CustomTestMethodInvoker {
         }
         helper.assertTrue(swordDisplayCount == 1,
                 "sanctuary.nbt must retain exactly one sword item_display; the generator must not add another");
-        helper.assertTrue(!new StructurePlaceSettings().isIgnoreEntities(),
-                "Vanilla structure placement must keep ignoreEntities=false by default");
+        SinglePoolElement element = StructurePoolElement.single("arcanevault:sanctuary")
+                .apply(StructureTemplatePool.Projection.RIGID);
+        Method getSettings = SinglePoolElement.class.getDeclaredMethod("getSettings",
+                Rotation.class, BoundingBox.class, LiquidSettings.class, boolean.class);
+        getSettings.setAccessible(true);
+        StructurePlaceSettings settings = (StructurePlaceSettings) getSettings.invoke(element,
+                Rotation.NONE, new BoundingBox(-16, -64, -16, 16, 320, 16),
+                LiquidSettings.APPLY_WATERLOGGING, false);
+        helper.assertTrue(!settings.isIgnoreEntities() && settings.shouldFinalizeEntities(),
+                "Vanilla single_pool_element must load and finalize entities from sanctuary.nbt");
         helper.succeed();
     }
 
@@ -162,7 +182,8 @@ public final class SanctuaryGameTests implements CustomTestMethodInvoker {
         level.setBlock(base.below(3), Blocks.AIR.defaultBlockState(), 3);
         level.setBlock(firstSolid, Blocks.DEEPSLATE.defaultBlockState(), 3);
 
-        int filled = SanctuaryService.fillSupportColumn(level, base);
+        int filled = SanctuaryService.fillSupportColumnBelowLowestBlockForGameTest(
+                level, base.getX(), base.getZ(), base.getY() - 2, base.getY() + 4);
         helper.assertTrue(filled == 3, "Support column must fill every air block below the base");
         helper.assertTrue(level.getBlockState(base.below()).is(Blocks.STONE)
                         && level.getBlockState(base.below(2)).is(Blocks.STONE)

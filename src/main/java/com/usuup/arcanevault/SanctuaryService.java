@@ -13,6 +13,8 @@ import net.minecraft.core.HolderSet;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.ClickEvent;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.ComponentUtils;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -24,7 +26,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -47,13 +51,14 @@ public final class SanctuaryService {
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "sanctuary");
     private static final ResourceKey<Structure> SANCTUARY_KEY =
             ResourceKey.create(Registries.STRUCTURE, SANCTUARY_ID);
+    private static final ResourceKey<StructureSet> SPAWN_EXCLUSION_SET_KEY =
+            ResourceKey.create(Registries.STRUCTURE_SET,
+                    Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "spawn_exclusion"));
     private static final int NEARBY_MARKER_RADIUS = 8;
     private static final int LOCATE_SEARCH_RADIUS_CHUNKS = 1000;
     private static final int SPAWN_SAFE_RADIUS_BLOCKS = 1000;
     private static final int SPAWN_EXCLUSION_CHUNK_COUNT = 16;
     private static final int SPAWN_EXCLUSION_ANCHOR_COUNT = 143;
-    private static final int SPAWN_EXCLUSION_RING_DISTANCE = 2;
-    private static final int SPAWN_EXCLUSION_RING_SPREAD = 8;
     private static boolean registered;
     private static final Map<StructureStart, Optional<BlockPos>> DYNAMIC_ANCHOR_CACHE = new WeakHashMap<>();
 
@@ -113,18 +118,20 @@ public final class SanctuaryService {
             return 0;
         }
 
-        int safeY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-                located.getX(), located.getZ());
-        BlockPos teleport = new BlockPos(located.getX(), Math.max(level.getMinY() + 1, safeY), located.getZ());
-        String coordinates = teleport.getX() + " " + teleport.getY() + " " + teleport.getZ();
-        Component clickableCoordinates = Component.literal(coordinates).withStyle(style ->
-                style.withColor(ChatFormatting.AQUA)
-                        .withUnderlined(true)
-                        .withClickEvent(new ClickEvent.RunCommand("/tp @s " + coordinates)));
-        source.sendSuccess(() -> Component.literal("Nearest Sanctuary: ")
-                .append(clickableCoordinates)
-                .append(Component.literal(" (click to teleport)")), false);
-        return 1;
+        BlockPos destination = located;
+        long dx = (long) destination.getX() - origin.getX();
+        long dz = (long) destination.getZ() - origin.getZ();
+        int distance = (int) Math.sqrt(dx * dx + dz * dz);
+        Component clickableCoordinates = ComponentUtils.wrapInSquareBrackets(
+                        Component.translatable("chat.coordinates", destination.getX(), "~", destination.getZ()))
+                .withStyle(style -> style.withColor(ChatFormatting.GREEN)
+                        .withClickEvent(new ClickEvent.SuggestCommand(
+                                "/tp @s " + destination.getX() + " ~ " + destination.getZ()))
+                        .withHoverEvent(new HoverEvent.ShowText(
+                                Component.translatable("chat.coordinates.tooltip"))));
+        source.sendSuccess(() -> Component.translatable("commands.locate.structure.success",
+                "arcanevault:sanctuary", clickableCoordinates, distance), false);
+        return distance;
     }
 
     private static BlockPos findNearestLegacyAnchor(ServerLevel level, BlockPos origin) {
@@ -290,11 +297,10 @@ public final class SanctuaryService {
         int maxX = Math.min(bounds.maxX(), chunk.getPos().getMaxBlockX());
         int minZ = Math.max(bounds.minZ(), chunk.getPos().getMinBlockZ());
         int maxZ = Math.min(bounds.maxZ(), chunk.getPos().getMaxBlockZ());
-        int baseY = bounds.minY();
 
         for (int x = minX; x <= maxX; x++) {
             for (int z = minZ; z <= maxZ; z++) {
-                fillSupportColumn(level, new BlockPos(x, baseY, z));
+                fillSupportColumnBelowLowestBlock(level, x, z, bounds.minY(), bounds.maxY());
             }
         }
     }
@@ -312,52 +318,65 @@ public final class SanctuaryService {
         return filled;
     }
 
-    static boolean isSpawnExclusionPatternSafeForGameTest() {
-        final int sampleRadiusChunks = (int) Math.ceil(SPAWN_SAFE_RADIUS_BLOCKS / 16.0D);
-        final int gridSize = sampleRadiusChunks * 2 + 1;
+    private static int fillSupportColumnBelowLowestBlock(LevelAccessor level, int x, int z,
+                                                          int minY, int maxY) {
+        for (int y = minY; y <= maxY; y++) {
+            BlockPos base = new BlockPos(x, y, z);
+            if (!level.getBlockState(base).isAir()) return fillSupportColumn(level, base);
+        }
+        return 0;
+    }
 
-        for (int phase = 0; phase < 16; phase++) {
-            boolean[][] covered = new boolean[gridSize][gridSize];
-            double phaseRadians = Math.PI * 2.0D * phase / 16.0D;
-            int remaining = SPAWN_EXCLUSION_ANCHOR_COUNT;
-            int ring = 0;
-            int spread = SPAWN_EXCLUSION_RING_SPREAD;
+    static int fillSupportColumnBelowLowestBlockForGameTest(LevelAccessor level, int x, int z,
+                                                            int minY, int maxY) {
+        return fillSupportColumnBelowLowestBlock(level, x, z, minY, maxY);
+    }
 
-            while (remaining > 0) {
-                int anchorsInRing = Math.min(remaining, spread);
-                int radius = 4 * SPAWN_EXCLUSION_RING_DISTANCE
-                        + 6 * SPAWN_EXCLUSION_RING_DISTANCE * ring;
-                for (int index = 0; index < anchorsInRing; index++) {
-                    double angle = phaseRadians + Math.PI * 2.0D * index / spread;
-                    int anchorX = (int) Math.floor(Math.cos(angle) * radius);
-                    int anchorZ = (int) Math.floor(Math.sin(angle) * radius);
-                    for (int dx = -SPAWN_EXCLUSION_CHUNK_COUNT; dx <= SPAWN_EXCLUSION_CHUNK_COUNT; dx++) {
-                        for (int dz = -SPAWN_EXCLUSION_CHUNK_COUNT; dz <= SPAWN_EXCLUSION_CHUNK_COUNT; dz++) {
-                            int x = anchorX + dx + sampleRadiusChunks;
-                            int z = anchorZ + dz + sampleRadiusChunks;
-                            if (x >= 0 && x < gridSize && z >= 0 && z < gridSize) {
-                                covered[x][z] = true;
-                            }
-                        }
-                    }
+    static boolean isSpawnExclusionPatternSafeForGameTest(ServerLevel level) {
+        var structureSets = level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET);
+        Holder.Reference<StructureSet> spawnSet = structureSets.getOrThrow(SPAWN_EXCLUSION_SET_KEY);
+        if (!(spawnSet.value().placement() instanceof ConcentricRingsStructurePlacement placement)) return false;
+
+        ChunkGeneratorStructureState state = level.getChunkSource().getGeneratorState();
+        if (!state.possibleStructureSets().contains(spawnSet)) return false;
+        state.ensureStructuresGenerated();
+        List<ChunkPos> anchors = state.getRingPositionsFor(placement);
+        if (anchors == null || anchors.size() != SPAWN_EXCLUSION_ANCHOR_COUNT) return false;
+
+        BlockPos spawn = level.getRespawnData().pos();
+        int spawnChunkX = spawn.getX() >> 4;
+        int spawnChunkZ = spawn.getZ() >> 4;
+        int sampleRadiusChunks = (SPAWN_SAFE_RADIUS_BLOCKS + 15) / 16 + 1;
+        int gridSize = sampleRadiusChunks * 2 + 1;
+        boolean[][] covered = new boolean[gridSize][gridSize];
+
+        for (ChunkPos anchor : anchors) {
+            int anchorX = anchor.x - spawnChunkX;
+            int anchorZ = anchor.z - spawnChunkZ;
+            for (int dx = -SPAWN_EXCLUSION_CHUNK_COUNT; dx <= SPAWN_EXCLUSION_CHUNK_COUNT; dx++) {
+                for (int dz = -SPAWN_EXCLUSION_CHUNK_COUNT; dz <= SPAWN_EXCLUSION_CHUNK_COUNT; dz++) {
+                    int x = anchorX + dx + sampleRadiusChunks;
+                    int z = anchorZ + dz + sampleRadiusChunks;
+                    if (x >= 0 && x < gridSize && z >= 0 && z < gridSize) covered[x][z] = true;
                 }
-
-                remaining -= anchorsInRing;
-                ring++;
-                spread += (2 * spread) / (ring + 1);
             }
+        }
 
-            for (int x = -sampleRadiusChunks; x <= sampleRadiusChunks; x++) {
-                for (int z = -sampleRadiusChunks; z <= sampleRadiusChunks; z++) {
-                    int nearestBlockDistanceX = Math.max(0, Math.abs(x) - 1) * 16;
-                    int nearestBlockDistanceZ = Math.max(0, Math.abs(z) - 1) * 16;
-                    if (nearestBlockDistanceX * nearestBlockDistanceX
-                            + nearestBlockDistanceZ * nearestBlockDistanceZ
-                            >= SPAWN_SAFE_RADIUS_BLOCKS * SPAWN_SAFE_RADIUS_BLOCKS) {
-                        continue;
-                    }
-                    if (!covered[x + sampleRadiusChunks][z + sampleRadiusChunks]) return false;
-                }
+        for (int dx = -sampleRadiusChunks; dx <= sampleRadiusChunks; dx++) {
+            int chunkX = spawnChunkX + dx;
+            int chunkMinX = chunkX << 4;
+            int chunkMaxX = chunkMinX + 15;
+            int nearestX = spawn.getX() < chunkMinX ? chunkMinX - spawn.getX()
+                    : spawn.getX() > chunkMaxX ? spawn.getX() - chunkMaxX : 0;
+            for (int dz = -sampleRadiusChunks; dz <= sampleRadiusChunks; dz++) {
+                int chunkZ = spawnChunkZ + dz;
+                int chunkMinZ = chunkZ << 4;
+                int chunkMaxZ = chunkMinZ + 15;
+                int nearestZ = spawn.getZ() < chunkMinZ ? chunkMinZ - spawn.getZ()
+                        : spawn.getZ() > chunkMaxZ ? spawn.getZ() - chunkMaxZ : 0;
+                if ((long) nearestX * nearestX + (long) nearestZ * nearestZ
+                        >= (long) SPAWN_SAFE_RADIUS_BLOCKS * SPAWN_SAFE_RADIUS_BLOCKS) continue;
+                if (!covered[dx + sampleRadiusChunks][dz + sampleRadiusChunks]) return false;
             }
         }
         return true;

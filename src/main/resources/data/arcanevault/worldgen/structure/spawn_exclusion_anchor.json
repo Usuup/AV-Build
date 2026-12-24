@@ -1,6 +1,6 @@
 {
   "type": "minecraft:jigsaw",
-  "biomes": "#arcanevault:never_generate",
+  "biomes": "#arcanevault:spawn_exclusion_anchor",
   "step": "surface_structures",
   "spawn_overrides": {},
   "terrain_adaptation": "none",
