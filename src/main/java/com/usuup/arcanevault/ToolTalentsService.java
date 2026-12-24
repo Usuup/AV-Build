@@ -102,21 +102,7 @@ public final class ToolTalentsService {
     }
 
     static void unlockTalentsFromInventory(ServerPlayer player) {
-        boolean axe = false, hoe = false, pickaxe = false, shovel = false;
-        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            ItemStack stack = player.getInventory().getItem(i);
-            if (stack.isEmpty()) continue;
-            if (isAxe(stack)) axe = true;
-            if (isHoe(stack)) hoe = true;
-            if (isPickaxe(stack)) pickaxe = true;
-            if (isShovel(stack)) shovel = true;
-            if (axe && hoe && pickaxe && shovel) break;
-        }
-        if (axe) award(player, TIMBER, "unlock");
-        if (hoe) award(player, HARVESTER, "unlock");
-        if (pickaxe) award(player, VEINMINER, "unlock");
-        if (pickaxe || shovel) award(player, SMART_MINE_SELECTOR, "unlock");
-        if (axe || hoe || pickaxe || shovel) award(player, BROADWORK, "unlock");
+        UtilityTalentProgressionService.onJoin(player);
     }
 
     private static void award(ServerPlayer player, Identifier id, String criterion) {
@@ -258,6 +244,7 @@ public final class ToolTalentsService {
                 BlockEntity blockEntity = level.getBlockEntity(pos);
                 List<ItemStack> blockDrops = Block.getDrops(state, level, pos, blockEntity, player, tool.copy());
                 if (!level.destroyBlock(pos, false)) continue;
+                if (log) UtilityTalentProgressionService.recordTimberChainBlock(player, state, tool);
                 drops.addAll(blockDrops);
                 PlayerPlacedTreeData.get(level).remove(pos);
 
@@ -320,6 +307,7 @@ public final class ToolTalentsService {
                 BlockEntity blockEntity = level.getBlockEntity(pos);
                 List<ItemStack> drops = Block.getDrops(state, level, pos, blockEntity, player, activeTool.copy());
                 if (!level.destroyBlock(pos, false)) continue;
+                UtilityTalentProgressionService.recordVeinminerChainBlock(player, state, activeTool);
                 spawnAtOrigin(level, origin, drops);
                 List<ExperienceOrb> existingOrbs = level.getEntitiesOfClass(
                         ExperienceOrb.class, new AABB(pos).inflate(1.0D));
@@ -576,7 +564,7 @@ public final class ToolTalentsService {
         return base;
     }
 
-    private static boolean isMaturePlant(Level level, BlockPos pos, BlockState state) {
+    static boolean isMaturePlant(Level level, BlockPos pos, BlockState state) {
         if (state.getBlock() instanceof CropBlock crop) return crop.isMaxAge(state);
         if (state.getBlock() instanceof NetherWartBlock) {
             return state.getValue(NetherWartBlock.AGE) >= NetherWartBlock.MAX_AGE;
@@ -721,7 +709,7 @@ public final class ToolTalentsService {
         return !stack.isEmpty() && BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath().endsWith(suffix);
     }
 
-    private static boolean isTreeLog(BlockState state) {
+    static boolean isTreeLog(BlockState state) {
         if (state.is(BlockTags.LOGS)) return true;
         String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
         return path.endsWith("_log") || path.endsWith("_stem") || path.endsWith("_hyphae") || path.endsWith("_wood")
@@ -734,7 +722,7 @@ public final class ToolTalentsService {
         return path.endsWith("_leaves") || path.endsWith("_wart_block") || path.equals("shroomlight");
     }
 
-    private static boolean isOre(BlockState state) {
+    static boolean isOre(BlockState state) {
         String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
         return state.is(ConventionalBlockTags.ORES) || path.endsWith("_ore") || path.equals("ancient_debris");
     }
@@ -901,6 +889,8 @@ public final class ToolTalentsService {
                                          int durabilityDamagePerBlock) {
         processTimber(level, player, origin, originState, tool, durabilityDamagePerBlock);
     }
+
+    static boolean isHarvesterToolForGameTest(ItemStack tool) { return tool != null && isHoe(tool); }
 
     static void processHarvesterForGameTest(ServerLevel level, ServerPlayer player,
                                             BlockPos origin, ItemStack tool) {

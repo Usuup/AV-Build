@@ -21,11 +21,7 @@
         "color": "#FFAA00"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Efek: ",
+        "text": "\nEfek: ",
         "color": "#8E95B2"
       },
       {
@@ -33,15 +29,11 @@
         "color": "#D4D8E8"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Syarat: ",
+        "text": "\nSyarat: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Pernah memperoleh Pickaxe; unlock permanen per pemain.",
+        "text": "Tambang 24 ore memakai Pickaxe dan miliki Iron Pickaxe atau tier lebih tinggi.",
         "color": "#D4D8E8"
       }
     ],
@@ -55,13 +47,157 @@
     }
   },
   "criteria": {
-    "unlock": {
+    "ore_01": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_02": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_03": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_04": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_05": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_06": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_07": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_08": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_09": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_10": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_11": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_12": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_13": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_14": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_15": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_16": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_17": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_18": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_19": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_20": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_21": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_22": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_23": {
+      "trigger": "minecraft:impossible"
+    },
+    "ore_24": {
+      "trigger": "minecraft:impossible"
+    },
+    "has_iron_pickaxe": {
       "trigger": "minecraft:impossible"
     }
   },
   "requirements": [
     [
-      "unlock"
+      "ore_01"
+    ],
+    [
+      "ore_02"
+    ],
+    [
+      "ore_03"
+    ],
+    [
+      "ore_04"
+    ],
+    [
+      "ore_05"
+    ],
+    [
+      "ore_06"
+    ],
+    [
+      "ore_07"
+    ],
+    [
+      "ore_08"
+    ],
+    [
+      "ore_09"
+    ],
+    [
+      "ore_10"
+    ],
+    [
+      "ore_11"
+    ],
+    [
+      "ore_12"
+    ],
+    [
+      "ore_13"
+    ],
+    [
+      "ore_14"
+    ],
+    [
+      "ore_15"
+    ],
+    [
+      "ore_16"
+    ],
+    [
+      "ore_17"
+    ],
+    [
+      "ore_18"
+    ],
+    [
+      "ore_19"
+    ],
+    [
+      "ore_20"
+    ],
+    [
+      "ore_21"
+    ],
+    [
+      "ore_22"
+    ],
+    [
+      "ore_23"
+    ],
+    [
+      "ore_24"
+    ],
+    [
+      "has_iron_pickaxe"
     ]
   ]
 }

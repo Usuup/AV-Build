@@ -54,6 +54,7 @@ public final class ArcaneVault implements ModInitializer {
         EcholocatorService.register();
         MagnetismService.register();
         MagnetismLoot.register();
+        UtilityTalentProgressionService.register();
         ToolTalentsService.register();
         SmartMineSelectorService.register();
         BroadworkService.register();

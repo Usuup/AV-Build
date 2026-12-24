@@ -21,11 +21,7 @@
         "color": "#FFAA00"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Efek: ",
+        "text": "\nEfek: ",
         "color": "#8E95B2"
       },
       {
@@ -33,15 +29,11 @@
         "color": "#D4D8E8"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Syarat: ",
+        "text": "\nSyarat: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Pernah memperoleh Pickaxe atau Shovel; unlock permanen per pemain. Toggle default OFF dengan tombol V.",
+        "text": "Gali 16 blok dari tag smart_mine_selector_blocks (Granite, Diorite, Andesite, Tuff, Calcite, Gravel, Clay). Pickaxe untuk lima blok pertama; Shovel untuk Gravel dan Clay.",
         "color": "#D4D8E8"
       }
     ],
@@ -55,13 +47,103 @@
     }
   },
   "criteria": {
-    "unlock": {
+    "smart_block_01": {
+      "trigger": "minecraft:impossible"
+    },
+    "smart_block_02": {
+      "trigger": "minecraft:impossible"
+    },
+    "smart_block_03": {
+      "trigger": "minecraft:impossible"
+    },
+    "smart_block_04": {
+      "trigger": "minecraft:impossible"
+    },
+    "smart_block_05": {
+      "trigger": "minecraft:impossible"
+    },
+    "smart_block_06": {
+      "trigger": "minecraft:impossible"
+    },
+    "smart_block_07": {
+      "trigger": "minecraft:impossible"
+    },
+    "smart_block_08": {
+      "trigger": "minecraft:impossible"
+    },
+    "smart_block_09": {
+      "trigger": "minecraft:impossible"
+    },
+    "smart_block_10": {
+      "trigger": "minecraft:impossible"
+    },
+    "smart_block_11": {
+      "trigger": "minecraft:impossible"
+    },
+    "smart_block_12": {
+      "trigger": "minecraft:impossible"
+    },
+    "smart_block_13": {
+      "trigger": "minecraft:impossible"
+    },
+    "smart_block_14": {
+      "trigger": "minecraft:impossible"
+    },
+    "smart_block_15": {
+      "trigger": "minecraft:impossible"
+    },
+    "smart_block_16": {
       "trigger": "minecraft:impossible"
     }
   },
   "requirements": [
     [
-      "unlock"
+      "smart_block_01"
+    ],
+    [
+      "smart_block_02"
+    ],
+    [
+      "smart_block_03"
+    ],
+    [
+      "smart_block_04"
+    ],
+    [
+      "smart_block_05"
+    ],
+    [
+      "smart_block_06"
+    ],
+    [
+      "smart_block_07"
+    ],
+    [
+      "smart_block_08"
+    ],
+    [
+      "smart_block_09"
+    ],
+    [
+      "smart_block_10"
+    ],
+    [
+      "smart_block_11"
+    ],
+    [
+      "smart_block_12"
+    ],
+    [
+      "smart_block_13"
+    ],
+    [
+      "smart_block_14"
+    ],
+    [
+      "smart_block_15"
+    ],
+    [
+      "smart_block_16"
     ]
   ]
 }

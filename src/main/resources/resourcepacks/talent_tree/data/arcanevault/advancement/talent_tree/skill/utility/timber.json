@@ -21,11 +21,7 @@
         "color": "#FFAA00"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Efek: ",
+        "text": "\nEfek: ",
         "color": "#8E95B2"
       },
       {
@@ -33,15 +29,11 @@
         "color": "#D4D8E8"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Syarat: ",
+        "text": "\nSyarat: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Pernah memperoleh Axe; unlock permanen per pemain.",
+        "text": "Tebang 24 log memakai Axe dan miliki Iron Axe atau tier lebih tinggi.",
         "color": "#D4D8E8"
       }
     ],
@@ -55,13 +47,157 @@
     }
   },
   "criteria": {
-    "unlock": {
+    "log_01": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_02": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_03": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_04": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_05": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_06": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_07": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_08": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_09": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_10": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_11": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_12": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_13": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_14": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_15": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_16": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_17": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_18": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_19": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_20": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_21": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_22": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_23": {
+      "trigger": "minecraft:impossible"
+    },
+    "log_24": {
+      "trigger": "minecraft:impossible"
+    },
+    "has_iron_axe": {
       "trigger": "minecraft:impossible"
     }
   },
   "requirements": [
     [
-      "unlock"
+      "log_01"
+    ],
+    [
+      "log_02"
+    ],
+    [
+      "log_03"
+    ],
+    [
+      "log_04"
+    ],
+    [
+      "log_05"
+    ],
+    [
+      "log_06"
+    ],
+    [
+      "log_07"
+    ],
+    [
+      "log_08"
+    ],
+    [
+      "log_09"
+    ],
+    [
+      "log_10"
+    ],
+    [
+      "log_11"
+    ],
+    [
+      "log_12"
+    ],
+    [
+      "log_13"
+    ],
+    [
+      "log_14"
+    ],
+    [
+      "log_15"
+    ],
+    [
+      "log_16"
+    ],
+    [
+      "log_17"
+    ],
+    [
+      "log_18"
+    ],
+    [
+      "log_19"
+    ],
+    [
+      "log_20"
+    ],
+    [
+      "log_21"
+    ],
+    [
+      "log_22"
+    ],
+    [
+      "log_23"
+    ],
+    [
+      "log_24"
+    ],
+    [
+      "has_iron_axe"
     ]
   ]
 }

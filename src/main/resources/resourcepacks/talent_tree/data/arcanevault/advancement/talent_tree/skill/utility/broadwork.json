@@ -21,11 +21,7 @@
         "color": "#FFAA00"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Efek: ",
+        "text": "\nEfek: ",
         "color": "#8E95B2"
       },
       {
@@ -33,15 +29,11 @@
         "color": "#D4D8E8"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Syarat: ",
+        "text": "\nSyarat: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Pernah memperoleh Pickaxe, Axe, Shovel, atau Hoe; unlock permanen per pemain. Toggle default OFF dengan Left Alt.",
+        "text": "Buka minimal 2 talent Utility lain (Harvester, Smart Mine Selector, Timber, atau Veinminer). Saat digunakan, tetap wajib memegang Pickaxe, Axe, Shovel, atau Hoe.",
         "color": "#D4D8E8"
       }
     ],
@@ -55,13 +47,25 @@
     }
   },
   "criteria": {
-    "unlock": {
+    "utility_talent_1": {
+      "trigger": "minecraft:impossible"
+    },
+    "utility_talent_2": {
+      "trigger": "minecraft:impossible"
+    },
+    "has_tool": {
       "trigger": "minecraft:impossible"
     }
   },
   "requirements": [
     [
-      "unlock"
+      "utility_talent_1"
+    ],
+    [
+      "utility_talent_2"
+    ],
+    [
+      "has_tool"
     ]
   ]
 }

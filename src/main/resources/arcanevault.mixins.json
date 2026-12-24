@@ -34,7 +34,8 @@
     "ServerPlayerMagnetismDropMixin",
     "BlockItemTreeProtectionMixin",
     "ServerPlayerGameModeDestroyBlockMixin",
-    "ServerPlayerGameModeBroadworkMiningMixin"
+    "BlockStateBroadworkMiningMixin",
+    "ServerLevelBroadworkCrackSyncMixin"
   ],
   "client": [
     "AdvancementTabAccessor",

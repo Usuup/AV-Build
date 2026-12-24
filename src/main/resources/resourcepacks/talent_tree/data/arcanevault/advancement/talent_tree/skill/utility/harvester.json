@@ -21,11 +21,7 @@
         "color": "#FFAA00"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Efek: ",
+        "text": "\nEfek: ",
         "color": "#8E95B2"
       },
       {
@@ -33,15 +29,11 @@
         "color": "#D4D8E8"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Syarat: ",
+        "text": "\nSyarat: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Pernah memperoleh Hoe; unlock permanen per pemain.",
+        "text": "Panen 8 tanaman matang secara manual memakai Hoe. Setiap panen manual yang valid dihitung satu kali; Harvester sendiri tetap tidak mengurangi durability Hoe.",
         "color": "#D4D8E8"
       }
     ],
@@ -55,13 +47,55 @@
     }
   },
   "criteria": {
-    "unlock": {
+    "harvest_01": {
+      "trigger": "minecraft:impossible"
+    },
+    "harvest_02": {
+      "trigger": "minecraft:impossible"
+    },
+    "harvest_03": {
+      "trigger": "minecraft:impossible"
+    },
+    "harvest_04": {
+      "trigger": "minecraft:impossible"
+    },
+    "harvest_05": {
+      "trigger": "minecraft:impossible"
+    },
+    "harvest_06": {
+      "trigger": "minecraft:impossible"
+    },
+    "harvest_07": {
+      "trigger": "minecraft:impossible"
+    },
+    "harvest_08": {
       "trigger": "minecraft:impossible"
     }
   },
   "requirements": [
     [
-      "unlock"
+      "harvest_01"
+    ],
+    [
+      "harvest_02"
+    ],
+    [
+      "harvest_03"
+    ],
+    [
+      "harvest_04"
+    ],
+    [
+      "harvest_05"
+    ],
+    [
+      "harvest_06"
+    ],
+    [
+      "harvest_07"
+    ],
+    [
+      "harvest_08"
     ]
   ]
 }

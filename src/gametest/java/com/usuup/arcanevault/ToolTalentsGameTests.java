@@ -44,22 +44,22 @@ import net.minecraft.gametest.framework.GameTestHelper;
 
 public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     @GameTest
-    public void toolAcquisitionPermanentlyUnlocksEachTalent(GameTestHelper h) {
-        ServerPlayer player = h.makeMockServerPlayerInLevel();
+    public void toolAcquisitionAloneDoesNotUnlockUtilityTalents(GameTestHelper h) {
+        ServerPlayer player = createSurvivalServerPlayer(h);
         player.getInventory().setItem(0, new ItemStack(Items.IRON_AXE));
         player.getInventory().setItem(1, new ItemStack(Items.IRON_HOE));
         player.getInventory().setItem(2, new ItemStack(Items.IRON_PICKAXE));
         ToolTalentsService.unlockTalentsFromInventory(player);
-        for (String node : List.of("timber", "harvester", "veinminer", "broadwork")) {
+        for (String node : List.of("timber", "harvester", "veinminer", "smart_mine_selector", "broadwork")) {
             var holder = h.getLevel().getServer().getAdvancements().get(
                     Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/" + node));
-            h.assertTrue(holder != null && player.getAdvancements().getOrStartProgress(holder).isDone(),
-                    node + " must permanently unlock after the matching tool enters inventory");
+            h.assertTrue(holder != null && !player.getAdvancements().getOrStartProgress(holder).isDone(),
+                    node + " must remain locked until its separate advancement criteria are complete");
         }
         h.succeed();
     }
 
-    @GameTest
+        @GameTest
     public void timberLeavesCannotBridgeSeparateTrunks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
@@ -821,7 +821,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         ServerPlayer first = createSurvivalServerPlayer(h);
         ServerPlayer second = createSurvivalServerPlayer(h);
         first.getInventory().setItem(0, new ItemStack(Items.IRON_HOE));
-        ToolTalentsService.unlockTalentsFromInventory(first);
+        unlockToolTalent(h.getLevel(), first, "broadwork");
         unlockToolTalent(h.getLevel(), second, "broadwork");
 
         h.assertTrue(!BroadworkService.isEnabledForGameTest(first)
@@ -890,12 +890,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         h.assertTrue(destroyBlockThroughGameMode(player, center),
                 "Broadwork must start from an ordinary left-click break without Sneak");
         BroadworkService.processJobForGameTest(player);
-        h.assertTrue(BroadworkService.hasActiveJobForGameTest(player)
-                        && BroadworkService.getProcessedBlocksForGameTest(player) == 5,
-                "The first tick must process only four queued blocks in addition to the vanilla trigger");
-        BroadworkService.processJobForGameTest(player);
         h.assertTrue(!BroadworkService.hasActiveJobForGameTest(player),
-                "The second tick must finish the remaining four blocks");
+                "All eight surrounding blocks must finish in the same server tick as the vanilla trigger");
         for (BlockPos pos : area) {
             h.assertTrue(level.getBlockState(pos).isAir(),
                     "Broadwork must break every compatible block, including player-placed/safeplace-marked blocks");
@@ -960,10 +956,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         h.assertTrue(BroadworkService.hasActiveJobForGameTest(silkPlayer),
                 "The real destroyBlock tail must queue the eight surrounding Silk Touch blocks");
         BroadworkService.processJobForGameTest(silkPlayer);
-        h.assertTrue(BroadworkService.hasActiveJobForGameTest(silkPlayer)
-                        && BroadworkService.getProcessedBlocksForGameTest(silkPlayer) == 5,
-                "The first Broadwork tick must process four queued Silk Touch blocks");
-        BroadworkService.processJobForGameTest(silkPlayer);
+        h.assertTrue(!BroadworkService.hasActiveJobForGameTest(silkPlayer),
+                "All Silk Touch blocks must complete in one server tick");
         int oreDrops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                         new AABB(silkCenter).inflate(5.0D)).stream()
                 .filter(entity -> entity.getItem().is(Blocks.COAL_ORE.asItem()))
@@ -993,7 +987,6 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         for (BlockPos pos : fortuneArea) level.setBlock(pos, Blocks.COAL_ORE.defaultBlockState(), 3);
         h.assertTrue(destroyBlockThroughGameMode(fortunePlayer, fortuneCenter),
                 "Fortune III Broadwork trigger must break through the real GameMode path");
-        BroadworkService.processJobForGameTest(fortunePlayer);
         BroadworkService.processJobForGameTest(fortunePlayer);
         int fortuneCoal = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
                         new AABB(fortuneCenter).inflate(5.0D)).stream()
@@ -1216,68 +1209,183 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void broadworkMiningAccumulatesNineCellsAndSoftBlocksCannotSpeedHardBlocks(GameTestHelper h) {
+    public void utilityTalentUnlocksUseSeparatePermanentCriteriaAndToolRequirements(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer player = createSurvivalServerPlayer(h);
-        player.setYRot(270.0F); player.setXRot(12.0F);
-        ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
-        player.setItemSlot(EquipmentSlot.MAINHAND, pickaxe);
+        ItemStack hoe = new ItemStack(Items.IRON_HOE);
+        ItemStack stoneAxe = new ItemStack(Items.STONE_AXE);
+        ItemStack stonePickaxe = new ItemStack(Items.STONE_PICKAXE);
+        player.getInventory().setItem(0, hoe);
+        player.getInventory().setItem(1, stoneAxe);
+        player.getInventory().setItem(2, stonePickaxe);
+        ToolTalentsService.unlockTalentsFromInventory(player);
+
+        BlockPos cropPos = h.absolutePos(new BlockPos(2, 1, 2));
+        BlockState matureWheat = Blocks.WHEAT.defaultBlockState().setValue(
+                net.minecraft.world.level.block.CropBlock.AGE,
+                net.minecraft.world.level.block.CropBlock.MAX_AGE);
+        level.setBlock(cropPos, matureWheat, 3);
+        UtilityTalentProgressionService.recordManualBreakForGameTest(
+                player, cropPos, matureWheat, new ItemStack(Items.IRON_PICKAXE));
+        h.assertTrue(UtilityTalentProgressionService.progressForGameTest(player, "harvester") == 0,
+                "Harvester progress must not advance when the mature crop is harvested without a Hoe");
+        h.assertTrue(ToolTalentsService.isHarvesterToolForGameTest(hoe)
+                        && !ToolTalentsService.isHarvesterToolForGameTest(new ItemStack(Items.IRON_PICKAXE)),
+                "Harvester activation must remain restricted to a Hoe");
+        int hoeDamage = hoe.getDamageValue();
+        for (int i = 0; i < 8; i++) {
+            UtilityTalentProgressionService.recordManualBreakForGameTest(player, cropPos, matureWheat, hoe);
+        }
+        var harvester = level.getServer().getAdvancements().get(
+                Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/harvester"));
+        h.assertTrue(harvester != null && player.getAdvancements().getOrStartProgress(harvester).isDone()
+                        && player.getAdvancements().getOrStartProgress(harvester)
+                        .getCriterionProgress("harvest_08").isDone()
+                        && hoe.getDamageValue() == hoeDamage,
+                "Eight manual mature-crop harvests with Hoe must complete eight separate criteria without Hoe durability loss");
+
+        BlockState granite = Blocks.GRANITE.defaultBlockState();
+        BlockPos smsPos = h.absolutePos(new BlockPos(3, 1, 2));
+        level.setBlock(smsPos, granite, 3);
+        for (int i = 0; i < 16; i++) {
+            UtilityTalentProgressionService.recordManualBreakForGameTest(player, smsPos, granite, stonePickaxe);
+        }
+        var sms = level.getServer().getAdvancements().get(
+                Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/smart_mine_selector"));
+        h.assertTrue(sms != null && player.getAdvancements().getOrStartProgress(sms).isDone()
+                        && player.getAdvancements().getOrStartProgress(sms)
+                        .getCriterionProgress("smart_block_16").isDone(),
+                "SMS must award 16 independent tagged-block criteria with the matching Pickaxe/Shovel");
+
+        BlockState log = Blocks.OAK_LOG.defaultBlockState();
+        BlockPos logPos = h.absolutePos(new BlockPos(4, 1, 2));
+        level.setBlock(logPos, log, 3);
+        for (int i = 0; i < 24; i++) {
+            UtilityTalentProgressionService.recordManualBreakForGameTest(player, logPos, log, stoneAxe);
+        }
+        var timber = level.getServer().getAdvancements().get(
+                Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/timber"));
+        h.assertTrue(timber != null && !player.getAdvancements().getOrStartProgress(timber).isDone()
+                        && !UtilityTalentProgressionService.hasIronAxeForGameTest(player),
+                "Timber's 24-log counter cannot bypass its separate Iron Axe+ inventory criterion");
+        player.getInventory().setItem(3, new ItemStack(Items.IRON_AXE));
+        ToolTalentsService.unlockTalentsFromInventory(player);
+        h.assertTrue(player.getAdvancements().getOrStartProgress(timber).isDone(),
+                "Owning Iron Axe after 24 logs must complete Timber permanently");
+
+        BlockState ore = Blocks.COAL_ORE.defaultBlockState();
+        BlockPos orePos = h.absolutePos(new BlockPos(5, 1, 2));
+        level.setBlock(orePos, ore, 3);
+        for (int i = 0; i < 24; i++) {
+            UtilityTalentProgressionService.recordManualBreakForGameTest(player, orePos, ore, stonePickaxe);
+        }
+        var veinminer = level.getServer().getAdvancements().get(
+                Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/veinminer"));
+        h.assertTrue(veinminer != null && !player.getAdvancements().getOrStartProgress(veinminer).isDone()
+                        && !UtilityTalentProgressionService.hasIronPickaxeForGameTest(player),
+                "Veinminer requires both 24 ore and a separate Iron Pickaxe+ inventory criterion");
+        player.getInventory().setItem(4, new ItemStack(Items.IRON_PICKAXE));
+        ToolTalentsService.unlockTalentsFromInventory(player);
+        h.assertTrue(player.getAdvancements().getOrStartProgress(veinminer).isDone(),
+                "Owning Iron Pickaxe after 24 ores must complete Veinminer permanently");
+
+        var broadwork = level.getServer().getAdvancements().get(
+                Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/broadwork"));
+        h.assertTrue(broadwork != null && player.getAdvancements().getOrStartProgress(broadwork).isDone()
+                        && UtilityTalentProgressionService.progressForGameTest(player, "broadwork") == 2
+                        && UtilityTalentProgressionService.hasBroadworkToolForGameTest(player),
+                "Broadwork must unlock only after two other Utility talents and owning one of the four tool classes");
+        h.succeed();
+    }
+
+    @GameTest
+    public void utilityTalentNodeTooltipHasCompactShiftAndControlViews(GameTestHelper h) {
+        var progress = new UtilityTalentProgressClientState.Snapshot(true, 4, 9, 12, true, 6, false, 1, true);
+        var title = net.minecraft.network.chat.Component.literal("Harvester");
+        var description = net.minecraft.network.chat.Component.literal("Deskripsi lengkap talent");
+        var normal = TalentNodeTooltipFormatter.format(
+                "talent_tree/skill/utility/harvester", title, description, progress, false, false);
+        var full = TalentNodeTooltipFormatter.format(
+                "talent_tree/skill/utility/harvester", title, description, progress, true, false);
+        var requirements = TalentNodeTooltipFormatter.format(
+                "talent_tree/skill/utility/harvester", title, description, progress, false, true);
+        var timberRequirements = TalentNodeTooltipFormatter.format(
+                "talent_tree/skill/utility/timber", net.minecraft.network.chat.Component.literal("Timber"),
+                description, progress, false, true);
+        h.assertTrue(normal.size() == 4 && normal.get(1).getString().contains("Panen")
+                        && normal.get(2).getString().contains("Left Shift")
+                        && normal.get(3).getString().contains("Left Ctrl"),
+                "Default hover must show only title, one-line summary, and two short modifier hints");
+        h.assertTrue(full.size() == 2 && full.get(1).getString().equals("Deskripsi lengkap talent"),
+                "Left Shift hover must show the full description without the requirements list");
+        h.assertTrue(requirements.size() == 3 && requirements.get(2).getString().contains("4/8"),
+                "Left Ctrl hover must show a separate per-criterion count");
+        h.assertTrue(timberRequirements.size() == 4
+                        && timberRequirements.get(2).getString().contains("12/24")
+                        && timberRequirements.get(3).getString().contains("Iron Axe")
+                        && timberRequirements.get(3).getString().contains("Terpenuhi"),
+                "Left Ctrl must separate the block counter from the Iron Axe+ item-status criterion");
+        h.succeed();
+    }
+
+    @GameTest
+    public void broadworkMiningUsesEffectiveHardnessAndCompletesPlaneInSameTick(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        player.setYRot(270.0F);
+        player.setXRot(12.0F);
+        player.setShiftKeyDown(false);
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_PICKAXE));
         unlockToolTalent(level, player, "broadwork");
-        BroadworkService.setEnabledForGameTest(player, true);
         BlockPos center = h.absolutePos(new BlockPos(5, 2, 5));
-        List<BlockPos> area = BroadworkService.collectAreaForGameTest(center, player.getYRot(),
-                player.getXRot(), BroadworkOrientationMode.AUTO, Direction.UP);
+        List<BlockPos> area = BroadworkService.collectAreaForGameTest(
+                center, player.getYRot(), player.getXRot(), BroadworkOrientationMode.AUTO, Direction.UP);
         for (BlockPos pos : area) level.setBlock(pos, Blocks.STONE.defaultBlockState(), 3);
         player.setPos(center.getX() - 2.5D, center.getY(), center.getZ() + 0.5D);
         h.assertTrue(BroadworkService.targetFaceForGameTest(player, center) == Direction.UP,
                 "Mining test must target the center block's UP face from a shallow angle");
-        h.assertTrue(BroadworkService.startMiningForGameTest(player, center, Direction.UP),
-                "Broadwork must start a nine-cell mining session");
-        float oneCellProgress = level.getBlockState(center).getDestroyProgress(player, level, center);
-        float expectedCombined = oneCellProgress / 9.0F;
-        h.assertTrue(BroadworkService.miningCellCountForGameTest(player) == 9
-                        && Math.abs(BroadworkService.miningCombinedProgressForGameTest(player) - expectedCombined) < 1.0E-5F,
-                "Nine identical valid cells must divide one-cell progress by nine; expected="
-                        + expectedCombined + ", actual=" + BroadworkService.miningCombinedProgressForGameTest(player));
-        BroadworkService.tickMiningForGameTest(player);
-        h.assertTrue(Math.abs(BroadworkService.miningAccumulatedProgressForGameTest(player) - expectedCombined) < 1.0E-5F
-                        && area.stream().allMatch(pos -> !level.getBlockState(pos).isAir()),
-                "All nine crack stages must advance together without breaking a cell early");
-        h.assertTrue(BroadworkService.handleMiningAction(player, center,
-                        net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK,
-                        Direction.UP)
-                        && BroadworkService.hasMiningSessionForGameTest(player),
-                "Vanilla single-block STOP must not cancel the slower combined 3x3 accumulator");
-        h.assertTrue(BroadworkService.handleMiningAction(player, center,
-                        net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK,
-                        Direction.UP)
-                        && !BroadworkService.hasMiningSessionForGameTest(player),
-                "Releasing the mouse (ABORT) must clear the mining session");
-        h.assertTrue(BroadworkService.startMiningForGameTest(player, center, Direction.UP),
-                "Broadwork must restart after a released click");
-        int ticks = 0;
-        while (BroadworkService.hasMiningSessionForGameTest(player) && ticks < 300) {
-            BroadworkService.tickMiningForGameTest(player); ticks++;
-        }
-        h.assertTrue(ticks >= 9 && ticks < 300 && area.stream().allMatch(pos -> level.getBlockState(pos).isAir()),
-                "Nine identical blocks must require combined nine-block progress; ticks=" + ticks);
+
+        BroadworkService.setEnabledForGameTest(player, false);
+        float baseTargetProgress = level.getBlockState(center).getDestroyProgress(player, level, center);
+        BroadworkService.setEnabledForGameTest(player, true);
+        List<BlockPos> validCells = BroadworkMiningScaling.collectValidCells(player, level, center);
+        float scaledTargetProgress = level.getBlockState(center).getDestroyProgress(player, level, center);
+        h.assertTrue(validCells.size() == 9
+                        && Math.abs(scaledTargetProgress - baseTargetProgress / 9.0F) < 1.0E-5F,
+                "Nine identical valid cells must scale vanilla target destroy progress by 1/9; cells="
+                        + validCells.size() + ", base=" + baseTargetProgress + ", scaled=" + scaledTargetProgress);
+
+        float[] mixedProgress = new float[]{0.20F, 0.05F, 0.05F, 0.05F, 0.05F, 0.05F, 0.05F, 0.05F, 0.05F};
+        float combined = BroadworkMiningScaling.combinedProgressForGameTest(mixedProgress);
+        float scale = BroadworkMiningScaling.scaleForGameTest(mixedProgress[0], mixedProgress);
+        h.assertTrue(combined < 0.05F && scale < 0.25F
+                        && Math.abs(BroadworkMiningScaling.scaledProgressForGameTest(
+                                mixedProgress[0], mixedProgress) - combined) < 1.0E-6F,
+                "A soft target must be scaled to reciprocal total time and cannot accelerate harder neighbors");
+
+        // The vanilla target has completed its scaled progress. The server tail job must
+        // break all eight neighbors in the same server tick, never leaving a visible ghost plane.
+        BroadworkService.prepareBreakForGameTest(player, center, Direction.UP);
+        level.destroyBlock(center, false);
+        BroadworkService.onVanillaBlockBreakCompleted(player, center, true);
+        BroadworkService.processJobForGameTest(player);
+        h.assertTrue(!BroadworkService.hasActiveJobForGameTest(player)
+                        && area.stream().allMatch(pos -> level.getBlockState(pos).isAir()),
+                "Target and all eight selected cells must be air after one server-tick completion pass");
+
         for (BlockPos pos : area) level.setBlock(pos, Blocks.DEEPSLATE.defaultBlockState(), 3);
         level.setBlock(center, Blocks.STONE.defaultBlockState(), 3);
-        h.assertTrue(BroadworkService.startMiningForGameTest(player, center, Direction.UP),
-                "Mixed-hardness 3x3 plane must start mining from its soft center");
-        float soft = level.getBlockState(center).getDestroyProgress(player, level, center);
-        float hard = level.getBlockState(area.get(1)).getDestroyProgress(player, level, area.get(1));
-        float mixed = BroadworkService.miningCombinedProgressForGameTest(player);
-        h.assertTrue(BroadworkService.miningCellCountForGameTest(player) == 9 && soft > hard && mixed < hard,
-                "The actual eight hard neighbors plus one soft center must use reciprocal total-time progress; soft="
-                        + soft + ", hard=" + hard + ", combined=" + mixed);
-        BroadworkService.tickMiningForGameTest(player);
-        h.assertTrue(Math.abs(BroadworkService.miningAccumulatedProgressForGameTest(player) - mixed) < 1.0E-5F
-                        && area.stream().allMatch(pos -> !level.getBlockState(pos).isAir()),
-                "A soft center must not complete or accelerate any of the eight harder cells");
-        BroadworkService.handleMiningHoldForGameTest(player, false, center);
-        h.assertTrue(!BroadworkService.hasMiningSessionForGameTest(player),
-                "Releasing the mouse must immediately clear the combined progress session");
+        BroadworkService.setEnabledForGameTest(player, false);
+        float softBase = level.getBlockState(center).getDestroyProgress(player, level, center);
+        float hardBase = level.getBlockState(area.get(1)).getDestroyProgress(player, level, area.get(1));
+        BroadworkService.setEnabledForGameTest(player, true);
+        float mixedTarget = level.getBlockState(center).getDestroyProgress(player, level, center);
+        float expectedMixed = BroadworkMiningScaling.combinedProgressForGameTest(
+                softBase, hardBase, hardBase, hardBase, hardBase, hardBase, hardBase, hardBase, hardBase);
+        h.assertTrue(softBase > hardBase && mixedTarget < hardBase
+                        && Math.abs(mixedTarget - expectedMixed) < 1.0E-5F,
+                "A soft center must not make the eight Deepslate neighbors mine faster; center="
+                        + mixedTarget + ", expected=" + expectedMixed + ", hardBase=" + hardBase);
         BroadworkService.clearForGameTest(player);
         h.succeed();
     }
@@ -1286,7 +1394,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         var holder = level.getServer().getAdvancements().get(
                 Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/" + talent));
         if (holder == null) throw new IllegalStateException("Missing tool Talent advancement: " + talent);
-        player.getAdvancements().award(holder, "unlock");
+        UtilityTalentProgressionService.completeForGameTest(level, player, talent);
     }
 
     private static boolean destroyBlockThroughGameMode(ServerPlayer player, BlockPos pos) {

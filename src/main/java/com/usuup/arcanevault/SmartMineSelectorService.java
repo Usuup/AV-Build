@@ -251,6 +251,7 @@ public final class SmartMineSelectorService {
             List<ItemStack> drops = Block.getDrops(state, job.level, pos, blockEntity, player, job.tool.copy());
             if (!job.level.destroyBlock(pos, false)) continue;
 
+            UtilityTalentProgressionService.recordSmsChainBlock(player, state, player.getMainHandItem());
             spawnDrops(job.level, job.origin, drops);
             state.spawnAfterBreak(job.level, pos, job.tool.copy(), true);
             job.processed++;
