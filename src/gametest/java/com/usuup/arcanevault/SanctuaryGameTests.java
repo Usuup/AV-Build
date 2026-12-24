@@ -2,6 +2,7 @@ package com.usuup.arcanevault;
 
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.lang.reflect.Method;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
@@ -21,13 +22,14 @@ import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
-import net.minecraft.gametest.framework.GameTest;
+import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 import java.io.IOException;
 import java.io.Reader;
 
-public final class SanctuaryGameTests {
+public final class SanctuaryGameTests implements CustomTestMethodInvoker {
     private static final Identifier SANCTUARY_ID =
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "sanctuary");
     private static final ResourceKey<Structure> SANCTUARY_KEY =
@@ -46,11 +48,8 @@ public final class SanctuaryGameTests {
             TagKey.create(Registries.BIOME,
                     Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "has_structure/sanctuary"));
 
-    private SanctuaryGameTests() {
-    }
-
     @GameTest
-    public static void sanctuaryWorldgenRegistriesAndVanillaLocateAreAvailable(GameTestHelper helper) {
+    public void sanctuaryWorldgenRegistriesAndVanillaLocateAreAvailable(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         var structureRegistry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
         var structureHolder = structureRegistry.get(SANCTUARY_KEY);
@@ -79,7 +78,7 @@ public final class SanctuaryGameTests {
     }
 
     @GameTest
-    public static void sanctuaryWorldgenJsonUsesSurfaceMinusOneAndRigidTemplate(GameTestHelper helper) {
+    public void sanctuaryWorldgenJsonUsesSurfaceMinusOneAndRigidTemplate(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         JsonObject structure = readJson(level, "worldgen/structure/sanctuary.json");
         helper.assertTrue(structure.getAsJsonObject("start_height").get("absolute").getAsInt() == -1,
@@ -100,7 +99,7 @@ public final class SanctuaryGameTests {
     }
 
     @GameTest
-    public static void sanctuarySpawnExclusionKeepsWorldSpawnClearByOneThousandBlocks(GameTestHelper helper) {
+    public void sanctuarySpawnExclusionKeepsWorldSpawnClearByOneThousandBlocks(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         JsonObject sanctuarySet = readJson(level, "worldgen/structure_set/sanctuary.json");
         JsonObject placement = sanctuarySet.getAsJsonObject("placement");
@@ -126,7 +125,7 @@ public final class SanctuaryGameTests {
     }
 
     @GameTest
-    public static void sanctuaryTemplateKeepsItsEntityAndDoesNotDuplicateTheSwordDisplay(GameTestHelper helper) {
+    public void sanctuaryTemplateKeepsItsEntityAndDoesNotDuplicateTheSwordDisplay(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         StructureTemplateManager manager = level.getServer().getStructureTemplateManager();
         StructureTemplate template = manager.get(SANCTUARY_ID).orElseThrow(
@@ -151,7 +150,7 @@ public final class SanctuaryGameTests {
     }
 
     @GameTest
-    public static void sanctuarySupportColumnsFillOnlyAirAndStopAtFirstSolidBlock(GameTestHelper helper) {
+    public void sanctuarySupportColumnsFillOnlyAirAndStopAtFirstSolidBlock(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos base = helper.absolutePos(new BlockPos(2, 6, 2));
         BlockPos firstSolid = base.below(4);
@@ -173,7 +172,7 @@ public final class SanctuaryGameTests {
     }
 
     @GameTest
-    public static void sanctuaryMarkerDetectionUsesActualCryingObsidianY(GameTestHelper helper) {
+    public void sanctuaryMarkerDetectionUsesActualCryingObsidianY(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos marker = helper.absolutePos(new BlockPos(2, 9, 2));
         BlockPos unrelated = helper.absolutePos(new BlockPos(4, 9, 2));
@@ -191,6 +190,11 @@ public final class SanctuaryGameTests {
         helper.assertTrue(!SanctuaryService.isGateAnchorAt(level, unrelated),
                 "Unregistered crying obsidian must not be treated as a Sanctuary marker");
         helper.succeed();
+    }
+
+    @Override
+    public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
+        method.invoke(this, helper);
     }
 
     private static JsonObject readJson(ServerLevel level, String path) {
