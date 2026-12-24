@@ -34,13 +34,9 @@ public final class ToolTalentPreviewRenderer {
                 return;
             }
 
-            if (ToolTalentPreviewClientState.mode() == ToolTalentPreviewPayload.MODE_BROADWORK) {
-                BlockPos origin = preview.get(0);
-                preview = preview.stream()
-                        .filter(pos -> BroadworkVisibility.isVisible(minecraft.level, minecraft.player, origin, pos))
-                        .toList();
-                if (preview.isEmpty()) return;
-            }
+            // Broadwork previews are already filtered server-side with the exact plane,
+            // hit face, and multi-point visibility rules. A second generic ray test here
+            // incorrectly hides adjacent cells in a horizontal floor selection.
 
             int color = switch (ToolTalentPreviewClientState.mode()) {
                 case ToolTalentPreviewPayload.MODE_TIMBER,
