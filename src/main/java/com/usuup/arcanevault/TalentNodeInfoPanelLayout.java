@@ -6,7 +6,7 @@ import java.util.List;
 /** Pure layout/state math for the Talent node information panel; safe for server GameTests. */
 public final class TalentNodeInfoPanelLayout {
     public static final int DEFAULT_WIDTH = 168;
-    public static final int DEFAULT_HEIGHT = 112;
+    public static final int DEFAULT_HEIGHT = 96;
     public static final int OUTER_MARGIN = 4;
     public static final int INNER_PADDING = 6;
     public static final int HEADER_HEIGHT = 24;
