@@ -78,8 +78,7 @@ public final class SanctuaryService {
         dispatcher.register(Commands.literal("arcanevault")
                 .then(Commands.literal("sanctuary")
                         .then(Commands.literal("locate")
-                                .requires(source -> source.hasPermission(2))
-                                .executes(SanctuaryService::locate))));
+                                .executes(context -> locate(context.getSource())))));
     }
 
     private static int locate(CommandSourceStack source) {
