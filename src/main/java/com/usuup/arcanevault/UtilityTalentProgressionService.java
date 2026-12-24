@@ -164,7 +164,7 @@ public final class UtilityTalentProgressionService {
         AdvancementProgress progress = player.getAdvancements().getOrStartProgress(holder);
         for (int i = 1; i <= total; i++) {
             String criterion = prefix + String.format(Locale.ROOT, "%02d", i);
-            var criterionProgress = progress.getCriterionProgress(criterion);
+            var criterionProgress = progress.getCriterion(criterion);
             if (criterionProgress != null && !criterionProgress.isDone()) {
                 player.getAdvancements().award(holder, criterion);
                 return true;
@@ -176,7 +176,7 @@ public final class UtilityTalentProgressionService {
     private static boolean awardCriterion(ServerPlayer player, Identifier id, String criterion) {
         AdvancementHolder holder = holder(player, id);
         if (holder == null) return false;
-        var criterionProgress = player.getAdvancements().getOrStartProgress(holder).getCriterionProgress(criterion);
+        var criterionProgress = player.getAdvancements().getOrStartProgress(holder).getCriterion(criterion);
         if (criterionProgress == null || criterionProgress.isDone()) return false;
         return player.getAdvancements().award(holder, criterion);
     }
@@ -194,7 +194,7 @@ public final class UtilityTalentProgressionService {
     private static boolean criterionDone(ServerPlayer player, Identifier id, String criterion) {
         AdvancementHolder holder = holder(player, id);
         if (holder == null) return false;
-        var progress = player.getAdvancements().getOrStartProgress(holder).getCriterionProgress(criterion);
+        var progress = player.getAdvancements().getOrStartProgress(holder).getCriterion(criterion);
         return progress != null && progress.isDone();
     }
     private static int count(ServerPlayer player, Identifier id, String prefix, int total) {
@@ -203,7 +203,7 @@ public final class UtilityTalentProgressionService {
         AdvancementProgress progress = player.getAdvancements().getOrStartProgress(holder);
         int result = 0;
         for (int i = 1; i <= total; i++) {
-            var criterionProgress = progress.getCriterionProgress(prefix + String.format(Locale.ROOT, "%02d", i));
+            var criterionProgress = progress.getCriterion(prefix + String.format(Locale.ROOT, "%02d", i));
             if (criterionProgress != null && criterionProgress.isDone()) result++;
         }
         return result;

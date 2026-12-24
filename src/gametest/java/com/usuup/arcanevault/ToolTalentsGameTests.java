@@ -1240,7 +1240,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                 Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/harvester"));
         h.assertTrue(harvester != null && player.getAdvancements().getOrStartProgress(harvester).isDone()
                         && player.getAdvancements().getOrStartProgress(harvester)
-                        .getCriterionProgress("harvest_08").isDone()
+                        .getCriterion("harvest_08").isDone()
                         && hoe.getDamageValue() == hoeDamage,
                 "Eight manual mature-crop harvests with Hoe must complete eight separate criteria without Hoe durability loss");
 
@@ -1254,7 +1254,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                 Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/smart_mine_selector"));
         h.assertTrue(sms != null && player.getAdvancements().getOrStartProgress(sms).isDone()
                         && player.getAdvancements().getOrStartProgress(sms)
-                        .getCriterionProgress("smart_block_16").isDone(),
+                        .getCriterion("smart_block_16").isDone(),
                 "SMS must award 16 independent tagged-block criteria with the matching Pickaxe/Shovel");
 
         BlockState log = Blocks.OAK_LOG.defaultBlockState();

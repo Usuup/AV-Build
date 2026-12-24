@@ -2002,3 +2002,26 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 - **AV-038:** retains AUTO/HORIZONTAL/VERTICAL geometry, Ctrl chord routing through the registered remappable KeyMapping, and multi-point plane visibility. AV-039 adds the missing held-click lifecycle rather than replacing those rules.
 - **AV-039:** vanilla STOP is a single-block prediction completion, not a reliable release event. Future continuous client actions must use explicit heartbeat/release state and server-side timeout cleanup.
 - **General prevention:** separate client input state from server gameplay authority; verify actual geometry and actual mixed-cell sessions in GameTests; report CI, artifact inspection, and manual gameplay evidence separately.
+
+
+## AV-040 — Broadwork A6 effective-hardness pipeline
+
+- The A6 design replaces the prior client heartbeat / accumulated mining session described in AV-039. Do not reintroduce `BroadworkMiningHoldPayload` or `ServerPlayerGameModeBroadworkMiningMixin`.
+- Apply the reciprocal total-time scale directly to vanilla `BlockStateBase.getDestroyProgress` on both client and server: `combined = 1 / sum(1 / baseProgress_i)`, `scale = min(1, combined / baseTargetProgress)`.
+- Use one shared valid-cell calculation for tool compatibility, base progress greater than zero, orientation, and multi-point visibility. Mirror server `destroyBlockProgress` stages 0..9 to those cells and clear with -1.
+- The vanilla center block completes only after the effective hardness reaches its threshold; the server tail processes the selected surrounding cells in the same server tick. Keep the centralized durability helper and `Block.getDrops()` Silk Touch/Fortune path.
+- Test the actual mixed-hardness runtime path and same-tick 3x3 completion, not only the reciprocal formula.
+
+## AV-041 — Minecraft 26.3 AdvancementProgress accessor name
+
+- Initial A6 CI compile failed because the implementation used `AdvancementProgress.getCriterionProgress(String)`, which is not the Mojang-mapped method name in Minecraft 26.3.
+- The correct mapped accessor is `getCriterion(String)`; update all progression and GameTest reads to use it.
+- Verify mapped API names against the exact Minecraft version before coding. Do not infer method names from older Yarn/Forge mappings.
+
+## Rangkuman & Hubungan Antar-Kesalahan — Broadwork A6
+
+- **AV-038:** AUTO/HORIZONTAL/VERTICAL geometry, remappable Ctrl chord, and multi-point plane visibility remain unchanged.
+- **AV-039:** records the previous heartbeat-based attempt and remains historical; A6 replaces that lifecycle with vanilla destroy-progress scaling and mirrored crack stages.
+- **AV-040:** defines the shared effective-hardness formula and same-tick 3x3 completion.
+- **AV-041:** enforces target-version Mojang API verification for advancement criterion access.
+- **AV-029 / AV-031:** continue to govern centralized durability protection, GameMode-backed break tests, Silk Touch/Fortune drops, and source/mirror synchronization.
