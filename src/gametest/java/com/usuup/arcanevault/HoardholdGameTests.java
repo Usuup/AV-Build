@@ -322,7 +322,7 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
 
 
     @GameTest
-    public void groundItemClumpLabelUsesVanillaColorsOnlyWhenTargeted(GameTestHelper h) {
+    public void groundItemClumpLabelUsesWhiteAndGoldWithoutTouchingCustomName(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos pos = h.absolutePos(new BlockPos(1, 1, 1));
         ItemEntity pile = new ItemEntity(level, pos.getX(), pos.getY(), pos.getZ(),
@@ -332,7 +332,7 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
 
         Component label = GroundItemClumpLabelFormatter.format(pile);
         h.assertTrue(label != null && label.getString().equals("Grass Block x512"),
-                "Clump label must show the item name followed by x<Total>");
+                "The label must format the item name followed by x<Total>");
         h.assertTrue(label.getStyle().getColor() != null
                         && label.getStyle().getColor().getValue() == 0xFFFFFF,
                 "The item name must use ChatFormatting.WHITE / 0xFFFFFF");
@@ -342,20 +342,85 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
                         && label.getSiblings().get(0).getString().equals(" x512"),
                 "The quantity suffix must use ChatFormatting.GOLD / 0xFFAA00");
 
-        h.assertTrue(GroundItemClumpLabelFormatter.shouldDisplay(pile, true, 25.0D),
-                "The label must be enabled while the player targets the clump in normal view distance");
-        h.assertTrue(!GroundItemClumpLabelFormatter.shouldDisplay(pile, false, 25.0D)
-                        && !GroundItemClumpLabelFormatter.shouldDisplay(pile, true, 4096.0D),
-                "The label must be hidden when not targeted or at/over the normal 64-block name-tag distance");
-
         GroundItemClumpService.setTotalCountForGameTest(pile, 64);
-        h.assertTrue(!GroundItemClumpLabelFormatter.shouldDisplay(pile, true, 1.0D),
-                "The label must be hidden when the total does not exceed the vanilla stack maximum");
+        h.assertTrue(!GroundItemClumpLabelFormatter.shouldDisplay(pile),
+                "The label must not appear when total does not exceed getMaxStackSize()");
         GroundItemClumpService.setTotalCountForGameTest(pile, 512);
-        pile.setCustomName(Component.literal("Keep my custom name"));
-        h.assertTrue(GroundItemClumpLabelFormatter.format(pile) == null
-                        && pile.getCustomName().getString().equals("Keep my custom name"),
-                "The built-in clump label must not replace or mutate an ItemEntity customName");
+        pile.setCustomName(Component.literal("Vanilla custom name"));
+        Component customNamedLabel = GroundItemClumpLabelFormatter.format(pile);
+        h.assertTrue(customNamedLabel != null && customNamedLabel.getString().equals("Grass Block x512")
+                        && pile.getCustomName().getString().equals("Vanilla custom name"),
+                "The separate clump label must not write, replace, or suppress the vanilla customName");
+        h.succeed();
+    }
+
+    @GameTest
+    public void groundItemClumpRaycastRejectsItemsOccludedBySolidBlocks(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        player.setPos(origin.getX() + 0.5D, origin.getY() + 1.0D, origin.getZ() + 0.5D);
+        player.setYRot(0.0F);
+        player.setXRot(0.0F);
+
+        ItemEntity pile = new ItemEntity(level, player.getX(), player.getY() + 1.5D,
+                player.getZ() + 4.5D, new ItemStack(Items.DIAMOND, 64));
+        level.addFreshEntity(pile);
+        GroundItemClumpService.setTotalCountForGameTest(pile, 200);
+        level.setBlock(new BlockPos(origin.getX(), origin.getY() + 2, origin.getZ() + 2),
+                Blocks.STONE.defaultBlockState(), 3);
+
+        h.assertTrue(GroundItemClumpRaycast.findTarget(level, player, 1.0F) == null,
+                "A solid block hit at or before the ItemEntity intersection must reject the item label");
+        h.assertTrue(!GroundItemClumpRaycast.isStrictlyVisible(2.0D, 4.0D, true)
+                        && !GroundItemClumpRaycast.isStrictlyVisible(3.0D, 3.0D, true),
+                "hitBlockDist <= hitItemDist must always be treated as occluded");
+        h.succeed();
+    }
+
+    @GameTest
+    public void groundItemClumpRaycastFindsDirectlyVisibleItemWithinSixBlocks(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        player.setPos(origin.getX() + 0.5D, origin.getY() + 1.0D, origin.getZ() + 0.5D);
+        player.setYRot(0.0F);
+        player.setXRot(0.0F);
+
+        ItemEntity pile = new ItemEntity(level, player.getX(), player.getY() + 1.5D,
+                player.getZ() + 5.5D, new ItemStack(Items.DIAMOND, 64));
+        level.addFreshEntity(pile);
+        GroundItemClumpService.setTotalCountForGameTest(pile, 200);
+
+        h.assertTrue(GroundItemClumpRaycast.findTarget(level, player, 1.0F) == pile,
+                "A directly visible clump intersected within the six-block ray must be selected");
+        h.assertTrue(GroundItemClumpRaycast.isStrictlyVisible(0.0D, 6.0D, false),
+                "An item intersection at the six-block endpoint is allowed when no block is hit");
+        h.succeed();
+    }
+
+    @GameTest
+    public void groundItemClumpClientTotalCacheUpdatesAndCleansUp(GameTestHelper h) {
+        GroundItemClumpClientCache.clear();
+        GroundItemClumpClientCache.update(42, 200);
+        h.assertTrue(Integer.valueOf(200).equals(GroundItemClumpClientCache.get(42)),
+                "The client cache must accept the initial tracking payload total");
+        GroundItemClumpClientCache.update(42, 300);
+        h.assertTrue(Integer.valueOf(300).equals(GroundItemClumpClientCache.get(42)),
+                "The client cache must replace its value when the server sends a changed total");
+        GroundItemClumpClientCache.remove(42);
+        h.assertTrue(GroundItemClumpClientCache.get(42) == null,
+                "Entity unload/discard cleanup must remove the cached total");
+        GroundItemClumpClientCache.update(42, 512);
+        GroundItemClumpClientCache.update(42, 0);
+        h.assertTrue(Integer.valueOf(0).equals(GroundItemClumpClientCache.get(42)),
+                "A zero-total discard payload must suppress stale totals until unload cleanup");
+        GroundItemClumpClientCache.remove(42);
+        h.assertTrue(GroundItemClumpClientCache.get(42) == null,
+                "Entity unload/discard cleanup must remove the zero-total cache entry");
+        GroundItemClumpClientCache.clear();
+        h.assertTrue(GroundItemClumpClientCache.sizeForGameTest() == 0,
+                "Disconnect cleanup must clear all cached clump totals");
         h.succeed();
     }
 

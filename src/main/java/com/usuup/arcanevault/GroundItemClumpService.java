@@ -45,8 +45,10 @@ public final class GroundItemClumpService {
         int visible = entity.getItem().getCount();
         if (!isEnabled()) return visible;
         int synced = ((ItemEntityClumpAccess) entity).arcanevault$getSyncedClumpCount();
-        if (entity.level().isClientSide() && synced > visible) {
-            return Math.min(MAX_CLUMP_COUNT, synced);
+        if (entity.level().isClientSide()) {
+            Integer cached = GroundItemClumpClientCache.get(entity.getId());
+            if (cached != null) return Math.max(visible, Math.min(MAX_CLUMP_COUNT, cached));
+            if (synced > visible) return Math.min(MAX_CLUMP_COUNT, synced);
         }
         int stored = entity.getAttachedOrElse(TOTAL_COUNT, visible);
         return Math.max(visible, Math.min(MAX_CLUMP_COUNT, stored));

@@ -51,8 +51,7 @@
     "PlayerRendererOathstrikeParryMixin",
     "MinecraftOathstrikeLungeMixin",
     "AnvilScreenMixin",
-    "AdvancementsScreenTalentInfoPanelMixin",
-    "GroundItemClumpNameTagMixin"
+    "AdvancementsScreenTalentInfoPanelMixin"
   ],
   "injectors": {
     "defaultRequire": 1
