@@ -214,8 +214,7 @@ public final class HoardholdService {
             while (count > 0) {
                 int amount = Math.min(count, drawer.item().getMaxStackSize());
                 ItemStack offered = drawer.item().copyWithCount(amount);
-                player.getInventory().add(offered);
-                int moved = amount - (offered.isEmpty() ? 0 : offered.getCount());
+                int moved = insertIntoMainInventory(player, offered);
                 if (moved <= 0) break;
                 count -= moved;
                 changed = true;
@@ -231,6 +230,31 @@ public final class HoardholdService {
             player.getInventory().setChanged();
             player.containerMenu.broadcastChanges();
         }
+    }
+
+    /** Insert reserve items into the 36 main inventory slots only, never armor or offhand. */
+    private static int insertIntoMainInventory(ServerPlayer player, ItemStack offered) {
+        if (offered == null || offered.isEmpty()) return 0;
+        int initial = offered.getCount();
+        var inventory = player.getInventory();
+
+        for (int slot = 0; slot < 36 && !offered.isEmpty(); slot++) {
+            ItemStack existing = inventory.getItem(slot);
+            if (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, offered)) continue;
+            int space = existing.getMaxStackSize() - existing.getCount();
+            int moved = Math.min(Math.max(0, space), offered.getCount());
+            if (moved <= 0) continue;
+            existing.grow(moved);
+            offered.shrink(moved);
+        }
+
+        for (int slot = 0; slot < 36 && !offered.isEmpty(); slot++) {
+            if (!inventory.getItem(slot).isEmpty()) continue;
+            int moved = Math.min(offered.getCount(), offered.getMaxStackSize());
+            inventory.setItem(slot, offered.copyWithCount(moved));
+            offered.shrink(moved);
+        }
+        return initial - offered.getCount();
     }
 
     /** Captures marked talent drops: inventory first, then Hoardhold drawers; the rest stays on the ground. */
