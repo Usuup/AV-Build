@@ -9,6 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 
@@ -145,8 +146,13 @@ public final class GroundItemClumpService {
         while (remaining > 0) {
             int amount = Math.min(remaining, template.getMaxStackSize());
             ItemStack attempt = template.copyWithCount(amount);
-            player.getInventory().add(attempt);
-            int moved = amount - (attempt.isEmpty() ? 0 : attempt.getCount());
+            int moved;
+            if (player instanceof ServerPlayer serverPlayer) {
+                moved = HoardholdService.insertIntoMainInventory(serverPlayer, attempt);
+            } else {
+                player.getInventory().add(attempt);
+                moved = amount - (attempt.isEmpty() ? 0 : attempt.getCount());
+            }
             if (moved <= 0) break;
             remaining -= moved;
             pickedUp += moved;

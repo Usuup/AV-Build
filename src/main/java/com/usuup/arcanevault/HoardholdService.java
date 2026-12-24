@@ -233,7 +233,7 @@ public final class HoardholdService {
     }
 
     /** Insert reserve items into the 36 main inventory slots only, never armor or offhand. */
-    private static int insertIntoMainInventory(ServerPlayer player, ItemStack offered) {
+    public static int insertIntoMainInventory(ServerPlayer player, ItemStack offered) {
         if (offered == null || offered.isEmpty()) return 0;
         int initial = offered.getCount();
         var inventory = player.getInventory();
@@ -268,8 +268,7 @@ public final class HoardholdService {
         while (remaining > 0) {
             int amount = Math.min(remaining, template.getMaxStackSize());
             ItemStack offered = template.copyWithCount(amount);
-            player.getInventory().add(offered);
-            int movedToInventory = amount - (offered.isEmpty() ? 0 : offered.getCount());
+            int movedToInventory = insertIntoMainInventory(player, offered);
             remaining -= movedToInventory;
             accepted += movedToInventory;
 
