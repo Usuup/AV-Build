@@ -6,11 +6,6 @@
     }
   ],
   "placement": {
-    "type": "minecraft:concentric_rings",
-    "salt": 1745611,
-    "distance": 4,
-    "spread": 16,
-    "count": 290,
-    "preferred_biomes": "#minecraft:is_overworld"
+    "type": "minecraft:dimension_origin"
   }
 }

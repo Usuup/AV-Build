@@ -912,12 +912,8 @@ def validate_sanctuary_worldgen(root: Path) -> None:
     spawn_set_path = data / "worldgen" / "structure_set" / "spawn_exclusion.json"
     spawn_set = require_object(load_json(spawn_set_path), str(spawn_set_path))
     spawn_placement = require_object(spawn_set.get("placement"), f"{spawn_set_path}.placement")
-    require(spawn_placement.get("type") == "minecraft:concentric_rings"
-            and spawn_placement.get("distance") == 4
-            and spawn_placement.get("spread") == 16
-            and spawn_placement.get("count") == 290
-            and spawn_placement.get("preferred_biomes") == "#minecraft:is_overworld",
-            f"{spawn_set_path}: concentric-ring anchor layout no longer covers the 1,000-block spawn safety radius")
+    require(spawn_placement.get("type") == "minecraft:dimension_origin",
+            f"{spawn_set_path}: spawn exclusion marker set must use a vanilla dimension_origin placement")
 
     anchor_path = data / "worldgen" / "structure" / "spawn_exclusion_anchor.json"
     anchor = require_object(load_json(anchor_path), str(anchor_path))
@@ -947,9 +943,18 @@ def validate_sanctuary_worldgen(root: Path) -> None:
         require("getStructureWithPieceAt" in service_text and "Blocks.CRYING_OBSIDIAN" in service_text
                 and ".isAir()" in service_text and "Blocks.STONE" in service_text
                 and "selectDynamicAnchor" in service_text
-                and "possibleStructureSets" in service_text and "getRingPositionsFor" in service_text
+                and "isSanctuaryPlacementAllowed" in service_text
+                and "SPAWN_EXCLUSION_SET_ID" in service_text
+                and "ServerWorldEvents.LOAD" in service_text
+                and "ServerTickEvents.START_SERVER_TICK" in service_text
                 and "SuggestCommand" in service_text,
                 f"{service_path}: dynamic marker detection or air-only stone support logic is missing")
+
+    exclusion_mixin_path = root.parent / "java" / "com" / "usuup" / "arcanevault" / "mixin" / "SanctuarySpawnExclusionZoneMixin.java"
+    mixin_config_path = root / "arcanevault.mixins.json"
+    require(exclusion_mixin_path.is_file()
+            and "SanctuarySpawnExclusionZoneMixin" in mixin_config_path.read_text(encoding="utf-8"),
+            f"{exclusion_mixin_path}: live Sanctuary spawn-exclusion mixin is missing from the common mixin config")
 
     initializer_path = root.parent / "java" / "com" / "usuup" / "arcanevault" / "ArcaneVault.java"
     if initializer_path.is_file():
@@ -961,7 +966,8 @@ def validate_sanctuary_worldgen(root: Path) -> None:
     if game_test_path.is_file():
         game_test_text = game_test_path.read_text(encoding="utf-8")
         require(game_test_text.count("@GameTest") >= 5
-                and "spawnExclusionFailureForGameTest" in game_test_text
+                and "applyInteractionsWithOtherStructures" in game_test_text
+                and "isSanctuaryPlacementAllowedForGameTest" in game_test_text
                 and ("isIgnoreEntities" in game_test_text or "ignoreEntities" in game_test_text)
                 and "fillSupportColumnBelowLowestBlockForGameTest" in game_test_text,
                 f"{game_test_path}: Sanctuary worldgen, entity, spawn, and support GameTests are incomplete")

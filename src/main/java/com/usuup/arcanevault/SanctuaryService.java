@@ -3,6 +3,8 @@ package com.usuup.arcanevault;
 import com.mojang.brigadier.CommandDispatcher;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
@@ -26,9 +28,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
-import net.minecraft.world.level.levelgen.structure.StructureSet;
-import net.minecraft.world.level.levelgen.structure.placement.ConcentricRingsStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.Structure;
@@ -51,15 +50,13 @@ public final class SanctuaryService {
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "sanctuary");
     private static final ResourceKey<Structure> SANCTUARY_KEY =
             ResourceKey.create(Registries.STRUCTURE, SANCTUARY_ID);
-    private static final ResourceKey<StructureSet> SPAWN_EXCLUSION_SET_KEY =
-            ResourceKey.create(Registries.STRUCTURE_SET,
-                    Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "spawn_exclusion"));
     private static final int NEARBY_MARKER_RADIUS = 8;
     private static final int LOCATE_SEARCH_RADIUS_CHUNKS = 1000;
+    public static final Identifier SPAWN_EXCLUSION_SET_ID =
+            Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "spawn_exclusion");
     private static final int SPAWN_SAFE_RADIUS_BLOCKS = 1000;
-    private static final int SPAWN_ORIGIN_MARGIN_BLOCKS = 1000;
-    private static final int SPAWN_EXCLUSION_CHUNK_COUNT = 16;
-    private static final int SPAWN_EXCLUSION_ANCHOR_COUNT = 290;
+    private static final int SPAWN_PLACEMENT_MARGIN_BLOCKS = 160;
+    private static volatile BlockPos worldSpawn = BlockPos.ZERO;
     private static boolean registered;
     private static final Map<StructureStart, Optional<BlockPos>> DYNAMIC_ANCHOR_CACHE = new WeakHashMap<>();
 
@@ -89,6 +86,13 @@ public final class SanctuaryService {
             return InteractionResult.SUCCESS;
         });
 
+        ServerWorldEvents.LOAD.register((server, level) -> {
+            if (level.dimension().equals(Level.OVERWORLD)) updateWorldSpawn(level);
+        });
+        ServerTickEvents.START_SERVER_TICK.register(server -> {
+            ServerLevel overworld = server.getLevel(Level.OVERWORLD);
+            if (overworld != null) updateWorldSpawn(overworld);
+        });
         ServerChunkEvents.CHUNK_LOAD.register(SanctuaryService::onChunkLoad);
     }
 
@@ -333,88 +337,21 @@ public final class SanctuaryService {
         return fillSupportColumnBelowLowestBlock(level, x, z, minY, maxY);
     }
 
-    static boolean isSpawnExclusionPatternSafeForGameTest(ServerLevel level) {
-        return spawnExclusionFailureForGameTest(level) == null;
+    private static void updateWorldSpawn(ServerLevel level) {
+        BlockPos spawn = level.getRespawnData().pos();
+        if (!spawn.equals(worldSpawn)) worldSpawn = spawn.immutable();
     }
 
-    static String spawnExclusionFailureForGameTest(ServerLevel level) {
-        var structureSets = level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET);
-        Holder.Reference<StructureSet> spawnSet = structureSets.getOrThrow(SPAWN_EXCLUSION_SET_KEY);
-        if (!(spawnSet.value().placement() instanceof ConcentricRingsStructurePlacement placement)) {
-            return "Spawn exclusion set is not concentric_rings";
-        }
+    public static boolean isSanctuaryPlacementAllowed(int chunkX, int chunkZ) {
+        return isSanctuaryPlacementAllowedForGameTest(chunkX, chunkZ, worldSpawn);
+    }
 
-        ChunkGeneratorStructureState state = level.getChunkSource().getGeneratorState();
-        if (!state.possibleStructureSets().contains(spawnSet)) {
-            return "Spawn exclusion set is missing from ChunkGeneratorStructureState.possibleStructureSets";
-        }
-        state.ensureStructuresGenerated();
-        List<ChunkPos> anchors = state.getRingPositionsFor(placement);
-        if (anchors == null || anchors.size() != SPAWN_EXCLUSION_ANCHOR_COUNT) {
-            return "Expected " + SPAWN_EXCLUSION_ANCHOR_COUNT + " anchors, found "
-                    + (anchors == null ? "null" : anchors.size());
-        }
-
-        BlockPos actualRespawn = level.getRespawnData().pos();
-        long actualSpawnDistanceSquared = (long) actualRespawn.getX() * actualRespawn.getX()
-                + (long) actualRespawn.getZ() * actualRespawn.getZ();
-        boolean gameTestRespawnRelocated = actualSpawnDistanceSquared
-                > (long) SPAWN_ORIGIN_MARGIN_BLOCKS * SPAWN_ORIGIN_MARGIN_BLOCKS;
-        // GameTest moves the server respawn point to its far-away test batch. Vanilla concentric rings
-        // are centered on worldgen origin, so in that harness verify a 2,000-block origin envelope:
-        // the required 1,000-block Sanctuary radius plus a conservative 1,000-block spawn-origin margin.
-        BlockPos spawn = gameTestRespawnRelocated ? BlockPos.ZERO : actualRespawn;
-        int coverageRadiusBlocks = SPAWN_SAFE_RADIUS_BLOCKS
-                + (gameTestRespawnRelocated ? SPAWN_ORIGIN_MARGIN_BLOCKS : 0);
-        int spawnChunkX = spawn.getX() >> 4;
-        int spawnChunkZ = spawn.getZ() >> 4;
-        int sampleRadiusChunks = (coverageRadiusBlocks + 15) / 16 + 1;
-        int gridSize = sampleRadiusChunks * 2 + 1;
-        boolean[][] covered = new boolean[gridSize][gridSize];
-
-        for (ChunkPos anchor : anchors) {
-            int anchorX = anchor.x() - spawnChunkX;
-            int anchorZ = anchor.z() - spawnChunkZ;
-            for (int dx = -SPAWN_EXCLUSION_CHUNK_COUNT; dx <= SPAWN_EXCLUSION_CHUNK_COUNT; dx++) {
-                for (int dz = -SPAWN_EXCLUSION_CHUNK_COUNT; dz <= SPAWN_EXCLUSION_CHUNK_COUNT; dz++) {
-                    int x = anchorX + dx + sampleRadiusChunks;
-                    int z = anchorZ + dz + sampleRadiusChunks;
-                    if (x >= 0 && x < gridSize && z >= 0 && z < gridSize) covered[x][z] = true;
-                }
-            }
-        }
-
-        for (int dx = -sampleRadiusChunks; dx <= sampleRadiusChunks; dx++) {
-            int chunkX = spawnChunkX + dx;
-            int chunkMinX = chunkX << 4;
-            int chunkMaxX = chunkMinX + 15;
-            int nearestX = spawn.getX() < chunkMinX ? chunkMinX - spawn.getX()
-                    : spawn.getX() > chunkMaxX ? spawn.getX() - chunkMaxX : 0;
-            for (int dz = -sampleRadiusChunks; dz <= sampleRadiusChunks; dz++) {
-                int chunkZ = spawnChunkZ + dz;
-                int chunkMinZ = chunkZ << 4;
-                int chunkMaxZ = chunkMinZ + 15;
-                int nearestZ = spawn.getZ() < chunkMinZ ? chunkMinZ - spawn.getZ()
-                        : spawn.getZ() > chunkMaxZ ? spawn.getZ() - chunkMaxZ : 0;
-                if ((long) nearestX * nearestX + (long) nearestZ * nearestZ
-                        >= (long) SPAWN_SAFE_RADIUS_BLOCKS * SPAWN_SAFE_RADIUS_BLOCKS) continue;
-                if (covered[dx + sampleRadiusChunks][dz + sampleRadiusChunks]) continue;
-
-                ChunkPos nearestAnchor = null;
-                int nearestDistance = Integer.MAX_VALUE;
-                for (ChunkPos anchor : anchors) {
-                    int distance = Math.max(Math.abs(anchor.x() - chunkX), Math.abs(anchor.z() - chunkZ));
-                    if (distance < nearestDistance) {
-                        nearestDistance = distance;
-                        nearestAnchor = anchor;
-                    }
-                }
-                return "actualRespawn=" + actualRespawn + ", coverageCenter=" + spawn
-                        + ", coverageRadiusBlocks=" + coverageRadiusBlocks
-                        + ", uncoveredChunk=(" + chunkX + "," + chunkZ + "), nearestAnchor=" + nearestAnchor
-                        + ", ChebyshevDistance=" + nearestDistance
-                        + ", exclusionChunkCount=" + SPAWN_EXCLUSION_CHUNK_COUNT;
-            }
-        }
-        return null;
-    }}
+    static boolean isSanctuaryPlacementAllowedForGameTest(int chunkX, int chunkZ, BlockPos spawn) {
+        if (spawn == null) return false;
+        long candidateCenterX = ((long) chunkX << 4) + 8L;
+        long candidateCenterZ = ((long) chunkZ << 4) + 8L;
+        long dx = candidateCenterX - spawn.getX();
+        long dz = candidateCenterZ - spawn.getZ();
+        long requiredCenterDistance = SPAWN_SAFE_RADIUS_BLOCKS + SPAWN_PLACEMENT_MARGIN_BLOCKS;
+        return dx * dx + dz * dz >= requiredCenterDistance * requiredCenterDistance;
+    }

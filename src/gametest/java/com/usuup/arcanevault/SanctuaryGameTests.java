@@ -12,6 +12,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Blocks;
@@ -27,6 +28,8 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.LiquidSetting
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import net.minecraft.world.level.levelgen.structure.placement.DimensionOriginStructurePlacement;
+import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -127,16 +130,37 @@ public final class SanctuaryGameTests implements CustomTestMethodInvoker {
 
         JsonObject spawnSet = readJson(level, "worldgen/structure_set/spawn_exclusion.json");
         JsonObject spawnPlacement = spawnSet.getAsJsonObject("placement");
-        helper.assertTrue("minecraft:concentric_rings".equals(spawnPlacement.get("type").getAsString()),
-                "Spawn exclusion anchors must use concentric rings around the worldgen origin with the conservative spawn margin");
-        helper.assertTrue(spawnPlacement.get("count").getAsInt() == 290
-                        && spawnPlacement.get("distance").getAsInt() == 4
-                        && spawnPlacement.get("spread").getAsInt() == 16,
-                "Spawn exclusion anchor rings no longer cover the required 1,000-block radius");
-        String exclusionFailure = SanctuaryService.spawnExclusionFailureForGameTest(level);
-        helper.assertTrue(exclusionFailure == null,
-                "Actual seed-specific concentric-ring anchors leave a chunk inside the 1,000-block world-spawn radius uncovered: "
-                        + exclusionFailure);
+        helper.assertTrue("minecraft:dimension_origin".equals(spawnPlacement.get("type").getAsString()),
+                "Spawn exclusion marker set must use a vanilla dimension_origin placement");
+        JsonObject spawnAnchor = readJson(level, "worldgen/structure/spawn_exclusion_anchor.json");
+        helper.assertTrue("minecraft:empty".equals(spawnAnchor.get("start_pool").getAsString()),
+                "Spawn exclusion marker must use minecraft:empty and place no blocks");
+
+        BlockPos spawn = level.getRespawnData().pos();
+        int spawnChunkX = spawn.getX() >> 4;
+        int spawnChunkZ = spawn.getZ() >> 4;
+        int nearChunkX = spawnChunkX + 71;
+        int farChunkX = spawnChunkX + 74;
+        helper.assertTrue(!SanctuaryService.isSanctuaryPlacementAllowedForGameTest(
+                        nearChunkX, spawnChunkZ, spawn),
+                "A Sanctuary candidate whose footprint can enter the 1,000-block spawn radius must be rejected");
+        helper.assertTrue(SanctuaryService.isSanctuaryPlacementAllowedForGameTest(
+                        farChunkX, spawnChunkZ, spawn),
+                "A Sanctuary candidate whose complete footprint is beyond 1,000 blocks should be allowed");
+        helper.assertTrue(!SanctuaryService.isSanctuaryPlacementAllowed(nearChunkX, spawnChunkZ),
+                "The server's cached world spawn must drive the live exclusion check");
+
+        var sanctuarySetHolder = level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET)
+                .getOrThrow(SANCTUARY_SET_KEY);
+        RandomSpreadStructurePlacement sanctuaryPlacement =
+                (RandomSpreadStructurePlacement) sanctuarySetHolder.value().placement();
+        ChunkGeneratorStructureState generatorState = level.getChunkSource().getGeneratorState();
+        helper.assertTrue(!sanctuaryPlacement.applyInteractionsWithOtherStructures(
+                        generatorState, nearChunkX, spawnChunkZ),
+                "Vanilla exclusion_zone hook must reject Sanctuary placements inside the spawn safety radius");
+        helper.assertTrue(sanctuaryPlacement.applyInteractionsWithOtherStructures(
+                        generatorState, farChunkX, spawnChunkZ),
+                "Vanilla exclusion_zone hook must allow Sanctuary placements beyond the safe radius");
         helper.succeed();
     }
 

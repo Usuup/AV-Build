@@ -38,7 +38,8 @@
     "BlockItemTreeProtectionMixin",
     "ServerPlayerGameModeDestroyBlockMixin",
     "BlockStateBroadworkMiningMixin",
-    "ServerLevelBroadworkCrackSyncMixin"
+    "ServerLevelBroadworkCrackSyncMixin",
+    "SanctuarySpawnExclusionZoneMixin"
   ],
   "client": [
     "AdvancementTabAccessor",
