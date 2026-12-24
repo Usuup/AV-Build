@@ -333,15 +333,26 @@ public final class SanctuaryService {
     }
 
     static boolean isSpawnExclusionPatternSafeForGameTest(ServerLevel level) {
+        return spawnExclusionFailureForGameTest(level) == null;
+    }
+
+    static String spawnExclusionFailureForGameTest(ServerLevel level) {
         var structureSets = level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET);
         Holder.Reference<StructureSet> spawnSet = structureSets.getOrThrow(SPAWN_EXCLUSION_SET_KEY);
-        if (!(spawnSet.value().placement() instanceof ConcentricRingsStructurePlacement placement)) return false;
+        if (!(spawnSet.value().placement() instanceof ConcentricRingsStructurePlacement placement)) {
+            return "Spawn exclusion set is not concentric_rings";
+        }
 
         ChunkGeneratorStructureState state = level.getChunkSource().getGeneratorState();
-        if (!state.possibleStructureSets().contains(spawnSet)) return false;
+        if (!state.possibleStructureSets().contains(spawnSet)) {
+            return "Spawn exclusion set is missing from ChunkGeneratorStructureState.possibleStructureSets";
+        }
         state.ensureStructuresGenerated();
         List<ChunkPos> anchors = state.getRingPositionsFor(placement);
-        if (anchors == null || anchors.size() != SPAWN_EXCLUSION_ANCHOR_COUNT) return false;
+        if (anchors == null || anchors.size() != SPAWN_EXCLUSION_ANCHOR_COUNT) {
+            return "Expected " + SPAWN_EXCLUSION_ANCHOR_COUNT + " anchors, found "
+                    + (anchors == null ? "null" : anchors.size());
+        }
 
         BlockPos spawn = level.getRespawnData().pos();
         int spawnChunkX = spawn.getX() >> 4;
@@ -376,9 +387,21 @@ public final class SanctuaryService {
                         : spawn.getZ() > chunkMaxZ ? spawn.getZ() - chunkMaxZ : 0;
                 if ((long) nearestX * nearestX + (long) nearestZ * nearestZ
                         >= (long) SPAWN_SAFE_RADIUS_BLOCKS * SPAWN_SAFE_RADIUS_BLOCKS) continue;
-                if (!covered[dx + sampleRadiusChunks][dz + sampleRadiusChunks]) return false;
+                if (covered[dx + sampleRadiusChunks][dz + sampleRadiusChunks]) continue;
+
+                ChunkPos nearestAnchor = null;
+                int nearestDistance = Integer.MAX_VALUE;
+                for (ChunkPos anchor : anchors) {
+                    int distance = Math.max(Math.abs(anchor.x() - chunkX), Math.abs(anchor.z() - chunkZ));
+                    if (distance < nearestDistance) {
+                        nearestDistance = distance;
+                        nearestAnchor = anchor;
+                    }
+                }
+                return "Spawn=" + spawn + ", uncoveredChunk=(" + chunkX + "," + chunkZ
+                        + "), nearestAnchor=" + nearestAnchor + ", ChebyshevDistance=" + nearestDistance
+                        + ", exclusionChunkCount=" + SPAWN_EXCLUSION_CHUNK_COUNT;
             }
         }
-        return true;
-    }
-}
+        return null;
+    }}

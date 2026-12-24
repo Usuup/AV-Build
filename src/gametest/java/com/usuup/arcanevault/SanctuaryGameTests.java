@@ -133,8 +133,10 @@ public final class SanctuaryGameTests implements CustomTestMethodInvoker {
                         && spawnPlacement.get("distance").getAsInt() == 2
                         && spawnPlacement.get("spread").getAsInt() == 8,
                 "Spawn exclusion anchor rings no longer cover the required 1,000-block radius");
-        helper.assertTrue(SanctuaryService.isSpawnExclusionPatternSafeForGameTest(level),
-                "Actual seed-specific concentric-ring anchors leave a chunk inside the 1,000-block world-spawn radius uncovered");
+        String exclusionFailure = SanctuaryService.spawnExclusionFailureForGameTest(level);
+        helper.assertTrue(exclusionFailure == null,
+                "Actual seed-specific concentric-ring anchors leave a chunk inside the 1,000-block world-spawn radius uncovered: "
+                        + exclusionFailure);
         helper.succeed();
     }
 
