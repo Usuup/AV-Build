@@ -160,12 +160,17 @@ public final class SanctuaryGameTests implements CustomTestMethodInvoker {
                 "sanctuary.nbt must retain exactly one sword item_display; the generator must not add another");
         SinglePoolElement element = StructurePoolElement.single("arcanevault:sanctuary")
                 .apply(StructureTemplatePool.Projection.RIGID);
-        Method getSettings = SinglePoolElement.class.getDeclaredMethod("getSettings",
-                Rotation.class, BoundingBox.class, LiquidSettings.class, boolean.class);
-        getSettings.setAccessible(true);
-        StructurePlaceSettings settings = (StructurePlaceSettings) getSettings.invoke(element,
-                Rotation.NONE, new BoundingBox(-16, -64, -16, 16, 320, 16),
-                LiquidSettings.APPLY_WATERLOGGING, false);
+        StructurePlaceSettings settings;
+        try {
+            Method getSettings = SinglePoolElement.class.getDeclaredMethod("getSettings",
+                    Rotation.class, BoundingBox.class, LiquidSettings.class, boolean.class);
+            getSettings.setAccessible(true);
+            settings = (StructurePlaceSettings) getSettings.invoke(element,
+                    Rotation.NONE, new BoundingBox(-16, -64, -16, 16, 320, 16),
+                    LiquidSettings.APPLY_WATERLOGGING, false);
+        } catch (ReflectiveOperationException exception) {
+            throw new AssertionError("Could not inspect vanilla single_pool_element placement settings", exception);
+        }
         helper.assertTrue(!settings.isIgnoreEntities() && settings.shouldFinalizeEntities(),
                 "Vanilla single_pool_element must load and finalize entities from sanctuary.nbt");
         helper.succeed();
