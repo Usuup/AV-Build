@@ -11,6 +11,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -303,23 +304,28 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
 
     private static int countEmptyInventorySlots(ServerPlayer player) {
         int empty = 0;
-        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-            if (player.getInventory().getItem(slot).isEmpty()) empty++;
+        for (ItemStack stack : player.getInventory().getNonEquipmentItems()) {
+            if (stack.isEmpty()) empty++;
+        }
+        for (EquipmentSlot slot : List.of(EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS,
+                EquipmentSlot.FEET, EquipmentSlot.OFFHAND, EquipmentSlot.BODY, EquipmentSlot.SADDLE)) {
+            if (player.getItemBySlot(slot).isEmpty()) empty++;
         }
         return empty;
     }
 
     private static void fillAllInventorySlots(ServerPlayer player) {
-        for (int slot = 0; slot < 36; slot++) {
-            player.getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
+        var main = player.getInventory().getNonEquipmentItems();
+        for (int slot = 0; slot < main.size(); slot++) {
+            main.set(slot, new ItemStack(Items.STONE, Items.STONE.getDefaultInstance().getMaxStackSize()));
         }
-        player.getInventory().setItem(36, new ItemStack(Items.DIAMOND_HELMET));
-        player.getInventory().setItem(37, new ItemStack(Items.DIAMOND_CHESTPLATE));
-        player.getInventory().setItem(38, new ItemStack(Items.DIAMOND_LEGGINGS));
-        player.getInventory().setItem(39, new ItemStack(Items.DIAMOND_BOOTS));
-        player.getInventory().setItem(40, new ItemStack(Items.SHIELD));
-        player.getInventory().setItem(41, new ItemStack(Items.WOLF_ARMOR));
-        player.getInventory().setItem(42, new ItemStack(Items.SADDLE));
+        player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+        player.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE));
+        player.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS));
+        player.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.DIAMOND_BOOTS));
+        player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+        player.setItemSlot(EquipmentSlot.BODY, new ItemStack(Items.WOLF_ARMOR));
+        player.setItemSlot(EquipmentSlot.SADDLE, new ItemStack(Items.SADDLE));
     }
 
     private static void completeTalent(ServerPlayer player, GameTestHelper h, String name) {
