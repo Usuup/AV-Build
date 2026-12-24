@@ -2143,3 +2143,47 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Keep visual label eligibility independent from clump eligibility and stack maximum.
    - Treat the final Hoardhold storage method as a validation boundary; upstream provenance tags alone must not admit excluded item classes.
    - Report CI, JAR inspection, client visual checks, and multiplayer verification as separate evidence.
+
+
+## AV-045 — Ground Item Clumps 64-block client tracking and full-bright billboard text
+
+1. **Gejala**
+   - Named-loot labels were limited to eight blocks even though the desired client detection radius was 64 blocks.
+   - The normal name-tag submission path retained a darkened appearance in some lighting/fog conditions despite supplying the full-bright packed-light value.
+
+2. **Akar masalah**
+   - `GroundItemClumpRaycast.MAX_DISTANCE` and its search AABB still used the previous eight-block limit.
+   - The standard name-tag submission path selected the normal font display pipeline. Full-bright packed light alone did not guarantee the requested see-through text rendering mode or an independently controlled background.
+
+3. **Perbaikan**
+   - Set the raycast/search radius to exactly 64.0 blocks and use an inclusive Euclidean distance predicate. Keep the direct eye-to-item-center OUTLINE/NONE block ray for every candidate; the player's facing direction is not used.
+   - Submit billboard text with `Font.DisplayMode.SEE_THROUGH` and `LightTexture.FULL_BRIGHT`. Submit the translucent black nametag-style background separately before the text, preserving the Component's white/gold style colors.
+   - Keep clump payload tracking tied to the ItemEntity tracking lifecycle. Vanilla ItemEntity uses a six-chunk (96-block) client tracking range, which already covers 64 blocks; assert this requirement in GameTests rather than adding an unnecessary tracking Mixin or reducing cache lifetime.
+
+4. **GameTest wajib**
+   - Verify an unobstructed ItemEntity exactly 64.0 blocks from the eye is detected.
+   - Verify an ItemEntity just beyond 64.0 blocks is rejected.
+   - Verify a solid block still suppresses a farther target.
+   - Verify ItemEntity tracking range is at least 64 blocks, full-bright value is `0x00F000F0`, name/count ARGB constants are `0xFFFFFFFF` / `0xFFFFAA00`, background alpha remains translucent, and customName is untouched.
+
+5. **Hasil aktual**
+   - Pending final AV-Build CI and artifact verification for the current source snapshot.
+
+6. **Jika hasil tidak sesuai**
+   - If the 64-block candidate is missing, log the interpolated eye position, target center, Euclidean distance, candidate AABB, and whether its chunk/entity section is client-tracked.
+   - If the target is present but its total is wrong, inspect START_TRACKING payload delivery, the ItemEntity ID, client cache value, and subsequent count-update payloads separately from the render-distance calculation.
+   - If text is still dim, inspect the submitted display mode, LightTexture.FULL_BRIGHT value, text render phase, alpha fallback, and whether the background was submitted independently. Do not mutate customName or revert to the normal name-tag path as a workaround.
+
+7. **Pencegahan**
+   - Keep label detection range, entity tracking range, and clump payload/cache lifetime as one explicit compatibility invariant.
+   - Keep the wall raycast as the authority for label visibility even when the text is submitted in a see-through render phase.
+   - Treat text color, alpha, packed light, display mode, and background as separate render-state properties; a correct RGB style alone is not proof of full-bright output.
+   - Report GameTest/CI, JAR inspection, manual client visual testing, and live multiplayer testing as separate verification stages.
+
+## Rangkuman & Hubungan Antar-Kesalahan — Ground Item Clumps
+
+- **AV-042:** remains the invariant baseline for item totals, merge eligibility, atomic player/Hopper pickup, and portal transfer.
+- **AV-043:** establishes initial/update/cleanup synchronization and per-item OUTLINE/NONE line-of-sight rendering; its previous six-block ray length is extended to 64 blocks by AV-045.
+- **AV-044:** establishes labels for ordinary count-one and stack-sized drops, independent of player facing direction.
+- **AV-045:** extends the same per-item visibility and tracking invariant to 64 blocks and moves text to a see-through full-bright pass with an independently submitted translucent background.
+- **General prevention:** server attachment remains authoritative; client cache is presentation state. The see-through pass must never bypass the explicit block raycast gate.

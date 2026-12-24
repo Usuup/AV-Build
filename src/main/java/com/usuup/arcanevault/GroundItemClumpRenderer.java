@@ -3,6 +3,8 @@ package com.usuup.arcanevault;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -10,7 +12,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
-/** Submits a camera-facing vanilla-style label for the currently ray-targeted clump. */
+/** Submits a full-bright, camera-facing item label after world geometry. */
 public final class GroundItemClumpRenderer {
     private GroundItemClumpRenderer() {}
 
@@ -38,11 +40,21 @@ public final class GroundItemClumpRenderer {
                         entityPos.y + target.getBbHeight() + 0.35D - cameraPos.y,
                         entityPos.z - cameraPos.z
                 );
-                // submitNameTag supplies the normal translucent nametag background; its
-                // see-through flag remains false so opaque world geometry can occlude it.
-                context.submitNodeCollector().submitNameTag(
-                        poseStack, Vec3.ZERO, 0, label, false,
-                        GroundItemClumpLabelFormatter.FULL_BRIGHT, camera);
+                poseStack.mulPose(camera.orientation);
+                poseStack.scale(0.025F, -0.025F, 0.025F);
+
+                float halfWidth = minecraft.font.width(label.getVisualOrderText()) * 0.5F;
+                var collector = context.submitNodeCollector();
+                // Use the see-through text pipeline with an explicit background. The
+                // per-item OUTLINE/NONE raycast above remains the authoritative wall gate.
+                collector.submitTextBackground(
+                        poseStack, -halfWidth - 1.0F, -1.0F, halfWidth + 1.0F, 8.0F,
+                        GroundItemClumpLabelFormatter.LABEL_BACKGROUND_ARGB,
+                        Font.DisplayMode.SEE_THROUGH, LightTexture.FULL_BRIGHT);
+                collector.submitText(
+                        poseStack, -halfWidth, 0.0F, label.getVisualOrderText(), false,
+                        Font.DisplayMode.SEE_THROUGH, LightTexture.FULL_BRIGHT,
+                        0xFFFFFFFF, 0, 0);
                 poseStack.popPose();
             }
         });

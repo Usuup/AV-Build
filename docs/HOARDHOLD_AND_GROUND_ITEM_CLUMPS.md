@@ -2,8 +2,8 @@
 
 ## Ground item clumps
 
-- Built-in client labels are shown for every ItemEntity within 8 blocks when its eye-to-item-center OUTLINE/NONE ray has no solid-block obstruction, regardless of crosshair direction. The label uses the clump attachment total when available and otherwise the vanilla stack count.
-- Labels render with opaque white item names, opaque gold quantity, full-bright packed light, and the vanilla translucent nametag background; vanilla `customName` is never modified.
+- Built-in client labels are shown for every ItemEntity within 64 blocks when its eye-to-item-center OUTLINE/NONE ray has no solid-block obstruction, regardless of crosshair direction. The label uses the clump attachment total when available and otherwise the vanilla stack count.
+- Labels render with opaque white item names, opaque gold quantity, full-bright packed light, see-through text rendering, and an explicit vanilla-style translucent nametag background; vanilla `customName` is never modified.
 
 - Active immediately; no Talent unlock or player progression is required.
 - Server-side merge radius: 0.75 blocks horizontally and 0.25 blocks vertically.
@@ -57,3 +57,11 @@ The five counted tool Talents are Harvester, Smart Mine Selector (SMS), Timber, 
 - Per-player attachment isolation.
 - Death drops with keep-inventory on/off while retaining permanent progression.
 - Left Ctrl requirement X/N formatting and lower-right panel anchoring.
+
+
+## 64-block label rendering update
+
+- Candidate search uses a 64.0-block AABB around the interpolated eye position, then applies an exact Euclidean eye-to-item-center distance check. The boundary is inclusive; candidates beyond 64.0 are rejected.
+- Every candidate still uses a direct OUTLINE/NONE block clip from the player's eye to the item center. The player does not need to face the item. A block hit at or before the item suppresses its label.
+- Vanilla ItemEntity tracking is six chunks (96 blocks), so the built-in entity tracking lifetime already exceeds the 64-block label radius. Ground Item Clumps continues to send the initial total on START_TRACKING and subsequent authoritative total updates to tracked clients; no reduced-range cache path is introduced.
+- The renderer submits its billboard text with `Font.DisplayMode.SEE_THROUGH` and `LightTexture.FULL_BRIGHT`, then submits a separate `0x40000000` translucent black background behind the text. Styled name and quantity remain opaque white/gold, and no entity shadow or block-light multiplier is applied.

@@ -30,6 +30,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.world.level.gamerules.GameRules;
@@ -399,7 +400,9 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
                         && label.getSiblings().get(0).getString().equals(" x512")
                         && GroundItemClumpLabelFormatter.COUNT_COLOR_ARGB == 0xFFFFAA00
                         && (GroundItemClumpLabelFormatter.COUNT_COLOR_ARGB >>> 24) == 0xFF
-                        && GroundItemClumpLabelFormatter.FULL_BRIGHT == 0x00F000F0,
+                        && GroundItemClumpLabelFormatter.FULL_BRIGHT == 0x00F000F0
+                        && GroundItemClumpLabelFormatter.LABEL_BACKGROUND_ARGB == 0x40000000
+                        && (GroundItemClumpLabelFormatter.LABEL_BACKGROUND_ARGB >>> 24) == 0x40,
                 "The quantity suffix must use opaque gold ARGB 0xFFFFAA00 and the renderer must use full-bright packed light");
 
         GroundItemClumpService.setTotalCountForGameTest(pile, 64);
@@ -456,7 +459,7 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void groundItemClumpRaycastFindsDirectlyVisibleItemWithinSixBlocks(GameTestHelper h) {
+    public void groundItemClumpRaycastFindsEveryVisibleItemWithin64Blocks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
         ServerPlayer player = createSurvivalServerPlayer(h);
@@ -470,15 +473,43 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         GroundItemClumpService.setTotalCountForGameTest(pile, 200);
 
         ItemEntity secondPile = new ItemEntity(level, player.getX() + 0.2D, player.getY() + 1.5D,
-                player.getZ() + 6.5D, new ItemStack(Items.IRON_INGOT, 32));
+                player.getZ() + 62.0D, new ItemStack(Items.IRON_INGOT, 32));
         level.addFreshEntity(secondPile);
         List<ItemEntity> visible = GroundItemClumpRaycast.findTargets(level, player, 1.0F);
         h.assertTrue(visible.contains(pile) && visible.contains(secondPile) && visible.size() == 2,
-                "Every unobstructed ItemEntity within eight blocks must be labeled, not only the nearest one");
+                "Every unobstructed ItemEntity within 64 blocks must be labeled, not only the nearest one");
         h.assertTrue(GroundItemClumpRaycast.findTarget(level, player, 1.0F) == pile,
                 "The nearest directly visible ItemEntity must remain the first raycast result");
-        h.assertTrue(GroundItemClumpRaycast.isStrictlyVisible(0.0D, 8.0D, false),
-                "An item at the eight-block endpoint is allowed when no block is hit");
+        h.assertTrue(GroundItemClumpRaycast.isStrictlyVisible(0.0D, 64.0D, false),
+                "An item at the 64-block endpoint is allowed when no block is hit");
+        h.succeed();
+    }
+
+    @GameTest
+    public void groundItemClumpRaycastIncludes64BlocksRejectsBeyondAndKeepsTrackingSyncRange(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        player.setPos(origin.getX() + 0.5D, origin.getY() + 1.0D, origin.getZ() + 0.5D);
+        Vec3 eyePos = player.getEyePosition(1.0F);
+
+        ItemEntity at64 = new ItemEntity(level, player.getX(),
+                eyePos.y + GroundItemClumpRaycast.MAX_DISTANCE - 0.125D, player.getZ(),
+                new ItemStack(Items.DIAMOND, 64));
+        ItemEntity beyond64 = new ItemEntity(level, player.getX(),
+                eyePos.y + GroundItemClumpRaycast.MAX_DISTANCE + 0.01D - 0.125D, player.getZ(),
+                new ItemStack(Items.IRON_INGOT, 32));
+        level.addFreshEntity(at64);
+        level.addFreshEntity(beyond64);
+
+        List<ItemEntity> visible = GroundItemClumpRaycast.findTargets(level, player, 1.0F);
+        h.assertTrue(visible.contains(at64) && !visible.contains(beyond64),
+                "A clear ItemEntity exactly 64.0 blocks from eyePos must be included, while one beyond 64.0 must be rejected");
+        h.assertTrue(GroundItemClumpRaycast.isWithinRange(64.0D)
+                        && !GroundItemClumpRaycast.isWithinRange(64.0001D),
+                "The label distance boundary must be inclusive at 64.0 and strict beyond it");
+        h.assertTrue(EntityTypes.ITEM.clientTrackingRange() * 16.0D >= GroundItemClumpRaycast.MAX_DISTANCE,
+                "Vanilla ItemEntity tracking must cover the full 64-block label radius so initial/update clump payloads remain available");
         h.succeed();
     }
 

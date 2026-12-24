@@ -15,7 +15,7 @@ import java.util.List;
 
 /** Finds every nearby ItemEntity with an unobstructed eye-to-item-center line of sight. */
 public final class GroundItemClumpRaycast {
-    public static final double MAX_DISTANCE = 8.0D;
+    public static final double MAX_DISTANCE = 64.0D;
     private GroundItemClumpRaycast() {}
 
     public static List<ItemEntity> findTargets(Level level, Player player, float partialTick) {
@@ -28,7 +28,7 @@ public final class GroundItemClumpRaycast {
                 entity -> !entity.isRemoved() && !entity.getItem().isEmpty())) {
             Vec3 targetPos = candidate.position().add(0.0D, candidate.getBbHeight() * 0.5D, 0.0D);
             double targetDistance = eyePos.distanceTo(targetPos);
-            if (targetDistance <= 0.0D || targetDistance > MAX_DISTANCE) continue;
+            if (!isWithinRange(targetDistance) || targetDistance == 0.0D) continue;
 
             BlockHitResult blockHit = level.clip(new ClipContext(
                     eyePos, targetPos, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, player));
@@ -47,9 +47,13 @@ public final class GroundItemClumpRaycast {
         return targets.isEmpty() ? null : targets.get(0);
     }
 
+    static boolean isWithinRange(double distance) {
+        return distance >= 0.0D && distance <= MAX_DISTANCE;
+    }
+
     static boolean isStrictlyVisible(double hitBlockDist, double hitItemDist, boolean blockHit) {
         return blockHit
                 ? hitBlockDist > hitItemDist + 1.0E-5D
-                : hitItemDist <= MAX_DISTANCE + 1.0E-7D;
+                : isWithinRange(hitItemDist);
     }
 }

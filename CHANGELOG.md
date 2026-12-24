@@ -503,8 +503,17 @@ The stable baseline is recorded in [docs/RELEASE_2.9.0.md](docs/RELEASE_2.9.0.md
 ## ArcaneVault 3.0.0 — Named loot visibility and Hoardhold reserve eligibility
 
 - Built-in drop labels now cover every nearby ItemEntity, including ordinary single-item and stack-sized drops. The label total comes from the Ground Item Clumps attachment when present and otherwise falls back to the vanilla ItemStack count.
-- Replaced crosshair-facing selection with independent eye-to-item-center line-of-sight raycasts for every ItemEntity within eight blocks. Each ray uses OUTLINE blocks and Fluid.NONE; a solid block before the item suppresses only that item's label. All visible candidates are rendered, not only the nearest one.
+- Replaced crosshair-facing selection with independent eye-to-item-center line-of-sight raycasts for every ItemEntity within 64 blocks. Each ray uses OUTLINE blocks and Fluid.NONE; a solid block before the item suppresses only that item's label. All visible candidates are rendered, not only the nearest one.
 - The floating label uses opaque white item-name text, opaque gold ` x<Total>`, packed full-bright light `0x00F000F0`, and the vanilla translucent nametag background. It remains separate from ItemEntity.customName.
 - Hoardhold keeps its existing seven-level click-to-upgrade progression, UUID-persistent state, two bounded component-identity drawers, automatic refill, death-drop rules, and Left Ctrl requirement panel. Drawer admission now rejects food/consumable stacks in addition to non-stackable items.
-- Added GameTests for ordinary count-one/count-32 labels, all-visible-items behavior without facing the drops, eight-block ray range, wall occlusion, ARGB alpha/full-bright constants, customName preservation, and finished-food rejection by Hoardhold.
+- Added GameTests for ordinary count-one/count-32 labels, all-visible-items behavior without facing the drops, 64-block ray range, wall occlusion, ARGB alpha/full-bright constants, customName preservation, and finished-food rejection by Hoardhold.
 - Existing Ground Item Clumps merge, non-stackable filter, partial pickup, Hopper, and dimension-transfer behavior remains unchanged.
+
+
+## ArcaneVault 3.0.0-A7 — Named loot 64-block visibility and bright text (24 December 2026)
+
+- Increased built-in named-loot detection from 8 to 64 blocks while retaining per-ItemEntity eye-to-center line-of-sight raycasts with OUTLINE blocks and Fluid.NONE; player facing direction remains irrelevant.
+- Kept the inclusive 64.0-block boundary and added a regression check for items just beyond the boundary.
+- Verified vanilla ItemEntity client tracking remains six chunks (96 blocks), exceeding the 64-block label radius. The existing START_TRACKING initial payload, authoritative total updates, and client cache lifecycle remain in place.
+- Replaced the normal name-tag text submission with explicit billboard text/background submissions using Font.DisplayMode.SEE_THROUGH and LightTexture.FULL_BRIGHT. This avoids dimming from block light and entity shadows while retaining opaque styled white/gold text and a translucent black backing.
+- Added GameTest coverage for the exact 64.0-block boundary, rejection beyond 64, and the ItemEntity tracking-range prerequisite.
