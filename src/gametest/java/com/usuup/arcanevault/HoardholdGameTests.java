@@ -189,6 +189,25 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void hoardholdRejectsFinishedFoodAndAcceptsRawStackableMaterials(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        HoardholdService.setProgressForGameTest(player, 1, 128);
+        ItemEntity raw = new ItemEntity(h.getLevel(), player.getX(), player.getY(), player.getZ(),
+                new ItemStack(Items.RAW_IRON, 64));
+        ItemEntity cooked = new ItemEntity(h.getLevel(), player.getX(), player.getY(), player.getZ(),
+                new ItemStack(Items.COOKED_BEEF, 64));
+        HoardholdService.markEligibleDrop(raw);
+        HoardholdService.markEligibleDrop(cooked);
+        h.assertTrue(HoardholdService.canCapture(player, raw),
+                "Tagged stackable raw material from a tool Talent must be eligible");
+        h.assertTrue(!HoardholdService.canCapture(player, cooked),
+                "Finished food must never enter Hoardhold reserve drawers, even if a caller marks the drop");
+        h.assertTrue(HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.COOKED_BEEF, 16)) == 0,
+                "Finished food must be rejected by the drawer storage boundary itself");
+        h.succeed();
+    }
+
+    @GameTest
     public void hoardholdLevelsOneThroughSevenRequireExplicitRightClick(GameTestHelper h) {
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         completeTalent(player, h, "harvester");
@@ -274,6 +293,25 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void hoardholdDrawersSeparateSilkTouchAndRawComponentIdentities(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        HoardholdService.setProgressForGameTest(player, 1, 128);
+        ItemStack silkTouchOutput = new ItemStack(Items.DIAMOND_ORE, 16);
+        silkTouchOutput.set(DataComponents.CUSTOM_NAME, Component.literal("Silk Touch output"));
+        ItemStack ordinaryOre = new ItemStack(Items.DIAMOND_ORE, 16);
+        int silkStored = HoardholdService.storeOverflowForGameTest(player, silkTouchOutput);
+        int ordinaryStored = HoardholdService.storeOverflowForGameTest(player, ordinaryOre);
+        h.assertTrue(silkStored == 16 && ordinaryStored == 16
+                        && HoardholdService.getData(player).drawers().size() == 2,
+                "Silk Touch-tagged ore and ordinary ore with different components must occupy separate drawers");
+        h.assertTrue(HoardholdService.getData(player).drawers().stream().allMatch(drawer ->
+                        drawer.item().getCount() == 1
+                                && drawer.item().getCount() <= drawer.item().getMaxStackSize()),
+                "Both drawer templates must retain vanilla-valid one-count ItemStacks");
+        h.succeed();
+    }
+
+    @GameTest
     public void hoardholdDataIsIsolatedPerPlayerUuid(GameTestHelper h) {
         ServerPlayer first = h.makeMockServerPlayerInLevel();
         ServerPlayer second = h.makeMockServerPlayerInLevel();
@@ -306,13 +344,30 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void hoardholdRequirementPanelFormatsNextLevelProgress(GameTestHelper h) {
-        HoardholdProgressPayload progress = new HoardholdProgressPayload(
-                0, 64, 1, false, false, false, false, 0, 0);
-        String text = TalentNodeTooltipFormatter.formatHoardholdRequirements(progress).stream()
-                .map(Component::getString).reduce("", (a, b) -> a + "\n" + b);
-        h.assertTrue(text.contains("1/2") && text.contains("64/128"),
-                "The Left Ctrl requirement panel must show each next-level requirement as X/N");
+    public void hoardholdRequirementPanelFormatsEveryNextLevelRequirement(GameTestHelper h) {
+        for (int level = 0; level < 7; level++) {
+            HoardholdProgressPayload progress = new HoardholdProgressPayload(
+                    level, 0, 0, false, false, false, false, 0, HoardholdService.capacityForLevel(level));
+            String text = TalentNodeTooltipFormatter.formatHoardholdRequirements(progress).stream()
+                    .map(Component::getString).reduce("", (a, b) -> a + "\n" + b);
+            String required = switch (level) {
+                case 0 -> "0/2";
+                case 1 -> "0/384";
+                case 2 -> "0/768";
+                case 3 -> "0/1536";
+                case 4 -> "0/2560";
+                case 5 -> "0/4096";
+                default -> "0/6144";
+            };
+            h.assertTrue(text.contains(required),
+                    "Left Ctrl panel must show the next-level progress for Hoardhold level " + level);
+            if (level == 0) h.assertTrue(text.contains("0/128"), "Level 1 must show 0/128 processed blocks");
+            if (level == 1) h.assertTrue(text.contains("0/1"), "Level 2 must show the Bundle requirement");
+            if (level == 3) h.assertTrue(text.contains("Chest: 0/1") && text.contains("Hopper: 0/1"),
+                    "Level 4 must show both Chest and Hopper requirements");
+            if (level == 5) h.assertTrue(text.contains("Shulker Box: 0/1"),
+                    "Level 6 must show the Shulker Box requirement");
+        }
         TalentNodeInfoPanelLayout.Bounds bounds = TalentNodeInfoPanelLayout.compute(10, 20, 320, 240);
         h.assertTrue(bounds.panelRight() == 10 + 320 - TalentNodeInfoPanelLayout.OUTER_MARGIN
                         && bounds.panelBottom() == 20 + 240 - TalentNodeInfoPanelLayout.OUTER_MARGIN,
@@ -334,18 +389,40 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         h.assertTrue(label != null && label.getString().equals("Grass Block x512"),
                 "The label must format the item name followed by x<Total>");
         h.assertTrue(label.getStyle().getColor() != null
-                        && label.getStyle().getColor().getValue() == 0xFFFFFF,
-                "The item name must use ChatFormatting.WHITE / 0xFFFFFF");
+                        && label.getStyle().getColor().getValue() == 0xFFFFFF
+                        && GroundItemClumpLabelFormatter.NAME_COLOR_ARGB == 0xFFFFFFFF
+                        && (GroundItemClumpLabelFormatter.NAME_COLOR_ARGB >>> 24) == 0xFF,
+                "The item name must use opaque white ARGB 0xFFFFFFFF");
         h.assertTrue(label.getSiblings().size() == 1
                         && label.getSiblings().get(0).getStyle().getColor() != null
                         && label.getSiblings().get(0).getStyle().getColor().getValue() == 0xFFAA00
-                        && label.getSiblings().get(0).getString().equals(" x512"),
-                "The quantity suffix must use ChatFormatting.GOLD / 0xFFAA00");
+                        && label.getSiblings().get(0).getString().equals(" x512")
+                        && GroundItemClumpLabelFormatter.COUNT_COLOR_ARGB == 0xFFFFAA00
+                        && (GroundItemClumpLabelFormatter.COUNT_COLOR_ARGB >>> 24) == 0xFF
+                        && GroundItemClumpLabelFormatter.FULL_BRIGHT == 0x00F000F0,
+                "The quantity suffix must use opaque gold ARGB 0xFFFFAA00 and the renderer must use full-bright packed light");
 
         GroundItemClumpService.setTotalCountForGameTest(pile, 64);
-        h.assertTrue(!GroundItemClumpLabelFormatter.shouldDisplay(pile),
-                "The label must not appear when total does not exceed getMaxStackSize()");
+        h.assertTrue(GroundItemClumpLabelFormatter.shouldDisplay(pile)
+                        && GroundItemClumpLabelFormatter.format(pile).getString().equals("Grass Block x64"),
+                "A normal stack-sized ItemEntity must still display its total label");
+        GroundItemClumpService.setTotalCountForGameTest(pile, 1);
+        h.assertTrue(GroundItemClumpLabelFormatter.shouldDisplay(pile)
+                        && GroundItemClumpLabelFormatter.format(pile).getString().equals("Grass Block x1"),
+                "A single dropped item must also display its total label");
         GroundItemClumpService.setTotalCountForGameTest(pile, 512);
+        ItemEntity vanillaSingle = new ItemEntity(level, pos.getX() + 1, pos.getY(), pos.getZ(),
+                new ItemStack(Items.DIAMOND, 1));
+        level.addFreshEntity(vanillaSingle);
+        h.assertTrue(GroundItemClumpLabelFormatter.shouldDisplay(vanillaSingle)
+                        && GroundItemClumpLabelFormatter.format(vanillaSingle).getString().equals("Diamond x1"),
+                "A vanilla ItemEntity without clump attachment must use its ordinary stack count, including one");
+        ItemEntity vanillaStack = new ItemEntity(level, pos.getX() + 2, pos.getY(), pos.getZ(),
+                new ItemStack(Items.IRON_INGOT, 32));
+        level.addFreshEntity(vanillaStack);
+        h.assertTrue(GroundItemClumpLabelFormatter.shouldDisplay(vanillaStack)
+                        && GroundItemClumpLabelFormatter.format(vanillaStack).getString().equals("Iron Ingot x32"),
+                "A vanilla ItemEntity without clump attachment must display stack.getCount()");
         pile.setCustomName(Component.literal("Vanilla custom name"));
         Component customNamedLabel = GroundItemClumpLabelFormatter.format(pile);
         h.assertTrue(customNamedLabel != null && customNamedLabel.getString().equals("Grass Block x512")
@@ -384,7 +461,7 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
         ServerPlayer player = createSurvivalServerPlayer(h);
         player.setPos(origin.getX() + 0.5D, origin.getY() + 1.0D, origin.getZ() + 0.5D);
-        player.setYRot(0.0F);
+        player.setYRot(90.0F);
         player.setXRot(0.0F);
 
         ItemEntity pile = new ItemEntity(level, player.getX(), player.getY() + 1.5D,
@@ -392,10 +469,16 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         level.addFreshEntity(pile);
         GroundItemClumpService.setTotalCountForGameTest(pile, 200);
 
+        ItemEntity secondPile = new ItemEntity(level, player.getX() + 0.2D, player.getY() + 1.5D,
+                player.getZ() + 6.5D, new ItemStack(Items.IRON_INGOT, 32));
+        level.addFreshEntity(secondPile);
+        List<ItemEntity> visible = GroundItemClumpRaycast.findTargets(level, player, 1.0F);
+        h.assertTrue(visible.contains(pile) && visible.contains(secondPile) && visible.size() == 2,
+                "Every unobstructed ItemEntity within eight blocks must be labeled, not only the nearest one");
         h.assertTrue(GroundItemClumpRaycast.findTarget(level, player, 1.0F) == pile,
-                "A directly visible clump intersected within the six-block ray must be selected");
-        h.assertTrue(GroundItemClumpRaycast.isStrictlyVisible(0.0D, 6.0D, false),
-                "An item intersection at the six-block endpoint is allowed when no block is hit");
+                "The nearest directly visible ItemEntity must remain the first raycast result");
+        h.assertTrue(GroundItemClumpRaycast.isStrictlyVisible(0.0D, 8.0D, false),
+                "An item at the eight-block endpoint is allowed when no block is hit");
         h.succeed();
     }
 

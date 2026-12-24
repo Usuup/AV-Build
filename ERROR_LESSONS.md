@@ -2026,3 +2026,120 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 - **AV-040:** defines the shared effective-hardness formula and same-tick 3x3 completion.
 - **AV-041:** enforces target-version Mojang API verification for advancement criterion access.
 - **AV-029 / AV-031:** continue to govern centralized durability protection, GameMode-backed break tests, Silk Touch/Fortune drops, and source/mirror synchronization.
+
+
+## AV-042 — Ground Item Clumps atomic transfer, non-stackable identity, and client label
+
+1. **Gejala**
+   - Extra attachment counts could be lost when vanilla Hopper extraction copied only the visible ItemStack and discarded the source ItemEntity.
+   - Partial/full player pickup and dimension transfer needed to preserve the actual total, not only the visible vanilla count.
+   - The built-in merge path compared item components but did not reject items whose maximum stack size was one.
+   - A clump label must be a client-side display result, not an ItemEntity customName mutation.
+
+2. **Akar masalah**
+   - Vanilla HopperBlockEntity.addItem(Container, ItemEntity) copies entity.getItem(), inserts that copy, and discards the entity when the copy is fully accepted. An attachment-only remainder is invisible to that path.
+   - Vanilla item pickup operates on one ItemStack. The clump total is vanilla count plus the persistent extra-count attachment, so the full total must be captured before the vanilla discard branch.
+   - ItemStack component identity alone does not imply stackability. Identical swords and other max-stack-size-one items must never enter the merge path.
+   - Persistent entity attachments are not a substitute for client-synchronized display state.
+
+3. **Perbaikan**
+   - Maintain a synchronized clump-total field for client rendering while retaining the persistent attachment as server/save authority.
+   - For player and Hopper pickup, compute the true total first, measure only the count actually accepted by the destination, decrement the total by that amount, and keep a vanilla-valid visible ItemStack whenever a remainder exists.
+   - Intercept the Hopper ItemEntity extraction overload and route its insertion through the ordinary Hopper container insertion method; do not call the vanilla discard path for a clump remainder.
+   - Copy the clump count when ItemEntity.teleport creates a destination entity.
+   - Require both stacks to have getMaxStackSize() > 1 and require ItemStack.isSameItemSameComponents(a, b) before custom merging.
+   - Build the label only while the exact ItemEntity is the crosshair target and its total exceeds the vanilla maximum. Use white item-name text and gold quantity text; do not write ItemEntity customName.
+
+4. **GameTest wajib**
+   - Label content/style, targeting/range/threshold, and customName preservation.
+   - Two identical swords remain independent and are picked up as two intact items.
+   - 300-item pickup with 40 free inventory spaces leaves exactly 260.
+   - Full inventory leaves all 300 items on the ground.
+   - Hopper accepts its actual inserted amount from a 200-item pile and preserves the remainder.
+   - Two players consume only their own inventory capacity without shared-count duplication.
+
+5. **Pencegahan**
+   - Audit every vanilla path that can remove an ItemEntity: player pickup, Hopper extraction, entity replacement/portal transfer, expiration, fire/lava, void, and third-party item-entity handlers. Any path that changes or discards the visible stack must either preserve the attachment or explicitly transfer only the amount actually accepted.
+   - Keep server attachment authoritative and synchronize only the presentation count needed by the client.
+   - Never infer stackability from item/component equality alone.
+
+
+## AV-043 — Ground Item Clumps client tracking, strict raycast, and world label submission
+
+1. **Gejala**
+   - The previous label path depended on vanilla `Minecraft.hitResult` / `EntityHitResult`, which does not reliably select dropped ItemEntity objects.
+   - A clump could have a correct server attachment and synchronized entity data but the client label path still depended on a renderer callback that was not a dedicated clump-target/render pipeline.
+   - The previous name-tag Mixin did not enforce a block-clipped six-block ray against ItemEntity bounding boxes.
+
+2. **Akar masalah**
+   - The previous crosshair test reused vanilla's selected entity result rather than testing ItemEntity geometry itself.
+   - Rendering and data transport were coupled to `EntityRenderer.shouldShowName/getNameTag`, instead of a Fabric 26.3 level render submission event.
+   - Server attachment persistence, SynchedEntityData, and the client presentation cache are distinct concerns; a client cache must receive an initial value after tracking begins, every changed total, and explicit removal/cleanup.
+
+3. **Perbaikan**
+   - Register an S2C total-count payload. Send the authoritative total after `EntityTrackingEvents.START_TRACKING`, and send updates whenever `setTotalCount` or stack normalization changes a clump. Send zero before discard; remove per-entity tracking state on discard/stop tracking.
+   - Store the presentation total in a client cache. Remove entries on `ClientEntityEvents.ENTITY_UNLOAD` and disconnect. Keep the persistent server attachment authoritative.
+   - Replace vanilla crosshair entity selection with a ray from `player.getEyePosition(partialTick)` to `eyePos + getViewVector(partialTick) * 6.0`. Clip blocks first using OUTLINE/NONE; clip each inflated ItemEntity AABB against the shortened segment; select only the nearest candidate strictly before a block hit. With no block hit, the six-block endpoint is inclusive.
+   - Submit the camera-facing label from Fabric 26.3 `LevelRenderEvents.COLLECT_SUBMITS` using the vanilla name-tag submit path and its translucent black background. Render a separate Component; never mutate or replace ItemEntity customName.
+   - Label eligibility uses the synchronized total, not the visible ItemStack count: total must exceed `getMaxStackSize()`. Name is WHITE and ` x<Total>` is GOLD.
+
+4. **GameTest wajib**
+   - Verify WHITE/GOLD component formatting, threshold, and preservation of an existing customName.
+   - Verify a solid block rejects a farther ItemEntity when `hitBlockDist <= hitItemDist`.
+   - Verify a directly visible ItemEntity intersects the six-block ray and is selected.
+   - Verify client total cache accepts initial/update values, zero-total suppression, entity unload removal, and disconnect clearing.
+
+5. **Hasil aktual**
+   - Source implementation: `ce44f0c6f30dae9cda8d710ac9bc6ce951a064b1`; AV-Build mirror: `ce46260c3764a03578ddba4d268c649b44dd7f31`. The AV-Build source pin matches the source commit.
+   - Build #1189 SUCCESS in release and test-100. GameTests #1035 SUCCESS in release and test-100; **266/266 required GameTests passed in each profile**.
+   - Release artifact ID `17761279257`; extracted JAR size 1,751,838 bytes; SHA-256 `ea75faa1c61bb842bace7d5325b10cdc0d32c362abac6add3063cef4125df123`.
+   - JAR inspection confirmed the new cache/payload/raycast/renderer classes, removal of the obsolete name-tag Mixin, and absence of `CustomAnvilTransaction`.
+   - Manual client rendering, wall occlusion across varied block shapes, and live multiplayer packet delivery remain separate runtime checks and must not be inferred from GameTest success alone.
+
+6. **Jika hasil tidak sesuai**
+   - For missing labels, inspect START_TRACKING payload ordering, client payload registration, entity ID, client cache value, and whether the render event is reached.
+   - For labels through walls, log the block clip distance, AABB intersection distance, and candidate entity ID. Reject equality as occluded.
+   - For wrong placement or billboard orientation, inspect the LevelRenderContext pose stack, CameraRenderState position/orientation, and local name-tag attachment; do not fall back to mutating customName.
+   - The first compile attempt exposed that the Minecraft 26.3 formatter variable was typed as `Component`, which does not expose `append`; use `MutableComponent` for the mutable root. Fixed before the successful Build #1189 / GameTests #1035 run.
+   - Do not change the established merge, non-stackable filter, pickup, Hopper, or portal-transfer logic to fix a rendering/synchronization defect.
+
+7. **Pencegahan**
+   - Treat persistent server state, entity-tracked state, explicit payloads, and client presentation caches as separate layers with explicit lifecycle cleanup.
+   - Verify Fabric event and rendering API signatures against the exact Fabric API 0.167.0+26.3 sources before implementation.
+   - Test block occlusion with the actual ClipContext and AABB geometry, not only a boolean helper.
+   - Keep CI, JAR inspection, client startup, visual rendering, and live multiplayer evidence separately reported.
+
+## Rangkuman & Hubungan Antar-Kesalahan — Ground Item Clumps
+
+- **AV-042:** remains the invariant baseline for item totals, merge eligibility, atomic player/Hopper pickup, and portal transfer. Those gameplay paths are intentionally unchanged by AV-043.
+- **AV-043:** adds explicit tracking-start/update/cleanup synchronization and replaces vanilla crosshair selection with a block-clipped ItemEntity raycast plus Fabric world-render submission.
+- **General prevention:** server attachment remains authoritative; the client cache is disposable presentation state. Do not infer rendering or multiplayer correctness from a successful compile alone.
+
+
+## AV-044 — Named loot labels for all nearby drops and Hoardhold raw-material filtering
+
+1. **Gejala**
+   - The previous built-in label only appeared for oversized clumps, depended on the player's look direction, and selected a single crosshair-style target. Ordinary count-one and stack-sized drops were not labeled.
+   - Hoardhold's drop provenance alone was not a sufficient boundary to guarantee that finished food or consumables could not enter reserve drawers.
+
+2. **Akar masalah**
+   - Label eligibility was tied to `total > getMaxStackSize()`, rather than to the existence of a valid ItemEntity total.
+   - The raycast followed the player's view vector instead of independently tracing the eye-to-item-center segment for each nearby entity.
+   - Hoardhold checked stackability and provenance, but did not reject FOOD/CONSUMABLE components at the final capture/storage boundary.
+
+3. **Perbaikan**
+   - Display a separate label for each ItemEntity within eight blocks. Use the persistent clump total when available and the visible vanilla stack count otherwise.
+   - Clip every eye-to-item-center ray with OUTLINE/NONE. Hide only entities whose ray hits a solid block before reaching their center.
+   - Use opaque white/gold ARGB constants and full-bright packed light through the vanilla name-tag submission path. Keep customName untouched.
+   - Reject FOOD and CONSUMABLE stacks at both Hoardhold pickup eligibility and drawer storage, while preserving the existing two-drawer, component-identity, and level-capacity rules.
+
+4. **GameTest wajib**
+   - Verify count-one, ordinary stack-sized, and clump-total labels.
+   - Verify all unobstructed nearby drops are returned even when the player faces away; verify block occlusion and the eight-block boundary.
+   - Verify ARGB alpha, full-bright packed light, and customName preservation.
+   - Verify Hoardhold rejects finished food, keeps raw stackable material eligible, and retains its existing seven-level progression, inventory, death, and multiplayer isolation tests.
+
+5. **Pencegahan**
+   - Keep visual label eligibility independent from clump eligibility and stack maximum.
+   - Treat the final Hoardhold storage method as a validation boundary; upstream provenance tags alone must not admit excluded item classes.
+   - Report CI, JAR inspection, client visual checks, and multiplayer verification as separate evidence.

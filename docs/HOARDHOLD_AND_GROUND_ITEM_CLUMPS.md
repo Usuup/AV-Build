@@ -2,6 +2,9 @@
 
 ## Ground item clumps
 
+- Built-in client labels are shown for every ItemEntity within 8 blocks when its eye-to-item-center OUTLINE/NONE ray has no solid-block obstruction, regardless of crosshair direction. The label uses the clump attachment total when available and otherwise the vanilla stack count.
+- Labels render with opaque white item names, opaque gold quantity, full-bright packed light, and the vanilla translucent nametag background; vanilla `customName` is never modified.
+
 - Active immediately; no Talent unlock or player progression is required.
 - Server-side merge radius: 0.75 blocks horizontally and 0.25 blocks vertically.
 - Merge identity is exact item identity plus exact component equality (`ItemStack.isSameItemSameComponents`). Pickup-target UUID and Hoardhold provenance are also kept separate so item ownership and reserve eligibility are not mixed.
@@ -30,7 +33,7 @@ The five counted tool Talents are Harvester, Smart Mine Selector (SMS), Timber, 
 
 - Exactly two drawers are available per player; each drawer holds one exact item/component identity.
 - The capacity values above are the combined item count across both drawers.
-- Only stackable material drops explicitly produced by the five tool Utility Talent processing paths are marked as Hoardhold-eligible.
+- Only stackable raw-material drops explicitly produced by the five tool Utility Talent processing paths are eligible. Hoardhold rejects stacks with FOOD or CONSUMABLE components, as well as every non-stackable stack; this excludes ready-to-eat food, potions, gear, and unrelated dungeon loot.
 - The drawer attachment stores a one-count template ItemStack plus a separate integer total. No slot or template stores an over-limit ItemStack count.
 - On each server tick, newly available inventory space is replenished from the drawers. This covers item use, discard, and transfers out of the inventory.
 - When `keep_inventory=false`, all drawer contents are emitted as valid ground piles at the death position; the attachment is cleared of drawer contents but keeps the player's Hoardhold level and processed-block progress. When `keep_inventory=true`, drawers remain attached across respawn.

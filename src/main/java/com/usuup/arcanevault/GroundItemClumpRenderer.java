@@ -8,6 +8,8 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
+
 /** Submits a camera-facing vanilla-style label for the currently ray-targeted clump. */
 public final class GroundItemClumpRenderer {
     private GroundItemClumpRenderer() {}
@@ -21,24 +23,28 @@ public final class GroundItemClumpRenderer {
             if (camera == null || !camera.initialized) return;
 
             float partialTick = camera.cameraEntityPartialTicks;
-            ItemEntity target = GroundItemClumpRaycast.findTarget(minecraft.level, minecraft.player, partialTick);
-            if (target == null) return;
-
-            Component label = GroundItemClumpLabelFormatter.format(target);
-            if (label == null) return;
-
+            List<ItemEntity> targets = GroundItemClumpRaycast.findTargets(
+                    minecraft.level, minecraft.player, partialTick);
             Vec3 cameraPos = camera.pos;
-            Vec3 entityPos = target.getPosition(partialTick);
-            PoseStack poseStack = context.poseStack();
-            poseStack.pushPose();
-            poseStack.translate(
-                    entityPos.x - cameraPos.x,
-                    entityPos.y + target.getBbHeight() + 0.35D - cameraPos.y,
-                    entityPos.z - cameraPos.z
-            );
-            context.submitNodeCollector().submitNameTag(
-                    poseStack, Vec3.ZERO, 0, label, false, 15728880, camera);
-            poseStack.popPose();
+            for (ItemEntity target : targets) {
+                Component label = GroundItemClumpLabelFormatter.format(target);
+                if (label == null) continue;
+
+                Vec3 entityPos = target.getPosition(partialTick);
+                PoseStack poseStack = context.poseStack();
+                poseStack.pushPose();
+                poseStack.translate(
+                        entityPos.x - cameraPos.x,
+                        entityPos.y + target.getBbHeight() + 0.35D - cameraPos.y,
+                        entityPos.z - cameraPos.z
+                );
+                // submitNameTag supplies the normal translucent nametag background; its
+                // see-through flag remains false so opaque world geometry can occlude it.
+                context.submitNodeCollector().submitNameTag(
+                        poseStack, Vec3.ZERO, 0, label, false,
+                        GroundItemClumpLabelFormatter.FULL_BRIGHT, camera);
+                poseStack.popPose();
+            }
         });
     }
 }

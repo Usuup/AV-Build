@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -170,13 +171,19 @@ public final class HoardholdService {
     }
 
     public static boolean canCapture(ServerPlayer player, ItemEntity entity) {
-        return player != null && entity != null && getLevel(player) > 0 && isEligibleDrop(entity);
+        return player != null && entity != null && getLevel(player) > 0 && isEligibleDrop(entity)
+                && isEligibleMaterial(entity.getItem());
+    }
+
+    /** Only raw, stackable tool materials can enter the two reserve drawers. */
+    private static boolean isEligibleMaterial(ItemStack stack) {
+        return stack != null && !stack.isEmpty() && stack.getMaxStackSize() > 1
+                && !stack.has(DataComponents.FOOD) && !stack.has(DataComponents.CONSUMABLE);
     }
 
     /** Stores overflow up to the active level capacity, with at most two distinct item/component identities. */
     private static int storeOverflow(ServerPlayer player, ItemStack offered) {
-        if (player == null || offered == null || offered.isEmpty()
-                || offered.getMaxStackSize() <= 1 || getLevel(player) <= 0) return 0;
+        if (player == null || offered == null || !isEligibleMaterial(offered) || getLevel(player) <= 0) return 0;
         HoardholdPlayerData data = getData(player);
         int room = capacityForLevel(data.level()) - storedCount(player);
         int accepted = Math.min(offered.getCount(), Math.max(0, room));

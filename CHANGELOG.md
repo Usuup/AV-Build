@@ -485,3 +485,26 @@ The stable baseline is recorded in [docs/RELEASE_2.9.0.md](docs/RELEASE_2.9.0.md
 - Panel content is wrapped with `Font.split(..., viewportWidth)`, clipped to its viewport, scrollable with the mouse wheel, and displays a thin scrollbar only when content exceeds the viewport. Scroll resets when the hovered node or modifier mode changes.
 - Corrected Broadwork's description to document the AUTO pitch threshold, UP/DOWN hit-face rule, shallow side-face yaw quadrants, and Ctrl + Broadwork keybind override.
 - No talent unlock criteria, progression, rewards, tool requirements, or gameplay mechanics were changed.
+
+
+## ArcaneVault 3.0.0-A7 — Ground Item Clumps client raycast and rendering
+
+- Replaced the old vanilla crosshair-result name-tag hook with a strict client raycast from the player's eye to six blocks, clipping OUTLINE blocks first and testing inflated ItemEntity AABBs only before the block hit.
+- Added explicit server-to-client clump-total synchronization on entity tracking start and every authoritative count update, with client cache cleanup on entity unload/discard and disconnect.
+- Added a separate world-space billboard label through Fabric 26.3 `LevelRenderEvents.COLLECT_SUBMITS`, using the vanilla name-tag background. The item name is white and the ` x<Total>` suffix is gold.
+- The label uses the synchronized total rather than the vanilla visible ItemStack count and never mutates ItemEntity.customName.
+- Existing merge eligibility, non-stackable filtering, player pickup, Hopper transfer, and portal/dimension transfer logic are preserved.
+- Added GameTests for blocked/visible raycasts, strict block-distance ties, color formatting/customName preservation, and client cache update/cleanup.
+- AV-Build Build #1189 SUCCESS and GameTests #1035 SUCCESS for release and test-100; each GameTest profile passed 266/266 required tests.
+- Release artifact ID `17761279257`; extracted JAR size 1,751,838 bytes; SHA-256 `ea75faa1c61bb842bace7d5325b10cdc0d32c362abac6add3063cef4125df123`.
+- Automated verification does not replace manual client startup, visual placement/occlusion, or live multiplayer packet testing.
+
+
+## ArcaneVault 3.0.0 — Named loot visibility and Hoardhold reserve eligibility
+
+- Built-in drop labels now cover every nearby ItemEntity, including ordinary single-item and stack-sized drops. The label total comes from the Ground Item Clumps attachment when present and otherwise falls back to the vanilla ItemStack count.
+- Replaced crosshair-facing selection with independent eye-to-item-center line-of-sight raycasts for every ItemEntity within eight blocks. Each ray uses OUTLINE blocks and Fluid.NONE; a solid block before the item suppresses only that item's label. All visible candidates are rendered, not only the nearest one.
+- The floating label uses opaque white item-name text, opaque gold ` x<Total>`, packed full-bright light `0x00F000F0`, and the vanilla translucent nametag background. It remains separate from ItemEntity.customName.
+- Hoardhold keeps its existing seven-level click-to-upgrade progression, UUID-persistent state, two bounded component-identity drawers, automatic refill, death-drop rules, and Left Ctrl requirement panel. Drawer admission now rejects food/consumable stacks in addition to non-stackable items.
+- Added GameTests for ordinary count-one/count-32 labels, all-visible-items behavior without facing the drops, eight-block ray range, wall occlusion, ARGB alpha/full-bright constants, customName preservation, and finished-food rejection by Hoardhold.
+- Existing Ground Item Clumps merge, non-stackable filter, partial pickup, Hopper, and dimension-transfer behavior remains unchanged.
