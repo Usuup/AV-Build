@@ -355,3 +355,4 @@ public final class SanctuaryService {
         long requiredCenterDistance = SPAWN_SAFE_RADIUS_BLOCKS + SPAWN_PLACEMENT_MARGIN_BLOCKS;
         return dx * dx + dz * dz >= requiredCenterDistance * requiredCenterDistance;
     }
+}
