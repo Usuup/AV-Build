@@ -945,7 +945,7 @@ def validate_sanctuary_worldgen(root: Path) -> None:
                 and "selectDynamicAnchor" in service_text
                 and "isSanctuaryPlacementAllowed" in service_text
                 and "SPAWN_EXCLUSION_SET_ID" in service_text
-                and "ServerWorldEvents.LOAD" in service_text
+                and ("ServerLevelEvents.LOAD" in service_text or "ServerWorldEvents.LOAD" in service_text)
                 and "ServerTickEvents.START_SERVER_TICK" in service_text
                 and "SuggestCommand" in service_text,
                 f"{service_path}: dynamic marker detection or air-only stone support logic is missing")
