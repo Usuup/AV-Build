@@ -17,6 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.storage.TagValueInput;
 import net.minecraft.world.level.storage.TagValueOutput;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 import java.util.List;
@@ -71,12 +72,69 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
+    public void groundItemClumpPickupSplitsAndLeavesUnacceptedRemainder(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            player.getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
+        }
+        int max = Items.DIAMOND.getDefaultInstance().getMaxStackSize();
+        player.getInventory().setItem(0, new ItemStack(Items.DIAMOND, max - 1));
+
+        ItemEntity pile = new ItemEntity(level, player.getX(), player.getY(), player.getZ(),
+                new ItemStack(Items.DIAMOND, max));
+        pile.setNoPickUpDelay();
+        level.addFreshEntity(pile);
+        GroundItemClumpService.setTotalCountForGameTest(pile, 512);
+
+        h.assertTrue(GroundItemClumpService.shouldHandlePlayerTouch(pile, player),
+                "A clump larger than one valid ItemStack must use the custom split-pickup path");
+        h.assertTrue(GroundItemClumpService.handlePlayerTouch(pile, player),
+                "The clump pickup path must claim the pickup attempt");
+        h.assertTrue(player.getInventory().getItem(0).getCount() == max,
+                "The available inventory slot must receive a valid max-sized stack");
+        h.assertTrue(!pile.isRemoved() && GroundItemClumpService.totalCountForGameTest(pile) == 511
+                        && pile.getItem().getCount() >= 1
+                        && pile.getItem().getCount() <= pile.getItem().getMaxStackSize(),
+                "Unaccepted items must remain in the ground entity with a valid visible ItemStack count");
+        h.succeed();
+    }
+
+    @GameTest
+    public void hoardholdPickupCapturesOnlyTaggedTalentMaterialOverflow(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        HoardholdService.setProgressForGameTest(player, 1, 128);
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            player.getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
+        }
+
+        ItemEntity pile = new ItemEntity(level, player.getX(), player.getY(), player.getZ(),
+                new ItemStack(Items.RAW_IRON, 64));
+        pile.setNoPickUpDelay();
+        HoardholdService.markEligibleDrop(pile);
+        level.addFreshEntity(pile);
+        GroundItemClumpService.setTotalCountForGameTest(pile, 128);
+
+        h.assertTrue(GroundItemClumpService.shouldHandlePlayerTouch(pile, player),
+                "A marked raw-material pile must route through Hoardhold when the player has an active level");
+        GroundItemClumpService.handlePlayerTouch(pile, player);
+        h.assertTrue(pile.isRemoved() && HoardholdService.storedCount(player) == 128,
+                "When inventory space is unavailable, Hoardhold must capture the full eligible overflow in its drawers");
+        h.succeed();
+    }
+
+    @GameTest
     public void groundItemClumpAttachmentSurvivesEntityStorageSerialization(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos pos = h.absolutePos(new BlockPos(1, 1, 1));
         ItemEntity original = new ItemEntity(level, pos.getX(), pos.getY(), pos.getZ(),
-                new ItemStack(Items.RAW_IRON, 99));
+                new ItemStack(Items.RAW_IRON, 200));
         level.addFreshEntity(original);
+        h.assertTrue(original.getItem().getCount() >= 1
+                        && original.getItem().getCount() <= original.getItem().getMaxStackSize()
+                        && GroundItemClumpService.totalCountForGameTest(original) == 200,
+                "An over-limit incoming stack must be normalized into a valid visible stack with its full attachment count");
         GroundItemClumpService.setTotalCountForGameTest(original, 512);
 
         TagValueOutput output = TagValueOutput.createWithContext(ProblemReporter.DISCARDING, level.registryAccess());
@@ -207,11 +265,13 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         HoardholdService.setProgressForGameTest(player, 1, 128);
         HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.RAW_IRON, 64));
-        HoardholdService.dropOverflowForGameTest(player, true);
+        level.getGameRules().set(GameRules.KEEP_INVENTORY, true, level.getServer());
+        HoardholdService.onDeath(player);
         h.assertTrue(HoardholdService.storedCount(player) == 64,
                 "keep_inventory=true must preserve Hoardhold attachment contents");
 
-        HoardholdService.dropOverflowForGameTest(player, false);
+        level.getGameRules().set(GameRules.KEEP_INVENTORY, false, level.getServer());
+        HoardholdService.onDeath(player);
         h.assertTrue(HoardholdService.storedCount(player) == 0 && HoardholdService.getLevel(player) == 1,
                 "keep_inventory=false must drop overflow while preserving permanent Hoardhold level progression");
         List<ItemEntity> drops = level.getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(4.0D));
