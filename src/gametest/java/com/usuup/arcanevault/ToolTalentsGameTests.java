@@ -1135,6 +1135,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         BlockPos wallC = h.absolutePos(new BlockPos(3, 2, 4));
         BlockPos wallD = h.absolutePos(new BlockPos(3, 2, 3));
 
+        level.setBlock(candidate, Blocks.OAK_LOG.defaultBlockState(), 3);
         level.setBlock(wallA, Blocks.STONE.defaultBlockState(), 3);
         level.setBlock(wallB, Blocks.STONE.defaultBlockState(), 3);
         level.setBlock(wallC, Blocks.STONE.defaultBlockState(), 3);
