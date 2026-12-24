@@ -285,7 +285,7 @@ public final class OathkeeperStage3Service {
     private static int enterArenaConfirmation(CommandSourceStack source)
             throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
-        BlockPos gate = OverworldSanctuaryService.findNearbyGate(player.level(), player);
+        BlockPos gate = SanctuaryService.findNearbyGate(player.level(), player);
         if (gate == null) {
             source.sendFailure(Component.literal("Stand within 8 blocks of an Oathbound Gate in an Overworld Sanctuary."));
             return 0;
@@ -326,7 +326,7 @@ public final class OathkeeperStage3Service {
 
     static void requestGateConfirmation(ServerPlayer player, BlockPos gate) {
         if (player == null || gate == null || !canStartGateEntry(player)
-                || !OverworldSanctuaryService.isGateAnchorAt(player.level(), gate)) return;
+                || !SanctuaryService.isGateAnchorAt(player.level(), gate)) return;
         PENDING_GATE_CONFIRMATIONS.put(player.getUUID(), gate.immutable());
         Component prompt = Component.literal("The five Oaths answer your registered blade. ")
                 .withStyle(ChatFormatting.GOLD)
@@ -340,7 +340,7 @@ public final class OathkeeperStage3Service {
     private static boolean hasValidPendingGate(ServerPlayer player) {
         BlockPos gate = player == null ? null : PENDING_GATE_CONFIRMATIONS.get(player.getUUID());
         return gate != null && player.level().dimension().equals(Level.OVERWORLD)
-                && OverworldSanctuaryService.isGateAnchorAt(player.level(), gate)
+                && SanctuaryService.isGateAnchorAt(player.level(), gate)
                 && player.distanceToSqr(gate.getX() + 0.5D, gate.getY() + 0.5D, gate.getZ() + 0.5D) <= 64.0D;
     }
 

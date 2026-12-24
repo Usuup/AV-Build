@@ -519,3 +519,15 @@ The stable baseline is recorded in [docs/RELEASE_2.9.0.md](docs/RELEASE_2.9.0.md
 - Added GameTest coverage for the exact 64.0-block boundary, rejection beyond 64, and the ItemEntity tracking-range prerequisite.
 
 - Final CI: AV-Build Build #1199 SUCCESS and Fabric GameTests #1045 SUCCESS; both release and test-100 profiles passed 269/269 required tests.
+
+
+## ArcaneVault 3.0.0 — Sanctuary template replacement
+
+- Replaced the legacy Overworld Sanctuary fragment/scatter and synthesized Gate pedestal implementation with a separate `arcanevault:sanctuary` template pipeline.
+- The new template contract is `src/main/resources/data/arcanevault/structure/sanctuary.nbt`. The marker is discovered by scanning template blocks for `minecraft:crying_obsidian`; its local X/Y/Z are derived from the marker nearest the template's geometric center, with no hard-coded Y coordinate.
+- The anchor is at least 1,000 horizontal blocks from world spawn. Candidate footprints retain 500-block clearance from living players and must fit inside world/build bounds.
+- Generation remains lazy and non-forcing: it starts within 512 blocks, waits for all footprint chunks to be naturally loaded, preflights every target before placing any part, and records chunk completion for restart-safe continuation.
+- Preflight rejects the whole candidate if any target would overwrite a non-replaceable block, fluid, block entity, ore, or existing structure. No partial placement starts after a failed preflight.
+- Removed Sanctuary-created Gate geometry, rune lamps, and sword display entities. Existing Stage 3 Oathkeeper UUID/quest/confirmation/teleport flow now activates only from the dynamically registered crying-obsidian marker.
+- The original `oathkeeper_arena.nbt` is untouched and remains exclusively available to `VoidArenaService`; Sanctuary generation no longer references it.
+- The new `sanctuary.nbt` binary was not present in the repository or the user's Library during implementation. Until that exact file is installed at the documented path, Sanctuary generation safely remains disabled while the rest of the mod builds normally.

@@ -74,7 +74,7 @@ public final class ArcaneVault implements ModInitializer {
         OathboundQuestService.register();
         OathboundRemnantService.register();
         VoidArenaService.register();
-        OverworldSanctuaryService.register();
+        SanctuaryService.register();
         OathkeeperFinalForgingService.register();
         OathkeeperStage3Service.register();
 
@@ -83,7 +83,7 @@ public final class ArcaneVault implements ModInitializer {
             OathboundService.restoreSoulbound(player);
             KarshaService.onPlayerJoin(player);
             OathkeeperStage3Service.onJoin(player);
-            OverworldSanctuaryService.onPlayerJoin(player);
+            SanctuaryService.onPlayerJoin(player);
             OathboundQuestService.syncPlayer(player);
             OathstrikeProgressionService.syncPlayer(player);
             PenchantProgressIntegration.onPlayerJoin(player);

@@ -2187,3 +2187,34 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 - **AV-044:** establishes labels for ordinary count-one and stack-sized drops, independent of player facing direction.
 - **AV-045:** extends the same per-item visibility and tracking invariant to 64 blocks and moves text to a see-through full-bright pass with an independently submitted translucent background.
 - **General prevention:** server attachment remains authoritative; client cache is presentation state. The see-through pass must never bypass the explicit block raycast gate.
+
+
+## AV-046 — Replace legacy Sanctuary template coupling with a dynamic marker
+
+1. **Gejala**
+   - Overworld Sanctuary generation depended on Oathkeeper arena template dimensions, a fixed floor-local Y, scattered fragment indices, and a separately synthesized Gate pedestal/rune/sword landmark.
+   - Sanctuary and Void Arena shared the same NBT identifier even though the arena template must remain unchanged for Void Arena.
+
+2. **Akar masalah**
+   - The old service derived the Sanctuary center from hard-coded offsets and legacy template geometry rather than a marker embedded in the new Sanctuary structure.
+   - Per-fragment placement validated and wrote independently, so a later unsafe fragment could leave a partially generated complex.
+
+3. **Perbaikan**
+   - Give Sanctuary its own template identifier, `arcanevault:sanctuary`, loaded from `data/arcanevault/structure/sanctuary.nbt`.
+   - Find the crying-obsidian marker by scanning the template palette and selecting the marker nearest the template's geometric center in X/Y/Z. Never assume a local Y value.
+   - Place the lowest authored block layer just above sampled terrain. Enforce >=1,000 horizontal blocks from world spawn and retain >=500 blocks of clearance from living players.
+   - Keep lazy generation at the 512-block trigger. Wait until every footprint chunk is naturally loaded, validate every target position before placing any block, reject fluids/block entities/non-replaceable terrain, and persist preflight/chunk progress for restart-safe generation.
+   - Remove Sanctuary-owned rune/pedestal/sword synthesis. Preserve the existing Oathkeeper Stage 3 confirmation and trial flow by binding it to the saved dynamic marker coordinate.
+   - Keep `oathkeeper_arena.nbt` untouched for `VoidArenaService`; do not remove its AV-Build restoration step.
+
+4. **GameTest wajib**
+   - Marker selection follows a crying-obsidian block at a non-default Y and chooses the marker nearest the template's geometric center.
+   - Exactly 1,000 horizontal blocks from world spawn is accepted; 999 is rejected regardless of Y.
+   - Verify the 512-block lazy trigger and the 500-block player-clearance boundary.
+   - Preflight rejects a whole site when any single target is occupied, contains fluid, or has a block entity; no chunk placement may begin before complete preflight.
+   - Saved anchor, preflight state, and signed chunk coordinates round-trip; only registered crying obsidian activates Stage 3.
+   - No Sanctuary code creates or replaces a sword display entity.
+
+5. **Catatan resource**
+   - The new NBT is an external required authoring asset at `src/main/resources/data/arcanevault/structure/sanctuary.nbt`. Do not silently substitute `oathkeeper_arena.nbt` when it is absent.
+   - A missing/invalid new template disables Sanctuary generation with a clear warning, not a legacy-template fallback.
