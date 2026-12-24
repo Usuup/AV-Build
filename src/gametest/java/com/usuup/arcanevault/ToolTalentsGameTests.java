@@ -876,6 +876,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         BroadworkService.setEnabledForGameTest(player, true);
 
         BlockPos center = h.absolutePos(new BlockPos(4, 1, 4));
+        player.setPos(center.getX() + 0.5D, center.getY() + 4.0D, center.getZ() + 0.5D);
         List<BlockPos> area = BroadworkService.collectAreaForGameTest(center, 0.0F, 60.0F);
         for (BlockPos pos : area) level.setBlock(pos, Blocks.STONE.defaultBlockState(), 3);
         PlayerPlacedBlockData.get(level).add(area.get(1));
@@ -1127,9 +1128,9 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     public void broadworkVisibilitySkipsFullyOccludedBlocksAndAllowsVisibleCorner(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer player = createSurvivalServerPlayer(h);
-        player.setPos(0.5D, 1.88D, 3.5D);
         BlockPos origin = h.absolutePos(new BlockPos(4, 1, 5));
         BlockPos candidate = h.absolutePos(new BlockPos(4, 1, 4));
+        player.setPos(candidate.getX() - 3.5D, candidate.getY() + 0.88D, candidate.getZ() - 0.5D);
         BlockPos wallA = h.absolutePos(new BlockPos(3, 1, 3));
         BlockPos wallB = h.absolutePos(new BlockPos(3, 1, 4));
         BlockPos wallC = h.absolutePos(new BlockPos(3, 2, 4));
@@ -1150,7 +1151,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                 "A complete wall must block center and all four corner rays");
 
         ServerPlayer axePlayer = createSurvivalServerPlayer(h);
-        axePlayer.setPos(0.5D, 1.88D, 3.5D);
+        axePlayer.setPos(candidate.getX() - 3.5D, candidate.getY() + 0.88D, candidate.getZ() - 0.5D);
         ItemStack axe = new ItemStack(Items.IRON_AXE);
         axePlayer.setItemSlot(EquipmentSlot.MAINHAND, axe);
         unlockToolTalent(level, axePlayer, "broadwork");
