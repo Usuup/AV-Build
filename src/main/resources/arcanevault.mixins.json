@@ -17,6 +17,7 @@
     "SmithingMenuMixin",
     "ItemEntityOathboundMixin",
     "ItemEntityClumpMixin",
+    "HopperBlockEntityClumpMixin",
     "LivingEntityOathboundDeathMixin",
     "ExperienceOrbLeylineMixin",
     "ServerPlayerLeylineExperienceMixin",
@@ -50,7 +51,8 @@
     "PlayerRendererOathstrikeParryMixin",
     "MinecraftOathstrikeLungeMixin",
     "AnvilScreenMixin",
-    "AdvancementsScreenTalentInfoPanelMixin"
+    "AdvancementsScreenTalentInfoPanelMixin",
+    "GroundItemClumpNameTagMixin"
   ],
   "injectors": {
     "defaultRequire": 1

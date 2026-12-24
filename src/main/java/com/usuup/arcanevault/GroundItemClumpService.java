@@ -7,17 +7,19 @@ import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.stats.Stats;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.phys.AABB;
 
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Server-side ground-item clumps. Visible ItemStack counts always remain vanilla-valid. */
+/** Server-authoritative ground-item clumps with vanilla-valid visible stacks. */
 public final class GroundItemClumpService {
     public static final int MAX_CLUMP_COUNT = 512;
     private static final String HOARDHOLD_TAG = "arcanevault_hoardhold_material";
@@ -42,11 +44,15 @@ public final class GroundItemClumpService {
         if (entity == null || entity.getItem().isEmpty()) return 0;
         int visible = entity.getItem().getCount();
         if (!isEnabled()) return visible;
+        int synced = ((ItemEntityClumpAccess) entity).arcanevault$getSyncedClumpCount();
+        if (entity.level().isClientSide() && synced > visible) {
+            return Math.min(MAX_CLUMP_COUNT, synced);
+        }
         int stored = entity.getAttachedOrElse(TOTAL_COUNT, visible);
         return Math.max(visible, Math.min(MAX_CLUMP_COUNT, stored));
     }
 
-    /** Normalize unexpected over-limit stacks before they can be serialized by EntityStorage. */
+    /** Normalize over-limit incoming stacks before EntityStorage or vanilla pickup can discard data. */
     public static void normalizeItemStack(ItemEntity entity, ItemStack stack) {
         if (!isEnabled() || entity == null || stack == null || stack.isEmpty()
                 || entity.level().isClientSide()) return;
@@ -54,10 +60,25 @@ public final class GroundItemClumpService {
         int max = stack.getMaxStackSize();
         if (total <= max) return;
 
+        // Invalid over-count non-stackables are split into independent one-count entities, never clumped.
+        if (max <= 1) {
+            entity.setItem(stack.copyWithCount(1));
+            for (int i = 1; i < total; i++) {
+                ItemEntity extra = new ItemEntity(entity.level(), entity.getX(), entity.getY(), entity.getZ(),
+                        stack.copyWithCount(1));
+                extra.setTarget(target(entity));
+                if (entity.getOwner() != null) extra.setThrower(entity.getOwner());
+                if (isHoardholdEligible(entity)) markHoardholdEligible(extra);
+                entity.level().addFreshEntity(extra);
+            }
+            return;
+        }
+
         boolean hoardholdEligible = isHoardholdEligible(entity);
         int firstPile = Math.min(MAX_CLUMP_COUNT, total);
         entity.setItem(stack.copyWithCount(max));
         entity.setAttached(TOTAL_COUNT, firstPile);
+        ((ItemEntityClumpAccess) entity).arcanevault$setSyncedClumpCount(firstPile);
 
         int remaining = total - firstPile;
         while (remaining > 0) {
@@ -68,6 +89,7 @@ public final class GroundItemClumpService {
             if (entity.getOwner() != null) extra.setThrower(entity.getOwner());
             if (hoardholdEligible) markHoardholdEligible(extra);
             extra.setAttached(TOTAL_COUNT, pileCount);
+            ((ItemEntityClumpAccess) extra).arcanevault$setSyncedClumpCount(pileCount);
             entity.level().addFreshEntity(extra);
             remaining -= pileCount;
         }
@@ -77,29 +99,31 @@ public final class GroundItemClumpService {
         if (!isEnabled() || entity == null || entity.isRemoved()) return;
         if (count <= 0) {
             entity.setAttached(TOTAL_COUNT, 0);
+            ((ItemEntityClumpAccess) entity).arcanevault$setSyncedClumpCount(0);
             entity.discard();
             return;
         }
         ItemStack current = entity.getItem();
-        if (current.isEmpty()) {
-            entity.discard();
-            return;
-        }
+        if (current.isEmpty() || current.getMaxStackSize() <= 1) return;
         int bounded = Math.min(MAX_CLUMP_COUNT, count);
         int visible = Math.min(bounded, current.getMaxStackSize());
-        if (current.getCount() != visible) entity.setItem(current.copyWithCount(visible));
         entity.setAttached(TOTAL_COUNT, bounded);
+        ((ItemEntityClumpAccess) entity).arcanevault$setSyncedClumpCount(bounded);
+        if (current.getCount() != visible) entity.setItem(current.copyWithCount(visible));
     }
 
     public static void tick(ItemEntity entity) {
         if (!isEnabled() || entity == null || entity.isRemoved()
                 || entity.level().isClientSide() || entity.getAge() == -32768 || entity.getAge() >= 6000
                 || entity.hasPickUpDelay() || entity.getItem().isEmpty()
+                || entity.getItem().getMaxStackSize() <= 1
                 || Math.floorMod(entity.getAge(), 4) != 0) return;
         mergeNearby(entity);
     }
 
     private static void mergeNearby(ItemEntity entity) {
+        ItemStack currentStack = entity.getItem();
+        if (currentStack.isEmpty() || currentStack.getMaxStackSize() <= 1) return;
         int current = totalCount(entity);
         if (current >= MAX_CLUMP_COUNT) return;
         AABB nearby = entity.getBoundingBox().inflate(0.75D, 0.25D, 0.75D);
@@ -109,9 +133,11 @@ public final class GroundItemClumpService {
             if (current >= MAX_CLUMP_COUNT || entity.isRemoved()) break;
             if (other.getId() < entity.getId() || other.getAge() >= 6000
                     || other.hasPickUpDelay() || other.getAge() == -32768 || other.getItem().isEmpty()) continue;
+            ItemStack otherStack = other.getItem();
+            if (otherStack.getMaxStackSize() <= 1 || currentStack.getMaxStackSize() <= 1) continue;
             if (!Objects.equals(target(entity), target(other))) continue;
             if (isHoardholdEligible(entity) != isHoardholdEligible(other)) continue;
-            if (!ItemStack.isSameItemSameComponents(entity.getItem(), other.getItem())) continue;
+            if (!ItemStack.isSameItemSameComponents(currentStack, otherStack)) continue;
             int sourceCount = totalCount(other);
             int moved = Math.min(MAX_CLUMP_COUNT - current, sourceCount);
             if (moved <= 0) continue;
@@ -123,28 +149,33 @@ public final class GroundItemClumpService {
 
     public static boolean shouldHandlePlayerTouch(ItemEntity entity, Player player) {
         if (!isEnabled() || entity == null || player == null || entity.level().isClientSide()) return false;
+        int max = entity.getItem().getMaxStackSize();
+        if (max <= 1) return false;
         int total = totalCount(entity);
-        boolean hoardhold = player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+        boolean hoardhold = player instanceof ServerPlayer serverPlayer
                 && HoardholdService.canCapture(serverPlayer, entity);
-        return hoardhold || total > entity.getItem().getMaxStackSize();
+        return hoardhold || total > max;
     }
 
     /** Returns true when custom handling owns this pickup attempt. */
     public static boolean handlePlayerTouch(ItemEntity entity, Player player) {
         if (!isEnabled() || entity == null || player == null || entity.level().isClientSide()) return false;
-        if (player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+        if (player instanceof ServerPlayer serverPlayer
+                && entity.getItem().getMaxStackSize() > 1
                 && HoardholdService.canCapture(serverPlayer, entity)) {
             return HoardholdService.handlePickup(serverPlayer, entity);
         }
+        ItemStack template = entity.getItem();
+        int max = template.getMaxStackSize();
+        if (max <= 1) return false;
         int total = totalCount(entity);
-        if (total <= entity.getItem().getMaxStackSize()) return false;
+        if (total <= max) return false;
         if (entity.hasPickUpDelay() || !canPlayerPickup(entity, player)) return true;
 
-        ItemStack template = entity.getItem();
         int remaining = total;
         int pickedUp = 0;
         while (remaining > 0) {
-            int amount = Math.min(remaining, template.getMaxStackSize());
+            int amount = Math.min(remaining, max);
             ItemStack attempt = template.copyWithCount(amount);
             int moved;
             if (player instanceof ServerPlayer serverPlayer) {
@@ -157,13 +188,47 @@ public final class GroundItemClumpService {
             remaining -= moved;
             pickedUp += moved;
         }
+
         if (pickedUp > 0) {
             player.take(entity, pickedUp);
             player.awardStat(Stats.ITEM_PICKED_UP.get(template.getItem()), pickedUp);
             player.onItemPickup(entity);
         }
+
+        // Keep even a zero-capacity pickup alive; only discard after the true total reaches zero.
         setTotalCount(entity, remaining);
         return true;
+    }
+
+    /** Atomically transfer only the amount vanilla actually accepted into a Hopper. */
+    public static boolean handleHopperPickup(Container container, ItemEntity entity) {
+        if (!isEnabled() || container == null || entity == null || entity.isRemoved()
+                || entity.level().isClientSide()) return false;
+        ItemStack template = entity.getItem();
+        int max = template.getMaxStackSize();
+        int total = totalCount(entity);
+        if (template.isEmpty() || max <= 1 || total <= max) return false;
+
+        int offeredCount = Math.min(template.getCount(), max);
+        ItemStack offered = template.copyWithCount(offeredCount);
+        ItemStack remainder = HopperBlockEntity.addItem(null, container, offered, null);
+        int moved = offeredCount - remainder.getCount();
+        if (moved <= 0) return false;
+
+        setTotalCount(entity, total - moved);
+        return true;
+    }
+
+    /** Preserve the true count when ItemEntity.teleport creates its destination entity. */
+    public static void copyClumpAcrossTeleport(ItemEntity source, ItemEntity destination) {
+        if (!isEnabled() || source == null || destination == null
+                || source.level().isClientSide() || destination.getItem().isEmpty()) return;
+        int total = totalCount(source);
+        if (total > source.getItem().getMaxStackSize()
+                && destination.getItem().getMaxStackSize() > 1) {
+            setTotalCount(destination, total);
+        }
+        if (isHoardholdEligible(source)) markHoardholdEligible(destination);
     }
 
     public static boolean canPlayerPickup(ItemEntity entity, Player player) {
@@ -187,15 +252,16 @@ public final class GroundItemClumpService {
     public static void spawnClump(ServerLevel level, double x, double y, double z,
                                   ItemStack template, int count, boolean hoardholdEligible) {
         if (level == null || template == null || template.isEmpty() || count <= 0) return;
+        int max = template.getMaxStackSize();
         int remaining = count;
         while (remaining > 0) {
-            int amount = isEnabled()
+            int amount = isEnabled() && max > 1
                     ? Math.min(MAX_CLUMP_COUNT, remaining)
-                    : Math.min(template.getMaxStackSize(), remaining);
-            int visible = Math.min(amount, template.getMaxStackSize());
+                    : Math.min(max, remaining);
+            int visible = Math.min(amount, max);
             ItemEntity entity = new ItemEntity(level, x, y, z, template.copyWithCount(visible));
-            if (hoardholdEligible) markHoardholdEligible(entity);
-            if (isEnabled()) setTotalCount(entity, amount);
+            if (hoardholdEligible && max > 1) markHoardholdEligible(entity);
+            if (isEnabled() && max > 1) setTotalCount(entity, amount);
             level.addFreshEntity(entity);
             remaining -= amount;
         }

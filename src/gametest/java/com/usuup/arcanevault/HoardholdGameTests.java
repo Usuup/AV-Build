@@ -3,6 +3,10 @@ package com.usuup.arcanevault;
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.ChatFormatting;
+import net.minecraft.world.Container;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
@@ -314,6 +318,172 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
                         && bounds.panelBottom() == 20 + 240 - TalentNodeInfoPanelLayout.OUTER_MARGIN,
                 "The scrollable information panel must remain anchored to the inner canvas lower-right corner");
         h.succeed();
+    }
+
+
+    @GameTest
+    public void groundItemClumpLabelUsesVanillaColorsOnlyWhenTargeted(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos pos = h.absolutePos(new BlockPos(1, 1, 1));
+        ItemEntity pile = new ItemEntity(level, pos.getX(), pos.getY(), pos.getZ(),
+                new ItemStack(Items.GRASS_BLOCK, 64));
+        level.addFreshEntity(pile);
+        GroundItemClumpService.setTotalCountForGameTest(pile, 512);
+
+        Component label = GroundItemClumpLabelFormatter.format(pile);
+        h.assertTrue(label != null && label.getString().equals("Grass Block x512"),
+                "Clump label must show the item name followed by x<Total>");
+        h.assertTrue(label.getStyle().getColor() != null
+                        && label.getStyle().getColor().getValue() == 0xFFFFFF,
+                "The item name must use ChatFormatting.WHITE / 0xFFFFFF");
+        h.assertTrue(label.getSiblings().size() == 1
+                        && label.getSiblings().get(0).getStyle().getColor() != null
+                        && label.getSiblings().get(0).getStyle().getColor().getValue() == 0xFFAA00
+                        && label.getSiblings().get(0).getString().equals(" x512"),
+                "The quantity suffix must use ChatFormatting.GOLD / 0xFFAA00");
+
+        h.assertTrue(GroundItemClumpLabelFormatter.shouldDisplay(pile, true, 25.0D),
+                "The label must be enabled while the player targets the clump in normal view distance");
+        h.assertTrue(!GroundItemClumpLabelFormatter.shouldDisplay(pile, false, 25.0D)
+                        && !GroundItemClumpLabelFormatter.shouldDisplay(pile, true, 4096.0D),
+                "The label must be hidden when not targeted or at/over the normal 64-block name-tag distance");
+
+        GroundItemClumpService.setTotalCountForGameTest(pile, 64);
+        h.assertTrue(!GroundItemClumpLabelFormatter.shouldDisplay(pile, true, 1.0D),
+                "The label must be hidden when the total does not exceed the vanilla stack maximum");
+        GroundItemClumpService.setTotalCountForGameTest(pile, 512);
+        pile.setCustomName(Component.literal("Keep my custom name"));
+        h.assertTrue(GroundItemClumpLabelFormatter.format(pile) == null
+                        && pile.getCustomName().getString().equals("Keep my custom name"),
+                "The built-in clump label must not replace or mutate an ItemEntity customName");
+        h.succeed();
+    }
+
+    @GameTest
+    public void groundItemClumpsNeverMergeNonStackableSwords(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        BlockPos pos = h.absolutePos(new BlockPos(1, 1, 1));
+        ItemEntity first = new ItemEntity(level, pos.getX(), pos.getY(), pos.getZ(),
+                new ItemStack(Items.DIAMOND_SWORD));
+        ItemEntity second = new ItemEntity(level, pos.getX(), pos.getY(), pos.getZ(),
+                new ItemStack(Items.DIAMOND_SWORD));
+        first.setNoPickUpDelay();
+        second.setNoPickUpDelay();
+        level.addFreshEntity(first);
+        level.addFreshEntity(second);
+
+        GroundItemClumpService.mergeNearbyForGameTest(first);
+        h.assertTrue(!first.isRemoved() && !second.isRemoved()
+                        && GroundItemClumpService.totalCountForGameTest(first) == 1
+                        && GroundItemClumpService.totalCountForGameTest(second) == 1,
+                "Identical non-stackable swords must remain separate entities and retain their full count");
+        first.playerTouch(player);
+        h.assertTrue(first.isRemoved() && !second.isRemoved()
+                        && countItem(player, Items.DIAMOND_SWORD) == 1,
+                "Vanilla pickup must collect one intact sword without consuming or merging the second");
+        h.succeed();
+    }
+
+    @GameTest
+    public void groundItemClumpPickupAcceptsFortyAndLeavesTwoHundredSixty(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        fillAllInventorySlots(player);
+        player.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 24));
+        ItemEntity pile = new ItemEntity(level, player.getX(), player.getY(), player.getZ(),
+                new ItemStack(Items.DIAMOND, 64));
+        pile.setNoPickUpDelay();
+        level.addFreshEntity(pile);
+        GroundItemClumpService.setTotalCountForGameTest(pile, 300);
+
+        h.assertTrue(GroundItemClumpService.handlePlayerTouch(pile, player),
+                "The clump pickup handler must own a 300-item partial pickup");
+        h.assertTrue(player.getInventory().getItem(0).getCount() == 64
+                        && countItem(player, Items.DIAMOND) == 64,
+                "Exactly 40 available inventory spaces must be filled");
+        h.assertTrue(!pile.isRemoved() && GroundItemClumpService.totalCountForGameTest(pile) == 260
+                        && pile.getItem().getCount() == 64,
+                "The remaining 260 items must stay on the ground with a vanilla-valid visible stack");
+        h.succeed();
+    }
+
+    @GameTest
+    public void groundItemClumpPickupWithFullInventoryKeepsAllItems(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        fillAllInventorySlots(player);
+        ItemEntity pile = new ItemEntity(level, player.getX(), player.getY(), player.getZ(),
+                new ItemStack(Items.DIAMOND, 64));
+        pile.setNoPickUpDelay();
+        level.addFreshEntity(pile);
+        GroundItemClumpService.setTotalCountForGameTest(pile, 300);
+
+        h.assertTrue(GroundItemClumpService.handlePlayerTouch(pile, player),
+                "The custom pickup handler must claim a full-inventory attempt");
+        h.assertTrue(!pile.isRemoved() && GroundItemClumpService.totalCountForGameTest(pile) == 300
+                        && pile.getItem().getCount() == 64,
+                "A zero-capacity pickup must not discard the entity or lose any of its 300 items");
+        h.succeed();
+    }
+
+    @GameTest
+    public void groundItemClumpHopperPickupPreservesRemainder(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos hopperPos = h.absolutePos(new BlockPos(1, 1, 1));
+        level.setBlock(hopperPos, Blocks.HOPPER.defaultBlockState(), 3);
+        Container hopper = (Container) level.getBlockEntity(hopperPos);
+        h.assertTrue(hopper != null, "The GameTest must create a real vanilla Hopper container");
+
+        ItemEntity pile = new ItemEntity(level, hopperPos.getX() + 0.5D, hopperPos.getY() + 1.0D,
+                hopperPos.getZ() + 0.5D, new ItemStack(Items.DIAMOND, 64));
+        level.addFreshEntity(pile);
+        GroundItemClumpService.setTotalCountForGameTest(pile, 200);
+
+        h.assertTrue(HopperBlockEntity.addItem(hopper, pile),
+                "Vanilla Hopper item-entity extraction must accept the visible stack through the atomic clump hook");
+        h.assertTrue(hopper.getItem(0).getCount() == 64,
+                "The Hopper must receive the 64 items it actually accepted");
+        h.assertTrue(!pile.isRemoved() && GroundItemClumpService.totalCountForGameTest(pile) == 136
+                        && pile.getItem().getCount() == 64,
+                "The remaining 136 items must stay in the ItemEntity after Hopper extraction");
+        h.succeed();
+    }
+
+    @GameTest
+    public void groundItemClumpPickupIsIsolatedBetweenTwoPlayers(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer first = createSurvivalServerPlayer(h);
+        ServerPlayer second = createSurvivalServerPlayer(h);
+        fillAllInventorySlots(first);
+        first.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 24));
+
+        ItemEntity pile = new ItemEntity(level, first.getX(), first.getY(), first.getZ(),
+                new ItemStack(Items.DIAMOND, 64));
+        pile.setNoPickUpDelay();
+        level.addFreshEntity(pile);
+        GroundItemClumpService.setTotalCountForGameTest(pile, 300);
+
+        GroundItemClumpService.handlePlayerTouch(pile, first);
+        h.assertTrue(countItem(first, Items.DIAMOND) == 64
+                        && countItem(second, Items.DIAMOND) == 0
+                        && GroundItemClumpService.totalCountForGameTest(pile) == 260,
+                "The first player's 40-item pickup must affect only that player's inventory and the shared ground remainder");
+        GroundItemClumpService.handlePlayerTouch(pile, second);
+        h.assertTrue(countItem(first, Items.DIAMOND) == 64
+                        && countItem(second, Items.DIAMOND) == 260
+                        && pile.isRemoved(),
+                "The second player must receive only the remaining 260 items without duplicating the first player's pickup");
+        h.succeed();
+    }
+
+    private static int countItem(ServerPlayer player, net.minecraft.world.item.Item item) {
+        int total = 0;
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (stack.is(item)) total += stack.getCount();
+        }
+        return total;
     }
 
     private static void attachTestConnection(ServerPlayer player) {
