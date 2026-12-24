@@ -340,6 +340,7 @@ public final class BroadworkService {
         if (!enabled) {
             BreakJob job = JOBS.remove(player.getUUID());
             if (job != null) BlockBreakingToolDurability.finishJob(player);
+            clearMining(player);
         }
         player.sendSystemMessage(Component.literal("Broadwork: " + (enabled ? "ON" : "OFF")
                 + " (" + orientationMode(player).name() + ")"), true);
