@@ -909,6 +909,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         BroadworkService.setEnabledForGameTest(player, true);
 
         BlockPos center = h.absolutePos(new BlockPos(4, 1, 4));
+        player.setPos(center.getX() + 0.5D, center.getY() + 8.0D, center.getZ() + 0.5D);
         List<BlockPos> area = BroadworkService.collectAreaForGameTest(center, 0.0F, 60.0F);
         for (BlockPos pos : area) {
             level.setBlock(pos, Blocks.OAK_LOG.defaultBlockState(), 3);
@@ -922,7 +923,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         int changed = BroadworkService.processRightClickForGameTest(
                 player, center, 0.0F, 60.0F, net.minecraft.core.Direction.UP);
         h.assertTrue(changed == 9,
-                "Vanilla Axe useOn must strip all nine log blocks in one Broadwork right-click action; changed=" + changed + ", stripped=" + area.stream().filter(pos -> level.getBlockState(pos).is(Blocks.STRIPPED_OAK_LOG)).count());
+                "Vanilla Axe useOn must strip all nine log blocks in one Broadwork right-click action; changed=" + changed + ", stripped=" + area.stream().filter(pos -> level.getBlockState(pos).is(Blocks.STRIPPED_OAK_LOG)).count() + ", visible=" + visibilityCounts);
         for (BlockPos pos : area) {
             h.assertTrue(level.getBlockState(pos).is(Blocks.STRIPPED_OAK_LOG),
                     "A player-placed log must still receive the vanilla strip interaction");
