@@ -922,13 +922,17 @@ def validate_sanctuary_worldgen(root: Path) -> None:
     anchor_path = data / "worldgen" / "structure" / "spawn_exclusion_anchor.json"
     anchor = require_object(load_json(anchor_path), str(anchor_path))
     require(anchor.get("type") == "minecraft:jigsaw"
-            and anchor.get("biomes") == "#arcanevault:never_generate"
+            and anchor.get("biomes") == "#arcanevault:spawn_exclusion_anchor"
             and anchor.get("start_pool") == "minecraft:empty",
-            f"{anchor_path}: spawn exclusion anchors must be non-generating vanilla structures")
+            f"{anchor_path}: spawn exclusion anchors must use the vanilla empty pool and an eligible biome tag")
+    anchor_biome_tag_path = data / "tags" / "worldgen" / "biome" / "spawn_exclusion_anchor.json"
+    anchor_biome_tag = require_object(load_json(anchor_biome_tag_path), str(anchor_biome_tag_path))
+    require(anchor_biome_tag.get("replace") is False
+            and anchor_biome_tag.get("values") == ["#minecraft:is_overworld"],
+            f"{anchor_biome_tag_path}: anchor biome tag must be non-empty and cover the Overworld")
     never_generate_path = data / "tags" / "worldgen" / "biome" / "never_generate.json"
-    never_generate = require_object(load_json(never_generate_path), str(never_generate_path))
-    require(never_generate.get("values") == [],
-            f"{never_generate_path}: the spawn exclusion biome tag must remain empty")
+    require(not never_generate_path.exists(),
+            f"{never_generate_path}: obsolete empty biome tag must be removed; it prevents vanilla ring positions from being generated")
 
     template_path = data / "structure" / "sanctuary.nbt"
     require(template_path.is_file() and template_path.stat().st_size > 0,
@@ -942,7 +946,9 @@ def validate_sanctuary_worldgen(root: Path) -> None:
                 f"{service_path}: legacy manual template placement or manual sword-entity creation remains")
         require("getStructureWithPieceAt" in service_text and "Blocks.CRYING_OBSIDIAN" in service_text
                 and ".isAir()" in service_text and "Blocks.STONE" in service_text
-                and "selectDynamicAnchor" in service_text,
+                and "selectDynamicAnchor" in service_text
+                and "possibleStructureSets" in service_text and "getRingPositionsFor" in service_text
+                and "SuggestCommand" in service_text,
                 f"{service_path}: dynamic marker detection or air-only stone support logic is missing")
 
     initializer_path = root.parent / "java" / "com" / "usuup" / "arcanevault" / "ArcaneVault.java"
@@ -956,7 +962,7 @@ def validate_sanctuary_worldgen(root: Path) -> None:
         game_test_text = game_test_path.read_text(encoding="utf-8")
         require(game_test_text.count("@GameTest") >= 5
                 and "isSpawnExclusionPatternSafeForGameTest" in game_test_text
-                and "ignoreEntities" in game_test_text,
+                and ("isIgnoreEntities" in game_test_text or "ignoreEntities" in game_test_text),
                 f"{game_test_path}: Sanctuary worldgen, entity, spawn, and support GameTests are incomplete")
 
 
