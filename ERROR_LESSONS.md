@@ -2170,7 +2170,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Pending final AV-Build CI and artifact verification for the current source snapshot.
 
 6. **Jika hasil tidak sesuai**
-   - If the 64-block candidate is missing, log the interpolated eye position, target center, Euclidean distance, candidate AABB, and whether its chunk/entity section is client-tracked.
+   - If the 64-block candidate is missing, log the interpolated eye position, target center (not ItemEntity origin), Euclidean distance, candidate AABB, direct candidate-query result, block-hit location, and whether its chunk/entity section is client-tracked. In GameTests, load the destination/intermediate chunks and clear the ray corridor so terrain layout is not mistaken for the 64-block range limit.
    - If the target is present but its total is wrong, inspect START_TRACKING payload delivery, the ItemEntity ID, client cache value, and subsequent count-update payloads separately from the render-distance calculation.
    - If text is still dim, inspect the submitted display mode, LightTexture.FULL_BRIGHT value, text render phase, alpha fallback, and whether the background was submitted independently. Do not mutate customName or revert to the normal name-tag path as a workaround.
 

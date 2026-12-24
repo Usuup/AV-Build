@@ -65,3 +65,5 @@ The five counted tool Talents are Harvester, Smart Mine Selector (SMS), Timber, 
 - Every candidate still uses a direct OUTLINE/NONE block clip from the player's eye to the item center. The player does not need to face the item. A block hit at or before the item suppresses its label.
 - Vanilla ItemEntity tracking is six chunks (96 blocks), so the built-in entity tracking lifetime already exceeds the 64-block label radius. Ground Item Clumps continues to send the initial total on START_TRACKING and subsequent authoritative total updates to tracked clients; no reduced-range cache path is introduced.
 - The renderer submits its billboard text with `Font.DisplayMode.SEE_THROUGH` and `LightCoordsUtil.FULL_BRIGHT`, then submits a separate `0x40000000` translucent black background behind the text. Styled name and quantity remain opaque white/gold, and no entity shadow or block-light multiplier is applied.
+
+- Final CI: Build #1199 SUCCESS; GameTests #1045 SUCCESS with 269/269 required tests passing in both release and test-100 profiles.

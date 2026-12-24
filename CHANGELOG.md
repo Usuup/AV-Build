@@ -517,3 +517,5 @@ The stable baseline is recorded in [docs/RELEASE_2.9.0.md](docs/RELEASE_2.9.0.md
 - Verified vanilla ItemEntity client tracking remains six chunks (96 blocks), exceeding the 64-block label radius. The existing START_TRACKING initial payload, authoritative total updates, and client cache lifecycle remain in place.
 - Replaced the normal name-tag text submission with explicit billboard text/background submissions using Font.DisplayMode.SEE_THROUGH and LightCoordsUtil.FULL_BRIGHT. This avoids dimming from block light and entity shadows while retaining opaque styled white/gold text and a translucent black backing.
 - Added GameTest coverage for the exact 64.0-block boundary, rejection beyond 64, and the ItemEntity tracking-range prerequisite.
+
+- Final CI: AV-Build Build #1199 SUCCESS and Fabric GameTests #1045 SUCCESS; both release and test-100 profiles passed 269/269 required tests.
