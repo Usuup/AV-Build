@@ -432,16 +432,22 @@ public final class BroadworkService {
             return true;
         }
         if (action != ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK) return MINING.containsKey(id);
-        // The mixin runs before vanilla's reach/build-height checks, so repeat the
-        // authoritative target-ray and reach validation before accepting this packet.
-        if (player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos)) > 36.0D) return false;
-        BlockHitResult targetHit = getTargetBlockHit(player, pos);
-        if (targetHit == null) return false;
+        // This mixin runs before vanilla's reach check, so repeat the server ray/reach
+        // validation. A stale predicted START must not fall through and break a neighbor.
+        boolean inReach = player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos)) <= 36.0D;
+        BlockHitResult targetHit = inReach ? getTargetBlockHit(player, pos) : null;
         MiningSession old = MINING.get(id);
         if (old != null && old.origin.equals(pos)) {
+            if (targetHit == null) return true; // Keep vanilla from breaking a stale local prediction.
             old.lastHeartbeatTick = player.level().getServer().getTickCount();
             return true;
         }
+        if (old != null && targetHit == null) {
+            player.connection.send(new ClientboundBlockUpdatePacket(
+                    old.origin, old.level.getBlockState(old.origin)));
+            return true;
+        }
+        if (targetHit == null) return false;
         if (old != null) {
             MINING.remove(id);
             clearMiningProgress(player, old);
@@ -518,7 +524,13 @@ public final class BroadworkService {
                 || !BlockBreakingToolDurability.hasDurabilityForAnotherBlock(player.getMainHandItem())) {
             MINING.remove(player.getUUID()); clearMiningProgress(player, session); return;
         }
-        Direction face = getTargetFace(player, session.origin);
+        BlockHitResult targetHit = getTargetBlockHit(player, session.origin);
+        if (targetHit == null) {
+            MINING.remove(player.getUUID());
+            clearMiningProgress(player, session);
+            return;
+        }
+        Direction face = targetHit.getDirection();
         List<BlockPos> area = BroadworkArea.collect(session.origin, player.getYRot(), player.getXRot(), orientationMode(player), face);
         List<BlockPos> cells = collectMiningCells(session.level, player, session.origin, area, face, session.tool);
         if (!area.equals(session.area) || !cells.equals(session.cells) || face != session.hitFace) {
