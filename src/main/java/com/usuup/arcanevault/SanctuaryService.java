@@ -351,8 +351,8 @@ public final class SanctuaryService {
         boolean[][] covered = new boolean[gridSize][gridSize];
 
         for (ChunkPos anchor : anchors) {
-            int anchorX = anchor.x - spawnChunkX;
-            int anchorZ = anchor.z - spawnChunkZ;
+            int anchorX = anchor.x() - spawnChunkX;
+            int anchorZ = anchor.z() - spawnChunkZ;
             for (int dx = -SPAWN_EXCLUSION_CHUNK_COUNT; dx <= SPAWN_EXCLUSION_CHUNK_COUNT; dx++) {
                 for (int dz = -SPAWN_EXCLUSION_CHUNK_COUNT; dz <= SPAWN_EXCLUSION_CHUNK_COUNT; dz++) {
                     int x = anchorX + dx + sampleRadiusChunks;
