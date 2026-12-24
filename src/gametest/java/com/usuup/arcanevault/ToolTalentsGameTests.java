@@ -985,6 +985,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         BlockPos fortuneCenter = h.absolutePos(new BlockPos(10, 1, 2));
         List<BlockPos> fortuneArea = BroadworkService.collectAreaForGameTest(fortuneCenter, 0.0F, 60.0F);
         for (BlockPos pos : fortuneArea) level.setBlock(pos, Blocks.COAL_ORE.defaultBlockState(), 3);
+        // Fix the world RNG so Fortune's probabilistic bonus is reproducible in both CI profiles.
+        level.getRandom().setSeed(0x5EEDL);
         h.assertTrue(destroyBlockThroughGameMode(fortunePlayer, fortuneCenter),
                 "Fortune III Broadwork trigger must break through the real GameMode path");
         BroadworkService.processJobForGameTest(fortunePlayer);
@@ -993,7 +995,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                 .filter(entity -> entity.getItem().is(Items.COAL))
                 .mapToInt(entity -> entity.getItem().getCount()).sum();
         h.assertTrue(fortuneCoal > 9,
-                "Fortune III must affect the drops of the connected Broadwork blocks");
+                "Fortune III must affect the drops of the connected Broadwork blocks; fortuneCoal=" + fortuneCoal);
         BroadworkService.clearForGameTest(silkPlayer);
         BroadworkService.clearForGameTest(fortunePlayer);
         h.succeed();
