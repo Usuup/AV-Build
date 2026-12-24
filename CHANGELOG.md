@@ -1,111 +1,180 @@
-## ArcaneVault 2.8.0 — Stable Release Verification (20 December 2026)
+## [3.0.0-A4] — Broadwork plane selection and held mining lifecycle (24 December 2026)
 
-- Source of truth: `Usuup/ArcaneVault`, branch `feature/oathbound-stage-4-final-forging`, source commit `297d0fdf3496984233581dcfab4898baef46d65e`.
-- This mirror's version metadata is `mod_version=2.8.0`; the verified JAR is `arcane-vault-2.8.0.jar`.
-- Build **#893 — SUCCESS**: https://github.com/Usuup/AV-Build/actions/runs/50641791254.
-- GameTest **#739 — SUCCESS, 195/195 required tests passed**: https://github.com/Usuup/AV-Build/actions/runs/50641791158.
-- Artifact: `AV-release-ArcaneVault-2.8.0`, ID `17372058482`, ZIP size 1,438,085 bytes: https://api.github.com/repos/Usuup/AV-Build/actions/artifacts/17372058482/zip.
-- Artifact ZIP SHA-256: `3b9de43c853ce4ee2de7e2f0130a6d8c8648736d975a0a510dbb129bce2d50e1`. Expires 19 January 2027.
-- The initial #892/#738 attempt stopped in the upstream-source shell gate because the newly inserted allowlist separator was escaped incorrectly. It failed before compilation or GameTests; the workflow was corrected in mirror commit `2a70b116f834280781206c2bb6fc4e7a48c4a1dd`, after which #893/#739 passed.
-- Verification covers the release build, resource/JAR contents and metadata checks, and the registered 195-test GameTest suite. It does not claim separate manual client, live-world multiplayer, or dedicated-server soak verification.
-- Mirror boundaries remain intact: `CustomAnvilTransaction.java` stays source-only, and workflow files remain exclusive to AV-Build.
+**Status: implementation committed; final Build/GameTest verification pending.** Changes remain isolated to `develop/3.0.0`; `stable/2.9.0` is untouched.
 
-## ArcaneVault 2.8.0 — Stable Build/Test Mirror Sync (20 December 2026)
+- AUTO uses the actual server ray hit face as well as absolute pitch; shallow UP/DOWN hits choose the X-Z plane. Horizontal top-face visibility samples use the upper surface and ignore selected cells in the same plane as ray obstructions.
+- Ctrl + the currently bound Broadwork KeyMapping cycles AUTO → HORIZONTAL → VERTICAL → AUTO; the unmodified key still toggles ON/OFF and server feedback remains in the action bar.
+- Left-click mining now uses a client hold heartbeat and explicit release packet. Vanilla STOP correction restores the predicted center block while the server accumulates the reciprocal total-time progress across valid 3x3 cells.
+- GameTests now exercise a real shallow-angle UP-face ray, all-nine-cell visibility, nine-cell reciprocal progress, mixed soft/hard cells, Ctrl chord routing, and release behavior.
+- No weapon/armor, arena NBT, Soul Lantern layout, safeplace, SMS, or stable-branch changes are intended.
 
-- Synced the release metadata to source commit `297d0fdf3496984233581dcfab4898baef46d65e` from `feature/oathbound-stage-4-final-forging`.
-- Advanced mirrored `mod_version` to `2.8.0`; the build workflow now expects `arcane-vault-2.8.0.jar` and Fabric metadata version `2.8.0`.
-- Updated both workflow source allowlists and renamed the uploaded release artifact to `AV-release-ArcaneVault-2.8.0`.
-- The previous code snapshot passed Build #891 and GameTest #737 (195/195); the post-version-bump CI run is triggered by this sync and must pass before the 2.8.0 artifact is treated as the distributable release.
-- The mirror continues to exclude source-only `CustomAnvilTransaction.java`; workflow files remain exclusive to this repository.
+## [3.0.0-A1] — Early Tool Progression Baseline (23 December 2026)
+
+**Status: BASELINE RECORDED — source-only milestone.** This milestone freezes the existing Timber, Harvester, Veinminer, and shared block-breaking durability guard behavior before Smart Mine Selector work. It does not modify `stable/2.9.0`.
+
+### Baseline behavior
+- **Timber:** connected tree logs/foliage are processed immediately in the same server execution; player-placed/protected tree positions remain excluded; replant logic remains as implemented.
+- **Harvester:** connected mature crops are processed immediately; Hoe durability is intentionally unchanged.
+- **Veinminer:** connected blocks match the exact same ore Block ID and use vanilla loot/XP behavior.
+- **Shared durability guard:** Timber and Veinminer cancel the trigger break in BEFORE when only one durability remains; chain jobs stop at one remaining durability; each extra block uses a pre-damage backup plus normal `hurtAndBreak(..., onEquippedItemBroken)`; inventory changes are broadcast on stop/completion. Unbreaking and Penchant progress are preserved.
+- No SMS, Min3, new weapon/armor, arena NBT, or Soul Lantern layout changes are part of A1.
+
+### Verification carried into the baseline
+- Source snapshot: `5e8021ae17ecd771c2b656f07e990bbdde135394`.
+- AV-Build Build #1128 and Fabric GameTest #974 passed; both `release` and `test-100` profiles reported 222/222 required GameTests.
+- This records the existing automated evidence only; manual client gameplay/multiplayer checks remain separate.
+
+### Next milestone
+- 3.0.0-A2: Smart Mine Selector (SMS), implemented independently on `develop/3.0.0` and tested against this A1 baseline.
+
+## [2.9.0] — Stable Release (22 December 2026)
+
+**Status: STABLE — owner-approved baseline.** ArcaneVault 2.9.0 is the stable release line; new feature development proceeds toward 3.0.0 on a separate branch.
+
+### Included
+
+- Completed Oathbound Gen 1 progression and the approved Oathstrike I–V implementation.
+- Added **Glowcap I** and **Echolocator I** using the approved vanilla-style enchantment direction.
+- Added **Bastion I–V**. Its approved level percentages are I = 25%, II = 30%, III = 45%, IV = 55%, and V = 75%; these values apply to all Bastion calculations.
+- Added the **Magnetism** Talent and its crafting/progression content. Its crafting components are **Crimson Crystal** and **Azure Crystal**; the crafted item is **Magnet**. Keep these names exact.
+- Preserved the established Oathbound, Sanctuary, arena, and world data boundaries. Do not modify `oathkeeper_arena.nbt`, the Soul Lantern layout, or the source-only `CustomAnvilTransaction.java` boundary as part of unrelated work.
+- GitHub Actions workflow files remain exclusive to `Usuup/AV-Build`; `Usuup/ArcaneVault` remains the private source of truth.
+
+### Verification
+
+- AV-Build mirror commit: `bae8268195af6fa6271b595b6d45e168af7e318f`.
+- Build **#980 — SUCCESS**.
+- GameTest **#826 — SUCCESS**.
+- These results establish the recorded automated build and GameTest status. They do not automatically claim additional manual client, dedicated-server, or multiplayer checks beyond those actually performed.
+
+The stable baseline is recorded in [docs/RELEASE_2.9.0.md](docs/RELEASE_2.9.0.md). The Gradle project version is `2.9.0`.
+
+## [2.8.0] — Stable Release (20 December 2026)
+
+- Declared the current Oathbound Stage 4.9 implementation the stable ArcaneVault 2.8.0 baseline.
+- Advanced Gradle `mod_version` from 2.7.0 to 2.8.0; Fabric metadata continues to receive its version through the existing Gradle resource expansion.
+- Froze Oathbound progression, Oathstrike I–V, the Fallen Oathkeeper encounter, Final Forging, current loot weights, and the Stage 4.9 Void Arena cleanup optimization.
+- Preserved the Sanctuary generation behavior, `oathkeeper_arena.nbt`, and the existing Soul Lantern layout.
+- Kept `CustomAnvilTransaction.java` source-only and workflow files exclusive to AV-Build.
+- Full release scope, compatibility baseline, behavior summary, and verification boundaries: [docs/RELEASE_2.8.0.md](docs/RELEASE_2.8.0.md).
 
 ## Stage 4.9 — Oathstrike, Remnant, Loot & Arena Performance Corrections (20 December 2026)
 
-- Mirrors ArcaneVault source snapshot 59a5d086db256e7285da954e4cc02f1a78007c51.
-- Oathstrike: Strike Critical 90%; Samsara cooldown 6,000 ticks (300 seconds); Thorns reflection excluded from Parry.
-- Lunge: 0–15 Leyline XP spend, fixed 30-tick recharge, movement-only/no dash damage, 20-tick Speed II + Absorption I, and 3-block targeted safe-stop. Target contact remains the Whirlwind trigger.
-- Remnant preserves vanilla Husk navigation goals and movement-speed attribute.
-- Tailwind: 50% Wandering Trader offer and 50% Trial Chambers reward/reward_unique/reward_ominous chest loot. Thermal Glide: 45% Nether Bridge chest loot.
-- Void Arena ordinary-Lantern cleanup filters the StructureTemplate block list; Soul Lanterns are preserved. Sanctuary generation and oathkeeper_arena.nbt are unchanged.
-- Corrected stale GameTests for Samsara's 300-second cooldown, movement-only Lunge, template-relative lantern cleanup, and deterministic Rain Arrow line of sight.
-- CI: [Build #890 — SUCCESS](https://github.com/Usuup/AV-Build/actions/runs/50631978907); [GameTest #736 — 195/195 SUCCESS](https://github.com/Usuup/AV-Build/actions/runs/50631978916).
-- Release artifact: [AV-test-Oathbound-Stage2-Combat-Revision](https://api.github.com/repos/Usuup/AV-Build/actions/artifacts/17368407274/zip) (SHA-256: ce045eb54fd924df17d0bf29e348a89886a95a4e1fa6bb34a5e083d6324f84f1).
+- Oathstrike: Strike Critical chance is 90%; Samsara cooldown is 6,000 ticks (300 seconds); Thorns reflection is excluded from Parry to prevent recursive handling.
+- Lunge: retains dynamic 0–15 Leyline XP spending and Speed II + Absorption I for 20 ticks, while recharge is fixed at 30 ticks, dash damage is disabled, and targeted movement stops at a 3-block surface gap. Reaching the target still triggers the Level IV Whirlwind follow-up.
+- Oathbound Remnant: preserves vanilla Husk goal selectors and movement-speed attribute; melee approach and attack thresholds are tightened without replacing vanilla navigation goals.
+- Loot: Wandering Trader Tailwind offer 50%; Tailwind book loot 50% in Trial Chambers reward/reward_unique/reward_ominous; Thermal Glide book loot 45% in Nether Bridge chests.
+- Void Arena: ordinary Lantern cleanup filters the authored StructureTemplate block list rather than scanning the full 98×135×98 volume; Soul Lanterns remain untouched.
+- GameTests aligned to these values. Sanctuary generation, oathkeeper_arena.nbt, and the existing Soul Lantern layout are unchanged.
+
+## Stage 4.9 — Oathbound Gate & Fallen Oathkeeper Combat Revision (19 December 2026)
+
+- Replaced the anvil-based Stage 3 entry path with a physical **Oathbound Gate** built into Overworld Sanctuaries. The Gate presents five sequentially lit Oath emblems, forms a portal particle effect, and requires explicit player confirmation before teleporting; the Fallen Oathkeeper is spawned only after teleport succeeds.
+- Gate access validates the player's registered Oathbound Sword UUID and all five completed Stage 2 oaths. The Oathkeeper's Sigil is deliberately **not required or consumed** on entry because it is awarded after the trial and remains bound to Final Forging.
+- Fallen Oathkeeper now has independent **300 HP Phase 1** and **300 HP Phase 2** pools. Phase 2 begins only when Phase 1 is depleted; Phase 3 Samsara raises maximum/current health to **1,000 HP** and is guarded against a second activation in the same encounter.
+- Removed the generic 20-tick countdown telegraph for ordinary boss combos. Skyfall and Rain Arrow retain their area warning/target-location indicators so those attacks remain readable.
+- Twin Oath now spaces its six sequential dash charges by eight ticks. Added **Twin Volley**: six single-arrow shots alternating between two loaded Crossbows, six ticks apart, with an 8–32 block range/LOS check and 20-tick recovery; no Multishot is applied.
+- Source code/test snapshot: `ef1a34036c940a923b21c87ca2b9252a5383ed8d`; AV-Build mirror: `0afec63d5282d2f5b020500e0f4fbbfebbf3bd16`.
+- AV-Build Build **#857 — SUCCESS** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50503279046)); GameTest **#703 — SUCCESS, 185/185 required tests passed** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50503278937)).
+- Artifact `AV-test-Oathbound-Stage2-Combat-Revision` contains `arcane-vault-2.7.0.jar` ([artifact](https://github.com/Usuup/AV-Build/actions/runs/50503279046/artifacts/17315464035)).
+- Preservation: `oathkeeper_arena.nbt`, Soul Lantern layout, and `CustomAnvilTransaction.java` were not changed; the latter remains excluded from AV-Build. Workflow files remain exclusive to AV-Build. Dedicated-server CI passed; manual client startup and in-world multiplayer playtesting were not performed.
 
 ## Stage 1 — Combat, Fallen Oathkeeper & Night Remnant Regression (19 December 2026)
 
-- Mirrored ArcaneVault source/test snapshot `00dcfbc21d891da19aee223d4e4d2e68616f6dec`.
-- Whirlwind now verifies the two-trigger OR contract: two consecutive successful Sweeping Attacks (targets may differ; a non-sweep breaks the sequence) or one successful Targeted Lunge hit; each activation spends 8 Leyline XP without a cooldown.
-- Lunge remains 0–15 Leyline XP, fixed 30-tick recharge, +0.4 armor-piercing damage per XP up to +6.0, Speed II and Absorption I for 20 ticks.
-- Parry Counter remains 25 ticks, left/right-click with snap-step, exact parried melee damage + 3 HP healing, or projectile reflection + 2 HP healing.
-- Fallen Oathkeeper retains three-tick Rapid Fire, mandatory Crossbow Line of Sight, 24-direction Scatter Bolt and the 30-tick-telegraphed Rain Arrow from +22 blocks (radius 5.0, spacing 0.5).
-- Added focused night-spawn, exact loot/idempotency, and full-inventory queue tests to the registered core GameTest suite; unrelated Remnant roaming/pillar tests remain outside this Stage 1 run.
-- Verified reward contracts remain unchanged: Remnant 10 Diamonds / 5 Gold Blocks / 2 Totems / +50 Karsha; Fallen Oathkeeper 30 Diamonds / 30 Gold Blocks / 10 Totems / +100 XP levels / +500 Karsha, in addition to the Sigil.
-- Four Version B regressions remain preserved: weapon-slot handling, Trial Oathstrike V rollback, Preservation/Penchant direct enchanting without a book, and shield disable only on an active shield hit.
+- Confirmed the Stage 1 combat contract already present in the current source: Whirlwind costs 8 Leyline XP and activates through either two consecutive successful Sweeping Attacks or any successful player Targeted Lunge hit; no cooldown is introduced. Consecutive sweeps may hit different enemies, while a non-sweep attack breaks the sequence.
+- Lunge remains a 0–15 Leyline XP spend with a fixed 30-tick recharge; each XP adds +0.4 armor-piercing damage up to +6.0, with Speed II and Absorption I lasting 20 ticks.
+- Parry Counter retains its 25-tick response window, left/right-click activation and snap-step; melee counters return the parried damage and heal 3 HP, while projectile parries reflect and heal 2 HP.
+- Fallen Oathkeeper checks Line of Sight for Crossbow attacks, uses the three-tick Rapid Fire cadence, and retains the 24-direction Scatter Bolt and 30-tick-telegraphed Rain Arrow from +22 blocks (radius 5.0, 0.5-block spacing).
+- Natural Oathbound Remnant spawning remains night-only. Added focused night-spawn, exact loot/idempotency, and full-inventory queue tests to the registered core GameTest suite; unrelated Remnant roaming/pillar tests remain outside this Stage 1 run.
+- Preserved existing rewards: Remnant 10 Diamonds, 5 Gold Blocks, 2 Totems and +50 Karsha; Fallen Oathkeeper 30 Diamonds, 30 Gold Blocks, 10 Totems, +100 XP levels and +500 Karsha, in addition to the Sigil.
+- Stage 4.8 regression fixes remain intact: boss weapon-slot handling, Trial Oathstrike V rollback, Preservation direct-enchanting/Penchant compatibility, and shield disable only after a successful shield hit.
 - Source code/test snapshot: `00dcfbc21d891da19aee223d4e4d2e68616f6dec`; AV-Build `UPSTREAM_SOURCE_COMMIT` points to the same snapshot.
 - AV-Build Build **#852 — SUCCESS** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50497432736)); GameTest **#698 — SUCCESS, 185/185 required tests passed** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50497432738)).
 - Artifact `AV-test-Oathbound-Stage2-Combat-Revision` contains `arcane-vault-2.7.0.jar` ([artifact](https://github.com/Usuup/AV-Build/actions/runs/50497432736/artifacts/17313910552)).
 - Mirror boundary preserved: no edits to `oathkeeper_arena.nbt`, Soul Lantern layout, or source-only `CustomAnvilTransaction.java`; workflow files remain exclusively in AV-Build.
 
-## Stage 4.8 — Oathstrike Combo GameTest Alignment & CI Verification (19 December 2026)
+## Stage 4.8 — Oathstrike Combo GameTest Alignment & Regression Pass (19 December 2026)
 
-- Mirrored source code/test snapshot `f807c1011f2164b73d65e8a13d11cabd6614d0f5`; mirror implementation commit `73c27d06eb6d1b005bd2b968581ef4f32ef03c87`.
-- Updated legacy Whirlwind coverage to the actual two-basic-hits + same-target Targeted Lunge-hit combo. It verifies counter reset and immediate activation on the next combo without a timer cooldown.
-- Parry Counter tests cover exact parried melee damage + 3 HP healing within 10 ticks, projectile reflection to the original shooter + 2 HP healing, and the boss's 160-tick internal cooldown.
-- Lunge tests cover dynamic Leyline spend from 0 to 15 XP, four recharge ticks removed per XP with a four-tick minimum, and Speed II + Absorption I for 20 ticks when XP is spent.
-- Preservation regression now expects Penchant Common and `minecraft:in_enchanting_table`, and explicitly rejects Penchant Uncommon/disabled classification. The obsolete Librarian/book-only expectation is removed.
-- Also aligned the Samsara target-count assertion and established an unobstructed high-altitude sensing fixture for the Fallen Oathkeeper Piercing Volley test.
-- Build **#831 — SUCCESS** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50459419658)); GameTest **#677 — SUCCESS, 177/177 required tests passed** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50459419637)).
+- Replaced obsolete sweep-credit and Lunge-origin Whirlwind expectations with the current combo contract: **two successful basic hits on the same target, followed by a successful Targeted Lunge hit**. The test verifies that activation resets the combo and a second completed cycle can activate immediately without a timer cooldown.
+- Kept focused regression coverage for Parry Counter Attack: a ten-tick melee counter returns the exact parried damage and heals 3 HP; projectile parry reflects toward the original shooter and heals 2 HP; The Fallen Oathkeeper's internal Parry cooldown remains 160 ticks.
+- Kept Lunge Leyline scaling coverage: spending 0–15 available bank XP reduces the next recharge by four ticks per XP down to a four-tick minimum, while XP-funded use applies Speed II and Absorption I for 20 ticks. Zero-bank Lunge remains usable without XP-funded buffs.
+- Updated Preservation tests for the intended direct-enchanting path: Penchant Common + `minecraft:in_enchanting_table`, excluded from Penchant Uncommon and disabled pools; Shield compatibility and Preservation effects remain Shield-only.
+- Removed assumptions that a Samsara burst must affect exactly one hostile mob when unrelated hostile entities may share the test world. The regression now verifies the intended hostile target takes the specified damage and the user is excluded.
+- Primed the Fallen Oathkeeper Piercing Volley test's clear-air fixture and sensing cache so the test measures the five-tick, three-arrow volley cadence rather than an obstructed test-world setup.
+- Source code/test snapshot: `f807c1011f2164b73d65e8a13d11cabd6614d0f5`. AV-Build mirror: `73c27d06eb6d1b005bd2b968581ef4f32ef03c87`.
+- AV-Build Build **#831 — SUCCESS** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50459419658)); GameTest **#677 — SUCCESS, 177/177 required tests passed** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50459419637)).
 - Artifact `AV-test-Oathbound-Stage2-Combat-Revision` contains `arcane-vault-2.7.0.jar` ([artifact](https://github.com/Usuup/AV-Build/actions/runs/50459419658/artifacts/17298690292)).
-- `UPSTREAM_SOURCE_COMMIT` pins the tested code snapshot; documentation-only follow-up commits do not change the source code pin. `CustomAnvilTransaction.java` remains excluded; only AV-Build retains the two workflow files; the existing Base64 arena restore remains intact; `oathkeeper_arena.nbt` and the Soul Lantern wall layout were not modified.
+- Mirror boundary remains unchanged: `CustomAnvilTransaction.java` is source-only; `oathkeeper_arena.nbt` is restored from the existing Base64 payload and was not edited; Soul Lantern wall layout is unchanged; workflow files remain exclusive to AV-Build.
 
-## Stage 4.7 — Server Safety, Oathkeeper Combat Limits & Soulbound Recovery (19 December 2026)
+## Stage 4.7 — Client-Safe Samsara, Bounded Oathkeeper Combat & Soulbound Recovery (19 December 2026)
 
-- Mirror commit `9be658182ee25054773fbc0b6d9d3c75d71969ae`; tested ArcaneVault source snapshot `a2672226656bb4888cc5c56d8b25418fb3196d1c`.
-- Client-safe Samsara death handling and null-safe Stage 3/Oathstrike SavedData accessors are mirrored. The death mixin exits on client; the service only handles ServerLevel entities.
-- Fallen Oathkeeper Crossbow: Basic Ranged Attack and Pinning Bolt **6–36 blocks + LOS**; Rapid Fire **8–32 + LOS**, rechecked during the active volley; Skyfall **8–40 blocks**, intentionally ignores LOS. Blocked/out-of-range targets cause navigation toward the player; delayed combo/dash attacks revalidate sight.
-- Hoe undead spawn on safe floor **2–4 blocks around the boss**. Boss-to-own-summon and summon-to-boss damage is cancelled for direct, AoE, and owner-attributed projectile damage.
-- Soulbound owner lookup and pickup authorization ensure the original owner can always recover the sword. JOIN/AFTER_RESPAWN reconciliation restores missing UUID-bound inventory items and removes duplicate world drops.
-- Stage 4 Final Forging remains at **500 XP levels** using the First Forge Anvil transaction pattern; `CustomAnvilTransaction.java` remains excluded from this mirror.
-- Preservation: `oathkeeper_arena.nbt` was not changed; the existing restore-from-Base64 workflow step remains intact; `VoidArenaService.java` and the Soul Lantern wall layout were not changed. AV-Build retains only `build.yml` and `gametest.yml` under `.github/workflows`.
-- Build **#822 — SUCCESS**: https://github.com/Usuup/AV-Build/actions/runs/50447618563. GameTest **#668 — SUCCESS, 171/171 required tests passed**: https://github.com/Usuup/AV-Build/actions/runs/50447618575.
-- Artifact `AV-test-Oathbound-Stage2-Combat-Revision` contains `arcane-vault-2.7.0.jar`: https://github.com/Usuup/AV-Build/actions/runs/50447618563/artifacts/17293645926.
-- `UPSTREAM_SOURCE_COMMIT` is advanced to the source changelog commit after this documentation sync; the next CI pass verifies the same code snapshot with the updated repository documentation.
+- Fixed the client death-packet crash: the `LivingEntity.die()` Samsara mixin now exits on the logical client, and `interceptBossDeathForSamsara` rejects non-`ServerLevel` entities before boss/SavedData lookup. `OathkeeperStage3SavedData.get(null)` and `OathstrikeSavedData.get(null)` are null-safe.
+- Bounded The Fallen Oathkeeper's Crossbow attacks: Basic Ranged Attack and Pinning Bolt use **6–36 blocks + Line of Sight**; Rapid Fire uses **8–32 blocks + Line of Sight**, rechecked during its active volley; Skyfall uses **8–40 blocks** and intentionally ignores Line of Sight so it can target players behind arena pillars. Out-of-range or obstructed attacks make the boss navigate closer; delayed dash/combo impacts revalidate Line of Sight.
+- Hoe summons now search for safe floor positions **2–4 blocks around the boss**, never at the challenger. The Stage 3 damage hook cancels boss-to-owned-summon and summon-to-boss damage, including direct, AoE, and owner-attributed projectile damage.
+- Added persistent weapon-owner resolution and an ItemEntity pickup guard. The registered owner is always allowed to recover their own Oathbound sword; JOIN/AFTER_RESPAWN recovery reconciles Soulbound and Void Arena queues by weapon UUID, restores a missing inventory copy, and discards duplicate ground entities.
+- Revalidated Stage 4 Final Forging at **500 XP levels** through the existing First Forge high-cost Anvil path: UUID-bound Sword/Sigil preview, permanent Oathstrike V ascension, server-side result pickup, and normal Anvil XP/input consumption remain intact.
+- Regression coverage includes null-server SavedData and server Skeleton death, Crossbow distance/cover, safe summon placement and friendly-fire, owner pickup and duplicate recovery, and the 499/500-level Final Forging threshold.
+- Preservation check: `oathkeeper_arena.nbt`, `VoidArenaService.java`, and the existing Soul Lantern wall layout were not changed. `CustomAnvilTransaction.java` remains excluded from AV-Build.
+- Source snapshot: `a2672226656bb4888cc5c56d8b25418fb3196d1c`; AV-Build mirror: `9be658182ee25054773fbc0b6d9d3c75d71969ae`.
+- Build **#822 — SUCCESS** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50447618563)); GameTest **#668 — SUCCESS, 171/171 required tests passed** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50447618575)).
+- Artifact `AV-test-Oathbound-Stage2-Combat-Revision` contains `arcane-vault-2.7.0.jar` ([artifact](https://github.com/Usuup/AV-Build/actions/runs/50447618563/artifacts/17293645926)).
+- Client packet behavior is protected by the explicit client-side mixin guard; automated validation here is the dedicated-server Build/GameTest profile, not a manual client startup or in-world multiplayer session.
 
 ## Stage 4 — Final Forging Anvil Transaction (19 December 2026)
 
-- Synced source snapshot `c5ad4e78c8483dc5d326d8b4484ff7c1939d3d1a`; this mirror commit includes the inherited `ItemCombinerMenu.player` accessor fix and the 500-level Final Forging integration.
-- Final Forging uses the same active Anvil result-slot route as First Forge: explicit cost slot, server-authoritative pickup validation, numeric client cost label, and vanilla result extraction for XP debit/input consumption.
-- Cost is **500 XP levels**. GameTest covers Survival rejection at 499, acceptance at 500, matching Sword/Sigil UUID + owner, and Stage 4 ascension.
-- Build **#812 — SUCCESS** ([run](https://github.com/Usuup/AV-Build/actions/runs/50439644720)); GameTest **#658 — SUCCESS, 167/167 required tests passed** ([run](https://github.com/Usuup/AV-Build/actions/runs/50439644747)).
+- Final Forging now uses the active high-cost Anvil result-slot path shared with First Forge: explicit Anvil cost synchronization, server-side `mayPickup` validation, a numeric client cost label instead of vanilla “Too Expensive!”, and vanilla `AnvilMenu.onTake` for XP debit and one-Sigil consumption.
+- Fixed the Stage 4 cost at **500 XP levels**. Survival pickup validation rejects 499 levels and accepts exactly 500; Creative retains the vanilla no-cost behavior.
+- The preview requires the Oathbound Sword at Oathstrike IV and a bound Oathkeeper's Sigil matching both the sword UUID and current player UUID. The preview shows permanent Oathstrike V and Stage 4 lore without mutating either input.
+- On result extraction, the server persists `stage4_ascended` in `OathboundSavedData`, commits the ascended output, and triggers the Anvil/thunder sounds plus gold and Soul Fire particles. Normal click and Shift + click share the same result-slot take path.
+- GameTest verifies the 499/500 Survival threshold, matching-owner preview, UUID/owner rejection, and permanent ascension.
+- Source implementation commit: `c5ad4e78c8483dc5d326d8b4484ff7c1939d3d1a`; AV-Build mirror commit: `a38998222d25c4392b673eca6329d59847f69ea8`.
+- AV-Build Build **#812 — SUCCESS** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50439644720)); GameTest **#658 — SUCCESS, 167/167 required tests passed** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50439644747)).
 - Artifact `AV-test-Oathbound-Stage2-Combat-Revision` contains `arcane-vault-2.7.0.jar` ([artifact](https://github.com/Usuup/AV-Build/actions/runs/50439644720/artifacts/17289134530)).
-- `UPSTREAM_SOURCE_COMMIT` pins the tested source snapshot. The mirror keeps `.github/workflows/build.yml` and `.github/workflows/gametest.yml` only; `CustomAnvilTransaction.java` remains excluded. The custom arena NBT is restored from the existing Base64 payload and was not changed.
+- `CustomAnvilTransaction.java` remains exclusive to ArcaneVault and is not copied to AV-Build; the currently active First Forge implementation is in `OathboundService` + the Anvil mixins. AV-Build retains only its two workflow files and the pinned upstream source commit.
 
-## Stage 4.6 — Oathkeeper Phase Supplies & Karsha Currency (19 December 2026)
+## Stage 4.6 — Oathkeeper Duel Supplies & Karsha Currency (19 December 2026)
 
-- Pinned ArcaneVault source snapshot: 2d26cbda7dcd196606d912b2d19f5cc1e5debb85; mirror implementation commit: 47a66ee030cec52f4388107052e93a354f371e76.
+- Each duel phase grants exactly 20 custom-named enchanted golden apples (E'Gapple): Phase 1 on boss spawn, Phase 2 on the 50% health transition, and Phase 3 on Samsara Awakening. Any inventory remainder is stored in the existing persistent Soulbound queue.
+- A final Phase 3 victory grants the challenger giveExperienceLevels(100) and +500 Karsha in addition to the existing Oathkeeper's Sigil flow. Reward claims are idempotent per boss encounter; no other mob or mini-boss grants Karsha.
+- Added UUID-keyed KarshaSavedData, pending XP recovery for offline recipients, and the arcanevault:karsha ancient gold-coin placeholder with lore marking it as the initial currency foundation.
+- Added /arcanevault karsha for every player and /arcanevault karsha add <player> <amount> / set for OP level 2+. The currency item is a placeholder, not an independent earning source.
+- Added GameTests for all three phase supplies, idempotent +100 XP/+500 Karsha victory rewards, and player/admin command permissions.
+- Source implementation: 2d26cbda7dcd196606d912b2d19f5cc1e5debb85; AV-Build mirror: 47a66ee030cec52f4388107052e93a354f371e76.
 - Build #809 — SUCCESS: https://github.com/Usuup/AV-Build/actions/runs/50437981509.
 - GameTest #655 — SUCCESS, 167/167 required tests passed: https://github.com/Usuup/AV-Build/actions/runs/50437981566.
 - Artifact AV-test-Oathbound-Stage2-Combat-Revision contains arcane-vault-2.7.0.jar: https://github.com/Usuup/AV-Build/actions/runs/50437981509/artifacts/17288029362.
-- Added 20 E'Gapple at each of the three Oathkeeper duel phase entries, Soulbound fallback for inventory overflow, +100 XP levels and +500 Karsha on final Phase 3 victory, persistent UUID-keyed Karsha balance, the ancient coin placeholder item, and player/admin balance commands.
-- Karsha gameplay income is exclusive to final The Fallen Oathkeeper victories; OP level 2+ add/set commands are administrative only.
-- The mirror keeps both workflow files and the Base64 arena restoration payload. oathkeeper_arena.nbt was not changed or uploaded; CustomAnvilTransaction.java remains excluded.
+- oathkeeper_arena.nbt remains byte-for-byte unchanged; AV-Build retains its Base64 restoration mechanism, workflow-only mirror boundary, and exclusion of CustomAnvilTransaction.java.
 
-## Stage 4.5 — Universal Leyline, Void Arena Safety & Samsara Oathkeeper (19 December 2026)
+## Stage 4.5 — Universal Leyline, Void Arena Death Safety & Samsara Oathkeeper (19 December 2026)
 
-- Pinned ArcaneVault source: `f7d12c495a1f95e33145d70a68b2bfd3d6c016b4`; AV-Build mirror commit: `ffe78aead9dcb4013bba00e780313d4d386fb5d7`.
-- Build **#803 — SUCCESS**: https://github.com/Usuup/AV-Build/actions/runs/50435816025.
-- GameTest **#649 — SUCCESS, 164/164 required tests passed**: https://github.com/Usuup/AV-Build/actions/runs/50435816033.
+- Leyline now uses vanilla `#minecraft:enchantable/durability` as `supported_items`, with its runtime flex helper/mixin and resource validator aligned. Durability tools, armor, shields, bows and other vanilla durability equipment are eligible.
+- On death in `arcanevault:void_arena` with `keepInventory=false`, snapshot every non-empty main-inventory, armor and offhand slot into `OathboundSavedData` before vanilla death drops, clear the original slots, and restore the full snapshot on respawn/rejoin. Trial Oathstrike metadata is then restored across inventory/equipment slots so temporary V returns to each sword's recorded original level.
+- The Shift + Right Click portal ritual now sends a clickable chat confirmation using `ClickEvent.RunCommand("/arcanevault arena confirm")`; `/arcanevault arena enter` and `/arcanevault arena confirm` remain available.
+- Duel spawn coordinates are now player `(-43.5, 65, -43.5)`, facing diagonally toward the altar, and boss `(0.5, 66, 0.5)`. Admin-spawned Oathkeepers are tracked as active encounters and are excluded from idle cleanup while their target remains online in the arena.
+- Existing Void Arenas receive a one-time fortress-wall lighting migration. Standing `minecraft:soul_lantern` blocks (`HANGING=false)) are placed every four coordinates along all four wall tops; the highest solid wall surface is detected independently (Y=75 at corners, Y=74 along the middle).
+- The Fallen Oathkeeper now has three phases: Phase 1 (300 HP), Phase 2 (150–1 HP), and Phase 3 Samsara (1,000 HP). The Phase 2 lethal transition is intercepted; each two successful Phase 3 summons cost 1 HP, and every six owned summons killed restore 1 HP.
+- Added five 20-tick-telegraphed dual-wield combos: Twin Oath (two Oathstrike V swords, 14-block maximum dash distance and six dash charges), Oathbreaker's Charge (axe + offhand Oathstrike V Lunge sword), Volley Rush (Multishot Crossbow + Lunge sword), Necrotic Bastion (Hoe + Shield), and Grave Cleave (Axe + Hoe). Shield returns to OFFHAND after each combo.
+- Boss FOLLOW_RANGE is 128; health-aware behavior prioritizes Twin Oath/Charge against players at or below 35% HP and evasive Crossbow/Shield/Hoe summon behavior when the boss is at or below 30% HP in Phase 1/2. Boss Parry negates player damage and returns 20-tick Blindness plus knockback.
+- Crossbow Multishot is now computed as `1 + 2 * level`: Multishot X produces 21 projectiles with a proportional horizontal fan. The Oathbound Remnant's legacy three-arrow volley remains unchanged.
+- Added regression coverage for universal Leyline durability, full-slot death inventory restoration and trial enchantment rollback, three-phase Samsara/summon economy, all dual-wield loadouts, offhand Lunge, 21-arrow Volley Rush, boss parry, spawn/follow range, and fortress Soul Lantern placement.
+- AV-Build Build **#803 — SUCCESS**; GameTest **#649 — SUCCESS, 164/164 required tests passed**.
+- ArcaneVault source code snapshot: `f7d12c495a1f95e33145d70a68b2bfd3d6c016b4`. AV-Build mirror commit: `ffe78aead9dcb4013bba00e780313d4d386fb5d7`.
+- Build: https://github.com/Usuup/AV-Build/actions/runs/50435816025. GameTest: https://github.com/Usuup/AV-Build/actions/runs/50435816033.
 - Artifact `AV-test-Oathbound-Stage2-Combat-Revision` contains `arcane-vault-2.7.0.jar`: https://github.com/Usuup/AV-Build/actions/runs/50435816025/artifacts/17288745413.
-- Mirror synced universal Leyline durability eligibility, persisted Void Arena death inventory restoration, interactive portal confirmation, spawn/fortress Soul Lantern updates, 3-phase 1,000-HP Samsara, five dual-wield combos, boss Parry/health-aware AI, FOLLOW_RANGE 128 and dynamic 21-arrow Multishot X.
-- The NBT restoration-from-Base64 workflow remains intact; `oathkeeper_arena.nbt` was not changed or uploaded. `.github/workflows` remains exclusively in AV-Build, and `CustomAnvilTransaction.java` plus its source-only GameTest references remain excluded from the public mirror.
+- The committed `oathkeeper_arena.nbt` was not changed or re-uploaded. AV-Build retains NBT restoration from its stored Base64 payload, keeps `.github/workflows` only in the mirror, and continues to exclude `CustomAnvilTransaction.java` and its source-only GameTest references.
 
-## Stage 4.4 — Void Arena Floor Lighting & Oathkeeper Ranged Fix (18 December 2026)
+## Stage 4.4 — Void Arena Floor Grid & Oathkeeper Ranged Separation (18 December 2026)
 
-- Mirror commit: `5e2e5f0fc98da817379e30eb07f427071fd8b6d8`; pinned ArcaneVault source snapshot: `a22d9250462f491936602f3b737b6e5d19e458bc`.
-- Build **#797 — SUCCESS**: https://github.com/Usuup/AV-Build/actions/runs/50344862973.
-- GameTest **#643 — SUCCESS, 159/159 required tests passed**: https://github.com/Usuup/AV-Build/actions/runs/50344862949.
-- Artifact `AV-test-Oathbound-Stage2-Combat-Revision` contains `arcane-vault-2.7.0.jar`: https://github.com/Usuup/AV-Build/actions/runs/50344862973/artifacts/17248941476.
-- Mirror includes template post-processing for ordinary Lantern cleanup and the seven-block Redstone Block / lit Redstone Lamp / Black Stained Glass floor grid, with altar exclusion and Creative permission. Fallen Oathkeeper basic Crossbow shots use direct Smart Ballistic arrows; overhead Skyfall remains the `SCATTER_BOLT` skill path.
-- Workflow files remain only in AV-Build; the custom arena NBT restoration from stored Base64 payload is preserved. `oathkeeper_arena.nbt` was not changed or re-uploaded, and `CustomAnvilTransaction.java` remains excluded.
+- Immediately after the authored 98 × 135 × 98 Oathkeeper Arena template is placed at (-49, -56, -49), post-process its exact bounding box: remove ordinary `minecraft:lantern` blocks while preserving `minecraft:soul_lantern`.
+- Add a courtyard floor-light grid anchored to the template origin at seven-block intervals on X/Z. Eligible positions require a solid-rendering floor at Y=64 and air at Y=65; install Redstone Block Y=62, lit Redstone Lamp Y=63, and Black Stained Glass flush at Y=64. Skip the altar's six-block radius around (0, 64, 0).
+- Keep Survival/Adventure block protection while allowing Creative edits.
+- Route The Fallen Oathkeeper's basic Crossbow ranged attack through a dedicated direct-shot path: arrows originate at the boss's eye position and use Smart Ballistic hitbox-center prediction, movement lead and gravity compensation. Multishot X forms the horizontal three-arrow fan; Piercing IV and Flame I are applied. The overhead Skyfall path is executed by the Oathkeeper's `SCATTER_BOLT` skill after its 20-tick telegraph. Stage 2 Husk/Remnant legacy volley behavior remains unchanged.
+- Add GameTest regression coverage for lantern cleanup, preserved Soul Lanterns, seven-block grid placement, altar exclusion, Creative permission, direct boss-origin ballistic arrows, enchantment application, and Scatter Bolt Skyfall.
+- Final AV-Build Build **#797 — SUCCESS**; GameTest **#643 — SUCCESS, 159/159 required tests passed**.
+- Source code snapshot: `a22d9250462f491936602f3b737b6e5d19e458bc`. AV-Build mirror snapshot: `5e2e5f0fc98da817379e30eb07f427071fd8b6d8`.
+- Build: https://github.com/Usuup/AV-Build/actions/runs/50344862973. GameTest: https://github.com/Usuup/AV-Build/actions/runs/50344862949.
+- Artifact: `AV-test-Oathbound-Stage2-Combat-Revision`, containing `arcane-vault-2.7.0.jar`; https://github.com/Usuup/AV-Build/actions/runs/50344862973/artifacts/17248941476.
+- AV-Build retains the NBT restoration-from-payload workflow, keeps `.github/workflows` only in the mirror, and excludes `CustomAnvilTransaction.java`. The committed `oathkeeper_arena.nbt` was not changed or uploaded again.
 
 ## Stage 4.3 — Final Mirror Pin & CI Verification (18 December 2026)
 
@@ -132,38 +201,45 @@
 - AV-Build restores the NBT from repository-stored Base64 parts before resource validation and GameTests; `.github/workflows` remains only in AV-Build, and `CustomAnvilTransaction.java` remains excluded from the mirror.
 - Automated CI does not replace dedicated-server, multiplayer, and client-side visual testing.
 
-## Stage 4.2 — ArcaneVault Arena, Anvil Forging & Boss Balance Mirror (18 December 2026)
+## Stage 4.2 — Arena, Vanilla Anvil Final Forging & Oathkeeper Balance (18 December 2026)
 
-- Mirror ArcaneVault source commit a1708a15d06c1d96054cc4872be54dce14cc4654 and its Stage 4.2 changelog.
-- Include the Void Arena anti-grief hooks, Stage 3 ritual/commands and respawn restoration, Anvil Final Forging preview/commit, boss balance changes, Parry impact particles and E'Gapple recipe.
-- Keep .github/workflows exclusively in AV-Build. Keep CustomAnvilTransaction.java and private-only transaction implementation out of this public mirror.
-- Verify Build #707: SUCCESS and GameTest #553: SUCCESS — 153/153 required tests passed. Build: https://github.com/Usuup/AV-Build/actions/runs/50307234528. GameTest: https://github.com/Usuup/AV-Build/actions/runs/50307234450.
-- A 4,101-entity GameTest confirms Trial Oathstrike restoration scans beyond the former 4,096 cutoff. The custom oathkeeper_arena.nbt file is not yet in the ArcaneVault source branch; the runtime loader is prepared and Circular Sanctum fallback remains active until the file is committed.
+- Prepare the custom arcanevault:oathkeeper_arena structure loader for the authored 98×135×98 template at origin (-49, -56, -49). The courtyard floor maps from local Y=120 to world Y=64; player and boss spawn points are calibrated to (0.5, 65, 21.5) north and (0.5, 65, 8.5) south. The NBT file is not yet present in this branch, so Circular Sanctum remains the safe fallback until it is committed.
+- Protect arcanevault:void_arena against player block breaking and BlockItem/BucketItem placement. Keep /arcanevault arena enter public, add the Shift + Right Click air oath-raising ritual, and add /arcanevault boss spawn oathkeeper [target] for OP level 2+.
+- Move Final Forging to the vanilla Anvil result slot: Oathstrike IV plus the owner/weapon-bound Oathkeeper's Sigil previews permanent Oathstrike V at 30 XP levels. Server-side pickup validation commits stage4_ascended, ascended lore and effects; vanilla Anvil consumption removes one Sigil only when the output is taken. CustomAnvilTransaction.java remains source-only and is excluded from AV-Build.
+- Harden Trial Oathstrike restoration at death and after respawn. Scan all loaded ItemEntity drops without the former 4,096-entity cutoff and restore inventory, offhand, ender chest and dropped stacks to their original enchantment level.
+- Rebalance The Fallen Oathkeeper: offhand Shield keeps Unbreaking V and Thorns V without Preservation; right hand uses Sword/Axe/Crossbow/Hoe only (defensive stance keeps a Sword equipped); close range prioritizes Sword except the shield-breaking Axe counter. Phase movement/navigation values are 0.26/0.85 and 0.32/0.98.
+- Replace Parry (G) burst with 1 FLASH, 10 radial END_ROD, 8 SOUL_FIRE_FLAME and 1 SWEEP_ATTACK at the impact point, with cleaner metallic audio.
+- Add the shaped data/arcanevault/recipe/egapple.json recipe: eight Gold Ingots around one Golden Apple, producing one custom-named E'Gapple enchanted Golden Apple. Resource validation checks the recipe structure, result and name.
+- Add regression coverage for the Anvil preview/commit, Void Arena protection/origin, boss weapon policy and phase speeds, plus a 4,101-entity ItemEntity scan proving Trial Oathstrike restoration has no 4,096-entity cutoff. AV-Build Build #707: SUCCESS. GameTest #553: SUCCESS — 153/153 required tests passed.
+- Source snapshot: a5024df41ac0fae3f72a31af2b8f8d52fadbceee. Build run: https://github.com/Usuup/AV-Build/actions/runs/50307234528. GameTest run: https://github.com/Usuup/AV-Build/actions/runs/50307234450.
+- Automated CI does not replace manual dedicated-server, multiplayer, Anvil GUI, Carry On/Inventory Interactions compatibility, or client-side visual testing.
 
 ## Stage 4.1 — Universal LivingEntity Combat, Boss Victory Flow & Parry FX (18 December 2026)
 
-- Mirror the approved ArcaneVault Stage 4.1 snapshot: universal Oathstrike/Samsara, Preservation Shield, and Oathvolley handlers for server-side `LivingEntity`, while retaining ServerPlayer quest/progress validation.
-- The Fallen Oathkeeper now keeps an enchanted offhand Shield in all five loadouts (Unbreaking V, Thorns V, Preservation V), actively blocks, and uses the same Lunge/Whirlwind/Rapid Fire/Skyfall/Pinning Bolt executors as players.
-- Add the 100-tick victory transition with title, sound, particles, UUID-bound Sigil magnet pickup, Soulbound inventory fallback, and delayed return teleport; full-dimension Void Arena cleanup prevents duplicate non-player mobs.
-- Parry (G) now has a dense CRIT/ENCHANTED_HIT/SOUL_FIRE_FLAME/SWEEP_ATTACK burst and layered metal impact audio.
-- Migrate Heirloom/Sigil to `arcanevault:` items with rarity/lore/localization; retain marked legacy item compatibility. Remove per-category weapon limits and preserve weapon UUIDs through Diamond-to-Netherite Smithing for Stage 4.
-- Public AV-Build test source remains policy-adapted: private `CustomAnvilTransaction` implementation and its private-only tests are excluded.
-- AV-Build Build #690: **SUCCESS**. GameTest #536: **SUCCESS — 149/149 required tests passed**. Resource validation and release artifact verification passed.
-- Upstream source snapshot: `2f16de41601e2ae636eb60829bcf82f4fc34ae11`. AV-Build snapshot commit: `21165c64492e262c3132c07d0840d790df3c63f4`.
-- Release JAR SHA-256: `7b155b9a434b8fca707d8fd1c32d81f11a0910ff887149a5f6a0290176fcc365`.
-- Automated CI does not replace dedicated-server, multiplayer, and client-side visual playtesting.
+- Generalize Oathstrike Lunge, Whirlwind, critical bonus damage, and Samsara; Preservation Shield effects; and Oathvolley Rapid Fire, Skyfall, and Pinning Bolt to server-side `LivingEntity`. `ServerPlayer` retains existing quest/progress and UUID ownership validation; non-player entities activate from the enchantment level on equipped items.
+- Give The Fallen Oathkeeper a persistent offhand Shield across all five loadouts, with Unbreaking V, Thorns V, and Preservation V. The AI actively raises the Shield while guarding/anticipating pressure and re-equips it if lost or broken.
+- Route boss Lunge, Whirlwind, Rapid Fire, Skyfall, and Pinning Bolt through the same shared executors used by players.
+- Add a persistent 100-tick victory phase: title/subtitle, victory sound, Totem/Soul-Fire/End-Rod particles, UUID-bound Sigil drop and magnet pickup, Soulbound fallback when inventory is full, then return teleport. Reconnect recovery is preserved.
+- Strengthen Void Arena cleanup to discard every non-player LivingEntity and projectile in the loaded dimension before a new duel and while idle; Sigil item drops remain protected.
+- Increase successful Parry (G) impact feedback with 40 CRIT, 28 ENCHANTED_HIT, 18 SOUL_FIRE_FLAME, and 3 SWEEP_ATTACK particles, plus layered loud Parry/Anvil Land/Anvil Use metal sounds at the collision point.
+- Migrate Heirloom and Sigil to registered `arcanevault:` item IDs, with rarity colors, multi-line EN/ID lore and item definitions. Preserve compatibility with marked legacy Echo Shard/Nether Star items.
+- Remove the one-weapon-per-category restriction; every Oathbound weapon has an independent UUID. Keep Diamond and Netherite Sword eligible for Stage 4, including Diamond-to-Netherite identity preservation through Smithing.
+- Harden Anvil Final Forging against GUI/mod interception with the early block-use callback and priority-2000 `BlockBehaviour` Mixin; retain `/arcanevault forge final` as the radius-5 command fallback.
+- AV-Build Build #690: **SUCCESS**. GameTest #536: **SUCCESS — 149/149 required tests passed**. Resource validation and release artifact verification also passed.
+- Source commit: `2f16de41601e2ae636eb60829bcf82f4fc34ae11`. AV-Build snapshot commit: `21165c64492e262c3132c07d0840d790df3c63f4`.
+- Release JAR: `arcane-vault-2.7.0.jar`, SHA-256 `7b155b9a434b8fca707d8fd1c32d81f11a0910ff887149a5f6a0290176fcc365`.
+- CI does not replace dedicated-server, multiplayer, and client-side visual playtesting.
 
 ## Stage 4 — Final Forging & Oathkeeper's Sigil Protection (18 December 2026)
 
-- Mirror the private ArcaneVault Stage 4 snapshot from `feature/oathbound-stage-4-final-forging`.
-- Final Forging is performed by Shift + Right Click on an Anvil with the registered Oathbound Sword in MAIN_HAND and its owner-bound Oathkeeper's Sigil in inventory. The transaction validates the sword UUID, owner UUID, Sigil binding, Stage 3 claim, and Oathstrike IV before consuming one Sigil and permanently applying Oathstrike V.
-- Persist the Stage 4 ascended state in `OathboundSavedData` and sword custom data; add ascended lore and anvil/thunder/gold/soul-flame feedback. Prevent repeat forging and Stage 3 duel re-entry.
-- Protect the Nether-Star-based Sigil from Beacon payment, vanilla crafting-result extraction/ingredient consumption, furnace ingredient/fuel slots, and small non-Oathbound transaction inputs.
-- Add three Stage 4 GameTests for Beacon/crafting/furnace protection, successful forging/consumption/permanent Oathstrike V/repeat rejection, and sword/owner UUID mismatch rejection.
-- Verified ArcaneVault source commit: `242b5aa64b198c5cf90c8645331d6d23c61dc3b8`; AV-Build code snapshot commit: `b000d449f70b2e2e7a2e09e51cbb19144a1d4b34`.
-- AV-Build Build #673: **SUCCESS**. GameTest #519: **SUCCESS — 141/141 required tests passed**.
-- Artifact `arcane-vault-2.7.0.jar`, SHA-256 `9a06bc5cea2035964fa909d4579c8e789aa3127a3be03f5df96552aa787ce746`.
-- CI does not replace manual dedicated-server, in-game, and multiplayer validation.
+- Add direct **Shift + Right Click on an Anvil** Final Forging for the registered Oathbound Sword. The server validates the sword UUID, registered owner UUID, matching Oathkeeper's Sigil binding, completed Stage 3 Sigil claim, and exact Oathstrike IV prerequisite.
+- Consume exactly one matching Sigil, permanently upgrade `arcanevault:oathstrike` to Level V, and persist `stage4_ascended` in `OathboundSavedData` plus the sword's custom-data component and ascended lore.
+- Play the Anvil impact and thunder accent with gold/soul-flame particles. Reject a second forge attempt and prevent an ascended sword from reopening the Stage 3 duel portal or command flow.
+- Protect the Nether-Star-based Sigil from Beacon payment, vanilla crafting-result extraction/ingredient consumption, furnace ingredient/fuel slots, and small non-Oathbound transaction inputs. Existing dropped-item protection remains in place.
+- Add three Stage 4 GameTests covering Beacon/crafting/furnace protection, successful owner-and-sword-bound forging with Sigil consumption and permanent Oathstrike V, repeat-forge rejection, and mismatched sword/owner UUID rejection.
+- AV-Build Build #673: **SUCCESS**. AV-Build GameTest #519: **SUCCESS — 141/141 required tests passed**.
+- Verified artifact: `arcane-vault-2.7.0.jar`, SHA-256 `9a06bc5cea2035964fa909d4579c8e789aa3127a3be03f5df96552aa787ce746`.
+- Automated CI does not replace manual dedicated-server, in-game Anvil interaction, and multiplayer validation.
 
 ## Stage 3 — Parry Impact FX & Oathbound Quest Admin Tools (18 December 2026)
 
@@ -194,217 +270,182 @@
 - AV-Build GameTest #461: **SUCCESS — 125/125 required tests passed** ([run 50212180597](https://github.com/Usuup/AV-Build/actions/runs/50212180597)).
 - CI does not replace manual dedicated-server and multiplayer validation; Stage 2 behavior remains unchanged apart from a read-only parry-window query used by Stage 3.
 
-## [Unreleased] — Stage 3 Void Arena GameTests
+## 2.7.0 Stable — Stage 2 Final Parry Counter (18 December 2026)\n\n- Successful player Hold Parry now applies 30 ticks of Blindness and a 30-tick Parry Vulnerable state to the attacker; positive damage received during that state is multiplied by 1.5×.\n- The counter buff is restricted to player Hold Parry. Boss/non-player parry resolution does not grant the buff to its attacker.\n- Parry remains free of Slowness and MOVEMENT_SPEED modifiers. Existing knockback, projectile deflection, cooldown and attribution behavior are preserved.\n- Regression coverage verifies the 30-tick effect, 1.5× incoming damage, and absence of Slowness/speed modifiers.\n- Verified source SHA: `2bc21ce47c023628b741f8fea772b8ab5ad44bb9`; AV-Build snapshot: `7ebcc34d0e96e0eac2cdaa439421bc668041613e`.\n- Build #595 SUCCESS (run `50189478700`); GameTest #441 SUCCESS (**122/122 required tests passed**, run `50189478743`).\n- Artifact `AV-test-Oathbound-Stage2-Combat-Revision` (309,187 bytes), SHA-256 `acd9d700d95550e503851b086a68f0c207b3180787f57eff8d967f12768c8927`.\n- Manual in-game and multiplayer playtesting remains separate. Stage 3 boss code is not part of this release.\n\n## 2.7.0 — Oathbound Stage 2: The Five Oaths
 
-- Add GameTests for custom dimension availability, Circular Sanctum fallback geometry (altar, concentric floor ring, hidden lighting, all eight pillars, perimeter wall and obsidian supports), and one-time SavedData generation.
-- Respect the optional `oathkeeper_arena.nbt` priority: fallback-specific assertions are skipped when a supplied template is present.
-- Source branch final commit: `1f24bb60a48dcd50b576340ba4b81f2958438e5f`.
-- Follow-up test harness fix: implement Fabric's `CustomTestMethodInvoker.invokeTestMethod` contract explicitly.
-- Diagnostic follow-up: report LevelStem registry keys and loaded server levels separately to isolate registry registration from ServerLevel creation.
-- Dimension-loading correction: duplicate the dimension definitions in an `ALWAYS_ENABLED` built-in data pack, so the LevelStem and DimensionType registries receive them before world creation.
-- Diagnostic follow-up: include the selected data-pack IDs in the GameTest failure output to confirm whether the always-enabled pack is active.
-- Diagnostic follow-up: include the loaded DimensionType registry keys alongside active data packs to distinguish a pack-selection issue from dimension-stem integration.
-- World preset integration: include `arcanevault:void_arena` in the default `minecraft:normal` preset so new normal worlds and the GameTest world include the custom LevelStem, while retaining the standalone dimension and dimension-type definitions.
-- Diagnostic follow-up: report the dimension keys inside the selected vanilla normal WorldPreset to verify whether the override is active in the GameTest server's registry context.
-- GameTestServer uses a synthetic test dimension rather than instantiating every datapack dimension. The suite now verifies the custom DimensionType and the default normal WorldPreset's LevelStem, then runs the exact same fallback generator and SavedData code in its sandbox level.
-- Geometry test correction: sample crying obsidian inside the altar's actual radius-4 boundary.
-- Build #609: **SUCCESS** ([run 50203122979](https://github.com/Usuup/AV-Build/actions/runs/50203122979)).
-- GameTest #455: **SUCCESS** — **125/125 required tests passed** ([run 50203122953](https://github.com/Usuup/AV-Build/actions/runs/50203122953)).
-- GameTestServer uses a synthetic test dimension; the suite verifies the Void Arena DimensionType and its LevelStem in the default normal WorldPreset, then tests the same generator and SavedData logic in the sandbox level. A dedicated-server/in-game teleport check remains separate.
-
-## [Unreleased] — Stage 3 Circular Sanctum arena foundation
-
-- Add one-time arena generation in the `arcanevault:void_arena` dimension, persisted by dimension-local `SavedData`.
-- Prefer `data/arcanevault/structure/oathkeeper_arena.nbt` when present; otherwise build the symmetric Circular Sanctum fallback with concentric floor rings, hidden lighting, eight guardian pillars, and a reinforced perimeter.
-- Add operator-only `/arcanevault arena visit` and `/arcanevault arena leave` commands with UUID-keyed persistent return locations.
-- Source commit: `02efc8d2fbc7941aa3dd430c33c32cbdbf1b74f0`.
-- Follow-up compile correction: use the 26.3 `ColorCollection` API for black stained glass and a cap-supported hanging soul lantern (the legacy `Blocks.CHAIN` constant is not exposed in this version).
-- Build #599: **SUCCESS** ([run 50199289812](https://github.com/Usuup/AV-Build/actions/runs/50199289812)).
-- GameTest #445: **SUCCESS** ([run 50199289822](https://github.com/Usuup/AV-Build/actions/runs/50199289822)).
-- No Anvil portal, Trial Oathstrike V, or Fallen Oathkeeper entity is included.
-
-## [Unreleased] — Stage 3 Void Arena dimension foundation
-
-- Register the data-driven `arcanevault:void_arena` dimension with an air-only flat generator and the vanilla `minecraft:the_void` biome.
-- Add the dedicated dimension type and the `VoidArenaDimensions.VOID_ARENA` resource key.
-- Source commit: `28e1d26401b3af2b492723fadae1f8fd5fe18a0d`.
-- Build #597: **SUCCESS** ([run 50198517981](https://github.com/Usuup/AV-Build/actions/runs/50198517981)).
-- GameTest #443: **SUCCESS** ([run 50198517910](https://github.com/Usuup/AV-Build/actions/runs/50198517910)).
-- No Stage 3 portal, Trial Oathstrike V, or boss code is included.
-
-## 2.7.0 Stable — Stage 2 Final Parry Counter (18 December 2026)
-
-- Successful player Hold Parry applies 30 ticks of Blindness and a 30-tick Parry Vulnerable state to the attacker; positive incoming damage is multiplied by 1.5× during that state.
-- Counter buff is player-Hold-Parry-only; boss/non-player parry resolution does not grant it to the attacker.
-- No Slowness or MOVEMENT_SPEED modifier is applied. Existing knockback, projectile deflection, cooldown and attribution behavior remain intact.
-- Verified source SHA: `352056fbf004d87c88f99f2624777d996e6f7629`; public mirror runtime snapshot: `7ebcc34d0e96e0eac2cdaa439421bc668041613e`.
-- Build #595 SUCCESS (run `50189478700`); GameTest #441 SUCCESS (**122/122 required tests passed**, run `50189478743`).
-- Artifact `AV-test-Oathbound-Stage2-Combat-Revision` (309,187 bytes); SHA-256 `acd9d700d95550e503851b086a68f0c207b3180787f57eff8d967f12768c8927`.
-- Manual in-game/multiplayer playtesting remains separate; no Stage 3 boss code is included.
-
-## [Unreleased] — Stage 2 Remnant Simplification & Parry Finalization
-
-### Changed
-- Archive the former two-phase aggressive Remnant AI in private source documentation for future Stage 3 design; no active Stage 3 code is introduced.
-- Reduce The Oathbound Remnant to a single 90 HP phase with Iron Sword (Oathstrike II + Sharpness II) and Crossbow (Oathvolley I + Flame I + Quick Charge II).
-- Replace health-aware evasion and multi-charge Lunge decisions with lightweight target-distance AI, 18–22 tick melee cadence, one talent decision every 60 ticks, and a single Lunge cooldown.
-- Add three-arrow Rapid Fire at five-tick intervals, charged-arrow crossbow hand visual, permanent Glowing reapplication, idle roaming, and a vertical Soul Fire Flame ring around the spawn territory.
-- Make Parry explicitly accept Thorns reflection damage, remove Parry movement-speed modifiers and the Weak Point damage mixin hook, and retain Parry quest kill attribution.
-- Set the global Damaged Heirloom drop cooldown to 24 hours.
-
-### Regression coverage
-- Replace legacy phase/Weak Point/health-aware-AI assertions with tests for 90 HP, mid-tier loadout, 24-hour cooldown, target validation, charged crossbow visual, glow, roaming/ring geometry, single-phase XP reward, and v2 lightweight SavedData state.
-- Keep player Oathstrike and Samsara progression tests intact.
+### Included
+- Add five parallel UUID-bound quests: Defender of the Realm (5 Raid victories), Slayer's Duty (500 hostile melee kills), Shield of the Realm (100 successful blocks with Preservation III Shield offhand and Oathbound Sword mainhand), Guardian of the Village (100 AbstractIllager kills), and A Cure for the Plague (50 successful Zombie Villager cures).
+- Award multiplayer Raid progress to eligible players in the Raid's vanilla participant area, idempotently keyed by dimension + Raid ID.
+- Credit Illager final blows to Slayer's Duty and Guardian of the Village at most once per death. Illusioner is included through AbstractIllager; Witch and Ravager are excluded from Guardian.
+- Capture the Sword UUID when Zombie Villager curing starts and credit the cure only after successful conversion, even if the initiating player logs out.
+- Persist quest progress, Raid idempotency keys, and cure contexts in OathboundSavedData with backward-compatible codec defaults.
+- Add server-authoritative Sword tooltip sync and five Advancement milestones. No item or XP rewards are added.
+- Expose a server-side Stage 3 gate that validates all five counters against the same registered Sword UUID and current ownership. Stage 3 and Stage 4 are not implemented.
 
 ### Verification
-- Upstream private source snapshot: `b60c982d96e11a71c1dfcc5330eaf46428837e4b` on `feature/oathbound-stage-2-parry-weakpoints`.
-- AV-Build Build and GameTest verification: pending after API correction and snapshot resync.
-
-## [Unreleased] — Better Advancements selected-node interaction
-
-### Changed
-- Keep Better Advancements 0.6.0.81 as an optional client presentation layer; ArcaneVault continues to own Talent definitions, progression, prerequisites, and server-side unlock authority.
-- Restore the approved Wellspring interaction: **left-click a Wellspring I/II/III node to select it, then right-click the Wellspring Vessel in the player's Inventory screen to request that selected node's unlock**.
-- The unlock payload carries the exact Advancement node ID. The server validates the ID, next sequential Wellspring level, Vessel presence, and required stored XP before consuming XP or awarding the Advancement.
-- Alveus retains its separately approved direct right-click-on-node activation and 3,000 XP Vessel validation.
-- The same Wellspring selection/Vessel flow works with the vanilla Advancement fallback. Selected Wellspring state clears on disconnect.
-- Better Advancements remains separate from the ArcaneVault JAR; compatibility mixins are applied only when its mod ID is present.
-
-### Verification
-- Superseded draft source snapshot `5b0f4f78f674c3faa48cff353ea9c2c82d5a0866` passed Build #350 and GameTest #196 (54/54), but used direct right-click-on-node Wellspring activation. Do not use its JAR for the approved selected-node flow.
-- Current source snapshot: `4da9167020da422169a56487e6bc7bf269f4e103` on `Usuup/ArcaneVault:feature/oathstrike-levels-1-5`.
-- AV-Build Build workflow [#352](https://github.com/Usuup/AV-Build/actions/runs/49273130689) passed compilation, packaged JAR class/resource/profile checks, and artifact upload.
-- AV-Build GameTest workflow [#198](https://github.com/Usuup/AV-Build/actions/runs/49273130731) passed **54/54 required tests**.
-- Artifact `AV-test-Oathstrike-1-5-2.0.0`, ID `16743920838`; ZIP SHA-256 `11b86495ddb8aea1502b4cf887207e23e5606f27304a8c60b21618f17358a403`; extracted JAR SHA-256 `2193e59417aa5e9f26d3b8f4f3203da34238c318716f785ede2e1dd6424bc9b2`.
-- JAR inspection confirmed selected-node state, inventory Vessel click handler, and Better Advancements mixins are packaged; Better Advancements itself is not bundled.
-- Manual client checks remain pending: Talent screen opens; left-click selection; right-click Vessel inventory unlock; Alveus direct activation; hover/zoom/resize hit testing; End Gateway background; startup/fallback without Better Advancements.
-- Manual client checks: Talent screen opens; left-click selection; right-click Vessel inventory unlock; Alveus direct activation; hover/zoom/resize hit testing; End Gateway background; startup/fallback without Better Advancements.
+- **Build #493:** passed on AV-Build (run `49774685931`), release profile, resource validation, packaged-JAR validation and upload passed.
+- **GameTest #339:** **117/117 required tests passed** (run `49774685859`).
+- **JAR:** `arcane-vault-2.7.0.jar`, 281,332 bytes; SHA-256 `cc5d23d6d2bd541178cac6ff324f784e1e2d99bcf94ee1555ff4f504e872be64`.
+- **JAR inspection:** mod ID `arcanevault`, version `2.7.0`, Java 25 / Minecraft 26.3 / Fabric Loader 0.20.1 / Fabric API 0.167.0+26.3, release profile; all Stage 2 quest classes, mixins and five Advancement JSON files are present.
+- **Source runtime commit:** `0d932578446290e01d084ecd8e6ea5804f0c3de6`; **mirror runtime commit:** `8f8e5511c174829f3b5f4534b747ed8e1ec1d220`.
+- Manual multiplayer verification remains pending; CI does not replace a live two-player server test.
 
 
-## [Unreleased] — Talent Tree Reveal All visibility
 
-### Changed
-- Override vanilla advancement visibility evaluation only for the root `arcanevault:talent_tree/root`, traversing its complete subtree and exposing every node whose display is not marked hidden.
-- Preserve vanilla visibility evaluation for every other advancement tree.
-- Keep visibility separate from advancement completion: Talent nodes remain locked until their existing criteria/unlock flow grants them.
-- Register the new server-side visibility Mixin in the existing mixin configuration.
+## 2.7.0 — Stage 2 combat update (17 December 2026)
+- Remnant now uses Oathstrike V and switches between its sword and backup crossbow through an internal single-hand loadout; offhand remains empty.
+- Parry sound event volume increased to 1.45 while retaining the existing sound asset.
+- Stage 3 and Stage 4 remain out of scope.
 
-### Verification
-- Minecraft 26.3 API signatures were checked against the target Javadocs: `AdvancementVisibilityEvaluator.evaluateVisibility(AdvancementNode, Predicate<AdvancementNode>, Output)`, `AdvancementVisibilityEvaluator.Output.accept(AdvancementNode, boolean)`, `AdvancementNode.root/holder/advancement/children`, and `DisplayInfo.hidden()`.
-- Build, packaged JAR inspection, and in-game visibility verification are pending.
 
-## [Unreleased] — Talent Tree layout stabilization
+## 2.7.0 — Oathvolley & Remnant final tuning
+- Added Oathvolley I–III for crossbows, with server-authoritative Rapid Fire, predictive aiming, Skyfall Volley, Pinning Bolt, cooldown/charge HUD sync, and dedicated keybinds.
+- Added directional ZZZ-style Oathstrike attack telegraph, short Glowing/FLASH feedback, and targeted high-pitch chime.
+- Tuned The Oathbound Remnant to Oathstrike V + Oathvolley III, 1.5x boss ability scaling, phase-based boss bar, strafing/ranged retreat, melee strafe, and return-to-spawn behavior.
+- Kept Stage 3 and Stage 4 out of scope.
 
-### Changed
-- Restore the vanilla End Gateway shader background for the ArcaneVault Talent Tree tab, using the End sky and portal textures; other Advancement tabs retain their original background rendering.
-- Apply deterministic child ordering only while Minecraft lays out the ArcaneVault Talent Tree: main branches Ability, Passive, Skill; categories Offensive, Defensive, Mobility, Support, Utility, Exploration, Resource.
-- Keep the underlying AdvancementNode child collection unchanged and preserve vanilla iteration for every non-ArcaneVault advancement tree.
-- Confirm the Talent Tree advancement definitions already use `display.hidden: false`, so all registered nodes are configured to be visible from the start; their impossible unlock criteria remain separate from visibility.
-- Register the layout and background mixins in the existing mixin configuration. Paginated Advancements compatibility remains deferred.
 
-### Verification
-- Public build mirror `Usuup/AV-Build`, workflow run [#229](https://github.com/Usuup/AV-Build/actions/runs/48973554621): release build, resource validation, JAR content/profile verification, and artifact upload succeeded.
-- In-game visual/layout review and manual unlock testing remain pending; build success is not a substitute for those checks.
+## 2.7.0 — Oathbound Stage 2 combat overhaul (17 December 2026)
+- Task 2: Rapid Fire velocity 3.15F, inaccuracy 0.25F, predictive aiming and Crossbow enchantment synergies; Skyfall and Pinning tuning.
+- Task 3: target-only forced ZZZ telegraph particles, attacker Glowing and high-pitch anvil chime.
+- Task 4: manual Remnant targeting foundation, vanilla goal-selector removal, 34-block aggro acquisition, 1,000-tick idle timer, two-layer 120-point territory ring and phase-two death XP reward.
+- Task 5: regression GameTests for selector removal, Rapid Fire values, Quick Charge / Multishot timing and uncharged Crossbow handling.
+- Stage 3 and Stage 4 remain out of scope. CI verification for this snapshot is pending.
 
-## [Unreleased] — Talent Tree direction
 
-### Changed
-- Consolidate the approved Talent Tree decisions into the existing README Talent section instead of maintaining a separate decision document.
-- Record the older End Gateway background, latest descriptions/unlock behavior, stable node placement, Reveal All without auto-unlock, droppable Vessel behavior, deferred Paginated Advancements compatibility, and the older unlock idea as future QoL only.
-- Keep Alveus work on hold until the Talent Tree changes are implemented, built successfully, and reviewed.
+## 2.7.0 — Stage 2 combat follow-up (17 December 2026)
+- Source commit `7248af3921f38803b0d41e267d8126de9c7eec48` completes the follow-up for the three-tick telegraph, Remnant Sharpness V, HurtBy 2× retaliation, 85% low-health Lunge, and SavedData AI state persistence.
+- Added regression GameTests for telegraph tick progression, SavedData state round-trip, the 1,000-tick return threshold, final phase-two +20 XP levels, Sharpness V and Lunge probability boundaries.
+- The telegraph queue emits exactly one forced particle batch per server tick for three consecutive ticks.
+- Stage 3 and Stage 4 remain untouched. Final CI verification is pending.
 
-## [Unreleased] — Approved Talent Tree decisions
+- Follow-up compile correction: imported `ServerPlayer` in the new Remnant XP GameTest fixture; no gameplay behavior changed.
 
-### Added
-- Add `docs/TALENT_TREE_DECISIONS.md` to record the user's approved choices from the old-vs-new JAR comparison.
-- Record latest-version descriptions, Wellspring unlock, Alveus/Leyline and Penchant direction; retain old-version droppable Wellspring Vessel behavior.
-- Record the old End Gateway background choice, deterministic/stable Talent node placement, and Reveal All without automatic unlocking.
-- Keep the latest unlock interaction as primary; preserve the older interaction concept only as a future QoL idea. Paginated Advancements compatibility is deferred.
-- Clarify that these are design approvals, not claims of implementation, build, or in-game test success.
 
----
+### Final follow-up verification
+- Latest source commit: `305f8ec8ceb1ce29391d0defbc22662ed5ee344d`.
+- AV-Build Build #555: **SUCCESS** — run `50027263958`.
+- AV-Build GameTest #401: **SUCCESS**, **141/141 required tests passed** — run `50027263967`.
+- The release-profile artifact was built, inspected and uploaded by Build #555. Stage 3 and Stage 4 remain untouched.
 
-## [Unreleased] — Wellspring Vessel drop behavior
+- Extended Remnant AI persistence to include internal Lunge charge count, last-use tick and recharge deadline; added a regression test for restoring those cooldown values.
 
-### Changed
-- Restore manual dropping of the non-stackable Wellspring Vessel, as requested; its stored XP and Wellspring progress remain attached to the dropped ItemStack.
-- Remove the drop-blocking Mixin and its registration so Q/manual inventory drops are no longer cancelled. The Vessel remains a plain Item and is not throwable like a vanilla Experience Bottle.
-- Replace the old GameTest that expected manual drops to be blocked with a regression test that checks the dropped item and its stored XP.
-- Update the user-facing Wellspring documentation to match the approved behavior.
 
-## [Unreleased] — Alveus and Leyline responsibility split
+### Final persistence completion verification
+- Latest source snapshot: `2cfe22aa904e3be37a98b76e87ee0477c7b1eb8d`.
+- Remnant SavedData now preserves Lunge charge count, last-use tick and recharge deadline in addition to home position, return timer, phase, attack cooldowns, HurtBy target and aggro mode.
+- AV-Build Build #557: **SUCCESS** (run `50028213407`).
+- AV-Build GameTest #403: **SUCCESS**, **142/142 required tests passed** (run `50028213275`).
 
-- Document Alveus as a single-level Talent and the sole Active Repair implementation.
-- Clarify that Leyline only accounts for XP and stores the per-player Leyline XP Bank; Active Repair costs are deducted from that bank.
-- Record the removal of the old Alveus enchantment/Alveus XP concepts from the intended design.
-- Record the approved repair requirements: Main Hand + damaged + Leyline target, no Unbreaking requirement, Wellspring I+, at least one Leyline item in inventory, and Shift + Right Click near a vanilla Anvil.
-- Record single-tap and channeling costs, repair-efficiency formula, and validation behavior in `docs/ALVEUS_LEYLINE_DESIGN.md`.
-- Record optional Penchant integration: +5 progress per absorbed XP Orb regardless of orb XP value; one random Penchant enchantment per eligible item across Main Hand, Off Hand, and four armor slots.
-- This commit updates design documentation only; no gameplay source implementation or build/test is claimed.
+- HurtBy retaliation now forces the Remnant into sword pursuit instead of ranged retreat; a regression test verifies the 2× multiplier remains active only while the attacking mob is alive.
 
-## 2.0.0 — Rebuilt enchantment foundation (2026-12-11)
 
-- Add Wellspring I–III as unlockable Passive Resource Talent nodes in the built-in Advancement tree.
-- Add the non-stackable Wellspring Vessel, its shaped crafting recipe, persistent XP progress, and inventory-only XP collection.
-- Add Anvil-based Glass Bottle → vanilla Experience Bottle crafting for 7 raw XP points.
-- Add server-validated right-click Advancement unlocking, XP consumption, persistent Talent effects, and protected Vessel inventory handling.
-- Add GameTests for automatic XP-award collection, non-throwable Vessel behavior, unlock costs, multipliers, and manual-drop prevention.
-
-- Rebuild the development line from the `oathbound` gameplay foundation.
-- Remove the legacy Gacha Repair runtime and its compatibility/configuration code.
-- Remove custom Talent GUI screens, inventory buttons, demo data, and related GUI GameTests.
-- Retain and integrate Quarry, Thermal Glide, and Tailwind, and carry forward the complete Preservation and Leyline systems.
-- Preserve Leyline XP accounting, bank capacity, Active Repair, supported-item tag, networking, and GameTests.
-- Preserve Preservation's Shield-only Level I–III effects and GameTests.
-- Restore Tailwind and Thermal Glide loot additions to 5% release odds.
-- Set the Wandering Trader Tailwind offer to 7%, 24 emeralds, and one stock.
-- Classify Quarry as Penchant Common, Preservation as Penchant Uncommon (natural Librarian pool), and Thermal Glide, Tailwind, and Leyline as Penchant Unique. Do not register manual Librarian offers.
-- Add separate, explicitly labeled `release` and `test-100` build artifacts. Only the release profile is used for GameTests.
-- Add in-world chest loot simulation over 400 deterministic seeds for Trial Chambers and Nether Bridge, checking the 5% release rates.
-- Add structural resource validation and release-profile GameTests for enchantment trade tags and newly spawned Wandering Traders.
-
-**Wellspring verification — public build/test mirror `Usuup/AV-Build`:**
-
-- Source commit: `0d4f5e74f2444d514352cfe9878cb82582497954`.
-- Build workflow run [#50](https://github.com/Usuup/AV-Build/actions/runs/48818427743): `release` and `test-100` both succeeded, including resource validation, packaged JAR/profile checks, and artifact upload.
-- GameTest workflow run [#29](https://github.com/Usuup/AV-Build/actions/runs/48818427716): **43/43 required GameTests passed** on Minecraft 26.3.
-- Release JAR SHA-256: `dc65d590f576845603998b1ff5408fc58062faf1dc21430d66466d91858e6a34`.
-- Test-only JAR SHA-256: `b3be09c0ae6f24564bd46fe296848dd1b8d2a643d7705a368a3924863ff4f954`.
-- The release JAR was downloaded and inspected. It contains the Wellspring Vessel item, service, unlock payload, drop/Advancement mixins, crafting recipe, tooltip translations, and all three Talent Advancement JSON files. Its embedded profile is `release`.
-- Manual in-world gameplay, dedicated-server startup, and multiplayer transfer behavior remain unverified and require a separate player-side test.
+### Final HurtBy retaliation verification
+- Latest source commit: `929702df848a8d29a687c481bc7f9108983ccc5a`; mob HurtBy targets now force sword pursuit, and the 2× multiplier ends when the attacker dies.
+- Build #559: **SUCCESS** — run `50029092971`.
+- GameTest #405: **SUCCESS**, **143/143 required tests passed** — run `50029092961`.
 
 ## 2.7.0 — Stage 3 Watchdog Freeze & Anvil Portal Hotfix (18 December 2026)
 
-- Upstream source commit: `01f19be45fc14a39d8badc2bd1144cdd0b3d67df`.
-- Mirror snapshot commit: `53a470f63c4285a80eace9f8a8c708b401589bea`.
-- Replaced the live entity scan in `OathkeeperStage3Service.tick()` with active-duel UUID lookup and bounded active-player target selection. Dropped Trial-item restoration is capped at 4096 loaded entities per dimension.
-- Fixed Anvil callback priority across ANVIL, CHIPPED_ANVIL, and DAMAGED_ANVIL. Alveus retains priority only when it actually repairs durability; otherwise the Stage 3 portal receives the interaction. Confirm fallback requires a ready Oathbound UUID and an Anvil within five blocks.
-- Preserved main-arm-only parry pose, existing sound/particle impact feedback, and Stage 2 parry values (0 damage, 30-tick Blindness, 1.5x vulnerability for 30 ticks).
-- Kept the OP2+ UUID-bound quest completion command and added regression coverage for portal conditions, confirm range, and 200 bounded encounter-controller iterations with projectile spawns.
+- Source commit: `01f19be45fc14a39d8badc2bd1144cdd0b3d67df`.
+- Removed the live world-wide entity scan from `OathkeeperStage3Service.tick()`. Active boss lookup now uses the duel's boss UUID, and target selection uses the filtered active-player list.
+- Capped dropped Trial Oathstrike item restoration scans at 4096 loaded entities per dimension.
+- Fixed Shift + right-click Anvil delegation: all three vanilla Anvil states are supported; Alveus keeps priority only when it is actively repairing durability, otherwise the Stage 3 interaction is allowed to consume the click with `SUCCESS`.
+- `/arcanevault arena confirm` now requires a Stage 3-ready held Oathbound sword and an Anvil within five blocks, so it can be used even if a mod intercepts the original click.
+- Preserved the existing parry feedback path: sharp metal/shield impact sounds and CRIT, ENCHANTED_HIT, and SWEEP particles at the collision point. The client parry pose remains on the player's main arm only. Stage 2 parry values remain 0 damage, Blindness 30 ticks, and 1.5x vulnerability for 30 ticks.
+- Retained the OP level 2+ `/arcanevault quest complete` command and its UUID-bound five-quest completion behavior.
+- Added regression coverage for Anvil portal conditions, the five-block confirm fallback, and 200 bounded encounter-controller iterations with repeated projectile spawns.
+- AV-Build mirror commit: `53a470f63c4285a80eace9f8a8c708b401589bea`.
 - Build #627: **SUCCESS** — [workflow](https://github.com/Usuup/AV-Build/actions/runs/50235488553).
 - GameTest #473: **SUCCESS**, **135/135 required tests passed** — [workflow](https://github.com/Usuup/AV-Build/actions/runs/50235488510).
-- Verified JAR SHA-256: `2660ac52d9c1d42cf74c75789ea70e3c3662b49dbcf39c3a82ec11d8124e0789` (399,694 bytes).
+- Verified JAR: `arcane-vault-2.7.0.jar`, 399,694 bytes, SHA-256 `2660ac52d9c1d42cf74c75789ea70e3c3662b49dbcf39c3a82ec11d8124e0789`.
 
-**Manual validation still pending:** reproduce the watchdog scenario on a dedicated server and verify live multiplayer, Alveus/Punchy interaction, and client-side feedback. CI does not prove a fixed sub-1 ms duration on every server.
+**Verification boundary:** CI confirms compilation, packaging, structural checks, and the registered GameTest suite. A dedicated-server reproduction of the original watchdog freeze, a real multiplayer duel, Alveus/Punchy compatibility, and live client feedback still require in-game validation. No hardware-independent promise of a sub-1 ms tick duration is made; the unbounded entity iteration has been removed from the active tick path.
 
 
 ## 2.7.0 — Oathbound Forge Ownership & Contextual Fallen Oathkeeper AI (18 December 2026)
 
-- Upstream source implementation: `694e5dc255d15164f0287e758857eeb314c8a7f8`; final source test-fixture commit: `23fed334dc3562996011feb7dc52c347ad53a1f1`.
-- Mirror snapshot: `ea79eddb5227e80fb08c4d4ca003427af13b68fa`. The public mirror retains the CI-sanitized GameTest source and continues to exclude private implementation files.
-- Added persisted per-player WeaponCategory ownership, one Sword forge per player, OP2+ `/arcanevault oathbound reset [player]`, and owner checks for Stage 2 quest progress, Stage 3 portal, Trial Oathstrike V, and Sigil rewards.
-- Added bounded Void Arena cleanup before boss spawn and during idle periods. Reworked the Fallen Oathkeeper to select five enchanted weapons contextually and choose among 15 skills using range, line of sight, player weapon usage, and Adaptive Counter.
-- Kept the 20-tick heavy telegraph and shortened skill cadence to 35–45 ticks in Phase 1 / 20–30 ticks in Phase 2.
+- Source implementation commit: `694e5dc255d15164f0287e758857eeb314c8a7f8`; final GameTest fixture commit: `23fed334dc3562996011feb7dc52c347ad53a1f1`.
+- Added persisted `Player UUID + WeaponCategory -> Weapon UUID` ownership in `OathboundSavedData` for SWORD, AXE, SHIELD, HOE, and CROSSBOW. The current forging flow supports SWORD and blocks a player's second Sword forge with a clear chat message.
+- Added OP2+ `/arcanevault oathbound reset [player]`. It clears that player's forge/category history and unmarks their registered Sword items in inventory/Ender Chest; reset is refused while the player has an active Stage 3 Trial.
+- Stage 2 quest progress, Anvil portal entry, Trial Oathstrike V restoration, and Oathkeeper's Sigil reward now validate that the Sword UUID belongs to the current player. Stage 2 quest actions use the owned Sword in the main hand.
+- Added boss/session cleanup before each new Fallen Oathkeeper spawn and an idle-arena cleanup sweep every 20 ticks. The bounded Void Arena query removes non-player living entities and projectiles in the arena region, including leftovers after a server restart.
+- Upgraded The Fallen Oathkeeper using The Oathbound Remnant's target-validation/navigation approach. Weapon choice now uses range, line of sight, player shield/ranged behavior, recent weapon-use counters, and Adaptive Counter.
+- Added five enchanted boss loadouts and contextual selection across all 15 skills. Skill pacing is 35–45 ticks in Phase 1 and 20–30 ticks in Phase 2; the 20-tick heavy-attack telegraph remains unchanged.
+- Added active implementation notes in `docs/STAGE3_FALLEN_OATHKEEPER_AI.md`. Stage 1, Stage 2, and Trial Oathstrike V behavior remain preserved.
+- AV-Build snapshot commit: `ea79eddb5227e80fb08c4d4ca003427af13b68fa`.
 - Build #633: **SUCCESS** — [workflow](https://github.com/Usuup/AV-Build/actions/runs/50243472291).
 - GameTest #479: **SUCCESS**, **138/138 required tests passed** — [workflow](https://github.com/Usuup/AV-Build/actions/runs/50243472398).
-- Verified JAR SHA-256: `07e9f53195ddb24dcb48a10f647e27bb61e21383474427bc479ef1ad1c545b42` (411,001 bytes).
+- Verified JAR: `arcane-vault-2.7.0.jar`, 411,001 bytes, SHA-256 `07e9f53195ddb24dcb48a10f647e27bb61e21383474427bc479ef1ad1c545b42`.
 
-**Manual validation still pending:** dedicated-server restart recovery, live multiplayer duel, Alveus/Punchy compatibility, and client-side visual feedback. The public mirror excludes private source files and uses the sanitized GameTest fixture variant required by its CI policy.
+**Verification boundary:** CI verifies compilation, packaging, ownership/quest/AI regression tests, loadout enchantments, loaded Crossbow visual data, boss cleanup, and contextual weapon/skill decisions. Dedicated-server crash recovery, live multiplayer, Alveus/Punchy compatibility, and client-side visuals still need in-game validation.
 
 
 ### Final Adaptive Counter follow-up — 18 December 2026
-- Final upstream source commit: `b851ffcf27daf594aeed277a0c7492487f69849d`; final mirror snapshot: `11659e2bad210d948609bf2d1c58d541f26222c7`.
-- Corrected Adaptive Counter so a player whose most-used category is Hoe can trigger the Sword counter even though Sword is also the default contextual weapon.
+- Final source code commit: `b851ffcf27daf594aeed277a0c7492487f69849d`; active AI document also clarifies that a main-hand Bow/Crossbow triggers an immediate Crossbow response at any distance.
+- Fixed the Hoe-heavy-player counter path so Adaptive Counter can explicitly select Sword (the default contextual weapon) for 100 ticks instead of accidentally retaining a previous counter weapon.
+- Final AV-Build snapshot: `11659e2bad210d948609bf2d1c58d541f26222c7`.
 - Final Build #635: **SUCCESS** — [workflow](https://github.com/Usuup/AV-Build/actions/runs/50244306744).
 - Final GameTest #481: **SUCCESS**, **138/138 required tests passed** — [workflow](https://github.com/Usuup/AV-Build/actions/runs/50244306800).
-- Final JAR SHA-256: `97885ad9a587e409b6d2c83f06a0e6dcc824487f8b6eaf4cd3039bfea0072496` (411,036 bytes).
+- Final JAR: 411,036 bytes, SHA-256 `97885ad9a587e409b6d2c83f06a0e6dcc824487f8b6eaf4cd3039bfea0072496`.
+
+
+## 2.7.0 — Overworld Sanctuary Scattered Ruins (20 December 2026)
+
+- Reuse the existing `oathkeeper_arena.nbt` unchanged and split its 98 × 98 XZ footprint into 400 deterministic 5 × 5 source fragments.
+- Scatter fragments across a 21 × 21 grid with 7-block pitch (2-block minimum gaps), 32 spare cells, and a central 3 × 3 clearance for the Gate.
+- Keep one uniform floor Y and preserve the visible local Y=120–134 template layers; buried layers below the authored floor remain in natural terrain. Automatic site height is sampled from terrain noise without loading the target chunk; manual placement requires the target chunk to be loaded.
+- Preserve Soul Lanterns and block-entity NBT, omit ordinary lanterns/air, and never replace solid target blocks.
+- Persist plans and per-fragment completion state. Place fragments incrementally as chunks naturally load, with a three-fragment-per-tick processing budget; do not force-load chunks.
+- Enforce 500-block player clearance from the nearest scatter-field edge at plan selection, while retaining the existing 5,000-block world-spawn and inter-Sanctuary spacing.
+- Update the central Gate with a Gold Block base, Crying Obsidian pedestal, persistent Netherite Sword display, and the existing five unlit emblems.
+- No changes to Oathstrike, Fallen Oathkeeper, Void Arena, or the source NBT template.
+
+
+**Final automated verification (20 December 2026):** Build #870 SUCCESS; GameTest #716 SUCCESS — **193/193 required tests passed**, including all six registered Sanctuary tests. [Build #870](https://github.com/Usuup/AV-Build/actions/runs/50588527589) · [GameTest #716](https://github.com/Usuup/AV-Build/actions/runs/50588527638). Artifact [ID 17350866800](https://github.com/Usuup/AV-Build/actions/runs/50588527589/artifacts/17350866800); ZIP SHA-256 `15cea1349186cb513fbb01c50337cea1525af6d69f653f2b6c19a716e0cac897`.
+
+
+## 3.0.0 — Shared block-breaking durability guard
+
+- Centralized main-hand tool durability handling for Timber and Veinminer in `BlockBreakingToolDurability`, with a public mode-agnostic API ready for future SMS selectors.
+- Cancel the vanilla trigger break in Fabric BEFORE when an active block-breaking mode holds a damageable tool with one durability remaining; synchronize the inventory menu immediately.
+- A `ServerPlayerGameMode.destroyBlock` tail hook starts the chain only after vanilla has applied trigger-block durability, avoiding an AFTER-event ordering race. Every chained step reads the current main-hand stack and stops at one durability. Normal `hurtAndBreak` remains the damage path; a pre-call backup restores a tool that would otherwise break at one durability.
+- Preserve Penchant's native durability-progress hook on the restored backup when the original stack is consumed by a break. Unbreaking remains part of the normal Minecraft damage calculation.
+- Harvester is deliberately excluded; Hoe durability remains unchanged.
+- Added real `ServerPlayerGameMode.destroyBlock` GameTests for Axe/Timber and Pickaxe/Veinminer at one, two, and three durability, Unbreaking/Penchant progress, greater-than-one durability modifiers, and future-selector helper reuse.
+
+
+## [3.0.0-A2] — Smart Mine Selector (23 December 2026)
+
+- Added the permanent Utility-branch Smart Mine Selector advancement. It unlocks after the player obtains a Pickaxe or Shovel and is never consumed; the per-player toggle starts OFF on login.
+- Added the V keybind in Controls (Minecraft's `InputConstants.KEY_V`, the mapped `GLFW.GLFW_KEY_V` code) and server-authoritative UUID toggle state with action-bar feedback.
+- SMS activates only for Sneak + Break on an eligible tagged target while unlocked and ON. It scans exact same-Block-ID neighbors in all 26 directions, without force-loading chunks.
+- The data-driven tag contains exactly seven local insertion-pocket blocks: Granite, Diorite, Andesite, Tuff, Calcite (Pickaxe); Gravel and Clay (Shovel). Terrain blocks, ores, logs, and processed building blocks are excluded.
+- Connected work uses a per-player server-tick queue capped at 32 blocks per tick and 512 blocks per action, with a bounded scan/frontier. Player-placed target blocks remain eligible; placement-marker data does not gate SMS or Broadwork.
+- Chain drops use vanilla `Block.getDrops(state, level, pos, blockEntity, player, tool.copy())`, preserving Silk Touch/Fortune and other enchantments; item entities are split to each stack's maximum size.
+- Reuses `BlockBreakingToolDurability`: BEFORE cancels a trigger at one durability, each chain step stops at one, normal `hurtAndBreak` and its equipment-broken callback are retained, and inventory changes are broadcast. Penchant/Unbreaking remain on the normal pipeline.
+- ToolTalentPreview is sent only when SMS is permanently unlocked and ON. Min3 remains deferred; no weapon/armor, arena NBT, Soul Lantern Wall, or stable/2.9.0 changes.
+- AV-Build Build #1132 and GameTest #978 both passed for release and test-100; each GameTest profile passed 232/232 required tests.
+
+
+## [3.0.0-A3] — Broadwork (23 December 2026)
+
+- Replaced the planned Min3/Mine3 talent with Broadwork in the Utility branch. It permanently unlocks when a player obtains any Pickaxe, Axe, Shovel, or Hoe; its per-UUID toggle defaults OFF and uses Left Alt in Controls.
+- Broadwork does not require Sneak. Sneak remains reserved for the existing SMS/Harvester/Timber interactions so their triggers do not overlap.
+- Shared `BroadworkArea` geometry is used for server actions and Talent previews. Yaw is divided into Minecraft's four facing quadrants; pitch >=45° selects horizontal X-Z, otherwise the vertical plane is X-Y for North/South and Z-Y for East/West.
+- Left-click breaks up to nine tool-compatible blocks using a server queue capped at four chain blocks per tick and nine total per action. The vanilla trigger block is counted as the center.
+- Right-click applies the held tool's vanilla `ItemStack.useOn(UseOnContext)` interaction to up to nine blocks. Successful state changes preserve vanilla sounds/particles and consume durability through the shared durability helper.
+- Both Broadwork actions intentionally include player-placed blocks and do not consult safeplace/placement-marker data. Timber's player-placed tree protection is unchanged.
+- Chain drops use vanilla `Block.getDrops` with the block entity, player, and a complete enchanted tool copy; Silk Touch suppresses ore XP, Fortune remains effective, and stacks are split at their maximum size.
+- SMS is also corrected to allow eligible player-placed blocks in its trigger, chain, and preview paths. Its seven-block tag and 26-direction exact-Block-ID matching remain unchanged.
+- Added GameTests for UUID toggle isolation, tool requirements, four yaw quadrants, pitch plane selection, queued left-click breaking, Axe stripping on nine player-placed logs, Silk Touch/Fortune, and final-durability protection. SMS player-placed behavior is covered as well.
+- AV-Build Build #1139 and GameTest #985 passed for both release and test-100; each GameTest profile passed 238/238 required tests.
+
+
+## [3.0.0-A4] — Broadwork orientation override & visibility (24 December 2026)
+
+- Added per-player AUTO / HORIZONTAL / VERTICAL plane mode, default AUTO at login. Ctrl + the currently bound Broadwork key cycles modes without toggling Broadwork; the normal key press still toggles ON/OFF. The key remains remappable in Controls (default Left Alt).
+- AUTO now uses absolute camera pitch: abs(pitch) >= 45° selects horizontal X-Z for looking up or down. At shallow pitch, UP/DOWN hit faces select horizontal X-Z; side faces select the yaw-quadrant vertical plane.
+- Added a shared five-point OUTLINE ray visibility check (face center + four inset corners) from the player's eye with Fluid.NONE. Fully occluded cells are skipped without drops, state changes, durability cost, or preview highlight; the primary aimed block remains allowed.
+- Applied the same visibility rule to left-break queue, right-click tool interactions, server preview generation, and client Broadwork preview rendering.
+- Added GameTests for mode cycling, pitch -65°, shallow UP/DOWN hit faces, forced plane overrides, fully blocked and single-corner-visible candidates, and right-click durability behavior.
+- AV-Build Build #1149 and GameTest #995 passed for release and test-100; each GameTest profile passed 241/241 required tests.

@@ -1078,6 +1078,10 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         h.assertTrue(BroadworkService.isEnabledForGameTest(player)
                         && BroadworkService.orientationModeForGameTest(player) == BroadworkOrientationMode.AUTO,
                 "A new Broadwork session starts in AUTO; enabled is independently controlled");
+        h.assertTrue(BroadworkService.shouldCycleOrientation(true, false)
+                        && BroadworkService.shouldCycleOrientation(false, true)
+                        && !BroadworkService.shouldCycleOrientation(false, false),
+                "Either Ctrl key with the live Broadwork KeyMapping must select mode cycling; no Ctrl selects toggle");
         BroadworkService.cycleOrientationForGameTest(player);
         h.assertTrue(BroadworkService.orientationModeForGameTest(player) == BroadworkOrientationMode.HORIZONTAL
                         && BroadworkService.isEnabledForGameTest(player),
@@ -1187,15 +1191,21 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     public void broadworkTopFaceGrassUsesFullHorizontalNineCellPlane(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         BlockPos center = h.absolutePos(new BlockPos(5, 2, 5));
-        List<BlockPos> area = BroadworkService.collectAreaForGameTest(center, 20.0F, 18.0F,
-                BroadworkOrientationMode.AUTO, Direction.UP);
+        level.setBlock(center, Blocks.GRASS_BLOCK.defaultBlockState(), 3);
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        player.setPos(center.getX() - 2.5D, center.getY(), center.getZ() + 0.5D);
+        player.setYRot(270.0F);
+        player.setXRot(12.0F);
+        Direction actualFace = BroadworkService.targetFaceForGameTest(player, center);
+        h.assertTrue(actualFace == Direction.UP,
+                "The shallow-angle camera ray must actually hit the Grass Block's UP face; actual=" + actualFace);
+        List<BlockPos> area = BroadworkService.collectAreaForGameTest(center, player.getYRot(), player.getXRot(),
+                BroadworkOrientationMode.AUTO, actualFace);
         h.assertTrue(area.size() == 9 && area.stream().allMatch(pos -> pos.getY() == center.getY()),
                 "A shallow UP-face grass target must produce nine horizontal cells on the same Y");
         for (BlockPos pos : area) level.setBlock(pos, Blocks.GRASS_BLOCK.defaultBlockState(), 3);
-        ServerPlayer player = createSurvivalServerPlayer(h);
-        player.setPos(center.getX() - 2.5D, center.getY() + 1.0D, center.getZ() + 1.5D);
         int visible = (int) area.stream().filter(pos -> BroadworkVisibility.isVisibleForPlane(
-                level, player, center, pos, area, true, Direction.UP)).count();
+                level, player, center, pos, area, true, actualFace)).count();
         h.assertTrue(visible == 9, "Top-surface rays must keep all nine selected grass cells visible; visible=" + visible);
         h.succeed();
     }
@@ -1216,6 +1226,16 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         player.setPos(center.getX() - 2.5D, center.getY() + 1.0D, center.getZ() + 1.5D);
         h.assertTrue(BroadworkService.startMiningForGameTest(player, center, Direction.UP),
                 "Broadwork must start a nine-cell mining session");
+        float oneCellProgress = level.getBlockState(center).getDestroyProgress(player, level, center);
+        float expectedCombined = oneCellProgress / 9.0F;
+        h.assertTrue(BroadworkService.miningCellCountForGameTest(player) == 9
+                        && Math.abs(BroadworkService.miningCombinedProgressForGameTest(player) - expectedCombined) < 1.0E-5F,
+                "Nine identical valid cells must divide one-cell progress by nine; expected="
+                        + expectedCombined + ", actual=" + BroadworkService.miningCombinedProgressForGameTest(player));
+        BroadworkService.tickMiningForGameTest(player);
+        h.assertTrue(Math.abs(BroadworkService.miningAccumulatedProgressForGameTest(player) - expectedCombined) < 1.0E-5F
+                        && area.stream().allMatch(pos -> !level.getBlockState(pos).isAir()),
+                "All nine crack stages must advance together without breaking a cell early");
         h.assertTrue(BroadworkService.handleMiningAction(player, center,
                         net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK,
                         Direction.UP)
@@ -1234,11 +1254,23 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         }
         h.assertTrue(ticks >= 9 && ticks < 300 && area.stream().allMatch(pos -> level.getBlockState(pos).isAir()),
                 "Nine identical blocks must require combined nine-block progress; ticks=" + ticks);
-        float soft = Blocks.STONE.defaultBlockState().getDestroyProgress(player, level, center);
-        float hard = Blocks.OBSIDIAN.defaultBlockState().getDestroyProgress(player, level, center);
-        float mixed = BroadworkService.combinedProgressForGameTest(soft, hard);
-        h.assertTrue(soft > hard && mixed < hard,
-                "The soft middle cell must not accelerate a hard neighbor; soft=" + soft + ", hard=" + hard + ", combined=" + mixed);
+        for (BlockPos pos : area) level.setBlock(pos, Blocks.DEEPSLATE.defaultBlockState(), 3);
+        level.setBlock(center, Blocks.STONE.defaultBlockState(), 3);
+        h.assertTrue(BroadworkService.startMiningForGameTest(player, center, Direction.UP),
+                "Mixed-hardness 3x3 plane must start mining from its soft center");
+        float soft = level.getBlockState(center).getDestroyProgress(player, level, center);
+        float hard = level.getBlockState(area.get(1)).getDestroyProgress(player, level, area.get(1));
+        float mixed = BroadworkService.miningCombinedProgressForGameTest(player);
+        h.assertTrue(BroadworkService.miningCellCountForGameTest(player) == 9 && soft > hard && mixed < hard,
+                "The actual eight hard neighbors plus one soft center must use reciprocal total-time progress; soft="
+                        + soft + ", hard=" + hard + ", combined=" + mixed);
+        BroadworkService.tickMiningForGameTest(player);
+        h.assertTrue(Math.abs(BroadworkService.miningAccumulatedProgressForGameTest(player) - mixed) < 1.0E-5F
+                        && area.stream().allMatch(pos -> !level.getBlockState(pos).isAir()),
+                "A soft center must not complete or accelerate any of the eight harder cells");
+        BroadworkService.handleMiningHoldForGameTest(player, false, center);
+        h.assertTrue(!BroadworkService.hasMiningSessionForGameTest(player),
+                "Releasing the mouse must immediately clear the combined progress session");
         BroadworkService.clearForGameTest(player);
         h.succeed();
     }

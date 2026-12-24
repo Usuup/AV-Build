@@ -398,90 +398,1603 @@ That is a real architectural divergence from the previously working implementati
 - [ ] Do not mark client behavior fully verified until the user confirms the in-game test.
 
 
+## Final audit — vanilla Advancement GUI and Wellspring direct unlock (2026-12-15)
+
+**Final status: VERIFIED IN CLIENT — owner-confirmed.** This section supersedes the pending manual checklists in the historical migration/debugging entries above. Those entries are retained as an incident history and must not be read as the current interaction specification.
+
+### Complete failure chain and final resolutions
+
+1. **Better Advancements dependency and coordinate assumptions:** the Talent interface moved to vanilla `AdvancementsScreen`; Better Advancements compile/runtime hooks, accessors, plugin conditions, and metadata references were removed. Its historical hit-test fix is retained only as a lesson.
+2. **Vanilla window geometry:** the vanilla Advancement frame is 252×140, while the inner canvas is 234×113 at inset (9,18). The fixed 234×113 gate in `AdvancementTab.tick` was the reason larger responsive canvas regions could fail hover detection. Final zoom-aware hit testing uses the actual dynamic visible canvas dimensions while preserving vanilla tree-space scroll semantics.
+3. **Nine-slice atlas UV:** the source atlas remains the fixed vanilla 252×140 region even when the destination frame grows. With 24px corners, the correct right and bottom source edges are U=228 and V=116. Destination dimensions must never be reused to calculate source UVs. This removed dark strips/seams.
+4. **Hover and click coordinate divergence:** duplicated screen-space hit tests produced mismatched node detection. The final click path uses the authoritative node result from the Advancement tab's hover tracking and consistent zoom/scroll transforms.
+5. **Tab hitbox interception:** stale hovered nodes could consume clicks intended for tabs. Clicks outside the dynamic inner canvas are passed through to vanilla; dynamic tab rendering and hitboxes share the same window geometry.
+6. **Inventory click inheritance:** the player InventoryScreen's click method is inherited through `AbstractRecipeBookScreen`, so targeting `AbstractContainerScreen.mouseClicked` did not intercept the actual dispatch. This entire Inventory click interception path was subsequently removed when the interaction was simplified.
+7. **Two-step Wellspring interaction:** persistent node selection plus Vessel right-click in Inventory introduced state, event-dispatch, and feedback failure modes. Final design is one-step: right-click the exact Wellspring node; the client sends its Advancement ID and the server validates Vessel, progression order, and XP.
+8. **Alveus separation:** Alveus keeps its own direct-right-click payload and server requirements. It is not routed through Wellspring state or Vessel inventory click handling.
+
+### Final verification references
+
+- Source implementation commit: `c55822ca07d3c39a9220999bd6908b7193975d3d` (documentation finalization will follow on the stable promotion path).
+- [Build #420](https://github.com/Usuup/AV-Build/actions/runs/49455175601) — passed.
+- [GameTest #266](https://github.com/Usuup/AV-Build/actions/runs/49455175657) — passed, 54/54.
+- [Build #421](https://github.com/Usuup/AV-Build/actions/runs/49455565341) — passed.
+- [GameTest #267](https://github.com/Usuup/AV-Build/actions/runs/49455565516) — passed.
+- Owner-confirmed client checks: Wellspring I–III direct unlock and validation, Alveus direct right-click, zoom 0.5×–1.6×, panning, top tabs, nine-slice frame, End Gateway background.
+
+The historical pending checklists above are superseded by this final audit for the tested 15 December build. Dedicated-server startup, multiplayer, and optional-mod compatibility remain separate and are not claimed as verified here.
+
+
+## CI administration incident — mirror upstream pin update ordering (2026-12-15)
+
+**Status:** Resolved; final stable Build #427 and GameTest #273 passed.
+
+### Failure evidence
+
+- AV-Build GameTest workflow #271 (run ID `49458591834`) failed at **Verify upstream source commit**; Java setup and all build/test steps were correctly skipped.
+- The failure occurred because the GameTest workflow's expected source SHA was updated before `UPSTREAM_SOURCE_COMMIT` was advanced to the same SHA. The mirror briefly contained inconsistent provenance metadata.
+- Build #425 succeeded against the previous upstream pointer; it was not evidence for the new source revision.
+
+### Correction and prevention
+
+- Updated `UPSTREAM_SOURCE_COMMIT`, the Build workflow's upstream allowlist, and the GameTest workflow's expected SHA to the same stable source commit.
+- Build #426 and GameTest #272 passed on the initial stable mirror commit `ff4df8b1fc4c0f2c17d40f85888c7fe74a5a80b3`.
+- After this incident was recorded, the final source revision became `9c799376038a680d2df922de08633f1706d19b78`; the final mirror commit `50d696d37bfb4beb505bb9b72aca7ea8ed8b80b2` then passed [Build #427](https://github.com/Usuup/AV-Build/actions/runs/49459065055) and [GameTest #273](https://github.com/Usuup/AV-Build/actions/runs/49459065061), with all 54 required tests passing.
+- For future mirror promotions, update the upstream pointer and all workflow source-SHA guards atomically in one mirror commit. If atomic update is unavailable, do not trigger CI until every guard and the pointer agree.
+- Always inspect the failing job step before classifying a workflow failure as a source/build defect.
+
+This was a CI administration sequencing error, not a Minecraft source-code regression. The final successful workflows are the authoritative verification for this stable promotion.
+
+
+## Oathstrike Lunge / Strike follow-up — Minecraft 26.3
+
+- **Wrong screen accessor:** Minecraft 26.3 does not expose the old `Minecraft.screen` field used by this patch. Use `Minecraft.gui.screen()` for the active screen check, and guard the GUI manager before access.
+- **Unbreaking-independent surcharge:** Do not use `ItemStack.hurtAndBreak` for the additional Strike Critical surcharge when the design requires that Unbreaking must not reduce it. Apply the exact additional damage directly through `setDamageValue`, then reproduce the normal broken-item handling (`shrink(1)` and `onEquippedItemBroken`). Keep vanilla attack wear separate.
+- **26.3 mouse button IDs:** Do not hard-code mouse button `0` for Left Click after the SDL migration. Use `InputConstants.MOUSE_BUTTON_LEFT` consistently in both the default KeyMapping and the binding comparison.
+- **Configurable keybind and vanilla Attack binding:** If Lunge defaults to Left Click, do not rely solely on the `startAttack` mixin. Also consume the Lunge KeyMapping click so rebinding still works if the vanilla Attack key is moved. Mark clicks already handled by the mixin to prevent duplicate Lunge payloads.
+- **Build mirror exclusions:** The source `ArcaneVaultGameTests.java` references `CustomAnvilTransaction`, which is intentionally excluded from `AV-Build`. Keep the mirror-specific trimmed test class; do not blindly copy that source GameTest file into the mirror.
+- **Workflow source guard:** Update the existing GameTest upstream SHA guard instead of adding a second guard step. For every mirror promotion, update `UPSTREAM_SOURCE_COMMIT`, the Build allowlist, and the GameTest expected SHA atomically.
+- **Observed CI corrections:** Build #429 exposed the obsolete screen field / durability-trigger API assumption; GameTest #275 exposed the stale duplicate source guard; GameTest #278 exposed the excluded custom-anvil test reference. These were mirror/API integration issues, not gameplay-test failures. The corrected final runs are Build #435 and GameTest #281 (60/60 passed).
+
+
+## ArcaneVault — v2.0.0 Samsara tooltip — Kesalahan ke-AV-007 — 15/12/2026
+
+**Status:** Cause confirmed; fix applied; Build #439 passed; GameTest #285 passed 64/64; JAR inspected. Manual tooltip/aura client verification remains pending.  
+**Repository:** https://github.com/Usuup/ArcaneVault  
+**Branch:** `feature/oathstrike-levels-1-5`  
+**Build/test mirror:** https://github.com/Usuup/AV-Build  
+**Failed CI evidence:** GameTest #283 — https://github.com/Usuup/AV-Build/actions/runs/49484543800  
+**Source snapshot under test:** `62a99d28a30c28b5e820fe1915108cd1c625a0d6`  
+**Tahap error:** Java compile-time type mismatch in the client tooltip builder.
+
+1. **Apa yang salah?**
+   - Kompilasi gagal pada `ArcaneVaultClient.java:52` ketika menyusun bar progres Karma Samsara.
+   - Compiler melaporkan `cannot find symbol: method append(MutableComponent)` pada variabel `bar` yang bertipe `Component`.
+   - Dampaknya, Build/GameTest untuk tooltip dan aura belum dapat menghasilkan artifact yang valid.
+
+2. **Mengapa salah?**
+   - `Component.empty()` dideklarasikan ke variabel bertipe antarmuka `Component`.
+   - Implementasi `append(...)` yang dipakai untuk menyusun segmen progress bar tersedia pada `MutableComponent`, bukan pada tipe deklarasi `Component`.
+   - Kesalahan ini hanya pada tipe variabel penyusun tooltip; tidak mengubah rumus Karma, syarat ready, cooldown, payload, atau particle aura.
+
+3. **Bagaimana memperbaikinya?**
+   - Ubah tipe deklarasi bar menjadi `net.minecraft.network.chat.MutableComponent`, tetap dibuat melalui `Component.empty()`.
+   - Pertahankan segmen progress bar dan seluruh teks tooltip yang sudah disetujui.
+   - Tidak perlu mengubah server networking atau mekanik Samsara untuk memperbaiki kesalahan ini.
+
+4. **Hasil yang seharusnya?**
+   - Segmen bar dapat ditambahkan satu per satu dengan `append`.
+   - Tooltip Oathstrike V+ menampilkan nilai Karma, bar progres, cooldown tersisa, dan status Samsara.
+   - Tidak ada perubahan pada behavior gameplay Samsara.
+
+5. **Hasil aktual**
+   - GameTest #283 gagal pada tahap `compileJava` karena `Component` tidak memiliki method `append(MutableComponent)`; belum ada tes gameplay yang dijalankan pada percobaan itu.
+   - Perbaikan mengganti tipe accumulator bar menjadi `MutableComponent`, tanpa mengubah mekanik Samsara.
+   - Setelah perbaikan dan penambahan ring aura pada awal aktivasi, source snapshot final `93b9561d569f7214d418ba25618c7a62614c7239` disinkronkan ke AV-Build.
+   - Build #439 lulus: https://github.com/Usuup/AV-Build/actions/runs/49485139541
+   - GameTest #285 lulus: **64/64 required tests**: https://github.com/Usuup/AV-Build/actions/runs/49485139509
+   - Artifact `AV-test-Oathstrike-Buff-Nerf` (ID `16853501718`) berhasil diunduh dan diperiksa. JAR SHA-256: `533ddd95cad9568af888b48a5fb366f155b0ae9846f92de5b4d2c8192784a7c7`.
+   - Manual tooltip, aura, dan visual activation masih menunggu konfirmasi uji Minecraft dari pengguna.
+
+6. **Kalau tidak sesuai?**
+   - Baca error compiler pertama dari `compileJava`, bukan hanya status keseluruhan workflow.
+   - Pastikan tidak ada pemakaian `append` lain pada variabel yang dideklarasikan sebagai `Component`.
+   - Jangan mengubah API Minecraft atau menambah Mixin untuk masalah tipe Java ini.
+
+7. **Pencegahan**
+   - Saat merangkai teks secara bertahap, deklarasikan accumulator sebagai `MutableComponent`.
+   - Gunakan `Component` untuk nilai yang hanya dibaca/diteruskan; gunakan `MutableComponent` ketika perlu memanggil operasi mutasi seperti `append`.
+   - Tambahkan compile verification untuk perubahan tooltip client sebelum menilai GameTest gameplay.
+   - Tidak perlu memperbarui GUIDE global: kesalahan ini spesifik pada deklarasi tipe accumulator, bukan perubahan standar API.
+
+---
+
+### ArcaneVault — v2.0.0 — Kesalahan ke-AV-008 — 15/12/2026
+
+**Status:** Build #448 dan GameTest #294 lulus (70/70); inspeksi JAR final berhasil. Manual client verification masih pending.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Oathstrike Level I–V, Lunge, Samsara, Advancement Talent Tree.
+
+1. **Apa yang salah?**
+   - Spesifikasi final mengubah beberapa asumsi yang masih tertanam di source: Oathstrike masih memiliki max level 10, node Advancement 6–10 masih aktif, Lunge masih berbiaya 25 Leyline XP dan MISS-only, serta Samsara masih memakai nilai Karma lama dan healing bertahap.
+   - Sistem XP Orb belum menyimpan sisa XP untuk konversi Karma Samsara dan belum secara eksplisit membaca nilai orb sebelum bonus Alveus.
+
+2. **Mengapa salah?**
+   - Implementasi sebelumnya mengikuti keputusan desain Oathstrike Level I–X dan nilai charge awal yang telah berlaku pada milestone terdahulu. Keputusan final terbaru mengunci scope ke Level V dan mengganti nilai gameplay.
+   - XP Orb pipeline memproses nilai orb di hook sebelum Mending dan sebelum Wellspring/Alveus multiplier diterapkan. Titik hook ini dapat dipakai untuk menghitung Karma dari nilai dasar tanpa mengubah XP normal.
+
+3. **Bagaimana memperbaikinya?**
+   - Turunkan max level runtime dan data enchantment menjadi 5; hapus lima Advancement placeholder Oathstrike 6–10 dari built-in pack.
+   - Ubah Lunge menjadi 15 Leyline XP, input MISS/entity (tanpa mengambil alih block interaction), target preflight <=2.5 block ditolak sebelum charge/XP dikonsumsi, target dash dilacak server-side dan berhenti pada gap permukaan 2.75 block. Tambahkan +1 charge untuk kill saat memegang Oathstrike level I+ dan hapus semua pesan Action Bar Lunge.
+   - Pindahkan HUD sedikit lebih tinggi dan formatkan spasi menjadi Lunge [current/max] refill | cooldown.
+   - Ubah Samsara menjadi +15 Parry, +10 Strike Critical, +10 per target yang terkena Whirlwind, +5 player-credited kill, serta +1 Karma per 5 XP orb dasar. Persistasikan sisa 0–4 XP di SavedData dan panggil hook sebelum multiplier Alveus.
+   - Ganti healing pulse dengan pemulihan full health, food 20, saturation 20, dan Resistance V selama 40 ticks. Pertahankan cooldown 90 detik, aura READY tiga warna, knockback, cleanse, suara, dan burst particle.
+   - Tambahkan GameTests untuk batas Level V, charge Karma, XP orb remainder, Lunge cost, charge refill kill, jarak aman, dan durasi Resistance.
+
+4. **Hasil yang seharusnya?**
+   - Tidak ada node placeholder Oathstrike Level VI–X yang aktif/terlihat; enchantment dibatasi ke Level V.
+   - Lunge tidak mengonsumsi XP/charge ketika target terlalu dekat, tidak menembus target ketika gap closer berjalan, dan kill mengembalikan satu charge tanpa melewati maksimum.
+   - XP Orb dasar dikonversi menjadi Karma secara akumulatif tanpa dikalikan bonus Alveus dan tanpa mengurangi XP normal.
+   - Samsara langsung memulihkan health/food dan memberi jendela perlindungan singkat.
+
+5. **Hasil aktual?**
+   - Source telah diperbarui pada branch feature/oathstrike-levels-1-5 melalui beberapa commit berurutan.
+   - Lima file Advancement placeholder Level 6–10 telah dihapus; max level source dan data enchantment telah diturunkan menjadi 5.
+   - GameTest baru telah ditambahkan/diubah, tetapi belum dijalankan pada snapshot final.
+   - Build, GameTest, JAR inspection, Minecraft startup, dan manual client verification masih Pending.
+
+6. **Kalau tidak sesuai?**
+   - Jika build gagal, periksa terlebih dahulu signature SavedData Codec setelah penambahan accumulator, API food/resistance pada Minecraft 26.3, dan method lookup target entity di ServerLevel.
+   - Jika targeted Lunge masih melewati target, audit urutan physics/tick dan clamp remaining distance terhadap gap permukaan, bukan jarak pusat entity.
+   - Jika Karma bertambah dua kali atau terpengaruh Alveus, pastikan hook Samsara hanya menerima nilai dasar orb dari repairPlayerItems sebelum applyLeylineOrbMultiplier, dan jangan menghitung kembali nilai sisa Mending sebagai orb baru.
+   - Jika node Level 6–10 tetap muncul, periksa isi JAR dan Advancement registry dari built-in resource pack; jangan hanya memeriksa file di source.
+
+7. **Pencegahan**
+   - Keputusan scope terbaru harus mengubah runtime constant, registry data, Advancement resource, tests, dan dokumentasi secara konsisten.
+   - Untuk sistem konversi berbasis XP Orb, pisahkan nilai dasar orb dari nilai XP akhir yang diterima pemain. Uji accumulator dengan beberapa orb kecil dan satu orb besar.
+   - Targeted movement harus divalidasi server-side, memiliki batas jangkauan/durasi, preflight jarak sebelum biaya, dan penghentian saat target invalid.
+   - Build success, GameTest, JAR inspection, startup, dan manual gameplay tetap dilaporkan sebagai status terpisah.
+   - Perlu update GUIDE.md / AI_ACCESS_GUIDE.md? Tidak — pelajaran ini spesifik pada mekanik Oathstrike dan sudah dicatat di dokumentasi proyek.
+   - Perlu update VERSION_MATRIX.md? Tidak — tidak ada perubahan konfigurasi versi.
+
+---
+
+### ArcaneVault — v2.0.0 — Kesalahan ke-AV-009 — 15/12/2026
+
+**Status:** Fixed pada mirror; resource validation berhasil pada Build #442 dan GameTest #288.
+**Repository:** Usuup/AV-Build
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Resource validator untuk max level Oathstrike.
+
+1. **Apa yang salah?**
+   - Resource validator masih mengunci max_level Oathstrike ke 10, padahal keputusan terbaru membatasi Oathstrike sampai Level V.
+2. **Mengapa salah?**
+   - Validator menyimpan asumsi desain Level X dari milestone lama dan tidak diperbarui ketika keputusan scope berubah.
+3. **Bagaimana memperbaikinya?**
+   - Ubah validasi max_level menjadi 5 dan tambahkan pemeriksaan bahwa Advancement Level 1–5 ada, sedangkan Level 6–10 tidak ada.
+4. **Hasil yang seharusnya?**
+   - Source dan JAR harus sama-sama lulus resource validation dengan cap Level V dan tanpa node placeholder 6–10.
+5. **Hasil aktual?**
+   - Validasi resource berhasil pada Build #442; GameTest #288 juga lulus 68/68.
+6. **Kalau tidak sesuai?**
+   - Periksa kembali data enchantment yang dipaketkan dan resource tree hasil ekstraksi JAR, bukan hanya source.
+7. **Pencegahan**
+   - Setiap perubahan progression cap harus memperbarui validator, registry, runtime constant, Advancement resource, dan test matrix dalam satu snapshot.
+
+---
+
+### ArcaneVault — v2.0.0 — Kesalahan ke-AV-010 — 15/12/2026
+
+**Status:** Penyebab ditemukan; workflow build sedang diperbaiki dan menunggu verifikasi ulang.
+**Repository:** Usuup/AV-Build
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Required-entry list pada pemeriksaan isi JAR.
+
+1. **Apa yang salah?**
+   - Build berhasil mengompilasi JAR, tetapi tahap Verify artifact contents gagal karena required-entry loop masih meminta oathstrike_10.json.
+2. **Mengapa salah?**
+   - Penghapusan Level 6–9 berhasil menghilangkan entri dari workflow, tetapi entri Level 10 berada tepat sebelum `; do` sehingga tidak cocok dengan pola penghapusan yang mencari trailing space.
+3. **Bagaimana memperbaikinya?**
+   - Hapus entri Level 10 secara eksplisit dari required-entry loop. Pertahankan pemeriksaan terpisah yang memastikan file Level 6–10 tidak dikemas. Aktifkan shell tracing sementara untuk mengonfirmasi titik gagal.
+4. **Hasil yang seharusnya?**
+   - Build verification harus meminta hanya node Oathstrike 1–5 dan menolak keberadaan placeholder 6–10.
+5. **Hasil aktual?**
+   - Build #442: kompilasi sukses, resource validation sukses, tetapi artifact verification gagal pada required-entry loop Level 10. GameTest #288: 68/68 lulus.
+   - Build #443 sedang menjalankan verifikasi ulang setelah patch dan shell tracing.
+6. **Kalau tidak sesuai?**
+   - Gunakan log dengan shell tracing untuk mengidentifikasi perintah pertama yang gagal; jangan menganggap compile success sama dengan artifact verification success.
+7. **Pencegahan**
+   - Setelah mengubah daftar required entries, baca ulang keseluruhan loop dan jalankan pemeriksaan negatif untuk setiap resource yang sengaja dihapus.
+
+---
+
+### ArcaneVault — v2.0.0 — Kesalahan ke-AV-011 — 15/12/2026
+
+**Status:** Fixed; GameTest #293 passed 70/70 and Build #447 passed.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Minecraft 26.3 GameTest entity mappings.
+
+1. **Apa yang salah?**
+   - Event-level Lunge kill test tidak dapat dikompilasi karena Zombie tidak lagi berada di package monster lama dan EntityType.ZOMBIE tidak tersedia pada mappings Minecraft 26.3.
+2. **Mengapa salah?**
+   - Minecraft 26.3 memindahkan Zombie ke net.minecraft.world.entity.monster.zombie dan memakai EntityTypes untuk entity constants.
+3. **Bagaimana memperbaikinya?**
+   - Ubah import/class reference menjadi net.minecraft.world.entity.monster.zombie.Zombie dan net.minecraft.world.entity.EntityTypes.ZOMBIE.
+4. **Hasil yang seharusnya?**
+   - GameTest dapat membuat Zombie, memberikan player kill credit, dan memverifikasi charge Lunge bertambah.
+5. **Hasil aktual?**
+   - GameTest #293: **70/70 required tests passed**; Build #447 berhasil.
+6. **Kalau tidak sesuai?**
+   - Periksa Mojang official mappings versi target, jangan menyalin package Entity dari versi Minecraft sebelumnya.
+7. **Pencegahan**
+   - Untuk test entity baru, verifikasi package class dan registry constant langsung terhadap mappings versi target sebelum menulis test.
+
+---
+
+### ArcaneVault — v2.0.0 — Kesalahan ke-AV-012 — 15/12/2026
+
+**Status:** Fixed; Build #448 passed and GameTest #294 passed 70/70.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Lunge client click interception.
+
+1. **Apa yang salah?**
+   - Review client input menunjukkan mixin awal membatalkan vanilla startAttack untuk setiap entity target. Jika target berada <=2.5 block, server menolak Lunge tetapi klik serangan normal sudah telanjur dibatalkan.
+2. **Mengapa salah?**
+   - Server-side distance validation saja tidak cukup ketika client mixin sudah mengambil alih input sebelum serangan vanilla berjalan.
+3. **Bagaimana memperbaikinya?**
+   - Tambahkan pemeriksaan jarak permukaan target pada mixin client. Untuk target <=2.5 block, jangan intercept klik; biarkan serangan vanilla berjalan. Server tetap mengulangi validasi jarak sebelum mengaktifkan Lunge.
+4. **Hasil yang seharusnya?**
+   - Lunge tidak aktif pada jarak dekat, tetapi pemain tetap dapat menyerang normal dengan pedang.
+5. **Hasil aktual?**
+   - Guard sudah masuk ke JAR final; Build #448 sukses dan GameTest #294 lulus 70/70. Manual client verification tetap pending.
+6. **Kalau tidak sesuai?**
+   - Uji target tepat di bawah, tepat pada, dan sedikit di atas batas 2.5 block pada client; pastikan input attack tidak hilang.
+7. **Pencegahan**
+   - Untuk input yang dapat membatalkan vanilla action, validasi kondisi penolakan di client sebelum membatalkan callback, dan tetap validasi ulang di server.
+
+## Rangkuman & Hubungan Antar-Kesalahan
+
+| ID | Masalah utama | Status akhir | Pelajaran kunci |
+|---|---|---|---|
+| AV-007 | Tooltip Samsara: Component vs MutableComponent | Fixed; Build #439, GameTest #285 (64/64) | Gunakan tipe mutable ketika membangun baris tooltip dengan append. |
+| AV-008 | Revisi mekanik Oathstrike Level I–V, Lunge, dan Samsara | Build #448; GameTest #294 (70/70); client-confirmed except AV-013 defects | Sinkronkan cap progression, biaya, event combat, XP orb dasar, cooldown, dan efek aktivasi dalam satu snapshot. |
+| AV-014–024 | Stage 0 Lunge/Whirlwind corrections and test fixture/API issues | Resolved in 2.5.0; Build #461; GameTest #307 (81/81) | Enforce target range/LOS, single safe-stop hit, one-use fall mitigation, enchantment inheritance, and version-correct APIs/tests. |
+| AV-025 | Remnant Rapid Fire interval tuning left one cross-feature GameTest on the old value | Resolved; Build #866 and GameTest #712 (187/187) passed | Search all GameTest classes for old shared-service constants when tuning gameplay values. |
+| AV-026 | Sanctuary scatter implementation used pre-26.3 assumptions for Display entities and a mismatched loaded-area helper signature | Resolved; Build #870 SUCCESS; GameTest #716 (193/193) | Verify target-version Mojang mappings and compile exact helper call signatures before CI. |
+| AV-027 | Gate site-safety guard prevented legacy GameTests from constructing a fixture in an occupied test region | Resolved; GameTest #716 (193/193) | Keep production placement safety, but make test fixtures explicitly control or bypass world-occupancy preconditions. |
+| AV-028 | Sanctuary GameTest source existed but was absent from the dedicated fabric-gametest entrypoint | Resolved; GameTest #716 (193/193), six Sanctuary tests discovered | Verify the test metadata entrypoint whenever adding a new GameTest class; test source compilation alone does not prove test discovery. |
+| AV-009 | Validator masih mewajibkan max_level 10 | Fixed; Build #442 resource validation passed | Validator harus mengikuti keputusan cap terbaru dan memeriksa node yang harus absen. |
+| AV-010 | Required-entry list masih meminta oathstrike_10.json | Fixed; Build #444/#445 passed | Audit seluruh daftar file yang wajib dan dilarang setelah menghapus resource. |
+| AV-011 | Package Zombie dan EntityTypes berubah pada Minecraft 26.3 | Fixed; GameTest #293 (70/70) | Gunakan Mojang mappings untuk versi target, jangan menyalin package lama. |
+| AV-012 | Client mixin membatalkan serangan vanilla pada jarak dekat | Fixed; Build #448, GameTest #294 (70/70) | Periksa kondisi penolakan di client sebelum mengintersep input; tetap validasi ulang di server. |
+| AV-013 | Targeted Lunge terlalu jauh/tanpa block LOS dan fall damage penuh | Resolved in 2.5.0; Build #461 and GameTest #307 passed (81/81) | Pisahkan target acquisition dari gap-closer range, lakukan block raycast server-side, dan batasi mitigasi jatuh pada landing/window tertentu. |
+| AV-038 | Broadwork plane override, camera hit-face orientation, and five-point visibility raycasts | Resolved; Build #1149 and GameTest #995 passed (241/241 in both profiles) | Use the live remappable KeyMapping for modifier chords, version-correct mapped input APIs, and deterministic absolute-world raycast fixtures; verify both server actions and client preview. |
+
+- **Pelajaran umum:** klasifikasikan kegagalan berdasarkan tahap pertama yang gagal. Error Java compiler, resource validation, artifact verification, dan perilaku runtime adalah kategori berbeda.
+- **Pencegahan lintas insiden:** baca pesan error lengkap dan file/baris penyebab sebelum memperbaiki. Setelah perubahan source, sinkronkan pointer source dan seluruh SHA guard Build/GameTest secara atomik.
+- **Pencegahan regresi tes:** saat mengubah konstanta mekanik bersama, cari referensi pada seluruh kelas GameTest (termasuk tes lintas fitur), bukan hanya tes milik fitur yang sedang diubah.
+- **Input dan visibilitas client/server:** gunakan objek KeyMapping yang sama untuk binding yang dapat di-remap, pisahkan modifier chord dari toggle biasa, dan gunakan satu helper raycast multi-titik untuk aksi server serta preview client. Fixture raycast harus memakai koordinat dunia absolut dan dinding yang benar-benar memotong lintasan.
+- **Stable baseline:** seluruh pekerjaan ini hanya menyentuh branch feature/oathstrike-levels-1-5; stable/2.0.0-vanilla-advancements tidak diubah.
+
+---
+
+### ArcaneVault — v2.0.0 — Kesalahan ke-AV-013 — 15/12/2026
+
+**Status:** Resolved in 2.5.0; Build #461 and GameTest #307 passed (81/81). Manual client verification remains pending.
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Targeted Lunge range/occlusion dan post-Lunge fall damage, Minecraft 26.3.
+
+#### 1. Laporan client yang telah dikonfirmasi
+
+Owner menguji `AV-test-Oathstrike-Final-Revision.jar` di Minecraft 26.3 dan mengonfirmasi:
+- Lunge HUD, biaya 15 Leyline XP, kill charge gain, pengisian Karma Samsara, recovery penuh + Resistance, aura tiga warna, serta cap Level V telah **VERIFIED IN CLIENT**.
+- Targeted Lunge menarik pemain dari jarak 50+ blok dan tidak memeriksa penghalang blok.
+- Fall damage setelah Lunge masih diterima penuh pada pendaratan.
+
+Dua butir terakhir adalah defect yang belum diperbaiki; jangan menandainya selesai hanya karena spesifikasi sudah dicatat.
+
+#### 2. Analisis teknis
+
+- Implementasi saat ini menggunakan `LUNGE_TARGET_RANGE = 32.0D` dan pencarian target berbasis proyeksi/koridor. Nilai itu merupakan radius pencarian, bukan batas permukaan yang menjamin gap-closer aman. Source juga belum mengotorisasi targeted movement berdasarkan block raycast LOS.
+- Targeted dash bergerak menuju posisi target dan melakukan tracking di tick server. Tanpa validasi block collision sebelum membuat state targeted dash, target yang berada di balik dinding masih dapat dipilih.
+- Tidak ada state mitigasi jatuh pasca-Lunge pada mekanik yang diuji; karena itu vanilla fall damage tetap diterapkan penuh.
+- Perbaikan harus server-authoritative. Client-side hit result/visibility tidak cukup untuk mengotorisasi gerakan atau mengubah damage.
+
+#### 3. Spesifikasi resmi yang dikunci (belum diimplementasikan)
+
+1. **Max Range:** Targeted Gap-Closer hanya berlaku pada surface gap **> 2.5 dan <= 7.0 blok**. Target >7.0 blok menggunakan ordinary short forward dash, bukan tarikan menuju target. Batas dekat <=2.5 blok tetap ditolak dan vanilla attack tetap berjalan.
+2. **Clear Line of Sight:** server melakukan block-collision raycast ke titik valid pada target. Solid/collidable block yang memotong jalur membatalkan targeted gap-closer; tidak boleh menarik pemain menembus penghalang.
+3. **Fall Damage Mitigation:** setiap Lunge berhasil membuka jendela 40 ticks (2.0 detik). Pendaratan dalam jendela tersebut mengurangi 70% fall damage vanilla sehingga 30% damage tetap diterima. Mitigasi hanya untuk satu landing, tidak berlaku untuk damage lain, dan tidak boleh menjadi fall immunity.
+4. **Lifecycle:** state berakhir saat landing, expiry, death, atau disconnect. Aktivasi berulang memperbarui jendela secara deterministik dan tidak menumpuk reduksi di atas 70%.
+5. **Regression tests:** uji batas 2.49/2.5/>2.5/7.0/>7.0; target 50+ blok; jalur bersih dan terhalang full/partial collision block; landing dalam 40 ticks; expiry; damage non-fall; extreme fall; repeated Lunge; death/disconnect.
+
+Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHSTRIKE_LEVELS_1_5_IMPLEMENTATION.md` di bagian “Post-release client verification and Lunge correction specification”.
+
+#### 4. Hasil aktual dan batas kerja
+
+- Dokumentasi desain diperbarui lebih dahulu sesuai instruksi owner.
+- Source Java, Mixin damage hook, dan GameTests telah diperbarui pada branch feature untuk memenuhi Stage 0.
+- Build/GameTest CI untuk snapshot kandidat 2.5.0 belum dijalankan pada saat catatan ini ditulis.
+- ACC penuh owner diterima untuk Stage 0 dan promosi 2.5.0; Stage 1–4 tetap hanya dokumentasi.
+- Stable baseline `stable/2.0.0-vanilla-advancements` tetap tidak disentuh.
+
+#### 5. Pencegahan
+
+- Bedakan target acquisition range dari gap-closer eligibility range; jangan menggunakan satu angka pencarian sebagai batas aman gerakan.
+- Validasi line-of-sight terhadap collision shape blok pada server sebelum menyimpan target UUID atau memberi velocity.
+- Untuk damage mitigation berbasis landing, simpan state sementara dengan deadline eksplisit dan konsumsi hanya pada event jatuh yang sesuai. Hindari reset fall distance atau pembatalan damage total jika desain mensyaratkan extreme fall tetap berbahaya.
+- Dokumentasi/ACC gate harus selesai sebelum implementasi. Build JAR dan GameTest dilarang pada tahap dokumentasi ini.
+
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-014 — 15/12/2026
+
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Lunge targeted gap-closer, post-Lunge fall mitigation, dan Whirlwind enchantment inheritance.
+
+1. **Apa yang salah?**
+   - Client verification menemukan Targeted Lunge menarik pemain dari jarak lebih dari 50 blok dan melewati penghalang blok. Pendaratan setelah Lunge tetap menerima fall damage penuh. Whirlwind juga belum mewarisi efek enchantment Sword yang disetujui.
+2. **Mengapa salah?**
+   - Target search sebelumnya menggunakan jarak 32 blok tanpa validasi line-of-sight. Targeted damage diterapkan pada segmen dash, bukan satu kali pada safe stop. Belum ada state mitigasi fall damage. Whirlwind hanya menghitung damage dasar dan Sweeping Edge.
+3. **Bagaimana memperbaikinya?**
+   - Batasi targeted gap-closer pada surface gap >2.5 dan ≤7.0 blok; validasi clear line-of-sight di server saat aktivasi dan setiap tick dash; gunakan ordinary dash jika target terlalu jauh/terhalang. Terapkan 50% base Sword damage satu kali pada safe stop 2.75 blok. Tambahkan state mitigasi 70% untuk satu fall landing dalam 40 ticks. Hitung setengah bonus damage enchantment melalui EnchantmentHelper dan terapkan setengah durasi Fire Aspect serta setengah Knockback.
+4. **Hasil yang seharusnya?**
+   - Tidak ada tarikan target dari luar 7 blok atau menembus blok. Target menerima satu hit pada safe stop. Fall damage yang terjadi pada landing pertama dalam jendela 40 ticks tersisa 30%; damage lain tidak berubah. Whirlwind memakai 50% efek enchantment yang disetujui dan tidak memicu critical.
+5. **Hasil aktual?**
+   - Source dan GameTests telah diperbarui. GameTests mencakup batas jarak, LOS dengan penghalang solid, 70% fall mitigation, single-use, non-fall isolation, expiry/refresh helper, disconnect cleanup, scaling Fire Aspect/Knockback/damage, critical suppression, dan combo langsung. CI belum dijalankan untuk commit kandidat ini.
+6. **Kalau tidak sesuai?**
+   - Periksa log task pertama yang gagal. Untuk LOS, uji ray dari pemain ke target dengan koridor kosong dan blok padat. Untuk fall damage, pastikan DamageTypeTags.IS_FALL yang dimodifikasi sebelum pipeline damage lain, dan uji landing dalam/luar jendela 40 ticks. Untuk Whirlwind, periksa damage target, fire duration, knockback, serta critical suppression.
+7. **Pencegahan**
+   - Pisahkan acquisition bounds dari eligibility range. Validasi gerakan targeted di server dan ulangi LOS selama tracking. Gunakan state ber-deadline yang dikonsumsi hanya oleh damage type yang sesuai. Untuk enchantment scaling, gunakan helper vanilla/data-driven dan tes bonus damage serta efek samping secara terpisah. Jangan menandai client behavior terverifikasi hanya berdasarkan GameTest.
+
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-015 — 15/12/2026
+
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Minecraft 26.3 fire-duration API for Whirlwind Fire Aspect inheritance.
+
+1. **Apa yang salah?**
+   - Build #451 and GameTest #297 failed during Java compilation at the Whirlwind Fire Aspect application: LivingEntity.setSecondsOnFire(int) could not be resolved.
+2. **Mengapa salah?**
+   - The implementation copied a familiar older method name instead of checking the exact Minecraft 26.3 Mojang-mapped API.
+3. **Bagaimana memperbaikinya?**
+   - Replace setSecondsOnFire(fireTicks / 20) with LivingEntity.igniteForTicks(fireTicks), preserving the calculated half-Fire-Aspect duration in ticks.
+4. **Hasil yang seharusnya?**
+   - Java compilation succeeds and Whirlwind applies the approved half-duration Fire Aspect effect only after a successful hit.
+5. **Hasil aktual?**
+   - Source fix committed; CI rerun is pending.
+6. **Kalau tidak sesuai?**
+   - Inspect the first compiler error and verify the exact mapped method signature for Minecraft 26.3 before changing behavior or introducing a mixin.
+7. **Pencegahan**
+   - Check Mojang official mappings/Javadocs for the exact target version whenever a Minecraft method is newly used. Keep duration calculations in ticks end-to-end when the API accepts ticks.
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-016 — 15/12/2026
+
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Stage 0 Lunge GameTest fixtures and Leyline XP accounting.
+
+1. **Apa yang salah?**
+   - The first Stage 0 GameTest run had two failures: the fall mitigation fixture did not activate Lunge, and the immediate Lunge → Whirlwind combo fixture did not consume a Lunge charge.
+2. **Mengapa salah?**
+   - Leyline Saved Data converts every 15 raw player XP into one Leyline XP. The test fixtures supplied 100 raw XP (only 6 Leyline XP), below Lunge's 15 Leyline XP cost. The combo fixture also needs 8 additional Leyline XP for Whirlwind.
+3. **Bagaimana memperbaikinya?**
+   - Supply 225 raw XP for Lunge-only fixtures and 345 raw XP for Lunge followed by Whirlwind. Add integration coverage for a 50-block target fallback, a solid-block LOS cancellation, and one safe-stop hit applied exactly once. Expose only package-private tick/event hooks needed by same-package GameTests.
+4. **Hasil yang seharusnya?**
+   - Lunge must activate in fixtures with 15 Leyline XP; the combo fixture must retain 8 Leyline XP after Lunge so three Sweeping Attacks can trigger Whirlwind.
+5. **Hasil aktual?**
+   - Test fixtures and integration tests have been corrected in source; CI rerun is pending.
+6. **Kalau tidak sesuai?**
+   - Inspect LeylineSavedData.recordExperience and getBalance before assuming raw player XP equals Leyline XP. Confirm the bank has the exact amount required before calling requestLunge.
+7. **Pencegahan**
+   - Test fixtures must account for the 15:1 raw-XP-to-Leyline-XP conversion and verify the bank balance before invoking mechanics with XP costs.
+
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-017 — 15/12/2026
+
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Targeted Lunge integration GameTest orientation.
+
+1. **Apa yang salah?**
+   - The safe-stop integration GameTest did not create a targeted Lunge state even though the target was placed at an in-range distance.
+2. **Mengapa salah?**
+   - GameTest mock players do not guarantee the assumed default yaw. The target was placed along +Z, but the mock player was not explicitly facing +Z, so target acquisition did not select it.
+3. **Bagaimana memperbaikinya?**
+   - Set the mock player's rotation explicitly to yaw 0 and pitch 0 before placing a target along +Z. Apply the same deterministic orientation in range/LOS/fallback fixtures.
+4. **Hasil yang seharusnya?**
+   - Target acquisition, clear-line-of-sight checks, and safe-stop tests use the intended direction deterministically.
+5. **Hasil aktual?**
+   - Orientation is explicitly set in the affected fixtures; CI rerun is pending.
+6. **Kalau tidak sesuai?**
+   - Log or assert the player's look vector and target projection before invoking requestLunge. Do not assume the mock player's initial rotation.
+7. **Pencegahan**
+   - Every GameTest that depends on facing direction must set yaw/pitch explicitly and position the target on that vector.
+
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-018 — 15/12/2026
+
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Minecraft 26.3 public rotation setters in GameTest.
+
+1. **Apa yang salah?**
+   - The deterministic-facing fixture attempted to call Entity.setRot(float, float), which is protected in Minecraft 26.3 mappings.
+2. **Mengapa salah?**
+   - A protected rotation setter was used from a GameTest class outside Entity's inheritance scope.
+3. **Bagaimana memperbaikinya?**
+   - Use the public setYRot(float) and setXRot(float) methods to establish yaw 0 and pitch 0.
+4. **Hasil yang seharusnya?**
+   - GameTest compiles and mock players face +Z deterministically.
+5. **Hasil aktual?**
+   - Source fixture now uses public rotation setters; CI rerun is pending.
+6. **Kalau tidak sesuai?**
+   - Check the exact access modifier of the mapped method; do not bypass access with reflection or access wideners for a test-only fixture.
+7. **Pencegahan**
+   - Prefer public mapped setters for test setup and verify their visibility against the target Minecraft version.
+
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-019 — 15/12/2026
+
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Entity rotation interpolation in targeted Lunge GameTests.
+
+1. **Apa yang salah?**
+   - Even after setting the public yaw/pitch fields, the mock player's look vector did not reliably align with the +Z target used by the safe-stop test.
+2. **Mengapa salah?**
+   - Entity view vectors interpolate current and previous rotations. The fixture changed current rotation without synchronizing the previous rotation state.
+3. **Bagaimana memperbaikinya?**
+   - Use the public snapTo(position, yaw, pitch) method to set position and both rotation states consistently; assert the resulting look vector before target placement.
+4. **Hasil yang seharusnya?**
+   - The mock player deterministically faces +Z, and the in-range zombie lies directly within the targeted acquisition corridor.
+5. **Hasil aktual?**
+   - Fixture now uses snapTo and asserts the look vector; CI rerun is pending.
+6. **Kalau tidak sesuai?**
+   - Inspect getLookAngle() and target projection in the GameTest before changing production target selection logic.
+7. **Pencegahan**
+   - Synchronize previous/current entity rotation state in tests that depend on look vectors; assert fixture geometry before invoking gameplay code.
+
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-020 — 15/12/2026
+
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Target acquisition integration fixture.
+
+1. **Apa yang salah?**
+   - The safe-stop test still did not observe a targeted dash after the fixture rotation was synchronized.
+2. **Mengapa salah?**
+   - The failure location alone did not distinguish between look-vector direction, target entity validity, block LOS, target acquisition, and Lunge activation.
+3. **Bagaimana memperbaikinya?**
+   - Expose the target-selection helper package-privately for same-package GameTests and assert look vector, target alive/present, line of sight, and selected target before invoking requestLunge.
+4. **Hasil yang seharusnya?**
+   - The first failing assertion identifies the exact precondition that prevents targeted acquisition; production behavior is changed only if that assertion proves a real logic defect.
+5. **Hasil aktual?**
+   - Diagnostic assertions are committed; CI rerun is pending.
+6. **Kalau tidak sesuai?**
+   - Use the exact failing assertion and inspect target AABB/projection, hostility predicate, and surface-gap calculation before altering movement behavior.
+7. **Pencegahan**
+   - Integration tests should assert each target acquisition precondition separately so a failed dash cannot be misattributed to range, LOS, XP, or rotation.
+
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-021 — 15/12/2026
+
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Safe-stop target placement in GameTest.
+
+1. **Apa yang salah?**
+   - The safe-stop integration fixture placed the zombie at 3.6 blocks, and the player-to-target line-of-sight assertion failed before Lunge activation.
+2. **Mengapa salah?**
+   - The target's test position overlapped an obstruction in the GameTest structure/collision layout. The fixture was too close to the player for the intended clear corridor.
+3. **Bagaimana memperbaikinya?**
+   - Place the initial target at 4.0 blocks, a clear corridor already validated by the dedicated LOS test, then move the player to the 2.75-block surface safe-stop position after targeted Lunge starts.
+4. **Hasil yang seharusnya?**
+   - The test begins with a visible in-range target and independently verifies safe-stop damage once.
+5. **Hasil aktual?**
+   - Fixture target position updated to 4.0 blocks; CI rerun pending.
+6. **Kalau tidak sesuai?**
+   - Check the exact raycast obstruction and target bounding box before changing the production LOS gate.
+7. **Pencegahan**
+   - Use known-clear corridors for movement/damage integration tests; keep obstruction tests separate and explicit.
+
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-022 — 15/12/2026
+
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Safe-stop GameTest player placement.
+
+1. **Apa yang salah?**
+   - The safe-stop test's target LOS assertion remained false even at the 4-block target distance.
+2. **Mengapa salah?**
+   - Unlike the dedicated LOS test, the safe-stop fixture left its mock player at the helper's default origin (0,0,0), where the test-world collision layout was not the validated clear corridor.
+3. **Bagaimana memperbaikinya?**
+   - Place the mock player at the same known-clear relative position used by the LOS test (absolute position of local BlockPos 1,1,1 plus block center), then synchronize rotation and place the target 4 blocks along +Z.
+4. **Hasil yang seharusnya?**
+   - The safe-stop fixture begins in the same verified clear corridor as the LOS integration test.
+5. **Hasil aktual?**
+   - Player placement updated; CI rerun pending.
+6. **Kalau tidak sesuai?**
+   - Compare the exact absolute player/target positions and raycast hit block with the dedicated LOS test before changing production logic.
+7. **Pencegahan**
+   - Reuse validated GameTest world coordinates for visibility-sensitive scenarios instead of relying on the mock player's default origin.
+
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-023 — 15/12/2026
+
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Safe-stop damage test corridor and LOS validation after reposition.
+
+1. **Apa yang salah?**
+   - The targeted Lunge safe-stop test reached target acquisition but did not observe the expected target damage.
+2. **Mengapa salah?**
+   - The fixture repositioned the player near the target without first guaranteeing the full player-to-target collision corridor was clear. A block collision could cancel the targeted dash before damage.
+3. **Bagaimana memperbaikinya?**
+   - Clear the fixture corridor at the player's body-height layers, explicitly assert the surface gap equals the 2.75-block safe-stop distance, and assert line of sight again after repositioning before ticking the dash.
+4. **Hasil yang seharusnya?**
+   - The targeted dash reaches a clear safe-stop position and applies exactly one 50%-base-Sword-damage hit.
+5. **Hasil aktual?**
+   - Corridor clearing and post-reposition LOS/damage diagnostics are committed; CI rerun pending.
+6. **Kalau tidak sesuai?**
+   - Read the safe-gap, LOS, expected-damage, and actual-health-delta assertions in order. Do not change production LOS or damage rules to make a fixture pass.
+7. **Pencegahan**
+   - Movement integration tests must explicitly construct and validate a collision-free corridor at both the starting and terminal positions.
+
+
+
+---
+
+### ArcaneVault — v2.5.0 — Kesalahan ke-AV-024 — 15/12/2026
+
+**Status:** Resolved in final 2.5.0 candidate; Build #461 and GameTest #307 passed (81/81).
+**Repository:** Usuup/ArcaneVault
+**Branch:** feature/oathstrike-levels-1-5
+**Scope:** Targeted Lunge raw damage assertion.
+
+1. **Apa yang salah?**
+   - The safe-stop GameTest measured 3.444 health damage while the expected raw Lunge damage was 3.5.
+2. **Mengapa salah?**
+   - The Zombie test target has a nonzero base armor attribute, so normal Minecraft armor mitigation reduced the health delta after the correct raw hit amount was applied.
+3. **Bagaimana memperbaikinya?**
+   - Set the test-only Zombie target's Attributes.ARMOR base value to 0 before the safe-stop damage assertion. Do not change production damage or player/target attributes.
+4. **Hasil yang seharusnya?**
+   - With armor neutralized only in the fixture, target health delta equals 50% of the Sword's base attack damage exactly.
+5. **Hasil aktual?**
+   - Test fixture armor isolation committed; CI rerun pending.
+6. **Kalau tidak sesuai?**
+   - Compare raw damage input with post-armor health delta and verify target armor/effects. Keep gameplay armor mitigation intact.
+7. **Pencegahan**
+   - Damage-value GameTests must neutralize unrelated target mitigation or explicitly calculate it; never alter production damage to compensate for a test target's armor.
+
+
+
+---
+
+## Final Stage 0 verification — ArcaneVault 2.5.0
+
+- Source feature branch code snapshot: 6d11c4a769da0f7bd36afbdcfd9dd5a5d3b1e699.
+- Public build mirror branch code snapshot: 1ea07970f982c319da11361cbaf7a4b8e4a6b653.
+- Release Build #461 / run 49517419851: passed; release profile and artifact content verification passed.
+- GameTest #307 / run 49517421403: all **81/81 required tests passed**.
+- Release artifact: arcane-vault-2.5.0.jar; 228,037 bytes; SHA-256 831dfddad8c665bbb531623122485534a257ae7a0eb12461163b837d9d60031a.
+- The verified JAR metadata reports mod id arcanevault, display name ArcaneVault, and version 2.5.0.
+- Owner's manual in-game client verification remains pending. Automated CI does not replace client verification.
+- Stage 1–4 remain design-only and are not included in this release.
+
+
+
+## Stage 1 First Forging — Minecraft 26.3 ServerPlayer server access
+
+- **Symptom:** CI compilation rejected `ServerPlayer#getServer()` and `ServerPlayer#serverLevel()`; these accessors are not available on the Mojang-mapped Minecraft 26.3 `ServerPlayer`.
+- **Cause:** The implementation used older/common entity access patterns instead of the 26.3 mapped API.
+- **Fix:** Resolve the server through `player.level().getServer()` (null-checked) and game time through `player.level().getGameTime()`. GameTests must use the same level-based access.
+- **Prevention:** Check exact version mappings before relying on a ServerPlayer convenience getter; compile against the project's locked Minecraft 26.3 mappings before mirror promotion.
+
+
+## Stage 1 GameTest — overloaded RecipeManager lookup
+
+- **Symptom:** GameTest compilation reported an ambiguous call to `RecipeManager#getRecipeFor` when the optional recipe hint was passed as an untyped `null`.
+- **Cause:** Minecraft 26.3 exposes overloads whose fourth parameters are `ResourceKey<Recipe<?>>` and `RecipeHolder<T>`; plain null matches both.
+- **Fix:** Cast the absent hint explicitly to `(ResourceKey<Recipe<?>>) null` in the Heirloom crafting GameTest.
+- **Prevention:** When calling overloaded recipe lookup APIs with a nullable hint, use the exact mapped parameter type instead of an untyped null.
+
+
+## Stage 1 GameTest — AnvilMenu cost accessor mapping
+
+- **Symptom:** GameTest server bootstrap failed while applying `AnvilMenuMixin`: the `@Shadow setCost(int)` method was not found in the runtime target class.
+- **Cause:** The mapped method signature exposed by the Javadoc was not a reliable shadow target in the project's Mojang-mapped runtime. The cost and repair-count values are stored as fields on `AnvilMenu`.
+- **Fix:** Replace the method shadow with a dedicated `AnvilMenuAccessor` for the private `cost` DataSlot and `repairItemCountCost` field. Set the DataSlot directly and keep the actual vanilla `onTake` implementation.
+- **Prevention:** Prefer mapped field accessors for menu state where a method shadow is not confirmed against the project's exact runtime mappings; let vanilla result-take logic handle XP, input consumption, and block wear.
+
+
+## Stage 1 GameTest — AnvilMenu result method mapping
+
+- **Symptom:** Runtime Mixin application failed because the target `AnvilMenu` class did not expose `createResultInternal` in the Fabric/Mojang-mapped runtime.
+- **Cause:** The method name from an adjacent loader's 26.3 Javadocs did not match the project's actual Fabric target class.
+- **Fix:** Inject at the mapped `AnvilMenu#createResult()` method, which is present in the project's runtime, and cancel only when the marked Heirloom is in the additional slot.
+- **Prevention:** Validate every injection target against the exact Fabric runtime used by GameTest; do not transfer method names from NeoForge Javadocs without runtime confirmation.
+
+
+## Stage 1 GameTest — new test class not discovered
+
+- **Symptom:** GameTest workflow reported success with only the original 81 tests; the eight new Oathbound tests were compiled but never executed.
+- **Cause:** The repository's Fabric GameTest discovery is wired to the existing `ArcaneVaultGameTests` invoker class. A separate `OathboundGameTests` class was not registered as a test entrypoint.
+- **Fix:** Move the eight Stage 1 methods into the registered `ArcaneVaultGameTests` class and remove the unregistered class. Verify the final runner count is 93, not 81; the eight new methods are included in the registered suite and some pre-existing tests contribute additional cases.
+- **Prevention:** Add GameTests to the established registered invoker class unless the mod's test entrypoint metadata is explicitly extended.
+
+
+## Stage 1 regression — legacy CustomAnvilTransaction API
+
+- **Symptom:** Integrating Stage 1 tests into the registered suite exposed compile errors in pre-existing regression tests that referenced `CustomAnvilTransaction.Tier`, `markCatalyst`, and bound/finalized helpers.
+- **Cause:** The Stage 1 branch had replaced the legacy transaction class with a narrow facade, unintentionally deleting APIs still exercised by the existing 81-test baseline.
+- **Fix:** Restore the legacy class unchanged for regression compatibility. Stage 1 uses `OathboundService` and its dedicated AnvilMenu integration; it does not call the legacy 30/35-level transaction methods.
+- **Prevention:** Do not replace shared legacy test APIs during a feature implementation. Introduce a dedicated service for new progression mechanics and keep unrelated baseline tests compiling.
+
+
+## Stage 1 mirror workflow — source SHA allowlist synchronization
+
+- **Symptom:** A Build workflow rejected a valid feature snapshot before compilation because `UPSTREAM_SOURCE_COMMIT` had advanced but the Build workflow allowlist had not been extended.
+- **Cause:** The mirror pointer, Build allowlist, and GameTest expected SHA were not updated as one atomic mirror change.
+- **Fix:** Update all three values in the same `AV-Build` commit whenever the source branch advances.
+- **Prevention:** Treat upstream pointer, Build allowlist, and GameTest expected SHA as one synchronization unit; verify the exact pointer and allowlist entry before pushing.
+
+## Stage 1 Anvil accessor — stale field reference
+
+- **Symptom:** A follow-up compile still referenced `repairItemCountCost` directly after the Anvil field accessor had been introduced.
+- **Cause:** The Mixin was partially converted from a method/field shadow to accessor-based state but retained one stale direct field assignment.
+- **Fix:** Route both cost and repair-item count writes exclusively through `AnvilMenuAccessor`.
+- **Prevention:** After replacing a Mixin shadow with an accessor, search the entire Mixin for all remaining direct references to the old shadow member before building.
+
+## ArcaneVault hotfix — First Forging Anvil display, Lunge motion, Whirlwind, and Samsara
+
+- **First Forging UI:** The Anvil menu can correctly expose a 200-level cost and allow a Survival pickup while vanilla AnvilScreen still renders its static TOO_EXPENSIVE_TEXT for costs at or above the vanilla threshold. Keep the server-side mayPickup and onTake transaction path authoritative; redirect only the client label for the marked Heirloom + exact 200-level preview. Do not change ordinary Anvil labels or pickup behavior.
+- **Targeted Lunge motion:** A full 3D target vector overwrites the player's vertical velocity and an unclamped initial impulse can cross the 2.75-block safe-stop boundary. Calculate the target direction before spending XP/charges, clamp horizontal velocity to the remaining surface gap, preserve the current Y velocity, and cancel when the target is behind, too close, allied, or no longer visible.
+- **Lunge → Whirlwind:** Resolve hit/miss exactly once when the targeted dash ends. Pre-check the total Leyline XP required for the one-activation miss or two-activation hit outcome to avoid a partial combo. Add one future Sweep credit per successfully paid Lunge-origin Whirlwind; never feed those credits back into the trigger callback.
+- **Whirlwind animation:** Emit the circular sweep sequentially over bounded server ticks rather than sending the full ring in one tick. Bound queued animations per player and randomize rotation direction.
+- **Samsara Karma overflow:** All non-orb Karma sources and XP Orb conversion must share one overflow helper. At 100 Karma, keep accumulating the XP remainder and reduce an active cooldown by two ticks per overflow point, clamped to the current game tick. Do not store overflow for cooldowns that have not started or have already ended.
+- **Samsara AoE and tooltip:** Apply the 15-damage area effect server-side only to living hostile entities and non-allied players within the existing five-block radius. Keep the client tooltip dependent on the existing server status payload and render only the numeric Karma/100 line.
+
+- **Successful Sweep accounting:** Do not infer a Sweep solely from a pre-attack eligibility snapshot. Hook the vanilla attack-visual path after it has classified the actual attack with its `sweepAttack` flag, then count exactly once. This avoids charging Whirlwind progress for ordinary hits or repeated tick callbacks.
+
+- **Minecraft 26.3 entity constants:** Vanilla entity type constants moved from EntityType to EntityTypes. Keep generic EntityType references where needed, but use EntityTypes.ZOMBIE (and the corresponding EntityTypes holder) when spawning vanilla entities in tests.
+
+- **Hotfix regression tests:** When changing a safe-stop threshold, update every pre-existing GameTest expectation as well as the new tests; the approved 2.75-block gap replaces the former 2.5-block eligibility boundary. When lowering Whirlwind from three Sweeps to two and removing its cooldown, update legacy test expectations instead of leaving obsolete three-Sweep/cooldown assertions.
+- **GameTest world coordinates:** GameTestHelper.spawn uses structure-relative coordinates, while makeMockServerPlayerInLevel may place the mock player at world origin. For a target positioned relative to that mock player, instantiate the entity with its EntityTypes factory constructor, set its absolute world position, and add it to the level.
+
+## Stage 1 hotfix — Targeted Lunge fall mitigation expiry boundary
+
+- **Symptom:** The Lunge fall-mitigation state used an inclusive expiry comparison, so a nominal 40-tick window could remain active for 41 tick values.
+- **Cause:** The state was considered active at `now == expiresAt`, and cleanup occurred only after that boundary.
+- **Fix:** Treat expiry as exclusive: active while `now < expiresAt`, and remove the state when `now >= expiresAt`. The configured multiplier remains `0.30F` and the first qualifying fall landing consumes the state.
+- **Verification:** GameTest covers active ticks 100–139 and expiry at tick 140, plus single-landing consumption and the unchanged 70% Lunge-specific reduction.
+- **Damage interpretation:** Vanilla Protection/Feather Falling can reduce fall damage in addition to Lunge. A total observed reduction near 90% can therefore be the combined vanilla + Lunge result, not a second Lunge multiplier. Damage tests that assert the Lunge-specific 70% must isolate vanilla protection or compare against a same-equipment baseline. Do not suppress vanilla protection unless the owner explicitly changes the approved stacking behavior.
+- **Prevention:** Store expiry as an exclusive boundary and keep Lunge-specific mitigation tests separate from unrelated vanilla damage reductions.
+
+## Stage 1 hotfix — Preserve vanilla Anvil additional-slot identity
+
+- **Symptom:** Replacing the Anvil's second input `Slot` after menu construction can produce inconsistent normal-click, shift-click, extraction, or client/server slot behavior.
+- **Cause:** The custom integration replaced a slot object after `ItemCombinerMenu` had already built its menu slot list and vanilla quick-move/synchronization behavior around the original slot definitions.
+- **Fix:** Extend the second input predicate at `AnvilMenu.createInputSlotDefinitions()` by wrapping the second `ItemCombinerMenuSlotDefinition.Builder.withSlot(..., Predicate<ItemStack>)` predicate. Keep the original `Slot` instance and vanilla menu transfer paths.
+- **Verification:** GameTests cover normal cursor placement/removal in input slot 1, shift-click from inventory into input slot 1 while input slot 0 is occupied, and shift-click extraction back into player inventory.
+- **Prevention:** Prefer changing the input predicate at menu slot-definition time; do not replace a live vanilla `Slot` object to add item acceptance.
+
+
+---
+
+## ArcaneVault 2.7.0 — AV-007 — Damaged Heirloom recipe resource validation
+
+**Status:** Cause confirmed; validator updated in AV-Build; full build and GameTest re-run pending.  
+**Date:** 2026-12-16  
+**Branch:** `feature/oathbound-stage-2-five-oaths`
+
+1. **Symptom:** Both Build and GameTest stopped at `tools/validate_resources.py` with `approved Heirloom ingredients changed`. Gradle compilation did not start.
+2. **Cause:** The resource validator still hard-coded `minecraft:echo_shard` as the center ingredient, while the newly approved recipe correctly uses the distinct registry item `arcanevault:damaged_heirloom`.
+3. **Fix:** Updated the mirror validator to expect the custom ingredient and verify its fallback item model resolves to `minecraft:item/echo_shard`.
+4. **Lesson:** Whenever an approved recipe changes to a registered custom item, update both the recipe and project-specific resource validators in the same change. A resource-validation failure is not a Java compile failure.
+5. **Verification:** Validator update committed to AV-Build; the next Build/GameTest run must pass validation before code compilation can be evaluated.
+
+---
+
+## ArcaneVault 2.7.0 — AV-008 — Minecraft 26.3 Mojang API migration in Remnant service
+
+**Status:** Corrected in source; Build/GameTest re-run pending.  
+**Date:** 2026-12-16  
+**Branch:** `feature/oathbound-stage-2-five-oaths`
+
+1. **Symptom:** `compileJava` reported seven unresolved symbols in `OathboundRemnantService`: `AbstractArrow` package, `Husk.getTags()`, and `ServerLevel.getDayTime()`.
+2. **Cause:** Several older Mojang API assumptions do not match the 26.3 source set.
+3. **Fixes:**
+   - Import `AbstractArrow` from `net.minecraft.world.entity.projectile.arrow`.
+   - Use the persisted active-boss UUID in `OathboundRemnantSavedData` as the authoritative Husk identity instead of scoreboard tags.
+   - Read the Overworld day count through `Timelines.OVERWORLD_DAY` and `level.clockManager()`; use `gameTime` only as a defensive fallback.
+   - Keep the ranged shot cooldown in a server-runtime UUID map; it is not gameplay progression and resets safely after restart.
+4. **Lesson:** Verify 26.3 Mojang mappings against the target source version; do not port old scoreboard-tag or day-time accessors by memory.
+5. **Verification:** The next CI run must confirm these API changes compile and the new GameTests pass.
+
+---
+
+## ArcaneVault 2.7.0 — AV-009 — Arrow ignition and timeline fallback types
+
+**Status:** Corrected in source; CI re-run pending.  
+**Date:** 2026-12-16  
+**Branch:** `feature/oathbound-stage-2-five-oaths`
+
+1. **Symptom:** `compileJava` reported `AbstractArrow.setSecondsOnFire(int)` missing and a `long cannot be converted to Integer` error in the Full Moon timeline fallback.
+2. **Cause:** Minecraft 26.3 replaced the older fire setter with the entity ignition API and the registered day timeline exposes an Integer period count.
+3. **Fix:** Use `arrow.igniteForSeconds(5.0F)` (100 ticks at normal tick rate) and cast the defensive fallback day count to `int` before passing it to `Optional<Integer>.orElse`.
+4. **Lesson:** For 26.3, use `igniteForSeconds` rather than pre-26.3 fire setters, and match generic Optional fallback types exactly.
+5. **Verification:** Re-run Build and GameTest against the new source SHA.
+
+
+---
+
+### ArcaneVault 2.7.0 — Oathbound Remnant GameTest integration — 2026-12-16
+
+**Status:** Cause confirmed; tests corrected; final Build and GameTest passed.  
+**Branch:** `feature/oathbound-stage-2-five-oaths`  
+**Environment:** Minecraft 26.3, Fabric Loader 0.20.1, Fabric API 0.167.0+26.3, Java 25, Mojang Official Mappings.
+
+#### Issues found
+
+1. `OathboundRemnantGameTests` implemented `CustomTestMethodInvoker` but omitted the required `invokeTestMethod(GameTestHelper, Method)` override. The GameTest source set therefore failed compilation.
+2. The existing Oathkeeper's Heirloom recipe test still supplied a vanilla Echo Shard after the recipe had been changed to require `arcanevault:damaged_heirloom`. The recipe itself was registered; the test fixture was stale.
+3. The new Targeted Lunge Safe Fall test created a target without orienting the mock player toward it. Target acquisition correctly failed because the fixture did not provide the same clear forward-facing setup used by the existing targeted dash test.
+
+#### Fixes
+
+- Added the required reflection-based `invokeTestMethod` implementation to `OathboundRemnantGameTests`.
+- Updated the recipe fixture to use `DamagedHeirloomItem.createStack()`; ordinary Echo Shards remain invalid ingredients.
+- Rebuilt the Targeted Lunge fixture with a cleared forward corridor, +Z player orientation, line-of-sight assertion, and target acquisition assertion.
+- Updated both ordinary and targeted Safe Fall tests to assert 2.99, 3.0, and 3.01 blocks.
+
+#### Verification
+
+- Build workflow [#49830816269](https://github.com/Usuup/AV-Build/actions/runs/49830816269): success; artifact content/profile verification and upload completed.
+- GameTest workflow [#49830815962](https://github.com/Usuup/AV-Build/actions/runs/49830815962): **124/124 required tests passed**.
+- Earlier failures were confined to the missing test invoker and stale/incorrect test fixtures; no production compile error remained in the final validated snapshot.
+
+#### Prevention
+
+- Every class implementing `CustomTestMethodInvoker` must implement the exact 26.3 interface method.
+- Recipe tests must use the current registered ingredient identity, not a legacy vanilla fixture.
+- Entity-targeting tests must establish player orientation, unobstructed geometry, and target visibility before asserting acquisition.
+- When a gameplay recipe or threshold changes, update every dependent test fixture and boundary assertion in the same source change.
+
+
+## Stage 2 pre-playtest tuning — Apex, Remnant AI, and temporary fluids (2026-12-17)
+
+### GameTest invoker contract
+- When a class implements `CustomTestMethodInvoker`, every `@GameTest` method invoked through that class must accept the expected `GameTestHelper` parameter and complete with `helper.succeed()` (or an explicit failure).
+- Do not annotate a no-argument assertion helper as `@GameTest`; the custom invoker calls test methods with the helper argument and otherwise fails reflectively.
+
+### Apex-based Lunge Safe Fall
+- The fall-distance argument passed to `causeFallDamage` is not the authoritative value after a Lunge that changes vertical velocity.
+- Record the highest Y while vertical velocity is positive; only mark the apex after velocity reaches or crosses zero. Compare the landing Y to that apex.
+- Test ascent and descent separately. A positive-velocity sample must not mark the apex; exactly 3.5 blocks below apex is safe, while any greater descent uses the one-use 0.30 damage multiplier.
+- Keep the existing 40-tick mitigation expiry and the player Lunge's ordinary/targeted paths aligned.
+
+### Temporary Liquid Walker blocks
+- Persist original fluid kind and LiquidBlock level before replacing Water/Lava with Basalt.
+- Restore only if the current block is still Basalt; never overwrite a player-placed block or another system's replacement.
+- Do not discard pending restoration entries for unloaded chunks. Restore them once the relevant chunk is loaded.
+- Restore all loaded temporary blocks when the boss dies, and keep unloaded entries pending.
+
+### Verification language
+- A successful Build and GameTest run verifies compilation and the automated scenarios only. It does not verify boss balance, spawn feel, crossbow readability, or multiplayer sound/AI behavior.
+- Keep the owner's manual playtest status explicitly pending until the owner confirms an in-game run.
+
+
+### Global sound packet on Minecraft 26.3
+- `ClientboundSoundPacket` expects a `Holder<SoundEvent>` in this target mapping, while `SoundEvents.WITHER_SPAWN` is exposed as a `SoundEvent`. Wrap the event with `Holder.direct(...)` before constructing the packet.
+- To make a broadcast sound audible globally, send one packet per player with the sound origin at that player's position; a single world-position packet remains distance-attenuated.
+
+
+---
+
+### ArcaneVault — 2.7.0 — Kesalahan ke-AV-008 — 17/12/2026
+
+**Status:** Root cause identified; corrected source snapshot is being rebuilt.  
+**Tahap:** Compile Java pada CI build mirror.
+
+1. **Apa yang salah?**
+   - Build awal untuk update Universal Parry / Attack Telegraph / Remnant AI gagal pada LivingEntityOathstrikeMixin: method OathstrikeService.getEffectiveLungeFallDistance(LivingEntity, double) tidak ditemukan.
+
+2. **Mengapa salah?**
+   - **Akar penyebab: Confirmed.** Dua rangkaian perubahan pada OathstrikeService digabung dari snapshot berbeda. Perubahan boss Lunge dibuat dari file branch lama, lalu menimpa helper originY/fall-damage dan universal Parry yang telah dibuat pada snapshot lebih baru.
+   - Ini adalah kesalahan integrasi perubahan file, bukan API Minecraft atau Mixin.
+
+3. **Bagaimana memperbaikinya?**
+   - Gabungkan perubahan boss Lunge ke blob OathstrikeService yang sudah memuat universal Parry, telegraph, dan originY tracking.
+   - Verifikasi kembali keberadaan getEffectiveLungeFallDistance, isParryableDamage, tickAttackTelegraphs, hasBossLungeDash, serta satu deklarasi import Mob.
+   - Jalankan ulang Build dan GameTest dari source SHA baru.
+
+4. **Pencegahan**
+   - Jangan membuat perubahan file yang sama dari snapshot branch yang berbeda.
+   - Gunakan blob SHA terbaru sebagai satu-satunya basis perubahan; gabungkan semua fitur pada satu konten file sebelum membuat commit.
+   - Sebelum commit, lakukan pemeriksaan simbol lintas file dan import duplikat; CI compile tetap menjadi gerbang akhir.
+
+
+**Catatan validasi lanjutan AV-008:** Build berikutnya mengungkap tiga ketidaksesuaian compile tambahan pada gabungan patch: `BossLungeDashState` belum menyimpan flag `evasion`; pada mappings target `DamageSource.type()` mengembalikan `DamageType` langsung sehingga accessor yang benar adalah `source.type().msgId()`; dan overload targeted `ServerLevel.sendParticles` memerlukan dua boolean (`force`, `longDistance`) setelah player. Ketiganya diperbaiki berdasarkan signature yang ditunjukkan compiler Minecraft 26.3. Pencegahan: jangan mengasumsikan return type Holder atau overload particle API; gunakan signature yang dikonfirmasi compiler target.
+
+
+---
+
+### ArcaneVault 2.7.0 — Oathbound Remnant internal weapon test fixture — 17/12/2026
+
+**Status:** Cause confirmed; fixture corrected; CI verification pending.  
+**Branch:** `feature/oathbound-stage-2-five-oaths`
+
+1. **Gejala:** GameTest `remnantHasApprovedHealthEquipmentAndOathstrikeV` gagal pada assertion Multishot I karena test masih membaca Crossbow dari offhand.
+2. **Penyebab:** Perubahan desain boss memindahkan Crossbow cadangan dari offhand ke loadout internal, tetapi dua assertion test masih memakai fixture lama. Build Java dan resource validation tetap lulus.
+3. **Perbaikan:** Tambahkan accessor package-private yang hanya mengembalikan salinan backup Crossbow internal untuk pengujian; ubah test untuk memeriksa item, Multishot I, Flame I, dan offhand kosong.
+4. **Pencegahan:** Saat equipment storage berubah, audit semua GameTest yang memeriksa EquipmentSlot, bukan hanya test weapon-swap. Test harus memvalidasi representasi penyimpanan baru, bukan asumsi slot lama.
+5. **Verifikasi:** Build #528 berhasil dan menghasilkan artifact. GameTest #374 gagal pada satu assertion stale; hasil perbaikan akan diverifikasi melalui run baru.
+6. **Dampak:** Tidak ada perubahan pada recipe, save schema, atau gameplay Stage 1. Hanya test fixture dan akses internal untuk verifikasi yang ditambahkan.
+7. **Referensi:** [Build #528](https://github.com/Usuup/AV-Build/actions/runs/49986775438) — [GameTest #374](https://github.com/Usuup/AV-Build/actions/runs/49986775416).
+
+
+---
+
+### ArcaneVault 2.7.0 — Kesalahan AV-009 — 17/12/2026
+
+**Status:** Root cause confirmed; validator expectation corrected; CI rerun pending.
+
+1. **Gejala:** Build #530 berhenti pada resource validation sebelum kompilasi, karena validator menuntut Oathstrike Level X sementara resource Stage 2 hanya mendaftarkan Level V.
+2. **Penyebab:** File validator source dan resource enchantment tidak sinkron. Batas Level V adalah batas yang benar untuk Stage 2; Level VI–X tidak termasuk scope yang disetujui.
+3. **Perbaikan:** Ubah validator agar memeriksa `max_level == 5` dan menyebut batas Stage 2 Level V secara eksplisit.
+4. **Pencegahan:** Setiap perubahan validator harus dibandingkan dengan resource aktual dan batas stage sebelum sinkronisasi mirror.
+5. **Verifikasi:** Build #530 gagal pada langkah Validate resources; hasil perbaikan akan diverifikasi oleh run berikutnya.
+6. **Dampak:** Tidak mengubah resource Oathstrike, gameplay, save data, atau Stage 1. Hanya memperbaiki pemeriksaan validator agar konsisten dengan resource Level V.
+7. **Referensi:** [Build #530](https://github.com/Usuup/AV-Build/actions/runs/49990493677).
+
+
+---
+
+### ArcaneVault 2.7.0 — Kesalahan AV-010 — 17/12/2026
+
+**Status:** API mismatches corrected; CI rebuild pending.
+
+1. **Gejala:** Build #531 dan GameTest #377 gagal pada compileJava.
+2. **Penyebab:** Empat signature Minecraft 26.3 berbeda dari asumsi awal: AbstractArrow berada pada package `projectile.arrow`; input keyboard memakai `InputConstants.Type.KEYBOARD`; ServerBossEvent membutuhkan UUID sebagai argumen pertama; dan ServerLevel.sendParticles tidak menerima ServerPlayer pada overload yang dipakai.
+3. **Perbaikan:** Sesuaikan import, tipe input, konstruktor BossEvent, dan gunakan overload sendParticles yang didukung target. Efek suara TING tetap dikirim khusus ke pemain target.
+4. **Pencegahan:** Ikuti signature dari compiler Minecraft 26.3, bukan contoh API dari versi lain.
+5. **Verifikasi:** Build #531 dan GameTest #377 gagal pada compileJava; snapshot perbaikan akan diuji ulang melalui CI.
+6. **Dampak:** Tidak mengubah balancing atau desain fitur; hanya koreksi pemanggilan API.
+7. **Referensi:** [Build #531](https://github.com/Usuup/AV-Build/actions/runs/49990767288) — [GameTest #377](https://github.com/Usuup/AV-Build/actions/runs/49990767266).
+
+
+---
+
+### ArcaneVault 2.7.0 — Kesalahan AV-011 — 17/12/2026
+
+**Status:** API corrections applied; CI rerun pending.
+
+1. **Gejala:** Build #532 dan GameTest #378 gagal pada compileJava setelah koreksi sebelumnya.
+2. **Penyebab:** Minecraft 26.3 memakai `ColorParticleOption` untuk FLASH (bukan ParticleType langsung pada overload biasa) dan Entity tidak mengekspos `getTags()` pada AbstractArrow.
+3. **Perbaikan:** Buat FLASH melalui `ColorParticleOption.create`; tandai proyektil Pinning melalui set UUID server-side dan konsumsi penanda satu kali pada event damage.
+4. **Pencegahan:** Hindari membaca scoreboard tags dari entity untuk state proyektil; simpan state khusus di service server dan hapus saat dipakai.
+5. **Verifikasi:** Build #532 dan GameTest #378 gagal pada compileJava; snapshot koreksi diuji lewat CI berikutnya.
+6. **Dampak:** Damage, cooldown, dan perilaku tetap sama; hanya implementasi marker proyektil dan tipe partikel yang berubah.
+7. **Referensi:** [Build #532](https://github.com/Usuup/AV-Build/actions/runs/49991135671) — [GameTest #378](https://github.com/Usuup/AV-Build/actions/runs/49991135676).
+
+
+---
+
+### ArcaneVault 2.7.0 — Kesalahan AV-012 — 17/12/2026
+
+**Status:** Sisa marker scoreboard pada boss volley dibersihkan; CI rerun pending.
+
+1. **Gejala:** Build #533 dan GameTest #379 gagal compileJava pada satu referensi `PINNING_TAG` yang tertinggal di jalur boss volley.
+2. **Penyebab:** Refactor marker panah dari entity tags ke set UUID server-side sudah memperbarui jalur pemain, tetapi satu jalur proyektil boss masih menggunakan konstanta lama.
+3. **Perbaikan:** Tandai UUID proyektil boss pada `PINNING_PROJECTILES`, sehingga event damage mengonsumsi marker yang sama dengan jalur Pinning Bolt pemain.
+4. **Pencegahan:** Setelah refactor state lintas jalur, cari semua penggunaan konstanta lama sebelum push.
+5. **Verifikasi:** Build #533 dan GameTest #379 gagal compileJava; commit koreksi akan diuji oleh CI berikutnya.
+6. **Dampak:** Tidak mengubah damage atau cooldown; memperbaiki penandaan boss projectile.
+7. **Referensi:** [Build #533](https://github.com/Usuup/AV-Build/actions/runs/49991455551) — [GameTest #379](https://github.com/Usuup/AV-Build/actions/runs/49991455588).
+
+
+---
+
+### ArcaneVault 2.7.0 — Kesalahan AV-013 — 17/12/2026
+
+**Status:** Legacy GameTest assertions updated to the approved Stage 2 boss tuning; CI rerun pending.
+
+1. **Gejala:** GameTest #380 menjalankan 134 tes dan gagal pada dua tes lama: movement speed Remnant 0.8x dan Strike Critical 50%/0.5x.
+2. **Penyebab:** Assertion test masih merepresentasikan balancing sebelum permintaan final 2.7.0, sedangkan implementasi sudah dinaikkan menjadi 0.9x movement dan 65% critical dengan 1.5x bonus pemain.
+3. **Perbaikan:** Perbarui nama dan ekspektasi tes movement speed menjadi 0.9x, critical menjadi 65%, bonus critical menjadi 1.5x, dan tambahkan assertion Lunge damage 1.5x.
+4. **Pencegahan:** Saat mengubah angka balancing, cari dan perbarui seluruh test yang mengunci nilai lama; jangan mengubah implementasi agar cocok dengan tes yang sudah usang.
+5. **Verifikasi:** GameTest #380: 132/134 passed, dua tes balancing lama gagal; commit tes baru akan diverifikasi lewat CI berikutnya.
+6. **Dampak:** Hanya nama dan assertion GameTest; gameplay tetap sesuai spesifikasi 2.7.0.
+7. **Referensi:** [GameTest #380](https://github.com/Usuup/AV-Build/actions/runs/49991737430).
+
+
+---
+
+### ArcaneVault 2.7.0 — Kesalahan AV-014 — 17/12/2026
+
+**Status:** Source hotfix committed; Build #542 succeeded; GameTest #388 passed 134/134; manual client startup verification pending.
+**Repository:** https://github.com/Usuup/ArcaneVault
+**Branch:** `feature/oathbound-stage-2-five-oaths`
+**Tahap error:** Client startup / key mapping registration / combat telegraph rendering
+
+1. **Apa yang salah?**
+   - Client startup melempar `ExceptionInInitializerError` ketika `OathvolleyClientInput.<clinit>` mendaftarkan kategori `arcanevault:oathstrike` yang sudah didaftarkan oleh `OathstrikeClientInput`.
+   - Telegraph serangan masih mengirim title/subtitle glyph ke layar. Kilatan FLASH tunggal berada di world position, tetapi belum memiliki percikan bintang 3D yang terfokus.
+
+2. **Mengapa salah?**
+   - **Akar penyebab crash: Confirmed.** Dua class input membuat registrasi `KeyMapping.Category` dengan identifier yang sama. Registry menolak identifier duplikat saat class kedua diinisialisasi.
+   - **Akar penyebab visual: Confirmed.** `emitAttackTelegraph` mengirim `ClientboundSetTitleTextPacket` dan `ClientboundSetSubtitleTextPacket`, sehingga glyph muncul sebagai overlay layar, bukan indikator world-space.
+   - Panggilan `ServerLevel.playSound(player, ...)` mengecualikan pemain yang diberikan dari broadcast; itu bukan cara yang tepat untuk mengirim bunyi khusus kepada pemain target.
+
+3. **Bagaimana memperbaikinya?**
+   - Ekspos satu instance kategori sebagai `OathstrikeClientInput.OATHSTRIKE_CATEGORY`; Oathvolley memakai instance itu dan tidak memanggil `Category.register` lagi.
+   - Hapus semua pengiriman title/subtitle dari telegraph. Mob tetap menerima GLOWING selama 7 tick.
+   - Tempatkan FLASH, END_ROD, dan WAX_ON di posisi dada mob atau posisi proyektil saat ini. Kirim bunyi AMETHYST_BLOCK_CHIME langsung melalui `ClientboundSoundPacket` ke koneksi pemain target dengan volume 1.2 dan pitch 2.0.
+   - Tambahkan pemeriksaan source invariant pada Build dan GameTest workflow agar registrasi kategori ganda dan packet teks telegraph tidak kembali.
+
+4. **Hasil yang seharusnya?**
+   - `ArcaneVaultClient.onInitializeClient()` dapat mendaftarkan kedua input tanpa kategori duplikat.
+   - Tidak ada glyph/title/subtitle telegraph di HUD.
+   - Serangan mob/proyektil ditandai kilatan dan percikan bintang 3D pada threat, mob penyerang mendapat GLOWING 7 tick, dan bunyi TING hanya diterima pemain target.
+
+5. **Hasil aktual?**
+   - Source patch diterapkan pada `OathstrikeClientInput.java`, `OathvolleyClientInput.java`, dan `OathstrikeService.java`.
+   - Build #542 sukses: kompilasi, resource validation, JAR/profile/content verification, dan artifact upload lulus ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50002641504)).
+   - GameTest #388 sukses: **134/134 required tests passed** ([workflow](https://github.com/Usuup/AV-Build/actions/runs/50002641510)). Source invariant checks untuk kategori tunggal, pemakaian ulang instance, world-space particles, GLOWING, sound packet target, dan ketiadaan title/subtitle packet lulus pada kedua workflow.
+   - Artifact: [AV-test-Oathbound-Stage2-Five-Oaths.zip](https://github.com/Usuup/AV-Build/actions/runs/50002641504/artifacts/17092435657), SHA-256 ZIP `813a63e5118201c12459331ad23f6892b8e5b660619d81896a5d0a5c9baaedc5`. JAR di dalam artifact adalah `arcane-vault-2.7.0.jar`.
+   - Startup client manual masih menunggu uji langsung Minecraft 26.3; CI server GameTest bukan bukti client startup.
+
+6. **Kalau tidak sesuai?**
+   - Ambil crash report/latest.log dari client 26.3 dan pastikan JAR hotfix yang dipakai bukan artifact lama.
+   - Jika crash kategori masih muncul, cari seluruh pemanggilan `KeyMapping.Category.register` pada namespace ArcaneVault dan periksa urutan inisialisasi.
+   - Jika efek tidak terlihat, periksa apakah posisi partikel berada pada entity/proyektil yang benar dan apakah client menerima partikel world-space.
+   - Jika bunyi tidak eksklusif, periksa jalur pengiriman packet suara dan jangan menggantinya dengan broadcast yang mengecualikan target.
+
+7. **Pencegahan**
+   - Satu identifier registry hanya boleh didaftarkan sekali; class fitur lain harus menggunakan ulang instance yang sama.
+   - Untuk telegraph combat, pisahkan world-space feedback dari HUD text. Tambahkan pemeriksaan source-level untuk melarang packet title/subtitle pada jalur telegraph.
+   - Build/GameTest lulus tidak menggantikan smoke test client startup; status manual harus dicatat terpisah.
+
+---
+
+### ArcaneVault 2.7.0 — Kesalahan AV-015 — 17/12/2026
+
+**Judul:** Kegagalan Paralelisasi Task Besar & Stalling Tanpa Commit
+
+**Status:** Aturan eksekusi dan pembagian peran repository diklarifikasi; diterapkan mulai Task 1 Stage 2.
+
+1. **Gejala**
+   - Agent berhenti pada fase audit/perencanaan ketika menerima banyak perubahan lintas subsistem sekaligus, tanpa melakukan perubahan kode maupun commit meskipun akses tulis repository tersedia.
+   - Pengerjaan tertahan karena menunggu kompilasi lokal atau mencoba memvalidasi semua subsistem dalam satu langkah.
+
+2. **Akar masalah**
+   - Peran tiga repository tidak dipisahkan secara tegas dan alur kerja mencampur coding, build/CI, dan dokumentasi.
+   - Perubahan besar diproses sebagai satu batch, bukan sebagai task kecil berurutan dengan batas commit yang jelas.
+   - Ketiadaan terminal lokal disalahartikan sebagai alasan untuk menahan source change, padahal kompilasi dan GameTest memang dijalankan oleh repository CI terpisah.
+
+3. **Pembagian tanggung jawab repository**
+   - **Usuup/ArcaneVault** (branch feature/oathbound-stage-2-five-oaths): satu-satunya tempat mengembangkan source code mod dan melakukan commit per-task.
+   - **Usuup/AV-Build**: mirror build-only untuk menjalankan GitHub Actions build.yml dan gametest.yml; bukan tempat mengembangkan source mod.
+   - **Usuup/Minecraft-Modding-Guide**: SOP, panduan kerja, dan lesson learned; bukan tempat mengembangkan source mod atau menjalankan build.
+
+4. **Aturan pencegahan permanen**
+   - Jalankan multi-task secara **Sequential Execution**: Task 1 → perubahan source → pemeriksaan konsistensi → commit; baru lanjut Task 2, dan seterusnya.
+   - Setelah kode dan GameTest untuk satu lingkup selesai diedit, commit dan push source langsung ke Usuup/ArcaneVault. Jangan menunggu compile lokal atau CI hijau untuk berani menulis dan mengirim source.
+   - Setelah source commit tersedia, sinkronkan commit tersebut ke Usuup/AV-Build untuk build dan GameTest. Catat hasil CI apa adanya; jangan mengklaim lulus sebelum workflow selesai.
+   - Perbarui SOP/lesson learned di Usuup/Minecraft-Modding-Guide setelah perubahan workflow yang relevan.
+   - Jangan mengerjakan semua subsistem sekaligus, jangan menahan perubahan hanya karena tidak ada terminal lokal, dan jangan berhenti pada audit/perencanaan jika akses tulis repository tersedia.
+
+5. **Bukti dan status**
+   - Klarifikasi pembagian repository dan aturan commit per-task diberikan pada 17/12/2026.
+   - Implementasi Task 1 dan hash commit dicatat pada laporan eksekusi setelah commit berhasil. Build/GameTest dijalankan melalui Usuup/AV-Build pada tahap sinkronisasi CI.
+
+6. **Dampak**
+   - Mengurangi risiko stalling, memperkecil ukuran perubahan yang harus ditinjau, memudahkan pelacakan regresi, dan menjaga peran repository tetap konsisten.
+
+
 ---
 
 ### ArcaneVault 2.7.0 — Kesalahan AV-016 — 18/12/2026
 
-**Title:** Stage 3 Encounter Tick Infinite Iteration / Watchdog Freeze
+**Judul:** Server Watchdog Freeze pada Iterasi Entitas Encounter Stage 3
 
-**Status:** Source hotfix committed; Build #627 **SUCCESS**; GameTest #473 **SUCCESS (135/135)**. Dedicated-server reproduction remains a manual validation item.
+**Status:** Source hotfix committed; Build #627 **SUCCESS**; GameTest #473 **SUCCESS (135/135)**. Dedicated-server reproduction and manual runtime validation remain pending.
 
-1. **Symptom**
-   - Watchdog reported a 167123 ms server tick, with the stack trace inside `OathkeeperStage3Service.tick` and a Guava iterator over `level.getAllEntities()`.
+1. **Gejala**
+   - Server watchdog reported a 167123 ms server tick.
+   - Stack trace menunjuk `OathkeeperStage3Service.tick` saat iterasi `level.getAllEntities()` melalui Guava iterator setelah duel Void Arena dimulai.
 
-2. **Root cause**
-   - The active tick iterated a live entity collection while boss Crossbow skills could spawn projectile entities into that same level.
-   - The previous target selection also queried nearby entities and streamed a minimum-distance result on every tick.
+2. **Akar masalah**
+   - `tick()` mengiterasi live entity collection sambil memanggil `tickBoss()`.
+   - Skill Crossbow di `tickBoss()` menambahkan projectile ke level yang sama. Mutasi koleksi saat iterasi berjalan berisiko memperpanjang iterasi secara tidak terkendali.
+   - Target selection juga melakukan entity query dan stream minimum-distance setiap tick.
 
-3. **Fix**
-   - Resolve the active boss from the duel record's UUID instead of scanning all loaded entities.
-   - Select targets from the filtered active-player list.
-   - Cap dropped Trial-item restoration scans at 4096 loaded entities per dimension.
-   - Delegate Anvil interactions to Stage 3 when Alveus does not actually repair durability; require a ready Oathbound UUID and an Anvil within five blocks for confirm.
-   - Preserve Stage 2 parry values and main-arm-only parry pose.
+3. **Perbaikan**
+   - Hapus full `getAllEntities()` scan dari active `tick()`; boss di-resolve melalui UUID pada `DuelRecord`.
+   - Target dipilih dari daftar pemain aktif yang relevan.
+   - Dropped Trial Oathstrike restoration dibatasi maksimum 4096 entitas per dimensi.
+   - Anvil callback mendelegasikan klik ke Stage 3 ketika Alveus tidak benar-benar memperbaiki durability; confirm command memeriksa Anvil dalam radius lima blok.
+   - Parry FX tetap memakai metal impact, CRIT, ENCHANTED_HIT, dan SWEEP; nilai Stage 2 tidak berubah.
 
-4. **Prevention**
-   - Never mutate a live entity collection during its iteration.
-   - Drive combat ticks from active duel UUIDs and active players.
-   - Bound all cleanup scans.
+4. **Pencegahan**
+   - Jangan memutasi live entity collection saat iterasi berlangsung.
+   - Tick controller bekerja dari duel UUID aktif dan daftar pemain, bukan scan seluruh entity world.
+   - Semua pemindaian entity untuk cleanup harus memiliki batas eksplisit.
 
-5. **Verification**
-   - Initial GameTest attempts #469–#472 exposed fixture issues: custom dimension availability, unsupported timeout annotation property, and radius/timeout assumptions. The final fixture is dimension-independent and stresses 200 bounded controller iterations with projectile spawns.
-   - Build #627: **SUCCESS** — https://github.com/Usuup/AV-Build/actions/runs/50235488553.
-   - GameTest #473: **SUCCESS**, **135/135 required tests passed** — https://github.com/Usuup/AV-Build/actions/runs/50235488510.
-   - Source commit `01f19be45fc14a39d8badc2bd1144cdd0b3d67df`; mirror commit `53a470f63c4285a80eace9f8a8c708b401589bea`.
-   - JAR SHA-256 `2660ac52d9c1d42cf74c75789ea70e3c3662b49dbcf39c3a82ec11d8124e0789`, 399694 bytes.
-   - No claim of dedicated-server reproduction or manual multiplayer validation.
+5. **Verifikasi**
+   - GameTest awal #469 gagal karena fixture mengasumsikan custom dimension tersedia; #470 menemukan API test yang tidak ada; #471 menemukan annotation timeout property tidak didukung; #472 menemukan asumsi radius dan timeout fixture yang keliru.
+   - Final Build #627 **SUCCESS**: https://github.com/Usuup/AV-Build/actions/runs/50235488553.
+   - Final GameTest #473 **SUCCESS**, 135/135: https://github.com/Usuup/AV-Build/actions/runs/50235488510.
+   - Source commit: `01f19be45fc14a39d8badc2bd1144cdd0b3d67df`; mirror commit: `53a470f63c4285a80eace9f8a8c708b401589bea`.
+   - JAR SHA-256: `2660ac52d9c1d42cf74c75789ea70e3c3662b49dbcf39c3a82ec11d8124e0789`; 399694 bytes.
+   - Dedicated-server reproduction and live multiplayer validation have not been performed.
 
-6. **Impact**
-   - Stage 1, Stage 2, and Stage 3 Core gameplay values remain unchanged.
-   - The active tick no longer performs an unbounded world entity scan. A fixed sub-1 ms runtime cannot be guaranteed across hardware.
+6. **Dampak**
+   - Stage 1, Stage 2, and Stage 3 Core combat behavior remain intact.
+   - Stage 2 parry remains 0 damage, Blindness 30 ticks, and vulnerability 1.5x for 30 ticks.
+   - A fixed sub-1 ms duration is not guaranteed across hardware; the unbounded entity scan has been removed from the active tick path.
 
-7. **Reference**
-   - Source branch `feature/oathbound-stage-3-void-arena`.
-   - Source commit `01f19be45fc14a39d8badc2bd1144cdd0b3d67df`.
-   - AV-Build mirror commit `53a470f63c4285a80eace9f8a8c708b401589bea`.
+7. **Referensi**
+   - Branch: `feature/oathbound-stage-3-void-arena`.
+   - Source: `01f19be45fc14a39d8badc2bd1144cdd0b3d67df`.
+   - AV-Build: `53a470f63c4285a80eace9f8a8c708b401589bea`.
 ### ArcaneVault 2.7.0 — Kesalahan AV-017 — 18/12/2026
 
-**Title:** Oathbound Forge Ownership, Arena Cleanup, and Contextual Fallen Oathkeeper AI
+**Judul:** Forge Ownership, Arena Cleanup, dan AI Kontekstual Fallen Oathkeeper
 
 **Status:** Source implementation committed; Build #633 **SUCCESS**; GameTest #479 **SUCCESS (138/138)**. Dedicated-server and multiplayer validation remain pending.
 
-1. **Requirements**
-   - One Oathbound weapon UUID per player per WeaponCategory.
-   - Stage 2 quest, portal, Trial Oathstrike V, and Sigil paths must validate ownership.
-   - New boss sessions must clean leftovers, and the boss must select weapons/skills contextually.
+1. **Perubahan kebutuhan**
+   - Satu pemain hanya boleh memiliki satu Oathbound weapon UUID per kategori.
+   - Stage 2 quest, portal, Trial Oathstrike V, dan Sigil harus terikat ke pemilik UUID.
+   - Boss Stage 3 harus dibersihkan dari sesi lama dan memilih senjata berdasarkan situasi, bukan rotasi pasif.
 
-2. **Implementation**
-   - Persisted `Player UUID + WeaponCategory` ownership in SavedData for SWORD, AXE, SHIELD, HOE, and CROSSBOW.
-   - Reject duplicate Sword forging; add OP2+ `/arcanevault oathbound reset [player]`, blocked during an active Trial.
-   - Validate ownership for quest progress, portal entry, Trial restoration, and Sigil reward.
-   - Use a bounded Void Arena AABB query to remove non-player living entities and projectiles before a new spawn and periodically while idle.
-   - Adapt boss weapon choice to distance, line of sight, player weapon usage, and Adaptive Counter; five loadouts and fifteen skills are covered.
+2. **Implementasi**
+   - Persisted ownership key `Player UUID + WeaponCategory` di SavedData, termasuk kategori SWORD, AXE, SHIELD, HOE, dan CROSSBOW.
+   - Forge Sword kedua ditolak; command OP2+ `/arcanevault oathbound reset [player]` tersedia untuk testing dan diblokir selama Trial aktif.
+   - Validasi owner diterapkan pada quest, portal, pemulihan Trial, dan reward Sigil.
+   - Cleanup memakai query AABB terbatas di Void Arena; semua non-player LivingEntity dan Projectile dibuang sebelum spawn baru dan saat arena idle. Tidak ada scan seluruh world di jalur ini.
+   - AI memakai jarak, line of sight, weapon usage pemain, Adaptive Counter, dan navigasi yang diperbarui berkala. Lima loadout dan 15 skill memiliki keputusan kontekstual.
 
-3. **Issues caught during implementation**
-   - The target 26.3 Entity API did not expose the assumed scoreboard-tag getter; cleanup now uses a bounded region query.
-   - The target mappings did not expose the initially assumed item subclass names; player weapon classification now uses item registry keys.
-   - Old GameTests assumed one player could forge multiple Swords; fixtures now use separate players.
-   - The offline cure fixture now registers its weapon UUID to the offline owner before progress is credited.
-   - The public mirror retains its sanitized GameTest fixture and excludes private `CustomAnvilTransaction.java` references.
+3. **Kesalahan implementasi yang ditemukan**
+   - API Entity 26.3 tidak menyediakan getter scoreboard tag yang diasumsikan sebelumnya; cleanup diubah menjadi region-scoped query terhadap non-player living entities dan projectiles.
+   - Nama class item subclass yang dipakai di percobaan awal tidak tersedia pada mappings target; identifikasi weapon pemain memakai registry key item.
+   - Test lama mengasumsikan pemain yang sama dapat forge Sword kedua. Fixture diubah menjadi dua pemain terpisah.
+   - Test cure offline sebelumnya menggunakan weapon UUID tanpa ownership mapping. Fixture sekarang mendaftarkan UUID ke owner offline sebelum memproses cure.
+   - Public AV-Build tidak boleh menerima test fixture yang merujuk file privat `CustomAnvilTransaction.java`; mirror mempertahankan versi GameTest tersanitasi.
 
-4. **Verification**
-   - Build #633: **SUCCESS** — https://github.com/Usuup/AV-Build/actions/runs/50243472291.
-   - GameTest #479: **SUCCESS**, 138/138 — https://github.com/Usuup/AV-Build/actions/runs/50243472398.
-   - Source implementation `694e5dc255d15164f0287e758857eeb314c8a7f8`; final source fixture `23fed334dc3562996011feb7dc52c347ad53a1f1`.
-   - AV-Build snapshot `ea79eddb5227e80fb08c4d4ca003427af13b68fa`.
-   - JAR SHA-256 `07e9f53195ddb24dcb48a10f647e27bb61e21383474427bc479ef1ad1c545b42`, 411001 bytes.
+4. **Verifikasi**
+   - Build #633 **SUCCESS**: https://github.com/Usuup/AV-Build/actions/runs/50243472291.
+   - GameTest #479 **SUCCESS**, 138/138: https://github.com/Usuup/AV-Build/actions/runs/50243472398.
+   - Source implementation: `694e5dc255d15164f0287e758857eeb314c8a7f8`; final source fixture: `23fed334dc3562996011feb7dc52c347ad53a1f1`.
+   - AV-Build snapshot: `ea79eddb5227e80fb08c4d4ca003427af13b68fa`.
+   - JAR SHA-256: `07e9f53195ddb24dcb48a10f647e27bb61e21383474427bc479ef1ad1c545b42`; 411001 bytes.
 
-5. **Validation boundary**
-   - CI verifies compilation, packaging, ownership, loadout, AI selector, and cleanup tests.
-   - Dedicated-server restart recovery, multiplayer, Alveus/Punchy, and client visual behavior still need live testing.
-   - No hardware-independent sub-1 ms tick guarantee is claimed.
+5. **Batas validasi**
+   - CI memverifikasi kompilasi, packaging, test ownership, loadout, AI selector, dan cleanup.
+   - Dedicated-server restart recovery, multiplayer, Alveus/Punchy, serta visual client masih perlu pengujian dalam game.
+   - Tidak ada klaim bahwa setiap tick selalu di bawah 1 ms.
 
 
 ### Final follow-up — Adaptive Counter selector correction (18/12/2026)
-- Corrected the default-Sword collision so a Hoe-heavy player's Sword counter is retained as an explicit 100-tick adaptive response.
+- A Hoe-heavy player's counter is Sword, which is also the default distance weapon. The controller now distinguishes an active adaptive signal from the default Sword choice and records Sword as an explicit 100-tick counter.
 - A main-hand Bow/Crossbow triggers the Crossbow counter at any distance.
-- Final Build #635 **SUCCESS**; GameTest #481 **SUCCESS (138/138)**.
-- Source `b851ffcf27daf594aeed277a0c7492487f69849d`; mirror `11659e2bad210d948609bf2d1c58d541f26222c7`.
+- Final Build #635 **SUCCESS** and GameTest #481 **SUCCESS (138/138)**.
+- Source code commit `b851ffcf27daf594aeed277a0c7492487f69849d`; mirror `11659e2bad210d948609bf2d1c58d541f26222c7`.
 - JAR SHA-256 `97885ad9a587e409b6d2c83f06a0e6dcc824487f8b6eaf4cd3039bfea0072496`.
+
+### ArcaneVault Stage 4.4 — AV-022 — Void Arena Lighting & Crossbow Regression (18/12/2026)
+
+**Status:** Implemented; Build #797 **SUCCESS**; GameTest #643 **SUCCESS (159/159)**.
+
+1. **Implementasi**
+   - Post-process the authored 98 × 135 × 98 arena after template placement. Remove ordinary Lantern blocks within the template bounds while retaining Soul Lanterns.
+   - Install the seven-block courtyard lighting grid only where Y=64 is solid-rendering and Y=65 is air. Use Redstone Block at Y=62, lit Redstone Lamp at Y=63, and Black Stained Glass at Y=64; preserve the altar exclusion radius.
+   - Allow Creative edits while retaining Survival/Adventure anti-grief protection.
+   - Separate The Fallen Oathkeeper's basic Crossbow shot from Scatter Bolt. The normal shot is a direct Smart Ballistic horizontal Multishot fan from the boss; `SCATTER_BOLT` remains the overhead Skyfall skill with a 20-tick telegraph.
+
+2. **Kesalahan dan koreksi**
+   - First Build/GameTest compile failed because this Minecraft 26.3 mapping does not expose `Blocks.BLACK_STAINED_GLASS` or the parameterized `BlockState.isSolidRender(level, pos)`; use `Blocks.STAINED_GLASS.black()` and `isSolidRender()`.
+   - Initial GameTest fixtures assumed `setGameMode(SURVIVAL)` made the mock player's `isCreative()` state deterministic. It did not; the permission predicate is now tested with explicit boolean inputs, while runtime checks still use `player.isCreative()`.
+   - An off-grid fixture inherited non-air world blocks at Y=62/Y=63. Initialize those positions explicitly before asserting that the grid leaves them unchanged.
+
+3. **Verifikasi**
+   - Source code snapshot: `a22d9250462f491936602f3b737b6e5d19e458bc`.
+   - AV-Build snapshot: `5e2e5f0fc98da817379e30eb07f427071fd8b6d8`.
+   - Build #797 **SUCCESS**: https://github.com/Usuup/AV-Build/actions/runs/50344862973.
+   - GameTest #643 **SUCCESS**, 159/159: https://github.com/Usuup/AV-Build/actions/runs/50344862949.
+   - Artifact `AV-test-Oathbound-Stage2-Combat-Revision` / `arcane-vault-2.7.0.jar`: https://github.com/Usuup/AV-Build/actions/runs/50344862973/artifacts/17248941476.
+
+4. **Batas validasi**
+   - Automated CI verifies compilation, packaged JAR profile, arena post-processing logic, and GameTest coverage. Dedicated-server multiplayer and in-game visual lighting checks remain separate manual validation.
+
+### ArcaneVault Stage 4.5 — AV-023 — Leyline Durability, Death Inventory & Samsara Regression (19/12/2026)
+
+**Status:** Implemented; Build #803 **SUCCESS**; GameTest #649 **SUCCESS (164/164)**.
+
+1. **Implementasi**
+   - Leyline `supported_items` now points to `#minecraft:enchantable/durability`; the TagKey, runtime flex data and resource validator were updated consistently.
+   - Void Arena death with `keepInventory=false` persists every non-empty main inventory, armor and offhand slot before drops, clears the live inventory, and restores the full snapshot on respawn/rejoin. The snapshot is captured before Soulbound extraction; Trial Oathstrike is rolled back across restored slots.
+   - Portal ritual confirmation uses a clickable `/arcanevault arena confirm` chat event.
+   - Updated duel spawn coordinates, migrated existing arenas with four-side Soul Lantern placement, and registered admin-spawned bosses as active encounters.
+   - Added Phase 3 Samsara at 1,000 HP, summon HP cost/soul harvest, five dual-wield combos, offhand Oathstrike Lunge, health-aware retreat/execute behavior, boss Parry and 128 FOLLOW_RANGE.
+   - Multishot shot count is `1 + 2 * level`; Multishot X produces 21 arrows. Stage 2 Remnant volley remains three arrows.
+
+2. **Kesalahan dan koreksi**
+   - Initial Minecraft 26.3 compilation required `SoundEvents.SHIELD_BLOCK.value()`, the `net.minecraft.world.level.gamerules.GameRules` package with `get(GameRules.KEEP_INVENTORY)`, and a public Samsara interception method for the Mixin package.
+   - The old Leyline test incorrectly treated Bow as outside the supported tag. The vanilla durability tag includes Bow; the test now verifies default support and runtime remove/re-add overrides.
+   - Wall-lighting fixtures must offset X/Z from `helper.absolutePos(BlockPos.ZERO)`; using absolute world origin in a GameTest caused the fixture to test unloaded coordinates.
+   - The cleanup regression fixture now places its Husk at world X=60 (outside the arena's X=48 boundary) and asserts the entity was added successfully before invoking cleanup.
+   - AV-Build must retain its sanitized `ArcaneVaultGameTests.java`; copying the source-only CustomAnvil tests into the public mirror breaks `compileGametestJava` because `CustomAnvilTransaction.java` is intentionally excluded.
+
+3. **Verifikasi**
+   - Source snapshot: `f7d12c495a1f95e33145d70a68b2bfd3d6c016b4`.
+   - AV-Build mirror: `ffe78aead9dcb4013bba00e780313d4d386fb5d7`.
+   - Build #803 **SUCCESS**: https://github.com/Usuup/AV-Build/actions/runs/50435816025.
+   - GameTest #649 **SUCCESS**, 164/164: https://github.com/Usuup/AV-Build/actions/runs/50435816033.
+   - Artifact `AV-test-Oathbound-Stage2-Combat-Revision` / `arcane-vault-2.7.0.jar`: https://github.com/Usuup/AV-Build/actions/runs/50435816025/artifacts/17288745413.
+
+4. **Batas validasi**
+   - CI verifies compilation, resource validation, combat invariants, artifact profile and 164 GameTests. Dedicated-server multiplayer behavior, real player death/respawn with a populated inventory, boss encounter feel/balance, and visual Soul Lantern placement still require manual in-game validation.
+
+
+### ArcaneVault — Stage 4.6 Oathkeeper Supplies & Karsha — Kesalahan ke-AV-024 — 19/12/2026
+
+**Status:** Fix applied; release Build #809 SUCCESS; GameTest #655 SUCCESS (167/167).  
+**Source:** Usuup/ArcaneVault, branch feature/oathbound-stage-4-final-forging.  
+**Mirror:** Usuup/AV-Build, branch main.
+
+1. **Apa yang salah?**
+   - GameTest awal menemukan suplai fase tidak sampai pada challenger karena controller hanya mengandalkan target entity / player-list lookup.
+   - Command admin Karsha sempat terdaftar di root command terpisah, lalu GameTest tidak dapat mengakses subcommand admin.
+   - Permission awal memakai Commands.LEVEL_ADMINS (OP level 3), padahal kebutuhan adalah OP level 2+.
+   - Sinkronisasi mirror yang tidak menyertakan seluruh file dependency sempat menyebabkan compile failure; satu penutup builder command yang berlebih juga tertangkap compiler.
+
+2. **Mengapa salah?**
+   - Target entity dapat berubah/terhapus oleh AI; fase encounter perlu menyimpan referensi challenger secara eksplisit selama boss aktif.
+   - Registrasi beberapa root Brigadier dengan nama sama tidak boleh diasumsikan sebagai cara integrasi subcommand yang stabil.
+   - Nama konstanta permission Minecraft harus dipetakan ke level operator yang tepat: OP2 memakai LEVEL_GAMEMASTERS, bukan LEVEL_ADMINS.
+
+3. **Bagaimana memperbaikinya?**
+   - Simpan UUID dan referensi ServerPlayer challenger pada CombatState, lalu gunakan saat Phase 2/3 memasok E'Gapple.
+   - Gabungkan KarshaService.command() langsung ke builder root /arcanevault milik Stage 3.
+   - Gunakan Commands.LEVEL_GAMEMASTERS untuk add dan set, serta pertahankan query balance tanpa permission requirement.
+   - Sinkronkan semua class yang saling memanggil ke AV-Build dan perbarui pin source pada kedua workflow.
+
+4. **Hasil aktual**
+   - Build #809 SUCCESS; artifact arcane-vault-2.7.0.jar berhasil diunggah.
+   - GameTest #655 SUCCESS, 167/167 required tests passed.
+   - Phase 1/2/3 supply, reward idempotency, dan command permission tests semuanya lulus.
+
+5. **Pencegahan**
+   - Simpan challenger eksplisit dalam state encounter; jangan mengandalkan target AI untuk menemukan penerima reward.
+   - Tambahkan subcommand pada satu root builder yang sama.
+   - Verifikasi level permission dari konstanta versi Minecraft target, bukan hanya nama enum.
+   - Setiap perubahan source harus disinkronkan bersama dependency dan workflow pin sebelum CI.
+   - File arena NBT harus tetap dikecualikan dari commit; workflow mirror mempertahankan pemulihan payload Base64.
+
+
+### ArcaneVault — 2.7.0 Remnant Rapid Fire tuning — Kesalahan ke-AV-025 — 20/12/2026
+
+**Status:** Resolved; Build #866 SUCCESS; GameTest #712 SUCCESS (187/187).  
+**Source:** Usuup/ArcaneVault, branch `feature/oathbound-stage-4-final-forging`.  
+**Mirror:** Usuup/AV-Build, branch `main`.
+
+1. **Apa yang salah?**
+   - Build release #865 berhasil, tetapi GameTest #711 gagal pada satu assertion lintas fitur di `FallenOathkeeperGameTests`.
+   - Assertion lama masih mengharapkan `getRemnantRapidFireIntervalTicks() == 2`, padahal Remnant telah disetel ke 4 ticks (0,2 detik).
+
+2. **Mengapa salah?**
+   - Perubahan nilai mekanik sudah memperbarui tes khusus Remnant, tetapi satu tes gabungan Oathvolley/Oathkeeper masih memuat ekspektasi lama.
+   - Ini merupakan test fixture yang tertinggal, bukan kegagalan kompilasi atau kegagalan mekanik baru.
+
+3. **Bagaimana memperbaikinya?**
+   - Perbarui assertion gabungan menjadi 4 ticks dan jelaskan interval 0,2 detik.
+   - Pertahankan nilai Rapid Fire pemain dan Fallen Oathkeeper; hanya ekspektasi Remnant yang berubah.
+
+4. **Verifikasi awal**
+   - Build #865 **SUCCESS**: https://github.com/Usuup/AV-Build/actions/runs/50583585947.
+   - GameTest #711 **FAILURE**: https://github.com/Usuup/AV-Build/actions/runs/50583585950.
+   - Log mengidentifikasi satu assertion stale pada Remnant interval; kompilasi GameTest berhasil.
+
+5. **Verifikasi setelah koreksi**
+   - Build #866 **SUCCESS**: https://github.com/Usuup/AV-Build/actions/runs/50583837272.
+   - GameTest #712 **SUCCESS**, 187/187: https://github.com/Usuup/AV-Build/actions/runs/50583837159.
+   - Runtime source commit: `3a8677b617e14c673bd62c8e7f52987063b16944`; AV-Build mirror commit: `e5c0d0567bcb11ed6df20483e80eea44e274b990`.
+   - Artifact `AV-test-Oathbound-Stage2-Combat-Revision`, ID `17349060776`; artifact ZIP SHA-256 `0e63b5ea81cb4489159c21a1e3ba157f1792f239216fddb7ec4b76bf0f5d8e75`.
+
+6. **Pencegahan**
+   - Saat mengubah nilai API/helper yang dipakai beberapa boss, cari semua pemanggilan dan assertion lintas kelas GameTest.
+   - Pertahankan interval pemain, Fallen Oathkeeper, dan Remnant sebagai kontrak terpisah agar perubahan satu mekanik tidak merembet ke boss lain.
+
+7. **Hubungan antar-kesalahan**
+   - Berkaitan dengan AV-024 pada kebutuhan sinkronisasi source, mirror, dan tes; berbeda karena penyebab langsungnya adalah nilai ekspektasi lama yang belum diperbarui, bukan dependency source yang hilang.
+
+
+### ArcaneVault — 2.7.0 Sanctuary Scattered Ruins API compatibility — Kesalahan ke-AV-026 — 20/12/2026
+
+**Status:** Resolved; final Build #870 SUCCESS; GameTest #716 SUCCESS (193/193).  
+**Initial verification:** AV-Build Build #867 and GameTest #713 both failed during `:compileJava`.
+
+1. **Apa yang salah?**
+   - Implementasi Gate Sword display memakai asumsi API lama: `EntityType.ITEM_DISPLAY`, `Entity.getTags()`, dan `Entity.setInvulnerable()`.
+   - Dua pemanggilan gate memakai overload `isAreaLoaded` dengan tujuh argumen, sementara helper hanya menerima enam.
+
+2. **Mengapa salah?**
+   - Minecraft 26.3 memindahkan konstanta entity ke `EntityTypes`; Display entity juga tidak menyediakan metode tags/invulnerability seperti asumsi awal.
+   - Signature helper lokal tidak diperiksa ulang setelah menambahkan rentang Y gate.
+
+3. **Bagaimana memperbaikinya?**
+   - Gunakan `EntityTypes.ITEM_DISPLAY`.
+   - Identifikasi sword display memakai custom name persisten dan `hasCustomName()/getCustomName()`, bukan scoreboard tags.
+   - Hapus pemanggilan `setInvulnerable`; Display entity memang tidak menerima damage.
+   - Sesuaikan pemeriksaan gate dengan helper `isAreaLoaded` enam argumen.
+
+4. **Verifikasi awal**
+   - Build #867 FAILURE: https://github.com/Usuup/AV-Build/actions/runs/50587725382.
+   - GameTest #713 FAILURE: https://github.com/Usuup/AV-Build/actions/runs/50587725397.
+   - Kedua workflow lolos pemeriksaan pin source, pemulihan NBT, setup Java/Gradle, dan validasi resource; kegagalan terjadi pada kompilasi Java.
+
+5. **Verifikasi setelah koreksi**
+   - Build #870 **SUCCESS**: https://github.com/Usuup/AV-Build/actions/runs/50588527589.
+   - GameTest #716 **SUCCESS**, 193/193 required tests: https://github.com/Usuup/AV-Build/actions/runs/50588527638.
+
+6. **Pencegahan**
+   - Gunakan API Javadocs/source Minecraft 26.3 target, bukan mengandalkan ingatan API 1.21.
+   - Saat menambah overload helper, cari semua pemanggilan dan pastikan jumlah serta urutan argumen konsisten.
+   - Untuk entity marker yang perlu bertahan lintas restart, gunakan metadata yang memang tersedia pada versi target dan uji penyimpanannya.
+
+7. **Hubungan antar-kesalahan**
+   - Berkaitan dengan AV-025 karena keduanya ditemukan melalui CI setelah perubahan source; penyebab AV-026 adalah ketidakcocokan API versi dan signature helper, bukan ekspektasi tes yang tertinggal.
+
+
+### ArcaneVault — 2.7.0 Sanctuary Gate safety guard vs GameTest fixture — Kesalahan ke-AV-027 — 20/12/2026
+
+**Status:** Resolved; GameTest #716 SUCCESS (193/193).
+
+1. **Apa yang salah?**
+   - Build #868 berhasil, tetapi GameTest #714 gagal pada dua tes lama yang membangun Gate di area fixture yang sudah berisi blok.
+   - Guard produksi `isGateSiteClear` dengan benar menolak menimpa blok tersebut, sehingga anchor Gate tidak dibuat dan tes interaksi/konfirmasi gagal.
+
+2. **Mengapa salah?**
+   - Tes lama menggunakan `placeOathboundGateForGameTest` untuk membangun Gate tanpa menyiapkan area kosong.
+   - Setelah guard keselamatan ditambahkan, helper tes masih mengikuti jalur produksi yang mensyaratkan area kosong.
+
+3. **Bagaimana memperbaikinya?**
+   - Pisahkan overload internal `placeOathboundGate(level, center, bypassSiteClearance)`.
+   - Jalur produksi tetap memakai `false` dan tidak menimpa struktur yang sudah ada.
+   - Helper khusus GameTest memakai `true` agar tes interaksi dapat mengisolasi perilaku Gate dari kondisi blok fixture.
+
+4. **Verifikasi awal**
+   - Build #868 **SUCCESS**: https://github.com/Usuup/AV-Build/actions/runs/50587964948.
+   - GameTest #714 **FAILURE**: https://github.com/Usuup/AV-Build/actions/runs/50587964960.
+   - Dua tes yang terdampak: `stage3OathboundGateRequiresReadyUuidAndRegisteredOwner` dan `arenaConfirmationRequiresPlayerToRemainNearTheOathboundGate`.
+
+5. **Verifikasi setelah koreksi**
+   - GameTest #716 **SUCCESS**, 193/193 required tests: https://github.com/Usuup/AV-Build/actions/runs/50588527638.
+   - Jalur runtime tetap memakai guard; bypass hanya dipakai helper GameTest.
+
+6. **Pencegahan**
+   - Setiap guard baru yang bergantung pada kondisi dunia harus mempunyai fixture eksplisit pada GameTest.
+   - Test-only bypass hanya boleh tersedia melalui helper `ForGameTest`; jalur runtime tidak boleh memanggil bypass.
+
+7. **Hubungan antar-kesalahan**
+   - AV-026 membahas ketidakcocokan API saat kompilasi. AV-027 adalah regresi perilaku pada fixture akibat guard keselamatan yang benar secara runtime tetapi belum disiapkan oleh tes lama.
+
+
+### ArcaneVault — 2.7.0 Sanctuary GameTest entrypoint registration — Kesalahan ke-AV-028 — 20/12/2026
+
+**Status:** Resolved; GameTest #716 SUCCESS (193/193); all six Sanctuary tests discovered.
+
+1. **Apa yang salah?**
+   - `OverworldSanctuaryGameTests.java` berisi enam annotated tests, tetapi class tidak tercantum pada `src/gametest/resources/fabric.mod.json` bagian `fabric-gametest`.
+   - GameTest #715 tetap melaporkan 187 required tests, sama seperti sebelum Sanctuary tests ditambahkan; tidak ada test Sanctuary yang ditemukan di log.
+
+2. **Mengapa salah?**
+   - Memiliki file di `src/gametest/java` dan berhasil mengompilasinya tidak otomatis mendaftarkan suite sebagai Fabric GameTest entrypoint.
+   - Audit awal hanya membandingkan jumlah anotasi di source, belum membandingkan daftar kelas yang didaftarkan oleh metadata test mod.
+
+3. **Bagaimana memperbaikinya?**
+   - Tambahkan `com.usuup.arcanevault.OverworldSanctuaryGameTests` ke daftar `fabric-gametest` pada `src/gametest/resources/fabric.mod.json`.
+   - Sinkronkan metadata yang sama ke AV-Build.
+   - Jalankan ulang GameTest dan pastikan enam test Sanctuary muncul serta jumlah required tests bertambah.
+
+4. **Verifikasi awal**
+   - Build #869 **SUCCESS**: https://github.com/Usuup/AV-Build/actions/runs/50588201467.
+   - GameTest #715 **SUCCESS** untuk 187/187 tes yang terdaftar, tetapi belum mencakup Sanctuary suite: https://github.com/Usuup/AV-Build/actions/runs/50588201462.
+
+5. **Verifikasi setelah koreksi**
+   - GameTest #716 **SUCCESS**, 193/193 required tests: https://github.com/Usuup/AV-Build/actions/runs/50588527638.
+   - Enam tes Sanctuary terdaftar dan dijalankan setelah metadata entrypoint diperbarui.
+
+6. **Pencegahan**
+   - Setiap penambahan class GameTest wajib memperbarui `src/gametest/resources/fabric.mod.json`.
+   - Cocokkan tiga hal sebelum CI: jumlah `@GameTest` di source, daftar entrypoint, dan nama test yang benar-benar dijalankan di log.
+
+7. **Hubungan antar-kesalahan**
+   - AV-026 dan AV-027 adalah kegagalan API/runtime fixture. AV-028 berbeda: test source valid dan terkompilasi, tetapi tidak ditemukan karena metadata entrypoint tidak diperbarui.
+
+
+### ArcaneVault 3.0.0 — Shared block-breaking durability guard — Kesalahan ke-AV-029 — 23/12/2026
+
+**Status:** Resolved — AV-Build Build #1127 SUCCESS; GameTest #973 SUCCESS (222/222 required tests passed for both `release` and `test-100`).
+
+1. **Apa yang salah?**
+   - The old Timber/Veinminer trigger path allowed the vanilla trigger block to break when the tool had exactly one durability remaining, then attempted to restore the tool from an AFTER-event snapshot. This was too late to prevent the trigger break itself.
+   - Chained durability handling skipped damage only when the tool already had one durability before a block. It did not protect against a future/per-block damage modifier greater than one, which could break a tool during `hurtAndBreak`.
+   - Restoring a pre-damage backup after a break can discard Penchant's progress component update because Penchant updates that component at the head of `ItemStack.hurtAndBreak`, before the stack is consumed.
+
+2. **Mengapa salah?**
+   - An AFTER callback cannot cancel the original block break. The protection must be enforced in Fabric `PlayerBlockBreakEvents.BEFORE`.
+   - A pre-check of `remaining > 1` is insufficient when the upcoming damage amount can exceed the remaining durability.
+   - The backup is intentionally captured before the normal damage call, so it does not contain the Penchant component update that occurs during that call.
+
+3. **Bagaimana memperbaikinya?**
+   - Add the shared, mode-agnostic `BlockBreakingToolDurability` helper. Timber and Veinminer use it; future SMS selectors can use the same public methods. Harvester does not call it.
+   - Cancel the trigger event at one remaining durability and call `player.inventoryMenu.broadcastChanges()`.
+   - Re-read the active main-hand stack at every queue step. Immediately before normal `hurtAndBreak`, copy the stack. If the call consumes the stack, restore that backup at `maxDamage - 1` and stop the job.
+   - When Penchant is installed and the original stack is consumed, invoke Penchant's same public `onDurabilityDamage` hook once on the restored copy so its progress update is retained without changing the normal Unbreaking calculation.
+   - Broadcast inventory changes from every selector job's completion/stop path. Keep Harvester outside this durability pipeline.
+
+4. **Hasil yang diharapkan**
+   - Timber/Axe and Veinminer/Pickaxe never break at the trigger or during chained work; the final durability point is preserved.
+   - Starting with one durability cancels the trigger break. Starting with two allows the trigger to break and then stops. Starting with three allows one chained block and then stops.
+   - A per-block damage modifier greater than one restores the tool at one durability and terminates the chain.
+   - Unbreaking and Penchant receive the ordinary damage event; Penchant progress remains on the restored stack if the damage event consumes the original stack.
+   - Harvester does not consume Hoe durability. The helper remains reusable by SMS without mode-specific behavior.
+
+5. **Verifikasi aktual**
+   - The final code snapshot `faa783f71a06c2155804b24d67b95de07029fd8f` passed AV-Build Build #1127 and Fabric GameTest #973. Both release and test-100 profiles passed; GameTests reported 222/222 required tests in each profile.
+   - The post-vanilla hook, trigger cancellation, durability backup/restore, Unbreaking, Penchant progress, and real ServerPlayerGameMode regression tests all passed. A subsequent documentation-only update to this lesson is being mirrored and will receive a final CI rerun.
+
+6. **Jika hasil tidak sesuai**
+   - Read the first failing Build/GameTest job log and distinguish compile/API failure, real GameMode fixture failure, Penchant runtime/component mismatch, and gameplay assertion failure.
+   - Do not replace the real `ServerPlayerGameMode.destroyBlock` test path with manually invoked Fabric event callbacks.
+   - Do not weaken the production guard or remove Unbreaking/Penchant hooks merely to satisfy an assertion.
+   - Update the source, mirror pointer, and both workflow allowlists together, then rerun both complete workflows.
+
+7. **Pencegahan dan hubungan antar-kesalahan**
+   - Keep the durability guard centralized and mode-agnostic; every new block-selection mode must call the same helper and finish its job through `finishJob`.
+   - Every GameTest class must remain registered in `src/gametest/resources/fabric.mod.json` (see AV-028). The public mirror must include the exact required source/test files while excluding `CustomAnvilTransaction.java`.
+   - Update `UPSTREAM_SOURCE_COMMIT` and the Build/GameTest allowlists together (see guide AV-034); verify the exact source pin before waiting for CI.
+   - This incident concerns the timing and safety of block-break durability, not the unrelated Penchant XP-orb integration. Preserve the distinction between a passing build, GameTests, and manual gameplay verification.
+
+
+**Initial CI attempt — Build #1125 / GameTest #971:**
+- Build #1125 **SUCCESS** for both `release` and `test-100`.
+- GameTest #971 **FAILURE** in both profiles. The new real `ServerPlayerGameMode.destroyBlock` fixture used a ServerPlayer without a packet listener; the vanilla break callback reached `player.connection.send(...)` and threw a NullPointerException. This is a test-fixture defect, not a production durability failure.
+- A second assertion assumed Unbreaking III must reduce damage across only two damage events. That is probabilistic: Unbreaking can legitimately apply both durability points. The test now exercises thirteen normal damage events and asserts the total is below thirteen while checking the exact Penchant progress count.
+- Fixture correction committed in source commit `6b7029e63a1523a2024447a5504f3fcb427c1abd`: attach a `ServerGamePacketListenerImpl` backed by a test `Connection` and `CommonListenerCookie`.
+- GameTest #971 logs: https://github.com/Usuup/AV-Build/actions/runs/51342321836. Do not mark AV-029 resolved until the rerun passes.
+
+
+**Second CI attempt — Build #1126 / GameTest #972:**
+- Build #1126 **SUCCESS** for both profiles. GameTest #972 **FAILURE** in both profiles.
+- The test packet-listener fix removed the earlier null-connection exception. The new real GameMode test then exposed the actual event ordering: Fabric's `PlayerBlockBreakEvents.AFTER` callback runs before vanilla applies the trigger block's `ItemStack.mineBlock` durability cost. The old immediate AFTER handler therefore consumed the last durability point in the chain, then vanilla consumed the trigger point and broke the tool when starting with two durability.
+- Replaced the AFTER handler with a narrow `ServerPlayerGameMode.destroyBlock` TAIL mixin. BEFORE still cancels at one remaining durability; the tail hook starts the chain synchronously after vanilla's trigger durability is applied. No staged or per-tick mining queue is introduced.
+- The Unbreaking assertion also compared absolute damage against thirteen rather than comparing the delta from the initial damage. The log showed diamond axe initial damage 1541 and final damage 1548 (seven durability points across thirteen damage events), confirming Unbreaking was active; the assertion now compares the damage delta.
+- Source fixes committed after the attempt: post-vanilla hook in `ToolTalentsService`, new `ServerPlayerGameModeDestroyBlockMixin`, mixin registration, and real-event modifier test. Rerun both workflows before resolving AV-029.
+- GameTest #972 logs: https://github.com/Usuup/AV-Build/actions/runs/51342847379.
+
+
+**Final verified code snapshot:** `faa783f71a06c2155804b24d67b95de07029fd8f`. Build #1127: https://github.com/Usuup/AV-Build/actions/runs/51343825236. GameTest #973: https://github.com/Usuup/AV-Build/actions/runs/51343825198. Both profiles passed; **222/222 required tests** passed in each profile. The source lesson update itself is documentation-only and is followed by one final pointer/CI synchronization.
+
+
+### ArcaneVault 3.0.0-A2 — Smart Mine Selector compile and mirror verification — Kesalahan ke-AV-030 — 23/12/2026
+
+**Status:** Resolved by source implementation commit `d068ee639cabebf724e8a4645ef0b0a3c903aa40`; final AV-Build Build #1132 and GameTest #978 passed (232/232 in each profile).
+
+1. **Apa yang salah?**
+   - The first SMS client keybind used `org.lwjgl.glfw.GLFW` and `InputConstants.Type.KEYSYM`. Minecraft 26.3's ArcaneVault compile classpath does not expose the LWJGL GLFW package, and the mapped key type in this version is `InputConstants.Type.KEYBOARD`.
+   - The first AV-Build mirror workflow update pinned the new source SHA before all changed source/test files had been committed to the mirror. Its packaged-resource verification correctly rejected the missing SMS advancement.
+
+2. **Mengapa salah?**
+   - Existing ArcaneVault keybinds use Mojang-mapped `InputConstants.Type.KEYBOARD` and `InputConstants.KEY_*` constants; the V key is `InputConstants.KEY_V`, equivalent to `GLFW.GLFW_KEY_V`.
+   - The mirror workflow allowlist/pointer and the mirrored source snapshot are separate Git tree entries; updating the pointer alone does not synchronize the new source files.
+
+3. **Bagaimana memperbaikinya?**
+   - Use `InputConstants.Type.KEYBOARD` with `InputConstants.KEY_V`; document that this is Minecraft's mapped GLFW V key code.
+   - Commit the full SMS source, data tag, advancement, language resources, and GameTests into AV-Build before pinning the final source SHA. Update both workflow allowlists and `UPSTREAM_SOURCE_COMMIT` together.
+   - Add precise missing-JAR-entry diagnostics to the Build workflow so future packaging omissions are identified directly.
+
+4. **Hasil aktual**
+   - Final source implementation commit: `d068ee639cabebf724e8a4645ef0b0a3c903aa40`.
+   - AV-Build final verification commit at the time of the code run: `542bf0e0a606e34d6f991dd71879c5767d71c0e8`.
+   - Build #1132: SUCCESS for release and test-100 — https://github.com/Usuup/AV-Build/actions/runs/51376313605.
+   - GameTest #978: SUCCESS for release and test-100; 232/232 required tests passed in each profile — https://github.com/Usuup/AV-Build/actions/runs/51376311887.
+   - Release artifact SHA-256: `1dc34401c890ba015f929d1d40f723965bdd1b9e89e542543696708c46b70505`.
+
+5. **Pencegahan**
+   - Prefer the project's existing Mojang-mapped key constants over direct LWJGL imports unless the dependency is explicitly available to the source set.
+   - Before CI, verify the AV-Build tree contains every changed source and test file, not only the source pointer and allowlists.
+   - Keep Build and GameTest on the same mirror commit and verify both profiles. Never deliver an artifact from a failed or stale source mirror.
+
+
+### ArcaneVault 3.0.0-A3 — Broadwork compile and GameTest fixture verification — Kesalahan ke-AV-031 — 23/12/2026
+
+**Status:** Resolved in source snapshot `b3b5350d6fd98204ba3390d0741f78ef96ca4968`. AV-Build Build #1139 succeeded; GameTest #985 passed 238/238 required tests in both profiles.
+
+1. **Apa yang salah?**
+   - The first Build/GameTest attempt failed compilation because the destroyBlock mixin referenced BroadworkService without importing it from the parent package.
+   - The first Broadwork Silk Touch fixture placed its nine test blocks on a horizontal plane but left the mocked player's pitch at the default vertical-plane value. The next fixture correction explicitly set the player's pitch to 60 degrees.
+   - A later SMS Fortune assertion expected 33 processed blocks after the first tick, incorrectly counting the vanilla trigger. SMS's queue budget counts only chained blocks; the correct count is 32.
+
+2. **Mengapa salah?**
+   - The mixin resides in the `com.usuup.arcanevault.mixin` subpackage, so it cannot resolve BroadworkService without an explicit import.
+   - Broadwork geometry is derived from the player's live pitch. A fixture's placement plane and the player's camera pitch must agree.
+   - SMS starts its processed counter at zero because the vanilla-trigger block is outside its queued chain; Broadwork, by contrast, initializes its count to one for the vanilla center block.
+
+3. **Bagaimana memperbaikinya?**
+   - Import BroadworkService explicitly in the destroyBlock tail mixin.
+   - Set yaw/pitch in GameTests to match the test block plane, and assert queue state after the trigger and each tick.
+   - Keep the SMS test expectation at 32 chain blocks per tick; don't include the already-broken vanilla trigger in that count.
+
+4. **Hasil aktual**
+   - Source snapshot: `b3b5350d6fd98204ba3390d0741f78ef96ca4968`.
+   - AV-Build commit: `39f361da371a7c473054005d4ae46d133825f6c1`.
+   - Build #1139: https://github.com/Usuup/AV-Build/actions/runs/51387204836 — release and test-100 passed.
+   - GameTest #985: https://github.com/Usuup/AV-Build/actions/runs/51387204795 — release and test-100 each passed 238/238.
+
+5. **Pencegahan**
+   - Add explicit imports for cross-package service calls in mixins.
+   - Derive GameTest placement and expectations from the same shared orientation helper used by runtime actions.
+   - Distinguish queued-block counts from the vanilla trigger block when asserting per-tick budgets.
+
+
+### ArcaneVault 3.0.0-A4 — Broadwork orientation override, hit-face detection, and multi-point visibility — Kesalahan ke-AV-038 — 24/12/2026
+
+**Status:** Code/test snapshot resolved. AV-Build Build #1149 SUCCESS; GameTest #995 SUCCESS (241/241 required tests passed in both release and test-100).
+**Code/test source snapshot:** `78014b97989b2815c299a25edc9f00d71c963bb8`.
+**AV-Build mirror commit for that snapshot:** `7a0e60d135fb5bf5775dc377b0efaa5157f0823c`.
+**CI:** Build #1149 — https://github.com/Usuup/AV-Build/actions/runs/51508788237 ; GameTest #995 — https://github.com/Usuup/AV-Build/actions/runs/51508788185.
+
+1. **Apa yang salah?**
+   - AUTO orientation previously used signed pitch, so looking upward with a negative pitch selected the vertical plane.
+   - There was no per-player plane override, and the existing Left Alt KeyMapping always sent the ON/OFF toggle even when Ctrl was held.
+   - Broadwork did not filter neighboring cells blocked from the player's view. Preview could therefore highlight cells that the player could not see.
+   - The first compile attempt used an incorrect InputConstants.isKeyDown signature and imported CollisionContext from the wrong package.
+   - Initial visibility GameTests used wall blocks exactly on a ray-cell boundary and an invalid/too-distant mock-player viewpoint; the fixture reported no visible samples. The 3x3 Axe test also initially ran without a valid nearby eye position.
+   - Two intermediate test-100 runs showed an SMS Fortune fixture failure (zero chain blocks processed), but the failure did not reproduce in the final complete run; final release and test-100 both passed all 241 tests.
+
+2. **Mengapa salah?**
+   - Pitch sign was treated as direction rather than using its absolute magnitude.
+   - The client input path did not distinguish modifier chords from the ordinary key press. The binding must be read through the registered KeyMapping object so Controls remapping remains authoritative.
+   - A 3x3 candidate can be geometrically adjacent but occluded by another block; block eligibility alone is not sufficient for preview or processing.
+   - The first implementation guessed an API overload and package rather than checking the exact Minecraft 26.3 mapped signature.
+   - GameTest ray geometry must use absolute world coordinates and ensure occluders intersect the ray inside a voxel, not merely touch its boundary. Mock-player eye position and block placement must describe the same world-space scene.
+
+3. **Bagaimana memperbaikinya?**
+   - Add server-side UUID -> AUTO/HORIZONTAL/VERTICAL state, default AUTO on login, synchronize mode with Broadwork state, and show action-bar feedback after a mode change.
+   - Reuse the existing remappable Broadwork KeyMapping. Normal key press sends toggle; Left Ctrl or Right Ctrl plus that same mapping sends a dedicated mode-cycle payload and does not change enabled state.
+   - AUTO uses `Math.abs(pitch) >= 45.0f`; at shallow pitch, UP/DOWN hit faces select horizontal X-Z while side faces select the yaw-quadrant vertical plane. Explicit overrides bypass camera-derived selection.
+   - Add one shared visibility helper: raycast from `player.getEyePosition()` to the face center and four inset corners using `ClipContext.Block.OUTLINE` and `ClipContext.Fluid.NONE`. Keep the aimed origin allowed; skip any neighbor for which all five rays hit another block or miss.
+   - Apply the helper to server left-click queue processing, right-click interactions, server preview selection, and client Broadwork preview rendering.
+   - Use the mapped `InputConstants.isKeyDown(int)` API and `net.minecraft.world.phys.shapes.CollisionContext`. Compute the face toward the viewer from the dominant eye-to-center axis.
+   - Place GameTest occluders one voxel inside the ray path and set mock-player world position relative to `GameTestHelper.absolutePos`. Keep the 3x3 interaction fixture within practical ray distance.
+
+4. **Hasil yang seharusnya?**
+   - AUTO looks up or down at abs(pitch) >=45° -> horizontal X-Z. At shallow pitch, UP/DOWN -> horizontal X-Z; side faces -> vertical plane perpendicular to yaw quadrant.
+   - HORIZONTAL always selects X-Z. VERTICAL always selects the appropriate yaw-quadrant vertical plane.
+   - Ctrl + the currently bound Broadwork key cycles AUTO -> HORIZONTAL -> VERTICAL -> AUTO without toggling ON/OFF. The ordinary key press still toggles ON/OFF.
+   - A candidate is eligible only if at least one of the five face rays reaches it; fully occluded cells do not alter blocks, consume durability, or appear in preview. The aimed origin is always allowed.
+
+5. **Hasil aktual?**
+   - Build #1149 passed both release and test-100, including JAR class/resource verification.
+   - GameTest #995 passed **241/241 required tests in release and 241/241 in test-100**.
+   - Tests cover mode cycling without ON/OFF changes, abs(pitch) -65°, shallow UP/DOWN hit faces, explicit overrides, a fully occluded block, a candidate with one visible corner ray, and the 3x3 right-click interaction fixture.
+   - Code/test source snapshot: `78014b97989b2815c299a25edc9f00d71c963bb8`; mirror commit: `7a0e60d135fb5bf5775dc377b0efaa5157f0823c`.
+   - The normal KeyMapping remains remappable in Controls; the Ctrl modifier is detected independently using the current keyboard state.
+   - CI verifies server/build behavior, not manual client Controls remapping, client startup, or multiplayer playtesting.
+
+6. **Kalau tidak sesuai?**
+   - Check whether the client is consuming the registered KeyMapping click and whether Ctrl is down at the same input event. Do not hardcode the default Left Alt keycode for detection; use the KeyMapping's live binding.
+   - Inspect the five individual ray results, player eye position, target face, and world-space sample coordinates before changing visibility rules.
+   - If preview differs from server actions, verify both call the shared BroadworkVisibility helper with the same origin and player viewpoint.
+   - Treat transient test failures as unconfirmed until logs identify a reproducible cause; rerun both profiles and inspect the exact failing assertion.
+
+7. **Pencegahan**
+   - Prefer existing Mojang-mapped input APIs and verify signatures/packages against the target Minecraft version before CI.
+   - Modifier chords must branch from the same remappable KeyMapping click; never duplicate the default keycode in a separate hardcoded listener.
+   - Share geometry and visibility helpers between server actions and client preview to prevent visual/gameplay disagreement.
+   - Use absolute world coordinates in GameTests and ensure test walls intersect ray paths inside block voxels.
+   - Keep Build and GameTest on the same AV-Build mirror commit and wait for both release and test-100 profiles before distributing an artifact.
+
+
+### ArcaneVault 3.0.0-A4 — Broadwork held-mining lifecycle and accumulated progress — Kesalahan ke-AV-039 — 24/12/2026
+
+**Status:** Investigating pending final Build/GameTest evidence. Source implementation is committed on `develop/3.0.0`; do not mark resolved until both CI workflows pass against the exact mirrored source SHA.
+
+1. **Apa yang salah?**
+   - The server-only mining interceptor retained a session after vanilla `STOP_DESTROY_BLOCK`, but STOP is the completion of the client's single-block prediction, not a reliable mouse-release signal.
+   - After vanilla predicted the center block as broken, the client could temporarily lose its target; without an explicit held-input signal the server could not distinguish a continuing hold from a released click.
+   - The initial mixed-hardness assertion tested only a two-value helper calculation instead of the actual selected 3x3 mining session.
+
+2. **Mengapa salah?**
+   - Vanilla can send STOP when its one-block progress reaches 100%, before the slower combined 3x3 progress reaches 100%. A subsequent ABORT is not guaranteed after that local STOP transition.
+   - A server tick loop must not infer that the player is still holding attack merely because a START packet was received earlier.
+   - A formula-only test can pass even if the runtime session accidentally omits a hard or soft neighbor.
+
+3. **Bagaimana memperbaikinya?**
+   - Send a compact client heartbeat while the actual attack KeyMapping is held and Broadwork is enabled; send an explicit `held=false` payload when the click is released.
+   - Validate the heartbeat target on the server, refresh a per-session heartbeat tick, and clear crack stages after a short missed-heartbeat timeout. A repeated START for the same target refreshes the session instead of resetting accumulated progress; changing target resets the old plane/session.
+   - On vanilla STOP, retain the server session and send the authoritative center BlockState back to the client to correct vanilla's local single-block prediction.
+   - Expand GameTests to raycast a Grass Block's UP face from a shallow angle, assert all nine cells share the target Y, compare nine identical cells against one-cell progress divided by nine, and run the soft-center/hard-neighbor calculation using the actual selected session.
+
+4. **Hasil yang diharapkan**
+   - Holding left-click keeps the same server-authoritative mining session alive until release; release, target change, invalid tool, death, dimension change, or timeout clears all crack stages.
+   - Nine identical valid blocks require the total time of nine cells. A soft selected cell cannot accelerate a harder neighbor because combined progress is the reciprocal of summed reciprocal cell speeds.
+   - Vanilla's single-block STOP does not prematurely break or strand the selected plane; the client receives the real server block state until combined progress completes.
+   - Ctrl + the remappable Broadwork KeyMapping selects mode cycling; no Ctrl selects ON/OFF toggle.
+
+5. **Verifikasi aktual**
+   - Source commit: `8f17ea73e673e953d54f6806b75e86fe15ede235` (before this documentation-only follow-up).
+   - Build and full GameTests for the final source/mirror snapshot are pending. Record run numbers, profile outcomes, GameTest totals, artifact provenance, and JAR hash here only after they are observed.
+   - Manual client input, Controls remapping, and multiplayer behavior remain separate from CI/GameTest evidence.
+
+6. **Jika hasil tidak sesuai**
+   - Inspect the first failing Build or GameTest job log; do not weaken the reciprocal-progress formula or remove the heartbeat lifecycle to satisfy a fixture.
+   - If STOP causes a visual ghost block, inspect the authoritative ClientboundBlockUpdatePacket correction and client target grace window.
+   - If release leaves cracks, inspect the client release payload, session origin matching, heartbeat tick, and `destroyBlockProgress(..., -1)` cleanup.
+   - If the shallow UP-face test fails, log the actual ray hit position/face, player eye position, yaw/pitch, and sample coordinates before changing orientation rules.
+
+7. **Pencegahan dan hubungan antar-kesalahan**
+   - Keep client-held state explicit; never treat vanilla STOP as mouse release. This extends AV-038's verified KeyMapping chord and plane/visibility work.
+   - Keep the server authoritative for target validation, accumulated progress, block drops, and durability. The client sends only input state and target intent.
+   - Test actual mixed-hardness sessions, not only isolated math helpers. Keep all 3x3 cell crack stages derived from one shared accumulated progress value.
+   - Preserve the shared `BlockBreakingToolDurability` guard and the existing Silk Touch/Fortune `Block.getDrops()` path (AV-029/AV-031).
+   - Keep AV-Build's exact source pin, main-class/mixin allowlists, mirrored source/test files, and both profiles synchronized; continue excluding `CustomAnvilTransaction.java`.
+
+## Rangkuman & Hubungan Antar-Kesalahan — Broadwork A4
+
+- **AV-029 / AV-031:** retain the centralized durability pipeline, real GameMode test fixtures, and exact source/mirror synchronization.
+- **AV-038:** retains AUTO/HORIZONTAL/VERTICAL geometry, Ctrl chord routing through the registered remappable KeyMapping, and multi-point plane visibility. AV-039 adds the missing held-click lifecycle rather than replacing those rules.
+- **AV-039:** vanilla STOP is a single-block prediction completion, not a reliable release event. Future continuous client actions must use explicit heartbeat/release state and server-side timeout cleanup.
+- **General prevention:** separate client input state from server gameplay authority; verify actual geometry and actual mixed-cell sessions in GameTests; report CI, artifact inspection, and manual gameplay evidence separately.

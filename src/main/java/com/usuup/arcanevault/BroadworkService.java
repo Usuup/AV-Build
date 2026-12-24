@@ -14,6 +14,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.InteractionHand;
@@ -60,10 +61,12 @@ public final class BroadworkService {
         List<BlockPos> area;
         List<BlockPos> cells;
         float progress;
+        long lastHeartbeatTick;
         MiningSession(ServerLevel level, BlockPos origin, ItemStack tool, Direction hitFace,
                       List<BlockPos> area, List<BlockPos> cells) {
             this.level = level; this.origin = origin.immutable(); this.tool = tool; this.hitFace = hitFace;
             this.area = List.copyOf(area); this.cells = List.copyOf(cells);
+            this.lastHeartbeatTick = level.getServer().getTickCount();
         }
     }
 
@@ -90,11 +93,14 @@ public final class BroadworkService {
         registered = true;
         PayloadTypeRegistry.serverboundPlay().register(BroadworkTogglePayload.TYPE, BroadworkTogglePayload.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(BroadworkModeCyclePayload.TYPE, BroadworkModeCyclePayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(BroadworkMiningHoldPayload.TYPE, BroadworkMiningHoldPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(BroadworkStatePayload.TYPE, BroadworkStatePayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(BroadworkTogglePayload.TYPE,
                 (payload, context) -> toggle(context.player()));
         ServerPlayNetworking.registerGlobalReceiver(BroadworkModeCyclePayload.TYPE,
                 (payload, context) -> cycleOrientation(context.player(), true));
+        ServerPlayNetworking.registerGlobalReceiver(BroadworkMiningHoldPayload.TYPE,
+                (payload, context) -> handleMiningHold(context.player(), payload));
         PlayerBlockBreakEvents.BEFORE.register(BroadworkService::beforeBreak);
         UseBlockCallback.EVENT.register(BroadworkService::onUseBlock);
         ServerTickEvents.END_SERVER_TICK.register(BroadworkService::tick);
@@ -370,13 +376,18 @@ public final class BroadworkService {
         }
     }
 
-    private static Direction getTargetFace(ServerPlayer player, BlockPos target) {
+    private static BlockHitResult getTargetBlockHit(ServerPlayer player, BlockPos target) {
         Vec3 start = player.getEyePosition();
         Vec3 end = start.add(player.getLookAngle().scale(6.0D));
         var hit = player.level().clip(new ClipContext(start, end,
                 ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, CollisionContext.of(player)));
         return hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(target)
-                ? hit.getDirection() : Direction.UP;
+                ? (BlockHitResult) hit : null;
+    }
+
+    private static Direction getTargetFace(ServerPlayer player, BlockPos target) {
+        BlockHitResult hit = getTargetBlockHit(player, target);
+        return hit == null ? Direction.UP : hit.getDirection();
     }
 
     private static void syncState(ServerPlayer player) {
@@ -404,10 +415,14 @@ public final class BroadworkService {
                                              ServerboundPlayerActionPacket.Action action, Direction direction) {
         if (player == null || pos == null || action == null) return false;
         UUID id = player.getUUID();
-        // STOP_DESTROY_BLOCK is the vanilla single-block completion signal, not mouse release.
-        // Keep the session alive: the combined 3x3 accumulator deliberately takes longer.
+        // Vanilla may finish its local single-block prediction before the combined 3x3
+        // accumulator is complete. Keep the server session and correct the predicted block.
         if (action == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK) {
-            return MINING.containsKey(id);
+            MiningSession session = MINING.get(id);
+            if (session == null) return false;
+            player.connection.send(new ClientboundBlockUpdatePacket(
+                    session.origin, session.level.getBlockState(session.origin)));
+            return true;
         }
         if (action == ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK) {
             MiningSession old = MINING.remove(id);
@@ -415,8 +430,15 @@ public final class BroadworkService {
             return false;
         }
         if (action != ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK) return MINING.containsKey(id);
-        MiningSession old = MINING.remove(id);
-        if (old != null) clearMiningProgress(player, old);
+        MiningSession old = MINING.get(id);
+        if (old != null && old.origin.equals(pos)) {
+            old.lastHeartbeatTick = player.level().getServer().getTickCount();
+            return true;
+        }
+        if (old != null) {
+            MINING.remove(id);
+            clearMiningProgress(player, old);
+        }
         if (!isEnabled(player) || !isUnlocked(player) || player.isCreative() || player.isSpectator()
                 || player.isShiftKeyDown() || !isValidTool(player.getMainHandItem())
                 || !BlockBreakingToolDurability.hasDurabilityForAnotherBlock(player.getMainHandItem())) return false;
@@ -431,6 +453,36 @@ public final class BroadworkService {
         if (cells.isEmpty()) return false;
         MINING.put(id, new MiningSession(level, pos, tool, face, area, cells));
         return true;
+    }
+
+    private static void handleMiningHold(ServerPlayer player, BroadworkMiningHoldPayload payload) {
+        if (player == null || payload == null) return;
+        if (!payload.held()) {
+            releaseMining(player, payload.pos());
+            return;
+        }
+        if (!isEnabled(player) || !isUnlocked(player) || player.isCreative() || player.isSpectator()
+                || player.isShiftKeyDown() || !isValidTool(player.getMainHandItem())
+                || !BlockBreakingToolDurability.hasDurabilityForAnotherBlock(player.getMainHandItem())
+                || player.getEyePosition().distanceToSqr(Vec3.atCenterOf(payload.pos())) > 36.0D) return;
+        BlockHitResult hit = getTargetBlockHit(player, payload.pos());
+        if (hit == null) return;
+        MiningSession current = MINING.get(player.getUUID());
+        if (current == null || !current.origin.equals(payload.pos())) {
+            handleMiningAction(player, payload.pos(), ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK,
+                    hit.getDirection());
+            current = MINING.get(player.getUUID());
+        }
+        if (current != null && current.origin.equals(payload.pos())) {
+            current.lastHeartbeatTick = player.level().getServer().getTickCount();
+        }
+    }
+
+    private static void releaseMining(ServerPlayer player, BlockPos expectedOrigin) {
+        MiningSession current = MINING.get(player.getUUID());
+        if (current == null || (expectedOrigin != null && !current.origin.equals(expectedOrigin))) return;
+        MINING.remove(player.getUUID());
+        clearMiningProgress(player, current);
     }
 
     private static List<BlockPos> collectMiningCells(ServerLevel level, ServerPlayer player, BlockPos origin,
@@ -448,6 +500,11 @@ public final class BroadworkService {
     private static void processMining(ServerPlayer player) {
         MiningSession session = MINING.get(player.getUUID());
         if (session == null) return;
+        if (session.level.getServer().getTickCount() - session.lastHeartbeatTick > 3L) {
+            MINING.remove(player.getUUID());
+            clearMiningProgress(player, session);
+            return;
+        }
         if (!player.isAlive() || player.level() != session.level || !isEnabled(player) || !isUnlocked(player)
                 || player.isCreative() || player.isSpectator() || player.isShiftKeyDown()
                 || !BlockBreakingToolDurability.isActiveMainHandTool(player, session.tool)
@@ -514,7 +571,31 @@ public final class BroadworkService {
     public static boolean startMiningForGameTest(ServerPlayer player, BlockPos pos, Direction face) {
         return handleMiningAction(player, pos, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, face);
     }
-    public static void tickMiningForGameTest(ServerPlayer player) { processMining(player); }
+    public static void tickMiningForGameTest(ServerPlayer player) {
+        MiningSession session = player == null ? null : MINING.get(player.getUUID());
+        if (session != null) session.lastHeartbeatTick = player.level().getServer().getTickCount();
+        processMining(player);
+    }
+    public static int miningCellCountForGameTest(ServerPlayer player) {
+        MiningSession session = player == null ? null : MINING.get(player.getUUID());
+        return session == null ? 0 : session.cells.size();
+    }
+    public static float miningCombinedProgressForGameTest(ServerPlayer player) {
+        MiningSession session = player == null ? null : MINING.get(player.getUUID());
+        return session == null ? 0.0F : combinedProgress(player, session.level, session.cells);
+    }
+    public static float miningAccumulatedProgressForGameTest(ServerPlayer player) {
+        MiningSession session = player == null ? null : MINING.get(player.getUUID());
+        return session == null ? 0.0F : session.progress;
+    }
+    public static void releaseMiningForGameTest(ServerPlayer player) { if (player != null) releaseMining(player, null); }
+    public static void handleMiningHoldForGameTest(ServerPlayer player, boolean held, BlockPos pos) {
+        handleMiningHold(player, new BroadworkMiningHoldPayload(held, pos));
+    }
+    public static Direction targetFaceForGameTest(ServerPlayer player, BlockPos target) { return getTargetFace(player, target); }
+    public static boolean shouldCycleOrientation(boolean leftControlDown, boolean rightControlDown) {
+        return leftControlDown || rightControlDown;
+    }
     public static boolean hasMiningSessionForGameTest(ServerPlayer player) { return player != null && MINING.containsKey(player.getUUID()); }
     public static float combinedProgressForGameTest(float... values) {
         double totalTime = 0.0D;
