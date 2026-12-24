@@ -71,7 +71,7 @@ public final class SanctuaryGameTests implements CustomTestMethodInvoker {
         SanctuarySavedData.Site site = new SanctuarySavedData.Site(
                 anchor.getX(), anchor.getY(), anchor.getZ(),
                 anchor.getX() - 4, anchor.getY() - 8, anchor.getZ() - 4,
-                9, 17, 9, 0x5A7C0L, List.of(), false, false);
+                9, 17, 9, 0x5A7C0L, List.of(), false, false, false);
         helper.assertTrue(data.addSite(site), "A new Sanctuary site and its dynamically resolved anchor must be saved.");
         helper.assertTrue(data.hasAnchor(anchor), "The saved marker position must be discoverable by exact BlockPos.");
         helper.assertTrue(data.markGenerationStarted(anchor), "Entering the trigger radius must persist generationStarted.");

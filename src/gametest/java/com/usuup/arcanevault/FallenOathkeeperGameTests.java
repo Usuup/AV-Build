@@ -286,11 +286,12 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         thief.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword.copy());
         helper.assertTrue(!OathkeeperStage3Service.canStartGateEntryForGameTest(thief),
                 "A copied Oathbound UUID must not let another player activate the Gate.");
-        BlockPos center=player.blockPosition().offset(0,0,-38);
-        OverworldSanctuarySavedData.get(player.level().getServer()).addLocation(center.getX(),center.getY(),center.getZ());
-        OverworldSanctuaryService.placeOathboundGateForGameTest((ServerLevel)player.level(),center);
-        BlockPos gate=OverworldSanctuaryService.gateAnchorForGameTest(center);
-        helper.assertTrue(OverworldSanctuaryService.isGateAnchorAt(player.level(),gate)
+        BlockPos gate=player.blockPosition().above();
+        player.level().setBlock(gate,Blocks.CRYING_OBSIDIAN.defaultBlockState(),3);
+        SanctuarySavedData.get(player.level().getServer()).addSite(new SanctuarySavedData.Site(
+                gate.getX(),gate.getY(),gate.getZ(),gate.getX(),gate.getY(),gate.getZ(),
+                1,1,1,0x573A6E1L,java.util.List.of(),true,true,true));
+        helper.assertTrue(SanctuaryService.isGateAnchorAt(player.level(),gate)
                         && OathkeeperStage3Service.canStartGateEntryForGameTest(player),
                 "The physical Gate must accept only the registered owner with all five Stage 2 oaths complete.");
         helper.succeed();
@@ -303,13 +304,15 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         UUID weaponId=OathboundService.initializeOathboundForAdmin(player);
         helper.assertTrue(weaponId!=null,"The Gate test sword must receive a registered UUID.");
         OathboundSavedData.get(player.level().getServer()).completeAllQuestProgress(weaponId);
-        BlockPos center=player.blockPosition().offset(0,0,-38);
-        OverworldSanctuarySavedData.get(player.level().getServer()).addLocation(center.getX(),center.getY(),center.getZ());
-        OverworldSanctuaryService.placeOathboundGateForGameTest((ServerLevel)player.level(),center);
-        helper.assertTrue(OverworldSanctuaryService.findNearbyGate((ServerLevel)player.level(),player)!=null,
+        BlockPos gate=player.blockPosition().above();
+        player.level().setBlock(gate,Blocks.CRYING_OBSIDIAN.defaultBlockState(),3);
+        SanctuarySavedData.get(player.level().getServer()).addSite(new SanctuarySavedData.Site(
+                gate.getX(),gate.getY(),gate.getZ(),gate.getX(),gate.getY(),gate.getZ(),
+                1,1,1,0x573A6E2L,java.util.List.of(),true,true,true));
+        helper.assertTrue(SanctuaryService.findNearbyGate((ServerLevel)player.level(),player)!=null,
                 "A nearby physical Gate must be discoverable for confirmation.");
         player.setPos(player.getX()+20.0D,player.getY(),player.getZ());
-        helper.assertTrue(OverworldSanctuaryService.findNearbyGate((ServerLevel)player.level(),player)==null,
+        helper.assertTrue(SanctuaryService.findNearbyGate((ServerLevel)player.level(),player)==null,
                 "A Gate more than eight blocks away must not remain a valid confirmation target.");
         helper.succeed();
     }
