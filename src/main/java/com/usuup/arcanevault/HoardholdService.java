@@ -6,7 +6,6 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.advancements.AdvancementHolder;
-import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -20,19 +19,21 @@ import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
-/** Server-authoritative Hoardhold progression and its two bounded raw-material drawers. */
+/** Server-authoritative Hoardhold progression and per-player overflow storage. */
 public final class HoardholdService {
-    private static final Identifier NODE = Identifier.fromNamespaceAndPath(
-            ArcaneVault.MOD_ID, "talent_tree/skill/utility/hoardhold");
+    private static final String NODE_PREFIX = "talent_tree/skill/utility/hoardhold_";
     private static final List<Identifier> TOOL_TALENTS = List.of(
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "talent_tree/skill/utility/harvester"),
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "talent_tree/skill/utility/smart_mine_selector"),
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "talent_tree/skill/utility/timber"),
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "talent_tree/skill/utility/veinminer"),
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "talent_tree/skill/utility/broadwork"));
-    private static final int[] CAPACITY = {0, 128, 192, 256, 320, 384, 448, 512};
+    private static final Map<UUID, HoardholdInventoryPayload> LAST_INVENTORY_SYNC = new HashMap<>();
     private static int tickCounter;
 
     public static final AttachmentType<HoardholdPlayerData> PLAYER_DATA = AttachmentRegistry.create(
@@ -46,6 +47,7 @@ public final class HoardholdService {
     public static void register() {
         PayloadTypeRegistry.serverboundPlay().register(HoardholdUnlockPayload.TYPE, HoardholdUnlockPayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(HoardholdProgressPayload.TYPE, HoardholdProgressPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(HoardholdInventoryPayload.TYPE, HoardholdInventoryPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(HoardholdUnlockPayload.TYPE,
                 (payload, context) -> unlock(context.player(), payload.requestedLevel()));
         ServerTickEvents.END_SERVER_TICK.register(HoardholdService::tick);
@@ -59,12 +61,44 @@ public final class HoardholdService {
         return getData(player).level();
     }
 
+    /** Compatibility display capacity for a vanilla 64-count item. */
     public static int capacityForLevel(int level) {
-        return CAPACITY[Math.max(0, Math.min(7, level))];
+        return level <= 0 ? 0 : 64 * (Math.min(7, level) + 1);
+    }
+
+    /** Each item identity receives its own 2x..8x base-stack reserve ceiling. */
+    public static int capacityForLevel(int level, ItemStack stack) {
+        if (stack == null || stack.isEmpty() || stack.getMaxStackSize() <= 1 || level <= 0) return 0;
+        return stack.getMaxStackSize() * (Math.min(7, level) + 1);
     }
 
     public static int storedCount(ServerPlayer player) {
         return getData(player).drawers().stream().mapToInt(HoardholdPlayerData.Drawer::count).sum();
+    }
+
+    public static int storedCount(ServerPlayer player, ItemStack stack) {
+        if (player == null || stack == null || stack.isEmpty()) return 0;
+        int total = 0;
+        for (HoardholdPlayerData.Drawer drawer : getData(player).drawers()) {
+            if (ItemStack.isSameItemSameComponents(drawer.item(), stack)) total += drawer.count();
+        }
+        return total;
+    }
+
+    public static int inventoryCount(ServerPlayer player, ItemStack stack) {
+        if (player == null || stack == null || stack.isEmpty()) return 0;
+        int total = 0;
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack current = player.getInventory().getItem(slot);
+            if (!current.isEmpty() && ItemStack.isSameItemSameComponents(current, stack)) {
+                total += current.getCount();
+            }
+        }
+        return total;
+    }
+
+    public static int totalCount(ServerPlayer player, ItemStack stack) {
+        return inventoryCount(player, stack) + storedCount(player, stack);
     }
 
     public static void recordProcessedBlocks(ServerPlayer player, int amount) {
@@ -110,6 +144,10 @@ public final class HoardholdService {
         };
     }
 
+    private static Identifier nodeId(int level) {
+        return Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, NODE_PREFIX + level);
+    }
+
     public static boolean unlock(ServerPlayer player, int requestedLevel) {
         if (player == null || player.isRemoved()) return false;
         HoardholdPlayerData data = getData(player);
@@ -126,15 +164,12 @@ public final class HoardholdService {
             sync(player);
             return false;
         }
-
         player.setAttached(PLAYER_DATA,
                 new HoardholdPlayerData(nextLevel, data.processedBlocks(), data.drawers()));
-        if (nextLevel == 1) {
-            AdvancementHolder holder = player.level().getServer().getAdvancements().get(NODE);
-            if (holder != null) player.getAdvancements().award(holder, "unlock");
-        }
+        AdvancementHolder holder = player.level().getServer().getAdvancements().get(nodeId(nextLevel));
+        if (holder != null) player.getAdvancements().award(holder, "unlock");
         player.sendSystemMessage(Component.literal("Hoardhold upgraded to Level " + nextLevel
-                + " (" + capacityForLevel(nextLevel) + " reserve items)."), true);
+                + " (up to " + (nextLevel + 1) + "x base stack per item)."), true);
         sync(player);
         return true;
     }
@@ -148,20 +183,95 @@ public final class HoardholdService {
     }
 
     public static void sync(ServerPlayer player) {
-        if (player != null && ServerPlayNetworking.canSend(player, HoardholdProgressPayload.TYPE)) {
+        if (player == null) return;
+        restoreAdvancementNodes(player);
+        if (ServerPlayNetworking.canSend(player, HoardholdProgressPayload.TYPE)) {
             ServerPlayNetworking.send(player, snapshot(player));
         }
+        syncInventoryIfChanged(player);
+    }
+
+    private static void restoreAdvancementNodes(ServerPlayer player) {
+        if (player.level().getServer() == null) return;
+        for (int level = 1; level <= getLevel(player); level++) {
+            AdvancementHolder holder = player.level().getServer().getAdvancements().get(nodeId(level));
+            if (holder != null && !player.getAdvancements().getOrStartProgress(holder).isDone()) {
+                player.getAdvancements().award(holder, "unlock");
+            }
+        }
+    }
+
+    public static void onRespawn(ServerPlayer player) {
+        if (player == null) return;
+        LAST_INVENTORY_SYNC.remove(player.getUUID());
+        sync(player);
+    }
+
+    public static void onDisconnect(ServerPlayer player) {
+        if (player != null) LAST_INVENTORY_SYNC.remove(player.getUUID());
     }
 
     private static void tick(MinecraftServer server) {
         tickCounter++;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             if (getLevel(player) > 0) refillInventory(player);
-            if (tickCounter % 20 == 0) sync(player);
+            syncInventoryIfChanged(player);
+            if (tickCounter % 20 == 0 && ServerPlayNetworking.canSend(player, HoardholdProgressPayload.TYPE)) {
+                ServerPlayNetworking.send(player, snapshot(player));
+            }
         }
     }
 
-    /** Only ItemEntities spawned by the five tool Utility Talents receive this provenance tag. */
+    private static HoardholdInventoryPayload inventorySnapshot(ServerPlayer player) {
+        ArrayList<MutableEntry> entries = new ArrayList<>();
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (!stack.isEmpty() && stack.getMaxStackSize() > 1) {
+                mutableEntry(entries, stack).inventoryCount += stack.getCount();
+            }
+        }
+        for (HoardholdPlayerData.Drawer drawer : getData(player).drawers()) {
+            if (!drawer.item().isEmpty() && drawer.item().getMaxStackSize() > 1 && drawer.count() > 0) {
+                mutableEntry(entries, drawer.item()).storedCount += drawer.count();
+            }
+        }
+        ArrayList<HoardholdInventoryPayload.Entry> result = new ArrayList<>();
+        for (MutableEntry entry : entries) {
+            if (entry.storedCount > 0) {
+                result.add(new HoardholdInventoryPayload.Entry(entry.item,
+                        entry.inventoryCount, entry.storedCount,
+                        capacityForLevel(getLevel(player), entry.item)));
+            }
+        }
+        return new HoardholdInventoryPayload(result);
+    }
+
+    private static MutableEntry mutableEntry(List<MutableEntry> entries, ItemStack stack) {
+        for (MutableEntry entry : entries) {
+            if (ItemStack.isSameItemSameComponents(entry.item, stack)) return entry;
+        }
+        MutableEntry created = new MutableEntry(stack.copyWithCount(1));
+        entries.add(created);
+        return created;
+    }
+
+    private static void syncInventoryIfChanged(ServerPlayer player) {
+        if (player == null || !ServerPlayNetworking.canSend(player, HoardholdInventoryPayload.TYPE)) return;
+        HoardholdInventoryPayload current = inventorySnapshot(player);
+        HoardholdInventoryPayload previous = LAST_INVENTORY_SYNC.get(player.getUUID());
+        if (previous != null && previous.sameValues(current)) return;
+        ServerPlayNetworking.send(player, current);
+        LAST_INVENTORY_SYNC.put(player.getUUID(), current);
+    }
+
+    private static final class MutableEntry {
+        final ItemStack item;
+        int inventoryCount;
+        int storedCount;
+        MutableEntry(ItemStack item) { this.item = item; }
+    }
+
+    /** Old tool-drop provenance remains readable, but every stackable item can now use Hoardhold. */
     public static void markEligibleDrop(ItemEntity entity) {
         GroundItemClumpService.markHoardholdEligible(entity);
     }
@@ -171,44 +281,39 @@ public final class HoardholdService {
     }
 
     public static boolean canCapture(ServerPlayer player, ItemEntity entity) {
-        return player != null && entity != null && getLevel(player) > 0 && isEligibleDrop(entity)
+        return player != null && entity != null && !entity.isRemoved() && getLevel(player) > 0
                 && isEligibleMaterial(entity.getItem());
     }
 
-    /** Only raw, stackable tool materials can enter the two reserve drawers. */
     private static boolean isEligibleMaterial(ItemStack stack) {
-        return stack != null && !stack.isEmpty() && stack.getMaxStackSize() > 1
-                && !stack.has(DataComponents.FOOD) && !stack.has(DataComponents.CONSUMABLE);
+        return stack != null && !stack.isEmpty() && stack.getMaxStackSize() > 1;
     }
 
-    /** Stores overflow up to the active level capacity, with at most two distinct item/component identities. */
+    /** Stores overflow for one exact item/component identity up to that identity's own level capacity. */
     private static int storeOverflow(ServerPlayer player, ItemStack offered) {
         if (player == null || offered == null || !isEligibleMaterial(offered) || getLevel(player) <= 0) return 0;
-        HoardholdPlayerData data = getData(player);
-        int room = capacityForLevel(data.level()) - storedCount(player);
+        int room = capacityForLevel(getLevel(player), offered)
+                - inventoryCount(player, offered) - storedCount(player, offered);
         int accepted = Math.min(offered.getCount(), Math.max(0, room));
         if (accepted <= 0) return 0;
-
+        HoardholdPlayerData data = getData(player);
         ArrayList<HoardholdPlayerData.Drawer> drawers = new ArrayList<>(data.drawers());
         for (int i = 0; i < drawers.size(); i++) {
             HoardholdPlayerData.Drawer drawer = drawers.get(i);
             if (ItemStack.isSameItemSameComponents(drawer.item(), offered)) {
-                int add = Math.min(accepted, 512 - drawer.count());
-                if (add <= 0) return 0;
-                drawers.set(i, new HoardholdPlayerData.Drawer(drawer.item(), drawer.count() + add));
+                drawers.set(i, new HoardholdPlayerData.Drawer(drawer.item(), drawer.count() + accepted));
                 player.setAttached(PLAYER_DATA,
                         new HoardholdPlayerData(data.level(), data.processedBlocks(), drawers));
-                return add;
+                return accepted;
             }
         }
-        if (drawers.size() >= 2) return 0;
         drawers.add(new HoardholdPlayerData.Drawer(offered.copyWithCount(1), accepted));
         player.setAttached(PLAYER_DATA,
                 new HoardholdPlayerData(data.level(), data.processedBlocks(), drawers));
         return accepted;
     }
 
-    /** Replenishes newly available inventory space after use, discard, or transfer. */
+    /** Replenishes newly available inventory space from each identity's independent reserve. */
     public static void refillInventory(ServerPlayer player) {
         if (player == null || getLevel(player) <= 0) return;
         HoardholdPlayerData data = getData(player);
@@ -218,14 +323,14 @@ public final class HoardholdService {
         for (int i = 0; i < remaining.size(); i++) {
             HoardholdPlayerData.Drawer drawer = remaining.get(i);
             int count = drawer.count();
-            while (count > 0) {
+            if (count > 0) {
                 int amount = Math.min(count, drawer.item().getMaxStackSize());
                 ItemStack offered = drawer.item().copyWithCount(amount);
-                int moved = insertIntoMainInventory(player, offered);
-                if (moved <= 0) break;
-                count -= moved;
-                changed = true;
-                if (moved < amount) break;
+                int moved = insertIntoHoardholdInventory(player, offered);
+                if (moved > 0) {
+                    count -= moved;
+                    changed = true;
+                }
             }
             if (count <= 0) remaining.set(i, null);
             else if (count != drawer.count()) remaining.set(i, new HoardholdPlayerData.Drawer(drawer.item(), count));
@@ -236,15 +341,15 @@ public final class HoardholdService {
                     new HoardholdPlayerData(data.level(), data.processedBlocks(), remaining));
             player.getInventory().setChanged();
             player.containerMenu.broadcastChanges();
+            syncInventoryIfChanged(player);
         }
     }
 
     /** Insert reserve items into the 36 main inventory slots only, never armor or offhand. */
     public static int insertIntoMainInventory(ServerPlayer player, ItemStack offered) {
-        if (offered == null || offered.isEmpty()) return 0;
+        if (player == null || offered == null || offered.isEmpty()) return 0;
         int initial = offered.getCount();
         var inventory = player.getInventory();
-
         for (int slot = 0; slot < 36 && !offered.isEmpty(); slot++) {
             ItemStack existing = inventory.getItem(slot);
             if (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, offered)) continue;
@@ -254,7 +359,6 @@ public final class HoardholdService {
             existing.grow(moved);
             offered.shrink(moved);
         }
-
         for (int slot = 0; slot < 36 && !offered.isEmpty(); slot++) {
             if (!inventory.getItem(slot).isEmpty()) continue;
             int moved = Math.min(offered.getCount(), offered.getMaxStackSize());
@@ -264,38 +368,64 @@ public final class HoardholdService {
         return initial - offered.getCount();
     }
 
-    /** Captures marked talent drops: inventory first, then Hoardhold drawers; the rest stays on the ground. */
+    /** Fills one active vanilla slot for this identity; remaining items stay in the reserve. */
+    public static int insertIntoHoardholdInventory(ServerPlayer player, ItemStack offered) {
+        if (player == null || offered == null || offered.isEmpty() || offered.getMaxStackSize() <= 1) return 0;
+        var inventory = player.getInventory();
+        boolean hasMatchingStack = false;
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack existing = inventory.getItem(slot);
+            if (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, offered)) continue;
+            hasMatchingStack = true;
+            int moved = Math.min(Math.max(0, existing.getMaxStackSize() - existing.getCount()), offered.getCount());
+            if (moved > 0) {
+                existing.grow(moved);
+                offered.shrink(moved);
+                return moved;
+            }
+        }
+        if (hasMatchingStack) return 0;
+        for (int slot = 0; slot < 36; slot++) {
+            if (!inventory.getItem(slot).isEmpty()) continue;
+            int moved = Math.min(offered.getCount(), offered.getMaxStackSize());
+            inventory.setItem(slot, offered.copyWithCount(moved));
+            offered.shrink(moved);
+            return moved;
+        }
+        return 0;
+    }
+
+    /** Captures any stackable pickup: one active vanilla stack first, then the per-item reserve. */
     public static boolean handlePickup(ServerPlayer player, ItemEntity entity) {
         if (!canCapture(player, entity)) return false;
         if (entity.hasPickUpDelay() || !GroundItemClumpService.canPlayerPickup(entity, player)) return true;
-
         ItemStack template = entity.getItem();
         int remaining = GroundItemClumpService.totalCount(entity);
         int accepted = 0;
         while (remaining > 0) {
             int amount = Math.min(remaining, template.getMaxStackSize());
             ItemStack offered = template.copyWithCount(amount);
-            int movedToInventory = insertIntoMainInventory(player, offered);
+            int movedToInventory = insertIntoHoardholdInventory(player, offered);
             remaining -= movedToInventory;
             accepted += movedToInventory;
-
-            int movedToDrawers = storeOverflow(player, offered);
-            remaining -= movedToDrawers;
-            accepted += movedToDrawers;
-            if (movedToInventory + movedToDrawers <= 0) break;
+            int movedToStorage = storeOverflow(player, offered);
+            remaining -= movedToStorage;
+            accepted += movedToStorage;
+            if (movedToInventory + movedToStorage <= 0) break;
         }
-
         if (accepted > 0) {
             player.take(entity, accepted);
             player.awardStat(Stats.ITEM_PICKED_UP.get(template.getItem()), accepted);
             player.onItemPickup(entity);
+            player.getInventory().setChanged();
+            player.containerMenu.broadcastChanges();
         }
         GroundItemClumpService.setTotalCount(entity, remaining);
-        if (accepted > 0) sync(player);
+        if (accepted > 0) syncInventoryIfChanged(player);
         return true;
     }
 
-    /** keep_inventory=false drops reserve contents but retains permanent level and processed-block progression. */
+    /** keep_inventory=false drops all reserve stacks but retains permanent Hoardhold progression. */
     public static void onDeath(ServerPlayer player) {
         if (player == null || player.level().getGameRules().get(GameRules.KEEP_INVENTORY)) return;
         dropOverflow(player);
@@ -310,6 +440,7 @@ public final class HoardholdService {
         }
         player.setAttached(PLAYER_DATA,
                 new HoardholdPlayerData(data.level(), data.processedBlocks(), List.of()));
+        syncInventoryIfChanged(player);
     }
 
     static void setProgressForGameTest(ServerPlayer player, int level, int processedBlocks) {
@@ -328,5 +459,9 @@ public final class HoardholdService {
 
     static void dropOverflowForGameTest(ServerPlayer player, boolean keepInventory) {
         if (!keepInventory) dropOverflow(player);
+    }
+
+    static int maxTotalForLevelForGameTest(int level, ItemStack stack) {
+        return capacityForLevel(level, stack);
     }
 }

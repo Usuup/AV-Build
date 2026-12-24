@@ -113,7 +113,7 @@ public final class TalentNodeInfoPanel {
         List<Component> content;
         if (mode == TalentNodeInfoPanelState.Mode.FULL_DESCRIPTION) {
             content = TalentNodeTooltipFormatter.formatDescription(holder);
-        } else if ("talent_tree/skill/utility/hoardhold".equals(holder.id().getPath())) {
+        } else if (holder.id().getPath().startsWith("talent_tree/skill/utility/hoardhold_")) {
             content = TalentNodeTooltipFormatter.formatHoardholdRequirements(HoardholdClientState.get());
         } else {
             content = TalentNodeTooltipFormatter.formatRequirements(holder, progress);

@@ -1,3 +1,7 @@
+## [3.0.0-A8] — UUID Hoardhold Inventory Reserve (24 December 2026)
+
+**Status: implementation prepared; CI verification pending.** Hoardhold is now represented by seven sequential Talent nodes. Its persistent player attachment stores unlimited exact item/component identities with a separate integer reserve count and one-count ItemStack templates. All stackable ground pickups can overflow into a per-item reserve; non-stackable items are rejected. Capacity scales from 2x to 8x each item's base stack size, inventory ItemStacks remain vanilla-valid, and reserve items refill available inventory slots after use/placement. Added changed-only per-player inventory synchronization, two-line item tooltips, and a compact held-item HUD aligned to the Lunge HUD. Death drops follow keep_inventory. Added GameTests for capacity, item identity, refill, serialization-safe counts, display formatting, death handling, and UUID isolation.
+
 ## [3.0.0-A7] — Stable Utility Baseline, Ground Item Clumps & Hoardhold (24 December 2026)
 
 **Status: OWNER-APPROVED BASELINE EXTENDED WITH NEW FEATURES.** The stable starting snapshot is `d2c77518f7a4c549a26d95e8422da2171892d21b`, preserving Harvester, Smart Mine Selector (SMS), Timber, Veinminer, Broadwork, compact hover tooltips, and the scrollable lower-right Talent information panel. The A7 candidate extends that baseline with:

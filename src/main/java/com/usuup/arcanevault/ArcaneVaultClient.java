@@ -36,6 +36,7 @@ public final class ArcaneVaultClient implements ClientModInitializer {
         ToolTalentPreviewRenderer.register();
         OathboundQuestClientNetworking.register();
         OathstrikeHud.register();
+        HoardholdHud.register();
         OathvolleyHud.register();
         LeylineHud.register();
         QuarryHud.register();
@@ -55,6 +56,8 @@ public final class ArcaneVaultClient implements ClientModInitializer {
             appendOathboundQuestTooltip(stack, lines);
             appendOathstrikeTooltip(stack, lines);
             removeDuplicateOathstrikeTooltipLines(stack, lines);
+            HoardholdInventoryPayload.Entry entry = HoardholdClientState.find(stack);
+            lines.addAll(HoardholdDisplayFormatter.formatTooltip(stack, entry));
 
         });
     }

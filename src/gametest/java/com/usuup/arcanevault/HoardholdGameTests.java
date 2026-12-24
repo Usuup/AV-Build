@@ -122,7 +122,7 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void hoardholdPickupCapturesOnlyTaggedTalentMaterialOverflow(GameTestHelper h) {
+    public void hoardholdPickupCapturesAnyStackableOverflow(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         HoardholdService.setProgressForGameTest(player, 1, 128);
@@ -147,7 +147,7 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
                         && GroundItemClumpService.totalCountForGameTest(pile) == 384
                         && pile.getItem().getCount() >= 1
                         && pile.getItem().getCount() <= pile.getItem().getMaxStackSize(),
-                "Hoardhold must capture only its 128-item capacity and leave the 384-item remainder on the ground; removed="
+                "Hoardhold must capture up to this item's 128-item level-one capacity and leave the 384-item remainder on the ground; removed="
                         + pile.isRemoved() + ", stored=" + HoardholdService.storedCount(player)
                         + ", ground=" + GroundItemClumpService.totalCountForGameTest(pile)
                         + ", level=" + HoardholdService.getLevel(player));
@@ -192,21 +192,21 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void hoardholdRejectsFinishedFoodAndAcceptsRawStackableMaterials(GameTestHelper h) {
+    public void hoardholdAcceptsEveryStackableItemAndRejectsNonStackables(GameTestHelper h) {
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         HoardholdService.setProgressForGameTest(player, 1, 128);
-        ItemEntity raw = new ItemEntity(h.getLevel(), player.getX(), player.getY(), player.getZ(),
-                new ItemStack(Items.RAW_IRON, 64));
         ItemEntity cooked = new ItemEntity(h.getLevel(), player.getX(), player.getY(), player.getZ(),
                 new ItemStack(Items.COOKED_BEEF, 64));
-        HoardholdService.markEligibleDrop(raw);
-        HoardholdService.markEligibleDrop(cooked);
-        h.assertTrue(HoardholdService.canCapture(player, raw),
-                "Tagged stackable raw material from a tool Talent must be eligible");
-        h.assertTrue(!HoardholdService.canCapture(player, cooked),
-                "Finished food must never enter Hoardhold reserve drawers, even if a caller marks the drop");
-        h.assertTrue(HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.COOKED_BEEF, 16)) == 0,
-                "Finished food must be rejected by the drawer storage boundary itself");
+        ItemEntity sword = new ItemEntity(h.getLevel(), player.getX(), player.getY(), player.getZ(),
+                new ItemStack(Items.DIAMOND_SWORD));
+        h.assertTrue(HoardholdService.canCapture(player, cooked),
+                "Any stackable item, including finished food, must be eligible for Hoardhold");
+        h.assertTrue(!HoardholdService.canCapture(player, sword),
+                "An item with baseMaxStack == 1 must never enter Hoardhold");
+        h.assertTrue(HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.COOKED_BEEF, 16)) == 16,
+                "Stackable food must be accepted by the reserve storage boundary");
+        h.assertTrue(HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.DIAMOND_SWORD, 1)) == 0,
+                "Non-stackable equipment must be rejected by the reserve storage boundary");
         h.succeed();
     }
 
@@ -255,16 +255,17 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void hoardholdTwoDrawersCapAtLevelCapacityAndRefillInventory(GameTestHelper h) {
+    public void hoardholdUnlimitedItemIdentitiesRefillInventory(GameTestHelper h) {
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         HoardholdService.setProgressForGameTest(player, 1, 128);
         int first = HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.RAW_IRON, 64));
         int second = HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.OAK_LOG, 64));
         int third = HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.DIAMOND, 64));
-        h.assertTrue(first == 64 && second == 64 && third == 0,
-                "Two drawers must accept two component-identical material types and reject a third type");
-        h.assertTrue(HoardholdService.storedCount(player) == 128,
-                "The two drawers must share the active 128-item capacity");
+        h.assertTrue(first == 64 && second == 64 && third == 64,
+                "Every exact item/component identity must receive its own independent reserve");
+        h.assertTrue(HoardholdService.storedCount(player) == 192
+                        && HoardholdService.getData(player).drawers().size() == 3,
+                "Hoardhold must have no two-identity drawer limit or global shared capacity");
 
         fillAllInventorySlots(player);
         player.getInventory().setItem(0, new ItemStack(Items.RAW_IRON,
@@ -272,7 +273,7 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         HoardholdService.refillForGameTest(player);
         h.assertTrue(player.getInventory().getItem(0).getCount() == 64,
                 "A newly opened inventory slot must refill from Hoardhold automatically");
-        h.assertTrue(HoardholdService.storedCount(player) < 128,
+        h.assertTrue(HoardholdService.storedCount(player) < 192,
                 "Refilling inventory must decrement the matching drawer count");
 
         player.getInventory().getItem(0).shrink(1);
@@ -378,6 +379,119 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         h.succeed();
     }
 
+
+    @GameTest
+    public void hoardholdStoresOverflowInsteadOfCreatingExtraInventoryStacks(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        HoardholdService.setProgressForGameTest(player, 1, 128);
+        player.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 64));
+        ItemEntity pickup = new ItemEntity(h.getLevel(), player.getX(), player.getY(), player.getZ(),
+                new ItemStack(Items.DIAMOND, 64));
+        h.getLevel().addFreshEntity(pickup);
+        h.assertTrue(HoardholdService.handlePickup(player, pickup),
+                "Hoardhold must own pickups for stackable items after it is unlocked");
+        h.assertTrue(player.getInventory().getItem(0).getCount() == 64
+                        && player.getInventory().getItem(1).isEmpty(),
+                "Overflow must not be spread into another empty inventory slot");
+        h.assertTrue(HoardholdService.storedCount(player, new ItemStack(Items.DIAMOND)) == 64,
+                "The second vanilla stack must be stored in the UUID-owned reserve");
+        h.succeed();
+    }
+
+    @GameTest
+    public void hoardholdPerItemCapacityScalesFromTwoToEightBaseStacks(GameTestHelper h) {
+        for (int level = 1; level <= 7; level++) {
+            ServerPlayer player = h.makeMockServerPlayerInLevel();
+            HoardholdService.setProgressForGameTest(player, level, 0);
+            ItemStack diamond = new ItemStack(Items.DIAMOND, 1);
+            ItemStack pearl = new ItemStack(Items.ENDER_PEARL, 1);
+            int expected64 = 64 * (level + 1);
+            int expected16 = 16 * (level + 1);
+            h.assertTrue(HoardholdService.maxTotalForLevelForGameTest(level, diamond) == expected64,
+                    "A 64-stack item must have " + (level + 1) + "x capacity at Hoardhold " + level);
+            h.assertTrue(HoardholdService.maxTotalForLevelForGameTest(level, pearl) == expected16,
+                    "A 16-stack item must have " + (level + 1) + "x capacity at Hoardhold " + level);
+            int addedDiamond = 0;
+            while (addedDiamond < expected64) {
+                int offered = Math.min(64, expected64 - addedDiamond);
+                addedDiamond += HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.DIAMOND, offered));
+            }
+            int addedPearl = 0;
+            while (addedPearl < expected16) {
+                int offered = Math.min(16, expected16 - addedPearl);
+                addedPearl += HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.ENDER_PEARL, offered));
+            }
+            h.assertTrue(addedDiamond == expected64 && addedPearl == expected16,
+                    "Both item classes must fill their own per-identity capacity at level " + level);
+            h.assertTrue(HoardholdService.storedCount(player, diamond) == expected64
+                            && HoardholdService.storedCount(player, pearl) == expected16,
+                    "The reserve must preserve exact counts independently for each item identity");
+            h.assertTrue(HoardholdService.getData(player).drawers().stream().allMatch(entry ->
+                            entry.item().getCount() == 1
+                                    && entry.item().getCount() <= entry.item().getMaxStackSize()),
+                    "Every persisted template ItemStack must remain codec-valid at count one");
+        }
+        h.succeed();
+    }
+
+    @GameTest
+    public void hoardholdTooltipAndHudFormattingMatchTheApprovedTextAndLungeHeight(GameTestHelper h) {
+        ItemStack held = new ItemStack(Items.DIAMOND, 32);
+        HoardholdInventoryPayload.Entry entry = new HoardholdInventoryPayload.Entry(held, 64, 64, 128);
+        List<Component> lines = HoardholdDisplayFormatter.formatTooltip(held, entry);
+        h.assertTrue(lines.size() == 2
+                        && lines.get(0).getString().equals("Total Items : 128/128")
+                        && lines.get(1).getString().equals("Total stack : 2 [32/64]"),
+                "Hoardhold tooltip must add exactly the two requested lines and calculate the current stack");
+        h.assertTrue(HoardholdDisplayFormatter.formatHud(entry).equals("Total : 128/128"),
+                "Hoardhold HUD must show the exact compact total format");
+        HoardholdInventoryPayload first = new HoardholdInventoryPayload(List.of(entry));
+        HoardholdInventoryPayload unchanged = new HoardholdInventoryPayload(List.of(
+                new HoardholdInventoryPayload.Entry(held, 64, 64, 128)));
+        HoardholdInventoryPayload changed = new HoardholdInventoryPayload(List.of(
+                new HoardholdInventoryPayload.Entry(held, 64, 63, 128)));
+        h.assertTrue(first.sameValues(unchanged) && !first.sameValues(changed),
+                "Inventory synchronization snapshots must compare item values and only change when counts change");
+        h.assertTrue(HoardholdDisplayFormatter.lungeAlignedHudY(240) == 158
+                        && HoardholdDisplayFormatter.lungeAlignedHudY(240) == ArcaneVaultHudLayout.getLungeHudY(240),
+                "Hoardhold HUD must use exactly the Lunge HUD vertical coordinate");
+        h.succeed();
+    }
+
+    @GameTest
+    public void hoardholdReserveAndLevelAreIsolatedAcrossPlayers(GameTestHelper h) {
+        ServerPlayer first = h.makeMockServerPlayerInLevel();
+        ServerPlayer second = h.makeMockServerPlayerInLevel();
+        HoardholdService.setProgressForGameTest(first, 7, 6144);
+        HoardholdService.setProgressForGameTest(second, 2, 384);
+        HoardholdService.storeOverflowForGameTest(first, new ItemStack(Items.DIAMOND, 64));
+        HoardholdService.storeOverflowForGameTest(second, new ItemStack(Items.ENDER_PEARL, 16));
+        h.assertTrue(HoardholdService.storedCount(first, new ItemStack(Items.DIAMOND)) == 64
+                        && HoardholdService.storedCount(first, new ItemStack(Items.ENDER_PEARL)) == 0,
+                "The first player's reserve must not expose the second player's item data");
+        h.assertTrue(HoardholdService.storedCount(second, new ItemStack(Items.ENDER_PEARL)) == 16
+                        && HoardholdService.storedCount(second, new ItemStack(Items.DIAMOND)) == 0,
+                "The second player's reserve must remain isolated by player UUID");
+        h.succeed();
+    }
+
+    @GameTest
+    public void hoardholdRefillsAfterStackConsumptionWithoutInvalidCounts(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        HoardholdService.setProgressForGameTest(player, 1, 128);
+        HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.OAK_PLANKS, 64));
+        fillAllInventorySlots(player);
+        player.getInventory().setItem(0, new ItemStack(Items.OAK_PLANKS, 64));
+        player.getInventory().getItem(0).shrink(1);
+        HoardholdService.refillForGameTest(player);
+        ItemStack refilled = player.getInventory().getItem(0);
+        h.assertTrue(refilled.is(Items.OAK_PLANKS) && refilled.getCount() == 64
+                        && refilled.getCount() <= refilled.getMaxStackSize(),
+                "A consumed block/item must refill the matching inventory stack from reserve");
+        h.assertTrue(HoardholdService.storedCount(player, refilled) == 63,
+                "Exactly one consumed item must be moved from reserve back into the inventory");
+        h.succeed();
+    }
 
     @GameTest
     public void groundItemClumpLabelUsesWhiteAndGoldWithoutTouchingCustomName(GameTestHelper h) {

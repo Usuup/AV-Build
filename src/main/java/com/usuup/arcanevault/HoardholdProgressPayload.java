@@ -32,7 +32,7 @@ public record HoardholdProgressPayload(
         level = Math.max(0, Math.min(7, level));
         processedBlocks = Math.max(0, Math.min(6144, processedBlocks));
         utilityTalents = Math.max(0, Math.min(5, utilityTalents));
-        storedItems = Math.max(0, Math.min(512, storedItems));
+        storedItems = Math.max(0, Math.min(1_000_000, storedItems));
         capacity = Math.max(0, Math.min(512, capacity));
     }
 

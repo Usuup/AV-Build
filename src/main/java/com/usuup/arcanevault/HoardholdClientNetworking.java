@@ -7,5 +7,7 @@ public final class HoardholdClientNetworking {
     public static void register() {
         ClientPlayNetworking.registerGlobalReceiver(HoardholdProgressPayload.TYPE,
                 (payload, context) -> HoardholdClientState.set(payload));
+        ClientPlayNetworking.registerGlobalReceiver(HoardholdInventoryPayload.TYPE,
+                (payload, context) -> HoardholdClientState.setInventory(payload));
     }
 }

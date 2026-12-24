@@ -1,4 +1,4 @@
-# Ground Item Clumps & Hoardhold — ArcaneVault 3.0.0-A7
+# Ground Item Clumps & Hoardhold — ArcaneVault 3.0.0-A8
 
 ## Ground item clumps
 
@@ -7,7 +7,7 @@
 
 - Active immediately; no Talent unlock or player progression is required.
 - Server-side merge radius: 0.75 blocks horizontally and 0.25 blocks vertically.
-- Merge identity is exact item identity plus exact component equality (`ItemStack.isSameItemSameComponents`). Pickup-target UUID and Hoardhold provenance are also kept separate so item ownership and reserve eligibility are not mixed.
+- Merge identity is exact item identity plus exact component equality (`ItemStack.isSameItemSameComponents`). Pickup-target UUID remains separate from Hoardhold's player-UUID-owned reserve identity.
 - Maximum true pile count: 512.
 - The visible `ItemStack` always stays within `1..getMaxStackSize()`. The true total is stored in a persistent Fabric entity attachment.
 - Picking up a pile offers valid chunks no larger than `getMaxStackSize()`. Any count that cannot fit in the player's inventory remains in the ground entity.
@@ -15,49 +15,35 @@
 
 ## Hoardhold
 
-One Utility Talent node, `talent_tree/skill/utility/hoardhold`, supports seven explicit right-click upgrades. The server validates every request; satisfying requirements never upgrades a level automatically.
+Seven sequential Utility Talent nodes, hoardhold_1 through hoardhold_7, unlock one level at a time by right-clicking the next node after its requirements are met.
 
-| Level | Reserve capacity | Requirements for the next click |
+| Level | Reserve multiplier per item identity | Requirements for the next click |
 |---:|---:|---|
-| 1 | 128 | 2 of the five tool Utility Talents; 128 blocks processed |
-| 2 | 192 | 384 blocks processed; own 1 Bundle |
-| 3 | 256 | 3 tool Utility Talents; 768 blocks processed |
-| 4 | 320 | 1,536 blocks processed; own 1 Chest and 1 Hopper |
-| 5 | 384 | 4 tool Utility Talents; 2,560 blocks processed |
-| 6 | 448 | 4,096 blocks processed; own 1 Shulker Box |
-| 7 | 512 | all 5 tool Utility Talents; 6,144 blocks processed |
+| 1 | 2x base stack | 2 of the five tool Utility Talents; 128 blocks processed |
+| 2 | 3x base stack | 384 blocks processed; own 1 Bundle |
+| 3 | 4x base stack | 3 tool Utility Talents; 768 blocks processed |
+| 4 | 5x base stack | 1,536 blocks processed; own 1 Chest and 1 Hopper |
+| 5 | 6x base stack | 4 tool Utility Talents; 2,560 blocks processed |
+| 6 | 7x base stack | 4,096 blocks processed; own 1 Shulker Box |
+| 7 | 8x base stack | all 5 tool Utility Talents; 6,144 blocks processed |
 
 The five counted tool Talents are Harvester, Smart Mine Selector (SMS), Timber, Veinminer, and Broadwork.
 
-### Reserve drawers and item eligibility
+### UUID-owned reserve storage
 
-- Exactly two drawers are available per player; each drawer holds one exact item/component identity.
-- The capacity values above are the combined item count across both drawers.
-- Only stackable raw-material drops explicitly produced by the five tool Utility Talent processing paths are eligible. Hoardhold rejects stacks with FOOD or CONSUMABLE components, as well as every non-stackable stack; this excludes ready-to-eat food, potions, gear, and unrelated dungeon loot.
-- The drawer attachment stores a one-count template ItemStack plus a separate integer total. No slot or template stores an over-limit ItemStack count.
-- On each server tick, newly available inventory space is replenished from the drawers. This covers item use, discard, and transfers out of the inventory.
-- When `keep_inventory=false`, all drawer contents are emitted as valid ground piles at the death position; the attachment is cleared of drawer contents but keeps the player's Hoardhold level and processed-block progress. When `keep_inventory=true`, drawers remain attached across respawn.
-- If `item_clumps` is active, ground-entity pickup interception is delegated to it to avoid competing with its virtual mega-stack count. Hoardhold's existing drawers and automatic inventory refill remain active; newly picked-up ground materials are not diverted into Hoardhold while that compatibility mode is active.
+- Each player's persistent Fabric attachment owns an independent list of exact item/component identities. There is no two-item drawer limit and no global shared player storage.
+- Every stackable item (baseMaxStack > 1) can be captured from ground pickups. Hoardhold keeps one active vanilla stack for each exact identity; once that stack is full, further identical items go to its reserve instead of spreading across every empty inventory slot. Food and consumables are not excluded. Non-stackable items (baseMaxStack == 1) are never captured.
+- For each exact identity, the reserve ceiling is baseMaxStack multiplied by (Hoardhold level + 1): a 64-stack item progresses from 128 to 512 total items; a 16-stack item progresses from 32 to 128.
+- Inventory ItemStacks remain vanilla-valid. Reserve templates always serialize with count one; the separate integer count stores overflow, so no ItemStack count is forced above the codec range [1;99].
+- Every server tick, newly available main-inventory space is refilled into the active matching stack (or one empty slot if that stack was removed). This replenishes the active stack after block placement or item use until the corresponding reserve is empty.
+- Tooltip lines are added only when the exact item/component identity has a non-empty reserve: Total Items : number/maxnumber and Total stack : total stacks [current stack/base stack].
+- The compact held-item HUD uses the exact Lunge HUD Y coordinate. The server sends the per-item inventory/reserve snapshot only when its values change for that player's UUID.
+- When keep_inventory=false, all remaining reserve entries drop as valid ground stacks; the player's Hoardhold level and processed-block progress remain permanent. With keep_inventory=true, reserve entries persist across respawn.
+- Existing save data using the drawers attachment field remains readable; the list now accepts any number of identities.
 
-### UI and networking
+### GameTest coverage
 
-- Hover tooltip remains compact and only shows the node title plus the Left Shift / Left Ctrl hints.
-- Left Shift uses the advancement's full description.
-- Left Ctrl uses a server-synchronized progress snapshot and renders each requirement as `current/required` in the scrollable lower-right Talent information panel.
-- Right-click sends the requested next level to the server. The server revalidates the current level, Talent unlock count, processed-block count, and required inventory items before changing the persistent attachment.
-
-## GameTest coverage
-
-`HoardholdGameTests` covers:
-- Clumps active without unlock, capped at 512, and component/item identity separation.
-- Entity save/load through the same ValueInput/ValueOutput serialization path used by EntityStorage, while checking the visible stack count remains valid.
-- Runtime compatibility predicate for `item_clumps`.
-- Explicit Level 1–7 click progression, exact capacities, and non-automatic unlocking.
-- Two-drawer capacity, component identity separation, automatic refill after consume/move/discard, and valid template counts.
-- Per-player attachment isolation.
-- Death drops with keep-inventory on/off while retaining permanent progression.
-- Left Ctrl requirement X/N formatting and lower-right panel anchoring.
-
+GameTests cover the seven-level progression, per-item 2x..8x capacities for 64- and 16-stack items, rejection of non-stackables, exact item/component separation, any-stackable pickup capture, refill after count reduction, vanilla-valid ItemStack/template counts, tooltip/HUD formatting and Y alignment, death drops, and per-player attachment isolation.
 
 ## 64-block label rendering update
 

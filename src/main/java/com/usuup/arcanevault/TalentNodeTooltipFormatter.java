@@ -79,7 +79,9 @@ public final class TalentNodeTooltipFormatter {
                 .withStyle(ChatFormatting.YELLOW));
         ArrayList<Component> lines = new ArrayList<>();
         lines.add(Component.literal("Level aktif: " + progress.level() + "/7").withStyle(ChatFormatting.GOLD));
-        lines.add(Component.literal("Cadangan: " + progress.storedItems() + "/" + progress.capacity() + " item")
+        lines.add(Component.literal("Cadangan tersimpan: " + progress.storedItems() + " item")
+                .withStyle(ChatFormatting.AQUA));
+        lines.add(Component.literal("Kapasitas per item: " + (progress.level() + 1) + "x stack dasar")
                 .withStyle(ChatFormatting.AQUA));
         if (progress.level() >= 7) {
             lines.add(Component.literal("Level maksimum tercapai.").withStyle(ChatFormatting.GREEN));

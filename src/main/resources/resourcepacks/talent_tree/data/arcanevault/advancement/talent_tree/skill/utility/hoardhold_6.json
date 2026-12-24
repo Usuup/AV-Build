@@ -1,0 +1,39 @@
+{
+  "parent": "arcanevault:talent_tree/skill/utility/hoardhold_5",
+  "display": {
+    "icon": {
+      "id": "minecraft:chest"
+    },
+    "title": [
+      {
+        "text": "Hoardhold VI",
+        "color": "#D6B56D",
+        "bold": false
+      }
+    ],
+    "description": [
+      {
+        "text": "Memperluas cadangan setiap item stackable hingga 7x kapasitas stack dasarnya.",
+        "color": "#D4D8E8"
+      }
+    ],
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false,
+    "position": {
+      "x": 8,
+      "y": 12
+    }
+  },
+  "criteria": {
+    "unlock": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "requirements": [
+    [
+      "unlock"
+    ]
+  ]
+}

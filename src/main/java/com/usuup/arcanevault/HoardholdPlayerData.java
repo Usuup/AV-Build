@@ -7,7 +7,7 @@ import net.minecraft.world.item.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Persistent player-owned Hoardhold state. Drawer templates always use a vanilla-valid count of one. */
+/** Persistent UUID-owned Hoardhold data. Templates always use vanilla-valid count one. */
 public record HoardholdPlayerData(int level, int processedBlocks, List<Drawer> drawers) {
     public static final Codec<Drawer> DRAWER_CODEC = RecordCodecBuilder.create(i -> i.group(
             ItemStack.CODEC.fieldOf("item").forGetter(Drawer::item),
@@ -23,12 +23,21 @@ public record HoardholdPlayerData(int level, int processedBlocks, List<Drawer> d
     public HoardholdPlayerData {
         level = Math.max(0, Math.min(7, level));
         processedBlocks = Math.max(0, Math.min(6144, processedBlocks));
-        ArrayList<Drawer> valid = new ArrayList<>(2);
+        ArrayList<Drawer> valid = new ArrayList<>();
         if (drawers != null) {
             for (Drawer drawer : drawers) {
-                if (drawer != null && !drawer.item().isEmpty() && drawer.count() > 0 && valid.size() < 2) {
-                    valid.add(drawer);
+                if (drawer == null || drawer.item().isEmpty() || drawer.item().getMaxStackSize() <= 1
+                        || drawer.count() <= 0) continue;
+                boolean merged = false;
+                for (int index = 0; index < valid.size(); index++) {
+                    Drawer existing = valid.get(index);
+                    if (ItemStack.isSameItemSameComponents(existing.item(), drawer.item())) {
+                        valid.set(index, new Drawer(existing.item(), existing.count() + drawer.count()));
+                        merged = true;
+                        break;
+                    }
                 }
+                if (!merged) valid.add(drawer);
             }
         }
         drawers = List.copyOf(valid);
@@ -41,7 +50,8 @@ public record HoardholdPlayerData(int level, int processedBlocks, List<Drawer> d
     public record Drawer(ItemStack item, int count) {
         public Drawer {
             item = item == null || item.isEmpty() ? ItemStack.EMPTY : item.copyWithCount(1);
-            count = item.isEmpty() ? 0 : Math.max(0, Math.min(512, count));
+            int maximum = item.isEmpty() ? 0 : item.getMaxStackSize() * 8;
+            count = item.isEmpty() ? 0 : Math.max(0, Math.min(maximum, count));
         }
     }
 }

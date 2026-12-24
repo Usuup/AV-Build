@@ -105,7 +105,7 @@ public final class ArcaneVault implements ModInitializer {
             OathstrikeProgressionService.syncPlayer(newPlayer);
             SmartMineSelectorService.onRespawn(newPlayer);
             BroadworkService.onRespawn(newPlayer);
-            HoardholdService.sync(newPlayer);
+            HoardholdService.onRespawn(newPlayer);
         });
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
@@ -118,6 +118,7 @@ public final class ArcaneVault implements ModInitializer {
             ToolTalentsService.onDisconnect(handler.getPlayer());
             SmartMineSelectorService.onDisconnect(handler.getPlayer());
             BroadworkService.onDisconnect(handler.getPlayer());
+            HoardholdService.onDisconnect(handler.getPlayer());
         });
 
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
