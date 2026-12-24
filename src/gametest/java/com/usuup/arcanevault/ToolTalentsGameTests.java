@@ -876,7 +876,6 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         BroadworkService.setEnabledForGameTest(player, true);
 
         BlockPos center = h.absolutePos(new BlockPos(4, 1, 4));
-        player.setPos(center.getX() + 0.5D, center.getY() + 8.0D, center.getZ() + 0.5D);
         List<BlockPos> area = BroadworkService.collectAreaForGameTest(center, 0.0F, 60.0F);
         for (BlockPos pos : area) level.setBlock(pos, Blocks.STONE.defaultBlockState(), 3);
         PlayerPlacedBlockData.get(level).add(area.get(1));
@@ -909,7 +908,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         BroadworkService.setEnabledForGameTest(player, true);
 
         BlockPos center = h.absolutePos(new BlockPos(4, 1, 4));
-        player.setPos(center.getX() + 0.5D, center.getY() + 8.0D, center.getZ() + 0.5D);
+        player.setPos(center.getX() + 0.5D, center.getY() + 2.0D, center.getZ() + 0.5D);
         List<BlockPos> area = BroadworkService.collectAreaForGameTest(center, 0.0F, 60.0F);
         for (BlockPos pos : area) {
             level.setBlock(pos, Blocks.OAK_LOG.defaultBlockState(), 3);
