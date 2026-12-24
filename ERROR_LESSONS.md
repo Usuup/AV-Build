@@ -1950,7 +1950,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 ### ArcaneVault 3.0.0-A4 — Broadwork held-mining lifecycle and accumulated progress — Kesalahan ke-AV-039 — 24/12/2026
 
-**Status:** Investigating pending final Build/GameTest evidence. Source implementation is committed on `develop/3.0.0`; do not mark resolved until both CI workflows pass against the exact mirrored source SHA.
+**Status:** RESOLVED for code/test snapshot `c2d7113a2ad693a8da3df5905208ada72ac0e5d1`. AV-Build Build #1162 and GameTest #1008 both passed on mirror `707405f6a6696d33961431a682500ae5a765d8ee`.
 
 1. **Apa yang salah?**
    - The server-only mining interceptor retained a session after vanilla `STOP_DESTROY_BLOCK`, but STOP is the completion of the client's single-block prediction, not a reliable mouse-release signal.
@@ -1975,9 +1975,13 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Ctrl + the remappable Broadwork KeyMapping selects mode cycling; no Ctrl selects ON/OFF toggle.
 
 5. **Verifikasi aktual**
-   - Source commit: `8f17ea73e673e953d54f6806b75e86fe15ede235` (before this documentation-only follow-up).
-   - Build and full GameTests for the final source/mirror snapshot are pending. Record run numbers, profile outcomes, GameTest totals, artifact provenance, and JAR hash here only after they are observed.
-   - Manual client input, Controls remapping, and multiplayer behavior remain separate from CI/GameTest evidence.
+   - Code/test source snapshot: `c2d7113a2ad693a8da3df5905208ada72ac0e5d1`.
+   - AV-Build mirror snapshot: `707405f6a6696d33961431a682500ae5a765d8ee`.
+   - Build #1162 — SUCCESS, release and test-100: https://github.com/Usuup/AV-Build/actions/runs/51520844124.
+   - GameTest #1008 — SUCCESS, **243/243 required tests passed in release and 243/243 in test-100**: https://github.com/Usuup/AV-Build/actions/runs/51520844069.
+   - Earlier test-100 runs #1004, #1005, and #1006 failed only the pre-existing SMS Fortune Gravel drop assertion (zero Flint in the probabilistic fixture); the release profile passed. Run #1007 passed 243/243 in both profiles. The fixture now sets a fixed world RNG seed and explicitly asserts that the SMS queue is complete before reading drops; #1008 passed both profiles.
+   - Build #1162 produced release artifact ID `17742020278` and test-100 artifact ID `17741781103`. JAR hash is recorded after downloading and verifying the final release artifact.
+   - CI verifies server/build behavior, not manual client startup, Controls remapping, or multiplayer playtesting.
 
 6. **Jika hasil tidak sesuai**
    - Inspect the first failing Build or GameTest job log; do not weaken the reciprocal-progress formula or remove the heartbeat lifecycle to satisfy a fixture.
