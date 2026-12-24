@@ -1299,32 +1299,85 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void utilityTalentNodeTooltipHasCompactShiftAndControlViews(GameTestHelper h) {
-        var progress = new UtilityTalentProgressClientState.Snapshot(true, 4, 9, 12, true, 6, false, 1, true);
-        var title = net.minecraft.network.chat.Component.literal("Harvester");
-        var description = net.minecraft.network.chat.Component.literal("Deskripsi lengkap talent");
-        var normal = TalentNodeTooltipFormatter.format(
-                "talent_tree/skill/utility/harvester", title, description, progress, false, false);
-        var full = TalentNodeTooltipFormatter.format(
-                "talent_tree/skill/utility/harvester", title, description, progress, true, false);
-        var requirements = TalentNodeTooltipFormatter.format(
-                "talent_tree/skill/utility/harvester", title, description, progress, false, true);
-        var timberRequirements = TalentNodeTooltipFormatter.format(
-                "talent_tree/skill/utility/timber", net.minecraft.network.chat.Component.literal("Timber"),
-                description, progress, false, true);
-        h.assertTrue(normal.size() == 4 && normal.get(1).getString().contains("Panen")
-                        && normal.get(2).getString().contains("Left Shift")
-                        && normal.get(3).getString().contains("Left Ctrl"),
-                "Default hover must show only title, one-line summary, and two short modifier hints");
-        h.assertTrue(full.size() == 2 && full.get(1).getString().equals("Deskripsi lengkap talent"),
-                "Left Shift hover must show the full description without the requirements list");
-        h.assertTrue(requirements.size() == 3 && requirements.get(2).getString().contains("4/8"),
-                "Left Ctrl hover must show a separate per-criterion count");
-        h.assertTrue(timberRequirements.size() == 4
-                        && timberRequirements.get(2).getString().contains("12/24")
-                        && timberRequirements.get(3).getString().contains("Iron Axe")
-                        && timberRequirements.get(3).getString().contains("Terpenuhi"),
-                "Left Ctrl must separate the block counter from the Iron Axe+ item-status criterion");
+    public void everyTalentTreeNodeUsesCompactTooltipAndSeparateRequirementProgress(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        int tested = 0;
+        for (var holder : level.getServer().getAdvancements().getAllAdvancements()) {
+            if (!"arcanevault".equals(holder.id().getNamespace())
+                    || !holder.id().getPath().startsWith("talent_tree/")) continue;
+            if (holder.value().display().isEmpty()) continue;
+            var display = holder.value().display().orElseThrow();
+            var compact = TalentNodeTooltipFormatter.formatCompact(display.title());
+            h.assertTrue(compact.size() == 3
+                            && compact.get(0).getString().equals(display.title().getString())
+                            && compact.get(1).getString().equals("[Left Shift] Deskripsi lengkap")
+                            && compact.get(2).getString().equals("[Left Ctrl] Persyaratan & progres")
+                            && compact.stream().noneMatch(line -> line.getString().equals(display.description().getString())
+                                    && !display.description().getString().isBlank()),
+                    "Every Talent node must use the same three-line compact hover tooltip: " + holder.id());
+            var progress = player.getAdvancements().getOrStartProgress(holder);
+            var requirements = TalentNodeTooltipFormatter.formatRequirements(holder, progress);
+            int criteriaCount = holder.value().criteria().size();
+            h.assertTrue(criteriaCount == 0
+                            ? requirements.size() == 1 && requirements.get(0).getString().contains("Tidak ada")
+                            : requirements.size() == criteriaCount + 1,
+                    "Ctrl panel must show a separate progress row for each criterion: " + holder.id());
+            var full = TalentNodeTooltipFormatter.formatDescription(holder);
+            h.assertTrue(full.size() == 1 && full.get(0).getString().equals(display.description().getString()),
+                    "Shift panel must read the complete advancement display description: " + holder.id());
+            tested++;
+        }
+        h.assertTrue(tested > 0, "The Talent advancement tree must expose nodes for universal tooltip coverage");
+        h.succeed();
+    }
+
+    @GameTest
+    public void talentNodeInfoPanelAnchorsAndClampsInsideAdvancementFrame(GameTestHelper h) {
+        var normal = TalentNodeInfoPanelLayout.compute(10, 20, 234, 113);
+        h.assertTrue(normal.panelWidth() == TalentNodeInfoPanelLayout.DEFAULT_WIDTH
+                        && normal.panelHeight() == TalentNodeInfoPanelLayout.DEFAULT_HEIGHT
+                        && normal.panelRight() == normal.anchorRight()
+                        && normal.panelBottom() == normal.anchorBottom()
+                        && normal.panelX() >= 10 && normal.panelY() >= 20
+                        && normal.panelRight() <= 244 && normal.panelBottom() <= 133,
+                "Normal panel viewport must keep a stable size and fixed right/bottom anchors inside the frame");
+        var compact = TalentNodeInfoPanelLayout.compute(10, 20, 72, 54);
+        h.assertTrue(compact.panelWidth() <= 72 && compact.panelHeight() <= 54
+                        && compact.panelX() >= 10 && compact.panelY() >= 20
+                        && compact.panelRight() <= 82 && compact.panelBottom() <= 74
+                        && compact.panelRight() == compact.anchorRight()
+                        && compact.panelBottom() == compact.anchorBottom(),
+                "Compact constraints may only move panel left/top edges while retaining its anchors");
+        h.assertTrue(TalentNodeInfoPanelLayout.clampScroll(-40, 200, 60) == 0
+                        && TalentNodeInfoPanelLayout.clampScroll(500, 200, 60) == 140
+                        && TalentNodeInfoPanelLayout.clampScroll(20, 40, 60) == 0,
+                "Panel scroll offset must clamp to [0, contentHeight - viewportHeight]");
+
+        var state = new TalentNodeInfoPanelState();
+        state.update("arcanevault:talent_tree/root", TalentNodeInfoPanelState.Mode.FULL_DESCRIPTION, 240, 60);
+        state.scrollBy(500);
+        h.assertTrue(state.scrollOffset() == 180, "Panel scroll must clamp at the content bottom");
+        state.update("arcanevault:talent_tree/root", TalentNodeInfoPanelState.Mode.FULL_DESCRIPTION, 240, 60);
+        h.assertTrue(state.scrollOffset() == 180, "Same node and modifier must preserve scroll offset");
+        state.update("arcanevault:talent_tree/skill/utility/broadwork",
+                TalentNodeInfoPanelState.Mode.FULL_DESCRIPTION, 240, 60);
+        h.assertTrue(state.scrollOffset() == 0, "Changing hovered node must reset scroll to zero");
+        state.scrollBy(45);
+        state.update("arcanevault:talent_tree/skill/utility/broadwork",
+                TalentNodeInfoPanelState.Mode.REQUIREMENTS, 240, 60);
+        h.assertTrue(state.scrollOffset() == 0, "Changing Shift/Ctrl mode must reset scroll to zero");
+
+        java.util.concurrent.atomic.AtomicInteger receivedWidth = new java.util.concurrent.atomic.AtomicInteger(-1);
+        var wrapped = TalentNodeInfoPanelLayout.wrap(
+                net.minecraft.network.chat.Component.literal("Teks panjang yang harus mengikuti lebar panel"),
+                normal.contentWidth(),
+                (component, width) -> {
+                    receivedWidth.set(width);
+                    return java.util.List.of(component.getString(), "baris kedua");
+                });
+        h.assertTrue(receivedWidth.get() == normal.contentWidth() && wrapped.size() == 2,
+                "Text wrapper must receive the exact inner viewport width (runtime delegates to Font.split)");
         h.succeed();
     }
 

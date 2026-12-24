@@ -1,83 +1,89 @@
 package com.usuup.arcanevault;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.advancements.AdvancementHolder;
+import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 
+/** Presentation-only formatter shared by every node in the ArcaneVault Talent tree. */
 public final class TalentNodeTooltipFormatter {
     private TalentNodeTooltipFormatter() {}
 
-    public static boolean isUtilityNode(String path) {
-        return path != null && switch (path) {
-            case "talent_tree/skill/utility/harvester",
-                 "talent_tree/skill/utility/smart_mine_selector",
-                 "talent_tree/skill/utility/timber",
-                 "talent_tree/skill/utility/veinminer",
-                 "talent_tree/skill/utility/broadwork" -> true;
-            default -> false;
-        };
+    public static boolean isTalentNodePath(String path) {
+        return path != null && path.startsWith("talent_tree/");
     }
 
-    public static List<Component> format(String path, Component title, Component fullDescription,
-                                         UtilityTalentProgressClientState.Snapshot progress,
-                                         boolean leftShiftDown, boolean leftControlDown) {
-        ArrayList<Component> lines = new ArrayList<>();
-        lines.add(title.copy().withStyle(ChatFormatting.GOLD));
-        if (leftShiftDown) {
-            lines.add(fullDescription.copy());
-            return List.copyOf(lines);
+    /** The floating node tooltip is deliberately identical for every Talent node. */
+    public static List<Component> formatCompact(Component title) {
+        return List.of(
+                title.copy().withStyle(ChatFormatting.GOLD),
+                Component.literal("[Left Shift] Deskripsi lengkap").withStyle(ChatFormatting.GRAY),
+                Component.literal("[Left Ctrl] Persyaratan & progres").withStyle(ChatFormatting.DARK_GRAY)
+        );
+    }
+
+    /** Returns the complete localized description from the advancement display data. */
+    public static List<Component> formatDescription(AdvancementHolder holder) {
+        if (holder == null || holder.value().display().isEmpty()) {
+            return List.of(Component.literal("Tidak ada deskripsi tambahan."));
         }
-        if (leftControlDown) {
-            lines.add(Component.literal("Persyaratan & progres").withStyle(ChatFormatting.YELLOW));
-            if (progress == null || !progress.available()) {
-                lines.add(Component.literal("Menunggu sinkronisasi server...").withStyle(ChatFormatting.DARK_GRAY));
-                return List.copyOf(lines);
-            }
-            switch (path) {
-                case "talent_tree/skill/utility/harvester" ->
-                        lines.add(line("Panen tanaman matang manual memakai Hoe", progress.harvester(), 8));
-                case "talent_tree/skill/utility/smart_mine_selector" ->
-                        lines.add(line("Blok dari tag SMS dengan tool sesuai blok", progress.smartMineSelector(), 16));
-                case "talent_tree/skill/utility/timber" -> {
-                    lines.add(line("Log ditebang memakai Axe", progress.timber(), 24));
-                    lines.add(status("Memiliki Iron Axe atau tier lebih tinggi", progress.ironAxe()));
-                }
-                case "talent_tree/skill/utility/veinminer" -> {
-                    lines.add(line("Ore ditambang memakai Pickaxe", progress.veinminer(), 24));
-                    lines.add(status("Memiliki Iron Pickaxe atau tier lebih tinggi", progress.ironPickaxe()));
-                }
-                case "talent_tree/skill/utility/broadwork" -> {
-                    lines.add(line("Talent Utility lain terbuka", progress.broadworkTalents(), 2));
-                    lines.add(status("Memiliki Pickaxe/Axe/Shovel/Hoe", progress.broadworkTool()));
-                }
-                default -> { }
-            }
-            return List.copyOf(lines);
+        Component description = holder.value().display().orElseThrow().description();
+        if (description.getString().isBlank()) {
+            return List.of(Component.literal("Tidak ada deskripsi tambahan."));
+        }
+        return List.of(description.copy());
+    }
+
+    /** Each criterion is shown separately using the player's vanilla advancement progress. */
+    public static List<Component> formatRequirements(AdvancementHolder holder, AdvancementProgress progress) {
+        if (holder == null) return List.of(Component.literal("Data advancement tidak tersedia."));
+        List<String> criteria = holder.value().criteria().keySet().stream()
+                .sorted(Comparator.naturalOrder()).toList();
+        if (criteria.isEmpty()) return List.of(Component.literal("Tidak ada persyaratan tambahan."));
+
+        int completed = 0;
+        for (String criterion : criteria) {
+            var criterionProgress = progress == null ? null : progress.getCriterion(criterion);
+            if (criterionProgress != null && criterionProgress.isDone()) completed++;
         }
 
-        String summary = switch (path) {
-            case "talent_tree/skill/utility/harvester" -> "Panen tanaman matang yang terhubung memakai Hoe.";
-            case "talent_tree/skill/utility/smart_mine_selector" -> "Pilih blok sisipan yang terhubung dengan tool yang sesuai.";
-            case "talent_tree/skill/utility/timber" -> "Tebang jaringan log dan foliage dengan Axe.";
-            case "talent_tree/skill/utility/veinminer" -> "Tambang ore sejenis yang saling terhubung.";
-            case "talent_tree/skill/utility/broadwork" -> "Hancurkan bidang 3x3 dengan tool yang cocok.";
-            default -> "";
-        };
-        lines.add(Component.literal(summary).withStyle(ChatFormatting.GRAY));
-        lines.add(Component.literal("Tahan Left Shift: deskripsi lengkap").withStyle(ChatFormatting.DARK_GRAY));
-        lines.add(Component.literal("Tahan Left Ctrl: persyaratan & progres").withStyle(ChatFormatting.DARK_GRAY));
+        ArrayList<Component> lines = new ArrayList<>();
+        if (progress != null && progress.isDone()) {
+            lines.add(Component.literal("Selesai — " + completed + "/" + criteria.size() + " kriteria terpenuhi")
+                    .withStyle(ChatFormatting.GREEN));
+        } else if (progress == null) {
+            lines.add(Component.literal("Progres belum tersinkron — " + completed + "/" + criteria.size())
+                    .withStyle(ChatFormatting.YELLOW));
+        } else {
+            lines.add(Component.literal("Progres: " + completed + "/" + criteria.size() + " kriteria terpenuhi")
+                    .withStyle(ChatFormatting.YELLOW));
+        }
+
+        for (String criterion : criteria) {
+            var criterionProgress = progress == null ? null : progress.getCriterion(criterion);
+            boolean done = criterionProgress != null && criterionProgress.isDone();
+            lines.add(Component.literal(criterionLabel(criterion) + ": "
+                    + (done ? "1/1 — Terpenuhi" : "0/1 — Belum terpenuhi"))
+                    .withStyle(done ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+        }
         return List.copyOf(lines);
     }
 
-    private static Component line(String label, int current, int total) {
-        return Component.literal(label + ": " + Math.max(0, Math.min(current, total)) + "/" + total)
-                .withStyle(ChatFormatting.GRAY);
-    }
-
-    private static Component status(String label, boolean ready) {
-        return Component.literal(label + ": " + (ready ? "Terpenuhi" : "Belum"))
-                .withStyle(ready ? ChatFormatting.GREEN : ChatFormatting.RED);
+    private static String criterionLabel(String criterion) {
+        if (criterion.equals("has_iron_axe")) return "Memiliki Iron Axe atau tier lebih tinggi";
+        if (criterion.equals("has_iron_pickaxe")) return "Memiliki Iron Pickaxe atau tier lebih tinggi";
+        if (criterion.equals("has_tool")) return "Memiliki Pickaxe/Axe/Shovel/Hoe";
+        if (criterion.equals("utility_talent_1")) return "Talent Utility pertama terbuka";
+        if (criterion.equals("utility_talent_2")) return "Talent Utility kedua terbuka";
+        if (criterion.startsWith("harvest_")) return "Panen tanaman matang dengan Hoe #" + criterion.substring(8);
+        if (criterion.startsWith("smart_block_")) return "Gali blok SMS dengan tool sesuai #" + criterion.substring(12);
+        if (criterion.startsWith("log_")) return "Tebang log dengan Axe #" + criterion.substring(4);
+        if (criterion.startsWith("ore_")) return "Tambang ore dengan Pickaxe #" + criterion.substring(4);
+        String words = criterion.replace('_', ' ');
+        return words.isEmpty() ? criterion : Character.toUpperCase(words.charAt(0)) + words.substring(1);
     }
 }

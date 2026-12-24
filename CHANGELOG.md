@@ -463,3 +463,12 @@ The stable baseline is recorded in [docs/RELEASE_2.9.0.md](docs/RELEASE_2.9.0.md
 - Applied the same visibility rule to left-break queue, right-click tool interactions, server preview generation, and client Broadwork preview rendering.
 - Added GameTests for mode cycling, pitch -65°, shallow UP/DOWN hit faces, forced plane overrides, fully blocked and single-corner-visible candidates, and right-click durability behavior.
 - AV-Build Build #1149 and GameTest #995 passed for release and test-100; each GameTest profile passed 241/241 required tests.
+
+
+## ArcaneVault 3.0.0-A6 — Universal Talent node info panel
+
+- Replaced long floating tooltips on every `arcanevault:talent_tree/**` node with the same title + Left Shift / Left Ctrl hints.
+- Added a fixed bottom-left information panel inside the Advancement frame. Shift shows the complete advancement display description; Ctrl lists every criterion and its individual 0/1 state from vanilla client advancement progress.
+- Panel content is wrapped with `Font.split(..., viewportWidth)`, clipped to its viewport, scrollable with the mouse wheel, and displays a thin scrollbar only when content exceeds the viewport. Scroll resets when the hovered node or modifier mode changes.
+- Corrected Broadwork's description to document the AUTO pitch threshold, UP/DOWN hit-face rule, shallow side-face yaw quadrants, and Ctrl + Broadwork keybind override.
+- No talent unlock criteria, progression, rewards, tool requirements, or gameplay mechanics were changed.

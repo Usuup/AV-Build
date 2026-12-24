@@ -13,27 +13,7 @@
     ],
     "description": [
       {
-        "text": "Tipe: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Single-level Talent",
-        "color": "#FFAA00"
-      },
-      {
-        "text": "\nEfek: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Klik kiri memecah hingga 9 blok yang cocok dengan tool. Klik kanan menerapkan interaksi tool vanilla pada hingga 9 blok, termasuk blok yang ditempatkan pemain. Bidang 3x3 mengikuti arah yaw dan pitch kamera: melihat ke bawah membentuk bidang horizontal, sedangkan arah lurus/atas membentuk bidang vertikal. Tidak memerlukan Sneak.",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "\nSyarat: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Buka minimal 2 talent Utility lain (Harvester, Smart Mine Selector, Timber, atau Veinminer). Saat digunakan, tetap wajib memegang Pickaxe, Axe, Shovel, atau Hoe.",
+        "text": "Tipe: Single-level Talent\nEfek: Klik kiri memecah hingga 9 blok yang cocok dengan tool. Klik kanan menerapkan interaksi tool vanilla pada hingga 9 blok, termasuk blok yang ditempatkan pemain. Mode AUTO membentuk bidang HORIZONTAL saat |pitch| >= 45 derajat atau ketika membidik muka UP/DOWN. Pada sisi samping dengan pitch landai, bidang menjadi VERTICAL dan mengikuti empat kuadran yaw. Mode orientasi dapat diganti melalui Ctrl + keybind Broadwork. Tidak memerlukan Sneak.\nSyarat: Buka minimal 2 talent Utility lain (Harvester, Smart Mine Selector, Timber, atau Veinminer). Saat digunakan, tetap wajib memegang Pickaxe, Axe, Shovel, atau Hoe.",
         "color": "#D4D8E8"
       }
     ],
