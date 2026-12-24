@@ -4,7 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.util.LightCoordsUtil;
+import org.joml.Matrix4f;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -40,7 +41,7 @@ public final class GroundItemClumpRenderer {
                         entityPos.y + target.getBbHeight() + 0.35D - cameraPos.y,
                         entityPos.z - cameraPos.z
                 );
-                poseStack.mulPose(camera.orientation);
+                poseStack.mulPose(new Matrix4f().rotation(camera.orientation));
                 poseStack.scale(0.025F, -0.025F, 0.025F);
 
                 float halfWidth = minecraft.font.width(label.getVisualOrderText()) * 0.5F;
@@ -50,7 +51,7 @@ public final class GroundItemClumpRenderer {
                 collector.submitTextBackground(
                         poseStack, -halfWidth - 1.0F, -1.0F, halfWidth + 1.0F, 8.0F,
                         GroundItemClumpLabelFormatter.LABEL_BACKGROUND_ARGB,
-                        Font.DisplayMode.SEE_THROUGH, LightTexture.FULL_BRIGHT);
+                        Font.DisplayMode.SEE_THROUGH, LightCoordsUtil.FULL_BRIGHT);
                 collector.submitText(
                         poseStack, -halfWidth, 0.0F, label.getVisualOrderText(), false,
                         Font.DisplayMode.SEE_THROUGH, LightTexture.FULL_BRIGHT,

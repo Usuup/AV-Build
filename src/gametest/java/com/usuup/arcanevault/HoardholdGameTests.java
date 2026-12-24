@@ -14,6 +14,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.network.Connection;
@@ -401,6 +402,7 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
                         && GroundItemClumpLabelFormatter.COUNT_COLOR_ARGB == 0xFFFFAA00
                         && (GroundItemClumpLabelFormatter.COUNT_COLOR_ARGB >>> 24) == 0xFF
                         && GroundItemClumpLabelFormatter.FULL_BRIGHT == 0x00F000F0
+                        && GroundItemClumpLabelFormatter.FULL_BRIGHT == LightCoordsUtil.FULL_BRIGHT
                         && GroundItemClumpLabelFormatter.LABEL_BACKGROUND_ARGB == 0x40000000
                         && (GroundItemClumpLabelFormatter.LABEL_BACKGROUND_ARGB >>> 24) == 0x40,
                 "The quantity suffix must use opaque gold ARGB 0xFFFFAA00 and the renderer must use full-bright packed light");

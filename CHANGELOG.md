@@ -515,5 +515,5 @@ The stable baseline is recorded in [docs/RELEASE_2.9.0.md](docs/RELEASE_2.9.0.md
 - Increased built-in named-loot detection from 8 to 64 blocks while retaining per-ItemEntity eye-to-center line-of-sight raycasts with OUTLINE blocks and Fluid.NONE; player facing direction remains irrelevant.
 - Kept the inclusive 64.0-block boundary and added a regression check for items just beyond the boundary.
 - Verified vanilla ItemEntity client tracking remains six chunks (96 blocks), exceeding the 64-block label radius. The existing START_TRACKING initial payload, authoritative total updates, and client cache lifecycle remain in place.
-- Replaced the normal name-tag text submission with explicit billboard text/background submissions using Font.DisplayMode.SEE_THROUGH and LightTexture.FULL_BRIGHT. This avoids dimming from block light and entity shadows while retaining opaque styled white/gold text and a translucent black backing.
+- Replaced the normal name-tag text submission with explicit billboard text/background submissions using Font.DisplayMode.SEE_THROUGH and LightCoordsUtil.FULL_BRIGHT. This avoids dimming from block light and entity shadows while retaining opaque styled white/gold text and a translucent black backing.
 - Added GameTest coverage for the exact 64.0-block boundary, rejection beyond 64, and the ItemEntity tracking-range prerequisite.
