@@ -76,6 +76,9 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         ServerLevel level = h.getLevel();
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         fillAllInventorySlots(player);
+        h.assertTrue(countEmptyInventorySlots(player) == 0,
+                "Pickup test inventory must have no empty slots; empty=" + countEmptyInventorySlots(player)
+                        + ", size=" + player.getInventory().getContainerSize());
         int max = Items.DIAMOND.getDefaultInstance().getMaxStackSize();
         player.getInventory().setItem(0, new ItemStack(Items.DIAMOND, max - 1));
 
@@ -107,6 +110,9 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         HoardholdService.setProgressForGameTest(player, 1, 128);
         fillAllInventorySlots(player);
 
+        h.assertTrue(countEmptyInventorySlots(player) == 0,
+                "Hoardhold pickup inventory must have no empty slots; empty=" + countEmptyInventorySlots(player)
+                        + ", size=" + player.getInventory().getContainerSize());
         ItemEntity pile = new ItemEntity(level, player.getX(), player.getY(), player.getZ(),
                 new ItemStack(Items.RAW_IRON, 64));
         pile.setNoPickUpDelay();
@@ -293,6 +299,14 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
                         && bounds.panelBottom() == 20 + 240 - TalentNodeInfoPanelLayout.OUTER_MARGIN,
                 "The scrollable information panel must remain anchored to the inner canvas lower-right corner");
         h.succeed();
+    }
+
+    private static int countEmptyInventorySlots(ServerPlayer player) {
+        int empty = 0;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            if (player.getInventory().getItem(slot).isEmpty()) empty++;
+        }
+        return empty;
     }
 
     private static void fillAllInventorySlots(ServerPlayer player) {
