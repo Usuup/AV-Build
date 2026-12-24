@@ -11,7 +11,7 @@
       "com.usuup.arcanevault.OathstrikeGameTests",
       "com.usuup.arcanevault.VoidArenaGameTests",
       "com.usuup.arcanevault.FallenOathkeeperGameTests",
-      "com.usuup.arcanevault.OverworldSanctuaryGameTests",
+      "com.usuup.arcanevault.SanctuaryGameTests",
       "com.usuup.arcanevault.OathkeeperFinalForgingGameTests",
       "com.usuup.arcanevault.ArcaneVault29GameTests",
       "com.usuup.arcanevault.ToolTalentsGameTests",
