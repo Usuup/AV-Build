@@ -419,15 +419,17 @@ public final class BroadworkService {
         // accumulator is complete. Keep the server session and correct the predicted block.
         if (action == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK) {
             MiningSession session = MINING.get(id);
-            if (session == null) return false;
+            if (session == null || !session.origin.equals(pos)) return false;
             player.connection.send(new ClientboundBlockUpdatePacket(
                     session.origin, session.level.getBlockState(session.origin)));
             return true;
         }
         if (action == ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK) {
-            MiningSession old = MINING.remove(id);
-            if (old != null) { clearMiningProgress(player, old); return true; }
-            return false;
+            MiningSession old = MINING.get(id);
+            if (old == null || !old.origin.equals(pos)) return false;
+            MINING.remove(id);
+            clearMiningProgress(player, old);
+            return true;
         }
         if (action != ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK) return MINING.containsKey(id);
         // The mixin runs before vanilla's reach/build-height checks, so repeat the
