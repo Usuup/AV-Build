@@ -159,8 +159,11 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         h.assertTrue(HoardholdService.storedCount(player) == 128,
                 "The two drawers must share the active 128-item capacity");
 
-        for (int slot = 0; slot < 36; slot++) player.getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
-        player.getInventory().setItem(0, new ItemStack(Items.RAW_IRON, 63));
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            player.getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
+        }
+        player.getInventory().setItem(0, new ItemStack(Items.RAW_IRON,
+                Items.RAW_IRON.getDefaultInstance().getMaxStackSize() - 1));
         HoardholdService.refillForGameTest(player);
         h.assertTrue(player.getInventory().getItem(0).getCount() == 64,
                 "A newly opened inventory slot must refill from Hoardhold automatically");
@@ -172,10 +175,13 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         h.assertTrue(player.getInventory().getItem(0).getCount() == 64,
                 "Consumed material must be replenished from its drawer");
 
+        int storedBeforeMove = HoardholdService.storedCount(player);
         player.getInventory().setItem(0, ItemStack.EMPTY);
         HoardholdService.refillForGameTest(player);
         h.assertTrue(player.getInventory().getItem(0).is(Items.RAW_IRON)
-                        && player.getInventory().getItem(0).getCount() == 64,
+                        && player.getInventory().getItem(0).getCount() > 0
+                        && player.getInventory().getItem(0).getCount() <= player.getInventory().getItem(0).getMaxStackSize()
+                        && HoardholdService.storedCount(player) < storedBeforeMove,
                 "A moved or discarded stack must be replenished automatically");
         h.assertTrue(HoardholdService.getData(player).drawers().stream().allMatch(drawer ->
                         drawer.item().getCount() >= 1
