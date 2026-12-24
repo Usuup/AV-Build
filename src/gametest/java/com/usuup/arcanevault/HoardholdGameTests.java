@@ -495,12 +495,14 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         player.setPos(origin.getX() + 0.5D, origin.getY() + 1.0D, origin.getZ() + 0.5D);
         Vec3 eyePos = player.getEyePosition(1.0F);
 
-        ItemEntity at64 = new ItemEntity(level, player.getX(),
-                eyePos.y + GroundItemClumpRaycast.MAX_DISTANCE - 0.125D, player.getZ(),
-                new ItemStack(Items.DIAMOND, 64));
-        ItemEntity beyond64 = new ItemEntity(level, player.getX(),
-                eyePos.y + GroundItemClumpRaycast.MAX_DISTANCE + 0.01D - 0.125D, player.getZ(),
-                new ItemStack(Items.IRON_INGOT, 32));
+        ItemEntity at64 = new ItemEntity(level, eyePos.x + GroundItemClumpRaycast.MAX_DISTANCE,
+                eyePos.y, eyePos.z, new ItemStack(Items.DIAMOND, 64));
+        ItemEntity beyond64 = new ItemEntity(level, eyePos.x + GroundItemClumpRaycast.MAX_DISTANCE + 0.01D,
+                eyePos.y, eyePos.z, new ItemStack(Items.IRON_INGOT, 32));
+        // GameTest starts with only its local chunks loaded; explicitly load the target
+        // chunks so this verifies the 64-block query, not test-harness chunk availability.
+        level.getChunkAt(at64.blockPosition());
+        level.getChunkAt(beyond64.blockPosition());
         boolean addedAt64 = level.addFreshEntity(at64);
         boolean addedBeyond64 = level.addFreshEntity(beyond64);
         double measuredDistance = eyePos.distanceTo(at64.position().add(0.0D, at64.getBbHeight() * 0.5D, 0.0D));
