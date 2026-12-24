@@ -2017,6 +2017,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 - Initial A6 CI compile failed because the implementation used `AdvancementProgress.getCriterionProgress(String)`, which is not the Mojang-mapped method name in Minecraft 26.3.
 - The correct mapped accessor is `getCriterion(String)`; update all progression and GameTest reads to use it.
 - Verify mapped API names against the exact Minecraft version before coding. Do not infer method names from older Yarn/Forge mappings.
+- Fixed in source commit `82928463fabda127fb22a44b6e0058a8d8ed0ec1`; the earlier Build #1165 / GameTest #1011 attempt exposed the bad accessor. Build #1166 and GameTest #1012 then passed in both profiles, with 245/245 required GameTests in release and test-100.
 
 ## Rangkuman & Hubungan Antar-Kesalahan — Broadwork A6
 

@@ -1,12 +1,13 @@
 ## [3.0.0-A6] — Effective-hardness Broadwork and Utility Talent requirements (24 December 2026)
 
-**Status: IMPLEMENTATION COMMITTED — CI verification pending.** Changes are isolated to `develop/3.0.0`; `stable/2.9.0` is not modified.
+**Status: CI VERIFIED.** Build #1166 and GameTest #1012 passed for release and test-100 profiles (245/245 required GameTests in each profile). Changes are isolated to `develop/3.0.0`; `stable/2.9.0` is not modified.
 
 - Broadwork mining now scales vanilla `getDestroyProgress` on both client and server using the reciprocal total-time formula across valid 3×3 cells. Server destruction-stage packets mirror crack progress to the same valid cells; the vanilla target and its surrounding cells complete together without a separate mining accumulator or heartbeat.
 - The nine-cell break completion remains within one server tick after the vanilla target break, retains the multi-point visibility/tool filter, and continues to use `Block.getDrops()` plus the centralized durability guard. The four-tool restriction, orientation modes, no-Sneak behavior, safeplace independence, Silk Touch, and Fortune remain.
 - Utility advancement criteria are now separate and persisted by vanilla advancement progress per player UUID: Harvester 8 mature manual Hoe harvests; SMS 16 tagged blocks with matching Pickaxe/Shovel; Timber 24 logs plus Iron Axe+; Veinminer 24 ores plus Iron Pickaxe+; Broadwork two of the four preceding utility talents plus ownership of one supported tool.
 - Utility node hover tooltips now have compact default, Left Shift full-description, and Left Ctrl per-criterion requirement/progress views.
 - Updated GameTests cover the effective-hardness ratio, mixed soft/hard cells, same-tick plane completion, all five unlock requirements, Harvester Hoe/no-durability behavior, and the three tooltip states.
+- Verification: source implementation commit `82928463fabda127fb22a44b6e0058a8d8ed0ec1`; Build run #1166 (`51528711030`) SUCCESS; GameTest run #1012 (`51528711006`) SUCCESS, 245/245 required tests in release and 245/245 in test-100.
 - No new weapons/armor, workflow files in the source repository, arena NBT, Soul Lantern layout, or source-only `CustomAnvilTransaction.java` changes.
 
 ## [3.0.0-A4] — Broadwork plane selection and held mining lifecycle (24 December 2026)
