@@ -21,7 +21,7 @@ public abstract class SanctuarySpawnExclusionZoneMixin {
                                                         int sourceX, int sourceZ,
                                                         CallbackInfoReturnable<Boolean> cir) {
         boolean sanctuaryExclusion = otherSet.unwrapKey()
-                .map(key -> key.location().equals(SanctuaryService.SPAWN_EXCLUSION_SET_ID))
+                .map(key -> key.identifier().equals(SanctuaryService.SPAWN_EXCLUSION_SET_ID))
                 .orElse(false);
         if (!sanctuaryExclusion) return;
 
