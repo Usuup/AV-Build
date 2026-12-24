@@ -17,6 +17,27 @@ public final class TalentNodeTooltipFormatter {
         return path != null && path.startsWith("talent_tree/");
     }
 
+    /** Legacy compact formatter remains available to regression tests; the live GUI draws a text label instead. */
+    public static List<Component> formatCompact(Component title) {
+        return List.of(
+                title.copy().withStyle(ChatFormatting.GOLD),
+                Component.literal("[Left Shift] Deskripsi lengkap").withStyle(ChatFormatting.GRAY),
+                Component.literal("[Left Ctrl] Persyaratan & progres").withStyle(ChatFormatting.DARK_GRAY)
+        );
+    }
+
+    /** Full localized description retained for existing content-validation tests. */
+    public static List<Component> formatDescription(AdvancementHolder holder) {
+        if (holder == null || holder.value().display().isEmpty()) {
+            return List.of(Component.literal("Tidak ada deskripsi tambahan."));
+        }
+        Component description = holder.value().display().orElseThrow().description();
+        if (description.getString().isBlank()) {
+            return List.of(Component.literal("Tidak ada deskripsi tambahan."));
+        }
+        return List.of(description.copy());
+    }
+
     /** Full ordered panel model: title, progress, description, requirements, then footer status. */
     public static List<Component> composePanelContent(Component title, Component progress,
                                                        Component description, List<Component> requirements,
@@ -119,7 +140,36 @@ public final class TalentNodeTooltipFormatter {
     /** Each criterion is shown separately using the player's vanilla advancement progress. */
     public static List<Component> formatRequirements(AdvancementHolder holder, AdvancementProgress progress) {
         if (holder == null) return List.of(Component.literal("Data advancement tidak tersedia."));
-        return formatCriteria(holder, progress);
+        List<String> criteria = holder.value().criteria().keySet().stream()
+                .sorted(Comparator.naturalOrder()).toList();
+        if (criteria.isEmpty()) return List.of(Component.literal("Tidak ada persyaratan tambahan."));
+
+        int completed = 0;
+        for (String criterion : criteria) {
+            var criterionProgress = progress == null ? null : progress.getCriterion(criterion);
+            if (criterionProgress != null && criterionProgress.isDone()) completed++;
+        }
+
+        ArrayList<Component> lines = new ArrayList<>();
+        if (progress != null && progress.isDone()) {
+            lines.add(Component.literal("Selesai — " + completed + "/" + criteria.size() + " kriteria terpenuhi")
+                    .withStyle(ChatFormatting.GREEN));
+        } else if (progress == null) {
+            lines.add(Component.literal("Progres belum tersinkron — " + completed + "/" + criteria.size())
+                    .withStyle(ChatFormatting.YELLOW));
+        } else {
+            lines.add(Component.literal("Progres: " + completed + "/" + criteria.size() + " kriteria terpenuhi")
+                    .withStyle(ChatFormatting.YELLOW));
+        }
+
+        for (String criterion : criteria) {
+            var criterionProgress = progress == null ? null : progress.getCriterion(criterion);
+            boolean done = criterionProgress != null && criterionProgress.isDone();
+            lines.add(Component.literal((done ? "✓ " : "○ ") + criterionLabel(criterion) + ": "
+                    + (done ? "1/1" : "0/1"))
+                    .withStyle(done ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+        }
+        return List.copyOf(lines);
     }
 
     /** Hoardhold requirements are server-synchronized because its seven levels use custom click-to-unlock progression. */
