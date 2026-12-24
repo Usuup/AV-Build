@@ -860,6 +860,105 @@ def validate_talent_tree(root: Path) -> None:
             f"{base}: obsolete Talent branch must be renamed to Skill")
 
 
+
+def validate_sanctuary_worldgen(root: Path) -> None:
+    """Validate vanilla Sanctuary worldgen resources and the spawn exclusion layout."""
+    data = root / "data" / "arcanevault"
+    pool_path = data / "worldgen" / "template_pool" / "sanctuary.json"
+    pool = require_object(load_json(pool_path), str(pool_path))
+    elements = pool.get("elements")
+    require(isinstance(elements, list) and len(elements) == 1,
+            f"{pool_path}: Sanctuary must use exactly one template element")
+    element = require_object(elements[0].get("element"), f"{pool_path}.elements[0].element")
+    require(element.get("element_type") == "minecraft:single_pool_element"
+            and element.get("location") == "arcanevault:sanctuary"
+            and element.get("projection") == "rigid",
+            f"{pool_path}: expected a rigid single_pool_element referencing arcanevault:sanctuary")
+    require(pool.get("fallback") == "minecraft:empty",
+            f"{pool_path}: fallback must be minecraft:empty")
+
+    structure_path = data / "worldgen" / "structure" / "sanctuary.json"
+    structure = require_object(load_json(structure_path), str(structure_path))
+    require(structure.get("type") == "minecraft:jigsaw"
+            and structure.get("start_pool") == "arcanevault:sanctuary"
+            and structure.get("biomes") == "#arcanevault:has_structure/sanctuary"
+            and structure.get("terrain_adaptation") == "beard_thin"
+            and structure.get("start_height") == {"absolute": -1}
+            and structure.get("project_start_to_heightmap") == "WORLD_SURFACE_WG"
+            and structure.get("size") == 0,
+            f"{structure_path}: invalid vanilla jigsaw, surface-minus-one, or terrain-adaptation settings")
+
+    biome_tag_path = data / "tags" / "worldgen" / "biome" / "has_structure" / "sanctuary.json"
+    biome_tag = require_object(load_json(biome_tag_path), str(biome_tag_path))
+    biome_values = biome_tag.get("values")
+    require(biome_tag.get("replace") is False and isinstance(biome_values, list)
+            and "minecraft:plains" in biome_values and len(biome_values) >= 20,
+            f"{biome_tag_path}: expected a non-empty Overworld land-biome tag")
+    require(not any("ocean" in value or value in ("minecraft:river", "minecraft:frozen_river")
+                    for value in biome_values),
+            f"{biome_tag_path}: ocean or river biomes must not be valid Sanctuary biomes")
+
+    sanctuary_set_path = data / "worldgen" / "structure_set" / "sanctuary.json"
+    sanctuary_set = require_object(load_json(sanctuary_set_path), str(sanctuary_set_path))
+    placement = require_object(sanctuary_set.get("placement"), f"{sanctuary_set_path}.placement")
+    exclusion = require_object(placement.get("exclusion_zone"), f"{sanctuary_set_path}.placement.exclusion_zone")
+    require(placement.get("type") == "minecraft:random_spread"
+            and placement.get("spacing") == 96
+            and placement.get("separation") == 24
+            and placement.get("spread_type") == "triangular"
+            and exclusion == {"other_set": "arcanevault:spawn_exclusion", "chunk_count": 16},
+            f"{sanctuary_set_path}: Sanctuary must use random_spread and the vanilla spawn exclusion zone")
+
+    spawn_set_path = data / "worldgen" / "structure_set" / "spawn_exclusion.json"
+    spawn_set = require_object(load_json(spawn_set_path), str(spawn_set_path))
+    spawn_placement = require_object(spawn_set.get("placement"), f"{spawn_set_path}.placement")
+    require(spawn_placement.get("type") == "minecraft:concentric_rings"
+            and spawn_placement.get("distance") == 2
+            and spawn_placement.get("spread") == 8
+            and spawn_placement.get("count") == 143
+            and spawn_placement.get("preferred_biomes") == "#minecraft:is_overworld",
+            f"{spawn_set_path}: concentric-ring anchor layout no longer covers the 1,000-block spawn safety radius")
+
+    anchor_path = data / "worldgen" / "structure" / "spawn_exclusion_anchor.json"
+    anchor = require_object(load_json(anchor_path), str(anchor_path))
+    require(anchor.get("type") == "minecraft:jigsaw"
+            and anchor.get("biomes") == "#arcanevault:never_generate"
+            and anchor.get("start_pool") == "minecraft:empty",
+            f"{anchor_path}: spawn exclusion anchors must be non-generating vanilla structures")
+    never_generate_path = data / "tags" / "worldgen" / "biome" / "never_generate.json"
+    never_generate = require_object(load_json(never_generate_path), str(never_generate_path))
+    require(never_generate.get("values") == [],
+            f"{never_generate_path}: the spawn exclusion biome tag must remain empty")
+
+    template_path = data / "structure" / "sanctuary.nbt"
+    require(template_path.is_file() and template_path.stat().st_size > 0,
+            f"{template_path}: existing Sanctuary NBT template must be preserved")
+
+    service_path = root.parent / "java" / "com" / "usuup" / "arcanevault" / "SanctuaryService.java"
+    if service_path.is_file():
+        service_text = service_path.read_text(encoding="utf-8")
+        require("placeInWorld" not in service_text and "addFreshEntity" not in service_text
+                and "item_display" not in service_text,
+                f"{service_path}: legacy manual template placement or manual sword-entity creation remains")
+        require("getStructureWithPieceAt" in service_text and "Blocks.CRYING_OBSIDIAN" in service_text
+                and ".isAir()" in service_text and "Blocks.STONE" in service_text,
+                f"{service_path}: dynamic marker detection or air-only stone support logic is missing")
+
+    initializer_path = root.parent / "java" / "com" / "usuup" / "arcanevault" / "ArcaneVault.java"
+    if initializer_path.is_file():
+        initializer_text = initializer_path.read_text(encoding="utf-8")
+        require("SanctuaryService.onPlayerJoin" not in initializer_text,
+                f"{initializer_path}: retired automatic Sanctuary generation hook remains")
+
+    game_test_path = root.parent.parent / "gametest" / "java" / "com" / "usuup" / "arcanevault" / "SanctuaryGameTests.java"
+    if game_test_path.is_file():
+        game_test_text = game_test_path.read_text(encoding="utf-8")
+        require(game_test_text.count("@GameTest") >= 5
+                and "isSpawnExclusionPatternSafeForGameTest" in game_test_text
+                and "ignoreEntities" in game_test_text,
+                f"{game_test_path}: Sanctuary worldgen, entity, spawn, and support GameTests are incomplete")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, default=Path("src/main/resources"),
@@ -909,6 +1008,7 @@ def main() -> int:
     validate_oathstrike_sounds(root)
     validate_wellspring_resources(root)
     validate_talent_tree(root)
+    validate_sanctuary_worldgen(root)
 
     print(f"Validated JSON syntax for {len(json_files)} resource files.")
     print(f"Validated Minecraft enchantment structure including Oathstrike, Oathvolley, Glowcap, Echolocator and Bastion, Magnetism item/Talent resources, Penchant definitions/exclusions, Parry sound resources, loot profile={profile}, embedded build profile, tags, and en_us/id_id translations and registered custom item models.")

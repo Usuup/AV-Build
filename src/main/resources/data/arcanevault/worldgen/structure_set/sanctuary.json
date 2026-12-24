@@ -1,0 +1,19 @@
+{
+  "structures": [
+    {
+      "structure": "arcanevault:sanctuary",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "salt": 1745610,
+    "spacing": 96,
+    "separation": 24,
+    "spread_type": "triangular",
+    "exclusion_zone": {
+      "other_set": "arcanevault:spawn_exclusion",
+      "chunk_count": 16
+    }
+  }
+}

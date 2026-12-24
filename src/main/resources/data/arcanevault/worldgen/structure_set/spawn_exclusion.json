@@ -1,0 +1,16 @@
+{
+  "structures": [
+    {
+      "structure": "arcanevault:spawn_exclusion_anchor",
+      "weight": 1
+    }
+  ],
+  "placement": {
+    "type": "minecraft:concentric_rings",
+    "salt": 1745611,
+    "distance": 2,
+    "spread": 8,
+    "count": 143,
+    "preferred_biomes": "#minecraft:is_overworld"
+  }
+}

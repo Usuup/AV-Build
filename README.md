@@ -190,19 +190,15 @@ Oathstrike holders receive a target-specific attack telegraph for hostile mobs a
 Damaged Heirloom now has a red non-italic name and three requested lore lines. Spawn chat highlights coordinates in aqua bold. Stage 1 v2.6.0 is unchanged except the authorized shared Parry and telegraph path; Stage 3 and Stage 4 remain unimplemented. Automated tests passed 134/134 on the validated runtime snapshot. Manual playtest observations for this update have not yet been supplied.
 
 
-## Overworld Sanctuary — dedicated template and dynamic marker
+## Overworld Sanctuary
 
-The current Sanctuary system uses a separate structure template at `src/main/resources/data/arcanevault/structure/sanctuary.nbt`. It no longer fragments or scatters the old Oathkeeper arena template.
+Sanctuary is registered as a vanilla data-driven jigsaw structure. Its single rigid pool element loads the existing `data/arcanevault/structure/sanctuary.nbt` template, including its saved entities through vanilla structure placement (`ignoreEntities=false` by default). The old deferred chunk generator and manual template block placement are disabled; the structure is now discovered by vanilla `/locate structure arcanevault:sanctuary`.
 
-- The template must contain at least one `minecraft:crying_obsidian` block. The service scans the template palette and chooses the marker nearest the geometric center across X, Y, and Z; no fixed local-Y coordinate is assumed.
-- The marker's world position is the saved Sanctuary center and the only Oathkeeper Gate interaction point. Stage 3 UUID validation, five-Oath quest checks, confirmation, and Void Arena teleport remain in `OathkeeperStage3Service`.
-- The marker must be at least 1,000 horizontal blocks from world spawn. The full candidate footprint must also remain at least 500 blocks from living players, inside the world border and build height.
-- Generation remains lazy: a plan starts within 512 blocks, never force-loads chunks, and waits until all footprint chunks are naturally loaded.
-- Before any block is placed, the complete template footprint is preflighted. One occupied non-replaceable block, fluid, block entity, ore, or existing structure rejects the entire candidate; no partial placement begins.
-- Placement never overwrites existing blocks. Sanctuary does not synthesize Gate pedestals, rune lamps, or a sword display, and does not spawn entity records embedded in the template.
-- The legacy `oathkeeper_arena.nbt` remains unchanged for `VoidArenaService` only. It is not a Sanctuary fallback or a Sanctuary template reference.
-- The new `sanctuary.nbt` asset was not included with the current source snapshot. Until it is added at the exact path above, the service logs a warning and safely leaves Sanctuary generation disabled.
+The Sanctuary structure set uses vanilla `random_spread` placement and a concentric-ring exclusion set around the default world-spawn origin. The exclusion anchors use an empty biome tag and the vanilla empty pool, so they reserve placement space without generating visible structures. The ring coverage and the 16-chunk vanilla exclusion radius keep Sanctuary starts at least 1,000 blocks from the default spawn area.
 
+Gate-marker detection checks the live `minecraft:crying_obsidian` block at its actual world position and confirms that it belongs to the Sanctuary structure. Existing saved anchors remain supported for worlds created by the retired generator. When a loaded Sanctuary base block has air below it, the support pass fills that column with `minecraft:stone` until the first non-air block, without replacing existing terrain.
+
+The commands `/locate structure arcanevault:sanctuary` and `/arcanevault sanctuary locate` both use the vanilla structure registry. The mod command includes a clickable coordinate component that runs the vanilla `/tp` command.
 
 Oathstrike, Fallen Oathkeeper combat, the original arena NBT, and the Void Arena dimension are outside this change.
 

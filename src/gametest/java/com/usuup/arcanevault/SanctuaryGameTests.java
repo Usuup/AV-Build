@@ -1,154 +1,206 @@
 package com.usuup.arcanevault;
 
-import java.lang.reflect.Method;
-import java.util.List;
-
-import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
-import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import net.minecraft.core.BlockPos;
-import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.world.entity.Display;
+import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import net.minecraft.gametest.framework.GameTest;
+import net.minecraft.gametest.framework.GameTestHelper;
 
-public final class SanctuaryGameTests implements CustomTestMethodInvoker {
+import java.io.IOException;
+import java.io.Reader;
+
+public final class SanctuaryGameTests {
+    private static final Identifier SANCTUARY_ID =
+            Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "sanctuary");
+    private static final ResourceKey<Structure> SANCTUARY_KEY =
+            ResourceKey.create(Registries.STRUCTURE, SANCTUARY_ID);
+    private static final ResourceKey<Structure> SPAWN_EXCLUSION_KEY =
+            ResourceKey.create(Registries.STRUCTURE,
+                    Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "spawn_exclusion_anchor"));
+    private static final ResourceKey<StructureSet> SANCTUARY_SET_KEY =
+            ResourceKey.create(Registries.STRUCTURE_SET, SANCTUARY_ID);
+    private static final ResourceKey<StructureSet> SPAWN_EXCLUSION_SET_KEY =
+            ResourceKey.create(Registries.STRUCTURE_SET,
+                    Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "spawn_exclusion"));
+    private static final ResourceKey<StructureTemplatePool> SANCTUARY_POOL_KEY =
+            ResourceKey.create(Registries.TEMPLATE_POOL, SANCTUARY_ID);
+    private static final TagKey<Biome> SANCTUARY_BIOME_TAG =
+            TagKey.create(Registries.BIOME,
+                    Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "has_structure/sanctuary"));
+
+    private SanctuaryGameTests() {
+    }
+
     @GameTest
-    public void sanctuaryAnchorIsSelectedFromCryingObsidianAtItsActualVerticalPosition(GameTestHelper helper) {
-        List<BlockPos> markers = List.of(
-                new BlockPos(1, 2, 1),
-                new BlockPos(4, 8, 4),
-                new BlockPos(7, 1, 7));
-        BlockPos selected = SanctuaryService.selectAnchorLocalForGameTest(markers, 9, 11, 9);
-        helper.assertTrue(new BlockPos(4, 8, 4).equals(selected),
-                "The anchor must be selected from the crying-obsidian marker nearest the template's geometric center, including its actual Y coordinate.");
-        helper.assertTrue(selected.getY() == 8,
-                "Anchor detection must not assume a fixed local Y value.");
+    public static void sanctuaryWorldgenRegistriesAndVanillaLocateAreAvailable(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        var structureRegistry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+        var structureHolder = structureRegistry.get(SANCTUARY_KEY);
+        helper.assertTrue(structureHolder.isPresent(), "arcanevault:sanctuary structure registry entry is missing");
+        helper.assertTrue(structureRegistry.get(SPAWN_EXCLUSION_KEY).isPresent(),
+                "arcanevault:spawn_exclusion_anchor structure registry entry is missing");
+
+        var structureSetRegistry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE_SET);
+        helper.assertTrue(structureSetRegistry.get(SANCTUARY_SET_KEY).isPresent(),
+                "arcanevault:sanctuary structure_set registry entry is missing");
+        helper.assertTrue(structureSetRegistry.get(SPAWN_EXCLUSION_SET_KEY).isPresent(),
+                "arcanevault:spawn_exclusion structure_set registry entry is missing");
+
+        var templatePoolRegistry = level.registryAccess().lookupOrThrow(Registries.TEMPLATE_POOL);
+        helper.assertTrue(templatePoolRegistry.get(SANCTUARY_POOL_KEY).isPresent(),
+                "arcanevault:sanctuary template_pool registry entry is missing");
+
+        var biomeRegistry = level.registryAccess().lookupOrThrow(Registries.BIOME);
+        helper.assertTrue(biomeRegistry.getTagOrEmpty(SANCTUARY_BIOME_TAG).iterator().hasNext(),
+                "arcanevault:has_structure/sanctuary biome tag is missing or empty");
+
+        Holder<Structure> holder = structureHolder.orElseThrow();
+        level.findNearestMapStructure(HolderSet.direct(holder),
+                helper.absolutePos(new BlockPos(0, 1, 0)), 128, false);
         helper.succeed();
     }
 
     @GameTest
-    public void sanctuaryMustBeAtLeastOneThousandBlocksFromWorldSpawn(GameTestHelper helper) {
-        BlockPos spawn = new BlockPos(0, 64, 0);
-        helper.assertTrue(!SanctuaryService.isLocationAllowedForGameTest(
-                        new BlockPos(999, 140, 0), spawn),
-                "A Sanctuary marker 999 horizontal blocks from world spawn must be rejected.");
-        helper.assertTrue(SanctuaryService.isLocationAllowedForGameTest(
-                        new BlockPos(1_000, -20, 0), spawn),
-                "A Sanctuary marker exactly 1,000 horizontal blocks from world spawn must be accepted regardless of Y.");
+    public static void sanctuaryWorldgenJsonUsesSurfaceMinusOneAndRigidTemplate(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        JsonObject structure = readJson(level, "worldgen/structure/sanctuary.json");
+        helper.assertTrue(structure.getAsJsonObject("start_height").get("absolute").getAsInt() == -1,
+                "Sanctuary start_height must be exactly one block below WORLD_SURFACE_WG");
+        helper.assertTrue("WORLD_SURFACE_WG".equals(structure.get("project_start_to_heightmap").getAsString()),
+                "Sanctuary must project its start to WORLD_SURFACE_WG");
+
+        JsonObject pool = readJson(level, "worldgen/template_pool/sanctuary.json");
+        JsonObject element = pool.getAsJsonArray("elements").get(0).getAsJsonObject()
+                .getAsJsonObject("element");
+        helper.assertTrue("minecraft:single_pool_element".equals(element.get("element_type").getAsString()),
+                "Sanctuary template pool must use a single vanilla pool element");
+        helper.assertTrue("arcanevault:sanctuary".equals(element.get("location").getAsString()),
+                "Sanctuary template pool must reference the existing sanctuary.nbt template");
+        helper.assertTrue("rigid".equals(element.get("projection").getAsString()),
+                "Sanctuary template pool projection must remain rigid");
         helper.succeed();
     }
 
     @GameTest
-    public void sanctuaryGenerationUsesStickyFiveHundredTwelveBlockTrigger(GameTestHelper helper) {
-        BlockPos anchor = new BlockPos(8_000, 88, -3_000);
-        BlockPos outside = new BlockPos(8_000, -40, -2_487);
-        BlockPos boundary = new BlockPos(8_000, 240, -2_488);
-        helper.assertTrue(!SanctuaryService.isWithinGenerationDistanceForGameTest(anchor, outside),
-                "A player 513 horizontal blocks away must not start Sanctuary generation.");
-        helper.assertTrue(SanctuaryService.isWithinGenerationDistanceForGameTest(anchor, boundary),
-                "A player exactly 512 horizontal blocks away must start Sanctuary generation.");
+    public static void sanctuarySpawnExclusionKeepsWorldSpawnClearByOneThousandBlocks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        JsonObject sanctuarySet = readJson(level, "worldgen/structure_set/sanctuary.json");
+        JsonObject placement = sanctuarySet.getAsJsonObject("placement");
+        helper.assertTrue("minecraft:random_spread".equals(placement.get("type").getAsString()),
+                "Sanctuary must use vanilla random_spread placement");
+        JsonObject exclusion = placement.getAsJsonObject("exclusion_zone");
+        helper.assertTrue("arcanevault:spawn_exclusion".equals(exclusion.get("other_set").getAsString()),
+                "Sanctuary must use the world-spawn exclusion structure set");
+        helper.assertTrue(exclusion.get("chunk_count").getAsInt() == 16,
+                "Spawn exclusion zone must use the maximum vanilla exclusion radius");
+
+        JsonObject spawnSet = readJson(level, "worldgen/structure_set/spawn_exclusion.json");
+        JsonObject spawnPlacement = spawnSet.getAsJsonObject("placement");
+        helper.assertTrue("minecraft:concentric_rings".equals(spawnPlacement.get("type").getAsString()),
+                "Spawn exclusion anchors must use concentric rings around the worldgen origin");
+        helper.assertTrue(spawnPlacement.get("count").getAsInt() == 143
+                        && spawnPlacement.get("distance").getAsInt() == 2
+                        && spawnPlacement.get("spread").getAsInt() == 8,
+                "Spawn exclusion anchor rings no longer cover the required 1,000-block radius");
+        helper.assertTrue(SanctuaryService.isSpawnExclusionPatternSafeForGameTest(),
+                "Spawn exclusion anchor pattern leaves a gap inside the 1,000-block safety radius");
         helper.succeed();
     }
 
     @GameTest
-    public void sanctuaryKeepsFiveHundredBlockPlayerClearanceFromTheWholeFootprint(GameTestHelper helper) {
-        BlockPos origin = new BlockPos(10_000, 80, -10_000);
-        BlockPos exactlyFiveHundred = new BlockPos(10_000, 80, -9_481);
-        BlockPos fourHundredNinetyNine = new BlockPos(10_000, 80, -9_482);
-        helper.assertTrue(SanctuaryService.isFootprintAtLeastDistanceFromPlayerForGameTest(
-                        origin, 20, 20, exactlyFiveHundred),
-                "A player exactly 500 blocks from the footprint edge is allowed.");
-        helper.assertTrue(!SanctuaryService.isFootprintAtLeastDistanceFromPlayerForGameTest(
-                        origin, 20, 20, fourHundredNinetyNine),
-                "A player 499 blocks from the footprint edge must defer generation.");
+    public static void sanctuaryTemplateKeepsItsEntityAndDoesNotDuplicateTheSwordDisplay(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        StructureTemplateManager manager = level.getServer().getStructureTemplateManager();
+        StructureTemplate template = manager.get(SANCTUARY_ID).orElseThrow(
+                () -> new IllegalStateException("data/arcanevault/structure/sanctuary.nbt is missing"));
+        CompoundTag savedTemplate = template.save(new CompoundTag());
+        ListTag entities = savedTemplate.getListOrEmpty(StructureTemplate.ENTITIES_TAG);
+        helper.assertTrue(!entities.isEmpty(), "Sanctuary template entity list must not be discarded");
+
+        int swordDisplayCount = 0;
+        for (int index = 0; index < entities.size(); index++) {
+            CompoundTag entity = entities.getCompoundOrEmpty(index)
+                    .getCompoundOrEmpty(StructureTemplate.ENTITY_TAG_NBT);
+            if (!"minecraft:item_display".equals(entity.getStringOr("id", ""))) continue;
+            String itemId = entity.getCompoundOrEmpty("item").getStringOr("id", "");
+            if (itemId.endsWith("_sword")) swordDisplayCount++;
+        }
+        helper.assertTrue(swordDisplayCount == 1,
+                "sanctuary.nbt must retain exactly one sword item_display; the generator must not add another");
+        helper.assertTrue(!new StructurePlaceSettings().isIgnoreEntities(),
+                "Vanilla structure placement must keep ignoreEntities=false by default");
         helper.succeed();
     }
 
     @GameTest
-    public void sanctuarySavedDataTracksAnchorAndIncrementalChunkProgress(GameTestHelper helper) {
-        SanctuarySavedData data = SanctuarySavedData.get(helper.getLevel().getServer());
-        BlockPos anchor = new BlockPos(31_117, 91, -27_319);
-        SanctuarySavedData.Site site = new SanctuarySavedData.Site(
-                anchor.getX(), anchor.getY(), anchor.getZ(),
-                anchor.getX() - 4, anchor.getY() - 8, anchor.getZ() - 4,
-                9, 17, 9, 0x5A7C0L, List.of(), false, false, false);
-        helper.assertTrue(data.addSite(site), "A new Sanctuary site and its dynamically resolved anchor must be saved.");
-        helper.assertTrue(data.hasAnchor(anchor), "The saved marker position must be discoverable by exact BlockPos.");
-        helper.assertTrue(data.markGenerationStarted(anchor), "Entering the trigger radius must persist generationStarted.");
-        long chunkKey = SanctuaryService.packChunkForGameTest(-123, 456);
-        helper.assertTrue(data.markChunkGenerated(anchor, chunkKey),
-                "A naturally loaded chunk must be recorded as completed.");
-        helper.assertTrue(data.getSite(anchor).hasCompletedChunk(chunkKey),
-                "Completed chunk progress must survive subsequent server ticks.");
-        helper.assertTrue(!data.markChunkGenerated(anchor, chunkKey),
-                "A completed chunk must not be recorded twice.");
+    public static void sanctuarySupportColumnsFillOnlyAirAndStopAtFirstSolidBlock(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos base = helper.absolutePos(new BlockPos(2, 6, 2));
+        BlockPos firstSolid = base.below(4);
+        level.setBlock(base, Blocks.STONE.defaultBlockState(), 3);
+        level.setBlock(base.below(), Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(base.below(2), Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(base.below(3), Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(firstSolid, Blocks.DEEPSLATE.defaultBlockState(), 3);
+
+        int filled = SanctuaryService.fillSupportColumn(level, base);
+        helper.assertTrue(filled == 3, "Support column must fill every air block below the base");
+        helper.assertTrue(level.getBlockState(base.below()).is(Blocks.STONE)
+                        && level.getBlockState(base.below(2)).is(Blocks.STONE)
+                        && level.getBlockState(base.below(3)).is(Blocks.STONE),
+                "Support column must use minecraft:stone");
+        helper.assertTrue(level.getBlockState(firstSolid).is(Blocks.DEEPSLATE),
+                "Support column must stop at the first non-air block without overwriting it");
         helper.succeed();
     }
 
     @GameTest
-    public void sanctuaryMarkerActivationRequiresRegisteredCryingObsidianAndNeverCreatesSword(GameTestHelper helper) {
-        BlockPos marker = helper.absolutePos(new BlockPos(2, 2, 2));
-        BlockPos unrelated = helper.absolutePos(new BlockPos(5, 2, 2));
-        helper.getLevel().setBlock(marker, Blocks.CRYING_OBSIDIAN.defaultBlockState(), 3);
-        helper.getLevel().setBlock(unrelated, Blocks.CRYING_OBSIDIAN.defaultBlockState(), 3);
+    public static void sanctuaryMarkerDetectionUsesActualCryingObsidianY(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos marker = helper.absolutePos(new BlockPos(2, 9, 2));
+        BlockPos unrelated = helper.absolutePos(new BlockPos(4, 9, 2));
+        level.setBlock(marker, Blocks.CRYING_OBSIDIAN.defaultBlockState(), 3);
+        level.setBlock(unrelated, Blocks.CRYING_OBSIDIAN.defaultBlockState(), 3);
 
-        SanctuarySavedData data = SanctuarySavedData.get(helper.getLevel().getServer());
-        data.addSite(new SanctuarySavedData.Site(marker.getX(), marker.getY(), marker.getZ(),
-                marker.getX(), marker.getY(), marker.getZ(), 1, 1, 1, 1L, List.of(), true, true, true));
-
-        helper.assertTrue(SanctuaryService.isGateAnchorAt(helper.getLevel(), marker),
-                "Only the crying-obsidian block recorded as the Sanctuary structure marker may activate the Oathkeeper entry.");
-        helper.assertTrue(!SanctuaryService.isGateAnchorAt(helper.getLevel(), unrelated),
-                "Unregistered crying obsidian must not be mistaken for a Sanctuary marker.");
-
-        AABB nearby = new AABB(marker.getX() - 4.0D, marker.getY() - 4.0D, marker.getZ() - 4.0D,
-                marker.getX() + 5.0D, marker.getY() + 5.0D, marker.getZ() + 5.0D);
-        helper.assertTrue(helper.getLevel().getEntitiesOfClass(Display.ItemDisplay.class, nearby).isEmpty(),
-                "Sanctuary registration and marker detection must never add or replace a sword display entity.");
+        SanctuarySavedData.Site legacySite = new SanctuarySavedData.Site(
+                marker.getX(), marker.getY(), marker.getZ(),
+                marker.getX(), marker.getY(), marker.getZ(),
+                1, 1, 1, 0L, java.util.List.of(), false, false, false);
+        helper.assertTrue(SanctuarySavedData.get(level.getServer()).addSite(legacySite),
+                "Test legacy marker could not be registered");
+        helper.assertTrue(SanctuaryService.isGateAnchorAt(level, marker),
+                "Crying obsidian marker must be detected at its actual world Y");
+        helper.assertTrue(!SanctuaryService.isGateAnchorAt(level, unrelated),
+                "Unregistered crying obsidian must not be treated as a Sanctuary marker");
         helper.succeed();
     }
 
-    @GameTest
-    public void sanctuaryPlacementOnlyReplacesAirOrReplaceableBlocks(GameTestHelper helper) {
-        helper.assertTrue(SanctuaryService.canReplaceForGameTest(Blocks.AIR.defaultBlockState()),
-                "Air is a valid placement target.");
-        helper.assertTrue(SanctuaryService.canReplaceForGameTest(Blocks.SHORT_GRASS.defaultBlockState()),
-                "Replaceable vegetation may be cleared for authored structure blocks.");
-        helper.assertTrue(!SanctuaryService.canReplaceForGameTest(Blocks.STONE.defaultBlockState()),
-                "Existing terrain blocks must not be overwritten.");
-        helper.assertTrue(!SanctuaryService.canReplaceForGameTest(Blocks.DIAMOND_ORE.defaultBlockState()),
-                "Ores must never be overwritten.");
-        helper.assertTrue(!SanctuaryService.canReplaceForGameTest(Blocks.CRYING_OBSIDIAN.defaultBlockState()),
-                "Existing crying obsidian and player-built marker blocks must be preserved.");
-        helper.succeed();
-    }
-
-    @GameTest
-    public void sanctuaryPreflightRejectsTheEntireSiteIfAnyTargetIsUnsafe(GameTestHelper helper) {
-        List<net.minecraft.world.level.block.state.BlockState> safe = List.of(
-                Blocks.AIR.defaultBlockState(), Blocks.SHORT_GRASS.defaultBlockState());
-        List<net.minecraft.world.level.block.state.BlockState> unsafe = List.of(
-                Blocks.AIR.defaultBlockState(), Blocks.DIAMOND_ORE.defaultBlockState());
-        helper.assertTrue(SanctuaryService.canReplaceAllForGameTest(safe),
-                "A complete template preflight may proceed when every target is air or replaceable vegetation.");
-        helper.assertTrue(!SanctuaryService.canReplaceAllForGameTest(unsafe),
-                "One occupied/ore position must reject the entire site before any chunk is placed.");
-        helper.assertTrue(!SanctuaryService.canReplaceForGameTest(Blocks.WATER.defaultBlockState()),
-                "Existing fluids must be preserved and must reject the candidate.");
-        helper.succeed();
-    }
-
-    @GameTest
-    public void sanctuaryChunkCoordinatesRoundTripForNegativeWorldPositions(GameTestHelper helper) {
-        long key = SanctuaryService.packChunkForGameTest(-321, -654);
-        var unpacked = SanctuaryService.unpackChunkForGameTest(key);
-        helper.assertTrue(unpacked.x() == -321 && unpacked.z() == -654,
-                "Saved chunk progress must preserve signed chunk coordinates.");
-        helper.succeed();
-    }
-
-    @Override
-    public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
-        method.invoke(this, helper);
+    private static JsonObject readJson(ServerLevel level, String path) {
+        Identifier id = Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, path);
+        Resource resource = level.getServer().getResourceManager().getResource(id).orElseThrow(
+                () -> new IllegalStateException("Missing data resource " + id));
+        try (Reader reader = resource.openAsReader()) {
+            return JsonParser.parseReader(reader).getAsJsonObject();
+        } catch (IOException exception) {
+            throw new IllegalStateException("Could not read data resource " + id, exception);
+        }
     }
 }
