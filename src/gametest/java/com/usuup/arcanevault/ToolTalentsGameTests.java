@@ -916,6 +916,9 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
             PlayerPlacedTreeData.get(level).add(pos);
         }
 
+        String visibilityCounts = area.stream().map(pos -> pos.equals(center) ? "center"
+                : pos.toShortString() + "=" + BroadworkService.visibleSampleCountForGameTest(level, player, pos))
+                .collect(java.util.stream.Collectors.joining(", "));
         int changed = BroadworkService.processRightClickForGameTest(
                 player, center, 0.0F, 60.0F, net.minecraft.core.Direction.UP);
         h.assertTrue(changed == 9,
