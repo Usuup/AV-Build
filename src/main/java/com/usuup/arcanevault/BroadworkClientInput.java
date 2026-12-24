@@ -23,9 +23,8 @@ public final class BroadworkClientInput {
             while (toggleKey.consumeClick()) {
                 if (client.player == null || client.level == null
                         || client.gui == null || client.gui.screen() != null) continue;
-                long window = client.getWindow().getWindow();
-                boolean controlDown = InputConstants.isKeyDown(window, InputConstants.KEY_LCONTROL)
-                        || InputConstants.isKeyDown(window, InputConstants.KEY_RCONTROL);
+                boolean controlDown = InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)
+                        || InputConstants.isKeyDown(InputConstants.KEY_RCONTROL);
                 if (controlDown && ClientPlayNetworking.canSend(BroadworkModeCyclePayload.TYPE)) {
                     ClientPlayNetworking.send(new BroadworkModeCyclePayload());
                 } else if (!controlDown && ClientPlayNetworking.canSend(BroadworkTogglePayload.TYPE)) {

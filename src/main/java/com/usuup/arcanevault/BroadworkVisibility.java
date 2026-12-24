@@ -24,12 +24,16 @@ public final class BroadworkVisibility {
         if (level == null || viewer == null || candidate == null || !level.hasChunkAt(candidate)) return 0;
         Vec3 eye = viewer.getEyePosition();
         Vec3 center = Vec3.atCenterOf(candidate);
-        Direction face = Direction.getNearest(eye.x - center.x, eye.y - center.y, eye.z - center.z);
+        double dx = eye.x - center.x, dy = eye.y - center.y, dz = eye.z - center.z;
+        double ax = Math.abs(dx), ay = Math.abs(dy), az = Math.abs(dz);
+        Direction face = ax >= ay && ax >= az ? (dx < 0.0D ? Direction.WEST : Direction.EAST)
+                : ay >= az ? (dy < 0.0D ? Direction.DOWN : Direction.UP)
+                : (dz < 0.0D ? Direction.NORTH : Direction.SOUTH);
         int visible = 0;
         for (Vec3 sample : samplePoints(candidate, face)) {
             BlockHitResult hit = level.clip(new ClipContext(eye, sample,
                     ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE,
-                    net.minecraft.world.level.CollisionContext.of(viewer)));
+                    net.minecraft.world.phys.shapes.CollisionContext.of(viewer)));
             if (hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(candidate)) visible++;
         }
         return visible;
