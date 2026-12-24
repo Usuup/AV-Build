@@ -950,11 +950,15 @@ def validate_sanctuary_worldgen(root: Path) -> None:
                 and "SuggestCommand" in service_text,
                 f"{service_path}: dynamic marker detection or air-only stone support logic is missing")
 
-    exclusion_mixin_path = root.parent / "java" / "com" / "usuup" / "arcanevault" / "mixin" / "SanctuarySpawnExclusionZoneMixin.java"
+    # Source validation runs against src/main/resources, while the release
+    # validation runs against an extracted JAR. The latter contains .class files
+    # at the resource root, not the original Java source tree.
+    exclusion_mixin_source = root.parent / "java" / "com" / "usuup" / "arcanevault" / "mixin" / "SanctuarySpawnExclusionZoneMixin.java"
+    exclusion_mixin_class = root / "com" / "usuup" / "arcanevault" / "mixin" / "SanctuarySpawnExclusionZoneMixin.class"
     mixin_config_path = root / "arcanevault.mixins.json"
-    require(exclusion_mixin_path.is_file()
+    require((exclusion_mixin_source.is_file() or exclusion_mixin_class.is_file())
             and "SanctuarySpawnExclusionZoneMixin" in mixin_config_path.read_text(encoding="utf-8"),
-            f"{exclusion_mixin_path}: live Sanctuary spawn-exclusion mixin is missing from the common mixin config")
+            f"{root}: live Sanctuary spawn-exclusion mixin class is missing or not registered in the common mixin config")
 
     initializer_path = root.parent / "java" / "com" / "usuup" / "arcanevault" / "ArcaneVault.java"
     if initializer_path.is_file():
