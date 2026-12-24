@@ -1,3 +1,7 @@
+## [3.0.0-A7] — Stable Utility Talent & Advancement Panel Baseline (24 December 2026)
+
+**Status: OWNER-APPROVED BASELINE.** The private source branch `develop/3.0.0` records the five tool-utility Talents (Harvester, Smart Mine Selector, Timber, Veinminer, Broadwork) and the universal compact tooltip/scrollable lower-right panel before the ground-item clump and Hoardhold additions. Source snapshot: `9a1e6831844c70c478600fc26050c9eef0e2e353`. Stable branch `stable/2.9.0` remains untouched.
+
 ## [3.0.0-A6] — Effective-hardness Broadwork and Utility Talent requirements (24 December 2026)
 
 **Status: CI VERIFIED.** Build #1166 and GameTest #1012 passed for release and test-100 profiles (245/245 required GameTests in each profile). Changes are isolated to `develop/3.0.0`; `stable/2.9.0` is not modified.
