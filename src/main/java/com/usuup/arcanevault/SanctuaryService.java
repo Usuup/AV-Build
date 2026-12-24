@@ -26,10 +26,21 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
+import net.minecraft.world.level.levelgen.structure.pools.SinglePoolElement;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.WeakHashMap;
 
 public final class SanctuaryService {
     private static final Identifier SANCTUARY_ID =
@@ -44,6 +55,7 @@ public final class SanctuaryService {
     private static final int SPAWN_EXCLUSION_RING_DISTANCE = 2;
     private static final int SPAWN_EXCLUSION_RING_SPREAD = 8;
     private static boolean registered;
+    private static final Map<StructureStart, Optional<BlockPos>> DYNAMIC_ANCHOR_CACHE = new WeakHashMap<>();
 
     private SanctuaryService() {
     }
@@ -135,13 +147,14 @@ public final class SanctuaryService {
         }
 
         Structure sanctuary = getSanctuaryStructure(level);
-        if (sanctuary != null && level.structureManager().getStructureWithPieceAt(
-                pos.getX(), pos.getY(), pos.getZ(), sanctuary) != null) {
-            return true;
-        }
+        StructureStart start = sanctuary == null ? null : level.structureManager().getStructureWithPieceAt(
+                pos.getX(), pos.getY(), pos.getZ(), sanctuary);
+        BlockPos dynamicAnchor = start == null ? null : findDynamicAnchor(level, start);
 
+        // Only the center-most crying-obsidian marker in the transformed template is the Sanctuary anchor.
         // Retain anchors recorded by the retired generator so existing worlds remain usable.
-        return SanctuarySavedData.get(level.getServer()).hasAnchor(pos);
+        return (dynamicAnchor != null && dynamicAnchor.equals(pos))
+                || SanctuarySavedData.get(level.getServer()).hasAnchor(pos);
     }
 
     static BlockPos findNearbyGate(ServerLevel level, ServerPlayer player) {
@@ -162,9 +175,11 @@ public final class SanctuaryService {
                         continue;
                     }
 
-                    boolean belongsToSanctuary = sanctuary != null
-                            && level.structureManager().getStructureWithPieceAt(
-                                    candidate.getX(), candidate.getY(), candidate.getZ(), sanctuary) != null;
+                    StructureStart start = sanctuary == null ? null
+                            : level.structureManager().getStructureWithPieceAt(
+                                    candidate.getX(), candidate.getY(), candidate.getZ(), sanctuary);
+                    boolean belongsToSanctuary = start != null
+                            && candidate.equals(findDynamicAnchor(level, start));
                     if (!belongsToSanctuary && !legacyData.hasAnchor(candidate)) continue;
 
                     double distance = origin.distSqr(candidate);
@@ -176,6 +191,58 @@ public final class SanctuaryService {
             }
         }
         return nearest;
+    }
+
+    private static BlockPos findDynamicAnchor(ServerLevel level, StructureStart start) {
+        Optional<BlockPos> cached = DYNAMIC_ANCHOR_CACHE.get(start);
+        if (cached != null) return cached.orElse(null);
+
+        BlockPos computed = computeDynamicAnchor(level, start);
+        DYNAMIC_ANCHOR_CACHE.put(start, Optional.ofNullable(computed));
+        return computed;
+    }
+
+    private static BlockPos computeDynamicAnchor(ServerLevel level, StructureStart start) {
+        StructureTemplateManager manager = level.getServer().getStructureTemplateManager();
+        List<BlockPos> markers = new ArrayList<>();
+
+        for (StructurePiece structurePiece : start.getPieces()) {
+            if (!(structurePiece instanceof PoolElementStructurePiece poolPiece)
+                    || !(poolPiece.getElement() instanceof SinglePoolElement single)
+                    || !single.getTemplateLocation().equals(SANCTUARY_ID)) {
+                continue;
+            }
+
+            StructureTemplate template = manager.get(single.getTemplateLocation()).orElse(null);
+            if (template == null) continue;
+
+            StructurePlaceSettings settings = new StructurePlaceSettings().setRotation(poolPiece.getRotation());
+            for (StructureTemplate.StructureBlockInfo marker : template.filterBlocks(
+                    poolPiece.getPosition(), settings, Blocks.CRYING_OBSIDIAN, true)) {
+                markers.add(marker.pos().immutable());
+            }
+        }
+
+        return selectDynamicAnchor(markers, start.getBoundingBox());
+    }
+
+    private static BlockPos selectDynamicAnchor(List<BlockPos> markers, BoundingBox bounds) {
+        if (markers == null || markers.isEmpty() || bounds == null) return null;
+
+        double centerX = (bounds.minX() + bounds.maxX()) * 0.5D;
+        double centerY = (bounds.minY() + bounds.maxY()) * 0.5D;
+        double centerZ = (bounds.minZ() + bounds.maxZ()) * 0.5D;
+        return markers.stream().min(Comparator.comparingDouble(pos ->
+                squaredDistance(pos.getX() - centerX, pos.getY() - centerY, pos.getZ() - centerZ)))
+                .orElse(null);
+    }
+
+    static BlockPos selectDynamicAnchorForGameTest(List<BlockPos> markers, BoundingBox bounds) {
+        return selectDynamicAnchor(markers, bounds);
+    }
+
+    private static double squaredDistance(double x, double y, double z) {
+        return x * x + y * y + z * z;
     }
 
     private static void onChunkLoad(ServerLevel level, LevelChunk chunk, boolean generated) {

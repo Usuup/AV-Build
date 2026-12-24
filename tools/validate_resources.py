@@ -941,7 +941,8 @@ def validate_sanctuary_worldgen(root: Path) -> None:
                 and "item_display" not in service_text,
                 f"{service_path}: legacy manual template placement or manual sword-entity creation remains")
         require("getStructureWithPieceAt" in service_text and "Blocks.CRYING_OBSIDIAN" in service_text
-                and ".isAir()" in service_text and "Blocks.STONE" in service_text,
+                and ".isAir()" in service_text and "Blocks.STONE" in service_text
+                and "selectDynamicAnchor" in service_text,
                 f"{service_path}: dynamic marker detection or air-only stone support logic is missing")
 
     initializer_path = root.parent / "java" / "com" / "usuup" / "arcanevault" / "ArcaneVault.java"

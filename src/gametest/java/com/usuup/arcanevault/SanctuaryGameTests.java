@@ -16,6 +16,7 @@ import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
@@ -28,6 +29,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 
 import java.io.IOException;
 import java.io.Reader;
+import java.util.List;
 
 public final class SanctuaryGameTests implements CustomTestMethodInvoker {
     private static final Identifier SANCTUARY_ID =
@@ -168,6 +170,19 @@ public final class SanctuaryGameTests implements CustomTestMethodInvoker {
                 "Support column must use minecraft:stone");
         helper.assertTrue(level.getBlockState(firstSolid).is(Blocks.DEEPSLATE),
                 "Support column must stop at the first non-air block without overwriting it");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void sanctuaryMarkerSelectionUsesTemplateCenterWithoutFixedY(GameTestHelper helper) {
+        BoundingBox bounds = new BoundingBox(0, 0, 0, 20, 80, 20);
+        List<BlockPos> markers = List.of(
+                new BlockPos(1, 1, 1),
+                new BlockPos(10, 39, 10),
+                new BlockPos(19, 79, 19));
+        BlockPos selected = SanctuaryService.selectDynamicAnchorForGameTest(markers, bounds);
+        helper.assertTrue(new BlockPos(10, 39, 10).equals(selected),
+                "Sanctuary marker must be selected by 3D template center, not a fixed Y coordinate");
         helper.succeed();
     }
 
