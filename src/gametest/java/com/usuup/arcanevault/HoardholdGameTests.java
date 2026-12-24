@@ -497,8 +497,10 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
 
         ItemEntity at64 = new ItemEntity(level, eyePos.x + GroundItemClumpRaycast.MAX_DISTANCE,
                 eyePos.y, eyePos.z, new ItemStack(Items.DIAMOND, 64));
+        at64.setPos(at64.getX(), eyePos.y - at64.getBbHeight() * 0.5D, at64.getZ());
         ItemEntity beyond64 = new ItemEntity(level, eyePos.x + GroundItemClumpRaycast.MAX_DISTANCE + 0.01D,
                 eyePos.y, eyePos.z, new ItemStack(Items.IRON_INGOT, 32));
+        beyond64.setPos(beyond64.getX(), eyePos.y - beyond64.getBbHeight() * 0.5D, beyond64.getZ());
         // GameTest starts with only its local chunks loaded; explicitly load the target
         // chunks so this verifies the 64-block query, not test-harness chunk availability.
         level.getChunkAt(at64.blockPosition());
