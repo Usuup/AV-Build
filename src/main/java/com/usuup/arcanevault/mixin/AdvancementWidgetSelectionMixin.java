@@ -7,8 +7,9 @@ import com.usuup.arcanevault.client.AdvancementZoomState;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.advancements.AdvancementWidget;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.resources.Identifier;
-import java.util.Optional;
+import java.util.List;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Constant;
@@ -23,20 +24,25 @@ public abstract class AdvancementWidgetSelectionMixin {
         return AdvancementScreenLayout.visibleHeight();
     }
 
-    /** Replace vanilla's long title/description tooltip on every ArcaneVault Talent node. */
-    @Inject(method = "extractHover", at = @At("TAIL"))
-    private void arcanevault$replaceTalentNodeTooltip(
+    /** Talent nodes render only a compact title beside the hovered node; vanilla tooltip boxes are suppressed. */
+    @Inject(method = "extractHover", at = @At("HEAD"), cancellable = true)
+    private void arcanevault$renderCompactTalentNodeLabel(
             GuiGraphicsExtractor graphics, int xo, int yo, float fade,
             int screenxo, int screenyo, int screenWidth, CallbackInfo ci) {
         AdvancementWidget widget = (AdvancementWidget) (Object) this;
         Identifier id = widget.getAdvancement().id();
         if (!ArcaneVault.MOD_ID.equals(id.getNamespace())
                 || !TalentNodeTooltipFormatter.isTalentNodePath(id.getPath())) return;
+
         float zoom = AdvancementZoomState.getZoom();
-        int tooltipX = screenxo + Math.round((widget.getX() - xo) * zoom) + 24;
-        int tooltipY = screenyo + Math.round((widget.getY() - yo) * zoom) + 24;
-        graphics.setTooltipForNextFrame(Minecraft.getInstance().font,
-                TalentNodeTooltipFormatter.formatCompact(widget.getDisplay().title()),
-                Optional.empty(), tooltipX, tooltipY);
+        int labelX = Math.round(screenxo / zoom + widget.getX() - xo + 26.0F / zoom);
+        int labelY = Math.round(screenyo / zoom + widget.getY() - yo + 5.0F / zoom);
+        int availableWidth = Math.max(24, Math.round((screenWidth - screenxo - 8) / zoom));
+        List<FormattedCharSequence> lines = Minecraft.getInstance().font.split(
+                widget.getDisplay().title(), Math.min(160, availableWidth));
+        if (!lines.isEmpty()) {
+            graphics.text(Minecraft.getInstance().font, lines.get(0), labelX, labelY, 0xFFFFD36A, true);
+        }
+        ci.cancel();
     }
 }

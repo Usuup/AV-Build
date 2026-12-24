@@ -17,60 +17,109 @@ public final class TalentNodeTooltipFormatter {
         return path != null && path.startsWith("talent_tree/");
     }
 
-    /** The floating node tooltip is deliberately identical for every Talent node. */
-    public static List<Component> formatCompact(Component title) {
-        return List.of(
-                title.copy().withStyle(ChatFormatting.GOLD),
-                Component.literal("[Left Shift] Deskripsi lengkap").withStyle(ChatFormatting.GRAY),
-                Component.literal("[Left Ctrl] Persyaratan & progres").withStyle(ChatFormatting.DARK_GRAY)
-        );
+    /** Full ordered panel model: title, progress, description, requirements, then footer status. */
+    public static List<Component> composePanelContent(Component title, Component progress,
+                                                       Component description, List<Component> requirements,
+                                                       Component footerStatus) {
+        ArrayList<Component> result = new ArrayList<>();
+        result.add(title.copy());
+        result.add(progress.copy());
+        result.add(description.copy());
+        result.add(Component.literal("Syarat & progres").withStyle(ChatFormatting.GOLD));
+        result.addAll(requirements);
+        result.add(footerStatus.copy());
+        return List.copyOf(result);
     }
 
-    /** Returns the complete localized description from the advancement display data. */
-    public static List<Component> formatDescription(AdvancementHolder holder) {
+    public static List<Component> formatPanelContent(AdvancementHolder holder, AdvancementProgress progress,
+                                                      HoardholdProgressPayload hoardholdProgress) {
+        if (holder == null) {
+            return composePanelContent(Component.literal("Talent"),
+                    Component.literal("Progres belum tersedia"),
+                    Component.literal("Data node tidak tersedia."),
+                    List.of(Component.literal("Persyaratan tidak tersedia.")),
+                    Component.literal("Status: Tidak tersedia"));
+        }
+
+        String path = holder.id().getPath();
+        boolean hoardhold = path.startsWith("talent_tree/skill/utility/hoardhold_");
+        int hoardholdLevel = hoardhold ? parseHoardholdLevel(path) : 0;
+        boolean unlocked = hoardhold
+                ? hoardholdProgress != null && hoardholdProgress.level() >= hoardholdLevel
+                : progress != null && progress.isDone();
+
+        Component summary;
+        if (hoardhold && hoardholdProgress != null) {
+            summary = unlocked
+                    ? Component.literal("Status: Terbuka").withStyle(ChatFormatting.GREEN)
+                    : Component.literal("Progres: " + hoardholdProgress.level() + "/7 level")
+                            .withStyle(ChatFormatting.YELLOW);
+        } else {
+            summary = formatProgressSummary(holder, progress);
+        }
+
+        Component description = shortDescription(holder);
+        List<Component> requirements = hoardhold
+                ? formatHoardholdRequirements(hoardholdProgress)
+                : formatCriteria(holder, progress);
+        Component footer = unlocked
+                ? Component.literal("Status: Terbuka").withStyle(ChatFormatting.GREEN)
+                : Component.literal("Klik kanan node untuk membuka").withStyle(ChatFormatting.YELLOW);
+        return composePanelContent(holder.value().display().map(d -> d.title()).orElse(Component.literal("Talent")),
+                summary, description, requirements, footer);
+    }
+
+    public static Component formatProgressSummary(AdvancementHolder holder, AdvancementProgress progress) {
+        if (holder == null) return Component.literal("Progres belum tersedia").withStyle(ChatFormatting.GRAY);
+        int total = holder.value().criteria().size();
+        if (progress != null && progress.isDone()) {
+            return Component.literal("Status: Terbuka").withStyle(ChatFormatting.GREEN);
+        }
+        int completed = 0;
+        if (progress != null) {
+            for (String criterion : holder.value().criteria().keySet()) {
+                var criterionProgress = progress.getCriterion(criterion);
+                if (criterionProgress != null && criterionProgress.isDone()) completed++;
+            }
+        }
+        return Component.literal("Progres: " + completed + "/" + total).withStyle(ChatFormatting.YELLOW);
+    }
+
+    private static Component shortDescription(AdvancementHolder holder) {
         if (holder == null || holder.value().display().isEmpty()) {
-            return List.of(Component.literal("Tidak ada deskripsi tambahan."));
+            return Component.literal("Tidak ada deskripsi tambahan.").withStyle(ChatFormatting.GRAY);
         }
-        Component description = holder.value().display().orElseThrow().description();
-        if (description.getString().isBlank()) {
-            return List.of(Component.literal("Tidak ada deskripsi tambahan."));
+        String description = holder.value().display().orElseThrow().description().getString().trim();
+        if (description.isEmpty()) return Component.literal("Tidak ada deskripsi tambahan.").withStyle(ChatFormatting.GRAY);
+        int end = -1;
+        for (int i = 0; i < description.length(); i++) {
+            char c = description.charAt(i);
+            if (c == '.' || c == '!' || c == '?') { end = i + 1; break; }
         }
-        return List.of(description.copy());
+        if (end > 0 && end < description.length()) description = description.substring(0, end);
+        return Component.literal(description).withStyle(ChatFormatting.GRAY);
+    }
+
+    private static List<Component> formatCriteria(AdvancementHolder holder, AdvancementProgress progress) {
+        if (holder == null) return List.of(Component.literal("Data advancement tidak tersedia."));
+        List<String> criteria = holder.value().criteria().keySet().stream()
+                .sorted(Comparator.naturalOrder()).toList();
+        if (criteria.isEmpty()) return List.of(Component.literal("Tidak ada persyaratan tambahan."));
+        ArrayList<Component> lines = new ArrayList<>();
+        for (String criterion : criteria) {
+            var criterionProgress = progress == null ? null : progress.getCriterion(criterion);
+            boolean done = criterionProgress != null && criterionProgress.isDone();
+            lines.add(Component.literal((done ? "✓ " : "○ ") + criterionLabel(criterion) + ": "
+                    + (done ? "1/1" : "0/1"))
+                    .withStyle(done ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+        }
+        return List.copyOf(lines);
     }
 
     /** Each criterion is shown separately using the player's vanilla advancement progress. */
     public static List<Component> formatRequirements(AdvancementHolder holder, AdvancementProgress progress) {
         if (holder == null) return List.of(Component.literal("Data advancement tidak tersedia."));
-        List<String> criteria = holder.value().criteria().keySet().stream()
-                .sorted(Comparator.naturalOrder()).toList();
-        if (criteria.isEmpty()) return List.of(Component.literal("Tidak ada persyaratan tambahan."));
-
-        int completed = 0;
-        for (String criterion : criteria) {
-            var criterionProgress = progress == null ? null : progress.getCriterion(criterion);
-            if (criterionProgress != null && criterionProgress.isDone()) completed++;
-        }
-
-        ArrayList<Component> lines = new ArrayList<>();
-        if (progress != null && progress.isDone()) {
-            lines.add(Component.literal("Selesai — " + completed + "/" + criteria.size() + " kriteria terpenuhi")
-                    .withStyle(ChatFormatting.GREEN));
-        } else if (progress == null) {
-            lines.add(Component.literal("Progres belum tersinkron — " + completed + "/" + criteria.size())
-                    .withStyle(ChatFormatting.YELLOW));
-        } else {
-            lines.add(Component.literal("Progres: " + completed + "/" + criteria.size() + " kriteria terpenuhi")
-                    .withStyle(ChatFormatting.YELLOW));
-        }
-
-        for (String criterion : criteria) {
-            var criterionProgress = progress == null ? null : progress.getCriterion(criterion);
-            boolean done = criterionProgress != null && criterionProgress.isDone();
-            lines.add(Component.literal(criterionLabel(criterion) + ": "
-                    + (done ? "1/1 — Terpenuhi" : "0/1 — Belum terpenuhi"))
-                    .withStyle(done ? ChatFormatting.GREEN : ChatFormatting.GRAY));
-        }
-        return List.copyOf(lines);
+        return formatCriteria(holder, progress);
     }
 
     /** Hoardhold requirements are server-synchronized because its seven levels use custom click-to-unlock progression. */
@@ -98,14 +147,18 @@ public final class TalentNodeTooltipFormatter {
             case 6 -> { addRequirement(lines, "Blok diproses dengan Talent Utility", progress.processedBlocks(), 4096); addRequirement(lines, "Memiliki Shulker Box", progress.shulkerBox() ? 1 : 0, 1); }
             case 7 -> { addRequirement(lines, "Talent Utility terbuka", progress.utilityTalents(), 5); addRequirement(lines, "Blok diproses dengan Talent Utility", progress.processedBlocks(), 6144); }
         }
-        lines.add(Component.literal("Klik kanan node untuk membeli level berikutnya setelah semua syarat terpenuhi.")
-                .withStyle(ChatFormatting.DARK_GRAY));
         return List.copyOf(lines);
+    }
+
+    private static int parseHoardholdLevel(String path) {
+        try { return Integer.parseInt(path.substring(path.lastIndexOf('_') + 1)); }
+        catch (RuntimeException ignored) { return 0; }
     }
 
     private static void addRequirement(List<Component> lines, String label, int current, int required) {
         boolean complete = current >= required;
-        lines.add(Component.literal(label + ": " + Math.min(current, required) + "/" + required)
+        lines.add(Component.literal((complete ? "✓ " : "○ ") + label + ": "
+                + Math.min(current, required) + "/" + required)
                 .withStyle(complete ? ChatFormatting.GREEN : ChatFormatting.GRAY));
     }
 

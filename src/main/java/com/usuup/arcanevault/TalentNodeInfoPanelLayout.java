@@ -6,10 +6,11 @@ import java.util.List;
 /** Pure layout/state math for the Talent node information panel; safe for server GameTests. */
 public final class TalentNodeInfoPanelLayout {
     public static final int DEFAULT_WIDTH = 168;
-    public static final int DEFAULT_HEIGHT = 96;
+    public static final int DEFAULT_HEIGHT = 112;
     public static final int OUTER_MARGIN = 4;
     public static final int INNER_PADDING = 6;
     public static final int HEADER_HEIGHT = 24;
+    public static final int FOOTER_HEIGHT = 14;
     public static final int SCROLLBAR_WIDTH = 4;
     public static final int LINE_HEIGHT = 9;
 
@@ -22,6 +23,7 @@ public final class TalentNodeInfoPanelLayout {
         public int contentWidth() { return viewportWidth; }
         public int panelRight() { return panelX + panelWidth; }
         public int panelBottom() { return panelY + panelHeight; }
+        public int footerY() { return panelBottom() - FOOTER_HEIGHT; }
         public boolean containsViewport(double x, double y) {
             return x >= viewportX && y >= viewportY
                     && x < viewportX + viewportWidth && y < viewportY + viewportHeight;
@@ -41,11 +43,9 @@ public final class TalentNodeInfoPanelLayout {
         int x = Math.max(insideLeft + marginX, anchorRight - width);
         int y = Math.max(insideTop + marginY, anchorBottom - height);
         int viewportX = x + Math.min(INNER_PADDING, Math.max(0, width - 1));
-        int viewportY = y + Math.min(HEADER_HEIGHT, Math.max(0, height - 1));
-        int viewportWidth = Math.max(1, width - Math.min(
-                INNER_PADDING * 2 + SCROLLBAR_WIDTH + 2, Math.max(0, width - 1)));
-        int viewportHeight = Math.max(1, height - Math.min(
-                HEADER_HEIGHT + INNER_PADDING, Math.max(0, height - 1)));
+        int viewportY = y + HEADER_HEIGHT;
+        int viewportWidth = Math.max(1, width - INNER_PADDING * 2 - SCROLLBAR_WIDTH - 2);
+        int viewportHeight = Math.max(1, height - HEADER_HEIGHT - FOOTER_HEIGHT - INNER_PADDING);
         int scrollbarX = x + Math.max(0, width - INNER_PADDING - 2);
         return new Bounds(x, y, width, height, anchorRight, anchorBottom,
                 viewportX, viewportY, viewportWidth, viewportHeight, scrollbarX);

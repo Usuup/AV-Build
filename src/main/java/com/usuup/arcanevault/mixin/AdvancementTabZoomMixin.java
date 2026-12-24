@@ -137,7 +137,7 @@ public abstract class AdvancementTabZoomMixin {
 
     @ModifyVariable(method = "scroll", at = @At("HEAD"), argsOnly = true, ordinal = 0)
     private double arcanevault$scaleScrollDeltaX(double amount) {
-        return amount / AdvancementZoomState.getZoom();
+        return AdvancementZoomState.toTreeScrollDelta(amount);
     }
 
     @ModifyVariable(method = "scroll", at = @At("HEAD"), argsOnly = true, ordinal = 1)

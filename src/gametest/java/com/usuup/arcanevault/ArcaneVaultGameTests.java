@@ -9,6 +9,7 @@ import java.util.stream.StreamSupport;
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -82,6 +83,72 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
                 "Quarry and Leyline HUD segments must share the same dimensions and spacing");
         helper.assertTrue(ArcaneVaultHudLayout.getBarWidth() == 111,
                 "Both HUD bars must have the same fixed 111-pixel unscaled width");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void talentInfoPanelLeftShiftTogglesOncePerPress(GameTestHelper helper) {
+        TalentNodeInfoPanelState state = new TalentNodeInfoPanelState();
+        helper.assertTrue(!state.isOpen(), "Talent detail panel starts closed");
+        helper.assertTrue(state.pressLeftShift() && state.isOpen(),
+                "One Left Shift press opens the panel");
+        helper.assertTrue(state.pressLeftShift() && state.isOpen(),
+                "Key repeat while Left Shift remains down must not toggle the panel closed");
+        state.releaseLeftShift();
+        helper.assertTrue(state.pressLeftShift() && !state.isOpen(),
+                "A second physical Left Shift press closes the panel");
+        state.releaseLeftShift();
+        helper.succeed();
+    }
+
+    @GameTest
+    public void talentInfoPanelContentOrderIsTitleProgressDescriptionRequirementsStatus(GameTestHelper helper) {
+        List<Component> content = TalentNodeTooltipFormatter.composePanelContent(
+                Component.literal("Hoardhold I"),
+                Component.literal("Progres: 2/3"),
+                Component.literal("Memperluas cadangan item stackable."),
+                List.of(Component.literal("✓ Syarat A: 1/1"), Component.literal("○ Syarat B: 0/1")),
+                Component.literal("Klik kanan node untuk membuka"));
+        helper.assertTrue(content.size() == 7, "Panel contains title, progress, description, criteria, and footer");
+        helper.assertTrue(content.get(0).getString().equals("Hoardhold I"), "Title is first");
+        helper.assertTrue(content.get(1).getString().equals("Progres: 2/3"), "Progress is directly below title");
+        helper.assertTrue(content.get(2).getString().startsWith("Memperluas"), "Description follows progress");
+        helper.assertTrue(content.get(3).getString().equals("Syarat & progres"), "Criteria section follows description");
+        helper.assertTrue(content.get(4).getString().contains("1/1")
+                        && content.get(5).getString().contains("0/1"),
+                "Every requirement keeps its individual X/N progress and completion mark");
+        helper.assertTrue(content.get(6).getString().contains("membuka"), "Unlock status remains at the bottom");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void talentTreeHorizontalWheelUsesZoomAndShiftFallback(GameTestHelper helper) {
+        double nativeWheel = AdvancementZoomState.horizontalWheelPixels(1.0D, 0.0D, false);
+        double shiftFallback = AdvancementZoomState.horizontalWheelPixels(0.0D, -1.0D, true);
+        helper.assertTrue(nativeWheel == AdvancementZoomState.HORIZONTAL_WHEEL_PIXELS,
+                "Native horizontalAmount pans horizontally");
+        helper.assertTrue(shiftFallback == -AdvancementZoomState.HORIZONTAL_WHEEL_PIXELS,
+                "Shift plus vertical wheel is the horizontal fallback");
+        helper.assertTrue(AdvancementZoomState.horizontalWheelPixels(0.0D, 1.0D, false) == 0.0D,
+                "Vertical wheel alone does not pan the tree horizontally");
+        AdvancementZoomState.setZoom(0.5F);
+        helper.assertTrue(AdvancementZoomState.toTreeScrollDelta(nativeWheel) * 0.5D == nativeWheel,
+                "Horizontal pan is normalized against 0.5x zoom");
+        AdvancementZoomState.setZoom(1.6F);
+        helper.assertTrue(Math.abs(AdvancementZoomState.toTreeScrollDelta(nativeWheel) * 1.6D - nativeWheel) < 1.0E-6D,
+                "Horizontal pan is normalized against 1.6x zoom");
+        AdvancementZoomState.setZoom(1.0F);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void talentInfoPanelResetsScrollWhenHoveredNodeChanges(GameTestHelper helper) {
+        TalentNodeInfoPanelState state = new TalentNodeInfoPanelState();
+        state.update("arcanevault:talent_tree/skill/utility/hoardhold_1", 300, 60);
+        state.scrollBy(80);
+        helper.assertTrue(state.scrollOffset() > 0, "Long panel content can scroll");
+        state.update("arcanevault:talent_tree/skill/utility/hoardhold_2", 300, 60);
+        helper.assertTrue(state.scrollOffset() == 0, "Changing the hovered node resets vertical scroll to zero");
         helper.succeed();
     }
 
@@ -777,7 +844,115 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
-                    @GameTest
+    @GameTest
+    public void customAnvilTierOneChargesThirtyLevelsAndConsumesOneCatalyst(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.giveExperienceLevels(30);
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack catalyst = new ItemStack(Items.ECHO_SHARD, 2);
+        CustomAnvilTransaction.markCatalyst(catalyst, CustomAnvilTransaction.Tier.TIER_1);
+
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        player, sword, catalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 transaction should accept exactly 30 XP levels");
+        helper.assertTrue(player.experienceLevel == 0,
+                "Tier-1 must deduct exactly 30 XP levels");
+        helper.assertTrue(catalyst.getCount() == 1,
+                "Tier-1 must consume exactly one Custom Catalyst");
+        helper.assertTrue(CustomAnvilTransaction.isBoundItem(sword),
+                "Tier-1 must assign the Bound Item State");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void customAnvilTierTwoChargesThirtyFiveLevelsAndConsumesOneCatalyst(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.giveExperienceLevels(65);
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack tierOneCatalyst = new ItemStack(Items.ECHO_SHARD);
+        CustomAnvilTransaction.markCatalyst(tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1);
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        player, sword, tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 setup transaction must succeed");
+
+        ItemStack finalCatalyst = new ItemStack(Items.ENCHANTED_BOOK, 2);
+        CustomAnvilTransaction.markCatalyst(finalCatalyst, CustomAnvilTransaction.Tier.TIER_2);
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        player, sword, finalCatalyst, CustomAnvilTransaction.Tier.TIER_2),
+                "Tier-2 transaction should accept exactly 35 XP levels");
+        helper.assertTrue(player.experienceLevel == 0,
+                "Tier-1 plus Tier-2 must deduct exactly 65 XP levels total");
+        helper.assertTrue(finalCatalyst.getCount() == 1,
+                "Tier-2 must consume exactly one Custom Catalyst");
+        helper.assertTrue(CustomAnvilTransaction.isFinalized(sword),
+                "Tier-2 must transition the Bound Item State to finalized");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void customAnvilRejectsUnmarkedCatalystWithoutChangingInputs(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.giveExperienceLevels(40);
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack ordinaryEchoShard = new ItemStack(Items.ECHO_SHARD, 2);
+        int initialLevel = player.experienceLevel;
+        int initialCount = ordinaryEchoShard.getCount();
+
+        helper.assertTrue(!CustomAnvilTransaction.execute(
+                        player, sword, ordinaryEchoShard, CustomAnvilTransaction.Tier.TIER_1),
+                "An ordinary Echo Shard without the ArcaneVault marker must be rejected");
+        helper.assertTrue(player.experienceLevel == initialLevel,
+                "Rejected transaction must not charge XP");
+        helper.assertTrue(ordinaryEchoShard.getCount() == initialCount,
+                "Rejected transaction must not consume the catalyst");
+        helper.assertTrue(!CustomAnvilTransaction.isBoundItem(sword),
+                "Rejected transaction must not change the target item");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void customAnvilEnforcesThirtyAndThirtyFiveLevelBoundaries(GameTestHelper helper) {
+        ServerPlayer tierOnePlayer = helper.makeMockServerPlayerInLevel();
+        tierOnePlayer.setGameMode(GameType.SURVIVAL);
+        tierOnePlayer.giveExperienceLevels(29);
+        ItemStack tierOneSword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack tierOneCatalyst = new ItemStack(Items.ECHO_SHARD);
+        CustomAnvilTransaction.markCatalyst(tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1);
+
+        helper.assertTrue(!CustomAnvilTransaction.execute(
+                        tierOnePlayer, tierOneSword, tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 must reject a player with 29 levels");
+        helper.assertTrue(tierOnePlayer.experienceLevel == 29 && tierOneCatalyst.getCount() == 1,
+                "Tier-1 rejection at 29 levels must preserve XP and catalyst");
+
+        ServerPlayer tierTwoPlayer = helper.makeMockServerPlayerInLevel();
+        tierTwoPlayer.setGameMode(GameType.SURVIVAL);
+        tierTwoPlayer.giveExperienceLevels(30);
+        ItemStack tierTwoSword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack firstCatalyst = new ItemStack(Items.ECHO_SHARD);
+        CustomAnvilTransaction.markCatalyst(firstCatalyst, CustomAnvilTransaction.Tier.TIER_1);
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        tierTwoPlayer, tierTwoSword, firstCatalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 setup must succeed at 30 levels");
+        tierTwoPlayer.giveExperienceLevels(34);
+
+        ItemStack tierTwoCatalyst = new ItemStack(Items.ENCHANTED_BOOK);
+        CustomAnvilTransaction.markCatalyst(tierTwoCatalyst, CustomAnvilTransaction.Tier.TIER_2);
+        helper.assertTrue(!CustomAnvilTransaction.execute(
+                        tierTwoPlayer, tierTwoSword, tierTwoCatalyst, CustomAnvilTransaction.Tier.TIER_2),
+                "Tier-2 must reject a player with 34 levels");
+        helper.assertTrue(tierTwoPlayer.experienceLevel == 34 && tierTwoCatalyst.getCount() == 1,
+                "Tier-2 rejection at 34 levels must preserve XP and catalyst");
+        helper.succeed();
+    }
+
+    @GameTest
     public void leylineCapacityScalesAndKeepsXpRemainder(GameTestHelper helper) {
         helper.assertTrue(LeylineEnchantment.capacityForCount(0) == 0,
                 "No eligible Leyline stacks must disable capacity");

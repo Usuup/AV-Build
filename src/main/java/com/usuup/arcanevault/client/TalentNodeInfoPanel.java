@@ -1,8 +1,6 @@
 package com.usuup.arcanevault.client;
 
 import com.usuup.arcanevault.HoardholdClientState;
-
-import com.mojang.blaze3d.platform.InputConstants;
 import com.usuup.arcanevault.ArcaneVault;
 import com.usuup.arcanevault.TalentNodeInfoPanelLayout;
 import com.usuup.arcanevault.TalentNodeInfoPanelState;
@@ -17,10 +15,11 @@ import net.minecraft.client.gui.screens.advancements.AdvancementTab;
 import net.minecraft.client.gui.screens.advancements.AdvancementWidget;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+
 import java.util.ArrayList;
 import java.util.List;
 
-/** Client-only renderer and input handler for the fixed bottom-right Talent node info panel. */
+/** Client-only renderer and input handler for the persistent right-side Talent node info panel. */
 public final class TalentNodeInfoPanel {
     private static final TalentNodeInfoPanelState STATE = new TalentNodeInfoPanelState();
     private static ActivePanel lastActivePanel;
@@ -29,23 +28,22 @@ public final class TalentNodeInfoPanel {
     private static final int BORDER_COLOR = 0xFF747B91;
     private static final int TRACK_COLOR = 0xAA000000;
     private static final int THUMB_COLOR = 0xFFD0D4E0;
+    private static final int FOOTER_BACKGROUND = 0xFF242938;
     private TalentNodeInfoPanel() {}
 
     public static void render(GuiGraphicsExtractor graphics, AdvancementTab tab, int leftPos, int topPos) {
         ActivePanel active = prepare(tab, leftPos, topPos);
-        if (active == null) return;
+        if (active == null || !STATE.isOpen()) return;
         TalentNodeInfoPanelLayout.Bounds b = active.bounds();
         Font font = Minecraft.getInstance().font;
         int x = b.panelX(), y = b.panelY(), right = b.panelRight(), bottom = b.panelBottom();
         graphics.fill(x, y, right, bottom, PANEL_COLOR);
         graphics.outline(x, y, b.panelWidth(), b.panelHeight(), BORDER_COLOR);
-        int titleWidth = Math.max(1, b.panelWidth() - 12);
-        List<FormattedCharSequence> titleLines = font.split(active.title(), titleWidth);
+
+        List<FormattedCharSequence> titleLines = font.split(active.title(), Math.max(1, b.panelWidth() - 12));
         if (!titleLines.isEmpty()) graphics.text(font, titleLines.get(0), x + 6, y + 4, 0xFFFFAA00, false);
-        String modeLabel = active.mode() == TalentNodeInfoPanelState.Mode.FULL_DESCRIPTION
-                ? "Deskripsi lengkap" : "Persyaratan & progres";
-        List<FormattedCharSequence> modeLines = font.split(Component.literal(modeLabel), titleWidth);
-        if (!modeLines.isEmpty()) graphics.text(font, modeLines.get(0), x + 6, y + 14, 0xFF9CA4BC, false);
+        List<FormattedCharSequence> progressLines = font.split(active.progress(), Math.max(1, b.panelWidth() - 12));
+        if (!progressLines.isEmpty()) graphics.text(font, progressLines.get(0), x + 6, y + 14, 0xFFB8C0D8, false);
         graphics.horizontalLine(x + 5, right - 5, y + TalentNodeInfoPanelLayout.HEADER_HEIGHT - 1, 0xFF41475A);
 
         int viewportX = b.viewportX(), viewportY = b.viewportY();
@@ -70,17 +68,56 @@ public final class TalentNodeInfoPanel {
             int thumbY = viewportY + travel * STATE.scrollOffset() / STATE.maxScroll();
             graphics.fill(b.scrollbarX(), thumbY, b.scrollbarX() + 2, thumbY + thumbHeight, THUMB_COLOR);
         }
+
+        int footerY = b.footerY();
+        graphics.fill(x + 5, footerY, right - 5, bottom - 4, FOOTER_BACKGROUND);
+        graphics.outline(x + 5, footerY, Math.max(1, b.panelWidth() - 10),
+                Math.max(1, bottom - 4 - footerY), 0xFF596178);
+        List<FormattedCharSequence> footerLines = font.split(active.footerStatus(), Math.max(1, b.panelWidth() - 20));
+        if (!footerLines.isEmpty()) graphics.text(font, footerLines.get(0), x + 9, footerY + 3,
+                active.unlocked() ? 0xFF75D69A : 0xFFFFD36A, false);
+    }
+
+    public static boolean handleLeftShiftPressed(AdvancementTab tab, int leftPos, int topPos) {
+        ActivePanel active = prepare(tab, leftPos, topPos);
+        if (active == null) return false;
+        return STATE.pressLeftShift();
+    }
+
+    public static void handleLeftShiftReleased() {
+        STATE.releaseLeftShift();
     }
 
     public static boolean handleScroll(double mouseX, double mouseY, double scrollY,
                                        AdvancementTab tab, int leftPos, int topPos) {
         ActivePanel active = prepare(tab, leftPos, topPos);
-        if (active == null || scrollY == 0.0D || !active.bounds().containsViewport(mouseX, mouseY)) return false;
+        if (active == null || !STATE.isOpen() || scrollY == 0.0D
+                || !active.bounds().containsViewport(mouseX, mouseY)) return false;
         if (STATE.maxScroll() <= 0) return true;
         int delta = (int) Math.round(-scrollY * TalentNodeInfoPanelLayout.LINE_HEIGHT * 3.0D);
         if (delta == 0) delta = scrollY > 0.0D ? -TalentNodeInfoPanelLayout.LINE_HEIGHT
                 : TalentNodeInfoPanelLayout.LINE_HEIGHT;
         STATE.scrollBy(delta);
+        return true;
+    }
+
+    public static boolean handleHorizontalTreeScroll(double mouseX, double mouseY,
+                                                       double scrollX, double scrollY, boolean shiftDown,
+                                                       boolean controlDown, AdvancementTab tab,
+                                                       int leftPos, int topPos) {
+        if (controlDown || tab == null) return false;
+        double screenDelta = AdvancementZoomState.horizontalWheelPixels(scrollX, scrollY, shiftDown);
+        if (screenDelta == 0.0D) return false;
+        int canvasX = AdvancementScreenLayout.insideLeft(leftPos);
+        int canvasY = AdvancementScreenLayout.insideTop(topPos);
+        if (mouseX < canvasX || mouseY < canvasY
+                || mouseX >= canvasX + AdvancementScreenLayout.insideWidth()
+                || mouseY >= canvasY + AdvancementScreenLayout.insideHeight()) return false;
+        ActivePanel active = prepare(tab, leftPos, topPos);
+        if (active != null && STATE.isOpen()
+                && mouseX >= active.bounds().panelX() && mouseX < active.bounds().panelRight()
+                && mouseY >= active.bounds().panelY() && mouseY < active.bounds().panelBottom()) return false;
+        tab.scroll(screenDelta, 0.0D);
         return true;
     }
 
@@ -91,57 +128,42 @@ public final class TalentNodeInfoPanel {
         }
         AdvancementWidget widget = TalentHoverTracker.getHovered(tab);
         if (widget == null) widget = ((AdvancementTabAccessor) tab).arcanevault$getHovered();
-        if (widget == null) return retainWhileModifierHeld(tab, leftPos, topPos);
-
-        AdvancementHolder holder = widget.getAdvancement();
-        if (!ArcaneVault.MOD_ID.equals(holder.id().getNamespace())
-                || !TalentNodeTooltipFormatter.isTalentNodePath(holder.id().getPath())) {
-            clear();
-            return null;
+        if (widget != null) {
+            AdvancementHolder holder = widget.getAdvancement();
+            if (!ArcaneVault.MOD_ID.equals(holder.id().getNamespace())
+                    || !TalentNodeTooltipFormatter.isTalentNodePath(holder.id().getPath())) {
+                clear();
+                return null;
+            }
+            Minecraft minecraft = Minecraft.getInstance();
+            var connection = minecraft.getConnection();
+            AdvancementProgress progress = connection == null ? null
+                    : connection.getAdvancements().progress().get(holder);
+            var hoardholdProgress = holder.id().getPath().startsWith("talent_tree/skill/utility/hoardhold_")
+                    ? HoardholdClientState.get() : null;
+            List<Component> panelContent = TalentNodeTooltipFormatter.formatPanelContent(
+                    holder, progress, hoardholdProgress);
+            Component title = panelContent.get(0);
+            Component progressSummary = panelContent.get(1);
+            Component footer = panelContent.get(panelContent.size() - 1);
+            boolean unlocked = footer.getString().contains("Terbuka");
+            List<Component> body = panelContent.subList(2, panelContent.size() - 1);
+            TalentNodeInfoPanelLayout.Bounds bounds = TalentNodeInfoPanelLayout.compute(
+                    AdvancementScreenLayout.insideLeft(leftPos), AdvancementScreenLayout.insideTop(topPos),
+                    AdvancementScreenLayout.insideWidth(), AdvancementScreenLayout.insideHeight());
+            Font font = minecraft.font;
+            ArrayList<FormattedCharSequence> wrapped = new ArrayList<>();
+            for (Component line : body) {
+                wrapped.addAll(TalentNodeInfoPanelLayout.wrap(line, bounds.contentWidth(),
+                        (component, width) -> font.split(component, width)));
+            }
+            int contentHeight = wrapped.size() * TalentNodeInfoPanelLayout.LINE_HEIGHT;
+            STATE.update(holder.id().toString(), contentHeight, bounds.viewportHeight());
+            lastActivePanel = new ActivePanel(tab, title, progressSummary, footer, bounds,
+                    List.copyOf(wrapped), contentHeight, unlocked);
+            return lastActivePanel;
         }
-
-        TalentNodeInfoPanelState.Mode mode = heldMode();
-        if (mode == null) {
-            clear();
-            return null;
-        }
-
-        Minecraft minecraft = Minecraft.getInstance();
-        var connection = minecraft.getConnection();
-        AdvancementProgress progress = connection == null ? null
-                : connection.getAdvancements().progress().get(holder);
-        List<Component> content;
-        if (mode == TalentNodeInfoPanelState.Mode.FULL_DESCRIPTION) {
-            content = TalentNodeTooltipFormatter.formatDescription(holder);
-        } else if (holder.id().getPath().startsWith("talent_tree/skill/utility/hoardhold_")) {
-            content = TalentNodeTooltipFormatter.formatHoardholdRequirements(HoardholdClientState.get());
-        } else {
-            content = TalentNodeTooltipFormatter.formatRequirements(holder, progress);
-        }
-        TalentNodeInfoPanelLayout.Bounds bounds = TalentNodeInfoPanelLayout.compute(
-                AdvancementScreenLayout.insideLeft(leftPos), AdvancementScreenLayout.insideTop(topPos),
-                AdvancementScreenLayout.insideWidth(), AdvancementScreenLayout.insideHeight());
-        Font font = minecraft.font;
-        ArrayList<FormattedCharSequence> wrapped = new ArrayList<>();
-        for (Component line : content) {
-            wrapped.addAll(TalentNodeInfoPanelLayout.wrap(line, bounds.contentWidth(),
-                    (component, width) -> font.split(component, width)));
-        }
-        int contentHeight = wrapped.size() * TalentNodeInfoPanelLayout.LINE_HEIGHT;
-        STATE.update(holder.id().toString(), mode, contentHeight, bounds.viewportHeight());
-        lastActivePanel = new ActivePanel(tab, widget.getDisplay().title(), mode, bounds,
-                List.copyOf(wrapped), contentHeight);
-        return lastActivePanel;
-    }
-
-    /*
-     * The panel overlays part of the canvas. Moving the pointer from a node into the
-     * panel clears vanilla's hovered widget, so retain the last node while the same
-     * modifier is held; otherwise the panel would disappear before its wheel can scroll.
-     */
-    private static ActivePanel retainWhileModifierHeld(AdvancementTab tab, int leftPos, int topPos) {
-        if (lastActivePanel == null || lastActivePanel.tab() != tab
-                || !STATE.isActive() || heldMode() != STATE.mode()) {
+        if (lastActivePanel == null || lastActivePanel.tab() != tab) {
             clear();
             return null;
         }
@@ -155,22 +177,12 @@ public final class TalentNodeInfoPanel {
         return lastActivePanel;
     }
 
-    private static TalentNodeInfoPanelState.Mode heldMode() {
-        if (InputConstants.isKeyDown(InputConstants.KEY_LSHIFT)) {
-            return TalentNodeInfoPanelState.Mode.FULL_DESCRIPTION;
-        }
-        if (InputConstants.isKeyDown(InputConstants.KEY_LCONTROL)) {
-            return TalentNodeInfoPanelState.Mode.REQUIREMENTS;
-        }
-        return null;
-    }
-
     private static void clear() {
         STATE.clear();
         lastActivePanel = null;
     }
 
-    private record ActivePanel(AdvancementTab tab, Component title, TalentNodeInfoPanelState.Mode mode,
+    private record ActivePanel(AdvancementTab tab, Component title, Component progress, Component footerStatus,
                                TalentNodeInfoPanelLayout.Bounds bounds,
-                               List<FormattedCharSequence> lines, int contentHeight) {}
+                               List<FormattedCharSequence> lines, int contentHeight, boolean unlocked) {}
 }
