@@ -53,8 +53,8 @@ public final class SanctuaryGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void sanctuaryKeepsFiveHundredBlockPlayerClearanceFromTheWholeFootprint(GameTestHelper helper) {
         BlockPos origin = new BlockPos(10_000, 80, -10_000);
-        BlockPos exactlyFiveHundred = new BlockPos(10_000, 80, -9_500);
-        BlockPos fourHundredNinetyNine = new BlockPos(10_000, 80, -9_499);
+        BlockPos exactlyFiveHundred = new BlockPos(10_000, 80, -9_481);
+        BlockPos fourHundredNinetyNine = new BlockPos(10_000, 80, -9_482);
         helper.assertTrue(SanctuaryService.isFootprintAtLeastDistanceFromPlayerForGameTest(
                         origin, 20, 20, exactlyFiveHundred),
                 "A player exactly 500 blocks from the footprint edge is allowed.");
