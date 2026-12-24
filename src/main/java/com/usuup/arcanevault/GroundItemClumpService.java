@@ -3,6 +3,9 @@ package com.usuup.arcanevault;
 import com.mojang.serialization.Codec;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentRegistry;
 import net.fabricmc.fabric.api.attachment.v1.AttachmentType;
+import net.fabricmc.fabric.api.networking.v1.EntityTrackingEvents;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -17,19 +20,58 @@ import net.minecraft.world.phys.AABB;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
 import java.util.UUID;
 
 /** Server-authoritative ground-item clumps with vanilla-valid visible stacks. */
 public final class GroundItemClumpService {
     public static final int MAX_CLUMP_COUNT = 512;
     private static final String HOARDHOLD_TAG = "arcanevault_hoardhold_material";
+    private static final Map<Integer, Set<ServerPlayer>> TRACKING_PLAYERS = new HashMap<>();
     public static final AttachmentType<Integer> TOTAL_COUNT = AttachmentRegistry.createPersistent(
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "ground_item_clump_count"), Codec.INT);
 
     private GroundItemClumpService() {}
 
     public static void register() {
-        // Forces persistent entity attachment registration during mod initialization.
+        PayloadTypeRegistry.clientboundPlay().register(GroundItemClumpTotalPayload.TYPE, GroundItemClumpTotalPayload.CODEC);
+        EntityTrackingEvents.START_TRACKING.register((tracked, player) -> {
+            if (tracked instanceof ItemEntity item && isEnabled()) {
+                TRACKING_PLAYERS.computeIfAbsent(item.getId(), ignored -> new HashSet<>()).add(player);
+                sendTotal(player, item, totalCount(item));
+            }
+        });
+        EntityTrackingEvents.STOP_TRACKING.register((tracked, player) -> {
+            if (tracked instanceof ItemEntity item) {
+                Set<ServerPlayer> players = TRACKING_PLAYERS.get(item.getId());
+                if (players != null) {
+                    players.remove(player);
+                    if (players.isEmpty()) TRACKING_PLAYERS.remove(item.getId());
+                }
+            }
+        });
+    }
+
+    private static void sendTotal(ServerPlayer player, ItemEntity entity, int total) {
+        if (ServerPlayNetworking.canSend(player, GroundItemClumpTotalPayload.TYPE)) {
+            ServerPlayNetworking.send(player, new GroundItemClumpTotalPayload(entity.getId(), Math.max(0, total)));
+        }
+    }
+
+    private static void syncTotalToTrackers(ItemEntity entity, int total) {
+        Set<ServerPlayer> players = TRACKING_PLAYERS.get(entity.getId());
+        if (players == null || players.isEmpty()) return;
+        for (ServerPlayer player : Set.copyOf(players)) {
+            if (player.isRemoved() || player.level() != entity.level()) {
+                players.remove(player);
+            } else {
+                sendTotal(player, entity, total);
+            }
+        }
+        if (players.isEmpty()) TRACKING_PLAYERS.remove(entity.getId());
     }
 
     public static boolean isEnabled() {
@@ -81,6 +123,7 @@ public final class GroundItemClumpService {
         entity.setItem(stack.copyWithCount(max));
         entity.setAttached(TOTAL_COUNT, firstPile);
         ((ItemEntityClumpAccess) entity).arcanevault$setSyncedClumpCount(firstPile);
+        syncTotalToTrackers(entity, firstPile);
 
         int remaining = total - firstPile;
         while (remaining > 0) {
@@ -102,6 +145,8 @@ public final class GroundItemClumpService {
         if (count <= 0) {
             entity.setAttached(TOTAL_COUNT, 0);
             ((ItemEntityClumpAccess) entity).arcanevault$setSyncedClumpCount(0);
+            syncTotalToTrackers(entity, 0);
+            TRACKING_PLAYERS.remove(entity.getId());
             entity.discard();
             return;
         }
@@ -112,6 +157,7 @@ public final class GroundItemClumpService {
         entity.setAttached(TOTAL_COUNT, bounded);
         ((ItemEntityClumpAccess) entity).arcanevault$setSyncedClumpCount(bounded);
         if (current.getCount() != visible) entity.setItem(current.copyWithCount(visible));
+        syncTotalToTrackers(entity, bounded);
     }
 
     public static void tick(ItemEntity entity) {
