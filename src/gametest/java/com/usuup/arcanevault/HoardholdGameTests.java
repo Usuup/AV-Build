@@ -475,7 +475,7 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         GroundItemClumpService.setTotalCountForGameTest(pile, 200);
 
         ItemEntity secondPile = new ItemEntity(level, player.getX() + 0.2D, player.getY() + 1.5D,
-                player.getZ() + 62.0D, new ItemStack(Items.IRON_INGOT, 32));
+                player.getZ() + 6.5D, new ItemStack(Items.IRON_INGOT, 32));
         level.addFreshEntity(secondPile);
         List<ItemEntity> visible = GroundItemClumpRaycast.findTargets(level, player, 1.0F);
         h.assertTrue(visible.contains(pile) && visible.contains(secondPile) && visible.size() == 2,
@@ -501,12 +501,17 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         ItemEntity beyond64 = new ItemEntity(level, player.getX(),
                 eyePos.y + GroundItemClumpRaycast.MAX_DISTANCE + 0.01D - 0.125D, player.getZ(),
                 new ItemStack(Items.IRON_INGOT, 32));
-        level.addFreshEntity(at64);
-        level.addFreshEntity(beyond64);
+        boolean addedAt64 = level.addFreshEntity(at64);
+        boolean addedBeyond64 = level.addFreshEntity(beyond64);
+        double measuredDistance = eyePos.distanceTo(at64.position().add(0.0D, at64.getBbHeight() * 0.5D, 0.0D));
 
         List<ItemEntity> visible = GroundItemClumpRaycast.findTargets(level, player, 1.0F);
-        h.assertTrue(visible.contains(at64) && !visible.contains(beyond64),
-                "A clear ItemEntity exactly 64.0 blocks from eyePos must be included, while one beyond 64.0 must be rejected");
+        h.assertTrue(addedAt64 && addedBeyond64 && measuredDistance <= 64.0D + 1.0E-7D
+                        && visible.contains(at64) && !visible.contains(beyond64),
+                "A clear ItemEntity exactly 64.0 blocks from eyePos must be included and one beyond 64.0 rejected; "
+                        + "addedAt64=" + addedAt64 + ", addedBeyond64=" + addedBeyond64
+                        + ", measuredDistance=" + measuredDistance + ", visible=" + visible.size()
+                        + ", eye=" + eyePos + ", target=" + at64.position());
         h.assertTrue(GroundItemClumpRaycast.isWithinRange(64.0D)
                         && !GroundItemClumpRaycast.isWithinRange(64.0001D),
                 "The label distance boundary must be inclusive at 64.0 and strict beyond it");

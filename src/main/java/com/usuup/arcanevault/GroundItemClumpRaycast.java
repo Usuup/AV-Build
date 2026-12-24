@@ -48,7 +48,7 @@ public final class GroundItemClumpRaycast {
     }
 
     static boolean isWithinRange(double distance) {
-        return distance >= 0.0D && distance <= MAX_DISTANCE;
+        return distance >= 0.0D && distance <= MAX_DISTANCE + 1.0E-7D;
     }
 
     static boolean isStrictlyVisible(double hitBlockDist, double hitItemDist, boolean blockHit) {
