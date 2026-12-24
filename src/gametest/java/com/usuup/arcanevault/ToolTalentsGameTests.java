@@ -1214,7 +1214,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
     public void broadworkMiningAccumulatesNineCellsAndSoftBlocksCannotSpeedHardBlocks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer player = createSurvivalServerPlayer(h);
-        player.setYRot(270.0F); player.setXRot(60.0F);
+        player.setYRot(270.0F); player.setXRot(12.0F);
         ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
         player.setItemSlot(EquipmentSlot.MAINHAND, pickaxe);
         unlockToolTalent(level, player, "broadwork");
@@ -1223,7 +1223,9 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         List<BlockPos> area = BroadworkService.collectAreaForGameTest(center, player.getYRot(),
                 player.getXRot(), BroadworkOrientationMode.AUTO, Direction.UP);
         for (BlockPos pos : area) level.setBlock(pos, Blocks.STONE.defaultBlockState(), 3);
-        player.setPos(center.getX() - 2.5D, center.getY() + 1.0D, center.getZ() + 1.5D);
+        player.setPos(center.getX() - 2.5D, center.getY(), center.getZ() + 0.5D);
+        h.assertTrue(BroadworkService.targetFaceForGameTest(player, center) == Direction.UP,
+                "Mining test must target the center block's UP face from a shallow angle");
         h.assertTrue(BroadworkService.startMiningForGameTest(player, center, Direction.UP),
                 "Broadwork must start a nine-cell mining session");
         float oneCellProgress = level.getBlockState(center).getDestroyProgress(player, level, center);

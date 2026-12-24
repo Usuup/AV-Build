@@ -430,6 +430,11 @@ public final class BroadworkService {
             return false;
         }
         if (action != ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK) return MINING.containsKey(id);
+        // The mixin runs before vanilla's reach/build-height checks, so repeat the
+        // authoritative target-ray and reach validation before accepting this packet.
+        if (player.getEyePosition().distanceToSqr(Vec3.atCenterOf(pos)) > 36.0D) return false;
+        BlockHitResult targetHit = getTargetBlockHit(player, pos);
+        if (targetHit == null) return false;
         MiningSession old = MINING.get(id);
         if (old != null && old.origin.equals(pos)) {
             old.lastHeartbeatTick = player.level().getServer().getTickCount();
@@ -447,7 +452,7 @@ public final class BroadworkService {
         BlockState center = level.getBlockState(pos);
         if (!isBreakCompatible(center, tool) || !player.hasCorrectToolForDrops(center)
                 || center.getDestroyProgress(player, level, pos) <= 0.0F) return false;
-        Direction face = direction == null ? getTargetFace(player, pos) : direction;
+        Direction face = targetHit.getDirection();
         List<BlockPos> area = BroadworkArea.collect(pos, player.getYRot(), player.getXRot(), orientationMode(player), face);
         List<BlockPos> cells = collectMiningCells(level, player, pos, area, face, tool);
         if (cells.isEmpty()) return false;
