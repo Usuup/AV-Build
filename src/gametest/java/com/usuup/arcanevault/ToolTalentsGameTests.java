@@ -1216,6 +1216,18 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         player.setPos(center.getX() - 2.5D, center.getY() + 1.0D, center.getZ() + 1.5D);
         h.assertTrue(BroadworkService.startMiningForGameTest(player, center, Direction.UP),
                 "Broadwork must start a nine-cell mining session");
+        h.assertTrue(BroadworkService.handleMiningAction(player, center,
+                        net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK,
+                        Direction.UP)
+                        && BroadworkService.hasMiningSessionForGameTest(player),
+                "Vanilla single-block STOP must not cancel the slower combined 3x3 accumulator");
+        h.assertTrue(BroadworkService.handleMiningAction(player, center,
+                        net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK,
+                        Direction.UP)
+                        && !BroadworkService.hasMiningSessionForGameTest(player),
+                "Releasing the mouse (ABORT) must clear the mining session");
+        h.assertTrue(BroadworkService.startMiningForGameTest(player, center, Direction.UP),
+                "Broadwork must restart after a released click");
         int ticks = 0;
         while (BroadworkService.hasMiningSessionForGameTest(player) && ticks < 300) {
             BroadworkService.tickMiningForGameTest(player); ticks++;

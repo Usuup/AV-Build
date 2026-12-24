@@ -404,8 +404,12 @@ public final class BroadworkService {
                                              ServerboundPlayerActionPacket.Action action, Direction direction) {
         if (player == null || pos == null || action == null) return false;
         UUID id = player.getUUID();
-        if (action == ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK
-                || action == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK) {
+        // STOP_DESTROY_BLOCK is the vanilla single-block completion signal, not mouse release.
+        // Keep the session alive: the combined 3x3 accumulator deliberately takes longer.
+        if (action == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK) {
+            return MINING.containsKey(id);
+        }
+        if (action == ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK) {
             MiningSession old = MINING.remove(id);
             if (old != null) { clearMiningProgress(player, old); return true; }
             return false;
