@@ -2,6 +2,7 @@ package com.usuup.arcanevault;
 
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 
@@ -20,7 +21,7 @@ public final class GroundItemClumpLabelFormatter {
         if (!shouldDisplay(entity)) return null;
         ItemStack stack = entity.getItem();
         int total = GroundItemClumpService.totalCount(entity);
-        Component itemName = Component.literal(stack.getHoverName().getString()).withStyle(ChatFormatting.WHITE);
+        MutableComponent itemName = Component.literal(stack.getHoverName().getString()).withStyle(ChatFormatting.WHITE);
         return itemName.append(Component.literal(" x" + total).withStyle(ChatFormatting.GOLD));
     }
 }
