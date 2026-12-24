@@ -592,7 +592,10 @@ public final class BroadworkService {
     public static void handleMiningHoldForGameTest(ServerPlayer player, boolean held, BlockPos pos) {
         handleMiningHold(player, new BroadworkMiningHoldPayload(held, pos));
     }
-    public static Direction targetFaceForGameTest(ServerPlayer player, BlockPos target) { return getTargetFace(player, target); }
+    public static Direction targetFaceForGameTest(ServerPlayer player, BlockPos target) {
+        BlockHitResult hit = getTargetBlockHit(player, target);
+        return hit == null ? null : hit.getDirection();
+    }
     public static boolean shouldCycleOrientation(boolean leftControlDown, boolean rightControlDown) {
         return leftControlDown || rightControlDown;
     }

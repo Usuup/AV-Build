@@ -44,8 +44,19 @@ public final class BroadworkClientInput {
                     && BroadworkClientState.isEnabled() && client.options.keyAttack.isDown();
             if (attackHeld && ClientPlayNetworking.canSend(BroadworkMiningHoldPayload.TYPE)) {
                 if (client.hitResult instanceof BlockHitResult hit) {
-                    lastMiningTarget = hit.getBlockPos().immutable();
-                    missingTargetTicks = 0;
+                    BlockPos candidate = hit.getBlockPos().immutable();
+                    if (lastMiningTarget == null || lastMiningTarget.equals(candidate)) {
+                        lastMiningTarget = candidate;
+                        missingTargetTicks = 0;
+                    } else {
+                        // Do not switch to an adjacent cell during vanilla's one-tick local
+                        // break prediction; require a stable new target before resetting the plane.
+                        missingTargetTicks++;
+                        if (missingTargetTicks > 2) {
+                            lastMiningTarget = candidate;
+                            missingTargetTicks = 0;
+                        }
+                    }
                 } else {
                     missingTargetTicks++;
                 }
