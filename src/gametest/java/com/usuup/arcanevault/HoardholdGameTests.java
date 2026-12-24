@@ -12,6 +12,16 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.ProblemReporter;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.network.Connection;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.GameType;
+import net.minecraft.server.level.ServerPlayerGameMode;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import com.mojang.authlib.GameProfile;
+import java.lang.reflect.Field;
+import java.util.UUID;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -75,7 +85,7 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void groundItemClumpPickupSplitsAndLeavesUnacceptedRemainder(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        ServerPlayer player = createSurvivalServerPlayer(h);
         fillAllInventorySlots(player);
         h.assertTrue(countEmptyInventorySlots(player) == 0,
                 "Pickup test inventory must have no empty slots; empty=" + countEmptyInventorySlots(player)
@@ -300,6 +310,41 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
                         && bounds.panelBottom() == 20 + 240 - TalentNodeInfoPanelLayout.OUTER_MARGIN,
                 "The scrollable information panel must remain anchored to the inner canvas lower-right corner");
         h.succeed();
+    }
+
+    private static void attachTestConnection(ServerPlayer player) {
+        try {
+            Connection connection = new Connection(PacketFlow.SERVERBOUND);
+            CommonListenerCookie cookie = CommonListenerCookie.createInitial(player.getGameProfile(), false);
+            ServerGamePacketListenerImpl listener = new ServerGamePacketListenerImpl(
+                    player.level().getServer(), connection, player, cookie);
+            Field connectionField = ServerPlayer.class.getDeclaredField("connection");
+            connectionField.setAccessible(true);
+            connectionField.set(player, listener);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Unable to attach a packet listener to the Hoardhold GameTest player", exception);
+        }
+    }
+
+    private static ServerPlayer createSurvivalServerPlayer(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = new ServerPlayer(level.getServer(), level,
+                new GameProfile(UUID.randomUUID(), "ArcaneVaultHoardholdGameTest"),
+                ClientInformation.createDefault());
+        try {
+            Field playerModeField = ServerPlayer.class.getDeclaredField("gameMode");
+            playerModeField.setAccessible(true);
+            Object playerMode = playerModeField.get(player);
+            Field modeField = ServerPlayerGameMode.class.getDeclaredField("gameModeForPlayer");
+            modeField.setAccessible(true);
+            modeField.set(playerMode, GameType.SURVIVAL);
+        } catch (ReflectiveOperationException exception) {
+            throw new IllegalStateException("Unable to configure survival Hoardhold GameTest player", exception);
+        }
+        player.getAbilities().instabuild = false;
+        player.getAbilities().mayBuild = true;
+        attachTestConnection(player);
+        return player;
     }
 
     private static int countEmptyInventorySlots(ServerPlayer player) {
