@@ -913,7 +913,7 @@ def validate_sanctuary_worldgen(root: Path) -> None:
     spawn_set = require_object(load_json(spawn_set_path), str(spawn_set_path))
     spawn_placement = require_object(spawn_set.get("placement"), f"{spawn_set_path}.placement")
     require(spawn_placement.get("type") == "minecraft:concentric_rings"
-            and spawn_placement.get("distance") == 2
+            and spawn_placement.get("distance") == 4
             and spawn_placement.get("spread") == 8
             and spawn_placement.get("count") == 143
             and spawn_placement.get("preferred_biomes") == "#minecraft:is_overworld",

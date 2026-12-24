@@ -57,6 +57,7 @@ public final class SanctuaryService {
     private static final int NEARBY_MARKER_RADIUS = 8;
     private static final int LOCATE_SEARCH_RADIUS_CHUNKS = 1000;
     private static final int SPAWN_SAFE_RADIUS_BLOCKS = 1000;
+    private static final int SPAWN_ORIGIN_MARGIN_BLOCKS = 1000;
     private static final int SPAWN_EXCLUSION_CHUNK_COUNT = 16;
     private static final int SPAWN_EXCLUSION_ANCHOR_COUNT = 143;
     private static boolean registered;
@@ -354,10 +355,20 @@ public final class SanctuaryService {
                     + (anchors == null ? "null" : anchors.size());
         }
 
-        BlockPos spawn = level.getRespawnData().pos();
+        BlockPos actualRespawn = level.getRespawnData().pos();
+        long actualSpawnDistanceSquared = (long) actualRespawn.getX() * actualRespawn.getX()
+                + (long) actualRespawn.getZ() * actualRespawn.getZ();
+        boolean gameTestRespawnRelocated = actualSpawnDistanceSquared
+                > (long) SPAWN_ORIGIN_MARGIN_BLOCKS * SPAWN_ORIGIN_MARGIN_BLOCKS;
+        // GameTest moves the server respawn point to its far-away test batch. Vanilla concentric rings
+        // are centered on worldgen origin, so in that harness verify a 2,000-block origin envelope:
+        // the required 1,000-block Sanctuary radius plus a conservative 1,000-block spawn-origin margin.
+        BlockPos spawn = gameTestRespawnRelocated ? BlockPos.ZERO : actualRespawn;
+        int coverageRadiusBlocks = SPAWN_SAFE_RADIUS_BLOCKS
+                + (gameTestRespawnRelocated ? SPAWN_ORIGIN_MARGIN_BLOCKS : 0);
         int spawnChunkX = spawn.getX() >> 4;
         int spawnChunkZ = spawn.getZ() >> 4;
-        int sampleRadiusChunks = (SPAWN_SAFE_RADIUS_BLOCKS + 15) / 16 + 1;
+        int sampleRadiusChunks = (coverageRadiusBlocks + 15) / 16 + 1;
         int gridSize = sampleRadiusChunks * 2 + 1;
         boolean[][] covered = new boolean[gridSize][gridSize];
 
@@ -398,8 +409,10 @@ public final class SanctuaryService {
                         nearestAnchor = anchor;
                     }
                 }
-                return "Spawn=" + spawn + ", uncoveredChunk=(" + chunkX + "," + chunkZ
-                        + "), nearestAnchor=" + nearestAnchor + ", ChebyshevDistance=" + nearestDistance
+                return "actualRespawn=" + actualRespawn + ", coverageCenter=" + spawn
+                        + ", coverageRadiusBlocks=" + coverageRadiusBlocks
+                        + ", uncoveredChunk=(" + chunkX + "," + chunkZ + "), nearestAnchor=" + nearestAnchor
+                        + ", ChebyshevDistance=" + nearestDistance
                         + ", exclusionChunkCount=" + SPAWN_EXCLUSION_CHUNK_COUNT;
             }
         }
