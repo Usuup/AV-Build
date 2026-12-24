@@ -1,14 +1,13 @@
 package com.usuup.arcanevault;
 
 import net.minecraft.core.BlockPos;
-
+import net.minecraft.core.Direction;
 import java.util.ArrayList;
 import java.util.List;
 
 /** Shared deterministic 3x3 geometry for Broadwork actions and Talent previews. */
 public final class BroadworkArea {
     public enum FacingQuadrant { NORTH, EAST, SOUTH, WEST }
-
     private BroadworkArea() {}
 
     /** Minecraft yaw: 0° faces South, 90° West, 180° North, and 270° East. */
@@ -21,29 +20,30 @@ public final class BroadworkArea {
         return FacingQuadrant.EAST;
     }
 
-    /**
-     * Returns the center first, followed by the other eight positions.
-     * Pitch >= 45° selects the horizontal X-Z plane. Otherwise the plane is
-     * vertical and perpendicular to the player's yaw quadrant.
-     */
     public static List<BlockPos> collect(BlockPos center, float yaw, float pitch) {
+        return collect(center, yaw, pitch, BroadworkOrientationMode.AUTO, Direction.NORTH);
+    }
+
+    /** AUTO uses absolute pitch and the actual hit face; overrides ignore camera pitch. */
+    public static List<BlockPos> collect(BlockPos center, float yaw, float pitch,
+                                         BroadworkOrientationMode mode, Direction hitFace) {
         ArrayList<BlockPos> positions = new ArrayList<>(9);
         positions.add(center.immutable());
         FacingQuadrant facing = quadrant(yaw);
-        boolean horizontal = pitch >= 45.0F;
-
+        boolean horizontal = switch (mode == null ? BroadworkOrientationMode.AUTO : mode) {
+            case HORIZONTAL -> true;
+            case VERTICAL -> false;
+            case AUTO -> Math.abs(pitch) >= 45.0F
+                    || hitFace == Direction.UP || hitFace == Direction.DOWN;
+        };
         for (int first = -1; first <= 1; first++) {
             for (int second = -1; second <= 1; second++) {
                 if (first == 0 && second == 0) continue;
-                BlockPos offset;
-                if (horizontal) {
-                    offset = center.offset(first, 0, second);
-                } else {
-                    offset = switch (facing) {
-                        case NORTH, SOUTH -> center.offset(first, second, 0);
-                        case EAST, WEST -> center.offset(0, second, first);
-                    };
-                }
+                BlockPos offset = horizontal ? center.offset(first, 0, second)
+                        : switch (facing) {
+                            case NORTH, SOUTH -> center.offset(first, second, 0);
+                            case EAST, WEST -> center.offset(0, second, first);
+                        };
                 positions.add(offset.immutable());
             }
         }

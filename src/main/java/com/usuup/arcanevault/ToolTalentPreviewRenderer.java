@@ -34,6 +34,14 @@ public final class ToolTalentPreviewRenderer {
                 return;
             }
 
+            if (ToolTalentPreviewClientState.mode() == ToolTalentPreviewPayload.MODE_BROADWORK) {
+                BlockPos origin = preview.get(0);
+                preview = preview.stream()
+                        .filter(pos -> BroadworkVisibility.isVisible(minecraft.level, minecraft.player, origin, pos))
+                        .toList();
+                if (preview.isEmpty()) return;
+            }
+
             int color = switch (ToolTalentPreviewClientState.mode()) {
                 case ToolTalentPreviewPayload.MODE_TIMBER,
                      ToolTalentPreviewPayload.MODE_VEINMINER,

@@ -1062,6 +1062,120 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         h.succeed();
     }
 
+
+    @GameTest
+    public void broadworkOrientationModeCyclesWithoutChangingToggle(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        unlockToolTalent(level, player, "broadwork");
+        BroadworkService.setEnabledForGameTest(player, true);
+        BroadworkService.setOrientationModeForGameTest(player, BroadworkOrientationMode.AUTO);
+        h.assertTrue(BroadworkService.isEnabledForGameTest(player)
+                        && BroadworkService.orientationModeForGameTest(player) == BroadworkOrientationMode.AUTO,
+                "A new Broadwork session starts in AUTO; enabled is independently controlled");
+        BroadworkService.cycleOrientationForGameTest(player);
+        h.assertTrue(BroadworkService.orientationModeForGameTest(player) == BroadworkOrientationMode.HORIZONTAL
+                        && BroadworkService.isEnabledForGameTest(player),
+                "Ctrl + the remappable Broadwork key cycles AUTO to HORIZONTAL without toggling ON/OFF");
+        BroadworkService.cycleOrientationForGameTest(player);
+        h.assertTrue(BroadworkService.orientationModeForGameTest(player) == BroadworkOrientationMode.VERTICAL
+                        && BroadworkService.isEnabledForGameTest(player),
+                "The second modifier cycle selects VERTICAL and preserves enabled state");
+        BroadworkService.cycleOrientationForGameTest(player);
+        h.assertTrue(BroadworkService.orientationModeForGameTest(player) == BroadworkOrientationMode.AUTO
+                        && BroadworkService.isEnabledForGameTest(player),
+                "The third modifier cycle returns to AUTO and preserves enabled state");
+        BroadworkService.clearForGameTest(player);
+        h.succeed();
+    }
+
+    @GameTest
+    public void broadworkAutoOrientationUsesAbsolutePitchAndTopBottomHitFaces(GameTestHelper h) {
+        BlockPos center = h.absolutePos(new BlockPos(4, 2, 4));
+        List<BlockPos> lookingUp = BroadworkService.collectAreaForGameTest(
+                center, 0.0F, -65.0F, BroadworkOrientationMode.AUTO, net.minecraft.core.Direction.NORTH);
+        h.assertTrue(lookingUp.stream().allMatch(pos -> pos.getY() == center.getY())
+                        && lookingUp.size() == 9,
+                "AUTO must choose horizontal X-Z when the camera looks up at pitch -65 degrees");
+
+        List<BlockPos> shallowTopFace = BroadworkService.collectAreaForGameTest(
+                center, 90.0F, 12.0F, BroadworkOrientationMode.AUTO, net.minecraft.core.Direction.UP);
+        h.assertTrue(shallowTopFace.stream().allMatch(pos -> pos.getY() == center.getY()),
+                "A shallow camera angle hitting the UP face must choose horizontal X-Z");
+
+        List<BlockPos> shallowBottomFace = BroadworkService.collectAreaForGameTest(
+                center, 90.0F, -12.0F, BroadworkOrientationMode.AUTO, net.minecraft.core.Direction.DOWN);
+        h.assertTrue(shallowBottomFace.stream().allMatch(pos -> pos.getY() == center.getY()),
+                "A shallow camera angle hitting the DOWN face must choose horizontal X-Z");
+
+        List<BlockPos> shallowSideFace = BroadworkService.collectAreaForGameTest(
+                center, 90.0F, 12.0F, BroadworkOrientationMode.AUTO, net.minecraft.core.Direction.WEST);
+        h.assertTrue(shallowSideFace.stream().allMatch(pos -> pos.getX() == center.getX()),
+                "A shallow side-face hit must choose vertical Z-Y for the West yaw quadrant");
+
+        List<BlockPos> forcedHorizontal = BroadworkService.collectAreaForGameTest(
+                center, 0.0F, 2.0F, BroadworkOrientationMode.HORIZONTAL, net.minecraft.core.Direction.NORTH);
+        List<BlockPos> forcedVertical = BroadworkService.collectAreaForGameTest(
+                center, 0.0F, -65.0F, BroadworkOrientationMode.VERTICAL, net.minecraft.core.Direction.NORTH);
+        h.assertTrue(forcedHorizontal.stream().allMatch(pos -> pos.getY() == center.getY())
+                        && forcedVertical.stream().allMatch(pos -> pos.getZ() == center.getZ()),
+                "Explicit HORIZONTAL/VERTICAL overrides must ignore camera pitch");
+        h.succeed();
+    }
+
+    @GameTest
+    public void broadworkVisibilitySkipsFullyOccludedBlocksAndAllowsVisibleCorner(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        player.setPos(0.5D, 1.88D, -0.5D);
+        BlockPos origin = h.absolutePos(new BlockPos(4, 1, 1));
+        BlockPos candidate = h.absolutePos(new BlockPos(4, 1, 0));
+        BlockPos wallA = h.absolutePos(new BlockPos(3, 1, -1));
+        BlockPos wallB = h.absolutePos(new BlockPos(3, 1, 0));
+        BlockPos wallC = h.absolutePos(new BlockPos(3, 2, 0));
+        BlockPos wallD = h.absolutePos(new BlockPos(3, 2, -1));
+
+        level.setBlock(wallA, Blocks.STONE.defaultBlockState(), 3);
+        level.setBlock(wallB, Blocks.STONE.defaultBlockState(), 3);
+        level.setBlock(wallC, Blocks.STONE.defaultBlockState(), 3);
+        h.assertTrue(BroadworkService.visibleSampleCountForGameTest(level, player, candidate) == 1,
+                "Exactly one inset corner ray should pass the partial wall");
+        h.assertTrue(BroadworkVisibility.isVisible(level, player, origin, candidate),
+                "One visible corner ray makes the candidate eligible");
+
+        level.setBlock(wallD, Blocks.STONE.defaultBlockState(), 3);
+        h.assertTrue(BroadworkService.visibleSampleCountForGameTest(level, player, candidate) == 0
+                        && !BroadworkVisibility.isVisible(level, player, origin, candidate),
+                "A complete wall must block center and all four corner rays");
+
+        ServerPlayer axePlayer = createSurvivalServerPlayer(h);
+        axePlayer.setPos(0.5D, 1.88D, -0.5D);
+        ItemStack axe = new ItemStack(Items.IRON_AXE);
+        axePlayer.setItemSlot(EquipmentSlot.MAINHAND, axe);
+        unlockToolTalent(level, axePlayer, "broadwork");
+        BroadworkService.setEnabledForGameTest(axePlayer, true);
+        BroadworkService.setOrientationModeForGameTest(axePlayer, BroadworkOrientationMode.VERTICAL);
+        level.setBlock(origin, Blocks.OAK_LOG.defaultBlockState(), 3);
+        level.setBlock(candidate, Blocks.OAK_LOG.defaultBlockState(), 3);
+
+        int hiddenChanged = BroadworkService.processRightClickForGameTest(
+                axePlayer, origin, 90.0F, 0.0F, net.minecraft.core.Direction.WEST);
+        h.assertTrue(hiddenChanged == 1 && level.getBlockState(origin).is(Blocks.STRIPPED_OAK_LOG)
+                        && level.getBlockState(candidate).is(Blocks.OAK_LOG) && axe.getDamageValue() == 1,
+                "A fully hidden neighbor must be skipped without consuming its durability");
+
+        level.setBlock(wallD, Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(origin, Blocks.OAK_LOG.defaultBlockState(), 3);
+        int cornerVisibleChanged = BroadworkService.processRightClickForGameTest(
+                axePlayer, origin, 90.0F, 0.0F, net.minecraft.core.Direction.WEST);
+        h.assertTrue(cornerVisibleChanged == 2 && level.getBlockState(candidate).is(Blocks.STRIPPED_OAK_LOG)
+                        && axe.getDamageValue() == 3,
+                "A candidate with one visible corner ray must be processed normally");
+        BroadworkService.clearForGameTest(player);
+        BroadworkService.clearForGameTest(axePlayer);
+        h.succeed();
+    }
+
     private static void unlockToolTalent(ServerLevel level, ServerPlayer player, String talent) {
         var holder = level.getServer().getAdvancements().get(
                 Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/" + talent));

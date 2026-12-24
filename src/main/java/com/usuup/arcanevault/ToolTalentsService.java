@@ -778,7 +778,7 @@ public final class ToolTalentsService {
         BlockState state = level.getBlockState(origin);
         if (BroadworkService.canPreview(player, origin, state, tool)) {
             return new ToolTalentPreviewPayload(ToolTalentPreviewPayload.MODE_BROADWORK,
-                    BroadworkService.collectPreview(level, origin, player.getYRot(), player.getXRot()));
+                    BroadworkService.collectPreview(level, player, origin, player.getYRot(), player.getXRot(), hit.getDirection()));
         }
         if (!player.isShiftKeyDown()) return emptyPreview();
         if (SmartMineSelectorService.canPreview(player, origin, state, tool)) {

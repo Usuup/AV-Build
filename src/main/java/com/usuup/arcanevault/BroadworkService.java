@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -20,6 +21,9 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.CollisionContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -40,6 +44,7 @@ public final class BroadworkService {
     public static final int MAX_BLOCKS_PER_ACTION = 9;
 
     private static final Map<UUID, Boolean> ENABLED = new HashMap<>();
+    private static final Map<UUID, BroadworkOrientationMode> ORIENTATION = new HashMap<>();
     private static final Map<UUID, PendingBreak> PENDING = new HashMap<>();
     private static final Map<UUID, BreakJob> JOBS = new HashMap<>();
     private static boolean registered;
@@ -68,9 +73,12 @@ public final class BroadworkService {
         if (registered) return;
         registered = true;
         PayloadTypeRegistry.serverboundPlay().register(BroadworkTogglePayload.TYPE, BroadworkTogglePayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(BroadworkModeCyclePayload.TYPE, BroadworkModeCyclePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(BroadworkStatePayload.TYPE, BroadworkStatePayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(BroadworkTogglePayload.TYPE,
                 (payload, context) -> toggle(context.player()));
+        ServerPlayNetworking.registerGlobalReceiver(BroadworkModeCyclePayload.TYPE,
+                (payload, context) -> cycleOrientation(context.player(), true));
         PlayerBlockBreakEvents.BEFORE.register(BroadworkService::beforeBreak);
         UseBlockCallback.EVENT.register(BroadworkService::onUseBlock);
         ServerTickEvents.END_SERVER_TICK.register(BroadworkService::tick);
@@ -79,6 +87,7 @@ public final class BroadworkService {
     public static void onJoin(ServerPlayer player) {
         UUID id = player.getUUID();
         ENABLED.put(id, false);
+        ORIENTATION.put(id, BroadworkOrientationMode.AUTO);
         PENDING.remove(id);
         JOBS.remove(id);
         syncState(player);
@@ -86,6 +95,7 @@ public final class BroadworkService {
 
     public static void onRespawn(ServerPlayer player) {
         ENABLED.putIfAbsent(player.getUUID(), false);
+        ORIENTATION.putIfAbsent(player.getUUID(), BroadworkOrientationMode.AUTO);
         syncState(player);
     }
 
@@ -93,6 +103,7 @@ public final class BroadworkService {
         if (player == null) return;
         UUID id = player.getUUID();
         ENABLED.remove(id);
+        ORIENTATION.remove(id);
         PENDING.remove(id);
         JOBS.remove(id);
     }
@@ -139,7 +150,9 @@ public final class BroadworkService {
             return false;
         }
 
-        List<BlockPos> area = BroadworkArea.collect(pos, player.getYRot(), player.getXRot());
+        Direction hitFace = getTargetFace(serverPlayer, pos);
+        List<BlockPos> area = BroadworkArea.collect(pos, player.getYRot(), player.getXRot(),
+                orientationMode(serverPlayer), hitFace);
         PENDING.put(id, new PendingBreak(pos.immutable(), tool, area));
         return true;
     }
@@ -192,7 +205,8 @@ public final class BroadworkService {
             BlockPos pos = job.queue.removeFirst();
             if (!job.level.hasChunkAt(pos)) continue;
             BlockState state = job.level.getBlockState(pos);
-            if (!isBreakCompatible(state, player.getMainHandItem())
+            if (!BroadworkVisibility.isVisible(job.level, player, job.origin, pos)
+                    || !isBreakCompatible(state, player.getMainHandItem())
                     || !player.hasCorrectToolForDrops(state)) continue;
 
             BlockEntity blockEntity = job.level.getBlockEntity(pos);
@@ -244,11 +258,13 @@ public final class BroadworkService {
     private static int processRightClick(ServerLevel level, ServerPlayer player, InteractionHand hand,
                                          BlockPos origin, float yaw, float pitch,
                                          net.minecraft.core.Direction clickedFace) {
-        List<BlockPos> area = BroadworkArea.collect(origin, yaw, pitch);
+        List<BlockPos> area = BroadworkArea.collect(origin, yaw, pitch,
+                orientationMode(player), clickedFace);
         int changed = 0;
 
         for (BlockPos pos : area) {
-            if (!level.hasChunkAt(pos) || level.getBlockState(pos).isAir()) continue;
+            if (!level.hasChunkAt(pos) || level.getBlockState(pos).isAir()
+                    || !BroadworkVisibility.isVisible(level, player, origin, pos)) continue;
             ItemStack activeTool = player.getItemInHand(hand);
             if (!BlockBreakingToolDurability.canContinueChain(player, activeTool)) break;
 
@@ -309,8 +325,40 @@ public final class BroadworkService {
         syncState(player);
     }
 
+    private static BroadworkOrientationMode orientationMode(ServerPlayer player) {
+        return player == null ? BroadworkOrientationMode.AUTO
+                : ORIENTATION.getOrDefault(player.getUUID(), BroadworkOrientationMode.AUTO);
+    }
+
+    private static void cycleOrientation(ServerPlayer player, boolean sendFeedback) {
+        if (player == null) return;
+        if (!isUnlocked(player)) {
+            ORIENTATION.put(player.getUUID(), BroadworkOrientationMode.AUTO);
+            if (sendFeedback) {
+                player.sendSystemMessage(Component.literal("Broadwork orientation is locked with the Utility talent."), true);
+                syncState(player);
+            }
+            return;
+        }
+        BroadworkOrientationMode next = orientationMode(player).next();
+        ORIENTATION.put(player.getUUID(), next);
+        if (sendFeedback) {
+            player.sendSystemMessage(Component.literal("Broadwork plane: " + next.name()), true);
+            syncState(player);
+        }
+    }
+
+    private static Direction getTargetFace(ServerPlayer player, BlockPos target) {
+        Vec3 start = player.getEyePosition();
+        Vec3 end = start.add(player.getLookAngle().scale(6.0D));
+        var hit = player.level().clip(new ClipContext(start, end,
+                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, CollisionContext.of(player)));
+        return hit.getType() == HitResult.Type.BLOCK && hit.getBlockPos().equals(target)
+                ? hit.getDirection() : Direction.UP;
+    }
+
     private static void syncState(ServerPlayer player) {
-        ServerPlayNetworking.send(player, new BroadworkStatePayload(isEnabled(player)));
+        ServerPlayNetworking.send(player, new BroadworkStatePayload(isEnabled(player), orientationMode(player).networkId()));
     }
 
     public static boolean canPreview(ServerPlayer player, BlockPos pos, BlockState state, ItemStack tool) {
@@ -319,10 +367,11 @@ public final class BroadworkService {
                 && isValidTool(tool) && state != null && !state.isAir();
     }
 
-    public static List<BlockPos> collectPreview(ServerLevel level, BlockPos origin,
-                                                float yaw, float pitch) {
-        return BroadworkArea.collect(origin, yaw, pitch).stream()
+    public static List<BlockPos> collectPreview(ServerLevel level, ServerPlayer player, BlockPos origin,
+                                                float yaw, float pitch, Direction hitFace) {
+        return BroadworkArea.collect(origin, yaw, pitch, orientationMode(player), hitFace).stream()
                 .filter(pos -> level.hasChunkAt(pos) && !level.getBlockState(pos).isAir())
+                .filter(pos -> BroadworkVisibility.isVisible(level, player, origin, pos))
                 .toList();
     }
 
@@ -332,6 +381,27 @@ public final class BroadworkService {
 
     public static boolean isEnabledForGameTest(ServerPlayer player) {
         return isEnabled(player);
+    }
+
+    public static void setOrientationModeForGameTest(ServerPlayer player, BroadworkOrientationMode mode) {
+        ORIENTATION.put(player.getUUID(), mode == null ? BroadworkOrientationMode.AUTO : mode);
+    }
+
+    public static BroadworkOrientationMode orientationModeForGameTest(ServerPlayer player) {
+        return orientationMode(player);
+    }
+
+    public static void cycleOrientationForGameTest(ServerPlayer player) {
+        cycleOrientation(player, false);
+    }
+
+    public static int visibleSampleCountForGameTest(ServerLevel level, ServerPlayer player, BlockPos pos) {
+        return BroadworkVisibility.visibleSampleCount(level, player, pos);
+    }
+
+    public static List<BlockPos> collectAreaForGameTest(BlockPos origin, float yaw, float pitch,
+                                                         BroadworkOrientationMode mode, Direction face) {
+        return BroadworkArea.collect(origin, yaw, pitch, mode, face);
     }
 
     public static List<BlockPos> collectAreaForGameTest(BlockPos origin, float yaw, float pitch) {
@@ -368,6 +438,7 @@ public final class BroadworkService {
 
     public static void clearForGameTest(ServerPlayer player) {
         ENABLED.remove(player.getUUID());
+        ORIENTATION.remove(player.getUUID());
         PENDING.remove(player.getUUID());
         JOBS.remove(player.getUUID());
     }
