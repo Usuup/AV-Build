@@ -75,9 +75,7 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
     public void groundItemClumpPickupSplitsAndLeavesUnacceptedRemainder(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         ServerPlayer player = h.makeMockServerPlayerInLevel();
-        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-            player.getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
-        }
+        fillAllInventorySlots(player);
         int max = Items.DIAMOND.getDefaultInstance().getMaxStackSize();
         player.getInventory().setItem(0, new ItemStack(Items.DIAMOND, max - 1));
 
@@ -96,7 +94,9 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         h.assertTrue(!pile.isRemoved() && GroundItemClumpService.totalCountForGameTest(pile) == 511
                         && pile.getItem().getCount() >= 1
                         && pile.getItem().getCount() <= pile.getItem().getMaxStackSize(),
-                "Unaccepted items must remain in the ground entity with a valid visible ItemStack count");
+                "Unaccepted items must remain in the ground entity with a valid visible ItemStack count; removed="
+                        + pile.isRemoved() + ", total=" + GroundItemClumpService.totalCountForGameTest(pile)
+                        + ", slot0=" + player.getInventory().getItem(0).getCount());
         h.succeed();
     }
 
@@ -105,9 +105,7 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         ServerLevel level = h.getLevel();
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         HoardholdService.setProgressForGameTest(player, 1, 128);
-        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-            player.getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
-        }
+        fillAllInventorySlots(player);
 
         ItemEntity pile = new ItemEntity(level, player.getX(), player.getY(), player.getZ(),
                 new ItemStack(Items.RAW_IRON, 64));
@@ -116,11 +114,15 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         level.addFreshEntity(pile);
         GroundItemClumpService.setTotalCountForGameTest(pile, 128);
 
+        h.assertTrue(HoardholdService.isEligibleDrop(pile) && HoardholdService.canCapture(player, pile),
+                "The tagged drop must be recognized as eligible for this player's Hoardhold");
         h.assertTrue(GroundItemClumpService.shouldHandlePlayerTouch(pile, player),
                 "A marked raw-material pile must route through Hoardhold when the player has an active level");
         GroundItemClumpService.handlePlayerTouch(pile, player);
         h.assertTrue(pile.isRemoved() && HoardholdService.storedCount(player) == 128,
-                "When inventory space is unavailable, Hoardhold must capture the full eligible overflow in its drawers");
+                "When inventory space is unavailable, Hoardhold must capture the full eligible overflow in its drawers; removed="
+                        + pile.isRemoved() + ", stored=" + HoardholdService.storedCount(player)
+                        + ", level=" + HoardholdService.getLevel(player));
         h.succeed();
     }
 
@@ -217,9 +219,7 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         h.assertTrue(HoardholdService.storedCount(player) == 128,
                 "The two drawers must share the active 128-item capacity");
 
-        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
-            player.getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
-        }
+        fillAllInventorySlots(player);
         player.getInventory().setItem(0, new ItemStack(Items.RAW_IRON,
                 Items.RAW_IRON.getDefaultInstance().getMaxStackSize() - 1));
         HoardholdService.refillForGameTest(player);
@@ -293,6 +293,19 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
                         && bounds.panelBottom() == 20 + 240 - TalentNodeInfoPanelLayout.OUTER_MARGIN,
                 "The scrollable information panel must remain anchored to the inner canvas lower-right corner");
         h.succeed();
+    }
+
+    private static void fillAllInventorySlots(ServerPlayer player) {
+        for (int slot = 0; slot < 36; slot++) {
+            player.getInventory().setItem(slot, new ItemStack(Items.STONE, 64));
+        }
+        player.getInventory().setItem(36, new ItemStack(Items.DIAMOND_HELMET));
+        player.getInventory().setItem(37, new ItemStack(Items.DIAMOND_CHESTPLATE));
+        player.getInventory().setItem(38, new ItemStack(Items.DIAMOND_LEGGINGS));
+        player.getInventory().setItem(39, new ItemStack(Items.DIAMOND_BOOTS));
+        player.getInventory().setItem(40, new ItemStack(Items.SHIELD));
+        player.getInventory().setItem(41, new ItemStack(Items.WOLF_ARMOR));
+        player.getInventory().setItem(42, new ItemStack(Items.SADDLE));
     }
 
     private static void completeTalent(ServerPlayer player, GameTestHelper h, String name) {
