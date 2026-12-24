@@ -1,5 +1,7 @@
 package com.usuup.arcanevault.client;
 
+import com.usuup.arcanevault.HoardholdClientState;
+
 import com.mojang.blaze3d.platform.InputConstants;
 import com.usuup.arcanevault.ArcaneVault;
 import com.usuup.arcanevault.TalentNodeInfoPanelLayout;
