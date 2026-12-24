@@ -25,17 +25,21 @@ public final class BroadworkArea {
     }
 
     /** AUTO uses absolute pitch and the actual hit face; overrides ignore camera pitch. */
+    public static boolean isHorizontal(float yaw, float pitch, BroadworkOrientationMode mode, Direction hitFace) {
+        BroadworkOrientationMode selected = mode == null ? BroadworkOrientationMode.AUTO : mode;
+        return switch (selected) {
+            case HORIZONTAL -> true;
+            case VERTICAL -> false;
+            case AUTO -> Math.abs(pitch) >= 45.0F || hitFace == Direction.UP || hitFace == Direction.DOWN;
+        };
+    }
+
     public static List<BlockPos> collect(BlockPos center, float yaw, float pitch,
                                          BroadworkOrientationMode mode, Direction hitFace) {
         ArrayList<BlockPos> positions = new ArrayList<>(9);
         positions.add(center.immutable());
         FacingQuadrant facing = quadrant(yaw);
-        boolean horizontal = switch (mode == null ? BroadworkOrientationMode.AUTO : mode) {
-            case HORIZONTAL -> true;
-            case VERTICAL -> false;
-            case AUTO -> Math.abs(pitch) >= 45.0F
-                    || hitFace == Direction.UP || hitFace == Direction.DOWN;
-        };
+        boolean horizontal = isHorizontal(yaw, pitch, mode, hitFace);
         for (int first = -1; first <= 1; first++) {
             for (int second = -1; second <= 1; second++) {
                 if (first == 0 && second == 0) continue;

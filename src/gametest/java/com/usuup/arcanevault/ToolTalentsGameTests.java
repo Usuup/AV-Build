@@ -12,6 +12,7 @@ import com.mojang.authlib.GameProfile;
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
@@ -1178,6 +1179,55 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                 "A candidate with one visible corner ray must be processed normally");
         BroadworkService.clearForGameTest(player);
         BroadworkService.clearForGameTest(axePlayer);
+        h.succeed();
+    }
+
+
+    @GameTest
+    public void broadworkTopFaceGrassUsesFullHorizontalNineCellPlane(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        BlockPos center = h.absolutePos(new BlockPos(5, 2, 5));
+        List<BlockPos> area = BroadworkService.collectAreaForGameTest(center, 20.0F, 18.0F,
+                BroadworkOrientationMode.AUTO, Direction.UP);
+        h.assertTrue(area.size() == 9 && area.stream().allMatch(pos -> pos.getY() == center.getY()),
+                "A shallow UP-face grass target must produce nine horizontal cells on the same Y");
+        for (BlockPos pos : area) level.setBlock(pos, Blocks.GRASS_BLOCK.defaultBlockState(), 3);
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        player.setPos(center.getX() - 2.5D, center.getY() + 1.0D, center.getZ() + 1.5D);
+        int visible = (int) area.stream().filter(pos -> BroadworkVisibility.isVisibleForPlane(
+                level, player, center, pos, area, true, Direction.UP)).count();
+        h.assertTrue(visible == 9, "Top-surface rays must keep all nine selected grass cells visible; visible=" + visible);
+        h.succeed();
+    }
+
+    @GameTest
+    public void broadworkMiningAccumulatesNineCellsAndSoftBlocksCannotSpeedHardBlocks(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = createSurvivalServerPlayer(h);
+        player.setYRot(270.0F); player.setXRot(60.0F);
+        ItemStack pickaxe = new ItemStack(Items.DIAMOND_PICKAXE);
+        player.setItemSlot(EquipmentSlot.MAINHAND, pickaxe);
+        unlockToolTalent(level, player, "broadwork");
+        BroadworkService.setEnabledForGameTest(player, true);
+        BlockPos center = h.absolutePos(new BlockPos(5, 2, 5));
+        List<BlockPos> area = BroadworkService.collectAreaForGameTest(center, player.getYRot(),
+                player.getXRot(), BroadworkOrientationMode.AUTO, Direction.UP);
+        for (BlockPos pos : area) level.setBlock(pos, Blocks.STONE.defaultBlockState(), 3);
+        player.setPos(center.getX() - 2.5D, center.getY() + 1.0D, center.getZ() + 1.5D);
+        h.assertTrue(BroadworkService.startMiningForGameTest(player, center, Direction.UP),
+                "Broadwork must start a nine-cell mining session");
+        int ticks = 0;
+        while (BroadworkService.hasMiningSessionForGameTest(player) && ticks < 300) {
+            BroadworkService.tickMiningForGameTest(player); ticks++;
+        }
+        h.assertTrue(ticks >= 9 && ticks < 300 && area.stream().allMatch(pos -> level.getBlockState(pos).isAir()),
+                "Nine identical blocks must require combined nine-block progress; ticks=" + ticks);
+        float soft = Blocks.STONE.defaultBlockState().getDestroyProgress(player, level, center);
+        float hard = Blocks.OBSIDIAN.defaultBlockState().getDestroyProgress(player, level, center);
+        float mixed = BroadworkService.combinedProgressForGameTest(soft, hard);
+        h.assertTrue(soft > hard && mixed < hard,
+                "The soft middle cell must not accelerate a hard neighbor; soft=" + soft + ", hard=" + hard + ", combined=" + mixed);
+        BroadworkService.clearForGameTest(player);
         h.succeed();
     }
 
