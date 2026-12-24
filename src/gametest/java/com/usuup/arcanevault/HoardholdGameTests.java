@@ -20,6 +20,7 @@ import net.minecraft.world.level.storage.TagValueOutput;
 import net.minecraft.gametest.framework.GameTestHelper;
 
 import java.util.List;
+import java.lang.reflect.Method;
 
 public final class HoardholdGameTests implements CustomTestMethodInvoker {
     @GameTest
@@ -233,5 +234,9 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
                 Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/" + name));
         if (holder == null) throw new AssertionError("Missing utility advancement: " + name);
         for (String criterion : holder.value().criteria().keySet()) player.getAdvancements().award(holder, criterion);
+    }
+    @Override
+    public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
+        method.invoke(this, helper);
     }
 }
