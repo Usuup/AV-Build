@@ -70,7 +70,7 @@ public final class SanctuaryService {
                     || !world.getBlockState(hit.getBlockPos()).is(Blocks.CRYING_OBSIDIAN)) {
                 return InteractionResult.PASS;
             }
-            if (world.isClientSide()) return InteractionResult.SUCCESS;
+            if (world.isClientSide()) return InteractionResult.PASS;
             if (!(player instanceof ServerPlayer serverPlayer)
                     || !isGateAnchorAt(world, hit.getBlockPos())) return InteractionResult.PASS;
             if (!OathkeeperStage3Service.canStartGateEntry(serverPlayer)) return InteractionResult.SUCCESS;
