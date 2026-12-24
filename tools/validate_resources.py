@@ -961,8 +961,9 @@ def validate_sanctuary_worldgen(root: Path) -> None:
     if game_test_path.is_file():
         game_test_text = game_test_path.read_text(encoding="utf-8")
         require(game_test_text.count("@GameTest") >= 5
-                and "isSpawnExclusionPatternSafeForGameTest" in game_test_text
-                and ("isIgnoreEntities" in game_test_text or "ignoreEntities" in game_test_text),
+                and "spawnExclusionFailureForGameTest" in game_test_text
+                and ("isIgnoreEntities" in game_test_text or "ignoreEntities" in game_test_text)
+                and "fillSupportColumnBelowLowestBlockForGameTest" in game_test_text,
                 f"{game_test_path}: Sanctuary worldgen, entity, spawn, and support GameTests are incomplete")
 
 
