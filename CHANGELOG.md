@@ -1,3 +1,7 @@
+## [3.0.0-A9] — Generic Inventory Overflow Capture (24 December 2026)
+
+**Status: implementation prepared; CI verification pending.** Extended Hoardhold capture beyond ground pickups by intercepting generic player Inventory.add insertions on the server. Stackable incoming items now enter the active vanilla-valid stack first, then the player's exact-identity reserve; full reserve capacity leaves the unaccepted remainder with the caller instead of silently creating extra vanilla stacks. Added a GameTest for non-ground inventory insertion overflow.
+
 ## [3.0.0-A8] — UUID Hoardhold Inventory Reserve (24 December 2026)
 
 **Status: implementation prepared; CI verification pending.** Hoardhold is now represented by seven sequential Talent nodes. Its persistent player attachment stores unlimited exact item/component identities with a separate integer reserve count and one-count ItemStack templates. All stackable ground pickups can overflow into a per-item reserve; non-stackable items are rejected. Capacity scales from 2x to 8x each item's base stack size, inventory ItemStacks remain vanilla-valid, and reserve items refill available inventory slots after use/placement. Added changed-only per-player inventory synchronization, two-line item tooltips, and a compact held-item HUD aligned to the Lunge HUD. Death drops follow keep_inventory. Added GameTests for capacity, item identity, refill, serialization-safe counts, display formatting, death handling, and UUID isolation.

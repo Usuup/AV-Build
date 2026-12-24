@@ -381,6 +381,23 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
 
 
     @GameTest
+    public void hoardholdInterceptsGenericInventoryAddOverflow(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        HoardholdService.setProgressForGameTest(player, 1, 128);
+        player.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 64));
+        ItemStack incoming = new ItemStack(Items.DIAMOND, 64);
+        boolean inserted = player.getInventory().add(incoming);
+        h.assertTrue(inserted && incoming.isEmpty(),
+                "A generic inventory insertion must route the overflow into Hoardhold storage");
+        h.assertTrue(player.getInventory().getItem(0).getCount() == 64
+                        && player.getInventory().getItem(1).isEmpty(),
+                "Generic insertion must not create a second vanilla stack for the same active identity");
+        h.assertTrue(HoardholdService.storedCount(player, new ItemStack(Items.DIAMOND)) == 64,
+                "Generic insertion overflow must be stored in the player's reserve");
+        h.succeed();
+    }
+
+    @GameTest
     public void hoardholdStoresOverflowInsteadOfCreatingExtraInventoryStacks(GameTestHelper h) {
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         HoardholdService.setProgressForGameTest(player, 1, 128);

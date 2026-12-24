@@ -1,4 +1,4 @@
-# Ground Item Clumps & Hoardhold — ArcaneVault 3.0.0-A8
+# Ground Item Clumps & Hoardhold — ArcaneVault 3.0.0-A9
 
 ## Ground item clumps
 
@@ -32,7 +32,7 @@ The five counted tool Talents are Harvester, Smart Mine Selector (SMS), Timber, 
 ### UUID-owned reserve storage
 
 - Each player's persistent Fabric attachment owns an independent list of exact item/component identities. There is no two-item drawer limit and no global shared player storage.
-- Every stackable item (baseMaxStack > 1) can be captured from ground pickups. Hoardhold keeps one active vanilla stack for each exact identity; once that stack is full, further identical items go to its reserve instead of spreading across every empty inventory slot. Food and consumables are not excluded. Non-stackable items (baseMaxStack == 1) are never captured.
+- Every stackable item (baseMaxStack > 1) can be captured from ground pickups and generic player-inventory add operations (including non-ground item insertion paths). Hoardhold keeps one active vanilla stack for each exact identity; once that stack is full, further identical items go to its reserve instead of spreading across every empty inventory slot. Food and consumables are not excluded. Non-stackable items (baseMaxStack == 1) are never captured.
 - For each exact identity, the reserve ceiling is baseMaxStack multiplied by (Hoardhold level + 1): a 64-stack item progresses from 128 to 512 total items; a 16-stack item progresses from 32 to 128.
 - Inventory ItemStacks remain vanilla-valid. Reserve templates always serialize with count one; the separate integer count stores overflow, so no ItemStack count is forced above the codec range [1;99].
 - Every server tick, newly available main-inventory space is refilled into the active matching stack (or one empty slot if that stack was removed). This replenishes the active stack after block placement or item use until the corresponding reserve is empty.
@@ -43,7 +43,7 @@ The five counted tool Talents are Harvester, Smart Mine Selector (SMS), Timber, 
 
 ### GameTest coverage
 
-GameTests cover the seven-level progression, per-item 2x..8x capacities for 64- and 16-stack items, rejection of non-stackables, exact item/component separation, any-stackable pickup capture, refill after count reduction, vanilla-valid ItemStack/template counts, tooltip/HUD formatting and Y alignment, death drops, and per-player attachment isolation.
+GameTests cover the seven-level progression, per-item 2x..8x capacities for 64- and 16-stack items, rejection of non-stackables, exact item/component separation, any-stackable pickup and generic inventory-add capture, refill after count reduction, vanilla-valid ItemStack/template counts, tooltip/HUD formatting and Y alignment, death drops, and per-player attachment isolation.
 
 ## 64-block label rendering update
 

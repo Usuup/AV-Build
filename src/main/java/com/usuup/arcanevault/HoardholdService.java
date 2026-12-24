@@ -271,6 +271,23 @@ public final class HoardholdService {
         MutableEntry(ItemStack item) { this.item = item; }
     }
 
+    public static boolean shouldHandleInventoryAdd(ServerPlayer player, ItemStack stack) {
+        return player != null && !player.isRemoved() && getLevel(player) > 0 && isEligibleMaterial(stack);
+    }
+
+    /** Captures stackable items entering a player inventory through generic inventory-add paths. */
+    public static void handleInventoryAdd(ServerPlayer player, ItemStack offered) {
+        if (!shouldHandleInventoryAdd(player, offered)) return;
+        int before = offered.getCount();
+        insertIntoHoardholdInventory(player, offered);
+        storeOverflow(player, offered);
+        if (offered.getCount() != before) {
+            player.getInventory().setChanged();
+            player.containerMenu.broadcastChanges();
+            syncInventoryIfChanged(player);
+        }
+    }
+
     /** Old tool-drop provenance remains readable, but every stackable item can now use Hoardhold. */
     public static void markEligibleDrop(ItemEntity entity) {
         GroundItemClumpService.markHoardholdEligible(entity);
@@ -304,12 +321,14 @@ public final class HoardholdService {
                 drawers.set(i, new HoardholdPlayerData.Drawer(drawer.item(), drawer.count() + accepted));
                 player.setAttached(PLAYER_DATA,
                         new HoardholdPlayerData(data.level(), data.processedBlocks(), drawers));
+                offered.shrink(accepted);
                 return accepted;
             }
         }
         drawers.add(new HoardholdPlayerData.Drawer(offered.copyWithCount(1), accepted));
         player.setAttached(PLAYER_DATA,
                 new HoardholdPlayerData(data.level(), data.processedBlocks(), drawers));
+        offered.shrink(accepted);
         return accepted;
     }
 
