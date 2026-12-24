@@ -194,6 +194,7 @@ public final class SanctuaryService {
     }
 
     private static BlockPos findDynamicAnchor(ServerLevel level, StructureStart start) {
+        if (start == null || !start.isValid()) return null;
         Optional<BlockPos> cached = DYNAMIC_ANCHOR_CACHE.get(start);
         if (cached != null) return cached.orElse(null);
 
@@ -203,6 +204,7 @@ public final class SanctuaryService {
     }
 
     private static BlockPos computeDynamicAnchor(ServerLevel level, StructureStart start) {
+        if (start == null || !start.isValid() || start.getPieces().isEmpty()) return null;
         StructureTemplateManager manager = level.getServer().getStructureTemplateManager();
         List<BlockPos> markers = new ArrayList<>();
 
@@ -251,7 +253,7 @@ public final class SanctuaryService {
         if (sanctuary == null) return;
 
         StructureStart localStart = chunk.getStartForStructure(sanctuary);
-        if (localStart != null) {
+        if (localStart != null && localStart.isValid()) {
             fillSupportsInLoadedStructureChunks(level, localStart);
         }
 
@@ -261,13 +263,14 @@ public final class SanctuaryService {
             if (startChunk == null) continue;
 
             StructureStart referencedStart = startChunk.getStartForStructure(sanctuary);
-            if (referencedStart != null) {
+            if (referencedStart != null && referencedStart.isValid()) {
                 fillSupportsInLoadedStructureChunks(level, referencedStart);
             }
         }
     }
 
     private static void fillSupportsInLoadedStructureChunks(ServerLevel level, StructureStart start) {
+        if (start == null || !start.isValid() || start.getPieces().isEmpty()) return;
         BoundingBox bounds = start.getBoundingBox();
         int minChunkX = bounds.minX() >> 4;
         int maxChunkX = bounds.maxX() >> 4;
