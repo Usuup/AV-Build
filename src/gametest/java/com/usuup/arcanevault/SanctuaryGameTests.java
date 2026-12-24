@@ -129,9 +129,9 @@ public final class SanctuaryGameTests implements CustomTestMethodInvoker {
         JsonObject spawnPlacement = spawnSet.getAsJsonObject("placement");
         helper.assertTrue("minecraft:concentric_rings".equals(spawnPlacement.get("type").getAsString()),
                 "Spawn exclusion anchors must use concentric rings around the worldgen origin with the conservative spawn margin");
-        helper.assertTrue(spawnPlacement.get("count").getAsInt() == 143
+        helper.assertTrue(spawnPlacement.get("count").getAsInt() == 290
                         && spawnPlacement.get("distance").getAsInt() == 4
-                        && spawnPlacement.get("spread").getAsInt() == 8,
+                        && spawnPlacement.get("spread").getAsInt() == 16,
                 "Spawn exclusion anchor rings no longer cover the required 1,000-block radius");
         String exclusionFailure = SanctuaryService.spawnExclusionFailureForGameTest(level);
         helper.assertTrue(exclusionFailure == null,

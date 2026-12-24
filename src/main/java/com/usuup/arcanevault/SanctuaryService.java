@@ -59,7 +59,7 @@ public final class SanctuaryService {
     private static final int SPAWN_SAFE_RADIUS_BLOCKS = 1000;
     private static final int SPAWN_ORIGIN_MARGIN_BLOCKS = 1000;
     private static final int SPAWN_EXCLUSION_CHUNK_COUNT = 16;
-    private static final int SPAWN_EXCLUSION_ANCHOR_COUNT = 143;
+    private static final int SPAWN_EXCLUSION_ANCHOR_COUNT = 290;
     private static boolean registered;
     private static final Map<StructureStart, Optional<BlockPos>> DYNAMIC_ANCHOR_CACHE = new WeakHashMap<>();
 

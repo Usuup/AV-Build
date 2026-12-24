@@ -914,8 +914,8 @@ def validate_sanctuary_worldgen(root: Path) -> None:
     spawn_placement = require_object(spawn_set.get("placement"), f"{spawn_set_path}.placement")
     require(spawn_placement.get("type") == "minecraft:concentric_rings"
             and spawn_placement.get("distance") == 4
-            and spawn_placement.get("spread") == 8
-            and spawn_placement.get("count") == 143
+            and spawn_placement.get("spread") == 16
+            and spawn_placement.get("count") == 290
             and spawn_placement.get("preferred_biomes") == "#minecraft:is_overworld",
             f"{spawn_set_path}: concentric-ring anchor layout no longer covers the 1,000-block spawn safety radius")
 
