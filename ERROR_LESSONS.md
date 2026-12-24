@@ -1976,11 +1976,11 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 5. **Verifikasi aktual**
    - Code/test source snapshot: `c2d7113a2ad693a8da3df5905208ada72ac0e5d1`.
-   - AV-Build mirror snapshot: `707405f6a6696d33961431a682500ae5a765d8ee`.
-   - Build #1162 — SUCCESS, release and test-100: https://github.com/Usuup/AV-Build/actions/runs/51520844124.
-   - GameTest #1008 — SUCCESS, **243/243 required tests passed in release and 243/243 in test-100**: https://github.com/Usuup/AV-Build/actions/runs/51520844069.
-   - Earlier test-100 runs #1004, #1005, and #1006 failed only the pre-existing SMS Fortune Gravel drop assertion (zero Flint in the probabilistic fixture); the release profile passed. Run #1007 passed 243/243 in both profiles. The fixture now sets a fixed world RNG seed and explicitly asserts that the SMS queue is complete before reading drops; #1008 passed both profiles.
-   - Build #1162 produced release artifact ID `17742020278` and test-100 artifact ID `17741781103`. JAR hash is recorded after downloading and verifying the final release artifact.
+   - Verified AV-Build mirror snapshot: `6691b8555ff7746f77796cd642c005c251e71ab0` (pins source `782e83dea7520a13a3636ad3a2735aa9f4bdc92a`).
+   - Build #1163 — SUCCESS, release and test-100: https://github.com/Usuup/AV-Build/actions/runs/51521239864.
+   - GameTest #1009 — SUCCESS, **243/243 required tests passed in release and 243/243 in test-100**: https://github.com/Usuup/AV-Build/actions/runs/51521240012.
+   - Earlier test-100 runs #1004, #1005, and #1006 failed only the pre-existing SMS Fortune Gravel drop assertion (zero Flint in the probabilistic fixture); the release profile passed. Run #1007 passed 243/243 in both profiles. The fixture now sets a fixed world RNG seed and explicitly asserts that the SMS queue is complete before reading drops; #1009 passed both profiles.
+   - Build #1163 produced release artifact ID `17741827171` and test-100 artifact ID `17742061963`. Release ZIP SHA-256: `47d58477ecf53f702e19748c78062db63be6c739b76a05c9fb9e4dd344254c74`. Extracted `arcane-vault-3.0.0.jar` SHA-256: `fdd8071466293ee9d07a62db12d819738a41e1378a92717e8ad009d521c2f1c7` (1,679,588 bytes). The archive was validated and the JAR contains `BroadworkClientInput`, `BroadworkMiningHoldPayload`, `BroadworkService`, `BroadworkArea`, `BroadworkVisibility`, and `ServerPlayerGameModeBroadworkMiningMixin`.
    - CI verifies server/build behavior, not manual client startup, Controls remapping, or multiplayer playtesting.
 
 6. **Jika hasil tidak sesuai**

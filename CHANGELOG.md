@@ -1,13 +1,13 @@
 ## [3.0.0-A4] — Broadwork plane selection and held mining lifecycle (24 December 2026)
 
-**Status: VERIFIED.** Code/test snapshot `c2d7113a2ad693a8da3df5905208ada72ac0e5d1`; AV-Build mirror snapshot `707405f6a6696d33961431a682500ae5a765d8ee`. Changes remain isolated to `develop/3.0.0`; `stable/2.9.0` is untouched.
+**Status: VERIFIED.** Code/test snapshot `c2d7113a2ad693a8da3df5905208ada72ac0e5d1`; verified mirror snapshot `6691b8555ff7746f77796cd642c005c251e71ab0` pins source `782e83dea7520a13a3636ad3a2735aa9f4bdc92a`. Changes remain isolated to `develop/3.0.0`; `stable/2.9.0` is untouched.
 
 - AUTO uses the actual server ray hit face as well as absolute pitch; shallow UP/DOWN hits choose the X-Z plane. Horizontal top-face visibility samples use the upper surface and ignore selected cells in the same plane as ray obstructions.
 - Ctrl + the currently bound Broadwork KeyMapping cycles AUTO → HORIZONTAL → VERTICAL → AUTO; the unmodified key still toggles ON/OFF and server feedback remains in the action bar.
 - Left-click mining now uses a client hold heartbeat and explicit release packet. Vanilla STOP correction restores the predicted center block while the server accumulates the reciprocal total-time progress across valid 3x3 cells.
 - GameTests now exercise a real shallow-angle UP-face ray, all-nine-cell visibility, nine-cell reciprocal progress, mixed soft/hard cells, Ctrl chord routing, and release behavior.
-- Build #1162 succeeded for both release and test-100 profiles. GameTest #1008 passed **243/243 required tests** in both release and test-100.
-- Intermediate test-100 attempts exposed an unrelated SMS Fortune Gravel fixture with nondeterministic Flint output; the fixture now fixes the world RNG seed and verifies queue completion before checking drops. Final #1008 passed.
+- Final documentation-pinned Build #1163 succeeded for both release and test-100 profiles. GameTest #1009 passed **243/243 required tests** in both release and test-100.
+- Intermediate test-100 attempts exposed an unrelated SMS Fortune Gravel fixture with nondeterministic Flint output; the fixture now fixes the world RNG seed and verifies queue completion before checking drops. Final #1009 passed.
 - No weapon/armor, arena NBT, Soul Lantern layout, safeplace behavior, SMS runtime code, or stable-branch changes were made.
 
 ## [3.0.0-A1] — Early Tool Progression Baseline (23 December 2026)
