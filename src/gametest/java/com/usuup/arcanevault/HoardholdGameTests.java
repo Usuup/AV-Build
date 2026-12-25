@@ -942,6 +942,78 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         h.succeed();
     }
 
+    @GameTest
+    public void hoardholdPlayerDataKeepsEqualDrawersIndependentAndLegacyCountsIntact(GameTestHelper h) {
+        ItemStack glass = new ItemStack(Items.GLASS);
+        HoardholdPlayerData data = new HoardholdPlayerData(1, 0, List.of(
+                new HoardholdPlayerData.Drawer(glass, 64),
+                new HoardholdPlayerData.Drawer(glass, 96),
+                new HoardholdPlayerData.Drawer(glass, 1024)));
+        h.assertTrue(data.drawers().size() == 3,
+                "Equal item/component drawers must remain independent instead of being merged");
+        h.assertTrue(data.drawers().stream().mapToInt(HoardholdPlayerData.Drawer::count).sum() == 1184,
+                "Legacy reserve counts above the current level capacity must be preserved without clamping");
+        h.assertTrue(!data.drawers().get(0).id().equals(data.drawers().get(1).id()),
+                "Each reserve drawer must receive a distinct persistent identity");
+        h.succeed();
+    }
+
+    @GameTest
+    public void hoardholdPartialConsumptionRefillsOnlyTheObservedAmount(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        HoardholdService.setProgressForGameTest(player, 1, 128);
+        player.getInventory().setItem(0, new ItemStack(Items.GLASS, 64));
+        HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.GLASS, 64));
+        HoardholdService.onJoin(player);
+
+        player.getInventory().getItem(0).shrink(20);
+        HoardholdService.trackInventoryForGameTest(player);
+        h.assertTrue(player.getInventory().getItem(0).getCount() == 64,
+                "A partial consumption must refill the active stack only by the observed decrease");
+        h.assertTrue(HoardholdService.storedCount(player, new ItemStack(Items.GLASS)) == 44,
+                "Exactly 20 reserve items must be removed after successful insertion");
+        h.succeed();
+    }
+
+    @GameTest
+    public void hoardholdSplitMoveAndSwapDoNotWithdrawReserve(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        HoardholdService.setProgressForGameTest(player, 1, 128);
+        player.getInventory().setItem(0, new ItemStack(Items.GLASS, 64));
+        HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.GLASS, 64));
+        HoardholdService.onJoin(player);
+
+        player.getInventory().setItem(1, new ItemStack(Items.GLASS, 24));
+        player.getInventory().setItem(0, new ItemStack(Items.GLASS, 40));
+        HoardholdService.trackInventoryForGameTest(player);
+        ItemStack first = player.getInventory().getItem(0);
+        player.getInventory().setItem(0, player.getInventory().getItem(1));
+        player.getInventory().setItem(1, first);
+        HoardholdService.trackInventoryForGameTest(player);
+        h.assertTrue(HoardholdService.storedCount(player, new ItemStack(Items.GLASS)) == 64
+                        && HoardholdService.inventoryCount(player, new ItemStack(Items.GLASS)) == 64,
+                "Split, slot movement and swap must preserve the aggregate item count and reserve");
+        h.succeed();
+    }
+
+    @GameTest
+    public void hoardholdFullInventoryDoesNotSpendReserveDuringRefill(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        HoardholdService.setProgressForGameTest(player, 1, 128);
+        fillAllInventorySlots(player);
+        player.getInventory().setItem(0, new ItemStack(Items.GLASS, 64));
+        HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.GLASS, 64));
+        HoardholdService.onJoin(player);
+
+        player.getInventory().getItem(0).shrink(12);
+        player.getInventory().setItem(0, new ItemStack(Items.STONE, 64));
+        HoardholdService.trackInventoryForGameTest(player);
+        h.assertTrue(HoardholdService.storedCount(player, new ItemStack(Items.GLASS)) == 64
+                        && countItem(player, Items.GLASS) == 0,
+                "When all destination slots are occupied by other items, refill must leave every reserve item untouched");
+        h.succeed();
+    }
+
     private static int countItem(ServerPlayer player, net.minecraft.world.item.Item item) {
         int total = 0;
         for (int slot = 0; slot < 36; slot++) {
