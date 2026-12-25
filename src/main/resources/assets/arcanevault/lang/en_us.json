@@ -108,5 +108,8 @@
   "gui.arcanevault.talents.progress_only": "Progress through gameplay",
   "gui.arcanevault.talents.no_selection": "Select a talent node to view its details.",
   "gui.arcanevault.talents.nodes": "Talent Nodes: %s",
-  "gui.arcanevault.talents.requirements": "Requirements & Progress"
+  "gui.arcanevault.talents.requirements": "Requirements & Progress",
+  "gui.arcanevault.talents.manual_locked": "Locked · Manual Unlock",
+  "gui.arcanevault.talents.progress_locked": "Locked · Progression",
+  "gui.arcanevault.talents.empty": "Talent data is not available."
 }

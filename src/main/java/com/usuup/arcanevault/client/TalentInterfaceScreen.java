@@ -193,9 +193,9 @@ public final class TalentInterfaceScreen extends Screen {
 
     private void updateFilterButtons() {
         if (allFilter == null) return;
-        allFilter.setMessage(Component.literal(filter == Filter.ALL ? "[All]" : "All"));
-        lockedFilter.setMessage(Component.literal(filter == Filter.LOCKED ? "[Locked]" : "Locked"));
-        unlockedFilter.setMessage(Component.literal(filter == Filter.UNLOCKED ? "[Unlocked]" : "Unlocked"));
+        allFilter.setMessage(filter == Filter.ALL ? Component.literal("✓ ").append(Component.translatable("gui.arcanevault.talents.all")) : Component.translatable("gui.arcanevault.talents.all"));
+        lockedFilter.setMessage(filter == Filter.LOCKED ? Component.literal("✓ ").append(Component.translatable("gui.arcanevault.talents.locked")) : Component.translatable("gui.arcanevault.talents.locked"));
+        unlockedFilter.setMessage(filter == Filter.UNLOCKED ? Component.literal("✓ ").append(Component.translatable("gui.arcanevault.talents.unlocked")) : Component.translatable("gui.arcanevault.talents.unlocked"));
     }
 
     private void updateUnlockButton() {
@@ -279,7 +279,7 @@ public final class TalentInterfaceScreen extends Screen {
         extractTree(graphics, mouseX, mouseY);
         extractDetails(graphics);
         if (nodes.isEmpty()) {
-            graphics.centeredText(font, Component.literal("Talent data is not available."),
+            graphics.centeredText(font, Component.translatable("gui.arcanevault.talents.empty"),
                     graphX + graphWidth / 2, graphY + graphHeight / 2, RED);
         }
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
@@ -336,10 +336,10 @@ public final class TalentInterfaceScreen extends Screen {
         boolean unlocked = currentProgress != null && currentProgress.isDone();
         graphics.text(font, title, detailX + 8, detailY + 24, GOLD, false);
         Component status = unlocked
-                ? Component.literal("UNLOCKED").withStyle(ChatFormatting.GREEN)
+                ? Component.translatable("gui.arcanevault.talents.unlocked_status").withStyle(ChatFormatting.GREEN)
                 : TalentUnlockClientActions.isManualUnlockNode(selected.id())
-                    ? Component.literal("LOCKED · MANUAL UNLOCK").withStyle(ChatFormatting.YELLOW)
-                    : Component.literal("LOCKED · PROGRESSION").withStyle(ChatFormatting.GRAY);
+                    ? Component.translatable("gui.arcanevault.talents.manual_locked").withStyle(ChatFormatting.YELLOW)
+                    : Component.translatable("gui.arcanevault.talents.progress_locked").withStyle(ChatFormatting.GRAY);
         graphics.text(font, status, detailX + 8, detailY + 36, unlocked ? GREEN : MUTED, false);
 
         List<Component> content = TalentNodeTooltipFormatter.formatPanelContent(selected, currentProgress);

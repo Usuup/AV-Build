@@ -100,7 +100,11 @@ public final class TalentNodeTooltipFormatter {
         if (description.getString().isBlank()) {
             return Component.literal("Tidak ada deskripsi tambahan.").withStyle(ChatFormatting.GRAY);
         }
-        return description.copy().withStyle(ChatFormatting.GRAY);
+        String text = description.getString();
+        String updated = text.replaceAll("(?i)klik kanan node(?: ini)?[^.]*\\.",
+                "Gunakan tombol Unlock pada panel detail.");
+        return updated.equals(text) ? description.copy().withStyle(ChatFormatting.GRAY)
+                : Component.literal(updated).withStyle(ChatFormatting.GRAY);
     }
 
     private static List<Component> formatCriteria(AdvancementHolder holder, AdvancementProgress progress) {

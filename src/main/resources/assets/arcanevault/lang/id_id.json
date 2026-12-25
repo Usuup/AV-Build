@@ -63,5 +63,8 @@
   "gui.arcanevault.talents.progress_only": "Dibuka melalui gameplay",
   "gui.arcanevault.talents.no_selection": "Pilih node talent untuk melihat detailnya.",
   "gui.arcanevault.talents.nodes": "Node Talent: %s",
-  "gui.arcanevault.talents.requirements": "Syarat & Progres"
+  "gui.arcanevault.talents.requirements": "Syarat & Progres",
+  "gui.arcanevault.talents.manual_locked": "Terkunci · Buka Manual",
+  "gui.arcanevault.talents.progress_locked": "Terkunci · Progres Gameplay",
+  "gui.arcanevault.talents.empty": "Data talent tidak tersedia."
 }
