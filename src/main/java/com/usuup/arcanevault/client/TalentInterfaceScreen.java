@@ -8,9 +8,12 @@ import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.tooltip.Tooltip;
+import net.minecraft.client.input.InputWithModifiers;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.item.ItemStack;
@@ -32,15 +35,16 @@ public final class TalentInterfaceScreen extends Screen {
     private static final int SLATE = 0xFF647080;
     private static final int TEXT = 0xFFE8EAF0;
     private static final int MUTED = 0xFF929AA8;
-    private static final int NODE_BUTTON_HEIGHT = 28;
-    private static final int NODE_GAP = 8;
-    private static final int NODE_ROW_STEP = NODE_BUTTON_HEIGHT + NODE_GAP;
-    private static final int NODE_COLUMNS_MAX = 3;
+    private static final int NODE_BUTTON_SIZE = 30;
+    private static final int NODE_GAP = 10;
+    private static final int NODE_ROW_STEP = NODE_BUTTON_SIZE + NODE_GAP;
+    private static final int NODE_FILL = 0xFF1E1B16;
+    private static final int NODE_HIGHLIGHT = 0xFFF4F4F4;
     private static final long TRANSITION_DURATION_MS = 200L;
     private static final long NODE_FEEDBACK_DURATION_MS = 220L;
 
     private final List<AdvancementNode> nodes = new ArrayList<>();
-    private final Map<AdvancementNode, Button> nodeButtons = new HashMap<>();
+    private final Map<AdvancementNode, NodeIconButton> nodeButtons = new HashMap<>();
 
     private AdvancementHolder selected;
     private EditBox searchBox;
@@ -54,7 +58,6 @@ public final class TalentInterfaceScreen extends Screen {
     private int toolbarY, canvasX, canvasY, canvasWidth, canvasHeight;
     private int detailX, detailY, detailWidth, detailHeight;
     private int nodeColumns = 1;
-    private int nodeButtonWidth = 120;
     private int scrollRowOffset;
     private int detailContentHeight;
     private int detailViewportHeight;
@@ -138,11 +141,9 @@ public final class TalentInterfaceScreen extends Screen {
         detailY = contentTop;
         detailHeight = contentHeight;
 
-        int availableWidth = Math.max(64, canvasWidth - 28);
-        nodeColumns = Math.max(1, Math.min(NODE_COLUMNS_MAX,
-                (availableWidth + NODE_GAP) / (120 + NODE_GAP)));
-        nodeButtonWidth = Math.max(64,
-                (availableWidth - (nodeColumns - 1) * NODE_GAP) / nodeColumns);
+        int availableWidth = Math.max(NODE_BUTTON_SIZE, canvasWidth - 28);
+        nodeColumns = Math.max(1,
+                (availableWidth + NODE_GAP) / (NODE_BUTTON_SIZE + NODE_GAP));
     }
 
     private void rebuildTalentNodes() {
@@ -167,9 +168,7 @@ public final class TalentInterfaceScreen extends Screen {
     private void createNodeButtons() {
         nodeButtons.clear();
         for (AdvancementNode node : nodes) {
-            Button button = addRenderableWidget(Button.builder(nodeButtonMessage(node),
-                    b -> selectNode(node)).bounds(canvasX + 12, canvasY + 12,
-                    nodeButtonWidth, NODE_BUTTON_HEIGHT).build());
+            NodeIconButton button = addRenderableWidget(new NodeIconButton(node));
             nodeButtons.put(node, button);
         }
     }
@@ -185,19 +184,65 @@ public final class TalentInterfaceScreen extends Screen {
         updateUnlockButton();
     }
 
-    private Component nodeButtonMessage(AdvancementNode node) {
-        AdvancementHolder holder = node.holder();
-        Component title = holder.value().display().map(display -> display.title())
-                .orElse(Component.literal(holder.id().getPath().replace('_', ' ')));
-        Component marker;
-        if (isUnlocked(holder)) {
-            marker = Component.literal("✓ ").withStyle(ChatFormatting.GOLD);
-        } else if (isAvailable(node)) {
-            marker = Component.literal("◆ ").withStyle(ChatFormatting.AQUA);
-        } else {
-            marker = Component.literal("• ").withStyle(ChatFormatting.GRAY);
+    private Component nodeTitle(AdvancementNode node) {
+        return node.holder().value().display().map(display -> display.title())
+                .orElse(Component.literal(node.holder().id().getPath().replace('_', ' ')));
+    }
+
+    /**
+     * Small icon-only node control. It deliberately draws its own plate instead
+     * of extracting the vanilla AbstractButton sprite.
+     */
+    private final class NodeIconButton extends AbstractButton {
+        private final AdvancementNode node;
+        private final ItemStack icon;
+
+        private NodeIconButton(AdvancementNode node) {
+            super(canvasX + 12, canvasY + 12, NODE_BUTTON_SIZE, NODE_BUTTON_SIZE, nodeTitle(node));
+            this.node = node;
+            this.icon = node.holder().value().display()
+                    .map(display -> display.icon().create())
+                    .orElse(ItemStack.EMPTY);
+            refreshTooltip();
         }
-        return Component.empty().append(marker).append(title);
+
+        private void refreshTooltip() {
+            Component title = nodeTitle(node);
+            setMessage(title);
+            setTooltip(Tooltip.create(Component.empty()
+                    .append(title)
+                    .append(Component.literal("\n"))
+                    .append(Component.translatable(statusKey(node)))));
+        }
+
+        @Override
+        public void onPress(InputWithModifiers input) {
+            selectNode(node);
+        }
+
+        @Override
+        protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+            int x = getX();
+            int y = getY();
+            int right = x + NODE_BUTTON_SIZE;
+            int bottom = y + NODE_BUTTON_SIZE;
+            int border = statusColor(node);
+
+            graphics.fill(x, y, right, bottom, NODE_FILL);
+            graphics.fill(x, y, right, y + 2, border);
+            graphics.fill(x, bottom - 2, right, bottom, border);
+            graphics.fill(x, y + 2, x + 2, bottom - 2, border);
+            graphics.fill(right - 2, y + 2, right, bottom - 2, border);
+
+            if (isHovered() || node.holder().equals(selected)) {
+                graphics.outline(x + 2, y + 2, NODE_BUTTON_SIZE - 4,
+                        NODE_BUTTON_SIZE - 4, NODE_HIGHLIGHT);
+            }
+
+            if (!icon.isEmpty()) {
+                graphics.item(icon, x + 7, y + 7);
+            }
+        }
     }
 
     private void updateNodeButtons() {
@@ -212,7 +257,7 @@ public final class TalentInterfaceScreen extends Screen {
         for (int i = 0; i < filtered.size(); i++) visibleIndices.put(filtered.get(i), i);
 
         for (AdvancementNode node : nodes) {
-            Button button = nodeButtons.get(node);
+            NodeIconButton button = nodeButtons.get(node);
             if (button == null) continue;
             Integer index = visibleIndices.get(node);
             if (index == null) {
@@ -223,14 +268,14 @@ public final class TalentInterfaceScreen extends Screen {
 
             int row = index / nodeColumns;
             int column = index % nodeColumns;
-            int x = canvasX + 12 + column * (nodeButtonWidth + NODE_GAP);
+            int x = canvasX + 12 + column * (NODE_BUTTON_SIZE + NODE_GAP);
             int y = canvasY + 12 + (row - scrollRowOffset) * NODE_ROW_STEP;
             button.setX(x);
             button.setY(y);
             boolean inViewport = row >= scrollRowOffset && row < scrollRowOffset + visibleRows;
             button.visible = inViewport;
             button.active = inViewport;
-            button.setMessage(nodeButtonMessage(node));
+            button.refreshTooltip();
         }
     }
 
