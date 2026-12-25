@@ -21,52 +21,36 @@
         "color": "#FFAA00"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Efek: ",
+        "text": "\nEfek: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Samsara memulihkan pemain secara otomatis saat kondisi aktivasi terpenuhi.",
-        "color": "#D4D8E8"
+        "text": "Karma diperoleh dari aksi Oathstrike: +15 dari Parry, +10 dari Strike Critical, +10 per target yang terkena Whirlwind, +5 per kill, dan +1 untuk setiap 5 base XP dari XP Orb. Saat Karma mencapai 100, cooldown selesai, Oathstrike V berada di Main Hand, dan health turun hingga 20% Max Health atau kurang, Samsara aktif otomatis: memulihkan health ke 100%, mengisi Food dan Saturation ke 20, lalu memberi Resistance V selama 40 tick.",
+        "color": "#86EFAC"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Prasyarat: ",
+        "text": "\nBatasan: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Sword Oathstrike IV dan quest Whirlwind selesai.",
-        "color": "#D4D8E8"
+        "text": "Aktivasi menghabiskan 100 Karma dan memulai cooldown 1.800 tick (90 detik). Karma tetap dapat terkumpul selama cooldown hingga maksimum 100; tidak ada tombol aktivasi atau biaya Leyline XP.",
+        "color": "#F87171"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Syarat: ",
+        "text": "\nPrasyarat: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Tidak ada quest tambahan.",
-        "color": "#D4D8E8"
+        "text": "Sword Oathstrike IV dan quest Whirlwind harus selesai.",
+        "color": "#F87171"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Cara membuka: ",
+        "text": "\nCara membuka: ",
         "color": "#8E95B2"
       },
       {
         "text": "Terbuka otomatis setelah node Oathstrike IV berhasil diklaim.",
-        "color": "#D4D8E8"
+        "color": "#60A5FA"
       }
     ],
     "frame": "challenge",

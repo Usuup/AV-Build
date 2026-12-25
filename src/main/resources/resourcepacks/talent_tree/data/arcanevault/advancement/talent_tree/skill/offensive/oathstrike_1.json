@@ -21,52 +21,36 @@
         "color": "#FFAA00"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Efek: ",
+        "text": "\nEfek: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Parry dan Attack Counter untuk menahan serangan serta membalas musuh.",
-        "color": "#D4D8E8"
+        "text": "Parry membuka jendela pertahanan 40 tick. Parry yang berhasil memiliki cooldown 4 tick dan membuka Counter Attack selama 25 tick. Counter melee membalas sebesar damage serangan yang diparry dan memulihkan 3 HP; counter proyektil memantulkan proyektil ke penembaknya dan memulihkan 2 HP. Penyerang terkena Blindness selama 30 tick dan menerima 1,5× damage. Damage pantulan Thorns tidak dapat memicu Parry.",
+        "color": "#86EFAC"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Prasyarat: ",
+        "text": "\nPrasyarat: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Sword Oathstrike I dari Final Forge.",
-        "color": "#D4D8E8"
+        "text": "Sword Oathstrike I harus diperoleh melalui Final Forge.",
+        "color": "#F87171"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Syarat: ",
+        "text": "\nSyarat: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Berhasil Parry 50 kali DAN kalahkan 20 Hostile Mob menggunakan Attack Counter.",
-        "color": "#D4D8E8"
+        "text": "Berhasil melakukan 50 Parry dan mengalahkan 20 Hostile Mob menggunakan Attack Counter.",
+        "color": "#F87171"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Cara membuka: ",
+        "text": "\nCara membuka: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Gunakan tombol UNLOCK di panel NODE DETAILS setelah kedua syarat mastery terpenuhi.",
-        "color": "#D4D8E8"
+        "text": "Tekan tombol UNLOCK di panel NODE DETAILS setelah kedua target mastery tercapai.",
+        "color": "#60A5FA"
       }
     ],
     "frame": "task",

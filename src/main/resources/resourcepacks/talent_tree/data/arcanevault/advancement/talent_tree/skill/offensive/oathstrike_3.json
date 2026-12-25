@@ -21,52 +21,36 @@
         "color": "#FFAA00"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Efek: ",
+        "text": "\nEfek: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Lunge untuk menerjang ke depan dengan tiga charge yang terisi ulang bertahap.",
-        "color": "#D4D8E8"
+        "text": "Lunge adalah kemampuan mobilitas, bukan serangan: dash tidak memberikan damage dan tidak menembus armor. Tersedia 3 charge dengan pengisian ulang 30 tick per charge. Aktivasi mengonsumsi 0–15 Leyline XP sesuai saldo yang tersedia, tetap dapat digunakan saat saldo 0, lalu memberikan Speed II dan Absorption I selama 20 tick. Lunge bertarget berhenti pada jarak aman sebelum mencapai target.",
+        "color": "#86EFAC"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Prasyarat: ",
+        "text": "\nPrasyarat: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Sword Oathstrike III belum terbuka; level saat ini harus II.",
-        "color": "#D4D8E8"
+        "text": "Sword Oathstrike II harus sudah terbuka dan level pedang saat ini harus II.",
+        "color": "#F87171"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Syarat: ",
+        "text": "\nSyarat: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Tempuh total jarak 1000 blok menggunakan Lunge. Jarak terakumulasi.",
-        "color": "#D4D8E8"
+        "text": "Akumulasikan total jarak tempuh 1.000 blok melalui Lunge.",
+        "color": "#F87171"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Cara membuka: ",
+        "text": "\nCara membuka: ",
         "color": "#8E95B2"
       },
       {
         "text": "Gunakan tombol UNLOCK di panel NODE DETAILS setelah syarat mastery terpenuhi.",
-        "color": "#D4D8E8"
+        "color": "#60A5FA"
       }
     ],
     "frame": "task",

@@ -1331,6 +1331,9 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
             var full = TalentNodeTooltipFormatter.formatDescription(holder);
             h.assertTrue(full.size() == 1 && full.get(0).getString().equals(display.description().getString()),
                     "Shift panel must read the complete advancement display description: " + holder.id());
+            var highlighted = TalentNodeTooltipFormatter.highlightDescription(display.description());
+            h.assertTrue(highlighted.getString().equals(display.description().getString()),
+                    "Semantic highlight formatting must preserve every node description verbatim: " + holder.id());
             tested++;
         }
         h.assertTrue(tested > 0, "The Talent advancement tree must expose nodes for universal tooltip coverage");
@@ -1517,6 +1520,31 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         player.getAbilities().mayBuild = true;
         attachTestConnection(player);
         return player;
+    }
+
+    @GameTest
+    public void talentCategoryParentsAreInformationalAndPartialCardsKeepTheirVisibleHitArea(GameTestHelper helper) {
+        helper.assertTrue(TalentNodeTooltipFormatter.isStructuralCategoryPath(
+                        "talent_tree/skill/utility"),
+                "Utility is a structural category and must not be counted as an unlock prerequisite");
+        helper.assertTrue(TalentNodeTooltipFormatter.isStructuralCategoryPath(
+                        "talent_tree/passive/resource"),
+                "Resource is a structural category and must not be counted as an unlock prerequisite");
+        helper.assertTrue(!TalentNodeTooltipFormatter.isStructuralCategoryPath(
+                        "talent_tree/skill/utility/alveus"),
+                "Alveus is a real Talent node, not a structural category");
+
+        boolean visibleTop = TalentNodeInfoPanelLayout.containsIntersection(
+                100, 50, 160, 64, 100, 60, 160, 40, 120, 60);
+        boolean outsideTop = TalentNodeInfoPanelLayout.containsIntersection(
+                100, 50, 160, 64, 100, 60, 160, 40, 120, 55);
+        boolean visibleBottom = TalentNodeInfoPanelLayout.containsIntersection(
+                100, 50, 160, 64, 100, 60, 160, 40, 120, 99);
+        boolean outsideBottom = TalentNodeInfoPanelLayout.containsIntersection(
+                100, 50, 160, 64, 100, 60, 160, 40, 120, 101);
+        helper.assertTrue(visibleTop && visibleBottom && !outsideTop && !outsideBottom,
+                "A partially clipped Talent card must remain clickable only inside its visible viewport intersection");
+        helper.succeed();
     }
 
     @Override

@@ -59,6 +59,18 @@ public final class TalentNodeInfoPanelLayout {
         return Math.max(0, Math.min(maxScroll(contentHeight, viewportHeight), offset));
     }
 
+    /** Hit-test only the visible intersection of a scrolling item and its viewport. */
+    public static boolean containsIntersection(int itemX, int itemY, int itemWidth, int itemHeight,
+                                               int viewportX, int viewportY, int viewportWidth,
+                                               int viewportHeight, double mouseX, double mouseY) {
+        int left = Math.max(itemX, viewportX);
+        int top = Math.max(itemY, viewportY);
+        int right = Math.min(itemX + itemWidth, viewportX + viewportWidth);
+        int bottom = Math.min(itemY + itemHeight, viewportY + viewportHeight);
+        return right > left && bottom > top
+                && mouseX >= left && mouseY >= top && mouseX < right && mouseY < bottom;
+    }
+
     @FunctionalInterface
     public interface TextSplitter<T> {
         List<T> split(Component component, int maxWidth);

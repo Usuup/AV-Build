@@ -1,7 +1,7 @@
 package com.usuup.arcanevault.client;
 
 import com.usuup.arcanevault.TalentNodeTooltipFormatter;
-import net.minecraft.ChatFormatting;
+import com.usuup.arcanevault.TalentNodeInfoPanelLayout;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementNode;
 import net.minecraft.advancements.AdvancementProgress;
@@ -45,6 +45,9 @@ public final class TalentInterfaceScreen extends Screen {
     private static final int SLATE = 0xFF647080;
     private static final int TEXT = 0xFFE8EAF0;
     private static final int MUTED = 0xFF929AA8;
+    private static final int STATUS_UNLOCKED = 0xFF4ADE80;
+    private static final int STATUS_LOCKED = 0xFFF87171;
+    private static final int STATUS_AVAILABLE = 0xFF60A5FA;
     private static final int NODE_BUTTON_SIZE = 30;
     private static final int NODE_GAP = 10;
     private static final int CARD_HEIGHT = 64;
@@ -357,11 +360,25 @@ public final class TalentInterfaceScreen extends Screen {
 
         private void refreshTooltip() {
             Component title = Component.literal(family.title());
+            Component status = Component.translatable(familyStatusKey(family))
+                    .withStyle(style -> style.withColor(familyStatusColor(family)));
             setMessage(title);
             setTooltip(Tooltip.create(Component.empty()
                     .append(title)
                     .append(Component.literal("\n"))
-                    .append(Component.translatable(familyStatusKey(family)))));
+                    .append(status)));
+        }
+
+        @Override
+        public boolean isMouseOver(double mouseX, double mouseY) {
+            return active && TalentNodeInfoPanelLayout.containsIntersection(
+                    getX(), getY(), getWidth(), getHeight(),
+                    canvasX + 1, viewportY, canvasWidth - 2, viewportHeight, mouseX, mouseY);
+        }
+
+        @Override
+        protected void extractTooltipForNextRenderPass(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+            if (isMouseOver(mouseX, mouseY)) super.extractTooltipForNextRenderPass(graphics, mouseX, mouseY);
         }
 
         @Override
@@ -386,7 +403,7 @@ public final class TalentInterfaceScreen extends Screen {
                 int border = familyStatusColor(family);
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, CARD_SPRITE,
                         cardX, cardY, cardWidth, CARD_HEIGHT);
-                graphics.fill(cardX, cardY, right, bottom, 0xD01B1E26);
+                graphics.fill(cardX, cardY, right, bottom, CARD_FILL);
                 graphics.outline(cardX, cardY, cardWidth, CARD_HEIGHT, BORDER);
                 graphics.fill(cardX, cardY, right, cardY + 1, border);
                 graphics.fill(cardX, bottom - 1, right, bottom, border);
@@ -394,7 +411,7 @@ public final class TalentInterfaceScreen extends Screen {
                 graphics.fill(right - 1, cardY, right, bottom, border);
                 drawCardCornerAccents(graphics, cardX, cardY, cardWidth, CARD_HEIGHT, border);
 
-                if (isHovered() || family.members().stream()
+                if (isMouseOver(mouseX, mouseY) || family.members().stream()
                         .anyMatch(member -> member.holder().equals(selected))) {
                     graphics.outline(cardX + 2, cardY + 2, cardWidth - 4, CARD_HEIGHT - 4, 0xFFB9C0CC);
                 }
@@ -404,7 +421,7 @@ public final class TalentInterfaceScreen extends Screen {
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE,
                         x, y, NODE_BUTTON_SIZE, NODE_BUTTON_SIZE);
                 graphics.fill(x + 1, y + 1, x + NODE_BUTTON_SIZE - 1, y + NODE_BUTTON_SIZE - 1,
-                        0xD01E1B16);
+                        NODE_FILL);
                 graphics.outline(x, y, NODE_BUTTON_SIZE, NODE_BUTTON_SIZE, border);
                 graphics.outline(x + 2, y + 2, NODE_BUTTON_SIZE - 4, NODE_BUTTON_SIZE - 4, border);
                 drawCardCornerAccents(graphics, x, y, NODE_BUTTON_SIZE, NODE_BUTTON_SIZE, border);
@@ -449,7 +466,20 @@ public final class TalentInterfaceScreen extends Screen {
             this.label = "[" + tierLabel(index) + "]";
             this.pillWidth = pillWidth;
             setTooltip(Tooltip.create(nodeTitle(tier).copy().append(Component.literal("\n"))
-                    .append(Component.translatable(statusKey(tier)))));
+                    .append(Component.translatable(statusKey(tier))
+                            .withStyle(style -> style.withColor(statusColor(tier))))));
+        }
+
+        @Override
+        public boolean isMouseOver(double mouseX, double mouseY) {
+            return active && TalentNodeInfoPanelLayout.containsIntersection(
+                    getX(), getY(), getWidth(), getHeight(),
+                    canvasX + 1, viewportY, canvasWidth - 2, viewportHeight, mouseX, mouseY);
+        }
+
+        @Override
+        protected void extractTooltipForNextRenderPass(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+            if (isMouseOver(mouseX, mouseY)) super.extractTooltipForNextRenderPass(graphics, mouseX, mouseY);
         }
 
         @Override
@@ -608,10 +638,8 @@ public final class TalentInterfaceScreen extends Screen {
             card.setY(position[1]);
             boolean intersectsViewport = position[1] + CARD_HEIGHT > viewportY
                     && position[1] < viewportY + viewportHeight;
-            boolean fullyVisible = position[1] >= viewportY
-                    && position[1] + CARD_HEIGHT <= viewportY + viewportHeight;
             card.visible = intersectsViewport;
-            card.active = fullyVisible;
+            card.active = intersectsViewport;
             card.refreshTooltip();
 
             List<TierPillButton> pills = tierButtons.getOrDefault(root, List.of());
@@ -622,7 +650,7 @@ public final class TalentInterfaceScreen extends Screen {
                 pill.setY(pillY);
                 pillX += pill.pillWidth + 3;
                 pill.visible = intersectsViewport;
-                pill.active = fullyVisible;
+                pill.active = intersectsViewport;
             }
         }
     }
@@ -696,15 +724,21 @@ public final class TalentInterfaceScreen extends Screen {
         return nodes.stream().filter(node -> node.holder().equals(holder)).findFirst().orElse(null);
     }
 
+    private boolean isStructuralCategory(AdvancementNode node) {
+        return node != null && TalentNodeTooltipFormatter.isStructuralCategoryPath(
+                node.holder().id().getPath());
+    }
+
     private Component parentTitle(AdvancementNode node) {
-        if (node.parent() == null) return null;
+        if (node.parent() == null || isStructuralCategory(node.parent())) return null;
         AdvancementHolder parent = node.parent().holder();
         return parent.value().display().map(display -> display.title())
                 .orElse(Component.literal(parent.id().getPath().replace('_', ' ')));
     }
 
     private TalentUnlockClientActions.RequirementStatus requirementStatus(AdvancementNode node) {
-        boolean parentUnlocked = node.parent() == null || isUnlocked(node.parent().holder());
+        boolean parentUnlocked = node.parent() == null || isStructuralCategory(node.parent())
+                || isUnlocked(node.parent().holder());
         return TalentUnlockClientActions.evaluate(node.holder(), parentUnlocked, parentTitle(node));
     }
 
@@ -714,7 +748,7 @@ public final class TalentInterfaceScreen extends Screen {
             return requirementStatus(node).canUnlock();
         }
         AdvancementNode parent = node.parent();
-        return parent == null || isUnlocked(parent.holder());
+        return parent == null || isStructuralCategory(parent) || isUnlocked(parent.holder());
     }
 
     private String statusKey(AdvancementNode node) {
@@ -724,9 +758,9 @@ public final class TalentInterfaceScreen extends Screen {
     }
 
     private int statusColor(AdvancementNode node) {
-        if (isUnlocked(node.holder())) return GOLD;
-        if (isAvailable(node)) return ICE;
-        return SLATE;
+        if (isUnlocked(node.holder())) return STATUS_UNLOCKED;
+        if (isAvailable(node)) return STATUS_AVAILABLE;
+        return STATUS_LOCKED;
     }
 
     private String familyStatusKey(TalentFamily family) {
@@ -740,9 +774,9 @@ public final class TalentInterfaceScreen extends Screen {
     }
 
     private int familyStatusColor(TalentFamily family) {
-        if (family.members().stream().anyMatch(member -> isUnlocked(member.holder()))) return GOLD;
-        if (family.members().stream().anyMatch(this::isAvailable)) return ICE;
-        return SLATE;
+        if (family.members().stream().anyMatch(member -> isUnlocked(member.holder()))) return STATUS_UNLOCKED;
+        if (family.members().stream().anyMatch(this::isAvailable)) return STATUS_AVAILABLE;
+        return STATUS_LOCKED;
     }
 
     private int completedCriteria(AdvancementHolder holder) {
@@ -865,14 +899,16 @@ public final class TalentInterfaceScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         graphics.fill(0, 0, width, height, BACKDROP);
-        drawOrnateFrame(graphics, 3, 3, width - 6, height - 6);
+        graphics.outline(3, 3, width - 6, height - 6, BORDER);
+        graphics.outline(5, 5, width - 10, height - 10, GOLD_DARK);
         pushPanelTransition(graphics, System.currentTimeMillis());
         try {
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, PANEL_SPRITE,
                     panelX, panelY, panelWidth, panelHeight);
             graphics.fill(panelX + 2, panelY + 2, panelX + panelWidth - 2,
                     panelY + panelHeight - 2, 0xE612141A);
-            drawOrnateFrame(graphics, panelX, panelY, panelWidth, panelHeight);
+            graphics.outline(panelX, panelY, panelWidth, panelHeight, BORDER);
+            graphics.outline(panelX + 2, panelY + 2, panelWidth - 4, panelHeight - 4, GOLD_DARK);
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED, PANEL_SPRITE,
                     canvasX, canvasY, canvasWidth, canvasHeight);
             graphics.fill(canvasX + 2, canvasY + 2, canvasX + canvasWidth - 2,
@@ -882,7 +918,8 @@ public final class TalentInterfaceScreen extends Screen {
                     detailX, detailY, detailWidth, detailHeight);
             graphics.fill(detailX + 2, detailY + 2, detailX + detailWidth - 2,
                     detailY + detailHeight - 2, 0xE612141A);
-            drawOrnateFrame(graphics, detailX, detailY, detailWidth, detailHeight);
+            graphics.outline(detailX, detailY, detailWidth, detailHeight, BORDER);
+            graphics.outline(detailX + 2, detailY + 2, detailWidth - 4, detailHeight - 4, GOLD_DARK);
             graphics.fill(detailX - 6, detailY, detailX - 5, detailY + detailHeight, GOLD_DARK);
         } finally {
             popPanelTransition(graphics);
@@ -971,8 +1008,10 @@ public final class TalentInterfaceScreen extends Screen {
 
     private void extractDetails(GuiGraphicsExtractor graphics) {
         Font f = Minecraft.getInstance().font;
+        AdvancementNode selectedNode = selected == null ? null : findNode(selected);
+        int detailsColor = selectedNode == null ? GOLD : statusColor(selectedNode);
         graphics.text(f, Component.translatable("gui.arcanevault.talents.details"),
-                detailX + 24, detailY + 9, GOLD, false);
+                detailX + 24, detailY + 9, detailsColor, false);
         graphics.horizontalLine(detailX + 20, detailX + detailWidth - 10, detailY + 25, GOLD_DARK);
         if (selected == null) {
             graphics.text(f, Component.translatable("gui.arcanevault.talents.no_selection"),
@@ -980,19 +1019,20 @@ public final class TalentInterfaceScreen extends Screen {
             return;
         }
 
-        AdvancementNode selectedNode = findNode(selected);
         if (selectedNode == null) return;
 
         ItemStack icon = selected.value().display().map(display -> display.icon().create())
                 .orElse(ItemStack.EMPTY);
         int iconX = detailX + 12;
         int iconY = detailY + 34;
-        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, iconX, iconY, 32, 32);
-        graphics.fill(iconX + 1, iconY + 1, iconX + 31, iconY + 31, 0xD01E1B16);
-        graphics.outline(iconX, iconY, 32, 32, GOLD_DARK);
-        graphics.outline(iconX + 1, iconY + 1, 30, 30, GOLD);
-        drawCardCornerAccents(graphics, iconX, iconY, 32, 32, GOLD);
-        if (!icon.isEmpty()) graphics.item(icon, iconX + 8, iconY + 8);
+        int iconSize = 30;
+        int statusTint = statusColor(selectedNode);
+        graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, iconX, iconY, iconSize, iconSize);
+        graphics.fill(iconX + 1, iconY + 1, iconX + iconSize - 1, iconY + iconSize - 1, NODE_FILL);
+        graphics.outline(iconX, iconY, iconSize, iconSize, statusTint);
+        graphics.outline(iconX + 1, iconY + 1, iconSize - 2, iconSize - 2, statusTint);
+        drawCardCornerAccents(graphics, iconX, iconY, iconSize, iconSize, statusTint);
+        if (!icon.isEmpty()) graphics.item(icon, iconX + 7, iconY + 7);
 
         Component title = nodeTitle(selectedNode);
         Component status = Component.translatable(statusKey(selectedNode));
@@ -1022,7 +1062,7 @@ public final class TalentInterfaceScreen extends Screen {
         Component description = selected.value().display().map(display -> display.description())
                 .filter(value -> !value.getString().isBlank())
                 .orElse(Component.translatable("gui.arcanevault.talents.description_unavailable"));
-        if (content.size() >= 2) content.set(1, description.copy().withStyle(ChatFormatting.GRAY));
+        if (content.size() >= 2) content.set(1, TalentNodeTooltipFormatter.highlightDescription(description));
         if (TalentUnlockClientActions.isManualUnlockNode(selected.id())) {
             if (content.size() > 3) content.subList(3, content.size()).clear();
             TalentUnlockClientActions.RequirementStatus requirements = requirementStatus(selectedNode);
@@ -1036,7 +1076,7 @@ public final class TalentInterfaceScreen extends Screen {
         ArrayList<FormattedCharSequence> lines = new ArrayList<>();
         ArrayList<Integer> lineColors = new ArrayList<>();
         for (int i = 0; i < content.size(); i++) {
-            for (FormattedCharSequence line : f.split(content.get(i), Math.max(48, detailWidth - 26))) {
+            for (FormattedCharSequence line : f.split(content.get(i), Math.max(48, detailWidth - 40))) {
                 lines.add(line);
                 lineColors.add(i == 0 || i == 2 ? GOLD : (i == 1 ? MUTED : TEXT));
             }
@@ -1069,16 +1109,13 @@ public final class TalentInterfaceScreen extends Screen {
     }
 
     private void extractChromeOverlay(GuiGraphicsExtractor graphics) {
-        drawOrnateFrame(graphics, 3, 3, width - 6, height - 6);
-        drawOrnateFrame(graphics, panelX, panelY, panelWidth, panelHeight);
-        drawOrnateFrame(graphics, detailX, detailY, detailWidth, detailHeight);
-        graphics.outline(canvasX, canvasY, canvasWidth, canvasHeight, BORDER);
+        drawFrameOrnaments(graphics, 3, 3, width - 6, height - 6);
+        drawFrameOrnaments(graphics, panelX, panelY, panelWidth, panelHeight);
+        drawFrameOrnaments(graphics, detailX, detailY, detailWidth, detailHeight);
     }
 
-    private void drawOrnateFrame(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
+    private void drawFrameOrnaments(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
         if (w < 8 || h < 8) return;
-        graphics.outline(x, y, w, h, BORDER);
-        graphics.outline(x + 2, y + 2, w - 4, h - 4, GOLD_DARK);
         drawCornerOrnament(graphics, x, y, false, false, w, h);
         drawCornerOrnament(graphics, x, y, true, false, w, h);
         drawCornerOrnament(graphics, x, y, false, true, w, h);
@@ -1087,18 +1124,21 @@ public final class TalentInterfaceScreen extends Screen {
 
     private void drawCornerOrnament(GuiGraphicsExtractor graphics, int x, int y,
                                     boolean right, boolean bottom, int frameWidth, int frameHeight) {
-        int left = right ? x + frameWidth - 16 : x + 4;
-        int top = bottom ? y + frameHeight - 16 : y + 4;
-        int horizontalStart = right ? left + 4 : left;
-        int horizontalEnd = right ? left + 16 : left + 12;
-        int verticalStart = bottom ? top + 4 : top;
-        int verticalEnd = bottom ? top + 16 : top + 12;
-        graphics.fill(horizontalStart, top, horizontalEnd, top + 2, GOLD);
-        graphics.fill(right ? left + 14 : left, verticalStart, right ? left + 16 : left + 2, verticalEnd, GOLD);
-        graphics.fill(right ? left + 6 : left + 4, top + 4, right ? left + 12 : left + 10, top + 6, GOLD_DARK);
-        graphics.fill(right ? left + 10 : left + 4, top + 4, right ? left + 12 : left + 6, top + 10, GOLD_DARK);
-        graphics.fill(right ? left + 6 : left + 8, bottom ? top + 6 : top + 8,
-                right ? left + 8 : left + 10, bottom ? top + 8 : top + 10, GOLD);
+        int cornerX = right ? x + frameWidth - 16 : x + 4;
+        int cornerY = bottom ? y + frameHeight - 16 : y + 4;
+        drawOrnamentPixel(graphics, cornerX, cornerY, right, bottom, 0, 0, 12, 2, GOLD);
+        drawOrnamentPixel(graphics, cornerX, cornerY, right, bottom, 0, 0, 2, 12, GOLD);
+        drawOrnamentPixel(graphics, cornerX, cornerY, right, bottom, 4, 4, 8, 2, GOLD_DARK);
+        drawOrnamentPixel(graphics, cornerX, cornerY, right, bottom, 4, 4, 2, 6, GOLD_DARK);
+        drawOrnamentPixel(graphics, cornerX, cornerY, right, bottom, 8, 8, 2, 2, GOLD);
+    }
+
+    private void drawOrnamentPixel(GuiGraphicsExtractor graphics, int cornerX, int cornerY,
+                                   boolean flipHorizontal, boolean flipVertical,
+                                   int localX, int localY, int pixelWidth, int pixelHeight, int color) {
+        int px = flipHorizontal ? cornerX + 12 - localX - pixelWidth : cornerX + localX;
+        int py = flipVertical ? cornerY + 12 - localY - pixelHeight : cornerY + localY;
+        graphics.fill(px, py, px + pixelWidth, py + pixelHeight, color);
     }
 
     private void drawTitleBrackets(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {

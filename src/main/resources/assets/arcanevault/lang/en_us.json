@@ -128,7 +128,7 @@
   "gui.arcanevault.talents.riftvault_grid": "Storage grid: %s × %s",
   "gui.arcanevault.talents.riftvault_previous": "Requires Riftvault %s.",
   "gui.arcanevault.talents.footer_unlocked": "This talent is already unlocked.",
-  "gui.arcanevault.talents.footer_locked": "Meet every listed requirement to enable the UNLOCK button.",
+  "gui.arcanevault.talents.footer_locked": "Meet all listed requirements above to unlock this Talent.",
   "gui.arcanevault.talents.tooltip_select": "Click to inspect details",
   "gui.arcanevault.talents.tooltip_status": "Status: %s",
   "gui.arcanevault.talents.criterion": "%s %s: %s/1",

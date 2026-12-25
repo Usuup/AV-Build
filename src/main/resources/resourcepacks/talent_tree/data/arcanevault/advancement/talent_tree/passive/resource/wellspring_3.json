@@ -13,76 +13,57 @@
     ],
     "description": [
       {
-        "text": "Efek: ",
+        "text": "Tipe: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Menggandakan XP yang diterima pemain dan XP orb yang dihitung oleh Leyline.",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Multiplier: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "4x Player · 7x Leyline",
-        "color": "#55FFFF"
-      },
-      {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Prasyarat: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Wellspring II",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Syarat: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Wellspring Vessel harus berada di inventory.",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Biaya: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "5.500 XP",
+        "text": "Multi-level Talent",
         "color": "#FFAA00"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Cara membuka: ",
+        "text": "\nEfek: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Gunakan tombol UNLOCK di panel NODE DETAILS setelah XP tersimpan mencukupi. XP akan dikonsumsi.",
+        "text": "Meningkatkan XP yang diterima pemain menjadi 4× dan nilai XP Orb yang dihitung oleh Leyline menjadi 7×.",
+        "color": "#86EFAC"
+      },
+      {
+        "text": "\nPrasyarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Wellspring II harus sudah terbuka.",
+        "color": "#F87171"
+      },
+      {
+        "text": "\nSyarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Wellspring Vessel harus berada di inventory atau off-hand.",
+        "color": "#F87171"
+      },
+      {
+        "text": "\nBiaya Unlock: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "5.500 XP tersimpan",
+        "color": "#FFAA00",
+        "bold": true
+      },
+      {
+        "text": " di Wellspring Vessel. Biaya dikonsumsi saat unlock, tetapi Vessel tidak ikut dikonsumsi.",
         "color": "#D4D8E8"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
+        "text": "\nCara membuka: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Pilih node ini dan tekan tombol UNLOCK di panel NODE DETAILS setelah semua syarat terpenuhi.",
+        "color": "#60A5FA"
       }
     ],
     "frame": "task",

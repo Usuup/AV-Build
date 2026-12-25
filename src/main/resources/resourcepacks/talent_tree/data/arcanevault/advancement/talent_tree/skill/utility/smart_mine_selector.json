@@ -25,16 +25,25 @@
         "color": "#8E95B2"
       },
       {
-        "text": "Saat aktif, Shift + Break pada blok sisipan yang didukung akan menambang blok dengan ID sama yang terhubung dalam 26 arah. Pickaxe untuk Granite, Diorite, Andesite, Tuff, dan Calcite; Shovel untuk Gravel dan Clay. Antrean diproses bertahap agar server tetap aman.",
+        "text": "Tahan ",
         "color": "#D4D8E8"
+      },
+      {
+        "text": "Shift + Break",
+        "color": "#60A5FA",
+        "bold": true
+      },
+      {
+        "text": " pada Granite, Diorite, Andesite, Tuff, Calcite, Gravel, atau Clay yang didukung untuk menambang blok dengan ID sama yang terhubung dalam 26 arah. Gunakan Pickaxe untuk lima jenis batu pertama dan Shovel untuk Gravel atau Clay. Semua blok valid yang ditemukan diproses langsung dalam satu eksekusi; proses berhenti aman jika tool rusak atau blok tidak lagi valid.",
+        "color": "#86EFAC"
       },
       {
         "text": "\nSyarat: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Gali 16 blok dari tag smart_mine_selector_blocks (Granite, Diorite, Andesite, Tuff, Calcite, Gravel, Clay). Pickaxe untuk lima blok pertama; Shovel untuk Gravel dan Clay.",
-        "color": "#D4D8E8"
+        "text": "Tambang 16 blok yang termasuk tag smart_mine_selector_blocks. Pickaxe berlaku untuk Granite, Diorite, Andesite, Tuff, dan Calcite; Shovel berlaku untuk Gravel dan Clay.",
+        "color": "#F87171"
       }
     ],
     "frame": "task",

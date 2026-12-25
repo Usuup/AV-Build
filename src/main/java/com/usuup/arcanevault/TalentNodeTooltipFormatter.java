@@ -4,14 +4,91 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.AdvancementProgress;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.network.chat.TextColor;
 
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /** English presentation model for the standalone Talent Tree details and hover UI. */
 public final class TalentNodeTooltipFormatter {
+    private static final int HIGHLIGHT_GOLD = 0xFFAA00;
+    private static final int HIGHLIGHT_BLUE = 0x60A5FA;
+    private static final int HIGHLIGHT_GREEN = 0x4ADE80;
+    private static final int HIGHLIGHT_RED = 0xF87171;
+    private static final int HIGHLIGHT_MUTED = 0x8E95B2;
+    private static final int HIGHLIGHT_TEXT = 0xD4D8E8;
+    private static final Pattern HIGHLIGHT_TOKEN = Pattern.compile(
+            "(?i)(Shift\\s*\\+\\s*Right Click|Shift\\s*\\+\\s*Break|Ctrl\\s*\\+\\s*[A-Za-z0-9_]+|Right Click|Left Click|klik kanan|klik kiri|tekan B|tombol B|UNLOCK|\\d+(?:[.,]\\d+)?\\s*(?:XP|%|blok(?:s)?|blocks?|slot|detik|ticks?|charge(?:s)?|x|×)?)");
+
     private TalentNodeTooltipFormatter() {}
+
+    /** Category nodes organize the tree; they are not gameplay unlock prerequisites. */
+    public static boolean isStructuralCategoryPath(String path) {
+        return path != null && path.startsWith("talent_tree/")
+                && path.split("/").length <= 3;
+    }
+
+    /** Applies semantic highlight colors while preserving the original description wording. */
+    public static Component highlightDescription(Component source) {
+        String value = source == null ? "" : source.getString();
+        if (value.isBlank()) return Component.literal("");
+        MutableComponent result = Component.empty();
+        String[] lines = value.split("\\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            if (i > 0) result.append(Component.literal("\n"));
+            result.append(highlightDescriptionLine(lines[i]));
+        }
+        return result;
+    }
+
+    private static MutableComponent highlightDescriptionLine(String line) {
+        int separator = line.indexOf(':');
+        String label = separator < 0 ? "" : line.substring(0, separator).trim().toLowerCase(Locale.ROOT);
+        int baseColor = switch (label) {
+            case "efek", "effect", "manfaat" -> HIGHLIGHT_GREEN;
+            case "syarat", "prasyarat", "batasan", "syarat aktivasi", "requirement", "requirements" -> HIGHLIGHT_RED;
+            case "aktivasi", "cara membuka", "kontrol", "tombol", "keybind", "input" -> HIGHLIGHT_BLUE;
+            case "biaya", "cost", "durasi", "cooldown", "jangkauan", "peluang",
+                    "multiplier", "kapasitas", "tipe", "type" -> HIGHLIGHT_GOLD;
+            default -> HIGHLIGHT_TEXT;
+        };
+
+        MutableComponent result = Component.empty();
+        if (separator >= 0) {
+            appendColored(result, line.substring(0, separator + 1), HIGHLIGHT_MUTED);
+            appendHighlightedTokens(result, line.substring(separator + 1), baseColor);
+        } else {
+            appendHighlightedTokens(result, line, baseColor);
+        }
+        return result;
+    }
+
+    private static void appendHighlightedTokens(MutableComponent target, String value, int baseColor) {
+        Matcher matcher = HIGHLIGHT_TOKEN.matcher(value);
+        int cursor = 0;
+        while (matcher.find()) {
+            if (matcher.start() > cursor) {
+                appendColored(target, value.substring(cursor, matcher.start()), baseColor);
+            }
+            String token = matcher.group();
+            boolean action = token.matches("(?i).*(shift|ctrl|right click|left click|klik kanan|klik kiri|tekan B|tombol B|unlock).*");
+            appendColored(target, token, action ? HIGHLIGHT_BLUE : HIGHLIGHT_GOLD);
+            cursor = matcher.end();
+        }
+        if (cursor < value.length()) appendColored(target, value.substring(cursor), baseColor);
+    }
+
+    private static void appendColored(MutableComponent target, String value, int rgb) {
+        if (!value.isEmpty()) {
+            target.append(Component.literal(value).withStyle(style ->
+                    style.withColor(TextColor.fromRgb(rgb))));
+        }
+    }
 
     /** Compatibility data composer used by pure GameTests and panel layout checks. */
     public static List<Component> composePanelContent(Component title, Component progress,

@@ -21,52 +21,36 @@
         "color": "#FFAA00"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Efek: ",
+        "text": "\nEfek: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Whirlwind mengikuti Lunge setelah jeda 0,1 detik dan dapat memicu Strike dari hit langsung.",
-        "color": "#D4D8E8"
+        "text": "Whirlwind dipicu oleh Lunge bertarget setelah pemain mengumpulkan dua kredit Sweeping Attack yang berhasil. Lunge sendiri tidak dihitung sebagai sweep. Setiap Whirlwind memberi satu kredit untuk siklus berikutnya, mengonsumsi 8 Leyline XP, dan tidak memakai cooldown berbasis waktu. Bonus Sharpness, Smite, Bane of Arthropods, Fire Aspect, dan Knockback diwariskan sesuai aturan Whirlwind; efek critical tidak diwariskan.",
+        "color": "#86EFAC"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Prasyarat: ",
+        "text": "\nPrasyarat: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Sword Oathstrike IV belum terbuka; level saat ini harus III.",
-        "color": "#D4D8E8"
+        "text": "Sword Oathstrike III harus sudah terbuka dan level pedang saat ini harus III.",
+        "color": "#F87171"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Syarat: ",
+        "text": "\nSyarat: ",
         "color": "#8E95B2"
       },
       {
         "text": "Kalahkan 200 Hostile Mob menggunakan Whirlwind.",
-        "color": "#D4D8E8"
+        "color": "#F87171"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Cara membuka: ",
+        "text": "\nCara membuka: ",
         "color": "#8E95B2"
       },
       {
         "text": "Gunakan tombol UNLOCK di panel NODE DETAILS setelah syarat mastery terpenuhi.",
-        "color": "#D4D8E8"
+        "color": "#60A5FA"
       }
     ],
     "frame": "task",

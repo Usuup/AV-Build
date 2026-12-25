@@ -83,7 +83,7 @@
   "gui.arcanevault.talents.riftvault_grid": "Storage grid: %s × %s",
   "gui.arcanevault.talents.riftvault_previous": "Requires Riftvault %s.",
   "gui.arcanevault.talents.footer_unlocked": "Talent ini sudah terbuka.",
-  "gui.arcanevault.talents.footer_locked": "Penuhi seluruh syarat di atas untuk mengaktifkan tombol UNLOCK.",
+  "gui.arcanevault.talents.footer_locked": "Penuhi semua syarat di atas untuk membuka Talent ini.",
   "gui.arcanevault.talents.tooltip_select": "Click to inspect details",
   "gui.arcanevault.talents.tooltip_status": "Status: %s",
   "gui.arcanevault.talents.criterion": "%s %s: %s/1",

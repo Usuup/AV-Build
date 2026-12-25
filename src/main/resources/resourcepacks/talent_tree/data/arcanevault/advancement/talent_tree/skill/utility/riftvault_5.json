@@ -13,8 +13,38 @@
     ],
     "description": [
       {
-        "text": "Membuka 45 slot penyimpanan Riftvault (5 × 9).",
+        "text": "Kapasitas: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "45 slot total (5 baris × 9)",
+        "color": "#FFAA00",
+        "bold": true
+      },
+      {
+        "text": "\nEfek: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Membuka kapasitas 45 slot pada penyimpanan dimensi Riftvault pribadi. Setiap level baru menambahkan 9 slot tanpa menghapus item yang sudah disimpan.",
+        "color": "#86EFAC"
+      },
+      {
+        "text": "\nAkses: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Tekan ",
         "color": "#D4D8E8"
+      },
+      {
+        "text": "B",
+        "color": "#60A5FA",
+        "bold": true
+      },
+      {
+        "text": " atau gunakan tombol Ender Chest pada layar Inventory untuk membuka Riftvault dan mengelola item di dalamnya.",
+        "color": "#60A5FA"
       }
     ],
     "frame": "task",

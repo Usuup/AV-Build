@@ -21,52 +21,36 @@
         "color": "#FFAA00"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Efek: ",
+        "text": "\nEfek: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Strike Critical dengan peluang 90% dan bonus 200% damage dasar senjata.",
-        "color": "#D4D8E8"
+        "text": "Strike memberi peluang critical 90% dengan bonus +200% dari damage dasar senjata dan biaya tambahan 5 durability. Strike diproses dari serangan langsung yang valid; damage Thorns tidak memicu Strike.",
+        "color": "#86EFAC"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Prasyarat: ",
+        "text": "\nPrasyarat: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Sword Oathstrike II belum terbuka; level saat ini harus I.",
-        "color": "#D4D8E8"
+        "text": "Sword Oathstrike I harus sudah terbuka dan level pedang saat ini harus I.",
+        "color": "#F87171"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Syarat: ",
+        "text": "\nSyarat: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Kalahkan 250 Hostile Mob saat efek Strike aktif.",
-        "color": "#D4D8E8"
+        "text": "Kalahkan 250 Hostile Mob ketika efek Strike aktif.",
+        "color": "#F87171"
       },
       {
-        "text": "\n",
-        "color": "#D4D8E8"
-      },
-      {
-        "text": "Cara membuka: ",
+        "text": "\nCara membuka: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Gunakan tombol UNLOCK di panel NODE DETAILS setelah syarat mastery terpenuhi.",
-        "color": "#D4D8E8"
+        "text": "Tekan tombol UNLOCK di panel NODE DETAILS setelah target mastery tercapai.",
+        "color": "#60A5FA"
       }
     ],
     "frame": "task",
