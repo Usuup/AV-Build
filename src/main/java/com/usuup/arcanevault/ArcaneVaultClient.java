@@ -44,7 +44,7 @@ public final class ArcaneVaultClient implements ClientModInitializer {
                         button -> {
                             var connection = client.getConnection();
                             if (connection != null) {
-                                client.setScreen(new TalentInterfaceScreen(connection.getAdvancements(), screen));
+                                client.setScreenAndShow(new TalentInterfaceScreen(connection.getAdvancements(), screen));
                             }
                         }
                 ).bounds(buttonX, buttonY, buttonWidth, buttonHeight).build());
