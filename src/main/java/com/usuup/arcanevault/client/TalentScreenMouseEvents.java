@@ -95,7 +95,10 @@ public final class TalentScreenMouseEvents {
         }
 
         if (event.button() == 0) {
-            // Left-click remains vanilla selection/navigation.
+            if (TalentInterfaceScreen.isActive()) {
+                TalentNodeInfoPanel.selectNode(selectedTab, widget.getAdvancement());
+            }
+            // Vanilla still receives the click; only the detail selection is added.
             return true;
         }
 

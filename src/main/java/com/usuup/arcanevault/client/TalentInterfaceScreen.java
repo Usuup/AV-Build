@@ -17,6 +17,7 @@ public final class TalentInterfaceScreen extends AdvancementsScreen {
     public TalentInterfaceScreen(ClientAdvancements advancements, Screen lastScreen) {
         super(advancements, lastScreen);
         active = true;
+        TalentNodeInfoPanel.clearSelection();
         TalentNodeInfoPanel.setOpen(true);
     }
 
@@ -29,6 +30,7 @@ public final class TalentInterfaceScreen extends AdvancementsScreen {
         super.removed();
         active = false;
         TalentNodeInfoPanel.setOpen(false);
+        TalentNodeInfoPanel.clearSelection();
         TalentHoverTracker.clear();
     }
 }

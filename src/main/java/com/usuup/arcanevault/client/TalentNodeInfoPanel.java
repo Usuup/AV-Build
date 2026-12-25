@@ -22,6 +22,8 @@ import java.util.List;
 public final class TalentNodeInfoPanel {
     private static final TalentNodeInfoPanelState STATE = new TalentNodeInfoPanelState();
     private static ActivePanel lastActivePanel;
+    private static AdvancementTab selectedOnTab;
+    private static AdvancementHolder selectedHolder;
     private static final int TEXT_COLOR = 0xFFE3E6F0;
     private static final int PANEL_COLOR = 0xE010121B;
     private static final int BORDER_COLOR = 0xFF747B91;
@@ -31,8 +33,13 @@ public final class TalentNodeInfoPanel {
     private TalentNodeInfoPanel() {}
 
     public static void render(GuiGraphicsExtractor graphics, AdvancementTab tab, int leftPos, int topPos) {
+        if (!STATE.isOpen()) return;
         ActivePanel active = prepare(tab, leftPos, topPos);
-        if (active == null || !STATE.isOpen()) return;
+        if (active == null) {
+            if (TalentInterfaceScreen.isActive()) renderPlaceholder(graphics, leftPos, topPos);
+            return;
+        }
+
         TalentNodeInfoPanelLayout.Bounds b = active.bounds();
         Font font = Minecraft.getInstance().font;
         int x = b.panelX(), y = b.panelY(), right = b.panelRight(), bottom = b.panelBottom();
@@ -75,6 +82,46 @@ public final class TalentNodeInfoPanel {
         List<FormattedCharSequence> footerLines = font.split(active.footerStatus(), Math.max(1, b.panelWidth() - 20));
         if (!footerLines.isEmpty()) graphics.text(font, footerLines.get(0), x + 9, footerY + 3,
                 active.unlocked() ? 0xFF75D69A : 0xFFFFD36A, false);
+    }
+
+    private static void renderPlaceholder(GuiGraphicsExtractor graphics, int leftPos, int topPos) {
+        TalentNodeInfoPanelLayout.Bounds b = bounds(leftPos, topPos);
+        int x = b.panelX(), y = b.panelY(), right = b.panelRight(), bottom = b.panelBottom();
+        graphics.fill(x, y, right, bottom, PANEL_COLOR);
+        graphics.outline(x, y, b.panelWidth(), b.panelHeight(), BORDER_COLOR);
+        Font font = Minecraft.getInstance().font;
+        graphics.text(font, Component.literal("Talent Interface"), x + 6, y + 5, 0xFFFFAA00, false);
+        graphics.horizontalLine(x + 5, right - 5, y + TalentNodeInfoPanelLayout.HEADER_HEIGHT - 1, 0xFF41475A);
+        List<String> hints = List.of(
+                "Pilih node untuk melihat detail.",
+                "Klik kiri: pilih node.",
+                "Klik kanan: buka node jika tersedia."
+        );
+        int lineY = b.viewportY();
+        for (String hint : hints) {
+            for (FormattedCharSequence line : font.split(Component.literal(hint), b.contentWidth())) {
+                graphics.text(font, line, b.viewportX(), lineY, TEXT_COLOR, false);
+                lineY += TalentNodeInfoPanelLayout.LINE_HEIGHT;
+            }
+        }
+    }
+
+    public static void selectNode(AdvancementTab tab, AdvancementHolder holder) {
+        if (tab == null || holder == null
+                || !ArcaneVault.MOD_ID.equals(holder.id().getNamespace())
+                || !TalentNodeTooltipFormatter.isTalentNodePath(holder.id().getPath())) {
+            clearSelection();
+            return;
+        }
+        selectedOnTab = tab;
+        selectedHolder = holder;
+        lastActivePanel = null;
+    }
+
+    public static void clearSelection() {
+        selectedOnTab = null;
+        selectedHolder = null;
+        lastActivePanel = null;
     }
 
     public static boolean handleLeftShiftPressed(AdvancementTab tab, int leftPos, int topPos) {
@@ -127,16 +174,22 @@ public final class TalentNodeInfoPanel {
 
     private static ActivePanel prepare(AdvancementTab tab, int leftPos, int topPos) {
         if (tab == null) {
-            clear();
+            if (TalentInterfaceScreen.isActive()) clearSelection();
+            else clear();
             return null;
         }
+        if (selectedOnTab != null && selectedOnTab != tab) clearSelection();
+
         AdvancementWidget widget = TalentHoverTracker.getHovered(tab);
         if (widget == null) widget = ((AdvancementTabAccessor) tab).arcanevault$getHovered();
-        if (widget != null) {
-            AdvancementHolder holder = widget.getAdvancement();
+        AdvancementHolder holder = selectedOnTab == tab ? selectedHolder : null;
+        if (holder == null && widget != null) holder = widget.getAdvancement();
+
+        if (holder != null) {
             if (!ArcaneVault.MOD_ID.equals(holder.id().getNamespace())
                     || !TalentNodeTooltipFormatter.isTalentNodePath(holder.id().getPath())) {
-                clear();
+                if (TalentInterfaceScreen.isActive()) clearSelection();
+                else clear();
                 return null;
             }
             Minecraft minecraft = Minecraft.getInstance();
@@ -149,9 +202,7 @@ public final class TalentNodeInfoPanel {
             Component footer = panelContent.get(panelContent.size() - 1);
             boolean unlocked = footer.getString().contains("Terbuka");
             List<Component> body = panelContent.subList(2, panelContent.size() - 1);
-            TalentNodeInfoPanelLayout.Bounds bounds = TalentNodeInfoPanelLayout.compute(
-                    AdvancementScreenLayout.insideLeft(leftPos), AdvancementScreenLayout.insideTop(topPos),
-                    AdvancementScreenLayout.insideWidth(), AdvancementScreenLayout.insideHeight());
+            TalentNodeInfoPanelLayout.Bounds bounds = bounds(leftPos, topPos);
             Font font = minecraft.font;
             ArrayList<FormattedCharSequence> wrapped = new ArrayList<>();
             for (Component line : body) {
@@ -164,23 +215,29 @@ public final class TalentNodeInfoPanel {
                     List.copyOf(wrapped), contentHeight, unlocked);
             return lastActivePanel;
         }
+
         if (lastActivePanel == null || lastActivePanel.tab() != tab) {
-            clear();
+            if (!TalentInterfaceScreen.isActive()) clear();
             return null;
         }
-        TalentNodeInfoPanelLayout.Bounds currentBounds = TalentNodeInfoPanelLayout.compute(
-                AdvancementScreenLayout.insideLeft(leftPos), AdvancementScreenLayout.insideTop(topPos),
-                AdvancementScreenLayout.insideWidth(), AdvancementScreenLayout.insideHeight());
+        TalentNodeInfoPanelLayout.Bounds currentBounds = bounds(leftPos, topPos);
         if (!currentBounds.equals(lastActivePanel.bounds())) {
-            clear();
+            if (!TalentInterfaceScreen.isActive()) clear();
+            else lastActivePanel = null;
             return null;
         }
         return lastActivePanel;
     }
 
+    private static TalentNodeInfoPanelLayout.Bounds bounds(int leftPos, int topPos) {
+        return TalentNodeInfoPanelLayout.compute(
+                AdvancementScreenLayout.insideLeft(leftPos), AdvancementScreenLayout.insideTop(topPos),
+                AdvancementScreenLayout.insideWidth(), AdvancementScreenLayout.insideHeight());
+    }
+
     private static void clear() {
         STATE.clear();
-        lastActivePanel = null;
+        clearSelection();
     }
 
     private record ActivePanel(AdvancementTab tab, Component title, Component progress, Component footerStatus,
