@@ -7,7 +7,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EquipmentSlot;
 public final class GlowcapClientInput {
-    private static final KeyMapping.Category CATEGORY=KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,"utility"));
+    private static final KeyMapping.Category CATEGORY = ArcaneVaultKeyCategories.UTILITY;
     private static KeyMapping toggleKey;
     private GlowcapClientInput() {}
     public static void register() {

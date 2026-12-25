@@ -8,8 +8,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
 
 public final class SmartMineSelectorClientInput {
-    private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
-            Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "smart_mine_selector"));
+    private static final KeyMapping.Category CATEGORY = ArcaneVaultKeyCategories.SMART_MINE_SELECTOR;
     private static KeyMapping toggleKey;
 
     private SmartMineSelectorClientInput() {}

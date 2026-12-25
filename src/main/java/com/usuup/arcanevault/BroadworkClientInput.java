@@ -8,8 +8,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.resources.Identifier;
 
 public final class BroadworkClientInput {
-    private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
-            Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "broadwork"));
+    private static final KeyMapping.Category CATEGORY = ArcaneVaultKeyCategories.BROADWORK;
     private static KeyMapping toggleKey;
 
     private BroadworkClientInput() {}

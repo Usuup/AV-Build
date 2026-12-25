@@ -7,7 +7,7 @@ import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 public final class OathstrikeClientInput {
- public static final KeyMapping.Category OATHSTRIKE_CATEGORY=KeyMapping.Category.register(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,"oathstrike"));
+ public static final KeyMapping.Category OATHSTRIKE_CATEGORY = ArcaneVaultKeyCategories.OATHSTRIKE;
  private static KeyMapping parryKey; private static KeyMapping lungeKey; private static boolean lungeHandledByAttackMixin; private static boolean parryHeldSent; private static int parryHeartbeatTicks;
  private OathstrikeClientInput(){}
  public static void register(){

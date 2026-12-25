@@ -14,8 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 public final class RiftvaultClientInput {
-    private static final KeyMapping.Category CATEGORY = KeyMapping.Category.register(
-            Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "utility"));
+    private static final KeyMapping.Category CATEGORY = ArcaneVaultKeyCategories.UTILITY;
     private static KeyMapping openKey;
 
     private RiftvaultClientInput() {}
