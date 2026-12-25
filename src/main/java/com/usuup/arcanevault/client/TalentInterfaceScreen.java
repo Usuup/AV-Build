@@ -548,7 +548,7 @@ public final class TalentInterfaceScreen extends Screen {
             for (TierPillButton pill : pills) {
                 pill.setX(pillX);
                 pill.setY(pillY);
-                pillX += pill.width + 3;
+                pillX += pill.pillWidth + 3;
                 pill.visible = visible;
                 pill.active = visible;
             }
