@@ -6,7 +6,7 @@ An enchantment-focused Fabric mod for Minecraft Java Edition 26.3.
 
 ArcaneVault 2.9.0 builds on the Oathbound gameplay foundation and existing enchantment/Talent systems. The legacy Gacha Repair system, custom Talent screens, inventory buttons, and GUI demo catalogue are not part of this release line.
 
-**Next major development line: 3.0.0.** New feature work should proceed from the 2.9.0 stable baseline on a separate development branch. Do not silently alter the stable release snapshot.
+**Next major development line: 3.0.0.** New feature work should proceed from the 2.9.0 stable baseline on a separate development branch. Do not silently alter the stable release snapshot. The current UI/UX execution plan is tracked in [ROADMAP.md](ROADMAP.md) on `develop/3.0.0`.
 
 ## Enchantments
 

@@ -568,3 +568,10 @@ The stable baseline is recorded in [docs/RELEASE_2.9.0.md](docs/RELEASE_2.9.0.md
 - Reused the shared Utility category from Glowcap and Riftvault instead of registering `arcanevault:utility` twice.
 - Updated Broadwork, Oathstrike, and Smart Mine Selector input classes to use their shared category constants.
 - Added an AV-Build source guard to prevent category registration from drifting back into individual input classes.
+
+
+## [Unreleased] — ArcaneVault UI/UX roadmap
+
+- Added `ROADMAP.md` with a Work Breakdown Structure for the Riftvault inventory experience, a dedicated Talent interface, and integration/release verification.
+- Prioritized the Riftvault visual/layout repair as Phase 1; Talent Interface redesign is Phase 2.
+- Recorded UI acceptance criteria and preserved existing storage, advancement authority, and project safety constraints. Planning only; no gameplay or UI implementation changed in this documentation commit.
