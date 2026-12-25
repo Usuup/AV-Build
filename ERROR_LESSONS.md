@@ -2449,3 +2449,25 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - When appending styled UI text, keep the value typed as `MutableComponent` or begin composition with `Component.empty()`. Do not call mutable-component methods through a variable declared as `Component`.
+
+## AV-053 — Preserve pure Talent layout/state helpers used by GameTests
+
+1. **Gejala**
+   - Fabric GameTests failed to compile after the Advancement GUI cleanup because `ToolTalentsGameTests` still exercises `TalentNodeInfoPanelLayout` and `TalentNodeInfoPanelState`.
+
+2. **Akar masalah**
+   - Pure layout and state helpers were deleted together with the obsolete screen/mixin integration. The helpers are independent of `AdvancementScreen` and `AdvancementTab`, and remain part of the server-side regression-test surface.
+
+3. **Perbaikan**
+   - Restore `TalentNodeInfoPanelLayout` and `TalentNodeInfoPanelState` as pure testable models, including the compatibility `Mode` overload used by existing tests.
+   - Keep the actual `TalentNodeInfoPanel` screen integration, Advancement accessors, and old Advancement GUI mixins removed.
+
+4. **GameTest wajib**
+   - Run Build and Fabric GameTests for release and test-100 after restoring the helpers.
+   - Verify the panel layout/scroll model tests pass while no legacy Advancement GUI mixin is packaged or registered.
+
+5. **Hasil aktual**
+   - The missing helper classes were reported by Fabric GameTests #1145. The pure models are restored in a follow-up source commit; final verification is pending.
+
+6. **Pencegahan**
+   - Before deleting GUI-related classes, search GameTest references and distinguish pure deterministic models from runtime screen/mixin integration. Retain pure models when they still provide regression coverage.
