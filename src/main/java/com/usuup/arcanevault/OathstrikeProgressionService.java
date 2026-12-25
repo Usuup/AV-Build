@@ -31,6 +31,7 @@ public final class OathstrikeProgressionService {
     private static final Map<UUID, MarkedKill> WHIRLWIND_KILLS = new HashMap<>();
     private static final Map<UUID, LungeTravel> LUNGE_TRAVEL = new HashMap<>();
     private static final Map<UUID, WeaponState> LAST_WEAPON_STATES = new HashMap<>();
+    private static int weaponSyncTick;
 
     private OathstrikeProgressionService() {}
 
@@ -256,6 +257,7 @@ public final class OathstrikeProgressionService {
     }
 
     private static void tickWeaponSync(MinecraftServer server) {
+        if (++weaponSyncTick % 20 != 0) return;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             ItemStack sword = findFinalSword(player);
             WeaponState state = new WeaponState(!sword.isEmpty(),

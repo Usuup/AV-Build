@@ -67,11 +67,7 @@ public final class TalentUnlockClientActions {
             requirements.check(Component.translatable("gui.arcanevault.talents.requirement_vessel_level",
                     storedLevel, level - 1), hasVessel && storedLevel == level - 1);
         } else if (path.startsWith("talent_tree/skill/utility/riftvault_")) {
-            int level = parseLevel(path);
-            requirements.check(Component.translatable("gui.arcanevault.talents.requirement_riftvault",
-                    level == 1 ? Component.translatable("gui.arcanevault.talents.first_level")
-                            : Component.translatable("gui.arcanevault.talents.riftvault_previous",
-                                    roman(level - 1))), parentUnlocked);
+            // The previous Advancement node is the complete Riftvault unlock prerequisite.
         } else if (path.equals("talent_tree/skill/utility/magnetism")) {
             Minecraft minecraft = Minecraft.getInstance();
             boolean hasMagnet = minecraft.player != null && MagnetismService.hasMagnet(minecraft.player);
