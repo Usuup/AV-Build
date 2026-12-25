@@ -66,8 +66,7 @@ public final class TalentUnlockClientActions {
             requirements.progress("gui.arcanevault.talents.requirement_stored_xp", storedXp, cost);
             requirements.check(Component.translatable("gui.arcanevault.talents.requirement_vessel_level",
                     storedLevel, level - 1), hasVessel && storedLevel == level - 1);
-        } else if (path.startsWith("talent_tree/skill/utility/riftvault_")) {
-            // The previous Advancement node is the complete Riftvault unlock prerequisite.
+        }
         } else if (path.equals("talent_tree/skill/utility/magnetism")) {
             Minecraft minecraft = Minecraft.getInstance();
             boolean hasMagnet = minecraft.player != null && MagnetismService.hasMagnet(minecraft.player);
@@ -165,13 +164,6 @@ public final class TalentUnlockClientActions {
         } catch (NumberFormatException ignored) {
             return 0;
         }
-    }
-
-    private static String roman(int level) {
-        return switch (level) {
-            case 1 -> "I"; case 2 -> "II"; case 3 -> "III"; case 4 -> "IV";
-            case 5 -> "V"; case 6 -> "VI"; case 7 -> "VII"; default -> "?";
-        };
     }
 
     private static <T extends net.minecraft.network.protocol.common.custom.CustomPacketPayload>

@@ -1,3 +1,13 @@
+## [Unreleased] — Requirement-aware Talent unlock controls
+
+### Added
+- Connected the bottom action in `NODE DETAILS` to the existing server-authoritative unlock payloads for Wellspring, Riftvault, Magnetism, Alveus, and Sword Oathstrike mastery.
+- Added live prerequisite evaluation for Vessel presence and stored XP, Vessel progression level, Magnet inventory, and server-synchronized Sword Oathstrike level/mastery progress. The action is enabled only when all requirements are met.
+- Added complete requirement feedback and live progress counts; updated Talent descriptions to direct players to the `UNLOCK` button instead of right-clicking nodes.
+
+### Fixed
+- Replaced the unresolved `TALENT NODES: %s` placeholder with the actual node count and shortened the panel footer so the full unlock guidance is readable.
+
 ## [Unreleased] — Talent Interface animation and test-100 GameTest repair
 
 ### Fixed
