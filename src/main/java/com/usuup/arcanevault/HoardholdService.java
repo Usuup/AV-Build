@@ -347,7 +347,7 @@ public final class HoardholdService {
             int removed = Math.min(remaining, drawer.count());
             int left = drawer.count() - removed;
             if (left <= 0) drawers.set(i, null);
-            else drawers.set(i, new HoardholdPlayerData.Drawer(drawer.item(), left));
+            else drawers.set(i, new HoardholdPlayerData.Drawer(drawer.item(), left, drawer.id()));
             remaining -= removed;
         }
         if (remaining != amount) {
@@ -495,16 +495,7 @@ public final class HoardholdService {
         if (accepted <= 0) return 0;
         HoardholdPlayerData data = getData(player);
         ArrayList<HoardholdPlayerData.Drawer> drawers = new ArrayList<>(data.drawers());
-        for (int i = 0; i < drawers.size(); i++) {
-            HoardholdPlayerData.Drawer drawer = drawers.get(i);
-            if (ItemStack.isSameItemSameComponents(drawer.item(), offered)) {
-                drawers.set(i, new HoardholdPlayerData.Drawer(drawer.item(), drawer.count() + accepted));
-                player.setAttached(PLAYER_DATA,
-                        new HoardholdPlayerData(data.level(), data.processedBlocks(), drawers));
-                offered.shrink(accepted);
-                return accepted;
-            }
-        }
+        // Each accepted overflow batch gets an independent persistent drawer identity.
         drawers.add(new HoardholdPlayerData.Drawer(offered.copyWithCount(1), accepted));
         player.setAttached(PLAYER_DATA,
                 new HoardholdPlayerData(data.level(), data.processedBlocks(), drawers));
