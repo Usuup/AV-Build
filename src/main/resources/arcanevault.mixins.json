@@ -43,16 +43,10 @@
     "ScreenAccessor",
     "AdvancementTabAccessor",
     "AdvancementsScreenAccessor",
-    "AdvancementsScreenWindowMixin",
-    "AdvancementsScreenZoomMixin",
-    "AdvancementTabTypeLayoutMixin",
-    "AdvancementTabZoomMixin",
-    "AdvancementWidgetSelectionMixin",
-    "AdvancementTabEndGatewayBackgroundMixin",
     "PlayerRendererOathstrikeParryMixin",
     "MinecraftOathstrikeLungeMixin",
     "AnvilScreenMixin",
-    "AdvancementsScreenTalentInfoPanelMixin"
+    "AdvancementTabTalentFilterMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -95,5 +95,18 @@
   "key.arcanevault.open_riftvault": "Open Riftvault",
   "gui.arcanevault.riftvault": "Riftvault",
   "gui.arcanevault.riftvault.capacity": "%s / %s SLOTS",
-  "gui.arcanevault.talents": "Talents"
+  "gui.arcanevault.talents": "Talents",
+  "key.arcanevault.open_talents": "Open Talent Interface",
+  "key.categories.arcanevault.talents": "ArcaneVault: Talents",
+  "gui.arcanevault.talents.search": "Search talents...",
+  "gui.arcanevault.talents.all": "All",
+  "gui.arcanevault.talents.locked": "Locked",
+  "gui.arcanevault.talents.unlocked": "Unlocked",
+  "gui.arcanevault.talents.reset_view": "Reset View",
+  "gui.arcanevault.talents.unlock": "Unlock",
+  "gui.arcanevault.talents.unlocked_status": "Unlocked",
+  "gui.arcanevault.talents.progress_only": "Progress through gameplay",
+  "gui.arcanevault.talents.no_selection": "Select a talent node to view its details.",
+  "gui.arcanevault.talents.nodes": "Talent Nodes: %s",
+  "gui.arcanevault.talents.requirements": "Requirements & Progress"
 }

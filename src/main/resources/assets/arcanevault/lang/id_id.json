@@ -50,5 +50,18 @@
   "key.arcanevault.open_riftvault": "Buka Riftvault",
   "gui.arcanevault.riftvault": "Riftvault",
   "gui.arcanevault.riftvault.capacity": "%s / %s SLOT",
-  "gui.arcanevault.talents": "Talent"
+  "gui.arcanevault.talents": "Talent",
+  "key.arcanevault.open_talents": "Buka Antarmuka Talent",
+  "key.categories.arcanevault.talents": "ArcaneVault: Talent",
+  "gui.arcanevault.talents.search": "Cari talent...",
+  "gui.arcanevault.talents.all": "Semua",
+  "gui.arcanevault.talents.locked": "Terkunci",
+  "gui.arcanevault.talents.unlocked": "Terbuka",
+  "gui.arcanevault.talents.reset_view": "Atur Ulang Tampilan",
+  "gui.arcanevault.talents.unlock": "Buka",
+  "gui.arcanevault.talents.unlocked_status": "Sudah Terbuka",
+  "gui.arcanevault.talents.progress_only": "Dibuka melalui gameplay",
+  "gui.arcanevault.talents.no_selection": "Pilih node talent untuk melihat detailnya.",
+  "gui.arcanevault.talents.nodes": "Node Talent: %s",
+  "gui.arcanevault.talents.requirements": "Syarat & Progres"
 }

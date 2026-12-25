@@ -56,7 +56,7 @@ public final class TalentNodeTooltipFormatter {
                 : formatCriteria(holder, progress);
         Component footer = unlocked
                 ? Component.literal("Status: Terbuka").withStyle(ChatFormatting.GREEN)
-                : Component.literal("Klik kanan node untuk membuka").withStyle(ChatFormatting.YELLOW);
+                : Component.literal("Gunakan tombol Unlock pada panel detail").withStyle(ChatFormatting.YELLOW);
         return composePanelContent(holder.value().display().map(d -> d.title()).orElse(Component.literal("Talent")),
                 summary, description, requirements, footer);
     }
