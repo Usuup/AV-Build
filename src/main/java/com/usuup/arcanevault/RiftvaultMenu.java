@@ -20,6 +20,8 @@ public final class RiftvaultMenu extends AbstractContainerMenu {
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "riftvault"),
             new MenuType<>(RiftvaultMenu::new, FeatureFlags.DEFAULT_FLAGS));
 
+    public static void register() { /* Forces menu type registration during common initialization. */ }
+
     private final Container storage;
     private final int storageSlots;
     private final int rows;
