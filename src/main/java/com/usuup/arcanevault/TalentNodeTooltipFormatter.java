@@ -48,7 +48,7 @@ public final class TalentNodeTooltipFormatter {
     public static List<Component> formatCompact(Component title) {
         return List.of(title.copy(),
                 Component.translatable("gui.arcanevault.talents.tooltip_select"),
-                Component.translatable("gui.arcanevault.talents.tooltip_status"));
+                Component.translatable("gui.arcanevault.talents.status_locked"));
     }
 
     public static List<Component> formatDescription(AdvancementHolder holder) {
