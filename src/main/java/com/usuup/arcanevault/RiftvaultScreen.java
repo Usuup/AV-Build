@@ -61,7 +61,7 @@ public final class RiftvaultScreen extends AbstractContainerScreen<RiftvaultMenu
             // Close the server-side Riftvault menu, then return to the player's
             // ordinary inventory instead of dismissing the entire GUI stack.
             minecraft.player.closeContainer();
-            minecraft.setScreen(new InventoryScreen(minecraft.player));
+            minecraft.gui.setScreen(new InventoryScreen(minecraft.player));
             return;
         }
         super.onClose();
