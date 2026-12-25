@@ -7,7 +7,6 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
@@ -15,6 +14,7 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import org.lwjgl.glfw.GLFW;
 
 public final class RiftvaultClientInput {
     private static final KeyMapping.Category CATEGORY = ArcaneVaultKeyCategories.UTILITY;
@@ -24,12 +24,11 @@ public final class RiftvaultClientInput {
 
     public static void register() {
         openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.arcanevault.open_riftvault", InputConstants.Type.KEYBOARD, InputConstants.KEY_E, CATEGORY));
+                "key.arcanevault.open_riftvault", InputConstants.Type.KEYBOARD, GLFW.GLFW_KEY_B, CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openKey.consumeClick()) {
-                if (client.player != null && Minecraft.getInstance().hasControlDown()
-                        && ClientPlayNetworking.canSend(RiftvaultOpenPayload.TYPE)) {
+                if (client.player != null && ClientPlayNetworking.canSend(RiftvaultOpenPayload.TYPE)) {
                     ClientPlayNetworking.send(new RiftvaultOpenPayload());
                 }
             }
