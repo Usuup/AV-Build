@@ -2520,3 +2520,34 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Do not infer that an Advancement parent is a server unlock requirement solely because it appears in the visual tree. Compare the evaluator with the authoritative handler before counting it toward progress.
    - Share ItemStack lookup helpers across client and server when both evaluate the same carried item state; include off-hand explicitly rather than assuming its indexing behavior.
    - Keep the four-row progress panel and button state derived from the same RequirementStatus, so displayed percentage and click eligibility cannot diverge.
+
+
+## AV-056 — Talent custom AbstractButton mapped Tooltip package and narration contract
+
+1. **Gejala**
+   - Build #1307 failed in both release and test-100 during `:compileJava`.
+   - The custom Talent node button imported `Tooltip` from a package that does not exist in the project's Mojang Official Mappings, and the subclass did not implement the abstract `updateWidgetNarration(NarrationElementOutput)` callback.
+
+2. **Akar masalah**
+   - The Tooltip package name was taken from a mapping/Javadoc namespace instead of the project's active Mojang Official Mappings. In this project, `Tooltip` is `net.minecraft.client.gui.components.Tooltip`.
+   - `AbstractButton` still requires subclasses to implement the narration callback inherited from `AbstractWidget`, even when the visible control is icon-only.
+
+3. **Perbaikan**
+   - Import `net.minecraft.client.gui.components.Tooltip` and `net.minecraft.client.gui.narration.NarrationElementOutput`.
+   - Implement `updateWidgetNarration` by delegating to `defaultButtonNarrationText(output)`, preserving the button's node title as its accessible narration.
+   - Keep custom drawing inside `extractContents`; do not call `extractDefaultSprite` or render vanilla button textures.
+
+4. **Hasil yang seharusnya**
+   - Main and GameTest source sets compile under the project's exact Mojang Official Mappings.
+   - Each custom node button exposes its title to narration and its title/status through the hover Tooltip.
+
+5. **Hasil aktual saat pencatatan**
+   - Build #1307 release/test-100 reported the missing Tooltip package and missing narration override. Corrective source commit and synchronized CI re-verification are pending.
+
+6. **Jika hasil tidak sesuai**
+   - Inspect the compile error against the project's active mappings rather than copying package names from Yarn or NeoForge Javadocs.
+   - Check every abstract method declared by AbstractButton/AbstractWidget and implement the accessible narration path even for image-only controls.
+
+7. **Pencegahan**
+   - Treat mappings namespace as part of the API contract. Verify class package, method signature, and inherited abstract callbacks against the exact project mapping set before committing custom widgets.
+   - Add compile and static workflow guards for custom widget imports, narration, and the absence of vanilla sprite extraction.

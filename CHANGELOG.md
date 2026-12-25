@@ -4,7 +4,7 @@
 - Replaced the wide rectangular node controls with dedicated 30×30 px inner-class controls derived from Minecraft 26.3 AbstractButton.
 - Node controls now use a dynamic multi-column grid with 10 px horizontal/vertical spacing and retain the existing row-based vertical scrolling.
 - Each node draws a dark #1E1B16 plate, a 2 px status-colored border, a thin white hover/selection highlight, and its Advancement ItemStack icon centered at x+7/y+7.
-- Added hover tooltips containing the node name and current status. The existing Wellspring requirement evaluation, unlock eligibility, request payload, and server-side XP handling are unchanged.
+- Added hover tooltips containing the node name and current status, plus the standard button narration callback required by Minecraft 26.3. The existing Wellspring requirement evaluation, unlock eligibility, request payload, and server-side XP handling are unchanged.
 
 ### Verified by
 - Pending synchronized AV-Build Build and Fabric GameTests.
