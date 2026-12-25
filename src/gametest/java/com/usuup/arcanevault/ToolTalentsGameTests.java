@@ -691,36 +691,16 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
             level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), 3);
             level.setBlock(pos, Blocks.GRAVEL.defaultBlockState(), 3);
         }
-        // Find a reproducible seed that yields enough Fortune III flint before
-        // running the real break path. GameTest world positions vary between runs,
-        // so a single hard-coded seed can produce a zero-drop sample.
-        long fortuneSeed = -1L;
-        for (long candidateSeed = 0L; candidateSeed < 128L; candidateSeed++) {
-            level.getRandom().setSeed(candidateSeed);
-            int previewFlintCount = 0;
-            for (int i = 1; i <= 48; i++) {
-                BlockPos pos = gravelTrigger.offset((i - 1) % 4 + 1, 0, (i - 1) / 4);
-                previewFlintCount += net.minecraft.world.level.block.Block.getDrops(
-                                Blocks.GRAVEL.defaultBlockState(), level, pos, null, fortunePlayer, fortuneShovel)
-                        .stream()
-                        .filter(stack -> stack.is(Items.FLINT))
-                        .mapToInt(ItemStack::getCount)
-                        .sum();
-            }
-            if (previewFlintCount >= 20) {
-                fortuneSeed = candidateSeed;
-                break;
-            }
-        }
-        h.assertTrue(fortuneSeed >= 0L,
-                "GameTest must find a deterministic seed with multiple Fortune III Gravel drops");
+        // Fix the world RNG once before the real vanilla break + SMS chain.
+        // Previewing Block.getDrops on these same positions consumes the loot RNG
+        // streams and makes the subsequent real chain depend on already-advanced state.
+        level.getRandom().setSeed(0x5EEDL);
         h.assertTrue(destroyBlockThroughGameMode(fortunePlayer, gravelTrigger),
                 "Fortune III Gravel trigger must break through the real GameMode path");
         h.assertTrue(SmartMineSelectorService.hasActiveJobForGameTest(fortunePlayer),
                 "The real destroyBlock tail must queue the connected Fortune Gravel blocks");
-        // The vanilla trigger has its own random drop roll. Reset after it breaks so
-        // the queued SMS drops consume the exact previewed Fortune III random sequence.
-        level.getRandom().setSeed(fortuneSeed);
+        // Do not reseed or preview again: the chain must consume the live RNG sequence
+        // exactly as a real player-triggered break would.
         SmartMineSelectorService.processJobForGameTest(fortunePlayer);
         h.assertTrue(SmartMineSelectorService.hasActiveJobForGameTest(fortunePlayer)
                         && SmartMineSelectorService.getProcessedBlocksForGameTest(fortunePlayer) == 32,

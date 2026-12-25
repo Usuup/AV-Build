@@ -41,6 +41,8 @@ public final class TalentInterfaceScreen extends Screen {
     private static final float MIN_ZOOM = 0.35F;
     private static final float MAX_ZOOM = 2.0F;
     private static final int GRID_STEP = 32;
+    private static final long TRANSITION_DURATION_MS = 200L;
+    private static final long NODE_FEEDBACK_DURATION_MS = 220L;
 
     private final Map<AdvancementNode, AdvancementWidget> widgets = new HashMap<>();
     private final Map<AdvancementNode, NodePosition> positions = new HashMap<>();
@@ -73,12 +75,14 @@ public final class TalentInterfaceScreen extends Screen {
     private boolean dragging;
     private int dragButton = -1;
     private double detailScroll;
-    private long openedAt = System.currentTimeMillis();
+    private long openedAt;
     private long pulseAt;
-    private long lockedShakeUntil;
+    private long lockedShakeAt;
     private boolean closing;
     private long closingAt;
     private AdvancementHolder pulseTarget;
+    private AdvancementHolder pendingUnlockTarget;
+    private long pendingUnlockAt;
     private int detailContentHeight;
     private int detailViewportHeight;
     private AdvancementNode hoveredNode;
@@ -95,6 +99,9 @@ public final class TalentInterfaceScreen extends Screen {
 
     @Override
     protected void init() {
+        openedAt = System.currentTimeMillis();
+        closing = false;
+        closingAt = 0L;
         layout();
         rebuildTalentNodes();
 
@@ -237,8 +244,14 @@ public final class TalentInterfaceScreen extends Screen {
     private int nodeX(AdvancementNode node) {
         NodePosition p = positions.get(node);
         int x = p == null ? widgets.get(node).getX() : p.x();
-        if (selected != null && selected.equals(node.holder()) && System.currentTimeMillis() < lockedShakeUntil)
-            x += (int) Math.round(Math.sin(System.currentTimeMillis() * 0.09D) * 2.0D);
+        if (selected != null && selected.equals(node.holder()) && lockedShakeAt > 0L) {
+            long age = System.currentTimeMillis() - lockedShakeAt;
+            if (age >= 0L && age < 180L) {
+                double progress = age / 180.0D;
+                double envelope = 1.0D - progress;
+                x += (int) Math.round(Math.sin(progress * Math.PI * 6.0D) * 3.0D * envelope);
+            }
+        }
         return x;
     }
 
@@ -421,11 +434,38 @@ public final class TalentInterfaceScreen extends Screen {
     }
 
     private void playUnlockChime() {
-        if (minecraft.player != null) minecraft.player.playSound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 0.30F, 1.3F);
+        if (minecraft.player != null) minecraft.player.playSound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 0.24F, 1.25F);
     }
 
     private void playLockedSound() {
         if (minecraft.player != null) minecraft.player.playSound(net.minecraft.sounds.SoundEvents.VILLAGER_NO, 0.20F, 0.72F);
+    }
+
+    private float transitionProgress(long now) {
+        long start = closing ? closingAt : openedAt;
+        return Math.max(0.0F, Math.min(1.0F, (now - start) / (float) TRANSITION_DURATION_MS));
+    }
+
+    private float easeOut(float progress) {
+        float inverse = 1.0F - progress;
+        return 1.0F - inverse * inverse * inverse;
+    }
+
+    /** Applies the same short panel transform in both extraction passes. */
+    private void pushPanelTransition(GuiGraphicsExtractor graphics, long now) {
+        float eased = easeOut(transitionProgress(now));
+        float scale = closing ? 1.0F - 0.035F * eased : 0.965F + 0.035F * eased;
+        float slideY = closing ? -5.0F * eased : 5.0F * (1.0F - eased);
+        float centerX = panelX + panelWidth / 2.0F;
+        float centerY = panelY + panelHeight / 2.0F;
+        graphics.pose().pushMatrix();
+        graphics.pose().translate(centerX, centerY + slideY);
+        graphics.pose().scale(scale, scale);
+        graphics.pose().translate(-centerX, -centerY);
+    }
+
+    private void popPanelTransition(GuiGraphicsExtractor graphics) {
+        graphics.pose().popMatrix();
     }
 
     private boolean canvasContains(double x, double y) {
@@ -466,35 +506,45 @@ public final class TalentInterfaceScreen extends Screen {
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         graphics.fill(0, 0, width, height, BACKDROP);
         graphics.outline(3, 3, width - 6, height - 6, 0xFF303642);
-        graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, PANEL);
-        graphics.outline(panelX, panelY, panelWidth, panelHeight, 0xFF414957);
-        graphics.fill(canvasX, canvasY, canvasX + canvasWidth, canvasY + canvasHeight, CANVAS);
-        graphics.fill(detailX, detailY, detailX + detailWidth, detailY + detailHeight, 0xFF151820);
-        graphics.fill(detailX - 6, detailY, detailX - 5, detailY + detailHeight, 0xFF3A414D);
-        graphics.horizontalLine(panelX + 12, panelX + panelWidth - 12, panelY + 23, 0xFF343B47);
-        graphics.fill(panelX + 4, panelY + 4, panelX + 18, panelY + 5, GOLD);
-        graphics.fill(panelX + 4, panelY + 4, panelX + 5, panelY + 18, GOLD);
-        graphics.fill(panelX + panelWidth - 18, panelY + panelHeight - 5,
-                panelX + panelWidth - 4, panelY + panelHeight - 4, GOLD);
-        graphics.fill(panelX + panelWidth - 5, panelY + panelHeight - 18,
-                panelX + panelWidth - 4, panelY + panelHeight - 4, GOLD);
+        pushPanelTransition(graphics, System.currentTimeMillis());
+        try {
+            graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, PANEL);
+            graphics.outline(panelX, panelY, panelWidth, panelHeight, 0xFF414957);
+            graphics.fill(canvasX, canvasY, canvasX + canvasWidth, canvasY + canvasHeight, CANVAS);
+            graphics.fill(detailX, detailY, detailX + detailWidth, detailY + detailHeight, 0xFF151820);
+            graphics.fill(detailX - 6, detailY, detailX - 5, detailY + detailHeight, 0xFF3A414D);
+            graphics.horizontalLine(panelX + 12, panelX + panelWidth - 12, panelY + 23, 0xFF343B47);
+            graphics.fill(panelX + 4, panelY + 4, panelX + 18, panelY + 5, GOLD);
+            graphics.fill(panelX + 4, panelY + 4, panelX + 5, panelY + 18, GOLD);
+            graphics.fill(panelX + panelWidth - 18, panelY + panelHeight - 5,
+                    panelX + panelWidth - 4, panelY + panelHeight - 4, GOLD);
+            graphics.fill(panelX + panelWidth - 5, panelY + panelHeight - 18,
+                    panelX + panelWidth - 4, panelY + panelHeight - 4, GOLD);
+        } finally {
+            popPanelTransition(graphics);
+        }
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        Font f = Minecraft.getInstance().font;
-        graphics.text(f, Component.translatable("gui.arcanevault.talents"), panelX + 14, panelY + 8, GOLD, false);
-        extractCanvas(graphics, mouseX, mouseY);
-        extractDetails(graphics);
-        extractZoomHud(graphics);
-        extractChromeOverlay(graphics);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTick);
         long now = System.currentTimeMillis();
-        float progress = Math.min(1.0F, Math.max(0.0F, (now - (closing ? closingAt : openedAt)) / 200.0F));
-        float eased = 1.0F - (1.0F - progress) * (1.0F - progress);
-        int alpha = closing ? (int) ((1.0F - eased) * 110.0F) : (int) ((1.0F - eased) * 90.0F);
-        if (alpha > 0) graphics.fill(0, 0, width, height, (alpha << 24));
-        if (hoveredNode != null && canvasContains(mouseX, mouseY)) {
+        float eased = easeOut(transitionProgress(now));
+        pushPanelTransition(graphics, now);
+        try {
+            Font f = Minecraft.getInstance().font;
+            graphics.text(f, Component.translatable("gui.arcanevault.talents"), panelX + 14, panelY + 8, GOLD, false);
+            extractCanvas(graphics, mouseX, mouseY);
+            extractDetails(graphics);
+            extractZoomHud(graphics);
+            extractChromeOverlay(graphics);
+            super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        } finally {
+            popPanelTransition(graphics);
+        }
+
+        int overlayAlpha = closing ? Math.round(eased * 150.0F) : Math.round((1.0F - eased) * 120.0F);
+        if (overlayAlpha > 0) graphics.fill(0, 0, width, height, (overlayAlpha << 24));
+        if (!closing && hoveredNode != null && canvasContains(mouseX, mouseY)) {
             Component title = hoveredNode.holder().value().display()
                     .map(d -> d.title()).orElse(Component.translatable("gui.arcanevault.talents"));
             Component status = Component.translatable(statusKey(hoveredNode));
@@ -514,9 +564,22 @@ public final class TalentInterfaceScreen extends Screen {
     @Override
     public void tick() {
         super.tick();
+        long now = System.currentTimeMillis();
         updateFilterButtons();
         updateUnlockButton();
-        if (closing && System.currentTimeMillis() - closingAt >= 200L) minecraft.gui.setScreen(null);
+        if (pendingUnlockTarget != null) {
+            if (isUnlocked(pendingUnlockTarget)) {
+                pulseTarget = pendingUnlockTarget;
+                pulseAt = now;
+                playUnlockChime();
+                pendingUnlockTarget = null;
+                pendingUnlockAt = 0L;
+            } else if (now - pendingUnlockAt >= 5_000L) {
+                pendingUnlockTarget = null;
+                pendingUnlockAt = 0L;
+            }
+        }
+        if (closing && now - closingAt >= TRANSITION_DURATION_MS) minecraft.gui.setScreen(null);
     }
 
     private void extractCanvas(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
@@ -595,56 +658,66 @@ public final class TalentInterfaceScreen extends Screen {
         boolean selectedNode = selected != null && selected.equals(node.holder());
         boolean visible = isVisible(node.holder());
         int border = statusColor(node);
-
-        if (unlocked || available || selectedNode) {
-            g.fill(x - 4, y - 4, x + size + 4, y + size + 4,
-                    selectedNode ? 0x553E91A8 : unlocked ? 0x443D2C0B : 0x332A7187);
-        }
-        int inset = nodeSize(node) == ROOT_SIZE ? 5 : 3;
-        g.fill(x, y, x + size, y + size, NODE_BODY);
-        g.fill(x + inset, y + 1, x + size - inset, y + size - 1, 0xFF29251E);
-        g.fill(x + 1, y + inset, x + size - 1, y + size - inset, 0xFF29251E);
-        g.outline(x, y, size, size, border);
-        g.horizontalLine(x + inset, x + size - inset, y + 1, 0xFFB6A27A);
-        g.horizontalLine(x + inset, x + size - inset, y + size - 2, 0xFF090A0D);
-        g.fill(x + 1, y + 1, x + inset, y + inset, border);
-        g.fill(x + size - inset, y + 1, x + size - 1, y + inset, border);
-        g.fill(x + 1, y + size - inset, x + inset, y + size - 1, border);
-        g.fill(x + size - inset, y + size - inset, x + size - 1, y + size - 1, border);
-
-        ItemStack icon = node.holder().value().display().map(d -> d.icon().create()).orElse(ItemStack.EMPTY);
-        if (!icon.isEmpty()) {
-            int iconSize = 16;
-            int iconX = x + (size - iconSize) / 2;
-            int iconY = y + (size - iconSize) / 2;
-            if (!visible) g.fill(iconX - 1, iconY - 1, iconX + 17, iconY + 17, 0x990D0F14);
-            g.item(icon, iconX, iconY);
-        }
-        int level = romanLevel(node.holder().id().getPath());
-        if (level > 0) {
-            String roman = roman(level);
-            g.fill(x + size - 10, y + size - 9, x + size - 1, y + size - 1, 0xE90D0F14);
-            g.text(Minecraft.getInstance().font, Component.literal(roman),
-                    x + size - 9, y + size - 8, GOLD, false);
-        }
-        if (isStructuralNode(node) || zoom >= 0.75F) {
-            String label = node.holder().id().getPath().equals("talent_tree/root") ? "ROOT"
-                    : node.holder().id().getPath().substring("talent_tree/".length()).replace('_', ' ').toUpperCase(Locale.ROOT);
-            List<FormattedCharSequence> labelLines = Minecraft.getInstance().font.split(Component.literal(label), 76);
-            int labelY = y + size + 3;
-            for (FormattedCharSequence line : labelLines) {
-                g.centeredText(Minecraft.getInstance().font, line, x + size / 2, labelY, visible ? TEXT : MUTED);
-                labelY += 9;
+        long age = System.currentTimeMillis() - pulseAt;
+        float pulse = pulseTarget != null && pulseTarget.equals(node.holder())
+                && age >= 0L && age < NODE_FEEDBACK_DURATION_MS
+                ? 1.0F - age / (float) NODE_FEEDBACK_DURATION_MS : 0.0F;
+        float nodeScale = 1.0F + 0.10F * pulse;
+        g.pose().pushMatrix();
+        g.pose().translate(x + size / 2.0F, y + size / 2.0F);
+        g.pose().scale(nodeScale, nodeScale);
+        g.pose().translate(-(x + size / 2.0F), -(y + size / 2.0F));
+        try {
+            if (unlocked || available || selectedNode) {
+                g.fill(x - 4, y - 4, x + size + 4, y + size + 4,
+                        selectedNode ? 0x553E91A8 : unlocked ? 0x443D2C0B : 0x332A7187);
             }
-        }
-        if (!visible) g.fill(x, y, x + size, y + size, 0x770D0F14);
-        if (selectedNode || hovered) {
-            long age = System.currentTimeMillis() - pulseAt;
-            float pulse = pulseTarget != null && pulseTarget.equals(node.holder()) && age >= 0 && age < 220
-                    ? 1.0F - age / 220.0F : 0.0F;
-            int glow = (int) (Math.max(0.0F, pulse) * 150.0F);
-            g.outline(x - 2, y - 2, size + 4, size + 4, selectedNode ? GOLD : 0xFFE9EDF5);
-            g.outline(x - 3, y - 3, size + 6, size + 6, selectedNode ? (glow << 24) | 0x00E5B84B : 0x6683D9F2);
+            int inset = size == ROOT_SIZE ? 5 : 3;
+            g.fill(x, y, x + size, y + size, NODE_BODY);
+            g.fill(x + inset, y + 1, x + size - inset, y + size - 1, 0xFF29251E);
+            g.fill(x + 1, y + inset, x + size - 1, y + size - inset, 0xFF29251E);
+            g.outline(x, y, size, size, border);
+            g.horizontalLine(x + inset, x + size - inset, y + 1, 0xFFB6A27A);
+            g.horizontalLine(x + inset, x + size - inset, y + size - 2, 0xFF090A0D);
+            g.fill(x + 1, y + 1, x + inset, y + inset, border);
+            g.fill(x + size - inset, y + 1, x + size - 1, y + inset, border);
+            g.fill(x + 1, y + size - inset, x + inset, y + size - 1, border);
+            g.fill(x + size - inset, y + size - inset, x + size - 1, y + size - 1, border);
+
+            ItemStack icon = node.holder().value().display().map(d -> d.icon().create()).orElse(ItemStack.EMPTY);
+            if (!icon.isEmpty()) {
+                int iconSize = 16;
+                int iconX = x + (size - iconSize) / 2;
+                int iconY = y + (size - iconSize) / 2;
+                if (!visible) g.fill(iconX - 1, iconY - 1, iconX + 17, iconY + 17, 0x990D0F14);
+                g.item(icon, iconX, iconY);
+            }
+            int level = romanLevel(node.holder().id().getPath());
+            if (level > 0) {
+                String roman = roman(level);
+                g.fill(x + size - 10, y + size - 9, x + size - 1, y + size - 1, 0xE90D0F14);
+                g.text(Minecraft.getInstance().font, Component.literal(roman),
+                        x + size - 9, y + size - 8, GOLD, false);
+            }
+            if (isStructuralNode(node) || zoom >= 0.75F) {
+                String label = node.holder().id().getPath().equals("talent_tree/root") ? "ROOT"
+                        : node.holder().id().getPath().substring("talent_tree/".length()).replace('_', ' ').toUpperCase(Locale.ROOT);
+                List<FormattedCharSequence> labelLines = Minecraft.getInstance().font.split(Component.literal(label), 76);
+                int labelY = y + size + 3;
+                for (FormattedCharSequence line : labelLines) {
+                    g.centeredText(Minecraft.getInstance().font, line, x + size / 2, labelY, visible ? TEXT : MUTED);
+                    labelY += 9;
+                }
+            }
+            if (!visible) g.fill(x, y, x + size, y + size, 0x770D0F14);
+            if (selectedNode || hovered) {
+                int glow = Math.round(pulse * 150.0F);
+                g.outline(x - 2, y - 2, size + 4, size + 4, selectedNode ? GOLD : 0xFFE9EDF5);
+                g.outline(x - 3, y - 3, size + 6, size + 6,
+                        selectedNode ? (glow << 24) | 0x00E5B84B : 0x6683D9F2);
+            }
+        } finally {
+            g.pose().popMatrix();
         }
     }
 
@@ -783,9 +856,11 @@ public final class TalentInterfaceScreen extends Screen {
     private void requestSelectedUnlock() {
         if (selected == null || isUnlocked(selected)) return;
         playUiClick(1.0F);
+        pendingUnlockTarget = selected;
+        pendingUnlockAt = System.currentTimeMillis();
         TalentUnlockClientActions.request(selected);
         pulseTarget = selected;
-        pulseAt = System.currentTimeMillis();
+        pulseAt = pendingUnlockAt;
     }
 
     @Override
@@ -802,7 +877,7 @@ public final class TalentInterfaceScreen extends Screen {
                     pulseAt = System.currentTimeMillis();
                     if (isUnlocked(selected)) playUnlockChime();
                     else if (isAvailable(hit)) playUiClick(1.0F);
-                    else { playLockedSound(); lockedShakeUntil = System.currentTimeMillis() + 180L; }
+                    else { playLockedSound(); lockedShakeAt = System.currentTimeMillis(); }
                     updateUnlockButton();
                 } else { dragging = true; dragButton = 0; }
                 return true;
