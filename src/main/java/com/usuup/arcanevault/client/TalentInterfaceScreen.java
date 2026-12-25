@@ -378,15 +378,15 @@ public final class TalentInterfaceScreen extends Screen {
     }
 
     private void playUiClick(float pitch) {
-        if (minecraft.player != null) minecraft.player.playSound(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 0.28F, pitch);
+        if (minecraft.player != null) minecraft.player.playSound(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK.value(), 0.28F, pitch);
     }
 
     private void playUnlockChime() {
-        if (minecraft.player != null) minecraft.player.playSound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 0.30F, 1.3F);
+        if (minecraft.player != null) minecraft.player.playSound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP.value(), 0.30F, 1.3F);
     }
 
     private void playLockedSound() {
-        if (minecraft.player != null) minecraft.player.playSound(net.minecraft.sounds.SoundEvents.VILLAGER_NO, 0.20F, 0.72F);
+        if (minecraft.player != null) minecraft.player.playSound(net.minecraft.sounds.SoundEvents.VILLAGER_NO.value(), 0.20F, 0.72F);
     }
 
     private boolean canvasContains(double x, double y) {
@@ -780,8 +780,13 @@ public final class TalentInterfaceScreen extends Screen {
             return true;
         }
         if (canvasContains(mouseX, mouseY)) {
-            if (Screen.hasControlDown()) zoomAt(scrollY > 0 ? 1.12F : 1.0F / 1.12F, mouseX, mouseY);
-            else if (Screen.hasShiftDown()) panX += scrollY * 24.0D;
+            long window = minecraft.getWindow().getWindow();
+            boolean control = org.lwjgl.glfw.GLFW.glfwGetKey(window, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL) == org.lwjgl.glfw.GLFW.GLFW_PRESS
+                    || org.lwjgl.glfw.GLFW.glfwGetKey(window, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_CONTROL) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+            boolean shift = org.lwjgl.glfw.GLFW.glfwGetKey(window, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT) == org.lwjgl.glfw.GLFW.GLFW_PRESS
+                    || org.lwjgl.glfw.GLFW.glfwGetKey(window, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_SHIFT) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
+            if (control) zoomAt(scrollY > 0 ? 1.12F : 1.0F / 1.12F, mouseX, mouseY);
+            else if (shift) panX += scrollY * 24.0D;
             else panY += scrollY * 24.0D;
             return true;
         }
