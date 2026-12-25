@@ -41,12 +41,9 @@
   ],
   "client": [
     "ScreenAccessor",
-    "AdvancementTabAccessor",
-    "AdvancementsScreenAccessor",
     "PlayerRendererOathstrikeParryMixin",
     "MinecraftOathstrikeLungeMixin",
-    "AnvilScreenMixin",
-    "AdvancementTabTalentFilterMixin"
+    "AnvilScreenMixin"
   ],
   "injectors": {
     "defaultRequire": 1

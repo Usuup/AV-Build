@@ -1,3 +1,13 @@
+## [Unreleased] — Talent Interface animation and test-100 GameTest repair
+
+### Fixed
+- Removed the Smart Mine Selector Fortune GameTest's pre-roll of live Gravel loot positions, which consumed RNG state before the real chain. The fixture now seeds the actual vanilla trigger and SMS chain once.
+
+### Added
+- Added a 200 ms ease-out panel transition with fade, subtle scale, and vertical slide on Talent screen open/close.
+- Added a short node scale pulse and border glow, eased horizontal shake for locked nodes, and a low-volume success chime when the server confirms an unlock.
+- Retained the existing `MouseButtonEvent` handling, node layout/reflow, panel geometry, and vanilla sound event choices.
+
 ## [Unreleased] — Hoardhold independent reserve drawers and refill conservation (25 December 2026)
 
 - Reserve drawer entries now retain independent UUID identities and equal item/component templates are not coalesced.
@@ -584,3 +594,22 @@ The stable baseline is recorded in [docs/RELEASE_2.9.0.md](docs/RELEASE_2.9.0.md
 - Moved the inventory Riftvault button outside the inventory bounds to the left edge to avoid covering crafting controls and other inventory widgets.
 - Kept the existing server-authoritative menu, storage attachment, capacity progression, and transfer behavior unchanged.
 - Updated `ROADMAP.md`: audit and the first slot/section presentation tasks are implemented; visual playtest and responsive tab integration remain pending.
+
+
+## [Unreleased] — Riftvault vanilla GUI polish
+
+- Removed the redundant Riftvault Storage and Player Inventory section headings; retained a compact unlocked-slot capacity indicator.
+- Replaced hard-coded panel and slot fills with Minecraft's vanilla generic chest background and GUI slot sprite, including a vanilla slot sprite for the seventh storage row.
+- Replaced the text-only inventory launcher with a vanilla-styled button displaying the Ender Chest item icon and a localized tooltip.
+- Changed Escape from Riftvault to close the server-side storage menu and return to the player's ordinary Inventory screen.
+- Added docs/GUI_STYLE_GUIDE.md as the shared vanilla-first, resource-pack-aware visual standard for future custom ArcaneVault GUIs.
+
+
+**Verification:** corrected source commit af0b8496828887ab9edaf900348ecb2a9a891fc1 passed AV-Build Build #1264 and Fabric GameTests #1110 (268/268 required tests in both profiles). Manual in-client visual and resource-pack verification remains pending.
+
+## [Unreleased] — Talent Interface vanilla Button navigation
+
+- Replaced the Talent canvas's manual node hit-testing, free panning, and zoom controls with a fixed-gap grid of native Minecraft `Button` widgets. Every Talent node is registered through `addRenderableWidget`; clicking a node selects it and refreshes the right-hand detail panel.
+- Added standard vertical mouse-wheel scrolling for the node grid. Filtering and search update the visible widget positions without changing the underlying Advancement tree or progression state.
+- The detail-panel `UNLOCK` control is a native `Button`, enabled only for available nodes that support the existing manual-unlock request path. It sends the existing Talent unlock action and waits for server-authoritative Advancement progress to refresh the node status.
+- Removed the legacy Advancement-screen/tab client mixins and their obsolete panel/zoom helpers. The vanilla Advancements screen no longer depends on the old Talent GUI hooks.

@@ -24,11 +24,13 @@ ArcaneVault UI/UX
 |   +-- 1.2 Render a visible vanilla-style background for every storage slot [x]
 |   |       +-- Empty slots must be visible
 |   |       +-- Use a chest / ender-chest visual language; no new item or block
-|   +-- 1.3 Separate storage and player inventory visually [x]
+|   +-- 1.3 Separate storage and player inventory using vanilla chest layout [x]
+|   |       +-- Remove redundant section headings; retain only compact capacity
 |   |       +-- "RIFTVAULT STORAGE" header and capacity indicator
 |   |       +-- "PLAYER INVENTORY" header
 |   |       +-- Clear divider / spacing between the two slot groups
 |   +-- 1.4 Add an inventory-side Riftvault tab [in progress]
+|   |       +-- Use an Ender Chest item icon with vanilla button styling
 |   |       +-- Prefer the right side when safe space exists
 |   |       +-- Do not overlap active status-effect icons or panels
 |   |       +-- Recalculate available space for different GUI scales / widths
@@ -36,11 +38,12 @@ ArcaneVault UI/UX
 |   |       +-- Place the toggle on the left, vertically aligned with inventory
 |   |       +-- Opening Riftvault shifts the inventory right to make room
 |   |       +-- Closing control remains beside the Riftvault panel
-|   +-- 1.6 Preserve existing server-authoritative menu behavior
+|   +-- 1.6 Return to player inventory on Escape from Riftvault [x]
+|   +-- 1.7 Preserve existing server-authoritative menu behavior
 |   |       +-- Click, drag, swap, shift-click, and cursor transfers
 |   |       +-- UUID-specific persistence and 9-slot-per-level capacity
 |   |       +-- Existing Ground Item Clumps behavior remains untouched
-|   +-- 1.7 Verify screenshots at multiple GUI scales and with status effects active
+|   +-- 1.8 Verify screenshots at multiple GUI scales, alternate resource packs, and with status effects active
 |
 +-- 2. Dedicated ArcaneVault Talent Interface
 |   |
@@ -140,3 +143,17 @@ For every implementation commit:
 6. Update this roadmap's checkboxes/status and the changelog only when evidence supports the status.
 
 **Current execution status:** Phase 1 is in progress. Tasks 1.1–1.3 are implemented in source and awaiting automated CI plus manual in-client visual confirmation. Task 1.4 has an initial left-side tab placement; responsive side-by-side expansion and GUI-scale/effect-panel checks remain open. No manual visual acceptance is claimed yet.
+
+
+## Shared GUI visual standard
+
+All custom ArcaneVault interfaces follow the vanilla-first resource-pack-aware rules in [docs/GUI_STYLE_GUIDE.md](docs/GUI_STYLE_GUIDE.md). Use vanilla GUI textures, GUI-atlas sprites, item icons, and button states wherever suitable; avoid hard-coded panel/slot art and duplicated vanilla textures. This applies to future custom Talent UI as well as Riftvault.
+
+**Latest Riftvault iteration:** section headings have been removed, the screen uses the vanilla generic chest background plus vanilla slot sprite for the seventh row, the Inventory launcher uses an Ender Chest icon, and Escape returns to the player's Inventory. These changes are implemented in source. Build #1264 and Fabric GameTests #1110 passed (268/268 required tests in release and test-100); manual client visual, resource-pack, and Escape-flow verification remain pending.
+
+## Talent Interface — native Button node interaction
+
+- The standalone Talent screen now uses one registered vanilla `Button` widget per Talent node in a fixed-gap grid. Node selection is handled by the widget callback and immediately updates the detail panel.
+- The node area uses vertical wheel scrolling only; free panning, zoom, and manual node hit-testing are removed.
+- The right-side `UNLOCK` widget reuses the existing client request actions and remains disabled unless the selected node is available and has a supported manual-unlock path. Advancement progress remains server-authoritative.
+- Legacy AdvancementScreen / AdvancementTab GUI mixins and their old detail-panel support are removed. Build, GameTests, and manual visual verification are separate acceptance checks.
