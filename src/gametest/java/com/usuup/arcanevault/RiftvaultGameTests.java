@@ -630,6 +630,30 @@ public final class RiftvaultGameTests implements CustomTestMethodInvoker {
         h.succeed();
     }
 
+    @GameTest
+    public void riftvaultCodecRoundTripsEmptyAndOccupiedSlots(GameTestHelper h) {
+        RiftvaultPlayerData data = new RiftvaultPlayerData(List.of(
+                ItemStack.EMPTY, new ItemStack(Items.DIAMOND, 5), ItemStack.EMPTY));
+        var ops = net.minecraft.resources.RegistryOps.create(
+                net.minecraft.nbt.NbtOps.INSTANCE, h.getLevel().registryAccess());
+        var encoded = RiftvaultPlayerData.CODEC.encodeStart(ops, data);
+        h.assertTrue(encoded.result().isPresent(),
+                "Riftvault persistent codec must encode empty slots without serializing minecraft:air");
+        if (encoded.result().isEmpty()) {
+            h.succeed();
+            return;
+        }
+        var decoded = RiftvaultPlayerData.CODEC.parse(ops, encoded.result().orElseThrow());
+        h.assertTrue(decoded.result().isPresent()
+                        && decoded.result().orElseThrow().slots().size() == 3
+                        && decoded.result().orElseThrow().slots().get(0).isEmpty()
+                        && decoded.result().orElseThrow().slots().get(1).is(Items.DIAMOND)
+                        && decoded.result().orElseThrow().slots().get(1).getCount() == 5
+                        && decoded.result().orElseThrow().slots().get(2).isEmpty(),
+                "Riftvault persistent codec must round-trip both empty slots and stored stacks");
+        h.succeed();
+    }
+
     @Override
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);

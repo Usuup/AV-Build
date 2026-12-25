@@ -9,7 +9,7 @@ import java.util.List;
 /** Persistent personal Riftvault slots; capacity is derived from Talent Tree advancements. */
 public record RiftvaultPlayerData(List<ItemStack> slots) {
     public static final Codec<RiftvaultPlayerData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            ItemStack.CODEC.listOf().optionalFieldOf("slots", List.of()).forGetter(RiftvaultPlayerData::slots)
+            ItemStack.OPTIONAL_CODEC.listOf().optionalFieldOf("slots", List.of()).forGetter(RiftvaultPlayerData::slots)
     ).apply(instance, RiftvaultPlayerData::new));
 
     public RiftvaultPlayerData {
