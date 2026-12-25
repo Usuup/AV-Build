@@ -141,5 +141,9 @@
   "gui.arcanevault.talents.criteria.smart_block": "Mine a Smart Mine Selector block (%s)",
   "gui.arcanevault.talents.criteria.log": "Chop a log with an Axe (%s)",
   "gui.arcanevault.talents.criteria.ore": "Mine an ore with a Pickaxe (%s)",
-  "gui.arcanevault.talents.progress_percent": "%s%%  (%s/%s)"
+  "gui.arcanevault.talents.progress_percent": "%s%%  (%s/%s)",
+  "gui.arcanevault.talents.description.root": "The complete progression tree. Unlock branches to expand your abilities.",
+  "gui.arcanevault.talents.description.ability": "Active abilities that provide direct actions and combat utility.",
+  "gui.arcanevault.talents.description.passive": "Permanent bonuses that improve your character through progression.",
+  "gui.arcanevault.talents.description.skill": "Specialized skills that unlock new gameplay capabilities."
 }
