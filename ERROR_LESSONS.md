@@ -2385,3 +2385,67 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Treat each `KeyMapping.Category` identifier as a process-wide unique registry key.
    - Centralize category creation and pass shared references into feature-specific key mappings.
    - Keep source-of-truth changes in ArcaneVault and synchronize the exact source SHA, required classes, upstream pointer, and both workflow provenance allowlists to AV-Build before CI.
+
+
+## AV-051 — Smart Mine Selector Fortune GameTest consumes its own loot RNG
+
+1. **Gejala**
+   - AV-Build GameTest run #1139 passed the `release` profile but failed `gametest (test-100)`.
+   - `tool_talents_game_tests_smart_mine_selector_preserves_silk_touch_and_fortune_vanilla_drops` reported `flintCount=0` after the connected Gravel chain, although the fixture had attempted to preselect a seed expected to produce multiple Fortune III drops.
+
+2. **Akar masalah**
+   - The GameTest preview loop called `Block.getDrops` repeatedly for the exact Gravel positions that the real Smart Mine Selector chain would later process.
+   - Those preview calls consumed/advanced the world's loot-random state for the same positions. Resetting only `level.getRandom()` after the vanilla trigger did not restore any position-scoped loot streams that had already been consumed.
+   - The test therefore measured one RNG sequence, mutated the fixture's live loot state, and then asserted against a different sequence. This was a test-fixture defect, not a Smart Mine Selector gameplay failure or a test-100 loot-profile change.
+
+3. **Perbaikan**
+   - Remove all preflight `Block.getDrops` calls against the live chain positions.
+   - Set one fixed seed (`0x5EED`) before the real vanilla trigger break, then allow the vanilla trigger and queued SMS chain to consume the same live RNG sequence naturally.
+   - Preserve the actual assertions: the vanilla GameMode path starts the job, the first pass processes 32 connected blocks, the second completes the remaining chain, and Fortune III produces multiple Flint drops from the chain itself.
+
+4. **GameTest wajib**
+   - Run the affected test under both `release` and `test-100`.
+   - Run the full Fabric GameTest matrix in both profiles and confirm every required test passes.
+   - Confirm the test contains no preview loot rolls against positions later processed by the real chain.
+   - Confirm Smart Mine Selector continues to pass the existing Silk Touch, Fortune, durability, and player-placement regression coverage.
+
+5. **Hasil aktual**
+   - Root cause confirmed from AV-Build run #1139 logs and the source fixture.
+   - Source correction prepared for `develop/3.0.0`; verification pending.
+
+6. **Jika hasil tidak sesuai**
+   - Inspect the first failed GameTest assertion and compare the exact tool ItemStack enchantments, the trigger's vanilla drop, the active job's processed count, and the chain's spawned ItemEntity totals.
+   - If the fixed seed still yields too few Flint drops, choose a different fixed seed by testing a separate disposable fixture; never pre-roll the live chain positions that the production path will subsequently mine.
+   - Do not weaken the Fortune assertion or alter the vanilla Gravel loot table to hide an RNG fixture error.
+
+7. **Pencegahan**
+   - A GameTest must not invoke the same random loot operation as a "preview" on live test positions that the behavior under test will later process.
+   - Seed the actual execution path before the first vanilla action and let that path consume RNG once, in production order.
+   - Keep test-profile loot modifications isolated to the intended ArcaneVault Penchant loot resources; do not change vanilla loot tables to make unrelated tests deterministic.
+
+## Rangkuman & Hubungan Antar-Kesalahan — Tool Talent RNG Tests
+
+- **AV-051:** identifies live loot-RNG preconsumption in the Smart Mine Selector Fortune fixture; the fix removes pre-rolls and seeds the actual trigger/chain path once.
+- **Related invariant:** Fortune and Silk Touch behavior must be tested through the real block-break path, while fixture randomness must not be mutated by duplicate preview operations.
+- **General prevention:** do not make an assertion deterministic by calling the same loot table on the same live test positions before executing the production path.
+
+## AV-052 — Compose Talent button labels through MutableComponent
+
+1. **Gejala**
+   - The Talent Button refactor failed Minecraft 26.3 compilation at `TalentInterfaceScreen.nodeButtonMessage`: `Component.append(Component)` was not found.
+
+2. **Akar masalah**
+   - The label marker was created with `Component.literal(...)` but stored in a variable typed as the immutable `Component` interface. The append operation belongs to the mutable component implementation, not the `Component` interface.
+
+3. **Perbaikan**
+   - Compose the label from `Component.empty().append(marker).append(title)`, keeping the append operation on a mutable component while preserving the marker's formatting and the Advancement title.
+
+4. **GameTest wajib**
+   - Re-run Build and Fabric GameTests for both release and test-100 profiles after the compile correction.
+   - Confirm the packaged client screen contains the native Button grid and the old Advancement GUI mixins remain absent.
+
+5. **Hasil aktual**
+   - The compile failure was reproduced in AV-Build Build #1298 and Fabric GameTests #1144 while compiling the shared client source. The correction is committed separately; final automated verification is pending.
+
+6. **Pencegahan**
+   - When appending styled UI text, keep the value typed as `MutableComponent` or begin composition with `Component.empty()`. Do not call mutable-component methods through a variable declared as `Component`.

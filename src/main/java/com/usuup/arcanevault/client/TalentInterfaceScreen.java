@@ -197,7 +197,7 @@ public final class TalentInterfaceScreen extends Screen {
         } else {
             marker = Component.literal("• ").withStyle(ChatFormatting.GRAY);
         }
-        return marker.append(title);
+        return Component.empty().append(marker).append(title);
     }
 
     private void updateNodeButtons() {
