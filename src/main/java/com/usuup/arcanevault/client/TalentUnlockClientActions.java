@@ -39,11 +39,11 @@ public final class TalentUnlockClientActions {
         if (path.startsWith("talent_tree/passive/resource/wellspring_")) {
             Minecraft minecraft = Minecraft.getInstance();
             if (minecraft.player == null || !hasWellspringVessel(minecraft)) {
-                message("Wellspring Vessel tidak ditemukan di inventory.");
+                message("Wellspring Vessel was not found in your inventory.");
                 return;
             }
             if (!ClientPlayNetworking.canSend(WellspringUnlockPayload.TYPE)) {
-                message("Wellspring unlock channel tidak tersedia.");
+                message("Wellspring unlock channel is unavailable.");
                 return;
             }
             ClientPlayNetworking.send(new WellspringUnlockPayload(id.toString()));
@@ -53,7 +53,7 @@ public final class TalentUnlockClientActions {
 
         if (path.startsWith("talent_tree/skill/offensive/oathstrike_")) {
             if (!ClientPlayNetworking.canSend(OathstrikeUnlockPayload.TYPE)) {
-                message("Oathstrike unlock channel tidak tersedia.");
+                message("Oathstrike unlock channel is unavailable.");
                 return;
             }
             ClientPlayNetworking.send(new OathstrikeUnlockPayload(id.toString()));
@@ -63,7 +63,7 @@ public final class TalentUnlockClientActions {
 
         if (path.equals("talent_tree/skill/utility/magnetism")) {
             if (!ClientPlayNetworking.canSend(MagnetismUnlockPayload.TYPE)) {
-                message("Magnetism unlock channel tidak tersedia.");
+                message("Magnetism unlock channel is unavailable.");
                 return;
             }
             ClientPlayNetworking.send(new MagnetismUnlockPayload());
@@ -73,7 +73,7 @@ public final class TalentUnlockClientActions {
 
         if (path.equals("talent_tree/skill/utility/alveus")) {
             if (!ClientPlayNetworking.canSend(AlveusUnlockPayload.TYPE)) {
-                message("Alveus unlock channel tidak tersedia.");
+                message("Alveus unlock channel is unavailable.");
                 return;
             }
             ClientPlayNetworking.send(new AlveusUnlockPayload());
@@ -94,7 +94,7 @@ public final class TalentUnlockClientActions {
     void send(T payload, net.minecraft.network.protocol.common.custom.CustomPacketPayload.Type<T> type,
               String successMessage) {
         if (!ClientPlayNetworking.canSend(type)) {
-            message("Talent unlock channel tidak tersedia.");
+            message("Talent unlock channel is unavailable.");
             return;
         }
         ClientPlayNetworking.send(payload);

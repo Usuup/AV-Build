@@ -1337,8 +1337,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
             var compact = TalentNodeTooltipFormatter.formatCompact(display.title());
             h.assertTrue(compact.size() == 3
                             && compact.get(0).getString().equals(display.title().getString())
-                            && compact.get(1).getString().equals("[Left Shift] Deskripsi lengkap")
-                            && compact.get(2).getString().equals("[Left Ctrl] Persyaratan & progres")
+                            && compact.get(1).getString().equals("Click to inspect details")
+                            && compact.get(2).getString().equals("Status: LOCKED")
                             && compact.stream().noneMatch(line -> line.getString().equals(display.description().getString())
                                     && !display.description().getString().isBlank()),
                     "Every Talent node must use the same three-line compact hover tooltip: " + holder.id());
@@ -1346,8 +1346,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
             var requirements = TalentNodeTooltipFormatter.formatRequirements(holder, progress);
             int criteriaCount = holder.value().criteria().size();
             h.assertTrue(criteriaCount == 0
-                            ? requirements.size() == 1 && requirements.get(0).getString().contains("Tidak ada")
-                            : requirements.size() == criteriaCount + 1,
+                            ? requirements.size() == 2 && requirements.get(requirements.size() - 1).getString().contains("No prerequisites")
+                            : requirements.size() == criteriaCount + 2,
                     "Ctrl panel must show a separate progress row for each criterion: " + holder.id());
             var full = TalentNodeTooltipFormatter.formatDescription(holder);
             h.assertTrue(full.size() == 1 && full.get(0).getString().equals(display.description().getString()),

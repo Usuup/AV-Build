@@ -13,9 +13,9 @@ import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.advancements.AdvancementWidget;
 import net.minecraft.client.input.MouseButtonEvent;
-import net.minecraft.client.multiplayer.ClientAdvancements;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -24,39 +24,49 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
-/** Standalone Talent tree. Advancement data remains authoritative; this screen owns its presentation and input. */
+/** Standalone Talent Tree UI. Advancement progress remains the authoritative unlock source. */
 public final class TalentInterfaceScreen extends Screen {
-    private static final int BORDER = 0xFF555555;
-    private static final int TEXT = 0xFFE0E0E0;
-    private static final int MUTED = 0xFFAAAAAA;
-    private static final int GOLD = 0xFFFFD34E;
-    private static final int GREEN = 0xFF55CC77;
-    private static final int RED = 0xFFE06A6A;
+    private static final int BACKDROP = 0xFF0D0F14;
+    private static final int CANVAS = 0xFF12141A;
+    private static final int PANEL = 0xFF171A21;
+    private static final int NODE_BODY = 0xFF1E1B16;
+    private static final int GOLD = 0xFFE5B84B;
+    private static final int ICE = 0xFF83D9F2;
+    private static final int SLATE = 0xFF647080;
+    private static final int TEXT = 0xFFE8EAF0;
+    private static final int MUTED = 0xFF929AA8;
+    private static final int GREEN = 0xFF70D69A;
     private static final int NODE_SIZE = 26;
+    private static final int ROOT_SIZE = 36;
     private static final float MIN_ZOOM = 0.35F;
-    private static final float MAX_ZOOM = 1.75F;
+    private static final float MAX_ZOOM = 2.0F;
+    private static final int GRID_STEP = 32;
 
     private final Map<AdvancementNode, AdvancementWidget> widgets = new HashMap<>();
     private final List<AdvancementNode> nodes = new ArrayList<>();
-    private ClientAdvancements advancements;
     private AdvancementHolder selected;
     private EditBox searchBox;
     private Button allFilter;
     private Button lockedFilter;
     private Button unlockedFilter;
+    private Button resetButton;
+    private Button zoomInButton;
+    private Button zoomOutButton;
+    private Button recenterButton;
     private Button unlockButton;
     private Filter filter = Filter.ALL;
 
     private int panelX, panelY, panelWidth, panelHeight;
-    private int graphX, graphY, graphWidth, graphHeight;
+    private int toolbarY, canvasX, canvasY, canvasWidth, canvasHeight;
     private int detailX, detailY, detailWidth, detailHeight;
     private double panX, panY;
-    private float zoom = 1.0F;
     private double centerWorldX, centerWorldY;
+    private float zoom = 1.0F;
     private boolean dragging;
     private double detailScroll;
     private int detailContentHeight;
     private int detailViewportHeight;
+    private AdvancementNode hoveredNode;
 
     private enum Filter { ALL, LOCKED, UNLOCKED }
 
@@ -64,7 +74,6 @@ public final class TalentInterfaceScreen extends Screen {
         super(Component.translatable("gui.arcanevault.talents"));
     }
 
-    /** Compatibility hook for old client-only helpers; this is not an Advancement screen. */
     public static boolean isActive() {
         return Minecraft.getInstance().gui.screen() instanceof TalentInterfaceScreen;
     }
@@ -74,49 +83,58 @@ public final class TalentInterfaceScreen extends Screen {
         layout();
         rebuildTalentNodes();
 
-        searchBox = new EditBox(font, panelX + 10, panelY + 24,
-                Math.min(142, Math.max(92, panelWidth / 5)), 18,
+        int searchWidth = Math.max(112, Math.min(190, (int) (panelWidth * 0.17)));
+        searchBox = new EditBox(font, canvasX, toolbarY, searchWidth, 20,
                 Component.translatable("gui.arcanevault.talents.search"));
         searchBox.setMaxLength(64);
         searchBox.setHint(Component.translatable("gui.arcanevault.talents.search"));
         addRenderableWidget(searchBox);
 
-        int filterX = searchBox.getX() + searchBox.getWidth() + 5;
-        allFilter = addRenderableWidget(Button.builder(
-                Component.translatable("gui.arcanevault.talents.all"), button -> setFilter(Filter.ALL))
-                .bounds(filterX, panelY + 24, 38, 18).build());
-        lockedFilter = addRenderableWidget(Button.builder(
-                Component.translatable("gui.arcanevault.talents.locked"), button -> setFilter(Filter.LOCKED))
-                .bounds(filterX + 40, panelY + 24, 58, 18).build());
-        unlockedFilter = addRenderableWidget(Button.builder(
-                Component.translatable("gui.arcanevault.talents.unlocked"), button -> setFilter(Filter.UNLOCKED))
-                .bounds(filterX + 100, panelY + 24, 62, 18).build());
+        int x = searchBox.getX() + searchBox.getWidth() + 6;
+        int pillWidth = 78;
+        allFilter = addRenderableWidget(Button.builder(Component.empty(), b -> setFilter(Filter.ALL))
+                .bounds(x, toolbarY, pillWidth, 20).build());
+        lockedFilter = addRenderableWidget(Button.builder(Component.empty(), b -> setFilter(Filter.LOCKED))
+                .bounds(x + pillWidth + 4, toolbarY, pillWidth, 20).build());
+        unlockedFilter = addRenderableWidget(Button.builder(Component.empty(), b -> setFilter(Filter.UNLOCKED))
+                .bounds(x + (pillWidth + 4) * 2, toolbarY, pillWidth, 20).build());
 
-        addRenderableWidget(Button.builder(Component.translatable("gui.arcanevault.talents.reset_view"),
-                button -> resetView()).bounds(panelX + panelWidth - 92, panelY + 24, 82, 18).build());
+        resetButton = addRenderableWidget(Button.builder(Component.translatable("gui.arcanevault.talents.reset_view"),
+                b -> resetView()).bounds(panelX + panelWidth - 100, toolbarY, 92, 20).build());
 
-        unlockButton = addRenderableWidget(Button.builder(
-                Component.translatable("gui.arcanevault.talents.unlock"), button -> requestSelectedUnlock())
-                .bounds(detailX + 8, detailY + detailHeight - 28, Math.max(80, detailWidth - 16), 20).build());
+        int controlY = canvasY + canvasHeight - 27;
+        zoomInButton = addRenderableWidget(Button.builder(Component.literal("+"), b -> zoomAt(1.15F,
+                canvasX + 36, controlY)).bounds(canvasX + 8, controlY, 22, 20).build());
+        zoomOutButton = addRenderableWidget(Button.builder(Component.literal("−"), b -> zoomAt(1.0F / 1.15F,
+                canvasX + 36, controlY)).bounds(canvasX + 34, controlY, 22, 20).build());
+        recenterButton = addRenderableWidget(Button.builder(Component.translatable("gui.arcanevault.talents.center"),
+                b -> resetView()).bounds(canvasX + 60, controlY, 76, 20).build());
+
+        unlockButton = addRenderableWidget(Button.builder(Component.translatable("gui.arcanevault.talents.unlock"),
+                b -> requestSelectedUnlock()).bounds(detailX + 10, detailY + detailHeight - 30,
+                Math.max(90, detailWidth - 20), 20).build());
+
         updateFilterButtons();
         updateUnlockButton();
     }
 
     private void layout() {
-        panelWidth = Math.max(220, Math.min(width - 16, 1040));
-        panelHeight = Math.max(160, Math.min(height - 16, 680));
+        panelWidth = Math.max(280, Math.min(width - 20, 1240));
+        panelHeight = Math.max(190, Math.min(height - 20, 760));
         panelX = (width - panelWidth) / 2;
         panelY = (height - panelHeight) / 2;
+        toolbarY = panelY + 30;
 
-        int contentTop = panelY + 48;
-        int contentHeight = Math.max(90, panelHeight - 58);
-        int availableWidth = Math.max(200, panelWidth - 24);
-        graphWidth = Math.max(110, (int) (availableWidth * 0.66));
-        detailWidth = Math.max(88, availableWidth - graphWidth - 8);
-        graphX = panelX + 8;
-        graphY = contentTop;
-        graphHeight = contentHeight;
-        detailX = graphX + graphWidth + 8;
+        int innerX = panelX + 14;
+        int innerWidth = panelWidth - 28;
+        int contentTop = panelY + 60;
+        int contentHeight = panelHeight - 74;
+        canvasWidth = Math.max(150, (int) (innerWidth * 0.65));
+        detailWidth = innerWidth - canvasWidth - 12;
+        canvasX = innerX;
+        canvasY = contentTop;
+        canvasHeight = contentHeight;
+        detailX = canvasX + canvasWidth + 12;
         detailY = contentTop;
         detailHeight = contentHeight;
     }
@@ -126,7 +144,7 @@ public final class TalentInterfaceScreen extends Screen {
         nodes.clear();
         var connection = Minecraft.getInstance().getConnection();
         if (connection == null) return;
-        advancements = connection.getAdvancements();
+        var advancements = connection.getAdvancements();
         advancements.tree().repositionNodes();
 
         for (AdvancementNode node : advancements.tree().nodes()) {
@@ -141,11 +159,9 @@ public final class TalentInterfaceScreen extends Screen {
             nodes.add(node);
         }
 
-        nodes.sort(Comparator
-                .comparingDouble((AdvancementNode node) -> widgets.get(node).getY())
-                .thenComparingDouble(node -> widgets.get(node).getX())
-                .thenComparing(node -> node.holder().id().toString()));
-
+        nodes.sort(Comparator.comparingDouble((AdvancementNode n) -> widgets.get(n).getY())
+                .thenComparingDouble(n -> widgets.get(n).getX())
+                .thenComparing(n -> n.holder().id().toString()));
         for (AdvancementNode node : nodes) {
             AdvancementNode parent = node.parent();
             AdvancementWidget parentWidget = parent == null ? null : widgets.get(parent);
@@ -153,38 +169,91 @@ public final class TalentInterfaceScreen extends Screen {
             if (parentWidget != null && childWidget != null) parentWidget.addChild(childWidget);
         }
 
-        if (selected == null || nodes.stream().noneMatch(node -> node.holder().equals(selected))) {
+        if (selected == null || nodes.stream().noneMatch(n -> n.holder().equals(selected))) {
             selected = nodes.stream().map(AdvancementNode::holder).findFirst().orElse(null);
         }
         fitTreeToViewport();
     }
 
+    private void layoutBounds(double[] bounds) {
+        bounds[0] = Double.MAX_VALUE;
+        bounds[1] = Double.MAX_VALUE;
+        bounds[2] = -Double.MAX_VALUE;
+        bounds[3] = -Double.MAX_VALUE;
+        for (AdvancementNode node : nodes) {
+            AdvancementWidget widget = widgets.get(node);
+            int size = nodeSize(node);
+            bounds[0] = Math.min(bounds[0], widget.getX());
+            bounds[1] = Math.min(bounds[1], widget.getY());
+            bounds[2] = Math.max(bounds[2], widget.getX() + size);
+            bounds[3] = Math.max(bounds[3], widget.getY() + size);
+        }
+    }
+
     private void fitTreeToViewport() {
         if (nodes.isEmpty()) {
-            centerWorldX = centerWorldY = 0.0D;
-            panX = panY = 0.0D;
+            centerWorldX = centerWorldY = panX = panY = 0.0D;
             zoom = 1.0F;
             return;
         }
-        double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE;
-        double maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
-        for (AdvancementNode node : nodes) {
-            AdvancementWidget widget = widgets.get(node);
-            minX = Math.min(minX, widget.getX());
-            minY = Math.min(minY, widget.getY());
-            maxX = Math.max(maxX, widget.getX() + NODE_SIZE);
-            maxY = Math.max(maxY, widget.getY() + NODE_SIZE);
-        }
-        centerWorldX = (minX + maxX) / 2.0D;
-        centerWorldY = (minY + maxY) / 2.0D;
-        double spanX = Math.max(1.0D, maxX - minX + 48.0D);
-        double spanY = Math.max(1.0D, maxY - minY + 48.0D);
+        double[] b = new double[4];
+        layoutBounds(b);
+        centerWorldX = (b[0] + b[2]) / 2.0D;
+        centerWorldY = (b[1] + b[3]) / 2.0D;
+        double spanX = Math.max(1.0D, b[2] - b[0] + 60.0D);
+        double spanY = Math.max(1.0D, b[3] - b[1] + 60.0D);
         zoom = (float) Math.max(MIN_ZOOM, Math.min(1.0D,
-                Math.min((graphWidth - 28.0D) / spanX, (graphHeight - 28.0D) / spanY)));
+                Math.min((canvasWidth - 32.0D) / spanX, (canvasHeight - 48.0D) / spanY)));
         panX = panY = 0.0D;
     }
 
     private void resetView() { fitTreeToViewport(); }
+
+    private int nodeSize(AdvancementNode node) {
+        String path = node.holder().id().getPath();
+        return path.equals("talent_tree/root") || path.matches("talent_tree/(ability|passive|skill)")
+                || path.matches("talent_tree/(ability|passive|skill)/[^/]+") ? ROOT_SIZE : NODE_SIZE;
+    }
+
+    private boolean isUnlocked(AdvancementHolder holder) {
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection == null) return false;
+        AdvancementProgress p = connection.getAdvancements().progress().get(holder);
+        return p != null && p.isDone();
+    }
+
+    private boolean isAvailable(AdvancementNode node) {
+        if (isUnlocked(node.holder())) return false;
+        AdvancementNode parent = node.parent();
+        return parent == null || isUnlocked(parent.holder());
+    }
+
+    private boolean isVisible(AdvancementHolder holder) {
+        boolean unlocked = isUnlocked(holder);
+        boolean filterMatch = switch (filter) {
+            case ALL -> true;
+            case LOCKED -> !unlocked;
+            case UNLOCKED -> unlocked;
+        };
+        if (!filterMatch) return false;
+        String query = searchBox == null ? "" : searchBox.getValue().trim().toLowerCase(Locale.ROOT);
+        if (query.isEmpty()) return true;
+        String title = holder.value().display().map(d -> d.title().getString()).orElse("");
+        String description = holder.value().display().map(d -> d.description().getString()).orElse("");
+        return title.toLowerCase(Locale.ROOT).contains(query)
+                || description.toLowerCase(Locale.ROOT).contains(query)
+                || holder.id().toString().toLowerCase(Locale.ROOT).contains(query);
+    }
+
+    private int count(Filter target) {
+        int result = 0;
+        for (AdvancementNode node : nodes) {
+            boolean unlocked = isUnlocked(node.holder());
+            if (target == Filter.ALL || (target == Filter.UNLOCKED && unlocked)
+                    || (target == Filter.LOCKED && !unlocked)) result++;
+        }
+        return result;
+    }
 
     private void setFilter(Filter next) {
         filter = next;
@@ -193,223 +262,395 @@ public final class TalentInterfaceScreen extends Screen {
 
     private void updateFilterButtons() {
         if (allFilter == null) return;
-        allFilter.setMessage(filter == Filter.ALL ? Component.literal("✓ ").append(Component.translatable("gui.arcanevault.talents.all")) : Component.translatable("gui.arcanevault.talents.all"));
-        lockedFilter.setMessage(filter == Filter.LOCKED ? Component.literal("✓ ").append(Component.translatable("gui.arcanevault.talents.locked")) : Component.translatable("gui.arcanevault.talents.locked"));
-        unlockedFilter.setMessage(filter == Filter.UNLOCKED ? Component.literal("✓ ").append(Component.translatable("gui.arcanevault.talents.unlocked")) : Component.translatable("gui.arcanevault.talents.unlocked"));
+        allFilter.setMessage(filter == Filter.ALL
+                ? Component.literal("• ").append(Component.translatable("gui.arcanevault.talents.all_count", count(Filter.ALL)))
+                : Component.translatable("gui.arcanevault.talents.all_count", count(Filter.ALL)));
+        lockedFilter.setMessage(filter == Filter.LOCKED
+                ? Component.literal("• ").append(Component.translatable("gui.arcanevault.talents.locked_count", count(Filter.LOCKED)))
+                : Component.translatable("gui.arcanevault.talents.locked_count", count(Filter.LOCKED)));
+        unlockedFilter.setMessage(filter == Filter.UNLOCKED
+                ? Component.literal("• ").append(Component.translatable("gui.arcanevault.talents.unlocked_count", count(Filter.UNLOCKED)))
+                : Component.translatable("gui.arcanevault.talents.unlocked_count", count(Filter.UNLOCKED)));
     }
 
-    private void updateUnlockButton() {
-        if (unlockButton == null) return;
-        boolean unlocked = selected != null && isUnlocked(selected);
-        boolean manual = selected != null && TalentUnlockClientActions.isManualUnlockNode(selected.id());
-        unlockButton.active = !unlocked && manual;
-        unlockButton.setMessage(Component.translatable(unlocked
-                ? "gui.arcanevault.talents.unlocked_status"
-                : manual ? "gui.arcanevault.talents.unlock" : "gui.arcanevault.talents.progress_only"));
+    private int completedCriteria(AdvancementHolder holder) {
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection == null) return 0;
+        AdvancementProgress p = connection.getAdvancements().progress().get(holder);
+        if (p == null) return 0;
+        int completed = 0;
+        for (String key : holder.value().criteria().keySet()) {
+            var criterion = p.getCriterion(key);
+            if (criterion != null && criterion.isDone()) completed++;
+        }
+        return completed;
     }
 
-    private AdvancementProgress progress(AdvancementHolder holder) {
-        return advancements == null ? null : advancements.progress().get(holder);
+    private int totalCriteria(AdvancementHolder holder) {
+        return holder.value().criteria().size();
     }
 
-    private boolean isUnlocked(AdvancementHolder holder) {
-        AdvancementProgress value = progress(holder);
-        return value != null && value.isDone();
+    private int progressPercent(AdvancementHolder holder) {
+        if (isUnlocked(holder)) return 100;
+        int total = totalCriteria(holder);
+        return total <= 0 ? 0 : Math.round(completedCriteria(holder) * 100.0F / total);
     }
 
-    private boolean matchesFilter(AdvancementHolder holder) {
-        boolean unlocked = isUnlocked(holder);
-        return switch (filter) {
-            case ALL -> true;
-            case LOCKED -> !unlocked;
-            case UNLOCKED -> unlocked;
-        };
+    private String statusKey(AdvancementNode node) {
+        if (isUnlocked(node.holder())) return "gui.arcanevault.talents.status_unlocked";
+        if (isAvailable(node)) return "gui.arcanevault.talents.status_available";
+        return "gui.arcanevault.talents.status_locked";
     }
 
-    private boolean matchesSearch(AdvancementHolder holder) {
-        String query = searchBox == null ? "" : searchBox.getValue().trim().toLowerCase(Locale.ROOT);
-        if (query.isEmpty()) return true;
-        String title = holder.value().display().map(display -> display.title().getString()).orElse("");
-        return title.toLowerCase(Locale.ROOT).contains(query)
-                || holder.id().toString().toLowerCase(Locale.ROOT).contains(query);
+    private int statusColor(AdvancementNode node) {
+        if (isUnlocked(node.holder())) return GOLD;
+        if (isAvailable(node)) return ICE;
+        return SLATE;
     }
 
-    private boolean isVisible(AdvancementHolder holder) {
-        return matchesFilter(holder) && matchesSearch(holder);
+    private double originX() {
+        return canvasX + canvasWidth / 2.0D + panX - centerWorldX * zoom;
     }
 
-    private double graphOriginX() {
-        return graphX + graphWidth / 2.0D + panX - centerWorldX * zoom;
+    private double originY() {
+        return canvasY + canvasHeight / 2.0D + panY - centerWorldY * zoom;
     }
 
-    private double graphOriginY() {
-        return graphY + graphHeight / 2.0D + panY - centerWorldY * zoom;
+    private boolean canvasContains(double x, double y) {
+        return x >= canvasX && y >= canvasY && x < canvasX + canvasWidth && y < canvasY + canvasHeight;
+    }
+
+    private boolean detailContains(double x, double y) {
+        return x >= detailX && y >= detailY && x < detailX + detailWidth && y < detailY + detailHeight;
     }
 
     private AdvancementNode nodeAt(double mouseX, double mouseY) {
-        double worldX = (mouseX - graphOriginX()) / zoom;
-        double worldY = (mouseY - graphOriginY()) / zoom;
+        if (!canvasContains(mouseX, mouseY)) return null;
+        double worldX = (mouseX - originX()) / zoom;
+        double worldY = (mouseY - originY()) / zoom;
         for (int i = nodes.size() - 1; i >= 0; i--) {
             AdvancementNode node = nodes.get(i);
             AdvancementWidget widget = widgets.get(node);
-            if (widget != null && widget.isMouseOver(0, 0, (int) worldX, (int) worldY)) return node;
+            int size = nodeSize(node);
+            if (widget != null && worldX >= widget.getX() && worldY >= widget.getY()
+                    && worldX < widget.getX() + size && worldY < widget.getY() + size) return node;
         }
         return null;
     }
 
+    private void zoomAt(float multiplier, double mouseX, double mouseY) {
+        float next = (float) Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * multiplier));
+        if (next == zoom) return;
+        double worldX = (mouseX - originX()) / zoom;
+        double worldY = (mouseY - originY()) / zoom;
+        zoom = next;
+        panX = mouseX - canvasX - canvasWidth / 2.0D - (worldX - centerWorldX) * zoom;
+        panY = mouseY - canvasY - canvasHeight / 2.0D - (worldY - centerWorldY) * zoom;
+    }
+
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        super.extractBackground(graphics, mouseX, mouseY, partialTick);
-        graphics.fill(0, 0, width, height, 0x88000000);
-        extractMenuBackground(graphics, panelX, panelY, panelWidth, panelHeight);
-        graphics.outline(panelX, panelY, panelWidth, panelHeight, BORDER);
-        graphics.fill(graphX, graphY, graphX + graphWidth, graphY + graphHeight, 0xD0101010);
-        graphics.outline(graphX, graphY, graphWidth, graphHeight, BORDER);
-        graphics.fill(detailX, detailY, detailX + detailWidth, detailY + detailHeight, 0xE0181818);
-        graphics.outline(detailX, detailY, detailWidth, detailHeight, BORDER);
-        graphics.horizontalLine(panelX + 8, panelX + panelWidth - 8, panelY + 20, 0xFF777777);
+        graphics.fill(0, 0, width, height, BACKDROP);
+        graphics.outline(3, 3, width - 6, height - 6, 0xFF303642);
+        graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, PANEL);
+        graphics.outline(panelX, panelY, panelWidth, panelHeight, 0xFF414957);
+        graphics.fill(canvasX, canvasY, canvasX + canvasWidth, canvasY + canvasHeight, CANVAS);
+        graphics.fill(detailX, detailY, detailX + detailWidth, detailY + detailHeight, 0xFF151820);
+        graphics.fill(detailX - 6, detailY, detailX - 5, detailY + detailHeight, 0xFF3A414D);
+        graphics.horizontalLine(panelX + 12, panelX + panelWidth - 12, panelY + 23, 0xFF343B47);
+        graphics.fill(panelX + 4, panelY + 4, panelX + 18, panelY + 5, GOLD);
+        graphics.fill(panelX + 4, panelY + 4, panelX + 5, panelY + 18, GOLD);
+        graphics.fill(panelX + panelWidth - 18, panelY + panelHeight - 5,
+                panelX + panelWidth - 4, panelY + panelHeight - 4, GOLD);
+        graphics.fill(panelX + panelWidth - 5, panelY + panelHeight - 18,
+                panelX + panelWidth - 4, panelY + panelHeight - 4, GOLD);
     }
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-        Font font = Minecraft.getInstance().font;
-        graphics.text(font, Component.translatable("gui.arcanevault.talents"), panelX + 10, panelY + 7, GOLD, false);
-        graphics.text(font, Component.translatable("gui.arcanevault.talents.nodes", nodes.size()),
-                detailX + 8, detailY + 7, MUTED, false);
-        extractTree(graphics, mouseX, mouseY);
+        Font f = Minecraft.getInstance().font;
+        graphics.text(f, Component.translatable("gui.arcanevault.talents"), panelX + 14, panelY + 8, GOLD, false);
+        extractCanvas(graphics, mouseX, mouseY);
         extractDetails(graphics);
-        if (nodes.isEmpty()) {
-            graphics.centeredText(font, Component.translatable("gui.arcanevault.talents.empty"),
-                    graphX + graphWidth / 2, graphY + graphHeight / 2, RED);
-        }
+        extractZoomHud(graphics);
+        extractChromeOverlay(graphics);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        if (hoveredNode != null && canvasContains(mouseX, mouseY)) {
+            Component title = hoveredNode.holder().value().display()
+                    .map(d -> d.title()).orElse(Component.translatable("gui.arcanevault.talents"));
+            Component status = Component.translatable(statusKey(hoveredNode));
+            graphics.setTooltipForNextFrame(Component.empty().append(title).append(Component.literal(" · "))
+                    .append(status), mouseX + 12, mouseY + 12);
+        }
     }
 
-    private void extractTree(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
-        graphics.enableScissor(graphX + 1, graphY + 1, graphX + graphWidth - 1, graphY + graphHeight - 1);
+    private void extractChromeOverlay(GuiGraphicsExtractor graphics) {
+        graphics.outline(panelX, panelY, panelWidth, panelHeight, 0xFF414957);
+        graphics.outline(canvasX, canvasY, canvasWidth, canvasHeight, 0xFF3A414D);
+        graphics.outline(detailX, detailY, detailWidth, detailHeight, 0xFF3A414D);
+        graphics.fill(detailX - 6, detailY, detailX - 5, detailY + detailHeight, 0xFF3A414D);
+        graphics.horizontalLine(panelX + 12, panelX + panelWidth - 12, panelY + 23, 0xFF343B47);
+    }
+
+    @Override
+    public void tick() {
+        super.tick();
+        updateFilterButtons();
+        updateUnlockButton();
+    }
+
+    private void extractCanvas(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
+        graphics.enableScissor(canvasX + 1, canvasY + 1, canvasX + canvasWidth - 1, canvasY + canvasHeight - 1);
         try {
             graphics.pose().pushMatrix();
-            graphics.pose().translate((float) graphOriginX(), (float) graphOriginY());
+            graphics.pose().translate((float) originX(), (float) originY());
             graphics.pose().scale(zoom, zoom);
-            for (AdvancementNode node : nodes) {
-                AdvancementWidget widget = widgets.get(node);
-                if (widget != null) widget.extractConnectivity(graphics, 0, 0, true);
-            }
-            for (AdvancementNode node : nodes) {
-                AdvancementWidget widget = widgets.get(node);
-                if (widget == null) continue;
-                widget.extractRenderState(graphics, 0, 0);
-                if (!isVisible(node.holder())) {
-                    graphics.fill(widget.getX(), widget.getY(), widget.getX() + NODE_SIZE,
-                            widget.getY() + NODE_SIZE, 0xAA000000);
-                }
-                if (selected != null && selected.equals(node.holder())) {
-                    graphics.outline(widget.getX() - 2, widget.getY() - 2,
-                            NODE_SIZE + 4, NODE_SIZE + 4, GOLD);
-                }
-            }
+            extractGrid(graphics);
+            extractConnections(graphics);
+            hoveredNode = nodeAt(mouseX, mouseY);
+            for (AdvancementNode node : nodes) extractNode(graphics, node, node == hoveredNode);
             graphics.pose().popMatrix();
         } finally {
             graphics.disableScissor();
         }
+    }
 
-        AdvancementNode hovered = graphContains(mouseX, mouseY) ? nodeAt(mouseX, mouseY) : null;
-        if (hovered != null) {
-            Component title = hovered.holder().value().display()
-                    .map(display -> display.title()).orElse(Component.literal("Talent"));
-            graphics.setTooltipForNextFrame(title, mouseX, mouseY);
+    private void extractGrid(GuiGraphicsExtractor graphics) {
+        double left = (canvasX - originX()) / zoom;
+        double top = (canvasY - originY()) / zoom;
+        double right = (canvasX + canvasWidth - originX()) / zoom;
+        double bottom = (canvasY + canvasHeight - originY()) / zoom;
+        int startX = (int) Math.floor(left / GRID_STEP) * GRID_STEP;
+        int startY = (int) Math.floor(top / GRID_STEP) * GRID_STEP;
+        for (int x = startX; x <= right; x += GRID_STEP) {
+            graphics.fill(x, (int) top, x + 1, (int) bottom, 0xFF1A1E28);
+        }
+        for (int y = startY; y <= bottom; y += GRID_STEP) {
+            graphics.fill((int) left, y, (int) right, y + 1, 0xFF1A1E28);
         }
     }
 
-    private void extractDetails(GuiGraphicsExtractor graphics) {
-        Font font = Minecraft.getInstance().font;
+    private void extractConnections(GuiGraphicsExtractor graphics) {
+        for (AdvancementNode node : nodes) drawConnectionFor(graphics, node, false);
+        for (AdvancementNode node : nodes) drawConnectionFor(graphics, node, true);
+    }
+
+    private void drawConnectionFor(GuiGraphicsExtractor graphics, AdvancementNode node, boolean unlockedRoute) {
+        AdvancementNode parent = node.parent();
+        if (parent == null || !widgets.containsKey(parent) || isUnlocked(node.holder()) != unlockedRoute) return;
+        AdvancementWidget from = widgets.get(parent);
+        AdvancementWidget to = widgets.get(node);
+        int fromSize = nodeSize(parent), toSize = nodeSize(node);
+        int x1 = from.getX() + fromSize / 2, y1 = from.getY() + fromSize / 2;
+        int x2 = to.getX() + toSize / 2, y2 = to.getY() + toSize / 2;
+        drawConnector(graphics, x1, y1, x2, y2, 2, unlockedRoute ? GOLD : 0xFF515A68);
+
+    }
+
+    private void drawConnector(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int thickness, int color) {
+        int midX = (x1 + x2) / 2;
+        if (Math.abs(x2 - x1) >= Math.abs(y2 - y1)) {
+            fillLine(g, x1, y1, midX, y1, thickness, color);
+            fillLine(g, midX, y1, midX, y2, thickness, color);
+            fillLine(g, midX, y2, x2, y2, thickness, color);
+        } else {
+            fillLine(g, x1, y1, x1, (y1 + y2) / 2, thickness, color);
+            fillLine(g, x1, (y1 + y2) / 2, x2, (y1 + y2) / 2, thickness, color);
+            fillLine(g, x2, (y1 + y2) / 2, x2, y2, thickness, color);
+        }
+    }
+
+    private void fillLine(GuiGraphicsExtractor g, int x1, int y1, int x2, int y2, int t, int color) {
+        if (x1 == x2) g.fill(x1 - t / 2, Math.min(y1, y2), x1 + (t + 1) / 2, Math.max(y1, y2) + 1, color);
+        else if (y1 == y2) g.fill(Math.min(x1, x2), y1 - t / 2, Math.max(x1, x2) + 1, y1 + (t + 1) / 2, color);
+    }
+
+    private void extractNode(GuiGraphicsExtractor g, AdvancementNode node, boolean hovered) {
+        AdvancementWidget widget = widgets.get(node);
+        if (widget == null) return;
+        int x = widget.getX(), y = widget.getY(), size = nodeSize(node);
+        boolean unlocked = isUnlocked(node.holder());
+        boolean available = isAvailable(node);
+        boolean selectedNode = selected != null && selected.equals(node.holder());
+        boolean visible = isVisible(node.holder());
+        int border = statusColor(node);
+
+        if (unlocked || available || selectedNode) {
+            g.fill(x - 4, y - 4, x + size + 4, y + size + 4,
+                    selectedNode ? 0x553E91A8 : unlocked ? 0x443D2C0B : 0x332A7187);
+        }
+        int inset = nodeSize(node) == ROOT_SIZE ? 5 : 3;
+        g.fill(x, y, x + size, y + size, NODE_BODY);
+        g.fill(x + inset, y + 1, x + size - inset, y + size - 1, 0xFF29251E);
+        g.fill(x + 1, y + inset, x + size - 1, y + size - inset, 0xFF29251E);
+        g.outline(x, y, size, size, border);
+        g.horizontalLine(x + inset, x + size - inset, y + 1, 0xFFB6A27A);
+        g.horizontalLine(x + inset, x + size - inset, y + size - 2, 0xFF090A0D);
+        g.fill(x + 1, y + 1, x + inset, y + inset, border);
+        g.fill(x + size - inset, y + 1, x + size - 1, y + inset, border);
+        g.fill(x + 1, y + size - inset, x + inset, y + size - 1, border);
+        g.fill(x + size - inset, y + size - inset, x + size - 1, y + size - 1, border);
+
+        ItemStack icon = node.holder().value().display().map(d -> d.icon()).orElse(ItemStack.EMPTY);
+        if (!icon.isEmpty()) {
+            int iconSize = 16;
+            int iconX = x + (size - iconSize) / 2;
+            int iconY = y + (size - iconSize) / 2;
+            if (!visible) g.fill(iconX - 1, iconY - 1, iconX + 17, iconY + 17, 0x990D0F14);
+            g.item(icon, iconX, iconY);
+        }
+        int level = romanLevel(node.holder().id().getPath());
+        if (level > 0) {
+            String roman = roman(level);
+            g.fill(x + size - 10, y + size - 9, x + size - 1, y + size - 1, 0xE90D0F14);
+            g.text(Minecraft.getInstance().font, Component.literal(roman),
+                    x + size - 9, y + size - 8, GOLD, false);
+        }
+        if (nodeSize(node) == ROOT_SIZE) {
+            String label = node.holder().id().getPath().equals("talent_tree/root") ? "ROOT"
+                    : node.holder().id().getPath().substring("talent_tree/".length()).toUpperCase(Locale.ROOT);
+            Component text = Component.literal(label);
+            g.centeredText(Minecraft.getInstance().font, text, x + size / 2, y + size + 3, visible ? TEXT : MUTED);
+        }
+        if (!visible) g.fill(x, y, x + size, y + size, 0x770D0F14);
+        if (selectedNode || hovered) {
+            g.outline(x - 2, y - 2, size + 4, size + 4, selectedNode ? GOLD : 0xFFE9EDF5);
+            g.outline(x - 3, y - 3, size + 6, size + 6, selectedNode ? 0x99E5B84B : 0x6683D9F2);
+        }
+    }
+
+    private int romanLevel(String path) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(?:riftvault_|wellspring_|oathstrike_)([1-7])$").matcher(path);
+        if (!m.find()) return 0;
+        return Integer.parseInt(m.group(1));
+    }
+
+    private String roman(int level) {
+        return switch (level) {
+            case 1 -> "I"; case 2 -> "II"; case 3 -> "III"; case 4 -> "IV";
+            case 5 -> "V"; case 6 -> "VI"; case 7 -> "VII"; default -> "";
+        };
+    }
+
+    private void extractZoomHud(GuiGraphicsExtractor g) {
+        int y = canvasY + canvasHeight - 27;
+        g.fill(canvasX + 7, y - 2, canvasX + 198, y + 22, 0xE90D0F14);
+        g.outline(canvasX + 7, y - 2, 191, 24, 0xFF39424F);
+        g.centeredText(Minecraft.getInstance().font, Component.literal(Math.round(zoom * 100) + "%"),
+                canvasX + 164, y + 6, TEXT);
+    }
+
+    private void extractDetails(GuiGraphicsExtractor g) {
+        Font f = Minecraft.getInstance().font;
+        g.text(f, Component.translatable("gui.arcanevault.talents.details"), detailX + 12, detailY + 9, GOLD, false);
+        g.horizontalLine(detailX + 10, detailX + detailWidth - 10, detailY + 25, 0xFF343B47);
         if (selected == null) {
-            graphics.text(font, Component.translatable("gui.arcanevault.talents.no_selection"),
-                    detailX + 8, detailY + 28, MUTED, false);
+            g.text(f, Component.translatable("gui.arcanevault.talents.no_selection"),
+                    detailX + 12, detailY + 40, MUTED, false);
             if (unlockButton != null) unlockButton.active = false;
             return;
         }
 
-        Component title = selected.value().display()
-                .map(display -> display.title()).orElse(Component.literal("Talent"));
-        AdvancementProgress currentProgress = progress(selected);
-        boolean unlocked = currentProgress != null && currentProgress.isDone();
-        graphics.text(font, title, detailX + 8, detailY + 24, GOLD, false);
-        Component status = unlocked
-                ? Component.translatable("gui.arcanevault.talents.unlocked_status").withStyle(ChatFormatting.GREEN)
-                : TalentUnlockClientActions.isManualUnlockNode(selected.id())
-                    ? Component.translatable("gui.arcanevault.talents.manual_locked").withStyle(ChatFormatting.YELLOW)
-                    : Component.translatable("gui.arcanevault.talents.progress_locked").withStyle(ChatFormatting.GRAY);
-        graphics.text(font, status, detailX + 8, detailY + 36, unlocked ? GREEN : MUTED, false);
-
-        List<Component> content = TalentNodeTooltipFormatter.formatPanelContent(selected, currentProgress);
-        ArrayList<FormattedCharSequence> lines = new ArrayList<>();
-        int textWidth = Math.max(48, detailWidth - 18);
-        for (int i = 2; i < content.size() - 1; i++) {
-            Component line = content.get(i);
-            if (i == 3) {
-                lines.addAll(font.split(Component.translatable("gui.arcanevault.talents.requirements")
-                        .withStyle(ChatFormatting.GOLD), textWidth));
-            } else {
-                lines.addAll(font.split(line, textWidth));
-            }
+        AdvancementNode selectedNode = nodes.stream().filter(n -> n.holder().equals(selected)).findFirst().orElse(null);
+        if (selectedNode == null) return;
+        ItemStack icon = selected.value().display().map(d -> d.icon()).orElse(ItemStack.EMPTY);
+        if (!icon.isEmpty()) {
+            g.pose().pushMatrix();
+            g.pose().translate(detailX + 10, detailY + 32);
+            g.pose().scale(2.0F, 2.0F);
+            g.item(icon, 0, 0);
+            g.pose().popMatrix();
         }
-        detailContentHeight = lines.size() * 10;
-        detailViewportHeight = Math.max(24, detailHeight - 92);
-        int maxScroll = Math.max(0, detailContentHeight - detailViewportHeight);
-        detailScroll = Math.max(0.0D, Math.min(maxScroll, detailScroll));
+        int titleX = detailX + 52;
+        int titleWidth = detailWidth - 64;
+        Component title = selected.value().display().map(d -> d.title()).orElse(Component.translatable("gui.arcanevault.talents"));
+        List<FormattedCharSequence> titleLines = f.split(title, Math.max(40, titleWidth));
+        int titleY = detailY + 34;
+        for (FormattedCharSequence line : titleLines) {
+            g.text(f, line, titleX, titleY, TEXT, false);
+            titleY += 10;
+        }
 
-        int viewportTop = detailY + 50;
-        graphics.enableScissor(detailX + 5, viewportTop, detailX + detailWidth - 5,
-                viewportTop + detailViewportHeight);
+        String statusKey = statusKey(selectedNode);
+        Component status = Component.translatable(statusKey);
+        int pillColor = statusColor(selectedNode);
+        int pillY = Math.max(titleY + 2, detailY + 58);
+        int pillWidth = Math.min(detailWidth - 20, f.width(status) + 14);
+        g.fill(detailX + 12, pillY, detailX + 12 + pillWidth, pillY + 15, 0xFF202630);
+        g.outline(detailX + 12, pillY, pillWidth, 15, pillColor);
+        g.centeredText(f, status, detailX + 12 + pillWidth / 2, pillY + 4, pillColor);
+        g.horizontalLine(detailX + 10, detailX + detailWidth - 10, pillY + 22, 0xFF343B47);
+
+        int contentTop = pillY + 31;
+        int footerY = detailY + detailHeight - 38;
+        int viewportHeight = Math.max(30, footerY - contentTop);
+        List<Component> content = TalentNodeTooltipFormatter.formatPanelContent(selected,
+                currentProgress(selected));
+        ArrayList<FormattedCharSequence> lines = new ArrayList<>();
+        int textWidth = Math.max(48, detailWidth - 26);
+        for (Component component : content) lines.addAll(f.split(component, textWidth));
+        detailContentHeight = lines.size() * 10;
+        detailViewportHeight = Math.max(1, viewportHeight - 25);
+        detailScroll = Math.max(0.0D, Math.min(Math.max(0, detailContentHeight - detailViewportHeight), detailScroll));
+
+        g.enableScissor(detailX + 8, contentTop, detailX + detailWidth - 8, contentTop + detailViewportHeight);
         try {
-            int lineY = viewportTop - (int) detailScroll;
-            for (FormattedCharSequence line : lines) {
-                graphics.text(font, line, detailX + 8, lineY, TEXT, false);
+            int lineY = contentTop - (int) detailScroll;
+            for (int i = 0; i < lines.size(); i++) {
+                g.text(f, lines.get(i), detailX + 12, lineY, i == 2 ? GOLD : TEXT, false);
                 lineY += 10;
             }
         } finally {
-            graphics.disableScissor();
+            g.disableScissor();
         }
+        int total = totalCriteria(selected);
+        int done = completedCriteria(selected);
+        int percent = progressPercent(selected);
+        int barY = contentTop + detailViewportHeight + 4;
+        g.fill(detailX + 12, barY, detailX + detailWidth - 12, barY + 7, 0xFF090B10);
+        int fillWidth = Math.max(0, (detailWidth - 24) * percent / 100);
+        if (fillWidth > 0) g.fill(detailX + 12, barY, detailX + 12 + fillWidth, barY + 7, GOLD);
+        g.centeredText(f, Component.translatable("gui.arcanevault.talents.progress_percent",
+                percent, done, total), detailX + detailWidth / 2, barY + 7, TEXT);
 
         if (unlockButton != null) {
-            unlockButton.active = !unlocked && TalentUnlockClientActions.isManualUnlockNode(selected.id());
-            unlockButton.setMessage(Component.translatable(unlocked
+            boolean available = isAvailable(selectedNode);
+            unlockButton.active = available && TalentUnlockClientActions.isManualUnlockNode(selected.id());
+            unlockButton.setMessage(Component.translatable(isUnlocked(selected)
                     ? "gui.arcanevault.talents.unlocked_status"
-                    : TalentUnlockClientActions.isManualUnlockNode(selected.id())
+                    : available && TalentUnlockClientActions.isManualUnlockNode(selected.id())
                         ? "gui.arcanevault.talents.unlock" : "gui.arcanevault.talents.progress_only"));
         }
     }
 
+    private AdvancementProgress currentProgress(AdvancementHolder holder) {
+        var connection = Minecraft.getInstance().getConnection();
+        return connection == null ? null : connection.getAdvancements().progress().get(holder);
+    }
+
+    private void updateUnlockButton() {
+        if (unlockButton == null) return;
+        AdvancementNode node = nodes.stream().filter(n -> n.holder().equals(selected)).findFirst().orElse(null);
+        unlockButton.active = node != null && isAvailable(node)
+                && TalentUnlockClientActions.isManualUnlockNode(selected.id());
+    }
+
     private void requestSelectedUnlock() {
-        if (selected == null || isUnlocked(selected)
-                || !TalentUnlockClientActions.isManualUnlockNode(selected.id())) return;
+        if (selected == null || isUnlocked(selected)) return;
         TalentUnlockClientActions.request(selected);
-    }
-
-    private boolean graphContains(double mouseX, double mouseY) {
-        return mouseX >= graphX && mouseY >= graphY
-                && mouseX < graphX + graphWidth && mouseY < graphY + graphHeight;
-    }
-
-    private boolean detailContains(double mouseX, double mouseY) {
-        return mouseX >= detailX && mouseY >= detailY
-                && mouseX < detailX + detailWidth && mouseY < detailY + detailHeight;
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
         if (super.mouseClicked(event, doubleClick)) return true;
-        if (graphContains(event.x(), event.y())) {
+        if (canvasContains(event.x(), event.y())) {
             if (event.button() == 0) {
                 AdvancementNode hit = nodeAt(event.x(), event.y());
                 if (hit != null) {
                     selected = hit.holder();
-                    detailScroll = 0.0D;
+                    detailScroll = 0;
                     updateUnlockButton();
-                } else {
-                    dragging = true;
-                }
+                } else dragging = true;
                 return true;
             }
             return true;
@@ -436,21 +677,12 @@ public final class TalentInterfaceScreen extends Screen {
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
         if (detailContains(mouseX, mouseY)) {
-            detailScroll = Math.max(0.0D, Math.min(
-                    Math.max(0, detailContentHeight - detailViewportHeight),
+            detailScroll = Math.max(0.0D, Math.min(Math.max(0, detailContentHeight - detailViewportHeight),
                     detailScroll - scrollY * 18.0D));
             return true;
         }
-        if (graphContains(mouseX, mouseY)) {
-            float nextZoom = (float) Math.max(MIN_ZOOM, Math.min(MAX_ZOOM,
-                    zoom * (scrollY > 0 ? 1.12F : 0.89F)));
-            if (nextZoom != zoom) {
-                double beforeX = (mouseX - graphX - graphWidth / 2.0D - panX) / zoom + centerWorldX;
-                double beforeY = (mouseY - graphY - graphHeight / 2.0D - panY) / zoom + centerWorldY;
-                zoom = nextZoom;
-                panX = mouseX - graphX - graphWidth / 2.0D - (beforeX - centerWorldX) * zoom;
-                panY = mouseY - graphY - graphHeight / 2.0D - (beforeY - centerWorldY) * zoom;
-            }
+        if (canvasContains(mouseX, mouseY)) {
+            zoomAt(scrollY > 0 ? 1.12F : 1.0F / 1.12F, mouseX, mouseY);
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
