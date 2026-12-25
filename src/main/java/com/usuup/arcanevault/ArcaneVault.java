@@ -90,6 +90,7 @@ public final class ArcaneVault implements ModInitializer {
             ToolTalentsService.onJoin(player);
             SmartMineSelectorService.onJoin(player);
             BroadworkService.onJoin(player);
+            HoardholdService.onJoin(player);
             HoardholdService.sync(player);
             Identifier rootId = Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree/root");
             AdvancementHolder root = server.getAdvancements().get(rootId);

@@ -12,6 +12,9 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.stats.Stats;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.Slot;
+import com.usuup.arcanevault.mixin.AbstractContainerMenuAccessor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -34,6 +37,9 @@ public final class HoardholdService {
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "talent_tree/skill/utility/veinminer"),
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "talent_tree/skill/utility/broadwork"));
     private static final Map<UUID, HoardholdInventoryPayload> LAST_INVENTORY_SYNC = new HashMap<>();
+    private static final Map<UUID, List<InventoryCount>> LAST_MENU_COUNTS = new HashMap<>();
+    private static final Map<UUID, AbstractContainerMenu> LAST_MENUS = new HashMap<>();
+    private static final Map<UUID, List<ItemStack>> INTENTIONAL_DROPS = new HashMap<>();
     private static int tickCounter;
 
     public static final AttachmentType<HoardholdPlayerData> PLAYER_DATA = AttachmentRegistry.create(
@@ -201,24 +207,189 @@ public final class HoardholdService {
         }
     }
 
+    /** Initializes inventory tracking and safely migrates any legacy over-limit stacks. */
+    public static void onJoin(ServerPlayer player) {
+        if (player == null || player.isRemoved()) return;
+        normalizeInventoryStacks(player);
+        UUID uuid = player.getUUID();
+        LAST_MENU_COUNTS.put(uuid, snapshotMenuCounts(player));
+        LAST_MENUS.put(uuid, player.containerMenu);
+        INTENTIONAL_DROPS.remove(uuid);
+    }
+
     public static void onRespawn(ServerPlayer player) {
         if (player == null) return;
-        LAST_INVENTORY_SYNC.remove(player.getUUID());
+        UUID uuid = player.getUUID();
+        LAST_INVENTORY_SYNC.remove(uuid);
+        LAST_MENU_COUNTS.remove(uuid);
+        LAST_MENUS.remove(uuid);
+        INTENTIONAL_DROPS.remove(uuid);
+        onJoin(player);
         sync(player);
     }
 
     public static void onDisconnect(ServerPlayer player) {
-        if (player != null) LAST_INVENTORY_SYNC.remove(player.getUUID());
+        if (player == null) return;
+        UUID uuid = player.getUUID();
+        LAST_INVENTORY_SYNC.remove(uuid);
+        LAST_MENU_COUNTS.remove(uuid);
+        LAST_MENUS.remove(uuid);
+        INTENTIONAL_DROPS.remove(uuid);
     }
 
     private static void tick(MinecraftServer server) {
         tickCounter++;
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            if (getLevel(player) > 0) refillInventory(player);
+            trackInventoryConsumption(player);
             syncInventoryIfChanged(player);
             if (tickCounter % 20 == 0 && ServerPlayNetworking.canSend(player, HoardholdProgressPayload.TYPE)) {
                 ServerPlayNetworking.send(player, snapshot(player));
             }
+        }
+    }
+
+    /** Counts exact item/component identities across every open menu slot and the carried cursor stack. */
+    private static List<InventoryCount> snapshotMenuCounts(ServerPlayer player) {
+        ArrayList<MutableInventoryCount> counts = new ArrayList<>();
+        AbstractContainerMenu menu = player.containerMenu;
+        for (Slot slot : ((AbstractContainerMenuAccessor) menu).arcanevault$getSlots()) {
+            addInventoryCount(counts, slot.getItem());
+        }
+        addInventoryCount(counts, menu.getCarried());
+        ArrayList<InventoryCount> result = new ArrayList<>();
+        for (MutableInventoryCount entry : counts) {
+            result.add(new InventoryCount(entry.item, entry.count));
+        }
+        return List.copyOf(result);
+    }
+
+    private static void addInventoryCount(List<MutableInventoryCount> counts, ItemStack stack) {
+        if (stack == null || stack.isEmpty() || stack.getMaxStackSize() <= 1) return;
+        for (MutableInventoryCount entry : counts) {
+            if (ItemStack.isSameItemSameComponents(entry.item, stack)) {
+                entry.count += stack.getCount();
+                return;
+            }
+        }
+        counts.add(new MutableInventoryCount(stack.copyWithCount(1), stack.getCount()));
+    }
+
+    private static int menuCount(List<InventoryCount> counts, ItemStack item) {
+        for (InventoryCount entry : counts) {
+            if (ItemStack.isSameItemSameComponents(entry.item, item)) return entry.count;
+        }
+        return 0;
+    }
+
+    /**
+     * Reserve refill is driven by a real decrease in the total count across the active menu and
+     * cursor. Moving/splitting stacks leaves that total unchanged, so it cannot consume reserve.
+     * A menu switch resets the baseline because its visible slot set changes.
+     */
+    private static void trackInventoryConsumption(ServerPlayer player) {
+        UUID uuid = player.getUUID();
+        AbstractContainerMenu menu = player.containerMenu;
+        List<InventoryCount> current = snapshotMenuCounts(player);
+        List<InventoryCount> previous = LAST_MENU_COUNTS.put(uuid, current);
+        AbstractContainerMenu previousMenu = LAST_MENUS.put(uuid, menu);
+        if (previous == null || previousMenu != menu || getLevel(player) <= 0) return;
+
+        for (InventoryCount before : previous) {
+            int decrease = before.count - menuCount(current, before.item);
+            if (decrease <= 0 || consumeIntentionalDrop(player, before.item)) continue;
+            refillFromReserve(player, before.item, decrease);
+        }
+    }
+
+    /** Called by the server-player drop hook so an intentional drop is not mistaken for consumption. */
+    public static void markIntentionalDrop(ServerPlayer player, ItemStack dropped) {
+        if (player == null || dropped == null || dropped.isEmpty() || dropped.getMaxStackSize() <= 1
+                || storedCount(player, dropped) <= 0) return;
+        List<ItemStack> suppressed = INTENTIONAL_DROPS.computeIfAbsent(player.getUUID(), ignored -> new ArrayList<>());
+        if (suppressed.stream().noneMatch(item -> ItemStack.isSameItemSameComponents(item, dropped))) {
+            suppressed.add(dropped.copyWithCount(1));
+        }
+    }
+
+    private static boolean consumeIntentionalDrop(ServerPlayer player, ItemStack item) {
+        List<ItemStack> suppressed = INTENTIONAL_DROPS.get(player.getUUID());
+        if (suppressed == null) return false;
+        for (int i = 0; i < suppressed.size(); i++) {
+            if (ItemStack.isSameItemSameComponents(suppressed.get(i), item)) {
+                suppressed.remove(i);
+                if (suppressed.isEmpty()) INTENTIONAL_DROPS.remove(player.getUUID());
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void refillFromReserve(ServerPlayer player, ItemStack identity, int consumed) {
+        int available = Math.min(consumed, storedCount(player, identity));
+        if (available <= 0) return;
+        ItemStack offered = identity.copyWithCount(available);
+        int moved = insertIntoMainInventory(player, offered);
+        if (moved <= 0) return;
+        removeStored(player, identity, moved);
+        player.getInventory().setChanged();
+        player.containerMenu.broadcastChanges();
+        syncInventoryIfChanged(player);
+    }
+
+    /** Decrements reserve only after the destination inventory accepted the corresponding items. */
+    private static void removeStored(ServerPlayer player, ItemStack identity, int amount) {
+        HoardholdPlayerData data = getData(player);
+        ArrayList<HoardholdPlayerData.Drawer> drawers = new ArrayList<>(data.drawers());
+        int remaining = amount;
+        for (int i = 0; i < drawers.size() && remaining > 0; i++) {
+            HoardholdPlayerData.Drawer drawer = drawers.get(i);
+            if (!ItemStack.isSameItemSameComponents(drawer.item(), identity)) continue;
+            int removed = Math.min(remaining, drawer.count());
+            int left = drawer.count() - removed;
+            if (left <= 0) drawers.set(i, null);
+            else drawers.set(i, new HoardholdPlayerData.Drawer(drawer.item(), left));
+            remaining -= removed;
+        }
+        if (remaining != amount) {
+            drawers.removeIf(drawer -> drawer == null || drawer.count() <= 0 || drawer.item().isEmpty());
+            player.setAttached(PLAYER_DATA,
+                    new HoardholdPlayerData(data.level(), data.processedBlocks(), drawers));
+        }
+    }
+
+    /**
+     * Migrates legacy over-limit stacks transactionally. If reserve plus vanilla slots cannot
+     * accept every excess item, the original stack and reserve are restored unchanged.
+     */
+    private static void normalizeInventoryStacks(ServerPlayer player) {
+        var inventory = player.getInventory();
+        boolean changed = false;
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack current = inventory.getItem(slot);
+            if (current.isEmpty() || current.getMaxStackSize() <= 1
+                    || current.getCount() <= current.getMaxStackSize()) continue;
+
+            ItemStack original = current.copy();
+            ItemStack[] inventoryBefore = new ItemStack[36];
+            for (int index = 0; index < 36; index++) inventoryBefore[index] = inventory.getItem(index).copy();
+            HoardholdPlayerData dataBefore = getData(player);
+            int excessCount = current.getCount() - current.getMaxStackSize();
+            current.shrink(excessCount);
+            ItemStack excess = original.copyWithCount(excessCount);
+            storeOverflow(player, excess);
+            insertIntoMainInventory(player, excess);
+
+            if (!excess.isEmpty()) {
+                for (int index = 0; index < 36; index++) inventory.setItem(index, inventoryBefore[index]);
+                player.setAttached(PLAYER_DATA, dataBefore);
+            } else {
+                changed = true;
+            }
+        }
+        if (changed) {
+            inventory.setChanged();
+            player.containerMenu.broadcastChanges();
+            syncInventoryIfChanged(player);
         }
     }
 
@@ -271,6 +442,14 @@ public final class HoardholdService {
         MutableEntry(ItemStack item) { this.item = item; }
     }
 
+    private record InventoryCount(ItemStack item, int count) {}
+
+    private static final class MutableInventoryCount {
+        final ItemStack item;
+        int count;
+        MutableInventoryCount(ItemStack item, int count) { this.item = item; this.count = count; }
+    }
+
     public static boolean shouldHandleInventoryAdd(ServerPlayer player, ItemStack stack) {
         return player != null && !player.isRemoved() && getLevel(player) > 0 && isEligibleMaterial(stack);
     }
@@ -281,6 +460,7 @@ public final class HoardholdService {
         int before = offered.getCount();
         insertIntoHoardholdInventory(player, offered);
         storeOverflow(player, offered);
+        insertIntoMainInventory(player, offered);
         if (offered.getCount() != before) {
             player.getInventory().setChanged();
             player.containerMenu.broadcastChanges();
@@ -450,7 +630,10 @@ public final class HoardholdService {
             int movedToStorage = storeOverflow(player, offered);
             remaining -= movedToStorage;
             accepted += movedToStorage;
-            if (movedToInventory + movedToStorage <= 0) break;
+            int movedToVanillaInventory = insertIntoMainInventory(player, offered);
+            remaining -= movedToVanillaInventory;
+            accepted += movedToVanillaInventory;
+            if (movedToInventory + movedToStorage + movedToVanillaInventory <= 0) break;
         }
         if (accepted > 0) {
             player.take(entity, accepted);
@@ -494,6 +677,10 @@ public final class HoardholdService {
 
     static void refillForGameTest(ServerPlayer player) {
         refillInventory(player);
+    }
+
+    static void trackInventoryForGameTest(ServerPlayer player) {
+        trackInventoryConsumption(player);
     }
 
     static void dropOverflowForGameTest(ServerPlayer player, boolean keepInventory) {

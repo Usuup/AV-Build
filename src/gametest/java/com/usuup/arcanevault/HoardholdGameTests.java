@@ -815,6 +815,133 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         h.succeed();
     }
 
+    @GameTest
+    public void hoardholdPickupFallsBackToVanillaSlotsWhenReserveIsFull(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        HoardholdService.setProgressForGameTest(player, 1, 128);
+        player.getInventory().setItem(0, new ItemStack(Items.GLASS, 64));
+        h.assertTrue(HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.GLASS, 64)) == 64,
+                "The active stack plus reserve must fill the Level 1 capacity before testing fallback");
+
+        ItemEntity pile = new ItemEntity(level, player.getX(), player.getY(), player.getZ(),
+                new ItemStack(Items.GLASS, 64));
+        pile.setNoPickUpDelay();
+        level.addFreshEntity(pile);
+        HoardholdService.markEligibleDrop(pile);
+        h.assertTrue(HoardholdService.handlePickup(player, pile),
+                "Hoardhold must own a stackable pickup even when its reserve is full");
+        h.assertTrue(player.getInventory().getItem(0).getCount() == 64
+                        && player.getInventory().getItem(1).getCount() == 64
+                        && HoardholdService.storedCount(player, new ItemStack(Items.GLASS)) == 64
+                        && pile.isRemoved(),
+                "When reserve is full, pickup must fall back to a second vanilla stack instead of rejecting Glass");
+        h.succeed();
+    }
+
+    @GameTest
+    public void hoardholdFullReserveAndFullInventoryLeavePickupOnGround(GameTestHelper h) {
+        ServerLevel level = h.getLevel();
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        HoardholdService.setProgressForGameTest(player, 1, 128);
+        fillAllInventorySlots(player);
+        player.getInventory().setItem(0, new ItemStack(Items.GLASS, 64));
+        HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.GLASS, 64));
+
+        ItemEntity pile = new ItemEntity(level, player.getX(), player.getY(), player.getZ(),
+                new ItemStack(Items.GLASS, 64));
+        pile.setNoPickUpDelay();
+        level.addFreshEntity(pile);
+        HoardholdService.handlePickup(player, pile);
+        h.assertTrue(!pile.isRemoved() && GroundItemClumpService.totalCountForGameTest(pile) == 64
+                        && HoardholdService.storedCount(player, new ItemStack(Items.GLASS)) == 64
+                        && player.getInventory().getItem(0).getCount() == 64,
+                "If both reserve and vanilla inventory are full, the entire unaccepted pickup must remain on the ground");
+        h.succeed();
+    }
+
+    @GameTest
+    public void hoardholdGenericInventoryAddFallsBackWhenReserveIsFull(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        HoardholdService.setProgressForGameTest(player, 1, 128);
+        player.getInventory().setItem(0, new ItemStack(Items.GLASS, 64));
+        HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.GLASS, 64));
+        ItemStack incoming = new ItemStack(Items.GLASS, 64);
+        boolean inserted = player.getInventory().add(incoming);
+        h.assertTrue(inserted && incoming.isEmpty()
+                        && player.getInventory().getItem(1).getCount() == 64
+                        && HoardholdService.storedCount(player, new ItemStack(Items.GLASS)) == 64,
+                "Generic Inventory.add must use ordinary empty slots when Hoardhold reserve is at capacity");
+        h.succeed();
+    }
+
+    @GameTest
+    public void hoardholdLegacyOverstackMigratesWithoutChangingTotal(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        HoardholdService.setProgressForGameTest(player, 1, 128);
+        player.getInventory().setItem(0, new ItemStack(Items.GLASS, 100));
+        HoardholdService.onJoin(player);
+        h.assertTrue(player.getInventory().getItem(0).getCount() == 64
+                        && HoardholdService.storedCount(player, new ItemStack(Items.GLASS)) == 36
+                        && HoardholdService.inventoryCount(player, new ItemStack(Items.GLASS)) == 64
+                        && HoardholdService.totalCount(player, new ItemStack(Items.GLASS)) == 100,
+                "A legacy 100-count stack must migrate to a valid 64-count active stack plus 36 reserve without item loss");
+        h.succeed();
+    }
+
+    @GameTest
+    public void hoardholdLegacyOverstackRollsBackWhenNoDestinationCanAcceptExcess(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        fillAllInventorySlots(player);
+        player.getInventory().setItem(0, new ItemStack(Items.GLASS, 100));
+        HoardholdService.onJoin(player);
+        h.assertTrue(player.getInventory().getItem(0).getCount() == 100
+                        && HoardholdService.storedCount(player, new ItemStack(Items.GLASS)) == 0,
+                "If migration cannot place every excess item, it must restore the original stack and reserve unchanged");
+        h.succeed();
+    }
+
+    @GameTest
+    public void hoardholdInventoryMovesDoNotConsumeReserveButEmptyStackConsumptionRefills(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        HoardholdService.setProgressForGameTest(player, 1, 128);
+        player.getInventory().setItem(0, new ItemStack(Items.GLASS, 64));
+        HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.GLASS, 64));
+        HoardholdService.onJoin(player);
+
+        player.getInventory().setItem(0, new ItemStack(Items.GLASS, 32));
+        player.getInventory().setItem(1, new ItemStack(Items.GLASS, 32));
+        HoardholdService.trackInventoryForGameTest(player);
+        h.assertTrue(HoardholdService.storedCount(player, new ItemStack(Items.GLASS)) == 64
+                        && HoardholdService.inventoryCount(player, new ItemStack(Items.GLASS)) == 64,
+                "Splitting or moving a stack between slots must leave the reserve unchanged");
+
+        player.getInventory().setItem(0, ItemStack.EMPTY);
+        player.getInventory().setItem(1, ItemStack.EMPTY);
+        HoardholdService.trackInventoryForGameTest(player);
+        h.assertTrue(player.getInventory().getItem(0).getCount() == 64
+                        && HoardholdService.storedCount(player, new ItemStack(Items.GLASS)) == 0
+                        && HoardholdService.totalCount(player, new ItemStack(Items.GLASS)) == 64,
+                "Consuming the entire active stack must refill an empty vanilla slot from reserve without losing items");
+        h.succeed();
+    }
+
+    @GameTest
+    public void hoardholdIntentionalDropDoesNotConsumeReserve(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        HoardholdService.setProgressForGameTest(player, 1, 128);
+        player.getInventory().setItem(0, new ItemStack(Items.GLASS, 64));
+        HoardholdService.storeOverflowForGameTest(player, new ItemStack(Items.GLASS, 64));
+        HoardholdService.onJoin(player);
+        HoardholdService.markIntentionalDrop(player, new ItemStack(Items.GLASS, 1));
+        player.getInventory().getItem(0).shrink(1);
+        HoardholdService.trackInventoryForGameTest(player);
+        h.assertTrue(player.getInventory().getItem(0).getCount() == 63
+                        && HoardholdService.storedCount(player, new ItemStack(Items.GLASS)) == 64,
+                "An intentional player drop must not be mistaken for consumption and refilled from reserve");
+        h.succeed();
+    }
+
     private static int countItem(ServerPlayer player, net.minecraft.world.item.Item item) {
         int total = 0;
         for (int slot = 0; slot < 36; slot++) {
