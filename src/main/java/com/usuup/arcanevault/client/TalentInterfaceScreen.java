@@ -382,11 +382,11 @@ public final class TalentInterfaceScreen extends Screen {
     }
 
     private void playUnlockChime() {
-        if (minecraft.player != null) minecraft.player.playSound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP.value(), 0.30F, 1.3F);
+        if (minecraft.player != null) minecraft.player.playSound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 0.30F, 1.3F);
     }
 
     private void playLockedSound() {
-        if (minecraft.player != null) minecraft.player.playSound(net.minecraft.sounds.SoundEvents.VILLAGER_NO.value(), 0.20F, 0.72F);
+        if (minecraft.player != null) minecraft.player.playSound(net.minecraft.sounds.SoundEvents.VILLAGER_NO, 0.20F, 0.72F);
     }
 
     private boolean canvasContains(double x, double y) {
@@ -780,7 +780,7 @@ public final class TalentInterfaceScreen extends Screen {
             return true;
         }
         if (canvasContains(mouseX, mouseY)) {
-            long window = minecraft.getWindow().getWindow();
+            long window = minecraft.getWindow().handle();
             boolean control = org.lwjgl.glfw.GLFW.glfwGetKey(window, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_CONTROL) == org.lwjgl.glfw.GLFW.GLFW_PRESS
                     || org.lwjgl.glfw.GLFW.glfwGetKey(window, org.lwjgl.glfw.GLFW.GLFW_KEY_RIGHT_CONTROL) == org.lwjgl.glfw.GLFW.GLFW_PRESS;
             boolean shift = org.lwjgl.glfw.GLFW.glfwGetKey(window, org.lwjgl.glfw.GLFW.GLFW_KEY_LEFT_SHIFT) == org.lwjgl.glfw.GLFW.GLFW_PRESS
