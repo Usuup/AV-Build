@@ -87,6 +87,11 @@ public final class TalentNodeInfoPanel {
         STATE.releaseLeftShift();
     }
 
+    /** Keeps the detail panel open for the dedicated Talent interface. */
+    public static void setOpen(boolean open) {
+        if (STATE.isOpen() != open) STATE.toggle();
+    }
+
     public static boolean handleScroll(double mouseX, double mouseY, double scrollY,
                                        AdvancementTab tab, int leftPos, int topPos) {
         ActivePanel active = prepare(tab, leftPos, topPos);

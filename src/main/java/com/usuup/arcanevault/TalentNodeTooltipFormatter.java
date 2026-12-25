@@ -50,7 +50,7 @@ public final class TalentNodeTooltipFormatter {
                         .withStyle(unlocked ? ChatFormatting.GREEN : ChatFormatting.YELLOW)
                 : formatProgressSummary(holder, progress);
 
-        Component description = shortDescription(holder);
+        Component description = fullDescription(holder);
         List<Component> requirements = riftvault
                 ? formatRiftvaultRequirements(riftvaultLevel, unlocked)
                 : formatCriteria(holder, progress);
@@ -92,19 +92,15 @@ public final class TalentNodeTooltipFormatter {
         return Component.literal("Progres: " + completed + "/" + total).withStyle(ChatFormatting.YELLOW);
     }
 
-    private static Component shortDescription(AdvancementHolder holder) {
+    private static Component fullDescription(AdvancementHolder holder) {
         if (holder == null || holder.value().display().isEmpty()) {
             return Component.literal("Tidak ada deskripsi tambahan.").withStyle(ChatFormatting.GRAY);
         }
-        String description = holder.value().display().orElseThrow().description().getString().trim();
-        if (description.isEmpty()) return Component.literal("Tidak ada deskripsi tambahan.").withStyle(ChatFormatting.GRAY);
-        int end = -1;
-        for (int i = 0; i < description.length(); i++) {
-            char c = description.charAt(i);
-            if (c == '.' || c == '!' || c == '?') { end = i + 1; break; }
+        Component description = holder.value().display().orElseThrow().description();
+        if (description.getString().isBlank()) {
+            return Component.literal("Tidak ada deskripsi tambahan.").withStyle(ChatFormatting.GRAY);
         }
-        if (end > 0 && end < description.length()) description = description.substring(0, end);
-        return Component.literal(description).withStyle(ChatFormatting.GRAY);
+        return description.copy().withStyle(ChatFormatting.GRAY);
     }
 
     private static List<Component> formatCriteria(AdvancementHolder holder, AdvancementProgress progress) {

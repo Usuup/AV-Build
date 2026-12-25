@@ -1,6 +1,7 @@
 package com.usuup.arcanevault.mixin;
 
 import com.mojang.blaze3d.platform.InputConstants;
+import com.usuup.arcanevault.client.TalentInterfaceScreen;
 import com.usuup.arcanevault.client.TalentNodeInfoPanel;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.advancements.AdvancementTab;
@@ -13,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Adds the persistent, scrollable Talent node detail panel without changing progression mechanics. */
+/** Renders the Talent detail panel while preserving the existing progression source of truth. */
 @Mixin(value = AdvancementsScreen.class, priority = 1100)
 public abstract class AdvancementsScreenTalentInfoPanelMixin {
     @Shadow private AdvancementTab selectedTab;
@@ -27,14 +28,14 @@ public abstract class AdvancementsScreenTalentInfoPanelMixin {
 
     @Inject(method = "keyPressed", at = @At("HEAD"), cancellable = true)
     private void arcanevault$toggleTalentInfoPanel(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
-        if (event.key() == InputConstants.KEY_LSHIFT
+        if (!TalentInterfaceScreen.isActive() && event.key() == InputConstants.KEY_LSHIFT
                 && TalentNodeInfoPanel.handleLeftShiftPressed(selectedTab, leftPos, topPos)) {
             cir.setReturnValue(true);
         }
     }
 
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
-    private void arcanevault$scrollTalentNodeInfoPanel(
+    private void arcanevault$scrollTalentInfoPanel(
             double mouseX, double mouseY, double scrollX, double scrollY,
             CallbackInfoReturnable<Boolean> cir) {
         if (TalentNodeInfoPanel.handleScroll(mouseX, mouseY, scrollY, selectedTab, leftPos, topPos)) {

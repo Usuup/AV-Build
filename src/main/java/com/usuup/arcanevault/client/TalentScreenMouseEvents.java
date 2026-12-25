@@ -6,10 +6,12 @@ import com.usuup.arcanevault.RiftvaultUnlockPayload;
 import com.usuup.arcanevault.ArcaneVault;
 import com.usuup.arcanevault.mixin.AdvancementTabAccessor;
 import com.usuup.arcanevault.mixin.AdvancementsScreenAccessor;
+import com.usuup.arcanevault.mixin.ScreenAccessor;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.advancements.AdvancementTab;
 import net.minecraft.client.gui.screens.advancements.AdvancementWidget;
@@ -19,11 +21,10 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
 /**
- * Fabric Screen API entry point for Talent node clicks.
+ * Fabric Screen API entry point for Talent navigation and node unlock clicks.
  *
- * Use the same hovered widget produced by AdvancementTab.tick. Rebuilding a
- * second hit-test from screen coordinates can drift from vanilla's centered,
- * zoomed and scrolled render coordinate space.
+ * The dedicated interface subclasses AdvancementsScreen so the vanilla tab,
+ * widget, hover, and progression implementations remain the source of truth.
  */
 public final class TalentScreenMouseEvents {
     private TalentScreenMouseEvents() {
@@ -31,6 +32,22 @@ public final class TalentScreenMouseEvents {
 
     public static void register() {
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            if (screen.getClass() == AdvancementsScreen.class) {
+                AdvancementsScreenAccessor advancements = (AdvancementsScreenAccessor) screen;
+                int buttonWidth = 72;
+                int x = advancements.arcanevault$getLeftPos()
+                        + AdvancementScreenLayout.windowWidth() - buttonWidth - 8;
+                int y = advancements.arcanevault$getTopPos() + 4;
+                ((ScreenAccessor) screen).arcanevault$addRenderableWidget(
+                        Button.builder(Component.translatable("gui.arcanevault.talents"), button -> {
+                            var connection = client.getConnection();
+                            if (connection != null) {
+                                client.gui.setScreen(new TalentInterfaceScreen(connection.getAdvancements(), screen));
+                            }
+                        }).bounds(x, y, buttonWidth, 16).build()
+                );
+            }
+
             if (screen instanceof AdvancementsScreen) {
                 ScreenMouseEvents.allowMouseClick(screen).register(
                         TalentScreenMouseEvents::allowMouseClick
@@ -62,8 +79,7 @@ public final class TalentScreenMouseEvents {
         }
 
         AdvancementTabAccessor tab = (AdvancementTabAccessor) selectedTab;
-        // This is the exact widget vanilla's own tick hit-test resolved. The
-        // old working implementation used this same hovered field.
+        // This is the exact widget vanilla's own tick hit-test resolved.
         AdvancementWidget widget = TalentHoverTracker.getHovered(selectedTab);
         if (widget == null) {
             widget = tab.arcanevault$getHovered();
@@ -121,8 +137,8 @@ public final class TalentScreenMouseEvents {
         }
 
         if (event.button() == 1 && "talent_tree/skill/utility/magnetism".equals(id.getPath())) {
-            if (net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.canSend(com.usuup.arcanevault.MagnetismUnlockPayload.TYPE)) {
-                net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.send(new com.usuup.arcanevault.MagnetismUnlockPayload());
+            if (ClientPlayNetworking.canSend(com.usuup.arcanevault.MagnetismUnlockPayload.TYPE)) {
+                ClientPlayNetworking.send(new com.usuup.arcanevault.MagnetismUnlockPayload());
             }
             return false;
         }

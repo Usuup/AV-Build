@@ -4,6 +4,7 @@ import com.usuup.arcanevault.ArcaneVault;
 import com.usuup.arcanevault.TalentNodeTooltipFormatter;
 import com.usuup.arcanevault.client.AdvancementScreenLayout;
 import com.usuup.arcanevault.client.AdvancementZoomState;
+import com.usuup.arcanevault.client.TalentInterfaceScreen;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.advancements.AdvancementWidget;
@@ -24,7 +25,7 @@ public abstract class AdvancementWidgetSelectionMixin {
         return AdvancementScreenLayout.visibleHeight();
     }
 
-    /** Talent nodes render only a compact title beside the hovered node; vanilla tooltip boxes are suppressed. */
+    /** Talent names live in the persistent detail panel on the dedicated screen. */
     @Inject(method = "extractHover", at = @At("HEAD"), cancellable = true)
     private void arcanevault$renderCompactTalentNodeLabel(
             GuiGraphicsExtractor graphics, int xo, int yo, float fade,
@@ -33,6 +34,11 @@ public abstract class AdvancementWidgetSelectionMixin {
         Identifier id = widget.getAdvancement().id();
         if (!ArcaneVault.MOD_ID.equals(id.getNamespace())
                 || !TalentNodeTooltipFormatter.isTalentNodePath(id.getPath())) return;
+
+        if (TalentInterfaceScreen.isActive()) {
+            ci.cancel();
+            return;
+        }
 
         float zoom = AdvancementZoomState.getZoom();
         int labelX = Math.round(screenxo / zoom + widget.getX() - xo + 26.0F / zoom);
