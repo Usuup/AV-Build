@@ -174,7 +174,7 @@ jobs:
           set -euo pipefail
           HELPER="src/main/java/com/usuup/arcanevault/ArcaneVaultKeyCategories.java"
           test -s "$HELPER"
-          mapfile -t REGISTRATION_SITES < <(grep -R -n --include='*.java' 'KeyMapping.Category.register' src/main/java/com/usuup/arcanevault || true)
+          mapfile -t REGISTRATION_SITES < <(grep -R -nF --include='*.java' 'KeyMapping.Category.register' src/main/java/com/usuup/arcanevault || true)
           if [[ "${#REGISTRATION_SITES[@]}" -ne 1 || "${REGISTRATION_SITES[0]}" != "$HELPER:"* ]]; then
             printf 'KeyMapping.Category.register must have one centralized call site; found:\n%s\n' "${REGISTRATION_SITES[*]:-none}" >&2
             exit 1
@@ -184,7 +184,7 @@ jobs:
           done
           grep -Fq 'ArcaneVaultKeyCategories.UTILITY' src/main/java/com/usuup/arcanevault/GlowcapClientInput.java
           grep -Fq 'ArcaneVaultKeyCategories.UTILITY' src/main/java/com/usuup/arcanevault/RiftvaultClientInput.java
-          if grep -R -n --include='*.java' 'KeyMapping.Category.register' src/main/java/com/usuup/arcanevault | grep -v 'ArcaneVaultKeyCategories.java:'; then
+          if grep -R -nF --include='*.java' 'KeyMapping.Category.register' src/main/java/com/usuup/arcanevault | grep -v 'ArcaneVaultKeyCategories.java:'; then
             echo "A feature input class registered a KeyMapping.Category outside the shared helper." >&2
             exit 1
           fi
