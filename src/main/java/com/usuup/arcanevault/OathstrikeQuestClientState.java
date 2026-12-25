@@ -2,6 +2,8 @@ package com.usuup.arcanevault;
 
 public final class OathstrikeQuestClientState {
     private static boolean available;
+    private static boolean hasFinalSword;
+    private static int swordLevel;
     private static int parries, counterKills, strikeKills, whirlwindKills;
     private static double lungeDistance;
 
@@ -9,6 +11,8 @@ public final class OathstrikeQuestClientState {
 
     public static void update(OathstrikeQuestSyncPayload payload) {
         available = true;
+        hasFinalSword = payload.hasFinalSword();
+        swordLevel = Math.max(0, Math.min(5, payload.swordLevel()));
         parries = Math.max(0, Math.min(50, payload.parries()));
         counterKills = Math.max(0, Math.min(20, payload.counterKills()));
         strikeKills = Math.max(0, Math.min(250, payload.strikeKills()));
@@ -18,11 +22,15 @@ public final class OathstrikeQuestClientState {
 
     public static void clear() {
         available = false;
+        hasFinalSword = false;
+        swordLevel = 0;
         parries = counterKills = strikeKills = whirlwindKills = 0;
         lungeDistance = 0.0D;
     }
 
     public static boolean isAvailable() { return available; }
+    public static boolean hasFinalSword() { return hasFinalSword; }
+    public static int swordLevel() { return swordLevel; }
     public static int parries() { return parries; }
     public static int counterKills() { return counterKills; }
     public static int strikeKills() { return strikeKills; }

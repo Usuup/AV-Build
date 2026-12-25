@@ -183,6 +183,11 @@ public final class OathkeeperFinalForgingService {
         return custom != null && custom.copyTag().getBooleanOr(FORGED_MARKER, false);
     }
 
+    /** Client-readable item marker; server ownership is still checked by the unlock handler. */
+    public static boolean isStage4Forged(ItemStack sword) {
+        return isMarkedAscended(sword);
+    }
+
     public static boolean isStage4Forged(ServerPlayer player, ItemStack sword) {
         if (player == null || sword == null || sword.isEmpty()) return false;
         UUID weaponId = OathboundService.getWeaponUuid(sword);

@@ -260,8 +260,27 @@ public final class TalentInterfaceScreen extends Screen {
         return progress != null && progress.isDone();
     }
 
+    private AdvancementNode findNode(AdvancementHolder holder) {
+        return nodes.stream().filter(node -> node.holder().equals(holder)).findFirst().orElse(null);
+    }
+
+    private Component parentTitle(AdvancementNode node) {
+        if (node.parent() == null) return null;
+        AdvancementHolder parent = node.parent().holder();
+        return parent.value().display().map(display -> display.title())
+                .orElse(Component.literal(parent.id().getPath().replace('_', ' ')));
+    }
+
+    private TalentUnlockClientActions.RequirementStatus requirementStatus(AdvancementNode node) {
+        boolean parentUnlocked = node.parent() == null || isUnlocked(node.parent().holder());
+        return TalentUnlockClientActions.evaluate(node.holder(), parentUnlocked, parentTitle(node));
+    }
+
     private boolean isAvailable(AdvancementNode node) {
         if (isUnlocked(node.holder())) return false;
+        if (TalentUnlockClientActions.isManualUnlockNode(node.holder().id())) {
+            return requirementStatus(node).canUnlock();
+        }
         AdvancementNode parent = node.parent();
         return parent == null || isUnlocked(parent.holder());
     }
@@ -310,6 +329,10 @@ public final class TalentInterfaceScreen extends Screen {
     }
 
     private int completedCriteria(AdvancementHolder holder) {
+        if (TalentUnlockClientActions.isManualUnlockNode(holder.id())) {
+            AdvancementNode node = findNode(holder);
+            return node == null ? 0 : requirementStatus(node).completed();
+        }
         var connection = Minecraft.getInstance().getConnection();
         if (connection == null) return 0;
         AdvancementProgress progress = connection.getAdvancements().progress().get(holder);
@@ -323,6 +346,10 @@ public final class TalentInterfaceScreen extends Screen {
     }
 
     private int totalCriteria(AdvancementHolder holder) {
+        if (TalentUnlockClientActions.isManualUnlockNode(holder.id())) {
+            AdvancementNode node = findNode(holder);
+            return node == null ? 0 : requirementStatus(node).total();
+        }
         return holder.value().criteria().size();
     }
 
@@ -339,29 +366,43 @@ public final class TalentInterfaceScreen extends Screen {
 
     private void updateUnlockButton() {
         if (unlockButton == null) return;
-        AdvancementNode node = nodes.stream().filter(candidate -> candidate.holder().equals(selected))
-                .findFirst().orElse(null);
-        boolean available = node != null && isAvailable(node)
-                && TalentUnlockClientActions.isManualUnlockNode(selected.id());
-        boolean awaitingServer = pendingUnlockTarget != null && pendingUnlockTarget.equals(selected);
-        unlockButton.active = available && !awaitingServer;
-        unlockButton.setMessage(Component.translatable(isUnlocked(selected)
-                ? "gui.arcanevault.talents.unlocked_status"
-                : available ? "gui.arcanevault.talents.unlock"
-                : "gui.arcanevault.talents.progress_only"));
+        if (selected == null) {
+            unlockButton.active = false;
+            unlockButton.setMessage(Component.translatable("gui.arcanevault.talents.progress_only"));
+            return;
+        }
+        if (isUnlocked(selected)) {
+            unlockButton.active = false;
+            unlockButton.setMessage(Component.translatable("gui.arcanevault.talents.unlocked_status"));
+            return;
+        }
+
+        AdvancementNode node = findNode(selected);
+        if (node == null || !TalentUnlockClientActions.isManualUnlockNode(selected.id())) {
+            unlockButton.active = false;
+            unlockButton.setMessage(Component.translatable("gui.arcanevault.talents.progress_only"));
+            return;
+        }
+
+        TalentUnlockClientActions.RequirementStatus requirements = requirementStatus(node);
+        boolean awaitingServer = pendingUnlockTarget != null;
+        unlockButton.active = requirements.canUnlock() && !awaitingServer;
+        unlockButton.setMessage(Component.translatable(awaitingServer
+                ? "gui.arcanevault.talents.button_sending"
+                : requirements.canUnlock() ? "gui.arcanevault.talents.unlock"
+                : "gui.arcanevault.talents.button_missing"));
     }
 
     private void requestSelectedUnlock() {
         if (selected == null || pendingUnlockTarget != null || isUnlocked(selected)) return;
-        AdvancementNode node = nodes.stream().filter(candidate -> candidate.holder().equals(selected))
-                .findFirst().orElse(null);
-        if (node == null || !isAvailable(node)
-                || !TalentUnlockClientActions.isManualUnlockNode(selected.id())) return;
+        AdvancementNode node = findNode(selected);
+        if (node == null || !TalentUnlockClientActions.isManualUnlockNode(selected.id())
+                || !requirementStatus(node).canUnlock()) return;
+        if (!TalentUnlockClientActions.request(selected)) return;
 
         playUiClick(1.0F);
         pendingUnlockTarget = selected;
         pendingUnlockAt = System.currentTimeMillis();
-        TalentUnlockClientActions.request(selected);
         updateUnlockButton();
         updateNodeButtons();
     }
@@ -449,7 +490,8 @@ public final class TalentInterfaceScreen extends Screen {
     }
 
     private void extractNodeViewport(GuiGraphicsExtractor graphics) {
-        graphics.text(Minecraft.getInstance().font, Component.translatable("gui.arcanevault.talents.nodes"),
+        graphics.text(Minecraft.getInstance().font,
+                Component.translatable("gui.arcanevault.talents.nodes", nodes.size()),
                 canvasX + 10, canvasY + 4, MUTED, false);
         graphics.enableScissor(canvasX + 1, canvasY + 1,
                 canvasX + canvasWidth - 1, canvasY + canvasHeight - 1);
@@ -538,6 +580,15 @@ public final class TalentInterfaceScreen extends Screen {
                 .filter(value -> !value.getString().isBlank())
                 .orElse(Component.translatable("gui.arcanevault.talents.description_unavailable"));
         if (content.size() >= 2) content.set(1, description.copy().withStyle(ChatFormatting.GRAY));
+        if (TalentUnlockClientActions.isManualUnlockNode(selected.id())) {
+            if (content.size() > 3) content.subList(3, content.size()).clear();
+            TalentUnlockClientActions.RequirementStatus requirements = requirementStatus(selectedNode);
+            content.addAll(requirements.lines());
+            content.add(Component.translatable(isUnlocked(selected)
+                    ? "gui.arcanevault.talents.footer_unlocked"
+                    : requirements.canUnlock() ? "gui.arcanevault.talents.footer_ready"
+                    : "gui.arcanevault.talents.footer_locked"));
+        }
 
         ArrayList<FormattedCharSequence> lines = new ArrayList<>();
         ArrayList<Integer> lineColors = new ArrayList<>();

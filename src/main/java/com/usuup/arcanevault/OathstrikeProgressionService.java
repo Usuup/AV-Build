@@ -1,5 +1,6 @@
 package com.usuup.arcanevault;
 
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.ChatFormatting;
@@ -29,6 +30,7 @@ public final class OathstrikeProgressionService {
     private static final Map<UUID, MarkedKill> STRIKE_KILLS = new HashMap<>();
     private static final Map<UUID, MarkedKill> WHIRLWIND_KILLS = new HashMap<>();
     private static final Map<UUID, LungeTravel> LUNGE_TRAVEL = new HashMap<>();
+    private static final Map<UUID, WeaponState> LAST_WEAPON_STATES = new HashMap<>();
 
     private OathstrikeProgressionService() {}
 
@@ -36,6 +38,11 @@ public final class OathstrikeProgressionService {
         PayloadTypeRegistry.serverboundPlay().register(OathstrikeUnlockPayload.TYPE, OathstrikeUnlockPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(OathstrikeUnlockPayload.TYPE,
                 (payload, context) -> unlock(context.player(), payload.advancementId()));
+        ServerTickEvents.END_SERVER_TICK.register(OathstrikeProgressionService::tickWeaponSync);
+    }
+
+    public static void onDisconnect(ServerPlayer player) {
+        if (player != null) LAST_WEAPON_STATES.remove(player.getUUID());
     }
 
     /** Called only after the Final Forge transaction has committed successfully. */
@@ -248,10 +255,26 @@ public final class OathstrikeProgressionService {
         };
     }
 
+    private static void tickWeaponSync(MinecraftServer server) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            ItemStack sword = findFinalSword(player);
+            WeaponState state = new WeaponState(!sword.isEmpty(),
+                    sword.isEmpty() ? 0 : OathstrikeEnchantment.getLevel(sword));
+            if (!state.equals(LAST_WEAPON_STATES.get(player.getUUID()))) syncPlayer(player);
+        }
+        LAST_WEAPON_STATES.keySet().removeIf(id -> server.getPlayerList().getPlayer(id) == null);
+    }
+
     public static void syncPlayer(ServerPlayer player) {
         if (player == null || player.isRemoved()) return;
         OathstrikeQuestSavedData.PlayerProgress p = OathstrikeQuestSavedData.get(player.level().getServer()).get(player.getUUID());
-        ServerPlayNetworking.send(player, new OathstrikeQuestSyncPayload(p.parries, p.counterKills, p.strikeKills, p.lungeDistance, p.whirlwindKills));
+        ItemStack sword = findFinalSword(player);
+        boolean hasSword = !sword.isEmpty();
+        int swordLevel = hasSword ? OathstrikeEnchantment.getLevel(sword) : 0;
+        LAST_WEAPON_STATES.put(player.getUUID(), new WeaponState(hasSword, swordLevel));
+        ServerPlayNetworking.send(player, new OathstrikeQuestSyncPayload(
+                p.parries, p.counterKills, p.strikeKills, p.lungeDistance, p.whirlwindKills,
+                hasSword, swordLevel));
     }
     public static int getStrikeKillGoalForGameTest() { return STRIKE_KILL_GOAL; }
     public static int getLungeDistanceGoalForGameTest() { return LUNGE_DISTANCE_GOAL; }
@@ -259,6 +282,7 @@ public final class OathstrikeProgressionService {
         player.sendSystemMessage(Component.literal(message).withStyle(ChatFormatting.GOLD), true);
     }
 
+    private record WeaponState(boolean available, int level) {}
     private record MarkedKill(UUID owner, long expiresAt) {}
     private static final class LungeTravel {
         private double lastX, lastZ;

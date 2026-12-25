@@ -24,7 +24,7 @@ public final class WellspringVesselService {
     private static final String XP_KEY = "arcanevault_wellspring_xp";
     private static final String LEVEL_KEY = "arcanevault_wellspring_level";
     private static final int EXPERIENCE_BOTTLE_COST = 7;
-    private static final int ALVEUS_UNLOCK_COST = 3_000;
+    public static final int ALVEUS_UNLOCK_COST = 3_000;
 
     private WellspringVesselService() {
     }

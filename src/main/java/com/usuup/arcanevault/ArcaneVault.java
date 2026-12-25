@@ -113,6 +113,7 @@ public final class ArcaneVault implements ModInitializer {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             AlveusRepairService.release(handler.getPlayer());
             OathstrikeService.onDisconnect(handler.getPlayer());
+            OathstrikeProgressionService.onDisconnect(handler.getPlayer());
             OathkeeperStage3Service.onDisconnect(handler.getPlayer());
             OathvolleyService.onDisconnect(handler.getPlayer());
             OathboundQuestService.onDisconnect(handler.getPlayer());
