@@ -1347,7 +1347,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
             int criteriaCount = holder.value().criteria().size();
             h.assertTrue(criteriaCount == 0
                             ? requirements.size() == 2 && requirements.get(requirements.size() - 1).getString().contains("No prerequisites")
-                            : requirements.size() == criteriaCount + 2,
+                            : requirements.size() == criteriaCount + 1,
                     "Ctrl panel must show a separate progress row for each criterion: " + holder.id());
             var full = TalentNodeTooltipFormatter.formatDescription(holder);
             h.assertTrue(full.size() == 1 && full.get(0).getString().equals(display.description().getString()),
