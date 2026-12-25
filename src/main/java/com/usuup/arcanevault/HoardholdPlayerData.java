@@ -6,13 +6,18 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 
-/** Persistent UUID-owned Hoardhold data. Templates always use vanilla-valid count one. */
+/** Persistent UUID-owned Hoardhold data. Each reserve drawer keeps its own identity. */
 public record HoardholdPlayerData(int level, int processedBlocks, List<Drawer> drawers) {
+    private static final Codec<UUID> UUID_CODEC = Codec.STRING.xmap(UUID::fromString, UUID::toString);
+
     public static final Codec<Drawer> DRAWER_CODEC = RecordCodecBuilder.create(i -> i.group(
             ItemStack.CODEC.fieldOf("item").forGetter(Drawer::item),
-            Codec.INT.optionalFieldOf("count", 0).forGetter(Drawer::count)
-    ).apply(i, Drawer::new));
+            Codec.INT.optionalFieldOf("count", 0).forGetter(Drawer::count),
+            UUID_CODEC.optionalFieldOf("id").forGetter(drawer -> Optional.of(drawer.id()))
+    ).apply(i, (item, count, id) -> new Drawer(item, count, id.orElseGet(UUID::randomUUID))));
 
     public static final Codec<HoardholdPlayerData> CODEC = RecordCodecBuilder.create(i -> i.group(
             Codec.INT.optionalFieldOf("level", 0).forGetter(HoardholdPlayerData::level),
@@ -28,16 +33,8 @@ public record HoardholdPlayerData(int level, int processedBlocks, List<Drawer> d
             for (Drawer drawer : drawers) {
                 if (drawer == null || drawer.item().isEmpty() || drawer.item().getMaxStackSize() <= 1
                         || drawer.count() <= 0) continue;
-                boolean merged = false;
-                for (int index = 0; index < valid.size(); index++) {
-                    Drawer existing = valid.get(index);
-                    if (ItemStack.isSameItemSameComponents(existing.item(), drawer.item())) {
-                        valid.set(index, new Drawer(existing.item(), existing.count() + drawer.count()));
-                        merged = true;
-                        break;
-                    }
-                }
-                if (!merged) valid.add(drawer);
+                // Never coalesce equal item/component templates: each entry is an independent reserve.
+                valid.add(drawer);
             }
         }
         drawers = List.copyOf(valid);
@@ -47,11 +44,16 @@ public record HoardholdPlayerData(int level, int processedBlocks, List<Drawer> d
         return new HoardholdPlayerData(0, 0, List.of());
     }
 
-    public record Drawer(ItemStack item, int count) {
+    public record Drawer(ItemStack item, int count, UUID id) {
+        public Drawer(ItemStack item, int count) {
+            this(item, count, UUID.randomUUID());
+        }
+
         public Drawer {
             item = item == null || item.isEmpty() ? ItemStack.EMPTY : item.copyWithCount(1);
-            int maximum = item.isEmpty() ? 0 : item.getMaxStackSize() * 8;
-            count = item.isEmpty() ? 0 : Math.max(0, Math.min(maximum, count));
+            id = id == null ? UUID.randomUUID() : id;
+            // Preserve legacy counts verbatim. Capacity changes must never delete saved items.
+            count = item.isEmpty() ? 0 : Math.max(0, count);
         }
     }
 }
