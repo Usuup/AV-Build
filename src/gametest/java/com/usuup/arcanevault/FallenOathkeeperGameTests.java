@@ -811,7 +811,7 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(batch = "arcanevault_oathkeeper_summons")
     public void oathkeeperHoeSummonsSpawnAroundBossAndCannotDamageTheirOwner(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer challenger = helper.makeMockServerPlayerInLevel();
@@ -827,11 +827,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         boss.setPos(summonCenter.getX() + 0.5D, summonCenter.getY(), summonCenter.getZ() + 0.5D);
         challenger.setPos(summonCenter.getX() + 20.5D, summonCenter.getY(), summonCenter.getZ() + 0.5D);
         OathkeeperStage3Service.summonUndeadForGameTest(level, boss, challenger, 2, 2);
-        int hoeSummonCount = OathkeeperStage3Service.summonCountForBossForGameTest(boss.getUUID());
-        helper.assertTrue(hoeSummonCount == 4,
-                "Hoe summon must create its requested undead retinue. count=" + hoeSummonCount
-                        + ", active=" + OathkeeperStage3Service.activeSummonCountForGameTest()
-                        + ", boss=" + boss.position() + ", floor=" + level.getBlockState(summonCenter.below()));
+        helper.assertTrue(OathkeeperStage3Service.summonCountForBossForGameTest(boss.getUUID()) == 4,
+                "Hoe summon must create its requested undead retinue.");
         helper.assertTrue(OathkeeperStage3Service.summonsSpawnAroundBossForGameTest(level, boss, challenger),
                 "Every summoned undead must spawn 2–4 blocks around the boss on safe ground, not around the player.");
         helper.assertTrue(OathkeeperStage3Service.allSummonsProtectedFromBossForGameTest(level, boss),
@@ -840,7 +837,7 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(batch = "arcanevault_oathkeeper_summons")
     public void oathreapSummonsBoundedUndeadAndCleansThemAtDuelEnd(GameTestHelper helper) {
         ServerPlayer challenger = helper.makeMockServerPlayerInLevel();
         challenger.setGameMode(GameType.SURVIVAL);
@@ -865,11 +862,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.assertTrue(OathkeeperStage3Service.summonCountForBossForGameTest(boss.getUUID()) == 4,
                 "Skeleton Summon must add exactly two Skeletons.");
         OathkeeperStage3Service.summonUndeadForGameTest(helper.getLevel(), boss, challenger, 2, 2);
-        int armyCount = OathkeeperStage3Service.summonCountForBossForGameTest(boss.getUUID());
-        helper.assertTrue(armyCount == 8,
-                "Undead Army must add two Zombies and two Skeletons. count=" + armyCount
-                        + ", active=" + OathkeeperStage3Service.activeSummonCountForGameTest()
-                        + ", boss=" + boss.position() + ", floor=" + level.getBlockState(summonCenter.below()));
+        helper.assertTrue(OathkeeperStage3Service.summonCountForBossForGameTest(boss.getUUID()) == 8,
+                "Undead Army must add two Zombies and two Skeletons.");
         helper.assertTrue(OathkeeperStage3Service.summonsAssignedToChallengerForGameTest(boss.getUUID(), challenger.getUUID()),
                 "The Oathreap retinue must be bound to the challenger UUID.");
         String summonValidation = OathkeeperStage3Service.summonLoadoutValidationForGameTest(helper.getLevel(), boss.getUUID(), challenger);

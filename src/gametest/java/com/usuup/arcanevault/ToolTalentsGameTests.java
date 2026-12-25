@@ -641,7 +641,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         h.succeed();
     }
 
-    @GameTest
+    @GameTest(batch = "arcanevault_sms_fortune")
     public void smartMineSelectorPreservesSilkTouchAndFortuneVanillaDrops(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
