@@ -873,6 +873,7 @@ public final class TalentInterfaceScreen extends Screen {
                 if (hit != null) {
                     selected = hit.holder();
                     detailScroll = 0;
+                    lockedShakeAt = 0L;
                     pulseTarget = selected;
                     pulseAt = System.currentTimeMillis();
                     if (isUnlocked(selected)) playUnlockChime();
