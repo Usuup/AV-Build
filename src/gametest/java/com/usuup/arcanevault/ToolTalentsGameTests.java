@@ -1338,7 +1338,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
             h.assertTrue(compact.size() == 3
                             && compact.get(0).getString().equals(display.title().getString())
                             && compact.get(1).getString().equals("Click to inspect details")
-                            && compact.get(2).getString().equals("Status: LOCKED")
+                            && compact.get(2).getString().equals("LOCKED")
                             && compact.stream().noneMatch(line -> line.getString().equals(display.description().getString())
                                     && !display.description().getString().isBlank()),
                     "Every Talent node must use the same three-line compact hover tooltip: " + holder.id());

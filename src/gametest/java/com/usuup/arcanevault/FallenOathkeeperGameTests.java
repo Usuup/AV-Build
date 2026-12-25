@@ -816,8 +816,16 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         ServerLevel level = helper.getLevel();
         ServerPlayer challenger = helper.makeMockServerPlayerInLevel();
         Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(level, challenger);
-        boss.setPos(0.5D, 65.0D, 0.5D);
-        challenger.setPos(20.5D, 65.0D, 0.5D);
+        BlockPos summonCenter = helper.absolutePos(new BlockPos(8, 1, 8));
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) {
+                if (x * x + z * z <= 25) {
+                    level.setBlock(summonCenter.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 3);
+                }
+            }
+        }
+        boss.setPos(summonCenter.getX() + 0.5D, summonCenter.getY(), summonCenter.getZ() + 0.5D);
+        challenger.setPos(summonCenter.getX() + 20.5D, summonCenter.getY(), summonCenter.getZ() + 0.5D);
         OathkeeperStage3Service.summonUndeadForGameTest(level, boss, challenger, 2, 2);
         helper.assertTrue(OathkeeperStage3Service.summonCountForBossForGameTest(boss.getUUID()) == 4,
                 "Hoe summon must create its requested undead retinue.");
@@ -834,10 +842,20 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         ServerPlayer challenger = helper.makeMockServerPlayerInLevel();
         challenger.setGameMode(GameType.SURVIVAL);
         challenger.getAbilities().invulnerable = false;
-        Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(helper.getLevel(), challenger);
+        ServerLevel level = helper.getLevel();
+        Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(level, challenger);
+        BlockPos summonCenter = helper.absolutePos(new BlockPos(8, 1, 8));
+        for (int x = -5; x <= 5; x++) {
+            for (int z = -5; z <= 5; z++) {
+                if (x * x + z * z <= 25) {
+                    level.setBlock(summonCenter.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 3);
+                }
+            }
+        }
+        boss.setPos(summonCenter.getX() + 0.5D, summonCenter.getY(), summonCenter.getZ() + 0.5D);
         challenger.setHealth(challenger.getMaxHealth());
         challenger.setPos(boss.getX() + 1.0D, boss.getY(), boss.getZ() + 1.0D);
-        OathkeeperStage3Service.summonUndeadForGameTest(helper.getLevel(), boss, challenger, 2, 0);
+        OathkeeperStage3Service.summonUndeadForGameTest(level, boss, challenger, 2, 0);
         helper.assertTrue(OathkeeperStage3Service.summonCountForBossForGameTest(boss.getUUID()) == 2,
                 "Zombie Summon must create exactly two adult Zombies.");
         OathkeeperStage3Service.summonUndeadForGameTest(helper.getLevel(), boss, challenger, 0, 2);
