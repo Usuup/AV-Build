@@ -2459,7 +2459,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Pure layout and state helpers were deleted together with the obsolete screen/mixin integration. The helpers are independent of `AdvancementScreen` and `AdvancementTab`, and remain part of the server-side regression-test surface.
 
 3. **Perbaikan**
-   - Restore `TalentNodeInfoPanelLayout` and `TalentNodeInfoPanelState` as pure testable models, including the compatibility `Mode` overload used by existing tests.
+   - Restore `TalentNodeInfoPanelLayout` and `TalentNodeInfoPanelState` as pure testable models, including the compatibility `Mode` overload used by existing tests. Retain `AdvancementZoomState` only as an isolated wheel-normalization helper for its deterministic GameTest; it is not referenced by the new Talent screen and no related mixin is registered.
    - Keep the actual `TalentNodeInfoPanel` screen integration, Advancement accessors, and old Advancement GUI mixins removed.
 
 4. **GameTest wajib**
