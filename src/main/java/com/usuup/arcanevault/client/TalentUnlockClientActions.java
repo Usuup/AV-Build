@@ -66,7 +66,6 @@ public final class TalentUnlockClientActions {
             requirements.progress("gui.arcanevault.talents.requirement_stored_xp", storedXp, cost);
             requirements.check(Component.translatable("gui.arcanevault.talents.requirement_vessel_level",
                     storedLevel, level - 1), hasVessel && storedLevel == level - 1);
-        }
         } else if (path.equals("talent_tree/skill/utility/magnetism")) {
             Minecraft minecraft = Minecraft.getInstance();
             boolean hasMagnet = minecraft.player != null && MagnetismService.hasMagnet(minecraft.player);

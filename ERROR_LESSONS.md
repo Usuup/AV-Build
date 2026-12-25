@@ -2471,3 +2471,24 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - Before deleting GUI-related classes, search GameTest references and distinguish pure deterministic models from runtime screen/mixin integration. Retain pure models when they still provide regression coverage.
+
+
+## AV-054 — Preserve conditional braces when removing a requirement branch
+
+1. **Gejala**
+   - Build #1304 failed to compile `TalentUnlockClientActions.java` with `illegal start of type` beginning at the Magnetism requirement branch.
+
+2. **Akar masalah**
+   - Removing the no-op Riftvault requirement branch inserted a second closing brace after the Wellspring branch, leaving the following `else if` outside the conditional chain.
+
+3. **Perbaikan**
+   - Keep the existing closing brace for the Wellspring branch and attach the Magnetism branch directly as `} else if (...)`.
+
+4. **Verifikasi wajib**
+   - Re-run Build and Fabric GameTests for release and test-100 after the correction. Do not deliver an artifact from Build #1304.
+
+5. **Hasil aktual**
+   - Build #1304 failed in both release and test-100 at the same syntax error. The one-brace correction is committed separately; final CI verification is pending.
+
+6. **Pencegahan**
+   - When deleting an `else if` branch, preserve exactly one closing brace for the preceding branch. Inspect the full surrounding conditional chain and require a clean Build before accepting the change.
