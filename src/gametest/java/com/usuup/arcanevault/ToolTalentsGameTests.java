@@ -715,11 +715,13 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         }
         h.assertTrue(fortuneSeed >= 0L,
                 "GameTest must find a deterministic seed with multiple Fortune III Gravel drops");
-        level.getRandom().setSeed(fortuneSeed);
         h.assertTrue(destroyBlockThroughGameMode(fortunePlayer, gravelTrigger),
                 "Fortune III Gravel trigger must break through the real GameMode path");
         h.assertTrue(SmartMineSelectorService.hasActiveJobForGameTest(fortunePlayer),
                 "The real destroyBlock tail must queue the connected Fortune Gravel blocks");
+        // The vanilla trigger has its own random drop roll. Reset after it breaks so
+        // the queued SMS drops consume the exact previewed Fortune III random sequence.
+        level.getRandom().setSeed(fortuneSeed);
         SmartMineSelectorService.processJobForGameTest(fortunePlayer);
         h.assertTrue(SmartMineSelectorService.hasActiveJobForGameTest(fortunePlayer)
                         && SmartMineSelectorService.getProcessedBlocksForGameTest(fortunePlayer) == 32,
