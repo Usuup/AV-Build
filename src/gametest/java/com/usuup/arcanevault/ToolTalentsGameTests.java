@@ -698,9 +698,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         for (long candidateSeed = 0L; candidateSeed < 128L; candidateSeed++) {
             level.getRandom().setSeed(candidateSeed);
             int previewFlintCount = 0;
-            for (int i = 0; i <= 48; i++) {
-                BlockPos pos = i == 0 ? gravelTrigger
-                        : gravelTrigger.offset((i - 1) % 4 + 1, 0, (i - 1) / 4);
+            for (int i = 1; i <= 48; i++) {
+                BlockPos pos = gravelTrigger.offset((i - 1) % 4 + 1, 0, (i - 1) / 4);
                 previewFlintCount += net.minecraft.world.level.block.Block.getDrops(
                                 Blocks.GRAVEL.defaultBlockState(), level, pos, null, fortunePlayer, fortuneShovel)
                         .stream()
