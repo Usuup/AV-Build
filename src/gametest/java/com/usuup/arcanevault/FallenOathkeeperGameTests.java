@@ -817,7 +817,7 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         OathkeeperStage3Service.resetSummonsForGameTest(level);
         ServerPlayer challenger = helper.makeMockServerPlayerInLevel();
         Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(level, challenger);
-        BlockPos summonCenter = helper.absolutePos(new BlockPos(8, 1, 8));
+        BlockPos summonCenter = helper.absolutePos(new BlockPos(2, 1, 2));
         for (int x = -5; x <= 5; x++) {
             for (int z = -5; z <= 5; z++) {
                 if (x * x + z * z <= 25) {
@@ -846,7 +846,7 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         ServerLevel level = helper.getLevel();
         OathkeeperStage3Service.resetSummonsForGameTest(level);
         Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(level, challenger);
-        BlockPos summonCenter = helper.absolutePos(new BlockPos(8, 1, 8));
+        BlockPos summonCenter = helper.absolutePos(new BlockPos(2, 1, 2));
         for (int x = -5; x <= 5; x++) {
             for (int z = -5; z <= 5; z++) {
                 if (x * x + z * z <= 25) {
