@@ -61,6 +61,21 @@ public final class TalentNodeTooltipFormatter {
                 summary, description, requirements, footer);
     }
 
+    /** Three-line hover hint shared by all Talent Tree nodes. */
+    public static List<Component> formatCompact(Component title) {
+        return List.of(title.copy(),
+                Component.literal("[Left Shift] Deskripsi lengkap"),
+                Component.literal("[Left Ctrl] Persyaratan & progres"));
+    }
+
+    /** Returns the complete advancement description for the Shift information panel. */
+    public static List<Component> formatDescription(AdvancementHolder holder) {
+        if (holder == null || holder.value().display().isEmpty()) {
+            return List.of(Component.literal("Tidak ada deskripsi tambahan."));
+        }
+        return List.of(holder.value().display().orElseThrow().description());
+    }
+
     public static Component formatProgressSummary(AdvancementHolder holder, AdvancementProgress progress) {
         if (holder == null) return Component.literal("Progres belum tersedia").withStyle(ChatFormatting.GRAY);
         int total = holder.value().criteria().size();
