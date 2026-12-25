@@ -49,7 +49,5 @@
   "key.category.arcanevault.utility": "Utilitas ArcaneVault",
   "key.arcanevault.open_riftvault": "Buka Riftvault",
   "gui.arcanevault.riftvault": "Riftvault",
-  "gui.arcanevault.riftvault.storage": "PENYIMPANAN RIFTVAULT",
-  "gui.arcanevault.riftvault.capacity": "%s / %s SLOT",
-  "gui.arcanevault.riftvault.player_inventory": "INVENTARIS PEMAIN"
+  "gui.arcanevault.riftvault.capacity": "%s / %s SLOT"
 }
