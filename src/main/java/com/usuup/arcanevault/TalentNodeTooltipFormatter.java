@@ -13,6 +13,20 @@ import java.util.List;
 public final class TalentNodeTooltipFormatter {
     private TalentNodeTooltipFormatter() {}
 
+    /** Compatibility data composer used by pure GameTests and panel layout checks. */
+    public static List<Component> composePanelContent(Component title, Component progress,
+                                                       Component description, List<Component> requirements,
+                                                       Component footerStatus) {
+        ArrayList<Component> result = new ArrayList<>();
+        result.add(title.copy());
+        result.add(progress.copy());
+        result.add(description.copy());
+        result.add(Component.translatable("gui.arcanevault.talents.requirements").withStyle(ChatFormatting.GOLD));
+        result.addAll(requirements);
+        result.add(footerStatus.copy());
+        return List.copyOf(result);
+    }
+
     public static boolean isTalentNodePath(String path) {
         return path != null && path.startsWith("talent_tree/");
     }
