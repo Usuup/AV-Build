@@ -5,6 +5,10 @@ import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
+import net.fabricmc.fabric.api.client.screen.v1.Screens;
+import net.minecraft.client.gui.components.Button;
+import com.usuup.arcanevault.client.AdvancementScreenLayout;
+import com.usuup.arcanevault.client.TalentInterfaceScreen;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
 import net.minecraft.client.gui.screens.MenuScreens;
@@ -20,12 +24,30 @@ public final class ArcaneVaultClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
-            if (screen instanceof AdvancementsScreen) {
+            if (screen instanceof AdvancementsScreen && !(screen instanceof TalentInterfaceScreen)) {
                 ScreenKeyboardEvents.afterKeyRelease(screen).register((releasedScreen, event) -> {
                     if (event.key() == InputConstants.KEY_LSHIFT) {
                         TalentNodeInfoPanel.handleLeftShiftReleased();
                     }
                 });
+
+                // Keep the entry point outside the expanded Advancement canvas,
+                // centered beneath its vanilla-style frame.
+                int buttonWidth = 80;
+                int buttonHeight = 20;
+                int buttonX = (scaledWidth - buttonWidth) / 2;
+                int frameBottom = (scaledHeight + AdvancementScreenLayout.windowHeight(scaledHeight)) / 2;
+                int buttonY = Math.min(frameBottom + 2, scaledHeight - buttonHeight - 2);
+
+                Screens.getWidgets(screen).add(Button.builder(
+                        Component.translatable("gui.arcanevault.talents"),
+                        button -> {
+                            var connection = client.getConnection();
+                            if (connection != null) {
+                                client.setScreen(new TalentInterfaceScreen(connection.getAdvancements(), screen));
+                            }
+                        }
+                ).bounds(buttonX, buttonY, buttonWidth, buttonHeight).build());
             }
         });
         RiftvaultClientNetworking.register();
