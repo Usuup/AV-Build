@@ -575,3 +575,12 @@ The stable baseline is recorded in [docs/RELEASE_2.9.0.md](docs/RELEASE_2.9.0.md
 - Added `ROADMAP.md` with a Work Breakdown Structure for the Riftvault inventory experience, a dedicated Talent interface, and integration/release verification.
 - Prioritized the Riftvault visual/layout repair as Phase 1; Talent Interface redesign is Phase 2.
 - Recorded UI acceptance criteria and preserved existing storage, advancement authority, and project safety constraints. Planning only; no gameplay or UI implementation changed in this documentation commit.
+
+
+## [Unreleased] — Riftvault UI Phase 1
+
+- Added visible 18×18 slot cells for every Riftvault storage slot and player inventory slot, including empty slots.
+- Separated the storage and player inventory sections with dedicated localized headings, capacity text, panel backgrounds, and a divider.
+- Moved the inventory Riftvault button outside the inventory bounds to the left edge to avoid covering crafting controls and other inventory widgets.
+- Kept the existing server-authoritative menu, storage attachment, capacity progression, and transfer behavior unchanged.
+- Updated `ROADMAP.md`: audit and the first slot/section presentation tasks are implemented; visual playtest and responsive tab integration remain pending.

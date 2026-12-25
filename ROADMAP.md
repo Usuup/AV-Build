@@ -1,6 +1,6 @@
 # ArcaneVault 3.0.0 — UI/UX Roadmap
 
-**Status:** Planned; no UI implementation is authorized by this document alone.  
+**Status:** Phase 1 implementation in progress; this document tracks approved UI work.  
 **Source branch:** `develop/3.0.0`  
 **Stable baseline:** `stable/2.9.0` is read-only and must not be modified.
 
@@ -20,15 +20,15 @@ ArcaneVault UI/UX
 |
 +-- 1. Riftvault Inventory Experience             [FIRST]
 |   |
-|   +-- 1.1 Audit current menu, screen, slot coordinates, and inventory mixins
-|   +-- 1.2 Render a visible vanilla-style background for every storage slot
+|   +-- 1.1 Audit current menu, screen, slot coordinates, and inventory mixins [x]
+|   +-- 1.2 Render a visible vanilla-style background for every storage slot [x]
 |   |       +-- Empty slots must be visible
 |   |       +-- Use a chest / ender-chest visual language; no new item or block
-|   +-- 1.3 Separate storage and player inventory visually
+|   +-- 1.3 Separate storage and player inventory visually [x]
 |   |       +-- "RIFTVAULT STORAGE" header and capacity indicator
 |   |       +-- "PLAYER INVENTORY" header
 |   |       +-- Clear divider / spacing between the two slot groups
-|   +-- 1.4 Add an inventory-side Riftvault tab
+|   +-- 1.4 Add an inventory-side Riftvault tab [in progress]
 |   |       +-- Prefer the right side when safe space exists
 |   |       +-- Do not overlap active status-effect icons or panels
 |   |       +-- Recalculate available space for different GUI scales / widths
@@ -139,4 +139,4 @@ For every implementation commit:
 5. Inspect the artifact and distinguish automated results from manual client verification.
 6. Update this roadmap's checkboxes/status and the changelog only when evidence supports the status.
 
-**Current execution status:** Phase 1 is next. No task in this roadmap is marked implemented or manually verified merely because it has been planned.
+**Current execution status:** Phase 1 is in progress. Tasks 1.1–1.3 are implemented in source and awaiting automated CI plus manual in-client visual confirmation. Task 1.4 has an initial left-side tab placement; responsive side-by-side expansion and GUI-scale/effect-panel checks remain open. No manual visual acceptance is claimed yet.

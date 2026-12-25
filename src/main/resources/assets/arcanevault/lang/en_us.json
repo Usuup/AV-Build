@@ -93,5 +93,8 @@
   "key.categories.arcanevault.broadwork": "ArcaneVault: Broadwork",
   "key.category.arcanevault.utility": "ArcaneVault Utilities",
   "key.arcanevault.open_riftvault": "Open Riftvault",
-  "gui.arcanevault.riftvault": "Riftvault"
+  "gui.arcanevault.riftvault": "Riftvault",
+  "gui.arcanevault.riftvault.storage": "RIFTVAULT STORAGE",
+  "gui.arcanevault.riftvault.capacity": "%s / %s SLOTS",
+  "gui.arcanevault.riftvault.player_inventory": "PLAYER INVENTORY"
 }
