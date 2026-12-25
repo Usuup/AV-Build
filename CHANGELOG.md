@@ -1,3 +1,13 @@
+## [Unreleased] — Wellspring I requirement evaluation and off-hand Vessel lookup (25 December 2026)
+
+### Fixed
+- Wellspring I no longer treats its structural Resource category parent as an unlock prerequisite; the four visible requirement rows now align with the server unlock contract.
+- Client progress evaluation and server XP collection/unlock now use the same shared Wellspring Vessel lookup across inventory and off-hand.
+- Added an off-hand regression GameTest proving an exact 1,500 XP reserve unlocks Wellspring I, advances the Vessel to level I, and consumes exactly 1,500 XP without consuming the Vessel.
+
+### Verified by
+- Pending synchronized AV-Build Build and Fabric GameTests.
+
 ## [Unreleased] — Requirement-aware Talent unlock controls
 
 ### Added

@@ -7,6 +7,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Prediction;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ExperienceBottleItem;
 import net.minecraft.world.item.Item;
@@ -30,6 +31,30 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
+    @GameTest
+    public void offhandWellspringVesselUsesSharedLookupAndUnlocksAtExactCost(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
+        player.setItemInHand(InteractionHand.OFF_HAND, vessel);
+
+        helper.assertTrue(WellspringVesselService.findVessel(player) == vessel,
+                "The shared Vessel lookup must find the same ItemStack in the off-hand");
+        WellspringVesselService.recordExperience(player, 1_500);
+        helper.assertTrue(WellspringVesselService.getStoredExperience(vessel) == 1_500,
+                "An off-hand Vessel must collect the exact Wellspring I XP cost");
+        helper.assertTrue(WellspringVesselService.findVessel(player) == vessel,
+                "The shared lookup must return the same off-hand Vessel after XP component updates");
+
+        helper.assertTrue(WellspringVesselService.unlock(player, wellspringNodeId(1)),
+                "Wellspring I must unlock from an off-hand Vessel containing exactly 1,500 XP");
+        helper.assertTrue(WellspringVesselService.getStoredLevel(vessel) == 1,
+                "The off-hand Vessel must retain Wellspring level I");
+        helper.assertTrue(WellspringVesselService.getStoredExperience(vessel) == 0,
+                "Unlocking Wellspring I must consume exactly 1,500 XP from the off-hand Vessel");
+        helper.assertTrue(player.getOffhandItem() == vessel,
+                "Unlocking must keep the Wellspring Vessel in the off-hand");
+        helper.succeed();
+    }
     @GameTest
     public void normalPlayerExperienceAwardsAutomaticallyFillVessel(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();

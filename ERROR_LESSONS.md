@@ -2492,3 +2492,31 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - When deleting an `else if` branch, preserve exactly one closing brace for the preceding branch. Inspect the full surrounding conditional chain and require a clean Build before accepting the change.
+
+
+## AV-055 — Wellspring I category parent counted as a false prerequisite; off-hand Vessel lookup parity
+
+1. **Gejala**
+   - Wellspring I remained at 3/4 (75%) even when a carried Wellspring Vessel contained the exact 1,500 XP cost.
+   - The Talent details panel showed a parent requirement that prevented the action button from becoming available.
+
+2. **Akar masalah**
+   - The generic manual-node evaluator counted the parent Advancement as a prerequisite for every node. Wellspring I's parent is the structural Resource category, whose criterion is intentionally impossible and is not awarded as a gameplay unlock.
+   - The server-side Wellspring handler does not require the Resource category to be unlocked; it validates Vessel presence, the expected previous Vessel level, and the stored XP threshold. The client therefore counted a condition that the server did not enforce.
+   - Client and server also had separate Vessel lookup implementations that iterated inventory slots without an explicit off-hand fallback.
+
+3. **Perbaikan**
+   - Treat Wellspring I's Resource parent as an informational category row, marked satisfied because it is structural and does not require unlocking. Wellspring II/III retain their real previous-level parent requirement.
+   - Centralize carried Vessel lookup in WellspringVesselService.findVessel(Player). Both the client evaluator and server XP/unlock handlers use this same ItemStack lookup, including an explicit Player.getOffhandItem() fallback.
+   - Keep the four visible Wellspring I rows: Resource category (no unlock prerequisite), Vessel present, stored XP 1,500/1,500, and Vessel level 0/0. The action button becomes active at 4/4 and the existing server handler consumes the 1,500 XP.
+
+4. **GameTest wajib**
+   - Verify a Vessel in a regular inventory slot is found and receives XP.
+   - Verify the same shared lookup finds a Vessel in off-hand, records exactly 1,500 XP, unlocks Wellspring I, advances the Vessel level, consumes exactly 1,500 XP, and retains the Vessel.
+   - Verify 1,499 XP still fails without changing the Vessel state.
+   - Run Build and Fabric GameTests in both release and test-100 profiles.
+
+5. **Pencegahan**
+   - Do not infer that an Advancement parent is a server unlock requirement solely because it appears in the visual tree. Compare the evaluator with the authoritative handler before counting it toward progress.
+   - Share ItemStack lookup helpers across client and server when both evaluate the same carried item state; include off-hand explicitly rather than assuming its indexing behavior.
+   - Keep the four-row progress panel and button state derived from the same RequirementStatus, so displayed percentage and click eligibility cannot diverge.

@@ -123,9 +123,9 @@ public final class WellspringVesselService {
     }
 
     /**
-     * Adds XP actually awarded to the player. Only the first Vessel in the
-     * player's inventory receives progress. A Vessel in a chest or another
-     * container does not collect XP.
+     * Adds XP actually awarded to the player. Only the first Vessel carried in
+     * the inventory or off-hand receives progress. A Vessel in a chest or
+     * another container does not collect XP.
      */
     public static void recordExperience(ServerPlayer player, int amount) {
         if (player == null || amount <= 0 || player.isRemoved()) {
@@ -390,14 +390,23 @@ public final class WellspringVesselService {
         };
     }
 
-    private static ItemStack findVessel(ServerPlayer player) {
+    /**
+     * Shared client/server lookup for the first carried Vessel. The explicit
+     * off-hand check keeps lookup consistent even if the inventory container
+     * implementation does not expose its separate off-hand list by index.
+     */
+    public static ItemStack findVessel(Player player) {
+        if (player == null) {
+            return ItemStack.EMPTY;
+        }
         for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
             ItemStack stack = player.getInventory().getItem(slot);
             if (isVessel(stack)) {
                 return stack;
             }
         }
-        return ItemStack.EMPTY;
+        ItemStack offhand = player.getOffhandItem();
+        return isVessel(offhand) ? offhand : ItemStack.EMPTY;
     }
 
     private static boolean isVessel(ItemStack stack) {

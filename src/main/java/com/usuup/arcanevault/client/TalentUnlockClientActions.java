@@ -7,7 +7,6 @@ import com.usuup.arcanevault.OathstrikeQuestClientState;
 import com.usuup.arcanevault.OathstrikeUnlockPayload;
 import com.usuup.arcanevault.RiftvaultUnlockPayload;
 import com.usuup.arcanevault.WellspringUnlockPayload;
-import com.usuup.arcanevault.WellspringVesselItem;
 import com.usuup.arcanevault.WellspringVesselService;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.advancements.AdvancementHolder;
@@ -48,12 +47,18 @@ public final class TalentUnlockClientActions {
         }
 
         RequirementBuilder requirements = new RequirementBuilder();
-        if (parentTitle != null) {
-            requirements.check(Component.translatable("gui.arcanevault.talents.requirement_parent",
-                    parentTitle), parentUnlocked);
-        }
-
         String path = holder.id().getPath();
+        if (parentTitle != null) {
+            if (path.equals("talent_tree/passive/resource/wellspring_1")) {
+                // Resource is a structural category, not an unlock prerequisite
+                // for Wellspring I; the server handler does not require it.
+                requirements.check(Component.translatable(
+                        "gui.arcanevault.talents.requirement_parent_category", parentTitle), true);
+            } else {
+                requirements.check(Component.translatable("gui.arcanevault.talents.requirement_parent",
+                        parentTitle), parentUnlocked);
+            }
+        }
         if (path.startsWith("talent_tree/passive/resource/wellspring_")) {
             int level = parseLevel(path);
             ItemStack vessel = findWellspringVessel();
@@ -149,12 +154,9 @@ public final class TalentUnlockClientActions {
 
     private static ItemStack findWellspringVessel() {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null) return ItemStack.EMPTY;
-        for (int slot = 0; slot < minecraft.player.getInventory().getContainerSize(); slot++) {
-            ItemStack stack = minecraft.player.getInventory().getItem(slot);
-            if (stack.is(WellspringVesselItem.INSTANCE)) return stack;
-        }
-        return ItemStack.EMPTY;
+        return minecraft.player == null
+                ? ItemStack.EMPTY
+                : WellspringVesselService.findVessel(minecraft.player);
     }
 
     private static int parseLevel(String path) {
