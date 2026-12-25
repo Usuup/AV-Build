@@ -607,7 +607,30 @@ public final class RiftvaultGameTests implements CustomTestMethodInvoker {
         h.succeed();
     }
 
-            @Override
+            @GameTest
+    public void riftvaultMenuShiftClickMovesAndPersistsItems(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        h.assertTrue(RiftvaultService.unlock(player, 1),
+                "The player must unlock Riftvault I before opening its menu");
+
+        player.getInventory().setItem(0, new ItemStack(Items.DIAMOND, 12));
+        RiftvaultMenu menu = new RiftvaultMenu(1, player.getInventory(), player);
+        int hotbarMenuSlot = menu.capacity() + 27;
+        ItemStack movedIntoVault = menu.quickMoveStack(player, hotbarMenuSlot);
+
+        h.assertTrue(movedIntoVault.getCount() == 12 && player.getInventory().getItem(0).isEmpty()
+                        && RiftvaultService.getData(player).slots().get(0).getCount() == 12,
+                "Shift-clicking from player inventory must move the stack into Riftvault and persist it");
+
+        ItemStack movedBack = menu.quickMoveStack(player, 0);
+        h.assertTrue(movedBack.getCount() == 12
+                        && RiftvaultService.getData(player).slots().get(0).isEmpty()
+                        && countItem(player, Items.DIAMOND) == 12,
+                "Shift-clicking from Riftvault must return the stack to player inventory without loss");
+        h.succeed();
+    }
+
+    @Override
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);
     }
