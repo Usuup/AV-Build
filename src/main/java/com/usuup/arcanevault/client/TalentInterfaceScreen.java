@@ -43,7 +43,9 @@ public final class TalentInterfaceScreen extends Screen {
     private static final int GRID_STEP = 32;
 
     private final Map<AdvancementNode, AdvancementWidget> widgets = new HashMap<>();
+    private final Map<AdvancementNode, NodePosition> positions = new HashMap<>();
     private final List<AdvancementNode> nodes = new ArrayList<>();
+    private record NodePosition(int x, int y) {}
     private AdvancementHolder selected;
     private EditBox searchBox;
     private Button allFilter;
@@ -63,7 +65,14 @@ public final class TalentInterfaceScreen extends Screen {
     private double centerWorldX, centerWorldY;
     private float zoom = 1.0F;
     private boolean dragging;
+    private int dragButton = -1;
     private double detailScroll;
+    private long openedAt = System.currentTimeMillis();
+    private long pulseAt;
+    private long lockedShakeUntil;
+    private boolean closing;
+    private long closingAt;
+    private AdvancementHolder pulseTarget;
     private int detailContentHeight;
     private int detailViewportHeight;
     private AdvancementNode hoveredNode;
@@ -100,15 +109,17 @@ public final class TalentInterfaceScreen extends Screen {
                 .bounds(x + (pillWidth + 4) * 2, toolbarY, pillWidth, 20).build());
 
         resetButton = addRenderableWidget(Button.builder(Component.translatable("gui.arcanevault.talents.reset_view"),
-                b -> resetView()).bounds(panelX + panelWidth - 100, toolbarY, 92, 20).build());
+                b -> { playUiClick(1.0F); resetView(); }).bounds(panelX + panelWidth - 100, toolbarY, 92, 20).build());
 
         int controlY = canvasY + canvasHeight - 27;
-        zoomInButton = addRenderableWidget(Button.builder(Component.literal("+"), b -> zoomAt(1.15F,
-                canvasX + 36, controlY)).bounds(canvasX + 8, controlY, 22, 20).build());
-        zoomOutButton = addRenderableWidget(Button.builder(Component.literal("−"), b -> zoomAt(1.0F / 1.15F,
-                canvasX + 36, controlY)).bounds(canvasX + 34, controlY, 22, 20).build());
+        zoomInButton = addRenderableWidget(Button.builder(Component.literal("+"), b -> {
+            playUiClick(1.08F); zoomAt(1.15F, canvasX + 36, controlY);
+        }).bounds(canvasX + 8, controlY, 22, 20).build());
+        zoomOutButton = addRenderableWidget(Button.builder(Component.literal("−"), b -> {
+            playUiClick(0.96F); zoomAt(1.0F / 1.15F, canvasX + 36, controlY);
+        }).bounds(canvasX + 34, controlY, 22, 20).build());
         recenterButton = addRenderableWidget(Button.builder(Component.translatable("gui.arcanevault.talents.center"),
-                b -> resetView()).bounds(canvasX + 60, controlY, 76, 20).build());
+                b -> { playUiClick(1.0F); resetView(); }).bounds(canvasX + 60, controlY, 76, 20).build());
 
         unlockButton = addRenderableWidget(Button.builder(Component.translatable("gui.arcanevault.talents.unlock"),
                 b -> requestSelectedUnlock()).bounds(detailX + 10, detailY + detailHeight - 30,
@@ -162,6 +173,7 @@ public final class TalentInterfaceScreen extends Screen {
         nodes.sort(Comparator.comparingDouble((AdvancementNode n) -> widgets.get(n).getY())
                 .thenComparingDouble(n -> widgets.get(n).getX())
                 .thenComparing(n -> n.holder().id().toString()));
+        reflowNodePositions();
         for (AdvancementNode node : nodes) {
             AdvancementNode parent = node.parent();
             AdvancementWidget parentWidget = parent == null ? null : widgets.get(parent);
@@ -175,6 +187,50 @@ public final class TalentInterfaceScreen extends Screen {
         fitTreeToViewport();
     }
 
+    private void reflowNodePositions() {
+        positions.clear();
+        Map<Integer, List<AdvancementNode>> layers = new java.util.TreeMap<>();
+        for (AdvancementNode node : nodes) {
+            int originalLayer = Math.round(widgets.get(node).getY() / 32.0F);
+            layers.computeIfAbsent(originalLayer, ignored -> new ArrayList<>()).add(node);
+        }
+        int layerIndex = 0;
+        for (List<AdvancementNode> layer : layers.values()) {
+            layer.sort(Comparator.comparingInt((AdvancementNode n) -> widgets.get(n).getX())
+                    .thenComparing(n -> n.holder().id().toString()));
+            int cursor = 0;
+            int[] xs = new int[layer.size()];
+            for (int i = 0; i < layer.size(); i++) {
+                AdvancementNode node = layer.get(i);
+                int desired = widgets.get(node).getX();
+                int min = i == 0 ? desired : cursor + 42;
+                xs[i] = Math.max(desired, min);
+                cursor = xs[i] + nodeSize(node);
+            }
+            int minX = xs.length == 0 ? 0 : xs[0];
+            int maxX = xs.length == 0 ? 0 : xs[xs.length - 1] + nodeSize(layer.get(layer.size() - 1));
+            int shift = (minX + maxX) / 2;
+            for (int i = 0; i < layer.size(); i++) {
+                AdvancementNode node = layer.get(i);
+                positions.put(node, new NodePosition(xs[i] - shift, layerIndex * 54));
+            }
+            layerIndex++;
+        }
+    }
+
+    private int nodeX(AdvancementNode node) {
+        NodePosition p = positions.get(node);
+        int x = p == null ? widgets.get(node).getX() : p.x();
+        if (selected != null && selected.equals(node.holder()) && System.currentTimeMillis() < lockedShakeUntil)
+            x += (int) Math.round(Math.sin(System.currentTimeMillis() * 0.09D) * 2.0D);
+        return x;
+    }
+
+    private int nodeY(AdvancementNode node) {
+        NodePosition p = positions.get(node);
+        return p == null ? widgets.get(node).getY() : p.y();
+    }
+
     private void layoutBounds(double[] bounds) {
         bounds[0] = Double.MAX_VALUE;
         bounds[1] = Double.MAX_VALUE;
@@ -183,10 +239,10 @@ public final class TalentInterfaceScreen extends Screen {
         for (AdvancementNode node : nodes) {
             AdvancementWidget widget = widgets.get(node);
             int size = nodeSize(node);
-            bounds[0] = Math.min(bounds[0], widget.getX());
-            bounds[1] = Math.min(bounds[1], widget.getY());
-            bounds[2] = Math.max(bounds[2], widget.getX() + size);
-            bounds[3] = Math.max(bounds[3], widget.getY() + size);
+            bounds[0] = Math.min(bounds[0], nodeX(node));
+            bounds[1] = Math.min(bounds[1], nodeY(node));
+            bounds[2] = Math.max(bounds[2], nodeX(node) + size);
+            bounds[3] = Math.max(bounds[3], nodeY(node) + size + (nodeSize(node) == ROOT_SIZE || zoom >= 0.75F ? 22 : 0));
         }
     }
 
@@ -256,6 +312,7 @@ public final class TalentInterfaceScreen extends Screen {
     }
 
     private void setFilter(Filter next) {
+        playUiClick(1.0F);
         filter = next;
         updateFilterButtons();
     }
@@ -316,6 +373,22 @@ public final class TalentInterfaceScreen extends Screen {
         return canvasY + canvasHeight / 2.0D + panY - centerWorldY * zoom;
     }
 
+    private double[] screenToWorld(double x, double y) {
+        return new double[]{(x - originX()) / zoom, (y - originY()) / zoom};
+    }
+
+    private void playUiClick(float pitch) {
+        if (minecraft.player != null) minecraft.player.playSound(net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 0.28F, pitch);
+    }
+
+    private void playUnlockChime() {
+        if (minecraft.player != null) minecraft.player.playSound(net.minecraft.sounds.SoundEvents.EXPERIENCE_ORB_PICKUP, 0.30F, 1.3F);
+    }
+
+    private void playLockedSound() {
+        if (minecraft.player != null) minecraft.player.playSound(net.minecraft.sounds.SoundEvents.VILLAGER_NO, 0.20F, 0.72F);
+    }
+
     private boolean canvasContains(double x, double y) {
         return x >= canvasX && y >= canvasY && x < canvasX + canvasWidth && y < canvasY + canvasHeight;
     }
@@ -326,14 +399,15 @@ public final class TalentInterfaceScreen extends Screen {
 
     private AdvancementNode nodeAt(double mouseX, double mouseY) {
         if (!canvasContains(mouseX, mouseY)) return null;
-        double worldX = (mouseX - originX()) / zoom;
-        double worldY = (mouseY - originY()) / zoom;
+        double[] world = screenToWorld(mouseX, mouseY);
+        double worldX = world[0];
+        double worldY = world[1];
         for (int i = nodes.size() - 1; i >= 0; i--) {
             AdvancementNode node = nodes.get(i);
             AdvancementWidget widget = widgets.get(node);
             int size = nodeSize(node);
-            if (widget != null && worldX >= widget.getX() && worldY >= widget.getY()
-                    && worldX < widget.getX() + size && worldY < widget.getY() + size) return node;
+            if (widget != null && worldX >= nodeX(node) && worldY >= nodeY(node)
+                    && worldX < nodeX(node) + size && worldY < nodeY(node) + size) return node;
         }
         return null;
     }
@@ -341,8 +415,9 @@ public final class TalentInterfaceScreen extends Screen {
     private void zoomAt(float multiplier, double mouseX, double mouseY) {
         float next = (float) Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, zoom * multiplier));
         if (next == zoom) return;
-        double worldX = (mouseX - originX()) / zoom;
-        double worldY = (mouseY - originY()) / zoom;
+        double[] world = screenToWorld(mouseX, mouseY);
+        double worldX = world[0];
+        double worldY = world[1];
         zoom = next;
         panX = mouseX - canvasX - canvasWidth / 2.0D - (worldX - centerWorldX) * zoom;
         panY = mouseY - canvasY - canvasHeight / 2.0D - (worldY - centerWorldY) * zoom;
@@ -375,6 +450,11 @@ public final class TalentInterfaceScreen extends Screen {
         extractZoomHud(graphics);
         extractChromeOverlay(graphics);
         super.extractRenderState(graphics, mouseX, mouseY, partialTick);
+        long now = System.currentTimeMillis();
+        float progress = Math.min(1.0F, Math.max(0.0F, (now - (closing ? closingAt : openedAt)) / 200.0F));
+        float eased = 1.0F - (1.0F - progress) * (1.0F - progress);
+        int alpha = closing ? (int) ((1.0F - eased) * 110.0F) : (int) ((1.0F - eased) * 90.0F);
+        if (alpha > 0) graphics.fill(0, 0, width, height, (alpha << 24));
         if (hoveredNode != null && canvasContains(mouseX, mouseY)) {
             Component title = hoveredNode.holder().value().display()
                     .map(d -> d.title()).orElse(Component.translatable("gui.arcanevault.talents"));
@@ -397,6 +477,7 @@ public final class TalentInterfaceScreen extends Screen {
         super.tick();
         updateFilterButtons();
         updateUnlockButton();
+        if (closing && System.currentTimeMillis() - closingAt >= 200L) minecraft.gui.setScreen(null);
     }
 
     private void extractCanvas(GuiGraphicsExtractor graphics, int mouseX, int mouseY) {
@@ -441,8 +522,8 @@ public final class TalentInterfaceScreen extends Screen {
         AdvancementWidget from = widgets.get(parent);
         AdvancementWidget to = widgets.get(node);
         int fromSize = nodeSize(parent), toSize = nodeSize(node);
-        int x1 = from.getX() + fromSize / 2, y1 = from.getY() + fromSize / 2;
-        int x2 = to.getX() + toSize / 2, y2 = to.getY() + toSize / 2;
+        int x1 = nodeX(parent) + fromSize / 2, y1 = nodeY(parent) + fromSize / 2;
+        int x2 = nodeX(node) + toSize / 2, y2 = nodeY(node) + toSize / 2;
         drawConnector(graphics, x1, y1, x2, y2, 2, unlockedRoute ? GOLD : 0xFF515A68);
 
     }
@@ -468,7 +549,7 @@ public final class TalentInterfaceScreen extends Screen {
     private void extractNode(GuiGraphicsExtractor g, AdvancementNode node, boolean hovered) {
         AdvancementWidget widget = widgets.get(node);
         if (widget == null) return;
-        int x = widget.getX(), y = widget.getY(), size = nodeSize(node);
+        int x = nodeX(node), y = nodeY(node), size = nodeSize(node);
         boolean unlocked = isUnlocked(node.holder());
         boolean available = isAvailable(node);
         boolean selectedNode = selected != null && selected.equals(node.holder());
@@ -506,16 +587,24 @@ public final class TalentInterfaceScreen extends Screen {
             g.text(Minecraft.getInstance().font, Component.literal(roman),
                     x + size - 9, y + size - 8, GOLD, false);
         }
-        if (nodeSize(node) == ROOT_SIZE) {
+        if (nodeSize(node) == ROOT_SIZE || zoom >= 0.75F) {
             String label = node.holder().id().getPath().equals("talent_tree/root") ? "ROOT"
-                    : node.holder().id().getPath().substring("talent_tree/".length()).toUpperCase(Locale.ROOT);
-            Component text = Component.literal(label);
-            g.centeredText(Minecraft.getInstance().font, text, x + size / 2, y + size + 3, visible ? TEXT : MUTED);
+                    : node.holder().id().getPath().substring("talent_tree/".length()).replace('_', ' ').toUpperCase(Locale.ROOT);
+            List<FormattedCharSequence> labelLines = Minecraft.getInstance().font.split(Component.literal(label), 76);
+            int labelY = y + size + 3;
+            for (FormattedCharSequence line : labelLines) {
+                g.centeredText(Minecraft.getInstance().font, line, x + size / 2, labelY, visible ? TEXT : MUTED);
+                labelY += 9;
+            }
         }
         if (!visible) g.fill(x, y, x + size, y + size, 0x770D0F14);
         if (selectedNode || hovered) {
+            long age = System.currentTimeMillis() - pulseAt;
+            float pulse = pulseTarget != null && pulseTarget.equals(node.holder()) && age >= 0 && age < 220
+                    ? 1.0F - age / 220.0F : 0.0F;
+            int glow = (int) (Math.max(0.0F, pulse) * 150.0F);
             g.outline(x - 2, y - 2, size + 4, size + 4, selectedNode ? GOLD : 0xFFE9EDF5);
-            g.outline(x - 3, y - 3, size + 6, size + 6, selectedNode ? 0x99E5B84B : 0x6683D9F2);
+            g.outline(x - 3, y - 3, size + 6, size + 6, selectedNode ? (glow << 24) | 0x00E5B84B : 0x6683D9F2);
         }
     }
 
@@ -637,30 +726,39 @@ public final class TalentInterfaceScreen extends Screen {
 
     private void requestSelectedUnlock() {
         if (selected == null || isUnlocked(selected)) return;
+        playUiClick(1.0F);
         TalentUnlockClientActions.request(selected);
+        pulseTarget = selected;
+        pulseAt = System.currentTimeMillis();
     }
 
     @Override
     public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-        if (super.mouseClicked(event, doubleClick)) return true;
         if (canvasContains(event.x(), event.y())) {
             if (event.button() == 0) {
                 AdvancementNode hit = nodeAt(event.x(), event.y());
                 if (hit != null) {
                     selected = hit.holder();
                     detailScroll = 0;
+                    pulseTarget = selected;
+                    pulseAt = System.currentTimeMillis();
+                    if (isUnlocked(selected)) playUnlockChime();
+                    else if (isAvailable(hit)) playUiClick(1.0F);
+                    else { playLockedSound(); lockedShakeUntil = System.currentTimeMillis() + 180L; }
                     updateUnlockButton();
-                } else dragging = true;
+                } else { dragging = true; dragButton = 0; }
                 return true;
             }
+            if (event.button() == 2) { dragging = true; dragButton = 2; return true; }
             return true;
         }
+        if (super.mouseClicked(event, doubleClick)) return true;
         return false;
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent event, double dx, double dy) {
-        if (dragging && event.button() == 0) {
+        if (dragging && event.button() == dragButton) {
             panX += dx;
             panY += dy;
             return true;
@@ -670,7 +768,7 @@ public final class TalentInterfaceScreen extends Screen {
 
     @Override
     public boolean mouseReleased(MouseButtonEvent event) {
-        dragging = false;
+        if (event.button() == dragButton) { dragging = false; dragButton = -1; }
         return super.mouseReleased(event);
     }
 
@@ -682,7 +780,9 @@ public final class TalentInterfaceScreen extends Screen {
             return true;
         }
         if (canvasContains(mouseX, mouseY)) {
-            zoomAt(scrollY > 0 ? 1.12F : 1.0F / 1.12F, mouseX, mouseY);
+            if (Screen.hasControlDown()) zoomAt(scrollY > 0 ? 1.12F : 1.0F / 1.12F, mouseX, mouseY);
+            else if (Screen.hasShiftDown()) panX += scrollY * 24.0D;
+            else panY += scrollY * 24.0D;
             return true;
         }
         return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
@@ -690,14 +790,18 @@ public final class TalentInterfaceScreen extends Screen {
 
     @Override
     public void onClose() {
+        if (closing) return;
         dragging = false;
-        minecraft.gui.setScreen(null);
+        dragButton = -1;
+        closing = true;
+        closingAt = System.currentTimeMillis();
     }
 
     @Override
     public void removed() {
         super.removed();
         dragging = false;
+        dragButton = -1;
         TalentNodeInfoPanel.clearSelection();
         TalentHoverTracker.clear();
     }
