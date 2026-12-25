@@ -262,7 +262,6 @@ public final class ToolTalentsService {
 
             tryReplantTree(level, plantingPositions, originState, drops);
             spawnAtOrigin(level, origin, drops);
-            HoardholdService.recordProcessedBlocks(player, processedBlocks);
         } finally {
             BlockBreakingToolDurability.finishJob(player);
         }
@@ -327,7 +326,6 @@ public final class ToolTalentsService {
                 enqueueOreNeighbors(level, pos, ore, frontier, visited);
             }
         } finally {
-            HoardholdService.recordProcessedBlocks(player, processedBlocks);
             BlockBreakingToolDurability.finishJob(player);
         }
     }
@@ -386,7 +384,6 @@ public final class ToolTalentsService {
         }
 
         spawnAtOrigin(level, origin, drops);
-        HoardholdService.recordProcessedBlocks(player, processedBlocks);
     }
 
     private static int harvestVerticalPlant(ServerLevel level, ServerPlayer player, BlockPos base,
@@ -693,7 +690,7 @@ public final class ToolTalentsService {
                 int amount = Math.min(remaining.getCount(), remaining.getMaxStackSize());
                 ItemStack split = remaining.split(amount);
                 ItemEntity entity = new ItemEntity(level, at.x, at.y, at.z, split);
-                HoardholdService.markEligibleDrop(entity);
+                GroundItemClumpService.markDistinctDrop(entity);
                 level.addFreshEntity(entity);
             }
         }

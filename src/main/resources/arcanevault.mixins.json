@@ -33,7 +33,6 @@
     "LivingEntityBastionMixin",
     "ItemEntityMagnetismMixin",
     "ExperienceOrbMagnetismMixin",
-    "ServerPlayerMagnetismDropMixin",
     "BlockItemTreeProtectionMixin",
     "ServerPlayerGameModeDestroyBlockMixin",
     "BlockStateBroadworkMiningMixin",

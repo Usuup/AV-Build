@@ -29,7 +29,7 @@ import java.util.UUID;
 /** Server-authoritative ground-item clumps with vanilla-valid visible stacks. */
 public final class GroundItemClumpService {
     public static final int MAX_CLUMP_COUNT = 512;
-    private static final String HOARDHOLD_TAG = "arcanevault_hoardhold_material";
+    private static final String DISTINCT_DROP_TAG = "arcanevault_distinct_drop";
     private static final Map<Integer, Set<ServerPlayer>> TRACKING_PLAYERS = new HashMap<>();
     public static final AttachmentType<Integer> TOTAL_COUNT = AttachmentRegistry.createPersistent(
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "ground_item_clump_count"), Codec.INT);
@@ -112,13 +112,13 @@ public final class GroundItemClumpService {
                         stack.copyWithCount(1));
                 extra.setTarget(target(entity));
                 if (entity.getOwner() != null) extra.setThrower(entity.getOwner());
-                if (isHoardholdEligible(entity)) markHoardholdEligible(extra);
+                if (isDistinctDrop(entity)) markDistinctDrop(extra);
                 entity.level().addFreshEntity(extra);
             }
             return;
         }
 
-        boolean hoardholdEligible = isHoardholdEligible(entity);
+        boolean distinctDrop = isDistinctDrop(entity);
         int firstPile = Math.min(MAX_CLUMP_COUNT, total);
         entity.setItem(stack.copyWithCount(max));
         entity.setAttached(TOTAL_COUNT, firstPile);
@@ -132,7 +132,7 @@ public final class GroundItemClumpService {
                     stack.copyWithCount(Math.min(pileCount, max)));
             extra.setTarget(target(entity));
             if (entity.getOwner() != null) extra.setThrower(entity.getOwner());
-            if (hoardholdEligible) markHoardholdEligible(extra);
+            if (distinctDrop) markDistinctDrop(extra);
             extra.setAttached(TOTAL_COUNT, pileCount);
             ((ItemEntityClumpAccess) extra).arcanevault$setSyncedClumpCount(pileCount);
             entity.level().addFreshEntity(extra);
@@ -184,7 +184,7 @@ public final class GroundItemClumpService {
             ItemStack otherStack = other.getItem();
             if (otherStack.getMaxStackSize() <= 1 || currentStack.getMaxStackSize() <= 1) continue;
             if (!Objects.equals(target(entity), target(other))) continue;
-            if (isHoardholdEligible(entity) != isHoardholdEligible(other)) continue;
+            if (isDistinctDrop(entity) != isDistinctDrop(other)) continue;
             if (!ItemStack.isSameItemSameComponents(currentStack, otherStack)) continue;
             int sourceCount = totalCount(other);
             int moved = Math.min(MAX_CLUMP_COUNT - current, sourceCount);
@@ -201,6 +201,29 @@ public final class GroundItemClumpService {
         if (max <= 1) return false;
         int total = totalCount(entity);
         return total > max;
+    }
+
+    /** Inserts into the 36 vanilla main-inventory slots, preserving vanilla pickup capacity. */
+    private static int insertIntoMainInventory(ServerPlayer player, ItemStack offered) {
+        if (player == null || offered == null || offered.isEmpty()) return 0;
+        int initial = offered.getCount();
+        var inventory = player.getInventory();
+        for (int slot = 0; slot < 36 && !offered.isEmpty(); slot++) {
+            ItemStack existing = inventory.getItem(slot);
+            if (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, offered)) continue;
+            int space = existing.getMaxStackSize() - existing.getCount();
+            int moved = Math.min(Math.max(0, space), offered.getCount());
+            if (moved <= 0) continue;
+            existing.grow(moved);
+            offered.shrink(moved);
+        }
+        for (int slot = 0; slot < 36 && !offered.isEmpty(); slot++) {
+            if (!inventory.getItem(slot).isEmpty()) continue;
+            int moved = Math.min(offered.getCount(), offered.getMaxStackSize());
+            inventory.setItem(slot, offered.copyWithCount(moved));
+            offered.shrink(moved);
+        }
+        return initial - offered.getCount();
     }
 
     /** Returns true when custom handling owns this pickup attempt. */
@@ -220,7 +243,7 @@ public final class GroundItemClumpService {
             ItemStack attempt = template.copyWithCount(amount);
             int moved;
             if (player instanceof ServerPlayer serverPlayer) {
-                moved = HoardholdService.insertIntoMainInventory(serverPlayer, attempt);
+                moved = insertIntoMainInventory(serverPlayer, attempt);
             } else {
                 player.getInventory().add(attempt);
                 moved = amount - (attempt.isEmpty() ? 0 : attempt.getCount());
@@ -269,7 +292,7 @@ public final class GroundItemClumpService {
                 && destination.getItem().getMaxStackSize() > 1) {
             setTotalCount(destination, total);
         }
-        if (isHoardholdEligible(source)) markHoardholdEligible(destination);
+        if (isDistinctDrop(source)) markDistinctDrop(destination);
     }
 
     public static boolean canPlayerPickup(ItemEntity entity, Player player) {
@@ -282,16 +305,16 @@ public final class GroundItemClumpService {
         return ((ItemEntityClumpAccess) entity).arcanevault$getTarget();
     }
 
-    public static void markHoardholdEligible(ItemEntity entity) {
-        if (entity != null) entity.addTag(HOARDHOLD_TAG);
+    public static void markDistinctDrop(ItemEntity entity) {
+        if (entity != null) entity.addTag(DISTINCT_DROP_TAG);
     }
 
-    public static boolean isHoardholdEligible(ItemEntity entity) {
-        return entity != null && entity.entityTags().contains(HOARDHOLD_TAG);
+    public static boolean isDistinctDrop(ItemEntity entity) {
+        return entity != null && entity.entityTags().contains(DISTINCT_DROP_TAG);
     }
 
     public static void spawnClump(ServerLevel level, double x, double y, double z,
-                                  ItemStack template, int count, boolean hoardholdEligible) {
+                                  ItemStack template, int count, boolean distinctDrop) {
         if (level == null || template == null || template.isEmpty() || count <= 0) return;
         int max = template.getMaxStackSize();
         int remaining = count;
@@ -301,7 +324,7 @@ public final class GroundItemClumpService {
                     : Math.min(max, remaining);
             int visible = Math.min(amount, max);
             ItemEntity entity = new ItemEntity(level, x, y, z, template.copyWithCount(visible));
-            if (hoardholdEligible && max > 1) markHoardholdEligible(entity);
+            if (distinctDrop && max > 1) markDistinctDrop(entity);
             if (isEnabled() && max > 1) setTotalCount(entity, amount);
             level.addFreshEntity(entity);
             remaining -= amount;
