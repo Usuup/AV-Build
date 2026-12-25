@@ -55,3 +55,10 @@ GameTests cover the seven-level progression, per-item 2x..8x capacities for 64- 
 - The renderer submits its billboard text with `Font.DisplayMode.SEE_THROUGH` and `LightCoordsUtil.FULL_BRIGHT`, then submits a separate `0x40000000` translucent black background behind the text. Styled name and quantity remain opaque white/gold, and no entity shadow or block-light multiplier is applied.
 
 - Final CI: Build #1199 SUCCESS; GameTests #1045 SUCCESS with 269/269 required tests passing in both release and test-100 profiles.
+
+
+### Hoardhold inventory-conservation verification
+
+- Source implementation commit `db81b3ee4d832a11eea32ee2338410a4cef0dc20`; AV-Build mirror implementation commit `9cf22b86af815f5bee7f7fefd6ca3213931927ce`.
+- Build #1237 passed release and test-100. Fabric GameTests #1083 passed 285/285 required tests in both profiles.
+- Manual inventory GUI interactions, multiplayer contention, and real save/reload migration remain separate client/runtime checks.
