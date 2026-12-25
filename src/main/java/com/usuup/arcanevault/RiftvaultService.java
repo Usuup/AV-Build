@@ -8,6 +8,7 @@ import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.SimpleMenuProvider;
 
 /** Server-authoritative Riftvault unlock progression and persistent personal storage. */
 public final class RiftvaultService {
@@ -24,8 +25,12 @@ public final class RiftvaultService {
 
     public static void register() {
         PayloadTypeRegistry.serverboundPlay().register(RiftvaultUnlockPayload.TYPE, RiftvaultUnlockPayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(RiftvaultOpenPayload.TYPE, RiftvaultOpenPayload.CODEC);
+        PayloadTypeRegistry.clientboundPlay().register(RiftvaultMenuDataPayload.TYPE, RiftvaultMenuDataPayload.CODEC);
         ServerPlayNetworking.registerGlobalReceiver(RiftvaultUnlockPayload.TYPE,
                 (payload, context) -> unlock(context.player(), payload.requestedLevel()));
+        ServerPlayNetworking.registerGlobalReceiver(RiftvaultOpenPayload.TYPE,
+                (payload, context) -> open(context.player()));
     }
 
     private static Identifier nodeId(int level) {
@@ -65,6 +70,21 @@ public final class RiftvaultService {
         RiftvaultPlayerData current = getData(player);
         RiftvaultPlayerData resized = current.withCapacity(getCapacity(player));
         if (!resized.equals(current)) player.setAttached(PLAYER_DATA, resized);
+    }
+
+
+    public static void open(ServerPlayer player) {
+        if (player == null || player.isRemoved()) return;
+        int capacity = getCapacity(player);
+        if (capacity <= 0) {
+            player.sendSystemMessage(Component.literal("Riftvault terkunci. Buka node Riftvault I di Talent Tree terlebih dahulu."), true);
+            return;
+        }
+        if (!ServerPlayNetworking.canSend(player, RiftvaultMenuDataPayload.TYPE)) return;
+        ServerPlayNetworking.send(player, new RiftvaultMenuDataPayload(capacity));
+        player.openMenu(new SimpleMenuProvider(
+                (containerId, inventory, owner) -> new RiftvaultMenu(containerId, inventory, player),
+                Component.literal("Riftvault")));
     }
 
     public static boolean unlock(ServerPlayer player, int requestedLevel) {

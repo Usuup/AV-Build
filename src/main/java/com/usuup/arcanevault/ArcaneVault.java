@@ -46,6 +46,7 @@ public final class ArcaneVault implements ModInitializer {
         MagnetismItems.register();
         WellspringVesselService.register();
         GroundItemClumpService.register();
+        RiftvaultMenu.register();
         RiftvaultService.register();
         
 
