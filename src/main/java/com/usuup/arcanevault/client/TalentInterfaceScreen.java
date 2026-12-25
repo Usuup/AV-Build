@@ -66,7 +66,7 @@ public final class TalentInterfaceScreen extends Screen {
 
     /** Compatibility hook for old client-only helpers; this is not an Advancement screen. */
     public static boolean isActive() {
-        return Minecraft.getInstance().screen instanceof TalentInterfaceScreen;
+        return Minecraft.getInstance().gui.screen() instanceof TalentInterfaceScreen;
     }
 
     @Override

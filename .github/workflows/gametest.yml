@@ -126,7 +126,7 @@ jobs:
             fcc9c1c1877d0bc64ba0773884bfbd59fada4613) ;;
             49859104a6eea242b54f4412caa9abe0b18a5074|00264bac171e1382b1c3349d0201740f4c94f3b5|3c8cfa8e9f46f09e8c808d66640682b833238b45|bef08a8118478a8b9549d01ee9b63f7e01e1b072|af0b8496828887ab9edaf900348ecb2a9a891fc1|961541e9bc9dd925bf549fcfd2e9d1b3656b7e53) ;;
             8aaa19317eee84fb29c1372a6d145826bb449af6) ;;
-            7af6ad12be7e0cdfcb6907ec2e9747dd859ed5ae|c64e1d0c0fe3e3dc03f012bdcc4c89ba7378b603|d92cec99bd1fc5e3a2c73313bca59fe2ba653451|26ee5cefabc1b0bad021981425d3072931e0ac34|f936cd3cfc5b98524fa69f974842d18d38737855|89df1dbb988da9cdd1baacb5502bccc65ecc9499) ;;
+            7af6ad12be7e0cdfcb6907ec2e9747dd859ed5ae|c64e1d0c0fe3e3dc03f012bdcc4c89ba7378b603|d92cec99bd1fc5e3a2c73313bca59fe2ba653451|26ee5cefabc1b0bad021981425d3072931e0ac34|f936cd3cfc5b98524fa69f974842d18d38737855|89df1dbb988da9cdd1baacb5502bccc65ecc9499|8c2d82ae119bcecf97d94bd45d2299c886ecb6e9) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Restore custom Oathkeeper arena template

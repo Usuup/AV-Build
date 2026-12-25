@@ -23,9 +23,9 @@ public final class TalentClientInput {
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openTalentInterface.consumeClick()) {
                 if (client.player == null) continue;
-                if (client.screen instanceof TalentInterfaceScreen) {
+                if (client.gui.screen() instanceof TalentInterfaceScreen) {
                     client.gui.setScreen(null);
-                } else if (client.screen == null) {
+                } else if (client.gui.screen() == null) {
                     client.gui.setScreen(new TalentInterfaceScreen());
                 }
                 // Ignore K while another screen or container is open.
