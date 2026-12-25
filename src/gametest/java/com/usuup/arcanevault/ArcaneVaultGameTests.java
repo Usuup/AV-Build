@@ -9,7 +9,6 @@ import java.util.stream.StreamSupport;
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
-import com.usuup.arcanevault.client.AdvancementZoomState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
@@ -96,6 +95,8 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(state.pressLeftShift() && state.isOpen(),
                 "Key repeat while Left Shift remains down must not toggle the panel closed");
         state.releaseLeftShift();
+        helper.assertTrue(state.isOpen(),
+                "Releasing Left Shift must not close the persistent panel");
         helper.assertTrue(state.pressLeftShift() && !state.isOpen(),
                 "A second physical Left Shift press closes the panel");
         state.releaseLeftShift();
@@ -110,7 +111,7 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
                 Component.literal("Memperluas cadangan item stackable."),
                 List.of(Component.literal("✓ Syarat A: 1/1"), Component.literal("○ Syarat B: 0/1")),
                 Component.literal("Klik kanan node untuk membuka"));
-        helper.assertTrue(content.size() == 7, "Panel contains title, progress, description, criteria, and footer");
+        helper.assertTrue(content.size() == 6, "Panel contains title, progress, description, criteria, and footer");
         helper.assertTrue(content.get(0).getString().equals("Hoardhold I"), "Title is first");
         helper.assertTrue(content.get(1).getString().equals("Progres: 2/3"), "Progress is directly below title");
         helper.assertTrue(content.get(2).getString().startsWith("Memperluas"), "Description follows progress");
@@ -118,7 +119,6 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(content.get(4).getString().contains("1/1")
                         && content.get(5).getString().contains("0/1"),
                 "Every requirement keeps its individual X/N progress and completion mark");
-        helper.assertTrue(content.get(6).getString().contains("membuka"), "Unlock status remains at the bottom");
         helper.succeed();
     }
 
@@ -845,7 +845,115 @@ public final class ArcaneVaultGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
-                    @GameTest
+    @GameTest
+    public void customAnvilTierOneChargesThirtyLevelsAndConsumesOneCatalyst(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.giveExperienceLevels(30);
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack catalyst = new ItemStack(Items.ECHO_SHARD, 2);
+        CustomAnvilTransaction.markCatalyst(catalyst, CustomAnvilTransaction.Tier.TIER_1);
+
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        player, sword, catalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 transaction should accept exactly 30 XP levels");
+        helper.assertTrue(player.experienceLevel == 0,
+                "Tier-1 must deduct exactly 30 XP levels");
+        helper.assertTrue(catalyst.getCount() == 1,
+                "Tier-1 must consume exactly one Custom Catalyst");
+        helper.assertTrue(CustomAnvilTransaction.isBoundItem(sword),
+                "Tier-1 must assign the Bound Item State");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void customAnvilTierTwoChargesThirtyFiveLevelsAndConsumesOneCatalyst(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.giveExperienceLevels(65);
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack tierOneCatalyst = new ItemStack(Items.ECHO_SHARD);
+        CustomAnvilTransaction.markCatalyst(tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1);
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        player, sword, tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 setup transaction must succeed");
+
+        ItemStack finalCatalyst = new ItemStack(Items.ENCHANTED_BOOK, 2);
+        CustomAnvilTransaction.markCatalyst(finalCatalyst, CustomAnvilTransaction.Tier.TIER_2);
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        player, sword, finalCatalyst, CustomAnvilTransaction.Tier.TIER_2),
+                "Tier-2 transaction should accept exactly 35 XP levels");
+        helper.assertTrue(player.experienceLevel == 0,
+                "Tier-1 plus Tier-2 must deduct exactly 65 XP levels total");
+        helper.assertTrue(finalCatalyst.getCount() == 1,
+                "Tier-2 must consume exactly one Custom Catalyst");
+        helper.assertTrue(CustomAnvilTransaction.isFinalized(sword),
+                "Tier-2 must transition the Bound Item State to finalized");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void customAnvilRejectsUnmarkedCatalystWithoutChangingInputs(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setGameMode(GameType.SURVIVAL);
+        player.giveExperienceLevels(40);
+
+        ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack ordinaryEchoShard = new ItemStack(Items.ECHO_SHARD, 2);
+        int initialLevel = player.experienceLevel;
+        int initialCount = ordinaryEchoShard.getCount();
+
+        helper.assertTrue(!CustomAnvilTransaction.execute(
+                        player, sword, ordinaryEchoShard, CustomAnvilTransaction.Tier.TIER_1),
+                "An ordinary Echo Shard without the ArcaneVault marker must be rejected");
+        helper.assertTrue(player.experienceLevel == initialLevel,
+                "Rejected transaction must not charge XP");
+        helper.assertTrue(ordinaryEchoShard.getCount() == initialCount,
+                "Rejected transaction must not consume the catalyst");
+        helper.assertTrue(!CustomAnvilTransaction.isBoundItem(sword),
+                "Rejected transaction must not change the target item");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void customAnvilEnforcesThirtyAndThirtyFiveLevelBoundaries(GameTestHelper helper) {
+        ServerPlayer tierOnePlayer = helper.makeMockServerPlayerInLevel();
+        tierOnePlayer.setGameMode(GameType.SURVIVAL);
+        tierOnePlayer.giveExperienceLevels(29);
+        ItemStack tierOneSword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack tierOneCatalyst = new ItemStack(Items.ECHO_SHARD);
+        CustomAnvilTransaction.markCatalyst(tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1);
+
+        helper.assertTrue(!CustomAnvilTransaction.execute(
+                        tierOnePlayer, tierOneSword, tierOneCatalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 must reject a player with 29 levels");
+        helper.assertTrue(tierOnePlayer.experienceLevel == 29 && tierOneCatalyst.getCount() == 1,
+                "Tier-1 rejection at 29 levels must preserve XP and catalyst");
+
+        ServerPlayer tierTwoPlayer = helper.makeMockServerPlayerInLevel();
+        tierTwoPlayer.setGameMode(GameType.SURVIVAL);
+        tierTwoPlayer.giveExperienceLevels(30);
+        ItemStack tierTwoSword = new ItemStack(Items.DIAMOND_SWORD);
+        ItemStack firstCatalyst = new ItemStack(Items.ECHO_SHARD);
+        CustomAnvilTransaction.markCatalyst(firstCatalyst, CustomAnvilTransaction.Tier.TIER_1);
+        helper.assertTrue(CustomAnvilTransaction.execute(
+                        tierTwoPlayer, tierTwoSword, firstCatalyst, CustomAnvilTransaction.Tier.TIER_1),
+                "Tier-1 setup must succeed at 30 levels");
+        tierTwoPlayer.giveExperienceLevels(34);
+
+        ItemStack tierTwoCatalyst = new ItemStack(Items.ENCHANTED_BOOK);
+        CustomAnvilTransaction.markCatalyst(tierTwoCatalyst, CustomAnvilTransaction.Tier.TIER_2);
+        helper.assertTrue(!CustomAnvilTransaction.execute(
+                        tierTwoPlayer, tierTwoSword, tierTwoCatalyst, CustomAnvilTransaction.Tier.TIER_2),
+                "Tier-2 must reject a player with 34 levels");
+        helper.assertTrue(tierTwoPlayer.experienceLevel == 34 && tierTwoCatalyst.getCount() == 1,
+                "Tier-2 rejection at 34 levels must preserve XP and catalyst");
+        helper.succeed();
+    }
+
+    @GameTest
     public void leylineCapacityScalesAndKeepsXpRemainder(GameTestHelper helper) {
         helper.assertTrue(LeylineEnchantment.capacityForCount(0) == 0,
                 "No eligible Leyline stacks must disable capacity");

@@ -3,6 +3,11 @@ package com.usuup.arcanevault;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.item.v1.ItemTooltipCallback;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
+import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.gui.screens.advancements.AdvancementsScreen;
+import com.usuup.arcanevault.client.TalentNodeInfoPanel;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
@@ -13,6 +18,15 @@ import java.util.Locale;
 public final class ArcaneVaultClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        ScreenEvents.AFTER_INIT.register((client, screen, scaledWidth, scaledHeight) -> {
+            if (screen instanceof AdvancementsScreen) {
+                ScreenKeyboardEvents.afterKeyRelease(screen).register((releasedScreen, event) -> {
+                    if (event.key() == InputConstants.KEY_LSHIFT) {
+                        TalentNodeInfoPanel.handleLeftShiftReleased();
+                    }
+                });
+            }
+        });
         GroundItemClumpClientNetworking.register();
         GroundItemClumpRenderer.register();
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { OathstrikeHudState.clear(); OathvolleyHudState.clear(); SamsaraClientState.clear(); OathboundQuestClientState.clear(); OathstrikeQuestClientState.clear(); ToolTalentPreviewClientState.clear(); SmartMineSelectorClientState.clear(); BroadworkClientState.clear(); UtilityTalentProgressClientState.clear(); HoardholdClientState.clear(); });

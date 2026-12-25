@@ -282,13 +282,15 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
                 "Consumed material must be replenished from its drawer");
 
         int storedBeforeMove = HoardholdService.storedCount(player);
+        ItemStack movedStack = player.getInventory().getItem(0);
+        player.getInventory().setItem(1, movedStack.copy());
         player.getInventory().setItem(0, ItemStack.EMPTY);
         HoardholdService.refillForGameTest(player);
-        h.assertTrue(player.getInventory().getItem(0).is(Items.RAW_IRON)
-                        && player.getInventory().getItem(0).getCount() > 0
-                        && player.getInventory().getItem(0).getCount() <= player.getInventory().getItem(0).getMaxStackSize()
-                        && HoardholdService.storedCount(player) < storedBeforeMove,
-                "A moved or discarded stack must be replenished automatically");
+        h.assertTrue(player.getInventory().getItem(0).isEmpty()
+                        && player.getInventory().getItem(1).is(Items.RAW_IRON)
+                        && player.getInventory().getItem(1).getCount() == 64
+                        && HoardholdService.storedCount(player) == storedBeforeMove,
+                "Moving an active stack to another slot must not spill its reserve into the newly empty source slot");
         h.assertTrue(HoardholdService.getData(player).drawers().stream().allMatch(drawer ->
                         drawer.item().getCount() >= 1
                                 && drawer.item().getCount() <= drawer.item().getMaxStackSize()),
@@ -472,6 +474,9 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
         h.assertTrue(HoardholdDisplayFormatter.lungeAlignedHudY(240) == 158
                         && HoardholdDisplayFormatter.lungeAlignedHudY(240) == ArcaneVaultHudLayout.getLungeHudY(240),
                 "Hoardhold HUD must use exactly the Lunge HUD vertical coordinate");
+        h.assertTrue(HoardholdDisplayFormatter.centeredHudX(320, 100) == 110
+                        && HoardholdDisplayFormatter.centeredHudX(1920, 200) == 860,
+                "Hoardhold HUD text must be horizontally centered at every GUI width");
         h.succeed();
     }
 

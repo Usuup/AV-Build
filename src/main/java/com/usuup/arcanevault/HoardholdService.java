@@ -332,7 +332,10 @@ public final class HoardholdService {
         return accepted;
     }
 
-    /** Replenishes newly available inventory space from each identity's independent reserve. */
+    /**
+     * Replenishes only an existing matching inventory stack. A reserve must never create a
+     * replacement stack in an empty slot: moving a stack in the inventory is not consumption.
+     */
     public static void refillInventory(ServerPlayer player) {
         if (player == null || getLevel(player) <= 0) return;
         HoardholdPlayerData data = getData(player);
@@ -345,7 +348,7 @@ public final class HoardholdService {
             if (count > 0) {
                 int amount = Math.min(count, drawer.item().getMaxStackSize());
                 ItemStack offered = drawer.item().copyWithCount(amount);
-                int moved = insertIntoHoardholdInventory(player, offered);
+                int moved = refillExistingMatchingStack(player, offered);
                 if (moved > 0) {
                     count -= moved;
                     changed = true;
@@ -362,6 +365,23 @@ public final class HoardholdService {
             player.containerMenu.broadcastChanges();
             syncInventoryIfChanged(player);
         }
+    }
+
+    /** Top up an already-present stack after real consumption; never materialize reserve into an empty slot. */
+    private static int refillExistingMatchingStack(ServerPlayer player, ItemStack offered) {
+        if (player == null || offered == null || offered.isEmpty()) return 0;
+        int initial = offered.getCount();
+        var inventory = player.getInventory();
+        for (int slot = 0; slot < 36 && !offered.isEmpty(); slot++) {
+            ItemStack existing = inventory.getItem(slot);
+            if (existing.isEmpty() || !ItemStack.isSameItemSameComponents(existing, offered)) continue;
+            int space = Math.max(0, existing.getMaxStackSize() - existing.getCount());
+            int moved = Math.min(space, offered.getCount());
+            if (moved <= 0) continue;
+            existing.grow(moved);
+            offered.shrink(moved);
+        }
+        return initial - offered.getCount();
     }
 
     /** Insert reserve items into the 36 main inventory slots only, never armor or offhand. */

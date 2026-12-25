@@ -2218,3 +2218,74 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 5. **Catatan resource**
    - The new NBT is an external required authoring asset at `src/main/resources/data/arcanevault/structure/sanctuary.nbt`. Do not silently substitute `oathkeeper_arena.nbt` when it is absent.
    - A missing/invalid new template disables Sanctuary generation with a clear warning, not a legacy-template fallback.
+
+
+## AV-047 — Advancement panel key-release owner and Hoardhold HUD alignment
+
+1. **Gejala**
+   - Minecraft 26.3 client startup failed because a required Mixin injection targeted `AdvancementsScreen.keyReleased(KeyEvent)`, but that method is not declared by `AdvancementsScreen`.
+   - Hoardhold's held-item HUD was left-aligned even though its vertical coordinate already matched the Lunge HUD.
+
+2. **Akar masalah**
+   - In Minecraft 26.3 Mojang mappings, `keyReleased(KeyEvent)` is supplied as a default method by `GuiEventListener`; `Screen` does not declare the release handler and `AdvancementsScreen` inherits it. A subclass-targeted Mixin therefore has no matching method.
+   - Hoardhold HUD extraction used a fixed X coordinate of 5 rather than centering against the active GUI width.
+
+3. **Perbaikan**
+   - Remove the invalid `keyReleased` injection from `AdvancementsScreenTalentInfoPanelMixin`.
+   - Register `ScreenKeyboardEvents.afterKeyRelease` from `ScreenEvents.AFTER_INIT` only for `AdvancementsScreen` instances; handle only `InputConstants.KEY_LSHIFT`. Keep the existing key-press toggle and persistent panel state unchanged.
+   - Center the Hoardhold HUD using the rendered text width and GUI width; retain the existing shared Lunge-aligned Y coordinate.
+
+4. **GameTest wajib**
+   - Verify a Left Shift release does not close the persistent Talent panel and the next physical press toggles it closed.
+   - Verify the Hoardhold HUD X coordinate centers a known text width at multiple GUI widths.
+   - Verify the Hoardhold HUD Y coordinate still equals the Lunge HUD coordinate.
+   - Verify the invalid `AdvancementsScreen.keyReleased` Mixin target is absent and the Fabric Screen keyboard release event is registered only for Advancement screens.
+
+5. **Hasil aktual**
+   - Source changes prepared on `develop/3.0.0`; final commit and CI verification pending.
+   - Fabric API ScreenKeyboardEvents and Minecraft 26.3 mapped method ownership were checked against the versioned API/mapping documentation.
+   - Manual client startup remains required to prove Mixin transformation and screen event registration in the live client.
+
+6. **Jika hasil tidak sesuai**
+   - If the release callback is not invoked, inspect `ScreenEvents.AFTER_INIT` registration timing and confirm the exact screen instance passed to `ScreenKeyboardEvents.afterKeyRelease`.
+   - If a non-Advancement screen is affected, check the `instanceof AdvancementsScreen` guard and ensure the event is not registered globally.
+   - If the HUD is not centered, compare `minecraft.font.width(text)`, `graphics.guiWidth()`, and the submitted X coordinate at multiple GUI scales.
+
+7. **Pencegahan**
+   - Before injecting a method, verify the declaring owner as well as the runtime target class. Inherited interface default methods are not automatically declared by a concrete screen subclass.
+   - Prefer Fabric's per-screen keyboard event API when it provides the required callback.
+   - Keep compile, GameTest, Mixin application, client startup, and visual HUD verification as separate evidence.
+
+## Rangkuman & Hubungan Antar-Kesalahan — Client GUI and HUD
+
+- **AV-047:** records the 26.3 Advancement key-release owner mismatch and the safer per-screen Fabric callback. It also adds a width-aware Hoardhold HUD centering regression test while retaining Lunge Y alignment.
+- **General prevention:** verify mapped method ownership and exact API signatures before creating a required Mixin injection; successful compilation alone does not prove Mixin application.
+
+
+## AV-048 — Keep Hoardhold reserve hidden when an active stack is moved
+
+1. **Gejala**
+   - Moving a Hoardhold item stack between inventory slots caused the vacated source slot to refill from the reserve on the next server tick. The visible stack appeared to split/spread across slots even though the action was only a move.
+   - This made the stored overflow appear to be lost from its UUID-owned reserve and could create unexpected loose stacks during inventory management.
+
+2. **Akar masalah**
+   - `refillInventory` reused `insertIntoHoardholdInventory`, whose acquisition behavior deliberately creates a first active stack in an empty slot when no matching stack exists.
+   - That empty-slot fallback is appropriate for a new pickup, but not for reserve refill after an inventory move. The refill path could not distinguish movement from consumption.
+
+3. **Perbaikan**
+   - Split refill behavior from new-item acquisition. Refill only tops up already-existing stacks of the exact item/component identity.
+   - Never create a matching stack in an empty slot from the hidden reserve. The reserve remains attached to the player's UUID until an existing active stack has genuine available capacity.
+   - Keep pickup and generic inventory-add paths unchanged: they may still create the first active stack, then route overflow to reserve.
+
+4. **GameTest wajib**
+   - Move a full active stack from one slot to another, run refill, and assert the source slot stays empty and reserve count remains unchanged.
+   - Consume one item from an existing active stack, run refill, and assert exactly one item moves from reserve into that same stack.
+   - Verify new pickups can still create a first active stack in an empty slot and excess remains in reserve.
+   - Verify left-click/right-click slot movement cannot cause hidden reserve to spill into a vacated slot.
+
+5. **Hasil aktual**
+   - Source and regression tests updated on `develop/3.0.0`; final CI pending.
+
+6. **Pencegahan**
+   - Keep acquisition insertion and reserve replenishment as separate operations. An empty-slot fallback must never be reused by a background refill path because moving an item is not consuming it.
+   - Treat inventory moves, item consumption, pickup, and generic insertion as distinct state transitions in Hoardhold tests.

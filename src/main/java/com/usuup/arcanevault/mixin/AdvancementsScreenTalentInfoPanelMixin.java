@@ -33,11 +33,6 @@ public abstract class AdvancementsScreenTalentInfoPanelMixin {
         }
     }
 
-    @Inject(method = "keyReleased", at = @At("HEAD"))
-    private void arcanevault$releaseTalentInfoPanelToggle(KeyEvent event, CallbackInfoReturnable<Boolean> cir) {
-        if (event.key() == InputConstants.KEY_LSHIFT) TalentNodeInfoPanel.handleLeftShiftReleased();
-    }
-
     @Inject(method = "mouseScrolled", at = @At("HEAD"), cancellable = true)
     private void arcanevault$scrollTalentNodeInfoPanel(
             double mouseX, double mouseY, double scrollX, double scrollY,

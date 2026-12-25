@@ -18,4 +18,5 @@ public final class HoardholdDisplayFormatter {
         return entry == null || entry.storedCount() <= 0 ? "" : "Total : " + entry.totalCount() + "/" + entry.maximum();
     }
     public static int lungeAlignedHudY(int guiHeight) { return ArcaneVaultHudLayout.getLungeHudY(guiHeight); }
+    public static int centeredHudX(int guiWidth, int textWidth) { return (guiWidth - textWidth) / 2; }
 }

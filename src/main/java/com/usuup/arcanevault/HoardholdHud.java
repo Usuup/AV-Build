@@ -15,7 +15,8 @@ public final class HoardholdHud {
         if (minecraft.player == null || minecraft.level == null) return;
         HoardholdInventoryPayload.Entry entry = HoardholdClientState.find(minecraft.player.getMainHandItem());
         String text = HoardholdDisplayFormatter.formatHud(entry);
-        if (!text.isEmpty()) graphics.text(minecraft.font, text, 5,
+        if (!text.isEmpty()) graphics.text(minecraft.font, text,
+                HoardholdDisplayFormatter.centeredHudX(graphics.guiWidth(), minecraft.font.width(text)),
                 HoardholdDisplayFormatter.lungeAlignedHudY(graphics.guiHeight()), 0xFFFFFFFF, true);
     }
 }
