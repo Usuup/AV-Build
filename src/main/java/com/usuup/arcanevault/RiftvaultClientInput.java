@@ -7,7 +7,8 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.Minecraft;
+import com.usuup.arcanevault.mixin.ScreenAccessor;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -25,7 +26,7 @@ public final class RiftvaultClientInput {
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openKey.consumeClick()) {
-                if (client.player != null && Screen.hasControlDown()
+                if (client.player != null && Minecraft.getInstance().hasControlDown()
                         && ClientPlayNetworking.canSend(RiftvaultOpenPayload.TYPE)) {
                     ClientPlayNetworking.send(new RiftvaultOpenPayload());
                 }
@@ -36,7 +37,7 @@ public final class RiftvaultClientInput {
             if (screen instanceof InventoryScreen) {
                 int x = scaledWidth / 2 + 7;
                 int y = scaledHeight / 2 - 19;
-                screen.addRenderableWidget(Button.builder(Component.translatable("gui.arcanevault.riftvault"),
+                ((ScreenAccessor) screen).arcanevault$addRenderableWidget(Button.builder(Component.translatable("gui.arcanevault.riftvault"),
                                 button -> {
                                     if (ClientPlayNetworking.canSend(RiftvaultOpenPayload.TYPE)) {
                                         ClientPlayNetworking.send(new RiftvaultOpenPayload());

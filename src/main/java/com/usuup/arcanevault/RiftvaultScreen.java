@@ -11,15 +11,13 @@ public final class RiftvaultScreen extends AbstractContainerScreen<RiftvaultMenu
     private static final int PANEL = 0xFF252B3A;
 
     public RiftvaultScreen(RiftvaultMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title);
-        imageWidth = 176;
-        imageHeight = menu.screenHeight();
+        super(menu, inventory, title, 176, menu.screenHeight());
         inventoryLabelX = 8;
         inventoryLabelY = menu.inventoryTop() - 10;
     }
 
     @Override
-    protected void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         graphics.fill(leftPos, topPos, leftPos + imageWidth, topPos + imageHeight, BACKGROUND);
         graphics.outline(leftPos, topPos, imageWidth, imageHeight, BORDER);
         int storageBottom = topPos + 18 + menu.rows() * 18 + 6;
