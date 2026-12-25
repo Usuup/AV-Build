@@ -47,6 +47,7 @@ public final class ArcaneVault implements ModInitializer {
         WellspringVesselService.register();
         GroundItemClumpService.register();
         HoardholdService.register();
+        
 
         ElytraEnchantments.register();
         TailwindTraderTrades.register();
@@ -91,6 +92,7 @@ public final class ArcaneVault implements ModInitializer {
             SmartMineSelectorService.onJoin(player);
             BroadworkService.onJoin(player);
             HoardholdService.onJoin(player);
+            RiftvaultService.onJoin(player);
             HoardholdService.sync(player);
             Identifier rootId = Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree/root");
             AdvancementHolder root = server.getAdvancements().get(rootId);
@@ -107,6 +109,7 @@ public final class ArcaneVault implements ModInitializer {
             SmartMineSelectorService.onRespawn(newPlayer);
             BroadworkService.onRespawn(newPlayer);
             HoardholdService.onRespawn(newPlayer);
+            RiftvaultService.onJoin(newPlayer);
         });
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {

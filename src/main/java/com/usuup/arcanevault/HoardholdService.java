@@ -210,7 +210,7 @@ public final class HoardholdService {
     /** Initializes inventory tracking and safely migrates any legacy over-limit stacks. */
     public static void onJoin(ServerPlayer player) {
         if (player == null || player.isRemoved()) return;
-        normalizeInventoryStacks(player);
+        // Legacy over-limit stacks are no longer captured into per-item reserve drawers.
         UUID uuid = player.getUUID();
         LAST_MENU_COUNTS.put(uuid, snapshotMenuCounts(player));
         LAST_MENUS.put(uuid, player.containerMenu);

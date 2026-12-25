@@ -200,19 +200,12 @@ public final class GroundItemClumpService {
         int max = entity.getItem().getMaxStackSize();
         if (max <= 1) return false;
         int total = totalCount(entity);
-        boolean hoardhold = player instanceof ServerPlayer serverPlayer
-                && HoardholdService.canCapture(serverPlayer, entity);
-        return hoardhold || total > max;
+        return total > max;
     }
 
     /** Returns true when custom handling owns this pickup attempt. */
     public static boolean handlePlayerTouch(ItemEntity entity, Player player) {
         if (!isEnabled() || entity == null || player == null || entity.level().isClientSide()) return false;
-        if (player instanceof ServerPlayer serverPlayer
-                && entity.getItem().getMaxStackSize() > 1
-                && HoardholdService.canCapture(serverPlayer, entity)) {
-            return HoardholdService.handlePickup(serverPlayer, entity);
-        }
         ItemStack template = entity.getItem();
         int max = template.getMaxStackSize();
         if (max <= 1) return false;

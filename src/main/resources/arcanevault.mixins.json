@@ -17,7 +17,6 @@
     "SmithingMenuMixin",
     "ItemEntityOathboundMixin",
     "ItemEntityClumpMixin",
-    "HoardholdInventoryAddMixin",
     "HopperBlockEntityClumpMixin",
     "LivingEntityOathboundDeathMixin",
     "ExperienceOrbLeylineMixin",
