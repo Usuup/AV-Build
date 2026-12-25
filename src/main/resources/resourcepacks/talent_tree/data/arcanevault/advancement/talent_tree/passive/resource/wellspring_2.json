@@ -25,23 +25,16 @@
         "color": "#8E95B2"
       },
       {
-        "text": "Meningkatkan XP yang diterima pemain menjadi 3× dan nilai XP Orb yang dihitung oleh Leyline menjadi 5×.",
-        "color": "#86EFAC"
+        "text": "Multiplier: 3x Player · 5x Leyline",
+        "color": "#FFAA00",
+        "bold": true
       },
       {
         "text": "\nPrasyarat: ",
         "color": "#8E95B2"
       },
       {
-        "text": "Wellspring I harus sudah terbuka.",
-        "color": "#F87171"
-      },
-      {
-        "text": "\nSyarat: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Wellspring Vessel harus berada di inventory atau off-hand.",
+        "text": "Wellspring I harus sudah terbuka dan Wellspring Vessel harus berada di inventory atau off-hand.",
         "color": "#F87171"
       },
       {
@@ -49,21 +42,13 @@
         "color": "#8E95B2"
       },
       {
-        "text": "3.000 XP tersimpan",
+        "text": "3.000 XP",
         "color": "#FFAA00",
         "bold": true
       },
       {
-        "text": " di Wellspring Vessel. Biaya dikonsumsi saat unlock, tetapi Vessel tidak ikut dikonsumsi.",
+        "text": " tersimpan di Wellspring Vessel. XP dikonsumsi saat unlock, tetapi Vessel tidak ikut dikonsumsi.",
         "color": "#D4D8E8"
-      },
-      {
-        "text": "\nCara membuka: ",
-        "color": "#8E95B2"
-      },
-      {
-        "text": "Pilih node ini dan tekan tombol UNLOCK di panel NODE DETAILS setelah semua syarat terpenuhi.",
-        "color": "#60A5FA"
       }
     ],
     "frame": "task",
