@@ -14,7 +14,6 @@ import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import org.lwjgl.glfw.GLFW;
 
 public final class RiftvaultClientInput {
     private static final KeyMapping.Category CATEGORY = ArcaneVaultKeyCategories.UTILITY;
@@ -24,7 +23,7 @@ public final class RiftvaultClientInput {
 
     public static void register() {
         openKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
-                "key.arcanevault.open_riftvault", InputConstants.Type.KEYBOARD, GLFW.GLFW_KEY_B, CATEGORY));
+                "key.arcanevault.open_riftvault", InputConstants.Type.KEYBOARD, InputConstants.KEY_B, CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (openKey.consumeClick()) {
