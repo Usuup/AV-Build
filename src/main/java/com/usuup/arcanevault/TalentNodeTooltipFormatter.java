@@ -126,7 +126,12 @@ public final class TalentNodeTooltipFormatter {
     /** Each criterion is shown separately using the player's vanilla advancement progress. */
     public static List<Component> formatRequirements(AdvancementHolder holder, AdvancementProgress progress) {
         if (holder == null) return List.of(Component.literal("Data advancement tidak tersedia."));
-        return formatCriteria(holder, progress);
+        List<Component> criteria = formatCriteria(holder, progress);
+        if (criteria.size() == 1 && criteria.get(0).getString().contains("Tidak ada")) return criteria;
+        ArrayList<Component> result = new ArrayList<>();
+        result.add(Component.literal("Syarat & progres").withStyle(ChatFormatting.GOLD));
+        result.addAll(criteria);
+        return List.copyOf(result);
     }
 
     /** Riftvault levels use vanilla advancement progress and expose their rows × 9 capacity. */
