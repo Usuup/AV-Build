@@ -2259,7 +2259,8 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 ## Rangkuman & Hubungan Antar-Kesalahan — Client GUI and HUD
 
 - **AV-047:** records the 26.3 Advancement key-release owner mismatch and the safer per-screen Fabric callback. It also adds a width-aware Hoardhold HUD centering regression test while retaining Lunge Y alignment.
-- **General prevention:** verify mapped method ownership and exact API signatures before creating a required Mixin injection; successful compilation alone does not prove Mixin application.
+- **AV-050:** records duplicate Minecraft 26.3 KeyMapping.Category registration during client initialization; all ArcaneVault categories now have one shared registration owner and input classes reuse its constants.
+- **General prevention:** verify mapped method ownership and exact API signatures before creating a required Mixin injection; successful compilation alone does not prove Mixin application. Register each KeyMapping.Category identifier once in a shared client helper and never register the same identifier from individual input classes.
 
 
 ## AV-048 — Keep Hoardhold reserve hidden when an active stack is moved
@@ -2289,3 +2290,98 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 6. **Pencegahan**
    - Keep acquisition insertion and reserve replenishment as separate operations. An empty-slot fallback must never be reused by a background refill path because moving an item is not consuming it.
    - Treat inventory moves, item consumption, pickup, and generic insertion as distinct state transitions in Hoardhold tests.
+
+## AV-049 — Hoardhold inventory conservation, legacy normalization, and reserve-full fallback
+
+1. **Gejala**
+   - A player could not pick up more of an item such as Glass after its Hoardhold reserve reached capacity, even when ordinary inventory slots remained empty.
+   - Moving or splitting a stack could be interpreted as consumption by the every-tick refill loop, withdrawing hidden reserve items during inventory management.
+   - Legacy over-limit inventory stacks had no safe migration path to vanilla-valid active stacks plus reserve.
+
+2. **Akar masalah**
+   - handlePickup and handleInventoryAdd attempted the Hoardhold active stack and reserve but did not fall back to ordinary vanilla inventory insertion when reserve capacity was exhausted.
+   - refillInventory ran unconditionally every server tick and could not distinguish a real count decrease from a move, split, cursor transfer, or container transfer.
+   - No join/respawn migration normalized existing over-limit stacks transactionally.
+
+3. **Perbaikan**
+   - After active-stack insertion and bounded reserve storage, route any remainder through vanilla-equivalent merging and empty-slot insertion. Leave any still-unaccepted ground remainder untouched.
+   - Track exact item/component totals across the active menu's slots and carried cursor. Only a decrease in that aggregate can request a reserve refill; a menu change resets the baseline.
+   - Mark successful player drops as intentional removals so they do not trigger refill.
+   - Refill no more than the observed consumed amount, and decrement the reserve only after the destination accepted the items. Empty active stacks may be recreated as vanilla-valid stacks.
+   - Normalize legacy over-limit main-inventory stacks on join/respawn using a transaction snapshot. If all excess items cannot be placed in reserve or ordinary slots, restore the original inventory and attachment.
+
+4. **GameTest wajib**
+   - Reserve full with free inventory slots: pickup and generic Inventory.add must fall back to vanilla slots.
+   - Reserve and inventory both full: all unaccepted pickup items must remain on the ground.
+   - Legacy over-limit stack migration must preserve exact total; failed migration must roll back.
+   - Slot split/move must leave reserve unchanged; consuming a complete active stack must refill from reserve.
+   - Intentional player drop must not consume reserve.
+
+5. **Hasil aktual**
+   - Source implementation commit: `db81b3ee4d832a11eea32ee2338410a4cef0dc20`; synchronized AV-Build implementation snapshot: `9cf22b86af815f5bee7f7fefd6ca3213931927ce`.
+   - Build #1237 (run ID `51697953607`) passed both release and test-100 jobs. Fabric GameTests #1083 (run ID `51697953637`) passed **285/285 required tests in each profile**.
+   - Release artifact ID `17813439745`; JAR size 1,828,776 bytes; SHA-256 `db924630a63bc9e7d1621a252ec0740ae14c36e6648c17a36a1a94bca13c748b`.
+   - Manual client inventory interaction, multiplayer, and save/reload migration still require separate runtime validation.
+
+6. **Jika hasil tidak sesuai**
+   - Compare the exact identity count across every slot in the active menu and the carried cursor before/after the action.
+   - Confirm the menu instance did not change between snapshots; a menu switch must reset the baseline.
+   - Inspect the first accepted amount in active inventory, reserve, and vanilla fallback separately. The ground entity may be decremented only by the sum actually accepted.
+   - For migration, compare the original slot snapshot, all 36 main slots, and the drawer attachment before committing the normalized result.
+
+7. **Pencegahan**
+   - Treat inventory moves and consumption as different state transitions; never use an unconditional per-tick refill as a substitute for observing the total item count.
+   - Preserve conservation across active inventory, cursor, reserve, containers, and ground entities.
+   - When capacity is full, fall back to vanilla inventory behavior before rejecting a pickup.
+   - Keep source-of-truth changes in ArcaneVault and synchronize only audited files to AV-Build with both provenance allowlists updated together.
+
+### Rangkuman & Hubungan Antar-Kesalahan — Hoardhold
+
+- **AV-048:** established that reserve refill must not create a new stack in a vacated slot during a move; its implementation still lacked a reliable way to distinguish all move/split/consumption transitions.
+- **AV-049:** replaces unconditional tick refill with aggregate menu/cursor count tracking, adds intentional-drop suppression, transactional legacy normalization, and vanilla fallback when reserve capacity is full.
+- **General prevention:** an item may leave the reserve only after a destination has accepted it; pickup may leave the source only by the exact amount accepted across active inventory, reserve, and vanilla fallback.
+
+
+### AV-049 follow-up — independent reserve drawer identity
+
+- The earlier aggregate item/component drawer representation could coalesce multiple reserve batches and clamp their combined count.
+- Drawer records now carry UUID identities; the data constructor preserves separate records, and legacy records without IDs are assigned fresh IDs during decode.
+- The constructor no longer merges equal item/component records or truncates counts to the current capacity. Existing saved reserve amounts survive migration.
+- Refill continues to compare exact item/component totals, caps the transfer at the observed decrease, and spends reserve only after successful inventory insertion.
+- Added regression coverage for equal drawer separation, over-capacity legacy counts, partial consumption, split/move/swap, and full destination inventory.
+- Automated verification is pending until the audited source snapshot is synchronized to AV-Build.
+
+
+## AV-050 — Centralize ArcaneVault KeyMapping.Category registration
+
+1. **Gejala**
+   - Minecraft 26.3 client startup crashes with `java.lang.IllegalArgumentException: Category 'arcanevault:utility' is already registered.`
+   - The stack trace points to `GlowcapClientInput.<clinit>` during `ArcaneVaultClient.onInitializeClient`; Riftvault also independently registers the same `arcanevault:utility` identifier.
+
+2. **Akar masalah**
+   - `GlowcapClientInput` and `RiftvaultClientInput` each call `KeyMapping.Category.register` for the same identifier. Minecraft 26.3 treats category registration as unique and throws when the identifier is registered again.
+   - Other input modules also own local category registration, spreading registry ownership across feature classes and making future duplicate identifiers easy to introduce.
+
+3. **Perbaikan**
+   - Add `ArcaneVaultKeyCategories` as the single client-side owner for the `utility`, `broadwork`, `oathstrike`, and `smart_mine_selector` categories.
+   - Replace all local category registration in Glowcap, Riftvault, Broadwork, Oathstrike, and Smart Mine Selector input classes with shared constants.
+   - Add an AV-Build static regression guard that rejects category registrations outside the helper and verifies exactly four registrations are centralized there.
+
+4. **GameTest wajib**
+   - Build the client sources against Minecraft 26.3 mappings and ensure the helper and every input class package successfully.
+   - Verify source registration count is exactly four and every `KeyMapping.Category.register` call is inside `ArcaneVaultKeyCategories.java`.
+   - Verify Glowcap and Riftvault both reference the exact same `ArcaneVaultKeyCategories.UTILITY` constant.
+   - Run the full Fabric GameTest suite in release and test-100 profiles to detect unrelated regressions. Client bootstrap/manual startup remains a separate runtime check.
+
+5. **Hasil aktual**
+   - The implementation snapshot `fcc9c1c1877d0bc64ba0773884bfbd59fada4613` was synchronized to AV-Build. Build #1259 (run `51723139533`) passed release and test-100, including the centralized-category source guard and packaged-JAR verification. Fabric GameTest #1105 (run `51723139607`) passed **268/268 required tests in release and 268/268 in test-100**. Release artifact `AV-release-ArcaneVault-3.0.0-A11` (artifact ID `17823704929`) contained the shared helper and all five input classes. This verification snapshot is superseded by the final documentation-sync commit and its rerun.
+
+6. **Jika hasil tidak sesuai**
+   - If the duplicate exception remains, search the full client source set and any optional client integration for another registration of the same identifier.
+   - If a category is missing from Controls, inspect the category constant's identifier and the KeyMapping instance passed to `KeyMappingHelper.registerKeyMapping`.
+   - Do not catch or suppress the duplicate-registration exception; remove the second registration owner instead.
+
+7. **Pencegahan**
+   - Treat each `KeyMapping.Category` identifier as a process-wide unique registry key.
+   - Centralize category creation and pass shared references into feature-specific key mappings.
+   - Keep source-of-truth changes in ArcaneVault and synchronize the exact source SHA, required classes, upstream pointer, and both workflow provenance allowlists to AV-Build before CI.

@@ -1,3 +1,14 @@
+## [Unreleased] — Hoardhold independent reserve drawers and refill conservation (25 December 2026)
+
+- Reserve drawer entries now retain independent UUID identities and equal item/component templates are not coalesced.
+- Legacy drawer counts are decoded without clamping to current capacity; over-capacity data remains intact.
+- Refill remains bounded by the observed exact item/component count decrease and removes reserve only after destination insertion succeeds.
+- Added GameTests for independent drawer identities, legacy count preservation, partial consumption, split/move/swap conservation, and full destination inventory.
+
+## [Unreleased] — Hoardhold inventory conservation and reserve-full fallback (25 December 2026)
+
+**Status: CI VERIFIED.** Source implementation commit `db81b3ee4d832a11eea32ee2338410a4cef0dc20` passed Build #1237 (release and test-100) and Fabric GameTests #1083 (285/285 required tests in each profile). Hoardhold now detects consumption from changes in the total exact-identity count across the active menu slots and cursor, instead of refilling unconditionally every server tick. Slot moves, splits, drags, hotbar swaps, and container transfers preserve that total and do not withdraw from reserve. Intentional player drops are excluded. When reserve capacity is full, pickup and generic inventory insertion fall back to ordinary vanilla inventory slots; when both reserve and inventory are full, unaccepted pickup items remain at the source. Legacy over-limit inventory stacks are normalized transactionally on join/respawn, with rollback if every excess item cannot be placed. Added GameTests for these invariants.
+
 ## [3.0.0-A11] — Sanctuary Spawn Exclusion, Vanilla Locate & Support Columns (24 December 2026)
 
 **Status: implementation prepared; CI verification pending.** Sanctuary's vanilla `random_spread` structure set now uses its vanilla `exclusion_zone` hook to enforce a live 1,000-block clearance from the actual Overworld world spawn, with an additional 160-block structure-footprint margin. The exclusion-zone mixin is scoped only to `arcanevault:spawn_exclusion`; its marker set uses a biome-eligible `minecraft:empty` pool and places no blocks. GameTests exercise the real vanilla exclusion hook for candidate chunks inside and outside the safety radius. The Sanctuary locate command uses vanilla-style coordinate suggestion clicks. Support generation finds the lowest non-air block independently in each X/Z column and fills only air below it, stopping at the first non-air block. The center-most transformed crying-obsidian marker remains dynamically selected from the template, without a fixed Y coordinate.
@@ -548,3 +559,12 @@ The stable baseline is recorded in [docs/RELEASE_2.9.0.md](docs/RELEASE_2.9.0.md
 - Removed Sanctuary-created Gate geometry, rune lamps, and sword display entities. Existing Stage 3 Oathkeeper UUID/quest/confirmation/teleport flow now activates only from the dynamically registered crying-obsidian marker.
 - The original `oathkeeper_arena.nbt` is untouched and remains exclusively available to `VoidArenaService`; Sanctuary generation no longer references it.
 - The new `sanctuary.nbt` binary was not present in the repository or the user's Library during implementation. Until that exact file is installed at the documented path, Sanctuary generation safely remains disabled while the rest of the mod builds normally.
+
+
+## [Unreleased] — Client KeyMapping category registration
+
+### Fixed
+- Centralized the four ArcaneVault client key-mapping categories in `ArcaneVaultKeyCategories`.
+- Reused the shared Utility category from Glowcap and Riftvault instead of registering `arcanevault:utility` twice.
+- Updated Broadwork, Oathstrike, and Smart Mine Selector input classes to use their shared category constants.
+- Added an AV-Build source guard to prevent category registration from drifting back into individual input classes.
