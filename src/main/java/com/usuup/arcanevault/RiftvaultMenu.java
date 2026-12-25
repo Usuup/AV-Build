@@ -49,7 +49,7 @@ public final class RiftvaultMenu extends AbstractContainerMenu {
             }
         }
 
-        inventoryTop = 18 + rows * 18 + 31;
+        inventoryTop = rows * 18 + 31;
         for (int row = 0; row < 3; row++) {
             for (int column = 0; column < 9; column++) {
                 addSlot(new Slot(playerInventory, column + row * 9 + 9,
@@ -64,7 +64,7 @@ public final class RiftvaultMenu extends AbstractContainerMenu {
     public int rows() { return rows; }
     public int capacity() { return storageSlots; }
     public int inventoryTop() { return inventoryTop; }
-    public int screenHeight() { return inventoryTop + 58 + 18 + 10; }
+    public int screenHeight() { return inventoryTop + 58 + 18 + 7; }
 
     @Override
     public ItemStack quickMoveStack(Player player, int slotIndex) {

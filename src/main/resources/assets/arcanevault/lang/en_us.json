@@ -90,5 +90,8 @@
   "talent.arcanevault.broadwork": "Broadwork",
   "talent.arcanevault.hoardhold": "Hoardhold",
   "key.arcanevault.broadwork_toggle": "Broadwork: Toggle",
-  "key.categories.arcanevault.broadwork": "ArcaneVault: Broadwork"
+  "key.categories.arcanevault.broadwork": "ArcaneVault: Broadwork",
+  "key.category.arcanevault.utility": "ArcaneVault Utilities",
+  "key.arcanevault.open_riftvault": "Open Riftvault",
+  "gui.arcanevault.riftvault": "Riftvault"
 }
