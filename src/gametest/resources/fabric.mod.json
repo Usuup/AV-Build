@@ -15,7 +15,7 @@
       "com.usuup.arcanevault.OathkeeperFinalForgingGameTests",
       "com.usuup.arcanevault.ArcaneVault29GameTests",
       "com.usuup.arcanevault.ToolTalentsGameTests",
-      "com.usuup.arcanevault.HoardholdGameTests"
+      "com.usuup.arcanevault.RiftvaultGameTests"
     ]
   },
   "depends": {

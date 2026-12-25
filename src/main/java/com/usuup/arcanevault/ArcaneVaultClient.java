@@ -29,7 +29,7 @@ public final class ArcaneVaultClient implements ClientModInitializer {
         });
         GroundItemClumpClientNetworking.register();
         GroundItemClumpRenderer.register();
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { OathstrikeHudState.clear(); OathvolleyHudState.clear(); SamsaraClientState.clear(); OathboundQuestClientState.clear(); OathstrikeQuestClientState.clear(); ToolTalentPreviewClientState.clear(); SmartMineSelectorClientState.clear(); BroadworkClientState.clear(); UtilityTalentProgressClientState.clear(); HoardholdClientState.clear(); });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { OathstrikeHudState.clear(); OathvolleyHudState.clear(); SamsaraClientState.clear(); OathboundQuestClientState.clear(); OathstrikeQuestClientState.clear(); ToolTalentPreviewClientState.clear(); SmartMineSelectorClientState.clear(); BroadworkClientState.clear(); UtilityTalentProgressClientState.clear(); });
         com.usuup.arcanevault.client.TalentScreenMouseEvents.register();
         LeylineClientNetworking.register();
         LeylineClientInput.register();
@@ -45,12 +45,10 @@ public final class ArcaneVaultClient implements ClientModInitializer {
         SmartMineSelectorClientInput.register();
         BroadworkClientNetworking.register();
         UtilityTalentProgressClientNetworking.register();
-        HoardholdClientNetworking.register();
         BroadworkClientInput.register();
         ToolTalentPreviewRenderer.register();
         OathboundQuestClientNetworking.register();
         OathstrikeHud.register();
-        HoardholdHud.register();
         OathvolleyHud.register();
         LeylineHud.register();
         QuarryHud.register();
@@ -70,8 +68,6 @@ public final class ArcaneVaultClient implements ClientModInitializer {
             appendOathboundQuestTooltip(stack, lines);
             appendOathstrikeTooltip(stack, lines);
             removeDuplicateOathstrikeTooltipLines(stack, lines);
-            HoardholdInventoryPayload.Entry entry = HoardholdClientState.find(stack);
-            lines.addAll(HoardholdDisplayFormatter.formatTooltip(stack, entry));
 
         });
     }

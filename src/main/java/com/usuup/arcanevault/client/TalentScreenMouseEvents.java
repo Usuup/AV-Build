@@ -2,8 +2,7 @@ package com.usuup.arcanevault.client;
 
 import com.usuup.arcanevault.AlveusUnlockPayload;
 import com.usuup.arcanevault.OathstrikeUnlockPayload;
-import com.usuup.arcanevault.HoardholdUnlockPayload;
-import com.usuup.arcanevault.HoardholdClientState;
+import com.usuup.arcanevault.RiftvaultUnlockPayload;
 import com.usuup.arcanevault.ArcaneVault;
 import com.usuup.arcanevault.mixin.AdvancementTabAccessor;
 import com.usuup.arcanevault.mixin.AdvancementsScreenAccessor;
@@ -84,19 +83,12 @@ public final class TalentScreenMouseEvents {
             return true;
         }
 
-        int hoardholdLevel = hoardholdNodeLevel(id);
-        if (event.button() == 1 && hoardholdLevel > 0) {
-            int currentLevel = HoardholdClientState.get() == null ? 0 : HoardholdClientState.get().level();
-            if (hoardholdLevel != currentLevel + 1) {
-                showActionbar("Hoardhold: unlock the previous node first");
-                return false;
-            }
-            if (ClientPlayNetworking.canSend(HoardholdUnlockPayload.TYPE)) {
-                ClientPlayNetworking.send(new HoardholdUnlockPayload(hoardholdLevel));
-                showActionbar("Hoardhold Level " + hoardholdLevel + " unlock request sent");
-            } else {
-                showActionbar("Hoardhold unlock unavailable: network channel missing");
-            }
+        int riftvaultLevel = riftvaultNodeLevel(id);
+        if (event.button() == 1 && riftvaultLevel > 0) {
+            if (ClientPlayNetworking.canSend(RiftvaultUnlockPayload.TYPE)) {
+                ClientPlayNetworking.send(new RiftvaultUnlockPayload(riftvaultLevel));
+                showActionbar("Riftvault Level " + riftvaultLevel + " unlock request sent");
+            } else showActionbar("Riftvault unlock unavailable: network channel missing");
             return false;
         }
 
@@ -148,16 +140,14 @@ public final class TalentScreenMouseEvents {
         return true;
     }
 
-    private static int hoardholdNodeLevel(Identifier id) {
+    private static int riftvaultNodeLevel(Identifier id) {
         if (!ArcaneVault.MOD_ID.equals(id.getNamespace())) return 0;
-        String prefix = "talent_tree/skill/utility/hoardhold_";
+        String prefix = "talent_tree/skill/utility/riftvault_";
         if (!id.getPath().startsWith(prefix)) return 0;
         try {
             int level = Integer.parseInt(id.getPath().substring(prefix.length()));
             return level >= 1 && level <= 7 ? level : 0;
-        } catch (NumberFormatException ignored) {
-            return 0;
-        }
+        } catch (NumberFormatException ignored) { return 0; }
     }
 
     private static int oathstrikeMasteryLevel(Identifier id) {

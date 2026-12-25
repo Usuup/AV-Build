@@ -1,19 +1,19 @@
 {
-  "parent": "arcanevault:talent_tree/skill/utility/hoardhold_3",
+  "parent": "arcanevault:talent_tree/skill/utility/riftvault_1",
   "display": {
     "icon": {
-      "id": "minecraft:chest"
+      "id": "minecraft:ender_chest"
     },
     "title": [
       {
-        "text": "Hoardhold IV",
-        "color": "#D6B56D",
+        "text": "Riftvault II",
+        "color": "#65D6C8",
         "bold": false
       }
     ],
     "description": [
       {
-        "text": "Memperluas cadangan setiap item stackable hingga 5x kapasitas stack dasarnya.",
+        "text": "Membuka 18 slot penyimpanan Riftvault (2 × 9).",
         "color": "#D4D8E8"
       }
     ],
@@ -23,7 +23,7 @@
     "hidden": false,
     "position": {
       "x": 8,
-      "y": 8
+      "y": 4
     }
   },
   "criteria": {

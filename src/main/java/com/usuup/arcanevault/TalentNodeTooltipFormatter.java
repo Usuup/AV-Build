@@ -17,27 +17,6 @@ public final class TalentNodeTooltipFormatter {
         return path != null && path.startsWith("talent_tree/");
     }
 
-    /** Legacy compact formatter remains available to regression tests; the live GUI draws a text label instead. */
-    public static List<Component> formatCompact(Component title) {
-        return List.of(
-                title.copy().withStyle(ChatFormatting.GOLD),
-                Component.literal("[Left Shift] Deskripsi lengkap").withStyle(ChatFormatting.GRAY),
-                Component.literal("[Left Ctrl] Persyaratan & progres").withStyle(ChatFormatting.DARK_GRAY)
-        );
-    }
-
-    /** Full localized description retained for existing content-validation tests. */
-    public static List<Component> formatDescription(AdvancementHolder holder) {
-        if (holder == null || holder.value().display().isEmpty()) {
-            return List.of(Component.literal("Tidak ada deskripsi tambahan."));
-        }
-        Component description = holder.value().display().orElseThrow().description();
-        if (description.getString().isBlank()) {
-            return List.of(Component.literal("Tidak ada deskripsi tambahan."));
-        }
-        return List.of(description.copy());
-    }
-
     /** Full ordered panel model: title, progress, description, requirements, then footer status. */
     public static List<Component> composePanelContent(Component title, Component progress,
                                                        Component description, List<Component> requirements,
@@ -52,8 +31,7 @@ public final class TalentNodeTooltipFormatter {
         return List.copyOf(result);
     }
 
-    public static List<Component> formatPanelContent(AdvancementHolder holder, AdvancementProgress progress,
-                                                      HoardholdProgressPayload hoardholdProgress) {
+    public static List<Component> formatPanelContent(AdvancementHolder holder, AdvancementProgress progress) {
         if (holder == null) {
             return composePanelContent(Component.literal("Talent"),
                     Component.literal("Progres belum tersedia"),
@@ -63,25 +41,18 @@ public final class TalentNodeTooltipFormatter {
         }
 
         String path = holder.id().getPath();
-        boolean hoardhold = path.startsWith("talent_tree/skill/utility/hoardhold_");
-        int hoardholdLevel = hoardhold ? parseHoardholdLevel(path) : 0;
-        boolean unlocked = hoardhold
-                ? hoardholdProgress != null && hoardholdProgress.level() >= hoardholdLevel
-                : progress != null && progress.isDone();
-
-        Component summary;
-        if (hoardhold && hoardholdProgress != null) {
-            summary = unlocked
-                    ? Component.literal("Status: Terbuka").withStyle(ChatFormatting.GREEN)
-                    : Component.literal("Progres: " + hoardholdProgress.level() + "/7 level")
-                            .withStyle(ChatFormatting.YELLOW);
-        } else {
-            summary = formatProgressSummary(holder, progress);
-        }
+        int riftvaultLevel = parseRiftvaultLevel(path);
+        boolean riftvault = riftvaultLevel > 0;
+        boolean unlocked = progress != null && progress.isDone();
+        Component summary = riftvault
+                ? Component.literal(unlocked ? "Status: Terbuka"
+                        : "Kapasitas setelah dibuka: " + (riftvaultLevel * 9) + " slot")
+                        .withStyle(unlocked ? ChatFormatting.GREEN : ChatFormatting.YELLOW)
+                : formatProgressSummary(holder, progress);
 
         Component description = shortDescription(holder);
-        List<Component> requirements = hoardhold
-                ? formatHoardholdRequirements(hoardholdProgress)
+        List<Component> requirements = riftvault
+                ? formatRiftvaultRequirements(riftvaultLevel, unlocked)
                 : formatCriteria(holder, progress);
         Component footer = unlocked
                 ? Component.literal("Status: Terbuka").withStyle(ChatFormatting.GREEN)
@@ -140,76 +111,35 @@ public final class TalentNodeTooltipFormatter {
     /** Each criterion is shown separately using the player's vanilla advancement progress. */
     public static List<Component> formatRequirements(AdvancementHolder holder, AdvancementProgress progress) {
         if (holder == null) return List.of(Component.literal("Data advancement tidak tersedia."));
-        List<String> criteria = holder.value().criteria().keySet().stream()
-                .sorted(Comparator.naturalOrder()).toList();
-        if (criteria.isEmpty()) return List.of(Component.literal("Tidak ada persyaratan tambahan."));
+        return formatCriteria(holder, progress);
+    }
 
-        int completed = 0;
-        for (String criterion : criteria) {
-            var criterionProgress = progress == null ? null : progress.getCriterion(criterion);
-            if (criterionProgress != null && criterionProgress.isDone()) completed++;
-        }
-
+    /** Riftvault levels use vanilla advancement progress and expose their rows × 9 capacity. */
+    public static List<Component> formatRiftvaultRequirements(int level, boolean unlocked) {
+        if (level < 1 || level > 7) return List.of(Component.literal("Level Riftvault tidak valid."));
         ArrayList<Component> lines = new ArrayList<>();
-        if (progress != null && progress.isDone()) {
-            lines.add(Component.literal("Selesai — " + completed + "/" + criteria.size() + " kriteria terpenuhi")
-                    .withStyle(ChatFormatting.GREEN));
-        } else if (progress == null) {
-            lines.add(Component.literal("Progres belum tersinkron — " + completed + "/" + criteria.size())
-                    .withStyle(ChatFormatting.YELLOW));
-        } else {
-            lines.add(Component.literal("Progres: " + completed + "/" + criteria.size() + " kriteria terpenuhi")
-                    .withStyle(ChatFormatting.YELLOW));
-        }
-
-        for (String criterion : criteria) {
-            var criterionProgress = progress == null ? null : progress.getCriterion(criterion);
-            boolean done = criterionProgress != null && criterionProgress.isDone();
-            lines.add(Component.literal((done ? "✓ " : "○ ") + criterionLabel(criterion) + ": "
-                    + (done ? "1/1" : "0/1"))
-                    .withStyle(done ? ChatFormatting.GREEN : ChatFormatting.GRAY));
-        }
+        lines.add(Component.literal("Kapasitas: " + (level * 9) + " slot").withStyle(ChatFormatting.AQUA));
+        lines.add(Component.literal("Grid: " + level + " × 9").withStyle(ChatFormatting.AQUA));
+        if (level > 1) lines.add(Component.literal("Syarat: Riftvault " + roman(level - 1) + " harus terbuka.")
+                .withStyle(unlocked ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+        else lines.add(Component.literal("Syarat: tidak ada; ini adalah level pertama.").withStyle(ChatFormatting.GRAY));
         return List.copyOf(lines);
     }
 
-    /** Hoardhold requirements are server-synchronized because its seven levels use custom click-to-unlock progression. */
-    public static List<Component> formatHoardholdRequirements(HoardholdProgressPayload progress) {
-        if (progress == null) return List.of(Component.literal("Progres Hoardhold belum tersinkron.")
-                .withStyle(ChatFormatting.YELLOW));
-        ArrayList<Component> lines = new ArrayList<>();
-        lines.add(Component.literal("Level aktif: " + progress.level() + "/7").withStyle(ChatFormatting.GOLD));
-        lines.add(Component.literal("Cadangan tersimpan: " + progress.storedItems() + " item")
-                .withStyle(ChatFormatting.AQUA));
-        lines.add(Component.literal("Kapasitas per item: " + (progress.level() + 1) + "x stack dasar")
-                .withStyle(ChatFormatting.AQUA));
-        if (progress.level() >= 7) {
-            lines.add(Component.literal("Level maksimum tercapai.").withStyle(ChatFormatting.GREEN));
-            return List.copyOf(lines);
-        }
-        int next = progress.level() + 1;
-        lines.add(Component.literal("Persyaratan Level " + next + ":").withStyle(ChatFormatting.YELLOW));
-        switch (next) {
-            case 1 -> { addRequirement(lines, "Talent Utility terbuka", progress.utilityTalents(), 2); addRequirement(lines, "Blok diproses dengan Talent Utility", progress.processedBlocks(), 128); }
-            case 2 -> { addRequirement(lines, "Blok diproses dengan Talent Utility", progress.processedBlocks(), 384); addRequirement(lines, "Memiliki Bundle", progress.bundle() ? 1 : 0, 1); }
-            case 3 -> { addRequirement(lines, "Talent Utility terbuka", progress.utilityTalents(), 3); addRequirement(lines, "Blok diproses dengan Talent Utility", progress.processedBlocks(), 768); }
-            case 4 -> { addRequirement(lines, "Blok diproses dengan Talent Utility", progress.processedBlocks(), 1536); addRequirement(lines, "Memiliki Chest", progress.chest() ? 1 : 0, 1); addRequirement(lines, "Memiliki Hopper", progress.hopper() ? 1 : 0, 1); }
-            case 5 -> { addRequirement(lines, "Talent Utility terbuka", progress.utilityTalents(), 4); addRequirement(lines, "Blok diproses dengan Talent Utility", progress.processedBlocks(), 2560); }
-            case 6 -> { addRequirement(lines, "Blok diproses dengan Talent Utility", progress.processedBlocks(), 4096); addRequirement(lines, "Memiliki Shulker Box", progress.shulkerBox() ? 1 : 0, 1); }
-            case 7 -> { addRequirement(lines, "Talent Utility terbuka", progress.utilityTalents(), 5); addRequirement(lines, "Blok diproses dengan Talent Utility", progress.processedBlocks(), 6144); }
-        }
-        return List.copyOf(lines);
+    private static int parseRiftvaultLevel(String path) {
+        String prefix = "talent_tree/skill/utility/riftvault_";
+        if (path == null || !path.startsWith(prefix)) return 0;
+        try {
+            int level = Integer.parseInt(path.substring(prefix.length()));
+            return level >= 1 && level <= 7 ? level : 0;
+        } catch (NumberFormatException ignored) { return 0; }
     }
 
-    private static int parseHoardholdLevel(String path) {
-        try { return Integer.parseInt(path.substring(path.lastIndexOf('_') + 1)); }
-        catch (RuntimeException ignored) { return 0; }
-    }
-
-    private static void addRequirement(List<Component> lines, String label, int current, int required) {
-        boolean complete = current >= required;
-        lines.add(Component.literal((complete ? "✓ " : "○ ") + label + ": "
-                + Math.min(current, required) + "/" + required)
-                .withStyle(complete ? ChatFormatting.GREEN : ChatFormatting.GRAY));
+    private static String roman(int level) {
+        return switch (level) {
+            case 1 -> "I"; case 2 -> "II"; case 3 -> "III"; case 4 -> "IV";
+            case 5 -> "V"; case 6 -> "VI"; case 7 -> "VII"; default -> "?";
+        };
     }
 
     private static String criterionLabel(String criterion) {

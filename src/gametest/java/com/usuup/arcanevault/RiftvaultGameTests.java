@@ -41,7 +41,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import java.util.List;
 import java.lang.reflect.Method;
 
-public final class HoardholdGameTests implements CustomTestMethodInvoker {
+public final class RiftvaultGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void groundItemClumpsWorkWithoutTalentUnlockAndRespect512Cap(GameTestHelper h) {
         ServerLevel level = h.getLevel();
@@ -162,101 +162,13 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
 
     
 
-    @GameTest
-    public void hoardholdLevelsOneThroughSevenRequireExplicitRightClick(GameTestHelper h) {
-        ServerPlayer player = h.makeMockServerPlayerInLevel();
-        completeTalent(player, h, "harvester");
-        completeTalent(player, h, "timber");
-        HoardholdService.setProgressForGameTest(player, 0, 128);
-        h.assertTrue(HoardholdService.getLevel(player) == 0,
-                "Meeting Level 1 requirements must not automatically unlock Hoardhold");
-        h.assertTrue(HoardholdService.unlock(player, 1), "A valid right-click request must unlock Level 1");
-        h.assertTrue(HoardholdService.capacityForLevel(1) == 128, "Level 1 capacity must be 128");
-
-        player.getInventory().setItem(0, new ItemStack(Items.BUNDLE));
-        HoardholdService.setProgressForGameTest(player, 1, 384);
-        h.assertTrue(HoardholdService.unlock(player, 2), "Bundle plus 384 processed blocks must unlock Level 2");
-        h.assertTrue(HoardholdService.capacityForLevel(2) == 192, "Level 2 capacity must be 192");
-
-        completeTalent(player, h, "veinminer");
-        HoardholdService.setProgressForGameTest(player, 2, 768);
-        h.assertTrue(HoardholdService.unlock(player, 3), "Three utility talents plus 768 blocks must unlock Level 3");
-        h.assertTrue(HoardholdService.capacityForLevel(3) == 256, "Level 3 capacity must be 256");
-
-        player.getInventory().setItem(1, new ItemStack(Items.CHEST));
-        player.getInventory().setItem(2, new ItemStack(Items.HOPPER));
-        HoardholdService.setProgressForGameTest(player, 3, 1536);
-        h.assertTrue(HoardholdService.unlock(player, 4), "Chest, Hopper and 1536 blocks must unlock Level 4");
-        h.assertTrue(HoardholdService.capacityForLevel(4) == 320, "Level 4 capacity must be 320");
-
-        completeTalent(player, h, "smart_mine_selector");
-        HoardholdService.setProgressForGameTest(player, 4, 2560);
-        h.assertTrue(HoardholdService.unlock(player, 5), "Four utility talents plus 2560 blocks must unlock Level 5");
-        h.assertTrue(HoardholdService.capacityForLevel(5) == 384, "Level 5 capacity must be 384");
-
-        player.getInventory().setItem(3, new ItemStack(Items.SHULKER_BOX));
-        HoardholdService.setProgressForGameTest(player, 5, 4096);
-        h.assertTrue(HoardholdService.unlock(player, 6), "Shulker Box plus 4096 blocks must unlock Level 6");
-        h.assertTrue(HoardholdService.capacityForLevel(6) == 448, "Level 6 capacity must be 448");
-
-        completeTalent(player, h, "broadwork");
-        HoardholdService.setProgressForGameTest(player, 6, 6144);
-        h.assertTrue(HoardholdService.unlock(player, 7), "Five utility talents plus 6144 blocks must unlock Level 7");
-        h.assertTrue(HoardholdService.capacityForLevel(7) == 512, "Level 7 capacity must be 512");
-        h.succeed();
-    }
+        
 
     
 
-    
+        
 
-    @GameTest
-    public void hoardholdDataIsIsolatedPerPlayerUuid(GameTestHelper h) {
-        ServerPlayer first = h.makeMockServerPlayerInLevel();
-        ServerPlayer second = h.makeMockServerPlayerInLevel();
-        HoardholdService.setProgressForGameTest(first, 4, 1536);
-        HoardholdService.setProgressForGameTest(second, 1, 128);
-        h.assertTrue(HoardholdService.getLevel(first) == 4 && HoardholdService.getLevel(second) == 1,
-                "Hoardhold levels must be stored on each player's own attachment, not shared globally");
-        h.succeed();
-    }
-
-    
-
-    @GameTest
-    public void hoardholdRequirementPanelFormatsEveryNextLevelRequirement(GameTestHelper h) {
-        for (int level = 0; level < 7; level++) {
-            HoardholdProgressPayload progress = new HoardholdProgressPayload(
-                    level, 0, 0, false, false, false, false, 0, HoardholdService.capacityForLevel(level));
-            String text = TalentNodeTooltipFormatter.formatHoardholdRequirements(progress).stream()
-                    .map(Component::getString).reduce("", (a, b) -> a + "\n" + b);
-            String required = switch (level) {
-                case 0 -> "0/2";
-                case 1 -> "0/384";
-                case 2 -> "0/768";
-                case 3 -> "0/1536";
-                case 4 -> "0/2560";
-                case 5 -> "0/4096";
-                default -> "0/6144";
-            };
-            h.assertTrue(text.contains(required),
-                    "Left Ctrl panel must show the next-level progress for Hoardhold level " + level);
-            if (level == 0) h.assertTrue(text.contains("0/128"), "Level 1 must show 0/128 processed blocks");
-            if (level == 1) h.assertTrue(text.contains("0/1"), "Level 2 must show the Bundle requirement");
-            if (level == 3) h.assertTrue(text.contains("Chest: 0/1") && text.contains("Hopper: 0/1"),
-                    "Level 4 must show both Chest and Hopper requirements");
-            if (level == 5) h.assertTrue(text.contains("Shulker Box: 0/1"),
-                    "Level 6 must show the Shulker Box requirement");
-        }
-        TalentNodeInfoPanelLayout.Bounds bounds = TalentNodeInfoPanelLayout.compute(10, 20, 320, 240);
-        h.assertTrue(bounds.panelRight() == 10 + 320 - TalentNodeInfoPanelLayout.OUTER_MARGIN
-                        && bounds.panelBottom() == 20 + 240 - TalentNodeInfoPanelLayout.OUTER_MARGIN,
-                "The scrollable information panel must remain anchored to the inner canvas lower-right corner");
-        h.succeed();
-    }
-
-
-    
+        
 
     
 
@@ -609,14 +521,14 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
             connectionField.setAccessible(true);
             connectionField.set(player, listener);
         } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException("Unable to attach a packet listener to the Hoardhold GameTest player", exception);
+            throw new IllegalStateException("Unable to attach a packet listener to the Riftvault GameTest player", exception);
         }
     }
 
     private static ServerPlayer createSurvivalServerPlayer(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = new ServerPlayer(level.getServer(), level,
-                new GameProfile(UUID.randomUUID(), "ArcaneVaultHoardholdGameTest"),
+                new GameProfile(UUID.randomUUID(), "ArcaneVaultRiftvaultGameTest"),
                 ClientInformation.createDefault());
         try {
             Field playerModeField = ServerPlayer.class.getDeclaredField("gameMode");
@@ -626,7 +538,7 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
             modeField.setAccessible(true);
             modeField.set(playerMode, GameType.SURVIVAL);
         } catch (ReflectiveOperationException exception) {
-            throw new IllegalStateException("Unable to configure survival Hoardhold GameTest player", exception);
+            throw new IllegalStateException("Unable to configure survival Riftvault GameTest player", exception);
         }
         player.getAbilities().instabuild = false;
         player.getAbilities().mayBuild = true;
@@ -668,7 +580,7 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void riftvaultCapacityUsesNineSlotsPerTalentLevel(GameTestHelper h) {
+    public void riftvaultCapacityUsesNineSlotsPerUnlockedAdvancement(GameTestHelper h) {
         int[] expected = {0, 9, 18, 27, 36, 45, 54, 63};
         for (int level = 0; level <= 7; level++) h.assertTrue(
                 RiftvaultService.capacityForLevel(level) == expected[level],
@@ -677,34 +589,25 @@ public final class HoardholdGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void riftvaultMigratesLegacyDrawersIntoVanillaStacksWithoutLoss(GameTestHelper h) {
-        ItemStack named = new ItemStack(Items.GLASS);
-        named.set(DataComponents.CUSTOM_NAME, Component.literal("Legacy glass"));
-        RiftvaultPlayerData migrated = RiftvaultService.migrateForGameTest(List.of(
-                new HoardholdPlayerData.Drawer(named, 130),
-                new HoardholdPlayerData.Drawer(new ItemStack(Items.ENDER_PEARL), 33)), 1);
-        h.assertTrue(migrated.itemCount() == 163, "Migration must preserve every legacy item");
-        h.assertTrue(migrated.slots().stream().filter(stack -> !stack.isEmpty())
-                        .allMatch(stack -> stack.getCount() >= 1 && stack.getCount() <= stack.getMaxStackSize()),
-                "Migrated stacks must remain within vanilla max stack size");
-        h.assertTrue(migrated.slots().stream().filter(stack -> !stack.isEmpty())
-                        .anyMatch(stack -> stack.has(DataComponents.CUSTOM_NAME)),
-                "Migration must preserve ItemStack components");
-        h.assertTrue(migrated.slots().size() >= 9, "Level I must initialize at least nine slots");
+    public void riftvaultNodesUnlockInOrderAndExpandGridCapacity(GameTestHelper h) {
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        h.assertTrue(!RiftvaultService.unlock(player, 2),
+                "A later Riftvault node must not unlock before its predecessor");
+        for (int level = 1; level <= 7; level++) {
+            h.assertTrue(RiftvaultService.unlock(player, level),
+                    "Riftvault Level " + level + " must unlock when it is the next node");
+            h.assertTrue(RiftvaultService.getLevel(player) == level
+                            && RiftvaultService.getCapacity(player) == level * 9,
+                    "Unlocked Riftvault level must expose exactly level rows × 9 slots");
+            h.assertTrue(RiftvaultService.getData(player).slots().size() == level * 9,
+                    "Persistent slot data must match the unlocked grid capacity");
+        }
+        h.assertTrue(!RiftvaultService.unlock(player, 7),
+                "The maxed-out Riftvault must reject another unlock request");
         h.succeed();
     }
 
-    @GameTest
-    public void riftvaultMigrationPreservesContentsAboveUnlockedCapacity(GameTestHelper h) {
-        RiftvaultPlayerData migrated = RiftvaultService.migrateForGameTest(List.of(
-                new HoardholdPlayerData.Drawer(new ItemStack(Items.DIAMOND), 2048)), 1);
-        h.assertTrue(migrated.itemCount() == 2048, "Migration must not truncate legacy contents");
-        h.assertTrue(migrated.slots().size() > RiftvaultService.capacityForLevel(1),
-                "All fragments must remain represented even above the current capacity");
-        h.succeed();
-    }
-
-    @Override
+            @Override
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);
     }

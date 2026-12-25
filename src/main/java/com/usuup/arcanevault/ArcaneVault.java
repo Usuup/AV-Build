@@ -46,7 +46,7 @@ public final class ArcaneVault implements ModInitializer {
         MagnetismItems.register();
         WellspringVesselService.register();
         GroundItemClumpService.register();
-        HoardholdService.register();
+        RiftvaultService.register();
         
 
         ElytraEnchantments.register();
@@ -91,9 +91,7 @@ public final class ArcaneVault implements ModInitializer {
             ToolTalentsService.onJoin(player);
             SmartMineSelectorService.onJoin(player);
             BroadworkService.onJoin(player);
-            HoardholdService.onJoin(player);
             RiftvaultService.onJoin(player);
-            HoardholdService.sync(player);
             Identifier rootId = Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree/root");
             AdvancementHolder root = server.getAdvancements().get(rootId);
             if (root != null) {
@@ -108,7 +106,6 @@ public final class ArcaneVault implements ModInitializer {
             OathstrikeProgressionService.syncPlayer(newPlayer);
             SmartMineSelectorService.onRespawn(newPlayer);
             BroadworkService.onRespawn(newPlayer);
-            HoardholdService.onRespawn(newPlayer);
             RiftvaultService.onJoin(newPlayer);
         });
 
@@ -122,7 +119,6 @@ public final class ArcaneVault implements ModInitializer {
             ToolTalentsService.onDisconnect(handler.getPlayer());
             SmartMineSelectorService.onDisconnect(handler.getPlayer());
             BroadworkService.onDisconnect(handler.getPlayer());
-            HoardholdService.onDisconnect(handler.getPlayer());
         });
 
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
@@ -153,6 +149,6 @@ public final class ArcaneVault implements ModInitializer {
             GlowcapService.onJoin(newPlayer);
             EcholocatorService.onJoin(newPlayer);
         });
-        LOGGER.info("ArcaneVault initialized (ground item clumps, Hoardhold, Wellspring, Leyline, Alveus, Glowcap, Echolocator, Bastion, Magnetism, Timber, Harvester, Veinminer, Smart Mine Selector, Broadwork, Oathstrike, Oathbound Stages 1-4).");
+        LOGGER.info("ArcaneVault initialized (ground item clumps, Riftvault, Wellspring, Leyline, Alveus, Glowcap, Echolocator, Bastion, Magnetism, Timber, Harvester, Veinminer, Smart Mine Selector, Broadwork, Oathstrike, Oathbound Stages 1-4).");
     }
 }

@@ -1,6 +1,5 @@
 package com.usuup.arcanevault.client;
 
-import com.usuup.arcanevault.HoardholdClientState;
 import com.usuup.arcanevault.ArcaneVault;
 import com.usuup.arcanevault.TalentNodeInfoPanelLayout;
 import com.usuup.arcanevault.TalentNodeInfoPanelState;
@@ -139,10 +138,7 @@ public final class TalentNodeInfoPanel {
             var connection = minecraft.getConnection();
             AdvancementProgress progress = connection == null ? null
                     : connection.getAdvancements().progress().get(holder);
-            var hoardholdProgress = holder.id().getPath().startsWith("talent_tree/skill/utility/hoardhold_")
-                    ? HoardholdClientState.get() : null;
-            List<Component> panelContent = TalentNodeTooltipFormatter.formatPanelContent(
-                    holder, progress, hoardholdProgress);
+            List<Component> panelContent = TalentNodeTooltipFormatter.formatPanelContent(holder, progress);
             Component title = panelContent.get(0);
             Component progressSummary = panelContent.get(1);
             Component footer = panelContent.get(panelContent.size() - 1);
