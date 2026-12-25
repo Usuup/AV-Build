@@ -953,7 +953,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
    net.minecraft.network.chat.Component.literal("Oathstrike I"),
    net.minecraft.network.chat.Component.literal("Attack Damage: +7")));
   lines.add(net.minecraft.network.chat.Component.literal("Oathstrike II"));
-  ArcaneVaultClient.removeDuplicateOathstrikeTooltipLines(sword,lines);
+  OathstrikeTooltipLines.removeDuplicateLines(sword,lines);
   h.assertTrue(lines.stream().map(net.minecraft.network.chat.Component::getString).distinct().count()==lines.size(),
    "A Sword Oathstrike tooltip must show each identical information or stat row only once.");
   h.assertTrue(lines.stream().noneMatch(line->line.getString().matches("Oathstrike (I|II|III|IV|V|[0-9]+)")),

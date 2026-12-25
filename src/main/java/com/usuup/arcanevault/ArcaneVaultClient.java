@@ -93,26 +93,11 @@ public final class ArcaneVaultClient implements ClientModInitializer {
             appendSamsaraTooltip(stack, lines);
             appendOathboundQuestTooltip(stack, lines);
             appendOathstrikeTooltip(stack, lines);
-            removeDuplicateOathstrikeTooltipLines(stack, lines);
+            OathstrikeTooltipLines.removeDuplicateLines(stack, lines);
 
         });
     }
 
-
-    static void removeDuplicateOathstrikeTooltipLines(ItemStack stack, java.util.List<Component> lines) {
-        if (OathstrikeEnchantment.getLevel(stack) <= 0 || lines == null || lines.size() < 2) return;
-        java.util.Set<String> seen = new java.util.HashSet<>();
-        for (int i = 0; i < lines.size();) {
-            String plain = lines.get(i).getString();
-            if (plain.matches("Oathstrike (I|II|III|IV|V|[0-9]+)")) {
-                lines.remove(i);
-            } else if (!plain.isBlank() && !seen.add(plain)) {
-                lines.remove(i);
-            } else {
-                i++;
-            }
-        }
-    }
 
     private static void appendOathstrikeTooltip(ItemStack stack, java.util.List<Component> lines) {
         if (OathstrikeEnchantment.getLevel(stack) <= 0) return;
