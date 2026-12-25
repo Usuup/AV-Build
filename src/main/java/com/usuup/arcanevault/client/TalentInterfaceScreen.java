@@ -491,7 +491,7 @@ public final class TalentInterfaceScreen extends Screen {
         g.fill(x + 1, y + size - inset, x + inset, y + size - 1, border);
         g.fill(x + size - inset, y + size - inset, x + size - 1, y + size - 1, border);
 
-        ItemStack icon = node.holder().value().display().map(d -> d.icon()).orElse(ItemStack.EMPTY);
+        ItemStack icon = node.holder().value().display().map(d -> d.icon().create()).orElse(ItemStack.EMPTY);
         if (!icon.isEmpty()) {
             int iconSize = 16;
             int iconX = x + (size - iconSize) / 2;
@@ -553,7 +553,7 @@ public final class TalentInterfaceScreen extends Screen {
 
         AdvancementNode selectedNode = nodes.stream().filter(n -> n.holder().equals(selected)).findFirst().orElse(null);
         if (selectedNode == null) return;
-        ItemStack icon = selected.value().display().map(d -> d.icon()).orElse(ItemStack.EMPTY);
+        ItemStack icon = selected.value().display().map(d -> d.icon().create()).orElse(ItemStack.EMPTY);
         if (!icon.isEmpty()) {
             g.pose().pushMatrix();
             g.pose().translate(detailX + 10, detailY + 32);
