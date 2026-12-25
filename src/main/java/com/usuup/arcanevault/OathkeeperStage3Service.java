@@ -1727,6 +1727,11 @@ public final class OathkeeperStage3Service {
         }
     }
 
+    static void resetSummonsForGameTest(ServerLevel level) {
+        if (level == null) return;
+        for (UUID bossId : List.copyOf(SUMMONS.keySet())) cleanupSummonsForBoss(level, bossId);
+    }
+
     static int activeSummonCountForGameTest() {
         int count = 0;
         for (Set<UUID> ids : SUMMONS.values()) count += ids.size();

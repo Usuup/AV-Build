@@ -811,9 +811,10 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.succeed();
     }
 
-    @GameTest(batch = "arcanevault_oathkeeper_summons")
+    @GameTest
     public void oathkeeperHoeSummonsSpawnAroundBossAndCannotDamageTheirOwner(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
+        OathkeeperStage3Service.resetSummonsForGameTest(level);
         ServerPlayer challenger = helper.makeMockServerPlayerInLevel();
         Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(level, challenger);
         BlockPos summonCenter = helper.absolutePos(new BlockPos(8, 1, 8));
@@ -837,12 +838,13 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.succeed();
     }
 
-    @GameTest(batch = "arcanevault_oathkeeper_summons")
+    @GameTest
     public void oathreapSummonsBoundedUndeadAndCleansThemAtDuelEnd(GameTestHelper helper) {
         ServerPlayer challenger = helper.makeMockServerPlayerInLevel();
         challenger.setGameMode(GameType.SURVIVAL);
         challenger.getAbilities().invulnerable = false;
         ServerLevel level = helper.getLevel();
+        OathkeeperStage3Service.resetSummonsForGameTest(level);
         Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(level, challenger);
         BlockPos summonCenter = helper.absolutePos(new BlockPos(8, 1, 8));
         for (int x = -5; x <= 5; x++) {

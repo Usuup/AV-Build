@@ -641,7 +641,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         h.succeed();
     }
 
-    @GameTest(batch = "arcanevault_sms_fortune")
+    @GameTest
     public void smartMineSelectorPreservesSilkTouchAndFortuneVanillaDrops(GameTestHelper h) {
         ServerLevel level = h.getLevel();
         var enchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
@@ -708,7 +708,7 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                         .mapToInt(ItemStack::getCount)
                         .sum();
             }
-            if (previewFlintCount >= 10) {
+            if (previewFlintCount >= 20) {
                 fortuneSeed = candidateSeed;
                 break;
             }
