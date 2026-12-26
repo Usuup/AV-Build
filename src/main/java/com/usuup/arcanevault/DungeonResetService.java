@@ -68,7 +68,7 @@ public final class DungeonResetService {
         ACTIVE.put(level, reset);
         applyNausea(player);
         syncHud(player, reset, true);
-        player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+        player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
                 "Dungeon sedang dibersihkan. Kamu akan dikembalikan setelah reset selesai."), true);
         return true;
     }
