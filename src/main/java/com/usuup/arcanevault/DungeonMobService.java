@@ -1,6 +1,6 @@
 package com.usuup.arcanevault;
 
-import net.fabricmc.fabric.api.entity.event.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -10,7 +10,6 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.Mob;
-import net.minecraft.world.entity.MobCategory;
 
 import java.util.Locale;
 
@@ -36,17 +35,18 @@ public final class DungeonMobService {
     private DungeonMobService() { }
 
     public static void register() {
-        ServerEntityEvents.ENTITY_LOAD.register(DungeonMobService::onEntityLoad);
+        ServerTickEvents.END_LEVEL_TICK.register(DungeonMobService::onLevelTick);
     }
 
-    private static void onEntityLoad(Entity entity, ServerLevel level) {
-        if (!level.dimension().equals(DungeonDimensions.DUNGEON)
-                || !(entity instanceof Mob mob)
-                || mob.getType().getCategory() != MobCategory.MONSTER
-                || mob.entityTags().contains(APPLIED_TAG)
-                || mob.getCustomName() != null) {
-            return;
+    private static void onLevelTick(ServerLevel level) {
+        if (!level.dimension().equals(DungeonDimensions.DUNGEON) || level.getGameTime() % 5 != 0) return;
+        for (Entity entity : level.getAllEntities()) {
+            if (entity instanceof Mob mob) applyNameplate(mob, level);
         }
+    }
+
+    private static void applyNameplate(Mob mob, ServerLevel level) {
+        if (mob.entityTags().contains(APPLIED_TAG) || mob.getCustomName() != null) return;
 
         RandomSource random = level.getRandom();
         Rarity rarity = rollRarity(random);
