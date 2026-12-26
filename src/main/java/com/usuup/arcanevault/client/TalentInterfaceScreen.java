@@ -223,7 +223,9 @@ public final class TalentInterfaceScreen extends Screen {
         List<AdvancementNode> treeNodes = new ArrayList<>();
         for (AdvancementNode node : connection.getAdvancements().tree().nodes()) {
             AdvancementHolder holder = node.holder();
-            if ("arcanevault".equals(holder.id().getNamespace())
+            boolean hiddenLegacyNode = holder.value().display()
+                    .map(display -> display.hidden()).orElse(false);
+            if (!hiddenLegacyNode && "arcanevault".equals(holder.id().getNamespace())
                     && TalentNodeTooltipFormatter.isTalentNodePath(holder.id().getPath())) {
                 treeNodes.add(node);
                 if (pathDepth(holder) >= 4) nodes.add(node);
