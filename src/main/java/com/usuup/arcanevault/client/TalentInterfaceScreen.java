@@ -1201,7 +1201,7 @@ public final class TalentInterfaceScreen extends Screen {
 
     public static void applyServerSync(List<String> unlockedIds) {
         synchronizedUnlockedTalentIds = Set.copyOf(unlockedIds);
-        if (Minecraft.getInstance().screen instanceof TalentInterfaceScreen screen) screen.refreshFromServer();
+        if (Minecraft.getInstance().gui.screen() instanceof TalentInterfaceScreen screen) screen.refreshFromServer();
     }
     public static void clearServerSync() { synchronizedUnlockedTalentIds = Set.of(); }
     private void refreshFromServer() {
@@ -1210,6 +1210,11 @@ public final class TalentInterfaceScreen extends Screen {
             pendingUnlockTarget = null; pendingUnlockAt = 0L;
         }
         updateFilterButtons(); updateNodeButtons(); updateUnlockButton(); detailScroll = 0.0D;
+    }
+    private void beginUnlockSuccess(AdvancementHolder holder) {
+        successTarget = holder;
+        successStartedAt = System.currentTimeMillis();
+        playUnlockChime();
     }
     private void triggerRejectedUnlock() {
         rejectionTarget = selected; rejectionStartedAt = System.currentTimeMillis(); updateNodeButtons(); updateUnlockButton();
