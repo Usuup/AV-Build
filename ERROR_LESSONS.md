@@ -2626,7 +2626,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Add a GameTest verifying loose item drops are removed by the same chunk-entity cleanup helper used by reset.
 
 4. **Hasil yang seharusnya**
-   - Generated rooms and the permanent spawn room exactly preserve authored NBT openings and block palette; only the existing deterministic two-block door pass opens selected connections.
+   - Generated rooms and the permanent spawn room exactly preserve authored NBT openings and block palette; only openings authored in NBT are used; the deterministic door pass was later removed in AV-066.
    - Template placement no longer loops through the entire block registry for every room.
    - Generation completes in substantially fewer server ticks without force-loading chunks or moving world mutation into CHUNK_LOAD.
    - Item drops in a reset chunk do not remain after its entity-clear phase.
@@ -2640,7 +2640,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Verify item entities by UUID/alive state in the exact chunk slice processed by reset.
 
 7. **Pencegahan**
-   - Treat authored NBT as authoritative geometry; runtime code may place it and apply explicitly requested deterministic door cuts, but must not invent replacement wall blocks.
+   - Treat authored NBT as authoritative geometry; runtime code may place authored NBT only; it must not invent replacement wall blocks or carve unapproved openings.
    - Prefer native StructureTemplate palette placement over repeated block-registry filtering.
    - Optimize repeated work and phase scheduling before increasing raw mutation budgets. Keep a bounded maximum amount of work per tick.
    - Test item-drop cleanup separately from block clearing and other entity removal.
@@ -2797,3 +2797,45 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - Check actual level availability, not just dimension registry keys. Use the helper-provided level for test-only SavedData and queue checks unless a test setup explicitly creates additional levels.
+
+
+## AV-066 — UnboundDungeon automatic door carving and dimension-scoped protection
+
+1. **Gejala**
+   - Execution Room and Supply Room generated symmetric openings that were absent from their authored NBT templates.
+   - Players could still modify blocks in the procedural Dungeon, and mob block-griefing needed protection without changing other dimensions.
+   - The requested Blindness effect needed a reliable five-second refresh cadence.
+
+2. **Akar masalah**
+   - DungeonGenerator retained a deterministic edge-mask doorway pass after native NBT placement. It cleared two blocks above centered doorway positions, including a hard-coded east exit in the permanent spawn room. The result was symmetric cuts unrelated to the room's authored palette.
+   - The vanilla mobGriefing and projectile-block-breaking rules are server-wide rules, so changing them directly would affect the Overworld, Nether, and End as well.
+   - DungeonAtmosphereService only scheduled Darkness; it did not schedule recurring Blindness.
+
+3. **Perbaikan**
+   - Remove the automatic door phase, edge-mask carving, and permanent spawn-room east-exit carve. Authored NBT is now the only source of room openings.
+   - Cancel player block breaking with PlayerBlockBreakEvents.BEFORE and reject player BlockItem placement only in the UnboundDungeon.
+   - Track the entity currently ticking and override mob-griefing/projectile-block-breaking rule reads only for mobs and mob-owned projectiles ticking inside the UnboundDungeon. Never mutate the global gamerules.
+   - Apply Blindness for 100 ticks and refresh it every 100 ticks while a player remains in the dimension; retain the existing Darkness schedule.
+   - Add vanilla hostile mob nameplates in the requested name | type | level format. Rarity is color-coded; Mythic uses red. Normal/Elite classification and level progression are shown without adding custom entity types or assets.
+
+4. **Hasil yang seharusnya**
+   - Every generated room, including Execution Room, Supply Rooms, and the permanent spawn room, matches its authored NBT openings exactly.
+   - Players cannot break or place blocks in the UnboundDungeon; mobs cannot use vanilla mob-griefing or mob-owned projectile rules to destroy blocks there.
+   - Other dimensions retain the server's original gamerule behavior.
+   - Blindness refreshes every five seconds while the player remains in the UnboundDungeon.
+   - Hostile mobs display the approved pipe-separated nameplate without replacing explicitly named entities.
+
+5. **Hasil aktual**
+   - Source implementation and regression GameTests are committed for AV-Build verification. Automated CI and manual in-client verification remain pending until the new source commit passes both release and test-100 profiles.
+
+6. **Jika hasil tidak sesuai**
+   - Compare the generated room block-for-block with the matching NBT template; do not restore automatic door carving as a connectivity workaround.
+   - Test Creeper/Wither explosions, Enderman block pickup/placement, Silverfish infestation, and mob-owned projectiles in the UnboundDungeon, then repeat in the Overworld to confirm isolation.
+   - Test player breaking and BlockItem placement in Survival and Creative, plus container interaction.
+   - Verify Blindness refresh at 100-tick intervals and that the effect is not refreshed after leaving the dimension.
+
+7. **Pencegahan**
+   - Keep NBT templates as the sole source of room geometry unless the owner explicitly approves a separate connection-generation design.
+   - Never change server-wide gamerules to implement a single-dimension restriction.
+   - Keep mixin targets narrowly scoped and validate exact Minecraft 26.3 descriptors with startup and GameTests.
+   - Treat build, automated tests, and manual gameplay as separate verification states.

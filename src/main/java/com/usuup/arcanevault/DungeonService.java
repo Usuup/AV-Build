@@ -53,12 +53,12 @@ public final class DungeonService {
     private static int visitDungeon(CommandSourceStack source) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         if (player.level().dimension().equals(DungeonDimensions.DUNGEON)) {
-            source.sendFailure(Component.literal("You are already in the Dungeon."));
+            source.sendFailure(Component.literal("You are already in the UnboundDungeon."));
             return 0;
         }
         ServerLevel dungeon = source.getServer().getLevel(DungeonDimensions.DUNGEON);
         if (dungeon == null) {
-            source.sendFailure(Component.literal("The Dungeon dimension is not available in this world."));
+            source.sendFailure(Component.literal("The UnboundDungeon dimension is not available in this world."));
             return 0;
         }
 
@@ -84,19 +84,19 @@ public final class DungeonService {
         }
         DungeonGenerationQueue.enqueueSpawnGroup(dungeon);
         source.sendSuccess(() -> Component.literal(
-                "Entered the Dungeon. Nearby rooms are generating progressively."), false);
+                "Entered the UnboundDungeon. Nearby rooms are generating progressively."), false);
         return 1;
     }
 
     private static int leaveDungeon(CommandSourceStack source) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         if (!player.level().dimension().equals(DungeonDimensions.DUNGEON)) {
-            source.sendFailure(Component.literal("You must be in the Dungeon to use this command."));
+            source.sendFailure(Component.literal("You must be in the UnboundDungeon to use this command."));
             return 0;
         }
         ServerLevel dungeon = source.getServer().getLevel(DungeonDimensions.DUNGEON);
         if (dungeon == null) {
-            source.sendFailure(Component.literal("The Dungeon dimension is not available."));
+            source.sendFailure(Component.literal("The UnboundDungeon dimension is not available."));
             return 0;
         }
         DungeonSavedData savedData = DungeonSavedData.get(dungeon);
@@ -125,7 +125,7 @@ public final class DungeonService {
                 source.sendFailure(Component.literal("Could not start the Dungeon reset safely."));
                 return 0;
             }
-            source.sendSuccess(() -> Component.literal("Dungeon reset started. You will return automatically when it finishes."), false);
+            source.sendSuccess(() -> Component.literal("UnboundDungeon reset started. You will return automatically when it finishes."), false);
             return 1;
         }
         boolean teleported = player.teleportTo(destinationLevel, destination.x(), destination.y(), destination.z(),

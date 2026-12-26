@@ -38,6 +38,8 @@
     "BlockStateBroadworkMiningMixin",
     "ServerLevelBroadworkCrackSyncMixin",
     "SanctuarySpawnExclusionZoneMixin",
+    "GameRulesMobGriefingMixin",
+    "ServerLevelEntityTickContextMixin",
     "CropBlockPhotosynthesisMixin"
   ],
   "client": [

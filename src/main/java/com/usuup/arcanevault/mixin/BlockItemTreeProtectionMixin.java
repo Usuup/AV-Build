@@ -15,6 +15,16 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(BlockItem.class)
 public abstract class BlockItemTreeProtectionMixin {
+    @Inject(method = "place", at = @At("HEAD"), cancellable = true)
+    private void arcanevault$denyPlacementInUnboundDungeon(BlockPlaceContext context,
+            CallbackInfoReturnable<InteractionResult> cir) {
+        Player player = context.getPlayer();
+        if (player != null && DungeonBlockProtectionService.shouldBlockPlayerMutation(
+                context.getLevel().dimension())) {
+            cir.setReturnValue(InteractionResult.FAIL);
+        }
+    }
+
     @Inject(method = "place", at = @At("RETURN"))
     private void arcanevault$recordTreePlacement(BlockPlaceContext context,
             CallbackInfoReturnable<InteractionResult> cir) {

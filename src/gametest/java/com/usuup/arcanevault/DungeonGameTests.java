@@ -6,6 +6,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.ChatFormatting;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
@@ -14,8 +15,10 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import java.util.Set;
@@ -157,21 +160,6 @@ public final class DungeonGameTests {
         });
     }
 
-    @GameTest
-    public void neighboringDungeonCellsShareDoorMasksAtPositiveAndNegativeCoordinates(GameTestHelper helper) {
-        long seed = 0x5A17C0DEL;
-        for (int x = -20; x <= 20; x++) for (int z = -20; z <= 20; z++) {
-            int current = DungeonGenerator.edgeMask(seed, x, z);
-            int east = DungeonGenerator.edgeMask(seed, x + 1, z);
-            int south = DungeonGenerator.edgeMask(seed, x, z + 1);
-            helper.assertTrue(((current & 2) != 0) == ((east & 8) != 0),
-                    "East/West door mismatch at cell " + x + "," + z);
-            helper.assertTrue(((current & 4) != 0) == ((south & 1) != 0),
-                    "South/North door mismatch at cell " + x + "," + z);
-        }
-        helper.succeed();
-    }
-
     @GameTest(maxTicks = 1200)
     public void dungeonGroupBuilderClearsOldBlocksAtRuntimeGridOrigin(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -260,15 +248,102 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void dungeonSpawnRoomAndDoorwaysUsePermanentVanillaGeometry(GameTestHelper helper) {
+    public void dungeonSpawnRoomReservationIsPermanent(GameTestHelper helper) {
         helper.assertTrue(DungeonGenerator.isStaticSpawnRoomPosition(new BlockPos(0, 64, 0)),
-                "The central 9x9 normal room must be reserved as the permanent Dungeon spawn room.");
+                "The central 9x9 normal room must remain reserved as the permanent UnboundDungeon spawn room.");
         helper.assertTrue(!DungeonGenerator.isStaticSpawnRoomPosition(new BlockPos(5, 64, 0)),
                 "Adjacent randomized rooms must remain outside the static spawn footprint.");
-        helper.assertTrue(DungeonGenerator.edgeOpen(12345L, 1, 0, 1),
-                "The permanent spawn room must retain its fixed east exit to the adjacent room.");
-        helper.assertTrue(DungeonGenerator.DOOR_HEIGHT == 2,
-                "Randomized room connections must be standard two-block-high doorways.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void unboundDungeonStaticRoomPlacementPreservesAuthoredNbt(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos actualOrigin = helper.absolutePos(new BlockPos(300, 64, 300));
+        BlockPos referenceOrigin = actualOrigin.offset(16, 0, 0);
+        level.getChunk(Math.floorDiv(actualOrigin.getX(), 16), Math.floorDiv(actualOrigin.getZ(), 16));
+        level.getChunk(Math.floorDiv(referenceOrigin.getX(), 16), Math.floorDiv(referenceOrigin.getZ(), 16));
+
+        helper.assertTrue(DungeonGenerator.placeStaticSpawnRoomAtForGameTest(level, actualOrigin),
+                "The authored normal-room NBT must be available for placement.");
+        StructureTemplate template = level.getServer().getStructureTemplateManager().get(
+                Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon/9x9x9/normal_room")).orElse(null);
+        helper.assertTrue(template != null, "The reference normal-room NBT must be present.");
+        template.placeInWorld(level, referenceOrigin, referenceOrigin,
+                new StructurePlaceSettings().setIgnoreEntities(true), level.getRandom(), 2);
+
+        for (int x = 0; x < DungeonGenerator.CELL_SIZE; x++)
+            for (int y = 0; y < DungeonGenerator.ROOM_HEIGHT; y++)
+                for (int z = 0; z < DungeonGenerator.CELL_SIZE; z++) {
+                    BlockPos offset = new BlockPos(x, y, z);
+                    helper.assertTrue(level.getBlockState(actualOrigin.offset(offset))
+                                    .equals(level.getBlockState(referenceOrigin.offset(offset))),
+                            "Spawn-room placement must match the authored NBT palette at " + offset + ".");
+                }
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 1200)
+    public void dungeonGroupBuilderNeverRunsAutomaticDoorCarving(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int anchorX = 44, anchorZ = -44;
+        loadGroupChunks(level, anchorX, anchorZ);
+        DungeonGenerator.GroupBuilder builder = DungeonGenerator.createGroupBuilder(
+                level, anchorX, anchorZ, DungeonSavedData.get(level).sessionId());
+        runBuilderWithoutDoorPhase(helper, builder, helper::succeed);
+    }
+
+    @GameTest
+    public void unboundDungeonPlayerBlockProtectionIsDimensionScoped(GameTestHelper helper) {
+        helper.assertTrue(DungeonBlockProtectionService.shouldBlockPlayerMutation(DungeonDimensions.DUNGEON),
+                "Players must not break or place blocks inside the UnboundDungeon.");
+        helper.assertTrue(!DungeonBlockProtectionService.shouldBlockPlayerMutation(Level.OVERWORLD),
+                "Player block interaction must remain unchanged outside the UnboundDungeon.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void unboundDungeonMobGriefingIsDimensionScoped(GameTestHelper helper) {
+        helper.assertTrue(DungeonMobGriefingService.shouldSuppressRuleForGameTest(
+                        DungeonDimensions.DUNGEON, GameRules.MOB_GRIEFING, true, false),
+                "Mob block griefing must be disabled inside the UnboundDungeon.");
+        helper.assertTrue(DungeonMobGriefingService.shouldSuppressRuleForGameTest(
+                        DungeonDimensions.DUNGEON, GameRules.PROJECTILES_CAN_BREAK_BLOCKS, false, true),
+                "Mob-owned projectiles must not break UnboundDungeon blocks.");
+        helper.assertTrue(!DungeonMobGriefingService.shouldSuppressRuleForGameTest(
+                        Level.OVERWORLD, GameRules.MOB_GRIEFING, true, false),
+                "The global mobGriefing rule must remain unchanged outside the UnboundDungeon.");
+        helper.assertTrue(!DungeonMobGriefingService.shouldSuppressRuleForGameTest(
+                        DungeonDimensions.DUNGEON, GameRules.MOB_GRIEFING, false, false),
+                "Non-mob entity ticks must not be treated as mob griefing.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void unboundDungeonBlindnessRefreshesEveryFiveSeconds(GameTestHelper helper) {
+        helper.assertTrue(DungeonAtmosphereService.shouldRefreshForGameTest(0, 0),
+                "Blindness must be applied immediately when a player enters.");
+        helper.assertTrue(!DungeonAtmosphereService.shouldRefreshForGameTest(99, 100),
+                "Blindness must not refresh before five seconds have elapsed.");
+        helper.assertTrue(DungeonAtmosphereService.shouldRefreshForGameTest(100, 100),
+                "Blindness must refresh at exactly 100 ticks.");
+        helper.assertTrue(DungeonAtmosphereService.BLINDNESS_DURATION_TICKS == 100
+                        && DungeonAtmosphereService.BLINDNESS_INTERVAL_TICKS == 100,
+                "Blindness duration and refresh interval must both be five seconds.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void unboundDungeonMobNameplateShowsRarityNameTypeAndLevel(GameTestHelper helper) {
+        var nameplate = DungeonMobService.formatNameplateForGameTest("Zombie", "Elite", 2, "MYTHIC");
+        helper.assertTrue(nameplate.getString().equals("Zombie | Elite | Level 2"),
+                "Mob nameplates must show mob name, type, and level in the requested order.");
+        helper.assertTrue(DungeonMobService.colorForRarityForGameTest("MYTHIC") == ChatFormatting.RED,
+                "Mythic rarity must use the approved red name color.");
+        helper.assertTrue(DungeonMobService.levelForPositionForGameTest(new BlockPos(0, 64, 0)) == 1,
+                "Mobs near the spawn must begin at level 1.");
+        helper.assertTrue(DungeonMobService.levelForPositionForGameTest(new BlockPos(256, 64, 0)) == 2,
+                "Mob level must increase every 256 horizontal blocks from the spawn.");
         helper.succeed();
     }
 
@@ -312,6 +387,18 @@ public final class DungeonGameTests {
         int maxZ = origin.getZ() + 17;
         for (int cx = Math.floorDiv(origin.getX(), 16); cx <= Math.floorDiv(maxX, 16); cx++)
             for (int cz = Math.floorDiv(origin.getZ(), 16); cz <= Math.floorDiv(maxZ, 16); cz++) level.getChunk(cx, cz);
+    }
+
+    private static void runBuilderWithoutDoorPhase(GameTestHelper helper,
+            DungeonGenerator.GroupBuilder builder, Runnable completed) {
+        helper.runAfterDelay(1, () -> {
+            helper.assertTrue(!builder.phaseName().equals("DOORS"),
+                    "The UnboundDungeon generator must never carve automatic door openings.");
+            boolean done = builder.step();
+            if (done) completed.run();
+            else if (builder.isAborted()) helper.fail("Dungeon group builder aborted before finalization.");
+            else runBuilderWithoutDoorPhase(helper, builder, completed);
+        });
     }
 
     private static void runBuilder(GameTestHelper helper, DungeonGenerator.GroupBuilder builder, Runnable completed) {

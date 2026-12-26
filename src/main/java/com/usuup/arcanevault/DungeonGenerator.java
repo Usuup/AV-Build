@@ -33,11 +33,9 @@ public final class DungeonGenerator {
     public static final float LARGE_ROOM_CHANCE = 0.08F;
     public static final BlockPos GRID_ORIGIN = new BlockPos(0, 63, 0);
     private static final long GRID_SALT = 0x415243414E45564CL;
-    private static final int NORTH = 1, EAST = 2, SOUTH = 4, WEST = 8;
     private static final int CLEAR_BLOCKS_PER_STEP = LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT;
     private static final int LOOT_POSITIONS_PER_STEP = LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT;
     private static final int ENTITY_DISCARDS_PER_STEP = 64;
-    public static final int DOOR_HEIGHT = 2;
 
     private record RoomOption(String path, int weight) { }
     private static final List<RoomOption> SMALL_ROOMS = List.of(
@@ -73,7 +71,7 @@ public final class DungeonGenerator {
     }
 
     public static final class GroupBuilder {
-        private enum Phase { CLEAR_ENTITIES, CLEAR_BLOCKS, SELECT, PLACE_TEMPLATE, DOORS, LOOT, FINALIZE, DONE, ABORTED }
+        private enum Phase { CLEAR_ENTITIES, CLEAR_BLOCKS, SELECT, PLACE_TEMPLATE, LOOT, FINALIZE, DONE, ABORTED }
         private static final class TemplatePlan {
             final StructureTemplate template;
             final BlockPos origin;
@@ -89,13 +87,11 @@ public final class DungeonGenerator {
         private final RandomSource random;
         private final List<Entity> entities;
         private final List<TemplatePlan> plans = new ArrayList<>();
-        private final List<BlockPos> doors = new ArrayList<>();
         private final List<Holder.Reference<Enchantment>> eligibleEnchantments;
         private Phase phase = Phase.CLEAR_ENTITIES;
         private int entityIndex;
         private int blockIndex;
         private int planIndex;
-        private int doorIndex;
         private int lootIndex;
         private boolean large;
 
@@ -144,7 +140,6 @@ public final class DungeonGenerator {
                 }
                 case SELECT -> selectTemplates();
                 case PLACE_TEMPLATE -> placeTemplateBlocks();
-                case DOORS -> processDoors();
                 case LOOT -> populateLoot();
                 case FINALIZE -> {
                     DungeonSavedData state = DungeonSavedData.get(level);
@@ -206,55 +201,7 @@ public final class DungeonGenerator {
             // Native palette placement preserves authored NBT and avoids registry-wide filtering per room.
             plan.template.placeInWorld(level, plan.origin, plan.origin, settings, random, 2);
             planIndex++;
-            if (planIndex >= plans.size()) {
-                buildDoorList();
-                phase = Phase.DOORS;
-            }
-        }
-
-        private void buildDoorList() {
-            doors.clear();
-            if (large) {
-                for (int dx = 0; dx < 2; dx++) {
-                    int x = anchorX + dx;
-                    BlockPos cell = cellOrigin(GRID_ORIGIN, x, anchorZ);
-                    if (edgeOpen(DungeonSavedData.get(level).sessionSeed(), x, anchorZ, 0))
-                        addDoor(doors, cell.getX() + 4, cell.getY(), cell.getZ());
-                    cell = cellOrigin(GRID_ORIGIN, x, anchorZ + 1);
-                    if (edgeOpen(DungeonSavedData.get(level).sessionSeed(), x, anchorZ + 2, 0))
-                        addDoor(doors, cell.getX() + 4, cell.getY(), cell.getZ() + 8);
-                }
-                for (int dz = 0; dz < 2; dz++) {
-                    int z = anchorZ + dz;
-                    BlockPos cell = cellOrigin(GRID_ORIGIN, anchorX + 1, z);
-                    if (edgeOpen(DungeonSavedData.get(level).sessionSeed(), anchorX + 2, z, 1))
-                        addDoor(doors, cell.getX() + 8, cell.getY(), cell.getZ() + 4);
-                    cell = cellOrigin(GRID_ORIGIN, anchorX, z);
-                    if (edgeOpen(DungeonSavedData.get(level).sessionSeed(), anchorX, z, 1))
-                        addDoor(doors, cell.getX(), cell.getY(), cell.getZ() + 4);
-                }
-            } else {
-                for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) {
-                    int x = anchorX + dx, z = anchorZ + dz;
-                    BlockPos cell = cellOrigin(GRID_ORIGIN, x, z);
-                    if (edgeOpen(DungeonSavedData.get(level).sessionSeed(), x, z, 0))
-                        addDoor(doors, cell.getX() + 4, cell.getY(), cell.getZ());
-                    if (edgeOpen(DungeonSavedData.get(level).sessionSeed(), x + 1, z, 1))
-                        addDoor(doors, cell.getX() + 8, cell.getY(), cell.getZ() + 4);
-                    if (edgeOpen(DungeonSavedData.get(level).sessionSeed(), x, z + 1, 0))
-                        addDoor(doors, cell.getX() + 4, cell.getY(), cell.getZ() + 8);
-                    if (edgeOpen(DungeonSavedData.get(level).sessionSeed(), x, z, 1))
-                        addDoor(doors, cell.getX(), cell.getY(), cell.getZ() + 4);
-                }
-            }
-        }
-
-        private void processDoors() {
-            while (doorIndex < doors.size()) {
-                BlockPos base = doors.get(doorIndex++);
-                for (int y = 1; y <= DOOR_HEIGHT; y++) level.setBlock(base.above(y), Blocks.AIR.defaultBlockState(), 2);
-            }
-            phase = Phase.LOOT;
+            if (planIndex >= plans.size()) phase = Phase.LOOT;
         }
 
         private void populateLoot() {
@@ -266,11 +213,6 @@ public final class DungeonGenerator {
             }
             if (lootIndex >= LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT) phase = Phase.FINALIZE;
         }
-    }
-
-    private static void addDoor(List<BlockPos> doors, int x, int y, int z) {
-        BlockPos base = new BlockPos(x, y, z);
-        if (!doors.contains(base)) doors.add(base);
     }
 
     private static BlockPos positionAt(BlockPos origin, int index) {
@@ -291,38 +233,29 @@ public final class DungeonGenerator {
         return pos.getY() >= GRID_ORIGIN.getY() && pos.getY() < GRID_ORIGIN.getY() + ROOM_HEIGHT
                 && pos.getX() >= -4 && pos.getX() <= 4 && pos.getZ() >= -4 && pos.getZ() <= 4;
     }
-    /** Places the permanent normal room once; later session resets never clear or randomize it. */
+    /** Places the permanent normal room exactly as authored in its NBT template. */
     public static boolean ensureStaticSpawnRoom(ServerLevel level) {
         DungeonSavedData saved = DungeonSavedData.get(level);
         if (saved.isSpawnRoomInitialized()) return true;
-        StructureTemplate template = level.getServer().getStructureTemplateManager().get(roomId("9x9x9", "normal_room")).orElse(null);
-        if (template == null || template.getSize().getX() != CELL_SIZE || template.getSize().getY() != ROOM_HEIGHT
-                || template.getSize().getZ() != CELL_SIZE) return false;
         BlockPos spawnOrigin = cellOrigin(GRID_ORIGIN, 0, 0);
-        StructurePlaceSettings settings = new StructurePlaceSettings().setIgnoreEntities(true);
-        // Place the authored normal-room palette unchanged; never synthesize wall blocks over NBT openings.
-        template.placeInWorld(level, spawnOrigin, spawnOrigin, settings, level.getRandom(), 2);
-        BlockPos eastDoor = cellOrigin(GRID_ORIGIN, 0, 0).offset(8, 0, 4);
-        for (int y = 1; y <= DOOR_HEIGHT; y++) level.setBlock(eastDoor.above(y), Blocks.AIR.defaultBlockState(), 2);
+        if (!placeAuthoredNormalRoom(level, spawnOrigin)) return false;
         saved.markSpawnRoomInitialized();
         return true;
     }
 
-    public static boolean edgeOpen(long seed, int edgeX, int edgeZ, int axis) {
-        if (edgeX == 1 && edgeZ == 0 && axis == 1) return true;
-        long edgeSeed = mix64(seed ^ GRID_SALT ^ ((long) edgeX * 0x9E3779B97F4A7C15L)
-                ^ ((long) edgeZ * 0xC2B2AE3D27D4EB4FL)
-                ^ (axis == 0 ? 0x165667B19E3779F9L : 0x85EBCA77C2B2AE63L));
-        return RandomSource.create(edgeSeed).nextBoolean();
+    private static boolean placeAuthoredNormalRoom(ServerLevel level, BlockPos origin) {
+        StructureTemplate template = level.getServer().getStructureTemplateManager()
+                .get(roomId("9x9x9", "normal_room")).orElse(null);
+        if (template == null || template.getSize().getX() != CELL_SIZE
+                || template.getSize().getY() != ROOM_HEIGHT
+                || template.getSize().getZ() != CELL_SIZE) return false;
+        StructurePlaceSettings settings = new StructurePlaceSettings().setIgnoreEntities(true);
+        template.placeInWorld(level, origin, origin, settings, level.getRandom(), 2);
+        return true;
     }
 
-    public static int edgeMask(long seed, int cellX, int cellZ) {
-        int mask = 0;
-        if (edgeOpen(seed, cellX, cellZ, 0)) mask |= NORTH;
-        if (edgeOpen(seed, cellX + 1, cellZ, 1)) mask |= EAST;
-        if (edgeOpen(seed, cellX, cellZ + 1, 0)) mask |= SOUTH;
-        if (edgeOpen(seed, cellX, cellZ, 1)) mask |= WEST;
-        return mask;
+    static boolean placeStaticSpawnRoomAtForGameTest(ServerLevel level, BlockPos origin) {
+        return placeAuthoredNormalRoom(level, origin);
     }
 
     private static String chooseRoom(List<RoomOption> options, RandomSource random) {

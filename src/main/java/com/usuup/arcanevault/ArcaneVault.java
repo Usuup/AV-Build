@@ -80,6 +80,8 @@ public final class ArcaneVault implements ModInitializer {
         VoidArenaService.register();
         DungeonService.register();
         DungeonResetService.register();
+        DungeonBlockProtectionService.register();
+        DungeonMobService.register();
         DungeonSessionService.register();
         SanctuaryService.register();
         OathkeeperFinalForgingService.register();
