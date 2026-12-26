@@ -74,6 +74,41 @@ public final class PhotosynthesisGameTests implements CustomTestMethodInvoker {
         h.assertTrue(player.getHealth()==10.0F,"Leaving direct sunlight must reset the 30-second timer");
         h.succeed();
     }
+    @GameTest
+    public void photosynthesisCropGrowthMixinAppliesWorldBonusToVanillaCrops(GameTestHelper h) {
+        PhotosynthesisWorldData.resetForGameTest(h.getLevel().getServer());
+        net.minecraft.core.BlockPos pos = h.absolutePos(new net.minecraft.core.BlockPos(0, 1, 0));
+        h.getLevel().setBlock(pos.below(), net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState(), 3);
+        h.getLevel().setBlock(pos, net.minecraft.world.level.block.Blocks.WHEAT.defaultBlockState(), 3);
+
+        float vanillaSpeed = readCropGrowthSpeed(net.minecraft.world.level.block.Blocks.WHEAT, h.getLevel(), pos);
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        h.assertTrue(RiftvaultService.unlock(player, 1), "Riftvault I fixture unlock must succeed");
+        h.assertTrue(PhotosynthesisService.unlock(player), "Photosynthesis fixture unlock must succeed");
+
+        float boostedSpeed = readCropGrowthSpeed(net.minecraft.world.level.block.Blocks.WHEAT, h.getLevel(), pos);
+        h.assertTrue(vanillaSpeed > 0.0F, "Vanilla CropBlock growth speed must be positive in the test plot");
+        h.assertTrue(Math.abs(boostedSpeed - vanillaSpeed * 1.4F) < 0.0001F,
+                "The live CropBlock mixin must apply the persistent +40% Photosynthesis multiplier");
+        h.succeed();
+    }
+
+    private static float readCropGrowthSpeed(net.minecraft.world.level.block.Block crop,
+                                             net.minecraft.world.level.BlockGetter level,
+                                             net.minecraft.core.BlockPos pos) {
+        try {
+            Method method = net.minecraft.world.level.block.CropBlock.class.getDeclaredMethod(
+                    "getGrowthSpeed",
+                    net.minecraft.world.level.block.Block.class,
+                    net.minecraft.world.level.BlockGetter.class,
+                    net.minecraft.core.BlockPos.class);
+            method.setAccessible(true);
+            return ((Number) method.invoke(null, crop, level, pos)).floatValue();
+        } catch (ReflectiveOperationException error) {
+            throw new AssertionError("Unable to invoke CropBlock.getGrowthSpeed for Photosynthesis verification", error);
+        }
+    }
+
     @Override
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);
