@@ -29,6 +29,27 @@ public final class PhotosynthesisGameTests implements CustomTestMethodInvoker {
         h.succeed();
     }
     @GameTest
+    public void photosynthesisMigratesLegacyA21UnlockProgress(GameTestHelper h) {
+        PhotosynthesisWorldData.resetForGameTest(h.getLevel().getServer());
+        ServerPlayer player = h.makeMockServerPlayerInLevel();
+        net.minecraft.resources.Identifier legacyId = net.minecraft.resources.Identifier.fromNamespaceAndPath(
+                ArcaneVault.MOD_ID, "talent_tree/passive/survival/photosynthesis");
+        net.minecraft.resources.Identifier currentId = net.minecraft.resources.Identifier.fromNamespaceAndPath(
+                ArcaneVault.MOD_ID, "talent_tree/passive/global_passive/photosynthesis");
+        var legacy = h.getLevel().getServer().getAdvancements().get(legacyId);
+        var current = h.getLevel().getServer().getAdvancements().get(currentId);
+        h.assertTrue(legacy != null && current != null,
+                "Both hidden legacy and current Photosynthesis advancement IDs must be registered");
+        player.getAdvancements().award(legacy, "unlock");
+        PhotosynthesisService.onJoin(player);
+        h.assertTrue(PhotosynthesisService.isUnlocked(player),
+                "A21 Photosynthesis unlock progress must migrate to the Global Passive node");
+        h.assertTrue(PhotosynthesisWorldData.isEnabled(h.getLevel().getServer()),
+                "Migrated Photosynthesis unlock must enable persistent world-wide crop growth");
+        h.succeed();
+    }
+
+    @GameTest
     public void photosynthesisRepairsHeldItemAndArmorAndHealsWithoutHelmet(GameTestHelper h) {
         ServerPlayer player = h.makeMockServerPlayerInLevel();
         h.assertTrue(RiftvaultService.unlock(player, 1), "Riftvault I fixture unlock must succeed");
