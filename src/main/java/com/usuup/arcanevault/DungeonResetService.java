@@ -159,26 +159,28 @@ public final class DungeonResetService {
     private static void finish(ServerLevel level, ResetState reset) {
         ACTIVE.remove(level);
         DungeonGenerationQueue.finishReset(level);
+        ServerPlayer player = reset.player;
+        if (player != null && player.isAlive() && player.level() == level) {
+            syncHud(player, reset, false);
+            player.removeEffect(MobEffects.NAUSEA);
+            try {
+                ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, Identifier.parse(reset.destination.dimension()));
+                ServerLevel destinationLevel = level.getServer().getLevel(key);
+                if (destinationLevel != null && player.teleportTo(destinationLevel, reset.destination.x(), reset.destination.y(),
+                        reset.destination.z(), Set.of(), reset.destination.yaw(), reset.destination.pitch(), true)) {
+                    DungeonSavedData.get(level).removeReturnLocation(player.getUUID());
+                }
+            } catch (IllegalArgumentException ignored) {
+                // Keep the player at the safe Dungeon spawn if the saved dimension key became invalid.
+            }
+        }
+
+        // Count after the return teleport so the already-advanced reset session is not advanced twice.
         DungeonSavedData saved = DungeonSavedData.get(level);
         boolean occupied = level.getServer().getPlayerList().getPlayers().stream()
                 .anyMatch(candidate -> candidate.isAlive() && candidate.level().dimension().equals(DungeonDimensions.DUNGEON));
         saved.setSessionOccupied(occupied);
         DungeonGenerationQueue.resetForSession(level, saved);
-        ServerPlayer player = reset.player;
-        if (player == null || !player.isAlive() || player.level() != level) return;
-        syncHud(player, reset, false);
-        player.removeEffect(MobEffects.NAUSEA);
-        try {
-            ResourceKey<Level> key = ResourceKey.create(Registries.DIMENSION, Identifier.parse(reset.destination.dimension()));
-            ServerLevel destinationLevel = level.getServer().getLevel(key);
-            if (destinationLevel == null) return;
-            if (player.teleportTo(destinationLevel, reset.destination.x(), reset.destination.y(), reset.destination.z(),
-                    Set.of(), reset.destination.yaw(), reset.destination.pitch(), true)) {
-                DungeonSavedData.get(level).removeReturnLocation(player.getUUID());
-            }
-        } catch (IllegalArgumentException ignored) {
-            // Keep the player at the safe Dungeon spawn if the saved dimension key became invalid.
-        }
     }
     static void onDisconnect(ServerPlayer player) {
         if (player == null) return;
