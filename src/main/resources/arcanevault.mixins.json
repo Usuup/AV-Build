@@ -44,7 +44,8 @@
     "ScreenAccessor",
     "PlayerRendererOathstrikeParryMixin",
     "MinecraftOathstrikeLungeMixin",
-    "AnvilScreenMixin"
+    "AnvilScreenMixin",
+    "DungeonFogMixin"
   ],
   "injectors": {
     "defaultRequire": 1

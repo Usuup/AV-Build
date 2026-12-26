@@ -163,10 +163,7 @@ public final class DungeonService {
     private static BlockPos ensureArrivalPlatform(ServerLevel level) {
         DungeonSavedData savedData = DungeonSavedData.get(level);
         BlockPos spawnFeet = new BlockPos(SPAWN_X, SPAWN_Y, SPAWN_Z);
-        if (!savedData.areRoomsGenerated()
-                && DungeonGenerator.generate(level, spawnFeet.below())) {
-            savedData.markRoomsGenerated();
-        }
+        DungeonGenerator.ensureCell(level, 0, 0, savedData);
         if (!savedData.isArrivalPlatformInitialized()) {
             createArrivalPlatform(level, spawnFeet);
             savedData.markArrivalPlatformInitialized();

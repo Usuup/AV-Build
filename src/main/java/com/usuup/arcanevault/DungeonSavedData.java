@@ -8,22 +8,15 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 
-/**
- * Dimension-local state for the temporary Dungeon access command.
- * Return locations survive disconnects and server restarts.
- */
+/** Persistent lifecycle and per-cell generation state for one Dungeon dimension. */
 public final class DungeonSavedData extends SavedData {
-    public record ReturnLocation(
-            String dimension,
-            double x,
-            double y,
-            double z,
-            float yaw,
-            float pitch
-    ) {
+    public record ReturnLocation(String dimension, double x, double y, double z, float yaw, float pitch) {
         private static final Codec<ReturnLocation> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 Codec.STRING.fieldOf("dimension").forGetter(ReturnLocation::dimension),
                 Codec.DOUBLE.fieldOf("x").forGetter(ReturnLocation::x),
@@ -34,15 +27,32 @@ public final class DungeonSavedData extends SavedData {
         ).apply(instance, ReturnLocation::new));
     }
 
+    private static final Codec<UUID> UUID_CODEC = Codec.STRING.xmap(UUID::fromString, UUID::toString);
+    private static final Codec<Map<Long, Long>> STAMPS_CODEC = Codec.unboundedMap(Codec.STRING, Codec.LONG)
+            .xmap(encoded -> {
+                Map<Long, Long> decoded = new HashMap<>();
+                encoded.forEach((key, value) -> {
+                    try { decoded.put(Long.parseLong(key), value); } catch (NumberFormatException ignored) { }
+                });
+                return decoded;
+            }, stamps -> {
+                Map<String, Long> encoded = new HashMap<>();
+                stamps.forEach((key, value) -> encoded.put(Long.toString(key), value));
+                return encoded;
+            });
+
     private static final Codec<DungeonSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
-            Codec.BOOL.optionalFieldOf("arrival_platform_initialized", false)
-                    .forGetter(data -> data.arrivalPlatformInitialized),
-            Codec.BOOL.optionalFieldOf("rooms_generated", false)
-                    .forGetter(data -> data.roomsGenerated),
-            Codec.unboundedMap(Codec.STRING, ReturnLocation.CODEC)
-                    .optionalFieldOf("return_locations", Map.of())
-                    .forGetter(data -> Map.copyOf(data.returnLocations))
-    ).apply(instance, DungeonSavedData::new));
+            Codec.BOOL.optionalFieldOf("arrival_platform_initialized", false).forGetter(data -> data.arrivalPlatformInitialized),
+            Codec.LONG.optionalFieldOf("session_id", 0L).forGetter(data -> data.sessionId),
+            Codec.LONG.optionalFieldOf("session_seed", 0L).forGetter(data -> data.sessionSeed),
+            Codec.list(UUID_CODEC).optionalFieldOf("active_players", java.util.List.of())
+                    .forGetter(data -> java.util.List.copyOf(data.activePlayers)),
+            STAMPS_CODEC.optionalFieldOf("cell_session_stamps", Map.of()).forGetter(data -> Map.copyOf(data.cellSessionStamps)),
+            Codec.unboundedMap(Codec.STRING, ReturnLocation.CODEC).optionalFieldOf("return_locations", Map.of())
+                    .forGetter(data -> Map.copyOf(data.returnLocations)),
+            Codec.BOOL.optionalFieldOf("rooms_generated", false).forGetter(data -> false)
+    ).apply(instance, (platform, id, seed, players, stamps, locations, legacyGenerated) ->
+            new DungeonSavedData(platform, id, seed, players, stamps, locations, legacyGenerated)));
 
     public static final SavedDataType<DungeonSavedData> TYPE = new SavedDataType<>(
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon_state"),
@@ -52,59 +62,101 @@ public final class DungeonSavedData extends SavedData {
     );
 
     private boolean arrivalPlatformInitialized;
-    private boolean roomsGenerated;
+    private long sessionId;
+    private long sessionSeed;
+    private final Set<UUID> activePlayers = new HashSet<>();
+    private final Map<Long, Long> cellSessionStamps = new HashMap<>();
     private final Map<String, ReturnLocation> returnLocations = new HashMap<>();
 
     public DungeonSavedData() {
-        this(false, false, Map.of());
+        this(false, 0L, ThreadLocalRandom.current().nextLong(), Set.of(), Map.of(), Map.of(), false);
     }
 
-    private DungeonSavedData(boolean platformInitialized, boolean generated, Map<String, ReturnLocation> locations) {
-        arrivalPlatformInitialized = platformInitialized;
-        roomsGenerated = generated;
+    private DungeonSavedData(boolean platform, long id, long seed, java.util.Collection<UUID> players,
+                             Map<Long, Long> stamps, Map<String, ReturnLocation> locations, boolean legacyGenerated) {
+        arrivalPlatformInitialized = platform;
+        sessionId = Math.max(0L, id);
+        sessionSeed = seed == 0L ? ThreadLocalRandom.current().nextLong() : seed;
+        if (players != null) activePlayers.addAll(players);
+        if (stamps != null) cellSessionStamps.putAll(stamps);
         if (locations != null) returnLocations.putAll(locations);
+        // A24 used a global rooms_generated flag. Mark its original 5x5 footprint stale
+        // so those persisted structures are cleared lazily without touching region files.
+        if (legacyGenerated && cellSessionStamps.isEmpty()) {
+            for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
+                cellSessionStamps.put(packCell(x, z), sessionId - 1L);
+            }
+        }
     }
 
     public static DungeonSavedData get(ServerLevel level) {
         return level.getDataStorage().computeIfAbsent(TYPE);
     }
 
-    public boolean isArrivalPlatformInitialized() {
-        return arrivalPlatformInitialized;
-    }
-
-    public boolean areRoomsGenerated() {
-        return roomsGenerated;
-    }
-
-    public void markRoomsGenerated() {
-        if (!roomsGenerated) {
-            roomsGenerated = true;
-            setDirty();
-        }
-    }
-
+    public boolean isArrivalPlatformInitialized() { return arrivalPlatformInitialized; }
     public void markArrivalPlatformInitialized() {
-        if (!arrivalPlatformInitialized) {
-            arrivalPlatformInitialized = true;
-            setDirty();
-        }
+        if (!arrivalPlatformInitialized) { arrivalPlatformInitialized = true; setDirty(); }
+    }
+
+    public long sessionId() { return sessionId; }
+    public long sessionSeed() { return sessionSeed; }
+    public Set<UUID> activePlayers() { return Set.copyOf(activePlayers); }
+    public Map<Long, Long> cellSessionStamps() { return Map.copyOf(cellSessionStamps); }
+    public long cellStamp(int cellX, int cellZ) { return cellSessionStamps.getOrDefault(packCell(cellX, cellZ), Long.MIN_VALUE); }
+
+    public boolean addActivePlayer(UUID playerId) {
+        if (playerId == null || !activePlayers.add(playerId)) return false;
+        setDirty();
+        return true;
+    }
+
+    /** Returns true only for the unique non-empty -> empty transition. */
+    public boolean removeActivePlayerAndResetIfLast(UUID playerId) {
+        if (playerId == null || !activePlayers.remove(playerId)) return false;
+        if (!activePlayers.isEmpty()) { setDirty(); return false; }
+        sessionId++;
+        sessionSeed = mix64(sessionSeed + 0x9E3779B97F4A7C15L + sessionId);
+        setDirty();
+        return true;
+    }
+
+    /** Clears stale online membership after a server restart/crash. */
+    public boolean resetOrphanedSession() {
+        if (activePlayers.isEmpty()) return false;
+        activePlayers.clear();
+        sessionId++;
+        sessionSeed = mix64(sessionSeed + 0x9E3779B97F4A7C15L + sessionId);
+        setDirty();
+        return true;
+    }
+
+    public void stampCell(int cellX, int cellZ) {
+        long key = packCell(cellX, cellZ);
+        if (!Long.valueOf(sessionId).equals(cellSessionStamps.put(key, sessionId))) setDirty();
+    }
+
+    public static long packCell(int cellX, int cellZ) {
+        return ((long) cellX << 32) | (cellZ & 0xffffffffL);
+    }
+
+    public static int unpackCellX(long packed) { return (int) (packed >> 32); }
+    public static int unpackCellZ(long packed) { return (int) packed; }
+
+    private static long mix64(long value) {
+        value = (value ^ (value >>> 30)) * 0xBF58476D1CE4E5B9L;
+        value = (value ^ (value >>> 27)) * 0x94D049BB133111EBL;
+        return value ^ (value >>> 31);
     }
 
     public ReturnLocation getReturnLocation(UUID playerId) {
         return playerId == null ? null : returnLocations.get(playerId.toString());
     }
-
-    public boolean hasReturnLocation(UUID playerId) {
-        return getReturnLocation(playerId) != null;
-    }
-
+    public boolean hasReturnLocation(UUID playerId) { return getReturnLocation(playerId) != null; }
     public void putReturnLocation(UUID playerId, ReturnLocation location) {
         if (playerId == null || location == null) return;
         returnLocations.put(playerId.toString(), location);
         setDirty();
     }
-
     public ReturnLocation removeReturnLocation(UUID playerId) {
         if (playerId == null) return null;
         ReturnLocation removed = returnLocations.remove(playerId.toString());
