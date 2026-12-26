@@ -23,8 +23,9 @@ public final class PhotosynthesisService {
     public static final int SUNLIGHT_INTERVAL_TICKS = 600;
     private static final float DURABILITY_REPAIR_FRACTION = 0.05F;
     private static final float HEALTH_RESTORED = 2.0F;
+    private static final int MIN_DIRECT_SUNLIGHT_LEVEL = 12;
     private static final Identifier NODE_ID = Identifier.fromNamespaceAndPath(
-            ArcaneVault.MOD_ID, "talent_tree/passive/survival/photosynthesis");
+            ArcaneVault.MOD_ID, "talent_tree/passive/global_passive/photosynthesis");
     private static final Map<UUID, Integer> SUNLIGHT_TICKS = new HashMap<>();
     private PhotosynthesisService() { }
 
@@ -102,7 +103,7 @@ public final class PhotosynthesisService {
         if (player == null || !(player.level() instanceof ServerLevel level)
                 || level.isRaining()) return false;
         BlockPos pos = player.blockPosition();
-        return level.canSeeSky(pos) && level.getEffectiveSkyBrightness(pos) >= 15;
+        return level.canSeeSky(pos) && level.getEffectiveSkyBrightness(pos) >= MIN_DIRECT_SUNLIGHT_LEVEL;
     }
 
     private static void applySunlightCycle(ServerPlayer player) {
