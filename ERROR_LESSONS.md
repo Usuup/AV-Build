@@ -2604,3 +2604,41 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 7. **Pencegahan**
    - Treat NBT, PNG, OGG, and other binary resources as first-class source files during mirror synchronization. A successful Java compile does not prove that the runtime templates are packaged.
+
+## AV-059 — Dungeon synchronous generation caused server-thread stalls
+
+1. **Gejala**
+   - Teleporting into Dungeon could leave the integrated server unresponsive while client-side movement/GUI still appeared active.
+   - The old generator performed full group clearing, template placement, and loot filling synchronously from teleport setup and chunk-load callbacks.
+
+2. **Akar masalah**
+   - DungeonService.ensureArrivalPlatform() called DungeonGenerator.ensureCell(), which could synchronously regenerate a complete 18×9×18 group.
+   - DungeonSessionService performed ensureCell() for many nearby cells directly inside ServerChunkEvents.CHUNK_LOAD.
+   - Session reset iterated every tracked group and regenerated loaded groups in the same server tick.
+   - A single group could mutate thousands of block positions and populate multiple containers before the server returned to normal ticking.
+
+3. **Perbaikan**
+   - Replace production synchronous generation with a deduplicated queue keyed by packed even group coordinates and tagged by sessionId.
+   - Make CHUNK_LOAD enqueue candidate groups only. No block clearing or placement is allowed in the callback.
+   - Keep teleport setup limited to the immediate arrival platform and enqueue the spawn group at highest priority.
+   - Discover groups within a seven-chunk player radius, prune stale/out-of-range work, and process ready groups nearest-first without force-loading chunks.
+   - Build groups through resumable clear, template-scan/place, door, loot, and finalize phases. The END_SERVER_TICK processor advances one active group step with fixed per-step entity, block, registry-scan, and loot-position budgets.
+   - Stamp all four cells only after finalization; discard active/queued work when sessionId changes.
+   - Align the old-block clearing GameTest fixture with the runtime GRID_ORIGIN.
+
+4. **GameTest wajib**
+   - CHUNK_LOAD enqueues without changing blocks.
+   - Duplicate enqueue requests produce one pending group.
+   - Seven-chunk radius includes only groups whose complete chunk footprint fits inside the radius.
+   - Intermediate builder steps do not stamp cells; finalization stamps all four cells.
+   - Session reset cancels active/stale work and enqueues tracked groups once.
+   - All 13 small and three large NBT templates remain present with their authored dimensions.
+   - Both Build and Fabric GameTests must pass in release and test-100 profiles.
+
+5. **Hasil aktual**
+   - Implementation is committed for CI verification. Do not mark this incident resolved or claim live teleport responsiveness until both CI profiles pass and the owner verifies a fresh-world client playtest.
+
+6. **Pencegahan**
+   - Never call full Dungeon generation from teleport or chunk lifecycle callbacks.
+   - Keep all large world mutations on the server tick queue with explicit work budgets.
+   - Do not treat loaded-chunk checks alone as proof of non-blocking behavior; verify the work performed after the check is itself bounded.

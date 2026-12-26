@@ -2,9 +2,10 @@ package com.usuup.arcanevault;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.Vec3i;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -15,27 +16,37 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
-import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.phys.AABB;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import net.minecraft.world.phys.AABB;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
-/** Deterministic, unbounded 9-block Dungeon grid with session-scoped regeneration. */
+/** Deterministic unbounded 9-block Dungeon grid. All world mutation is tick-budgeted by GroupBuilder. */
 public final class DungeonGenerator {
-    private static final int CELL_SIZE = 9;
-    private static final int ROOM_HEIGHT = 9;
-    private static final int LARGE_SIZE = 18;
-    private static final float LARGE_ROOM_CHANCE = 0.08F;
+    public static final int CELL_SIZE = 9;
+    public static final int ROOM_HEIGHT = 9;
+    public static final int LARGE_SIZE = 18;
+    public static final float LARGE_ROOM_CHANCE = 0.08F;
+    public static final BlockPos GRID_ORIGIN = new BlockPos(0, 63, 0);
     private static final long GRID_SALT = 0x415243414E45564CL;
     private static final int NORTH = 1, EAST = 2, SOUTH = 4, WEST = 8;
+    private static final int CLEAR_BLOCKS_PER_STEP = 128;
+    private static final int PLACE_BLOCKS_PER_STEP = 128;
+    private static final int LOOT_POSITIONS_PER_STEP = 128;
+    private static final int ENTITY_DISCARDS_PER_STEP = 32;
+    private static final int BLOCK_TYPES_SCANNED_PER_STEP = 24;
+    private static final List<Block> BLOCK_TYPES = BuiltInRegistries.BLOCK.stream().toList();
 
     private record RoomOption(String path, int weight) { }
-
     private static final List<RoomOption> SMALL_ROOMS = List.of(
             new RoomOption("normal_room", 30), new RoomOption("arch_room", 12),
             new RoomOption("house_room", 8), new RoomOption("ladder_room1", 4),
@@ -52,74 +63,265 @@ public final class DungeonGenerator {
 
     private DungeonGenerator() { }
 
-    public static boolean generate(ServerLevel level, BlockPos centerFloor) {
-        if (level == null || centerFloor == null) return false;
-        return ensureCell(level, 0, 0, DungeonSavedData.get(level), centerFloor);
-    }
-
-    public static boolean ensureCell(ServerLevel level, int cellX, int cellZ, DungeonSavedData state) {
-        return ensureCell(level, cellX, cellZ, state, new BlockPos(0, 63, 0));
-    }
-
-    private static boolean ensureCell(ServerLevel level, int cellX, int cellZ,
-                                      DungeonSavedData state, BlockPos centerFloor) {
-        int anchorX = Math.floorDiv(cellX, 2) * 2;
-        int anchorZ = Math.floorDiv(cellZ, 2) * 2;
-        boolean stale = false;
-        for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) {
-            if (state.cellStamp(anchorX + dx, anchorZ + dz) != state.sessionId()) stale = true;
-        }
-        if (!stale) return true;
-        if (!allChunksLoaded(level, centerFloor, anchorX, anchorZ)) return false;
-        return regenerateGroup(level, centerFloor, anchorX, anchorZ, state);
-    }
-
-    public static boolean allChunksLoaded(ServerLevel level, BlockPos centerFloor, int anchorX, int anchorZ) {
-        int minX = centerFloor.getX() + anchorX * CELL_SIZE - 4;
-        int minZ = centerFloor.getZ() + anchorZ * CELL_SIZE - 4;
-        int maxX = minX + LARGE_SIZE - 1;
-        int maxZ = minZ + LARGE_SIZE - 1;
-        for (int cx = Math.floorDiv(minX, 16); cx <= Math.floorDiv(maxX, 16); cx++) {
-            for (int cz = Math.floorDiv(minZ, 16); cz <= Math.floorDiv(maxZ, 16); cz++) {
+    public static boolean allChunksLoaded(ServerLevel level, int anchorX, int anchorZ) {
+        BlockPos origin = cellOrigin(GRID_ORIGIN, anchorX, anchorZ);
+        int maxX = origin.getX() + LARGE_SIZE - 1;
+        int maxZ = origin.getZ() + LARGE_SIZE - 1;
+        for (int cx = Math.floorDiv(origin.getX(), 16); cx <= Math.floorDiv(maxX, 16); cx++) {
+            for (int cz = Math.floorDiv(origin.getZ(), 16); cz <= Math.floorDiv(maxZ, 16); cz++) {
                 if (!level.getChunkSource().hasChunk(cx, cz)) return false;
             }
         }
         return true;
     }
 
-    public static boolean regenerateGroup(ServerLevel level, BlockPos centerFloor,
-                                          int anchorX, int anchorZ, DungeonSavedData state) {
-        if (!allChunksLoaded(level, centerFloor, anchorX, anchorZ)) return false;
-        BlockPos origin = cellOrigin(centerFloor, anchorX, anchorZ);
-        clearArea(level, origin, LARGE_SIZE, ROOM_HEIGHT);
-        StructureTemplateManager manager = level.getServer().getStructureTemplateManager();
-        long seed = mix64(state.sessionSeed() ^ GRID_SALT ^ ((long) anchorX * 0x9E3779B97F4A7C15L)
-                ^ ((long) anchorZ * 0xC2B2AE3D27D4EB4FL));
-        RandomSource groupRandom = RandomSource.create(seed);
-        boolean large = !containsArrival(anchorX, anchorZ) && groupRandom.nextFloat() < LARGE_ROOM_CHANCE;
-        boolean placed = true;
+    public static GroupBuilder createGroupBuilder(ServerLevel level, int anchorX, int anchorZ, long sessionId) {
+        return new GroupBuilder(level, anchorX, anchorZ, sessionId);
+    }
 
-        if (large) {
-            Identifier id = roomId("18x9x18", chooseRoom(LARGE_ROOMS, groupRandom));
-            placed = placeTemplate(level, manager, origin, id, LARGE_SIZE, groupRandom);
-            if (placed) carveLargeRoomDoors(level, centerFloor, anchorX, anchorZ, state.sessionSeed());
-        } else {
-            for (int dx = 0; dx < 2 && placed; dx++) {
-                for (int dz = 0; dz < 2 && placed; dz++) {
+    public static final class GroupBuilder {
+        private enum Phase { CLEAR_ENTITIES, CLEAR_BLOCKS, SELECT, SCAN_TEMPLATE, PLACE_TEMPLATE, DOORS, LOOT, FINALIZE, DONE, ABORTED }
+        private static final class TemplatePlan {
+            final StructureTemplate template;
+            final BlockPos origin;
+            final List<StructureTemplate.StructureBlockInfo> blocks = new ArrayList<>();
+            int blockTypeIndex;
+            int placeIndex;
+            TemplatePlan(StructureTemplate template, BlockPos origin) { this.template = template; this.origin = origin; }
+        }
+
+        private final ServerLevel level;
+        private final int anchorX;
+        private final int anchorZ;
+        private final long sessionId;
+        private final BlockPos origin;
+        private final long seed;
+        private final RandomSource random;
+        private final List<Entity> entities;
+        private final List<TemplatePlan> plans = new ArrayList<>();
+        private final List<BlockPos> doors = new ArrayList<>();
+        private final List<Holder.Reference<Enchantment>> eligibleEnchantments;
+        private Phase phase = Phase.CLEAR_ENTITIES;
+        private int entityIndex;
+        private int blockIndex;
+        private int planIndex;
+        private int doorIndex;
+        private int lootIndex;
+        private boolean large;
+
+        private GroupBuilder(ServerLevel level, int anchorX, int anchorZ, long sessionId) {
+            this.level = level;
+            this.anchorX = anchorX;
+            this.anchorZ = anchorZ;
+            this.sessionId = sessionId;
+            this.origin = cellOrigin(GRID_ORIGIN, anchorX, anchorZ);
+            this.seed = mix64(DungeonSavedData.get(level).sessionSeed() ^ GRID_SALT
+                    ^ ((long) anchorX * 0x9E3779B97F4A7C15L)
+                    ^ ((long) anchorZ * 0xC2B2AE3D27D4EB4FL));
+            this.random = RandomSource.create(seed);
+            BlockPos max = origin.offset(LARGE_SIZE - 1, ROOM_HEIGHT - 1, LARGE_SIZE - 1);
+            this.entities = new ArrayList<>(level.getEntities((Entity) null,
+                    new AABB(origin.getX(), origin.getY(), origin.getZ(),
+                            max.getX() + 1.0D, max.getY() + 1.0D, max.getZ() + 1.0D),
+                    entity -> !(entity instanceof Player)));
+            this.eligibleEnchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                    .listElements().filter(holder -> holder.unwrapKey().map(key -> {
+                        String namespace = key.identifier().getNamespace();
+                        return namespace.equals("minecraft") || namespace.equals(ArcaneVault.MOD_ID);
+                    }).orElse(false)).toList();
+        }
+
+        /** Advances at most one bounded phase step. Returns true only after all four stamps are committed. */
+        public boolean step() {
+            if (phase == Phase.DONE) return true;
+            if (phase == Phase.ABORTED || DungeonSavedData.get(level).sessionId() != sessionId) {
+                phase = Phase.ABORTED;
+                return false;
+            }
+            switch (phase) {
+                case CLEAR_ENTITIES -> {
+                    int end = Math.min(entities.size(), entityIndex + ENTITY_DISCARDS_PER_STEP);
+                    while (entityIndex < end) entities.get(entityIndex++).discard();
+                    if (entityIndex >= entities.size()) phase = Phase.CLEAR_BLOCKS;
+                }
+                case CLEAR_BLOCKS -> {
+                    int end = Math.min(LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT, blockIndex + CLEAR_BLOCKS_PER_STEP);
+                    while (blockIndex < end) {
+                        BlockPos pos = positionAt(origin, blockIndex++);
+                        BlockEntity be = level.getBlockEntity(pos);
+                        if (be instanceof Container container) container.clearContent();
+                        if (!level.getBlockState(pos).isAir()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                    }
+                    if (blockIndex >= LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT) phase = Phase.SELECT;
+                }
+                case SELECT -> selectTemplates();
+                case SCAN_TEMPLATE -> scanTemplateBlocks();
+                case PLACE_TEMPLATE -> placeTemplateBlocks();
+                case DOORS -> processDoors();
+                case LOOT -> populateLoot();
+                case FINALIZE -> {
+                    DungeonSavedData state = DungeonSavedData.get(level);
+                    if (state.sessionId() != sessionId) { phase = Phase.ABORTED; return false; }
+                    for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) {
+                        state.stampCell(anchorX + dx, anchorZ + dz);
+                    }
+                    phase = Phase.DONE;
+                    return true;
+                }
+                default -> { }
+            }
+            return phase == Phase.DONE;
+        }
+
+        public boolean isAborted() { return phase == Phase.ABORTED; }
+        public String phaseName() { return phase.name(); }
+
+        private void selectTemplates() {
+            StructureTemplateManager manager = level.getServer().getStructureTemplateManager();
+            large = !containsArrival(anchorX, anchorZ) && random.nextFloat() < LARGE_ROOM_CHANCE;
+            if (large) {
+                addPlan(manager, roomId("18x9x18", chooseRoom(LARGE_ROOMS, random)), origin, LARGE_SIZE);
+            } else {
+                for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) {
                     int x = anchorX + dx, z = anchorZ + dz;
-                    long cellSeed = mix64(state.sessionSeed() ^ GRID_SALT
-                            ^ ((long) x * 0x9E3779B97F4A7C15L) ^ ((long) z * 0xC2B2AE3D27D4EB4FL));
-                    RandomSource random = RandomSource.create(cellSeed);
-                    String room = x == 0 && z == 0 ? "normal_room" : chooseRoom(SMALL_ROOMS, random);
-                    BlockPos cellOrigin = cellOrigin(centerFloor, x, z);
-                    placed = placeTemplate(level, manager, cellOrigin, roomId("9x9x9", room), CELL_SIZE, random);
-                    if (placed) carveCellDoors(level, cellOrigin, x, z, state.sessionSeed());
+                    long cellSeed = mix64(DungeonSavedData.get(level).sessionSeed() ^ GRID_SALT
+                            ^ ((long) x * 0x9E3779B97F4A7C15L)
+                            ^ ((long) z * 0xC2B2AE3D27D4EB4FL));
+                    RandomSource cellRandom = RandomSource.create(cellSeed);
+                    String room = x == 0 && z == 0 ? "normal_room" : chooseRoom(SMALL_ROOMS, cellRandom);
+                    addPlan(manager, roomId("9x9x9", room), cellOrigin(GRID_ORIGIN, x, z), CELL_SIZE);
+                }
+            }
+            if (plans.size() != (large ? 1 : 4)) { phase = Phase.ABORTED; return; }
+            planIndex = 0;
+            phase = Phase.SCAN_TEMPLATE;
+        }
+
+        private void addPlan(StructureTemplateManager manager, Identifier id, BlockPos at, int expectedWidth) {
+            Optional<StructureTemplate> optional = manager.get(id);
+            if (optional.isEmpty()) {
+                ArcaneVault.LOGGER.warn("Dungeon room template {} is missing.", id);
+                return;
+            }
+            StructureTemplate template = optional.get();
+            var size = template.getSize();
+            if (size.getX() != expectedWidth || size.getY() != ROOM_HEIGHT || size.getZ() != expectedWidth) {
+                ArcaneVault.LOGGER.warn("Ignoring Dungeon room {} with unexpected size {}.", id, size);
+                return;
+            }
+            plans.add(new TemplatePlan(template, at));
+        }
+
+        private void scanTemplateBlocks() {
+            TemplatePlan plan = plans.get(planIndex);
+            StructurePlaceSettings settings = new StructurePlaceSettings();
+            int end = Math.min(BLOCK_TYPES.size(), plan.blockTypeIndex + BLOCK_TYPES_SCANNED_PER_STEP);
+            while (plan.blockTypeIndex < end) {
+                Block block = BLOCK_TYPES.get(plan.blockTypeIndex++);
+                plan.blocks.addAll(plan.template.filterBlocks(plan.origin, settings, block));
+            }
+            if (plan.blockTypeIndex >= BLOCK_TYPES.size()) {
+                plan.blocks.sort(Comparator.comparing(info -> info.state().hasBlockEntity()));
+                phase = Phase.PLACE_TEMPLATE;
+            }
+        }
+
+        private void placeTemplateBlocks() {
+            TemplatePlan plan = plans.get(planIndex);
+            int end = Math.min(plan.blocks.size(), plan.placeIndex + PLACE_BLOCKS_PER_STEP);
+            while (plan.placeIndex < end) {
+                StructureTemplate.StructureBlockInfo info = plan.blocks.get(plan.placeIndex++);
+                BlockPos pos = info.pos();
+                if (!level.getBlockState(pos).equals(info.state())) {
+                    level.setBlock(pos, info.state(), 3);
+                }
+                CompoundTag nbt = info.nbt();
+                if (nbt != null) {
+                    BlockEntity blockEntity = BlockEntity.loadStatic(pos, info.state(), nbt, level.registryAccess());
+                    if (blockEntity != null) {
+                        LevelChunk chunk = level.getChunkAt(pos);
+                        chunk.setBlockEntity(blockEntity);
+                        blockEntity.setChanged();
+                    }
+                }
+            }
+            if (plan.placeIndex >= plan.blocks.size()) {
+                planIndex++;
+                if (planIndex < plans.size()) phase = Phase.SCAN_TEMPLATE;
+                else {
+                    buildDoorList();
+                    phase = Phase.DOORS;
                 }
             }
         }
-        if (!placed) return false;
-        for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) state.stampCell(anchorX + dx, anchorZ + dz);
-        return true;
+
+        private void buildDoorList() {
+            doors.clear();
+            if (large) {
+                for (int dx = 0; dx < 2; dx++) {
+                    int x = anchorX + dx;
+                    BlockPos cell = cellOrigin(GRID_ORIGIN, x, anchorZ);
+                    if (edgeOpen(DungeonSavedData.get(level).sessionSeed(), x, anchorZ, 0))
+                        addDoor(doors, cell.getX() + 4, cell.getY(), cell.getZ());
+                    cell = cellOrigin(GRID_ORIGIN, x, anchorZ + 1);
+                    if (edgeOpen(DungeonSavedData.get(level).sessionSeed(), x, anchorZ + 2, 0))
+                        addDoor(doors, cell.getX() + 4, cell.getY(), cell.getZ() + 8);
+                }
+                for (int dz = 0; dz < 2; dz++) {
+                    int z = anchorZ + dz;
+                    BlockPos cell = cellOrigin(GRID_ORIGIN, anchorX + 1, z);
+                    if (edgeOpen(DungeonSavedData.get(level).sessionSeed(), anchorX + 2, z, 1))
+                        addDoor(doors, cell.getX() + 8, cell.getY(), cell.getZ() + 4);
+                    cell = cellOrigin(GRID_ORIGIN, anchorX, z);
+                    if (edgeOpen(DungeonSavedData.get(level).sessionSeed(), anchorX, z, 1))
+                        addDoor(doors, cell.getX(), cell.getY(), cell.getZ() + 4);
+                }
+            } else {
+                for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) {
+                    int x = anchorX + dx, z = anchorZ + dz;
+                    BlockPos cell = cellOrigin(GRID_ORIGIN, x, z);
+                    if (edgeOpen(DungeonSavedData.get(level).sessionSeed(), x, z, 0))
+                        addDoor(doors, cell.getX() + 4, cell.getY(), cell.getZ());
+                    if (edgeOpen(DungeonSavedData.get(level).sessionSeed(), x + 1, z, 1))
+                        addDoor(doors, cell.getX() + 8, cell.getY(), cell.getZ() + 4);
+                    if (edgeOpen(DungeonSavedData.get(level).sessionSeed(), x, z + 1, 0))
+                        addDoor(doors, cell.getX() + 4, cell.getY(), cell.getZ() + 8);
+                    if (edgeOpen(DungeonSavedData.get(level).sessionSeed(), x, z, 1))
+                        addDoor(doors, cell.getX(), cell.getY(), cell.getZ() + 4);
+                }
+            }
+        }
+
+        private void processDoors() {
+            int end = Math.min(doors.size(), doorIndex + PLACE_BLOCKS_PER_STEP);
+            while (doorIndex < end) {
+                BlockPos base = doors.get(doorIndex++);
+                for (int y = 1; y <= 3; y++) level.setBlock(base.above(y), Blocks.AIR.defaultBlockState(), 3);
+            }
+            if (doorIndex >= doors.size()) phase = Phase.LOOT;
+        }
+
+        private void populateLoot() {
+            int end = Math.min(LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT, lootIndex + LOOT_POSITIONS_PER_STEP);
+            while (lootIndex < end) {
+                BlockPos pos = positionAt(origin, lootIndex++);
+                BlockEntity be = level.getBlockEntity(pos);
+                if (be instanceof Container container) fillContainer(level, container, random, eligibleEnchantments);
+            }
+            if (lootIndex >= LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT) phase = Phase.FINALIZE;
+        }
+    }
+
+    private static void addDoor(List<BlockPos> doors, int x, int y, int z) {
+        BlockPos base = new BlockPos(x, y, z);
+        if (!doors.contains(base)) doors.add(base);
+    }
+
+    private static BlockPos positionAt(BlockPos origin, int index) {
+        int x = index % LARGE_SIZE;
+        int z = (index / LARGE_SIZE) % LARGE_SIZE;
+        int y = index / (LARGE_SIZE * LARGE_SIZE);
+        return origin.offset(x, y, z);
     }
 
     private static boolean containsArrival(int anchorX, int anchorZ) {
@@ -130,66 +332,10 @@ public final class DungeonGenerator {
         return centerFloor.offset(cellX * CELL_SIZE - 4, 0, cellZ * CELL_SIZE - 4);
     }
 
-    private static void clearArea(ServerLevel level, BlockPos origin, int width, int height) {
-        BlockPos max = origin.offset(width - 1, height - 1, width - 1);
-        AABB box = new AABB(origin.getX(), origin.getY(), origin.getZ(),
-                max.getX() + 1.0D, max.getY() + 1.0D, max.getZ() + 1.0D);
-        for (Entity entity : level.getEntities((Entity) null, box, entity -> !(entity instanceof Player))) {
-            entity.discard();
-        }
-        for (BlockPos pos : BlockPos.betweenClosed(origin, max)) {
-            BlockEntity be = level.getBlockEntity(pos);
-            if (be instanceof Container container) container.clearContent();
-            level.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
-        }
-    }
-
-    private static boolean placeTemplate(ServerLevel level, StructureTemplateManager manager,
-                                         BlockPos origin, Identifier id, int expectedWidth, RandomSource random) {
-        Optional<StructureTemplate> optional = manager.get(id);
-        if (optional.isEmpty()) {
-            ArcaneVault.LOGGER.warn("Dungeon room template {} is missing.", id);
-            return false;
-        }
-        StructureTemplate template = optional.get();
-        Vec3i size = template.getSize();
-        if (size.getX() != expectedWidth || size.getY() != ROOM_HEIGHT || size.getZ() != expectedWidth) {
-            ArcaneVault.LOGGER.warn("Ignoring Dungeon room {} with unexpected size {}.", id, size);
-            return false;
-        }
-        boolean placed = template.placeInWorld(level, origin, origin, new StructurePlaceSettings(), random, 3);
-        if (placed) fillContainers(level, origin, size, random);
-        return placed;
-    }
-
-    private static void carveCellDoors(ServerLevel level, BlockPos origin, int cellX, int cellZ, long seed) {
-        if (edgeOpen(seed, cellX, cellZ, 0)) carveDoor(level, origin.getX() + 4, origin.getY(), origin.getZ());
-        if (edgeOpen(seed, cellX + 1, cellZ, 1)) carveDoor(level, origin.getX() + 8, origin.getY(), origin.getZ() + 4);
-        if (edgeOpen(seed, cellX, cellZ + 1, 0)) carveDoor(level, origin.getX() + 4, origin.getY(), origin.getZ() + 8);
-        if (edgeOpen(seed, cellX, cellZ, 1)) carveDoor(level, origin.getX(), origin.getY(), origin.getZ() + 4);
-    }
-
-    private static void carveLargeRoomDoors(ServerLevel level, BlockPos center, int ax, int az, long seed) {
-        for (int dx = 0; dx < 2; dx++) {
-            int x = ax + dx;
-            BlockPos cell = cellOrigin(center, x, az);
-            if (edgeOpen(seed, x, az, 0)) carveDoor(level, cell.getX() + 4, cell.getY(), cell.getZ());
-            cell = cellOrigin(center, x, az + 1);
-            if (edgeOpen(seed, x, az + 2, 0)) carveDoor(level, cell.getX() + 4, cell.getY(), cell.getZ() + 8);
-        }
-        for (int dz = 0; dz < 2; dz++) {
-            int z = az + dz;
-            BlockPos cell = cellOrigin(center, ax + 1, z);
-            if (edgeOpen(seed, ax + 2, z, 1)) carveDoor(level, cell.getX() + 8, cell.getY(), cell.getZ() + 4);
-            cell = cellOrigin(center, ax, z);
-            if (edgeOpen(seed, ax, z, 1)) carveDoor(level, cell.getX(), cell.getY(), cell.getZ() + 4);
-        }
-    }
-
-    /** axis 0 is a horizontal boundary (north/south); axis 1 is vertical (east/west). */
     public static boolean edgeOpen(long seed, int edgeX, int edgeZ, int axis) {
         long edgeSeed = mix64(seed ^ GRID_SALT ^ ((long) edgeX * 0x9E3779B97F4A7C15L)
-                ^ ((long) edgeZ * 0xC2B2AE3D27D4EB4FL) ^ (axis == 0 ? 0x165667B19E3779F9L : 0x85EBCA77C2B2AE63L));
+                ^ ((long) edgeZ * 0xC2B2AE3D27D4EB4FL)
+                ^ (axis == 0 ? 0x165667B19E3779F9L : 0x85EBCA77C2B2AE63L));
         return RandomSource.create(edgeSeed).nextBoolean();
     }
 
@@ -200,10 +346,6 @@ public final class DungeonGenerator {
         if (edgeOpen(seed, cellX, cellZ + 1, 0)) mask |= SOUTH;
         if (edgeOpen(seed, cellX, cellZ, 1)) mask |= WEST;
         return mask;
-    }
-
-    private static void carveDoor(ServerLevel level, int x, int floorY, int z) {
-        for (int y = 1; y <= 3; y++) level.setBlock(new BlockPos(x, floorY + y, z), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3);
     }
 
     private static String chooseRoom(List<RoomOption> options, RandomSource random) {
@@ -220,47 +362,28 @@ public final class DungeonGenerator {
         return Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon/" + size + "/" + room);
     }
 
-    private static void fillContainers(ServerLevel level, BlockPos origin, Vec3i size, RandomSource random) {
-        BlockPos max = origin.offset(size.getX() - 1, size.getY() - 1, size.getZ() - 1);
-        for (BlockPos pos : BlockPos.betweenClosed(origin, max)) {
-            BlockEntity be = level.getBlockEntity(pos);
-            if (be instanceof Container container) fillContainer(level, container, random);
-        }
-    }
-
-    private static int fillContainer(ServerLevel level, Container container, RandomSource random) {
+    private static int fillContainer(ServerLevel level, Container container, RandomSource random,
+                                      List<Holder.Reference<Enchantment>> eligible) {
         int slots = container.getContainerSize();
-        if (slots <= 0) return 0;
+        if (slots <= 0 || eligible.isEmpty()) return 0;
         int target = 1 + random.nextInt(Math.min(3, slots));
         int placed = 0;
         for (int attempt = 0; attempt < slots * 2 && placed < target; attempt++) {
             int slot = random.nextInt(slots);
             if (!container.getItem(slot).isEmpty()) continue;
-            ItemStack book = createRandomEnchantedBook(level, random);
-            if (book.isEmpty()) break;
+            Holder<Enchantment> selected = eligible.get(random.nextInt(eligible.size()));
+            int min = Math.max(1, selected.value().getMinLevel());
+            int max = Math.max(min, selected.value().getMaxLevel());
+            int levelValue = min + random.nextInt(max - min + 1);
+            ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
+            ItemEnchantments.Mutable stored = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+            stored.set(selected, levelValue);
+            book.set(DataComponents.STORED_ENCHANTMENTS, stored.toImmutable());
             container.setItem(slot, book);
             placed++;
         }
         if (placed > 0) container.setChanged();
         return placed;
-    }
-
-    private static ItemStack createRandomEnchantedBook(ServerLevel level, RandomSource random) {
-        List<Holder.Reference<Enchantment>> eligible = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
-                .listElements().filter(holder -> holder.unwrapKey().map(key -> {
-                    String namespace = key.identifier().getNamespace();
-                    return namespace.equals("minecraft") || namespace.equals(ArcaneVault.MOD_ID);
-                }).orElse(false)).toList();
-        if (eligible.isEmpty()) return ItemStack.EMPTY;
-        Holder<Enchantment> selected = eligible.get(random.nextInt(eligible.size()));
-        int min = Math.max(1, selected.value().getMinLevel());
-        int max = Math.max(min, selected.value().getMaxLevel());
-        int levelValue = min + random.nextInt(max - min + 1);
-        ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
-        ItemEnchantments.Mutable stored = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-        stored.set(selected, levelValue);
-        book.set(DataComponents.STORED_ENCHANTMENTS, stored.toImmutable());
-        return book;
     }
 
     private static long mix64(long value) {
@@ -269,46 +392,13 @@ public final class DungeonGenerator {
         return value ^ (value >>> 31);
     }
 
-    static boolean generateForGameTest(ServerLevel level, BlockPos centerFloor) {
-        int minX = centerFloor.getX() - 4, minZ = centerFloor.getZ() - 4;
-        int maxX = minX + LARGE_SIZE - 1, maxZ = minZ + LARGE_SIZE - 1;
-        for (int cx = Math.floorDiv(minX, 16); cx <= Math.floorDiv(maxX, 16); cx++)
-            for (int cz = Math.floorDiv(minZ, 16); cz <= Math.floorDiv(maxZ, 16); cz++) level.getChunk(cx, cz);
-        return ensureCell(level, 0, 0, DungeonSavedData.get(level), centerFloor);
-    }
-
-    static boolean ensureCellForGameTest(ServerLevel level, int cellX, int cellZ) {
-        int ax = Math.floorDiv(cellX, 2) * 2, az = Math.floorDiv(cellZ, 2) * 2;
-        BlockPos origin = new BlockPos(0, 63, 0).offset(ax * CELL_SIZE - 4, 0, az * CELL_SIZE - 4);
-        int maxX = origin.getX() + LARGE_SIZE - 1, maxZ = origin.getZ() + LARGE_SIZE - 1;
-        for (int cx = Math.floorDiv(origin.getX(), 16); cx <= Math.floorDiv(maxX, 16); cx++)
-            for (int cz = Math.floorDiv(origin.getZ(), 16); cz <= Math.floorDiv(maxZ, 16); cz++) level.getChunk(cx, cz);
-        return ensureCell(level, cellX, cellZ, DungeonSavedData.get(level));
-    }
-
-    static void clearAreaForGameTest(ServerLevel level, BlockPos origin, int width, int height) {
-        clearArea(level, origin, width, height);
-    }
-
-    static int countContainerItemsForGameTest(ServerLevel level, BlockPos origin, int width, int height) {
-        int count = 0;
-        BlockPos max = origin.offset(width - 1, height - 1, width - 1);
-        for (BlockPos pos : BlockPos.betweenClosed(origin, max)) {
-            BlockEntity be = level.getBlockEntity(pos);
-            if (be instanceof Container container) {
-                for (int slot = 0; slot < container.getContainerSize(); slot++) {
-                    if (!container.getItem(slot).isEmpty()) count++;
-                }
-            }
-        }
-        return count;
-    }
-    static int fillContainerForGameTest(ServerLevel level, BlockPos position, RandomSource random) {
-        BlockEntity be = level.getBlockEntity(position);
-        return be instanceof Container container ? fillContainer(level, container, random) : 0;
-    }
-    static ItemStack createRandomEnchantedBookForGameTest(ServerLevel level, RandomSource random) {
-        return createRandomEnchantedBook(level, random);
+    static int fillContainerForGameTest(ServerLevel level, Container container, RandomSource random) {
+        List<Holder.Reference<Enchantment>> eligible = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .listElements().filter(holder -> holder.unwrapKey().map(key -> {
+                    String namespace = key.identifier().getNamespace();
+                    return namespace.equals("minecraft") || namespace.equals(ArcaneVault.MOD_ID);
+                }).orElse(false)).toList();
+        return fillContainer(level, container, random, eligible);
     }
     static List<String> smallRoomNamesForGameTest() { return SMALL_ROOMS.stream().map(RoomOption::path).toList(); }
     static List<String> largeRoomNamesForGameTest() { return LARGE_ROOMS.stream().map(RoomOption::path).toList(); }

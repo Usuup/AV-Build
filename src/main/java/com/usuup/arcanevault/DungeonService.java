@@ -17,10 +17,7 @@ import net.minecraft.world.level.block.Blocks;
 
 import java.util.Set;
 
-/**
- * Temporary operator access to the dedicated Dungeon dimension.
- * The arrival platform is a safe placeholder until room generation is added.
- */
+/** Operator access to the procedural Dungeon dimension. */
 public final class DungeonService {
     private static final int SPAWN_X = 0;
     private static final int SPAWN_Y = 64;
@@ -28,8 +25,7 @@ public final class DungeonService {
     private static final int PLATFORM_RADIUS = 2;
     private static final int SPAWN_SEARCH_RADIUS = 4;
 
-    private DungeonService() {
-    }
+    private DungeonService() { }
 
     public static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
@@ -60,7 +56,6 @@ public final class DungeonService {
             source.sendFailure(Component.literal("You are already in the Dungeon."));
             return 0;
         }
-
         ServerLevel dungeon = source.getServer().getLevel(DungeonDimensions.DUNGEON);
         if (dungeon == null) {
             source.sendFailure(Component.literal("The Dungeon dimension is not available in this world."));
@@ -76,33 +71,20 @@ public final class DungeonService {
         DungeonSavedData savedData = DungeonSavedData.get(dungeon);
         if (!savedData.hasReturnLocation(player.getUUID())) {
             savedData.putReturnLocation(player.getUUID(), new DungeonSavedData.ReturnLocation(
-                    player.level().dimension().identifier().toString(),
-                    player.getX(),
-                    player.getY(),
-                    player.getZ(),
-                    player.getYRot(),
-                    player.getXRot()
-            ));
+                    player.level().dimension().identifier().toString(), player.getX(), player.getY(), player.getZ(),
+                    player.getYRot(), player.getXRot()));
         }
 
-        boolean teleported = player.teleportTo(
-                dungeon,
-                spawn.getX() + 0.5D,
-                spawn.getY(),
-                spawn.getZ() + 0.5D,
-                Set.of(),
-                player.getYRot(),
-                player.getXRot(),
-                true
-        );
+        boolean teleported = player.teleportTo(dungeon, spawn.getX() + 0.5D, spawn.getY(),
+                spawn.getZ() + 0.5D, Set.of(), player.getYRot(), player.getXRot(), true);
         if (!teleported) {
             savedData.removeReturnLocation(player.getUUID());
             source.sendFailure(Component.literal("Could not teleport you to the Dungeon."));
             return 0;
         }
-
+        DungeonGenerationQueue.enqueueSpawnGroup(dungeon);
         source.sendSuccess(() -> Component.literal(
-                "Entered the Dungeon. Use /arcanevault dungeon leave to return."), false);
+                "Entered the Dungeon. Nearby rooms are generating progressively."), false);
         return 1;
     }
 
@@ -112,20 +94,17 @@ public final class DungeonService {
             source.sendFailure(Component.literal("You must be in the Dungeon to use this command."));
             return 0;
         }
-
         ServerLevel dungeon = source.getServer().getLevel(DungeonDimensions.DUNGEON);
         if (dungeon == null) {
             source.sendFailure(Component.literal("The Dungeon dimension is not available."));
             return 0;
         }
-
         DungeonSavedData savedData = DungeonSavedData.get(dungeon);
         DungeonSavedData.ReturnLocation destination = savedData.getReturnLocation(player.getUUID());
         if (destination == null) {
             source.sendFailure(Component.literal("No saved return location was found for you."));
             return 0;
         }
-
         final ResourceKey<Level> destinationKey;
         try {
             destinationKey = ResourceKey.create(Registries.DIMENSION, Identifier.parse(destination.dimension()));
@@ -133,48 +112,36 @@ public final class DungeonService {
             source.sendFailure(Component.literal("The saved return dimension is invalid."));
             return 0;
         }
-
         ServerLevel destinationLevel = source.getServer().getLevel(destinationKey);
         if (destinationLevel == null) {
             source.sendFailure(Component.literal("Your saved return dimension is not available."));
             return 0;
         }
-
-        boolean teleported = player.teleportTo(
-                destinationLevel,
-                destination.x(),
-                destination.y(),
-                destination.z(),
-                Set.of(),
-                destination.yaw(),
-                destination.pitch(),
-                true
-        );
+        boolean teleported = player.teleportTo(destinationLevel, destination.x(), destination.y(), destination.z(),
+                Set.of(), destination.yaw(), destination.pitch(), true);
         if (!teleported) {
             source.sendFailure(Component.literal("Could not return you to your saved location."));
             return 0;
         }
-
         savedData.removeReturnLocation(player.getUUID());
         source.sendSuccess(() -> Component.literal("Returned to your saved location."), false);
         return 1;
     }
 
+    /** Creates only the small immediate arrival platform; the room group is queued separately. */
     private static BlockPos ensureArrivalPlatform(ServerLevel level) {
-        DungeonSavedData savedData = DungeonSavedData.get(level);
         BlockPos spawnFeet = new BlockPos(SPAWN_X, SPAWN_Y, SPAWN_Z);
-        DungeonGenerator.ensureCell(level, 0, 0, savedData);
-        if (!savedData.isArrivalPlatformInitialized()) {
+        if (!level.getBlockState(spawnFeet.below()).isSolidRender()) {
             createArrivalPlatform(level, spawnFeet);
-            savedData.markArrivalPlatformInitialized();
         }
-        return findSafeSpawn(level, spawnFeet);
+        BlockPos safe = findSafeSpawn(level, spawnFeet);
+        if (safe != null) DungeonGenerationQueue.enqueueSpawnGroup(level);
+        return safe;
     }
 
     private static void createArrivalPlatform(ServerLevel level, BlockPos spawnFeet) {
         BlockPos centerFloor = spawnFeet.below();
         if (level.getBlockState(centerFloor).isSolidRender()) return;
-
         for (int dx = -PLATFORM_RADIUS; dx <= PLATFORM_RADIUS; dx++) {
             for (int dz = -PLATFORM_RADIUS; dz <= PLATFORM_RADIUS; dz++) {
                 BlockPos floor = centerFloor.offset(dx, 0, dz);
@@ -185,16 +152,12 @@ public final class DungeonService {
 
     private static BlockPos findSafeSpawn(ServerLevel level, BlockPos preferredFeet) {
         for (int radius = 0; radius <= SPAWN_SEARCH_RADIUS; radius++) {
-            for (int dx = -radius; dx <= radius; dx++) {
-                for (int dz = -radius; dz <= radius; dz++) {
-                    if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
-                    BlockPos feet = preferredFeet.offset(dx, 0, dz);
-                    if (level.getBlockState(feet.below()).isSolidRender()
-                            && level.getBlockState(feet).isAir()
-                            && level.getBlockState(feet.above()).isAir()) {
-                        return feet;
-                    }
-                }
+            for (int dx = -radius; dx <= radius; dx++) for (int dz = -radius; dz <= radius; dz++) {
+                if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;
+                BlockPos feet = preferredFeet.offset(dx, 0, dz);
+                if (level.getBlockState(feet.below()).isSolidRender()
+                        && level.getBlockState(feet).isAir()
+                        && level.getBlockState(feet.above()).isAir()) return feet;
             }
         }
         return null;
@@ -203,7 +166,6 @@ public final class DungeonService {
     static void createArrivalPlatformForGameTest(ServerLevel level, BlockPos spawnFeet) {
         createArrivalPlatform(level, spawnFeet);
     }
-
     static BlockPos findSafeSpawnForGameTest(ServerLevel level, BlockPos preferredFeet) {
         return findSafeSpawn(level, preferredFeet);
     }

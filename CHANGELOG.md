@@ -1,3 +1,12 @@
+## [Unreleased] — Dungeon non-blocking staged generation queue
+
+- Replaced synchronous Dungeon group regeneration with a deduplicated session-scoped queue.
+- Chunk-load callbacks now enqueue candidates only; teleport creates only the immediate arrival platform and prioritizes the spawn group.
+- Added seven-chunk player-radius discovery, nearest-ready-first scheduling, loaded-footprint checks, and session-reset cancellation/requeue.
+- Added resumable block-budgeted group phases for clearing, template scanning/placement, doors, loot, and final stamp commit.
+- Preserved the 9×9 grid, 18×18 group layout, 8% large-room chance, deterministic door edges, loot pool, and all 16 existing NBT templates.
+- Added GameTests for enqueue-only chunk load, deduplication, radius filtering, staged stamp timing, stale-session cancellation, runtime-origin clearing, and all template dimensions. CI and live client validation pending.
+
 ## [3.0.0-A24] — Procedural Dungeon Rooms & Enchanted-Book Containers
 
 - Added one-time 5×5 Dungeon room generation using the 13 authored 9×9×9 templates and the three 18×9×18 special-room templates.

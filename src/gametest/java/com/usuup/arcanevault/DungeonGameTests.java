@@ -7,35 +7,30 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.presets.WorldPreset;
 
-/** Runtime coverage for the dedicated Dungeon dimension and temporary arrival platform. */
+/** Runtime coverage for Dungeon dimensions, templates, queue behavior and staged generation. */
 public final class DungeonGameTests {
     @GameTest
     public void dungeonDimensionIsRegisteredInTheNormalWorldPreset(GameTestHelper helper) {
         var server = helper.getLevel().getServer();
-        ResourceKey<LevelStem> stemKey = ResourceKey.create(
-                Registries.LEVEL_STEM,
-                Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon")
-        );
-        ResourceKey<DimensionType> typeKey = ResourceKey.create(
-                Registries.DIMENSION_TYPE,
-                Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon")
-        );
-
+        ResourceKey<LevelStem> stemKey = ResourceKey.create(Registries.LEVEL_STEM,
+                Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon"));
+        ResourceKey<DimensionType> typeKey = ResourceKey.create(Registries.DIMENSION_TYPE,
+                Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon"));
         helper.assertTrue(server.registryAccess().lookupOrThrow(Registries.DIMENSION_TYPE).containsKey(typeKey),
                 "The custom Dungeon DimensionType must be loaded from the always-enabled dimensions data pack.");
-
         WorldPreset normalPreset = server.registryAccess().lookupOrThrow(Registries.WORLD_PRESET).getValue(
                 ResourceKey.create(Registries.WORLD_PRESET, Identifier.fromNamespaceAndPath("minecraft", "normal")));
         helper.assertTrue(normalPreset != null, "The vanilla normal world preset must be available.");
@@ -54,21 +49,18 @@ public final class DungeonGameTests {
         level.setBlock(feet.below(), Blocks.AIR.defaultBlockState(), 3);
         level.setBlock(feet, Blocks.AIR.defaultBlockState(), 3);
         level.setBlock(feet.above(), Blocks.AIR.defaultBlockState(), 3);
-
         DungeonService.createArrivalPlatformForGameTest(level, feet);
         BlockPos safeSpawn = DungeonService.findSafeSpawnForGameTest(level, feet);
-
         helper.assertTrue(level.getBlockState(feet.below()).is(Blocks.POLISHED_BLACKSTONE_BRICKS),
-                "A missing center floor must receive the temporary polished blackstone arrival platform.");
+                "A missing center floor must receive the temporary arrival platform.");
         helper.assertTrue(safeSpawn != null && safeSpawn.equals(feet),
-                "The preferred spawn must be selected when it has solid support and two air blocks.");
+                "The preferred spawn must be selected when it has support and two air blocks.");
         helper.assertTrue(level.getBlockState(feet).isAir() && level.getBlockState(feet.above()).isAir(),
                 "The arrival platform must preserve two blocks of player headroom.");
-
         level.setBlock(feet.below(), Blocks.STONE.defaultBlockState(), 3);
         DungeonService.createArrivalPlatformForGameTest(level, feet);
         helper.assertTrue(level.getBlockState(feet.below()).is(Blocks.STONE),
-                "An existing solid room floor must never be overwritten by the temporary platform.");
+                "An existing solid floor must never be overwritten.");
         helper.succeed();
     }
 
@@ -98,14 +90,27 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void dungeonGeneratorPlacesSafeArrivalRoom(GameTestHelper helper) {
+    public void dungeonGeneratorBuildsArrivalRoomAcrossMultipleTicks(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos floor = helper.absolutePos(new BlockPos(8, 1, 8));
-        helper.assertTrue(DungeonGenerator.generateForGameTest(level, floor),
-                "The Dungeon generator must place the guaranteed normal arrival room.");
-        helper.assertTrue(level.getBlockState(floor).isSolidRender(),
-                "The arrival room must provide a solid floor at its center.");
-        helper.succeed();
+        loadGroupChunks(level, 0, 0);
+        DungeonSavedData state = DungeonSavedData.get(level);
+        DungeonGenerator.GroupBuilder builder =
+                DungeonGenerator.createGroupBuilder(level, 0, 0, state.sessionId());
+        helper.assertTrue(state.cellStamp(0, 0) != state.sessionId(),
+                "The arrival group must start without a current-session stamp.");
+        builder.step();
+        helper.assertTrue(state.cellStamp(0, 0) != state.sessionId()
+                        && state.cellStamp(1, 1) != state.sessionId(),
+                "Intermediate builder steps must not write cell session stamps.");
+        runBuilder(helper, builder, () -> {
+            helper.assertTrue(level.getBlockState(DungeonGenerator.GRID_ORIGIN).isSolidRender(),
+                    "The generated arrival room must provide a solid floor.");
+            for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) {
+                helper.assertTrue(state.cellStamp(dx, dz) == state.sessionId(),
+                        "All four cell stamps must be written after finalization.");
+            }
+            helper.succeed();
+        });
     }
 
     @GameTest
@@ -115,11 +120,9 @@ public final class DungeonGameTests {
         level.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), 3);
         helper.assertTrue(level.getBlockEntity(chestPos) instanceof Container,
                 "A placed chest must expose a Container block entity.");
-
-        int placed = DungeonGenerator.fillContainerForGameTest(level, chestPos, level.getRandom());
         Container container = (Container) level.getBlockEntity(chestPos);
-        helper.assertTrue(placed > 0, "An empty Dungeon container must receive at least one enchanted book.");
-
+        int placed = DungeonGenerator.fillContainerForGameTest(level, container, level.getRandom());
+        helper.assertTrue(placed > 0, "An empty Dungeon container must receive enchanted books.");
         boolean foundValidBook = false;
         for (int slot = 0; slot < container.getContainerSize(); slot++) {
             ItemStack stack = container.getItem(slot);
@@ -129,8 +132,7 @@ public final class DungeonGameTests {
                 break;
             }
         }
-        helper.assertTrue(foundValidBook,
-                "Generated loot must be an enchanted book with a stored vanilla or ArcaneVault enchantment.");
+        helper.assertTrue(foundValidBook, "Generated loot must contain a valid enchanted book.");
         helper.succeed();
     }
 
@@ -138,30 +140,31 @@ public final class DungeonGameTests {
     public void unboundedDungeonGridSupportsNegativeAndFarCoordinates(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         int cellX = 7, cellZ = -9;
-        helper.assertTrue(DungeonGenerator.ensureCellForGameTest(level, cellX, cellZ),
-                "A cell beyond the former radius-two boundary must generate.");
-        DungeonSavedData state = DungeonSavedData.get(level);
         int anchorX = Math.floorDiv(cellX, 2) * 2;
         int anchorZ = Math.floorDiv(cellZ, 2) * 2;
-        helper.assertTrue(state.cellStamp(anchorX, anchorZ) == state.sessionId()
-                        && state.cellStamp(anchorX + 1, anchorZ + 1) == state.sessionId(),
-                "All four cells in a deterministic macro group must receive the active session stamp.");
-        helper.succeed();
+        loadGroupChunks(level, anchorX, anchorZ);
+        DungeonSavedData state = DungeonSavedData.get(level);
+        DungeonGenerator.GroupBuilder builder =
+                DungeonGenerator.createGroupBuilder(level, anchorX, anchorZ, state.sessionId());
+        runBuilder(helper, builder, () -> {
+            helper.assertTrue(state.cellStamp(anchorX, anchorZ) == state.sessionId()
+                            && state.cellStamp(anchorX + 1, anchorZ + 1) == state.sessionId(),
+                    "Far negative-coordinate groups must stamp all four cells.");
+            helper.succeed();
+        });
     }
 
     @GameTest
     public void neighboringDungeonCellsShareDoorMasksAtPositiveAndNegativeCoordinates(GameTestHelper helper) {
         long seed = 0x5A17C0DEL;
-        for (int x = -20; x <= 20; x++) {
-            for (int z = -20; z <= 20; z++) {
-                int current = DungeonGenerator.edgeMask(seed, x, z);
-                int east = DungeonGenerator.edgeMask(seed, x + 1, z);
-                int south = DungeonGenerator.edgeMask(seed, x, z + 1);
-                helper.assertTrue(((current & 2) != 0) == ((east & 8) != 0),
-                        "East/West door mismatch at cell " + x + "," + z);
-                helper.assertTrue(((current & 4) != 0) == ((south & 1) != 0),
-                        "South/North door mismatch at cell " + x + "," + z);
-            }
+        for (int x = -20; x <= 20; x++) for (int z = -20; z <= 20; z++) {
+            int current = DungeonGenerator.edgeMask(seed, x, z);
+            int east = DungeonGenerator.edgeMask(seed, x + 1, z);
+            int south = DungeonGenerator.edgeMask(seed, x, z + 1);
+            helper.assertTrue(((current & 2) != 0) == ((east & 8) != 0),
+                    "East/West door mismatch at cell " + x + "," + z);
+            helper.assertTrue(((current & 4) != 0) == ((south & 1) != 0),
+                    "South/North door mismatch at cell " + x + "," + z);
         }
         helper.succeed();
     }
@@ -171,58 +174,116 @@ public final class DungeonGameTests {
         ServerLevel level = helper.getLevel();
         DungeonSavedData state = DungeonSavedData.get(level);
         long before = state.sessionId();
-
         DungeonSessionService.reconcileOccupancyForGameTest(level, 2);
-        helper.assertTrue(state.isSessionOccupied(), "A non-empty Dungeon player count must mark the session occupied.");
+        helper.assertTrue(state.isSessionOccupied(), "A non-empty Dungeon player count marks the session occupied.");
         helper.assertTrue(state.sessionId() == before, "Entering occupancy must not reset the session.");
-
         DungeonSessionService.reconcileOccupancyForGameTest(level, 0);
         long afterReset = state.sessionId();
         helper.assertTrue(!state.isSessionOccupied(), "Zero Dungeon players must clear occupancy.");
-        helper.assertTrue(afterReset == before + 1, "Occupied -> empty must increment sessionId exactly once.");
-
+        helper.assertTrue(afterReset == before + 1, "Occupied -> empty increments sessionId exactly once.");
         DungeonSessionService.reconcileOccupancyForGameTest(level, 0);
         DungeonSessionService.reconcileOccupancyForGameTest(level, 0);
-        helper.assertTrue(state.sessionId() == afterReset,
-                "Repeated empty ticks must not increment sessionId more than once.");
+        helper.assertTrue(state.sessionId() == afterReset, "Repeated empty ticks must not reset again.");
         helper.succeed();
     }
 
     @GameTest
-    public void dungeonSessionRegenerationClearsOldBlocksContainersAndDoesNotRefillTwice(GameTestHelper helper) {
+    public void dungeonChunkLoadOnlyEnqueuesWithoutPlacingBlocks(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
+        DungeonGenerationQueue.clearForGameTest();
+        BlockPos marker = DungeonGenerator.GRID_ORIGIN.offset(-4, 0, -4);
+        level.setBlock(marker, Blocks.DIAMOND_BLOCK.defaultBlockState(), 3);
+        LevelChunk chunk = level.getChunk(0, 0);
+        DungeonGenerationQueue.enqueueCandidatesForChunk(level, chunk);
+        helper.assertTrue(DungeonGenerationQueue.pendingCountForGameTest() > 0,
+                "A Dungeon chunk-load callback must enqueue candidate group keys.");
+        helper.assertTrue(level.getBlockState(marker).is(Blocks.DIAMOND_BLOCK),
+                "Chunk-load enqueue must not synchronously place or clear any blocks.");
+        DungeonGenerationQueue.clearForGameTest();
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonQueueDeduplicatesGroupsAndFiltersSevenChunkRadius(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        DungeonGenerationQueue.clearForGameTest();
+        DungeonGenerationQueue.enqueueForGameTest(level, 2, -4, false);
+        DungeonGenerationQueue.enqueueForGameTest(level, 2, -4, false);
+        DungeonGenerationQueue.enqueueForGameTest(level, 2, -4, true);
+        helper.assertTrue(DungeonGenerationQueue.pendingCountForGameTest() == 1,
+                "Repeated chunk/player discoveries must deduplicate the same packed group key.");
+        helper.assertTrue(DungeonGenerationQueue.groupWithinPlayerRadiusForGameTest(12, 0, 0, 0),
+                "A group whose complete chunk footprint is within seven chunks must be eligible.");
+        helper.assertTrue(!DungeonGenerationQueue.groupWithinPlayerRadiusForGameTest(14, 0, 0, 0),
+                "A group extending beyond the seven-chunk radius must be rejected.");
+        DungeonGenerationQueue.clearForGameTest();
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonSessionResetCancelsStaleActiveAndQueuedWork(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        DungeonGenerationQueue.clearForGameTest();
         DungeonSavedData state = DungeonSavedData.get(level);
-        helper.assertTrue(DungeonGenerator.generateForGameTest(level, new BlockPos(8, 1, 8)),
-                "Initial session room group must generate.");
-        BlockPos origin = new BlockPos(8, 1, 8).offset(-4, 0, -4);
+        state.stampCell(0, 0);
+        state.stampCell(1, 0);
+        state.stampCell(0, 1);
+        state.stampCell(1, 1);
+        DungeonGenerationQueue.enqueueForGameTest(level, 8, 8, false);
+        DungeonGenerationQueue.startForGameTest(level, 8, 8);
+        DungeonSessionService.reconcileOccupancyForGameTest(level, 1);
+        long previous = state.sessionId();
+        DungeonSessionService.reconcileOccupancyForGameTest(level, 0);
+        helper.assertTrue(state.sessionId() == previous + 1, "Reset must advance the session ID.");
+        helper.assertTrue(!DungeonGenerationQueue.isActiveForGameTest(),
+                "An active builder from the previous session must be cancelled.");
+        helper.assertTrue(DungeonGenerationQueue.pendingCountForGameTest() == 1
+                        && DungeonGenerationQueue.hasPendingForGameTest(0, 0)
+                        && !DungeonGenerationQueue.hasPendingForGameTest(8, 8),
+                "Reset must discard stale work and enqueue deduplicated tracked groups.");
+        DungeonGenerationQueue.clearForGameTest();
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonSessionRegenerationClearsOldBlocksAndContainerContents(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        loadGroupChunks(level, 0, 0);
+        DungeonSavedData state = DungeonSavedData.get(level);
+        BlockPos origin = DungeonGenerator.GRID_ORIGIN.offset(-4, 0, -4);
         BlockPos oldChest = origin.offset(17, 8, 17);
         level.setBlock(oldChest, Blocks.CHEST.defaultBlockState(), 3);
         Container oldContainer = (Container) level.getBlockEntity(oldChest);
         oldContainer.setItem(0, new ItemStack(Items.DIAMOND, 3));
         oldContainer.setChanged();
         level.setBlock(oldChest.offset(0, 0, -1), Blocks.BEDROCK.defaultBlockState(), 3);
-
         long oldSession = state.sessionId();
-        DungeonSessionService.reconcileOccupancyForGameTest(level, 1);
-        helper.assertTrue(state.isSessionOccupied(), "Test occupancy must be active before reset.");
-        DungeonSessionService.reconcileOccupancyForGameTest(level, 0);
-        helper.assertTrue(!state.isSessionOccupied(), "Reset must clear occupancy.");
-        helper.assertTrue(state.sessionId() == oldSession + 1, "Session ID did not advance.");
-        helper.assertTrue(DungeonGenerator.generateForGameTest(level, new BlockPos(8, 1, 8)),
-                "The new session must regenerate the room group.");
-        helper.assertTrue(!level.getBlockState(oldChest).is(Blocks.CHEST)
-                        && !level.getBlockState(oldChest.offset(0, 0, -1)).is(Blocks.BEDROCK),
-                "Old container blocks and player-placed blocks must be cleared on regeneration.");
+        state.advanceSession();
+        DungeonGenerator.GroupBuilder builder =
+                DungeonGenerator.createGroupBuilder(level, 0, 0, state.sessionId());
+        runBuilder(helper, builder, () -> {
+            helper.assertTrue(state.sessionId() == oldSession + 1, "The new session must advance exactly once.");
+            helper.assertTrue(!level.getBlockState(oldChest).is(Blocks.CHEST)
+                            && !level.getBlockState(oldChest.offset(0, 0, -1)).is(Blocks.BEDROCK),
+                    "Old container blocks and player-placed blocks must be cleared at GRID_ORIGIN.");
+            helper.succeed();
+        });
+    }
 
-        BlockPos testChest = origin.offset(17, 8, 17);
-        level.setBlock(testChest, Blocks.CHEST.defaultBlockState(), 3);
-        helper.assertTrue(DungeonGenerator.fillContainerForGameTest(level, testChest, level.getRandom()) > 0,
-                "The regenerated session must be able to populate a fresh container with enchanted books.");
-        int itemCount = DungeonGenerator.countContainerItemsForGameTest(level, testChest, 1, 1);
-        helper.assertTrue(DungeonGenerator.generateForGameTest(level, new BlockPos(8, 1, 8)),
-                "Re-accessing a current-session cell must succeed.");
-        helper.assertTrue(DungeonGenerator.countContainerItemsForGameTest(level, testChest, 1, 1) == itemCount,
-                "A cell already stamped for this session must not refill its containers.");
-        helper.succeed();
+    private static void loadGroupChunks(ServerLevel level, int anchorX, int anchorZ) {
+        BlockPos origin = DungeonGenerator.GRID_ORIGIN.offset(anchorX * 9 - 4, 0, anchorZ * 9 - 4);
+        int maxX = origin.getX() + 17;
+        int maxZ = origin.getZ() + 17;
+        for (int cx = Math.floorDiv(origin.getX(), 16); cx <= Math.floorDiv(maxX, 16); cx++)
+            for (int cz = Math.floorDiv(origin.getZ(), 16); cz <= Math.floorDiv(maxZ, 16); cz++) level.getChunk(cx, cz);
+    }
+
+    private static void runBuilder(GameTestHelper helper, DungeonGenerator.GroupBuilder builder, Runnable completed) {
+        helper.runAfterDelay(1, () -> {
+            boolean done = builder.step();
+            if (done) completed.run();
+            else if (builder.isAborted()) helper.fail("Dungeon group builder aborted before finalization.");
+            else runBuilder(helper, builder, completed);
+        });
     }
 }
