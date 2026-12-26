@@ -45,10 +45,8 @@ public final class DungeonSessionService {
             if (newPlayer.level().dimension().equals(DungeonDimensions.DUNGEON)
                     && newPlayer.level() instanceof ServerLevel dungeon) enter(dungeon, newPlayer);
         });
-        ServerChunkEvents.CHUNK_LOAD.register((world, chunk) -> {
-            if (world instanceof ServerLevel level && level.dimension().equals(DungeonDimensions.DUNGEON)) {
-                onChunkLoaded(level, chunk);
-            }
+        ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
+            if (level.dimension().equals(DungeonDimensions.DUNGEON)) onChunkLoaded(level, chunk);
         });
         ServerLifecycleEvents.SERVER_STARTED.register(DungeonSessionService::onServerStarted);
     }
