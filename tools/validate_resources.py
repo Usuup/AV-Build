@@ -852,9 +852,16 @@ def validate_talent_tree(root: Path) -> None:
     photosynthesis = require_object(load_json(photosynthesis_path), str(photosynthesis_path))
     require(photosynthesis.get("parent") == "arcanevault:talent_tree/passive/global_passive",
             f"{photosynthesis_path}: Photosynthesis must be a child of Global Passive")
-    require(not (base / "passive" / "survival.json").exists()
-            and not (base / "passive" / "survival").exists(),
-            f"{base}: replaced Nature & Survival SubTalent must be removed")
+    require(not (base / "passive" / "survival.json").exists(),
+            f"{base}: replaced Nature & Survival SubTalent category must be removed")
+    legacy_photosynthesis_path = base / "passive" / "survival" / "photosynthesis.json"
+    legacy_photosynthesis = require_object(load_json(legacy_photosynthesis_path),
+                                           str(legacy_photosynthesis_path))
+    legacy_display = require_object(legacy_photosynthesis.get("display"),
+                                    f"{legacy_photosynthesis_path}.display")
+    require(legacy_photosynthesis.get("parent") == "arcanevault:talent_tree/passive/global_passive"
+            and legacy_display.get("hidden") is True,
+            f"{legacy_photosynthesis_path}: legacy unlock alias must remain hidden under Global Passive")
 
     alveus_path = base / "skill" / "utility" / "alveus.json"
     require(alveus_path.is_file(), f"{base}: Alveus Talent node is missing")
