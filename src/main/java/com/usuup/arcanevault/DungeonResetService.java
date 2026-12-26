@@ -10,6 +10,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -125,10 +126,7 @@ public final class DungeonResetService {
                 continue;
             }
             if (!task.entitiesCleared) {
-                AABB area = new AABB(task.x * 16.0D, DungeonGenerator.GRID_ORIGIN.getY(), task.z * 16.0D,
-                        task.x * 16.0D + 16.0D, DungeonGenerator.GRID_ORIGIN.getY() + DungeonGenerator.ROOM_HEIGHT,
-                        task.z * 16.0D + 16.0D);
-                for (Entity entity : level.getEntities((Entity) null, area, candidate -> !(candidate instanceof Player))) entity.discard();
+                discardChunkEntities(level, task.x, task.z);
                 task.entitiesCleared = true;
             }
             while (budget > 0 && task.sliceIndex < task.slices.size()) {
@@ -150,6 +148,20 @@ public final class DungeonResetService {
             if (task.sliceIndex >= task.slices.size()) { reset.processedChunks++; reset.chunkIndex++; }
         }
     }
+    private static void discardChunkEntities(ServerLevel level, int chunkX, int chunkZ) {
+        AABB area = new AABB(chunkX * 16.0D, DungeonGenerator.GRID_ORIGIN.getY(), chunkZ * 16.0D,
+                chunkX * 16.0D + 16.0D, DungeonGenerator.GRID_ORIGIN.getY() + DungeonGenerator.ROOM_HEIGHT,
+                chunkZ * 16.0D + 16.0D);
+        // Remove loose drops explicitly, then discard other non-player entities in the room slice.
+        for (Entity entity : level.getEntities((Entity) null, area, candidate -> candidate instanceof ItemEntity)) entity.discard();
+        for (Entity entity : level.getEntities((Entity) null, area,
+                candidate -> !(candidate instanceof Player) && !(candidate instanceof ItemEntity))) entity.discard();
+    }
+
+    static void discardChunkEntitiesForGameTest(ServerLevel level, int chunkX, int chunkZ) {
+        discardChunkEntities(level, chunkX, chunkZ);
+    }
+
     private static void applyNausea(ServerPlayer player) {
         player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, NAUSEA_DURATION_TICKS, 0, false, false, true));
     }

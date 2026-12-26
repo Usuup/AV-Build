@@ -9,6 +9,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.core.component.DataComponents;
@@ -268,6 +269,20 @@ public final class DungeonGameTests {
                 "The permanent spawn room must retain its fixed east exit to the adjacent room.");
         helper.assertTrue(DungeonGenerator.DOOR_HEIGHT == 2,
                 "Randomized room connections must be standard two-block-high doorways.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonResetDeletesDroppedItemsFromClearedChunks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos dropPos = helper.absolutePos(new BlockPos(4, 64, 4));
+        ItemEntity drop = new ItemEntity(level, dropPos.getX() + 0.5D, dropPos.getY(),
+                dropPos.getZ() + 0.5D, new ItemStack(Items.DIAMOND));
+        level.addFreshEntity(drop);
+        int chunkX = Math.floorDiv(dropPos.getX(), 16);
+        int chunkZ = Math.floorDiv(dropPos.getZ(), 16);
+        DungeonResetService.discardChunkEntitiesForGameTest(level, chunkX, chunkZ);
+        helper.assertTrue(!drop.isAlive(), "Loose item drops must be discarded when their Dungeon chunk is cleared.");
         helper.succeed();
     }
 

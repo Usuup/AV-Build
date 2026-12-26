@@ -21,6 +21,7 @@ import java.util.Set;
 /** Deduplicated, player-radius-limited and tick-budgeted Dungeon generation queue. */
 public final class DungeonGenerationQueue {
     public static final int PLAYER_RADIUS_CHUNKS = 7;
+    private static final int BUILDER_STEPS_PER_TICK = 4;
     private static final BlockPos GRID_ORIGIN = DungeonGenerator.GRID_ORIGIN;
     private static final class QueueState {
         final Map<Long, PendingGroup> pending = new HashMap<>();
@@ -80,11 +81,7 @@ public final class DungeonGenerationQueue {
                 queue.active = null;
                 return;
             }
-            if (queue.active.builder().step()) queue.active = null;
-            else if (queue.active.builder().isAborted()) {
-                markGroupStale(saved, queue.active);
-                queue.active = null;
-            }
+            advanceActiveBuilder(saved, queue);
             return;
         }
 
@@ -105,12 +102,23 @@ public final class DungeonGenerationQueue {
             queue.pending.remove(DungeonSavedData.packCell(group.x(), group.z()));
             queue.active = new GroupWork(group.x(), group.z(), sessionId,
                     DungeonGenerator.createGroupBuilder(level, group.x(), group.z(), sessionId));
-            queue.active.builder().step();
-            if (queue.active.builder().isAborted()) {
-                markGroupStale(saved, queue.active);
-                queue.active = null;
-            }
+            advanceActiveBuilder(saved, queue);
             return;
+        }
+    }
+
+    private static void advanceActiveBuilder(DungeonSavedData saved, QueueState queue) {
+        for (int step = 0; step < BUILDER_STEPS_PER_TICK && queue.active != null; step++) {
+            GroupWork work = queue.active;
+            if (work.builder().step()) {
+                queue.active = null;
+                break;
+            }
+            if (work.builder().isAborted()) {
+                markGroupStale(saved, work);
+                queue.active = null;
+                break;
+            }
         }
     }
 

@@ -674,6 +674,7 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
 | AV-038 | Broadwork plane override, camera hit-face orientation, and five-point visibility raycasts | Resolved; Build #1149 and GameTest #995 passed (241/241 in both profiles) | Use the live remappable KeyMapping for modifier chords, version-correct mapped input APIs, and deterministic absolute-world raycast fixtures; verify both server actions and client preview. |
 | AV-057 | Minecraft 26.3 Registry holder enumeration and local variable collision in Dungeon loot generation | Cause confirmed; API and naming fixes committed; CI re-verification pending | Use the exact target Registry API (listElements()), and avoid shadowing the ServerLevel parameter with an enchantment-level local. |
 | AV-058 | Dungeon NBT templates existed in the private source branch but were absent from the AV-Build mirror | Cause confirmed; all 16 binary templates are being synchronized; CI re-verification pending | When adding resources to a source feature, mirror binary assets as well as Java/JSON files, then require every runtime template in the artifact validator. |
+| AV-065 | Runtime Dungeon wall sealing altered authored NBT and registry-wide template scans plus one-step-per-tick scheduling slowed generation; reset item drops needed explicit removal | Fix implemented in 3.0.0-A27; CI re-verification pending | Never synthesize structure blocks over authored NBT; use native palette placement, amortize bounded phases per tick, and explicitly clear dropped ItemEntity instances during reset. |
 
 - **Pelajaran umum:** klasifikasikan kegagalan berdasarkan tahap pertama yang gagal. Error Java compiler, resource validation, artifact verification, dan perilaku runtime adalah kategori berbeda.
 - **Pencegahan lintas insiden:** baca pesan error lengkap dan file/baris penyebab sebelum memperbaiki. Setelah perubahan source, sinkronkan pointer source dan seluruh SHA guard Build/GameTest secara atomik.
@@ -2604,6 +2605,45 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 7. **Pencegahan**
    - Treat NBT, PNG, OGG, and other binary resources as first-class source files during mirror synchronization. A successful Java compile does not prove that the runtime templates are packaged.
+
+## AV-065 — Dungeon authored-template fidelity, generation throughput, and reset item cleanup
+
+1. **Gejala**
+   - Some Dungeon rooms appeared artificially patched because runtime generation filled template perimeter air positions with nearby wall blocks.
+   - Dungeon loading still took too long even after increasing the per-step block budget.
+   - Loose item drops needed explicit cleanup during chunk reset.
+
+2. **Akar masalah**
+   - The runtime sealTemplateOpenings pass modified authored room geometry after loading NBT, violating the template-as-source-of-truth contract.
+   - GroupBuilder.scanTemplateBlocks iterated every registered block type and called StructureTemplate.filterBlocks repeatedly for every room plan. The queue then advanced only one small builder phase per server tick, adding avoidable latency.
+   - Reset removed non-player entities in the room slice, which includes item entities, but did not make dropped-item cleanup an explicit, independently testable step.
+
+3. **Perbaikan**
+   - Remove all runtime sealing and synthetic wall replacement. Use StructureTemplate.placeInWorld with StructurePlaceSettings.setIgnoreEntities(true) and update mode 2 for both randomized rooms and the permanent spawn room.
+   - Let Minecraft's native structure-template palette placement handle block and block-entity placement; remove the registry-wide block scan and manual block-entity reconstruction.
+   - Advance up to four bounded GroupBuilder phases per server tick. A full group-volume clear/loot pass uses a single bounded step sized to the 18×18×9 maximum; queue loaded-chunk checks and session cancellation remain intact.
+   - Explicitly discard ItemEntity instances in each loaded reset chunk before discarding other non-player entities.
+   - Add a GameTest verifying loose item drops are removed by the same chunk-entity cleanup helper used by reset.
+
+4. **Hasil yang seharusnya**
+   - Generated rooms and the permanent spawn room exactly preserve authored NBT openings and block palette; only the existing deterministic two-block door pass opens selected connections.
+   - Template placement no longer loops through the entire block registry for every room.
+   - Generation completes in substantially fewer server ticks without force-loading chunks or moving world mutation into CHUNK_LOAD.
+   - Item drops in a reset chunk do not remain after its entity-clear phase.
+
+5. **Hasil aktual**
+   - Source implementation and regression test are committed for Build/GameTest verification. Actual in-client generation speed and visual fidelity still require owner playtesting.
+
+6. **Jika hasil tidak sesuai**
+   - Compare the placed room against the exact NBT palette at the same origin; do not repair an authored opening by filling blocks at runtime.
+   - Inspect the first expensive phase and queue step count before raising budgets further. Keep chunk-loaded guards and measure server tick impact.
+   - Verify item entities by UUID/alive state in the exact chunk slice processed by reset.
+
+7. **Pencegahan**
+   - Treat authored NBT as authoritative geometry; runtime code may place it and apply explicitly requested deterministic door cuts, but must not invent replacement wall blocks.
+   - Prefer native StructureTemplate palette placement over repeated block-registry filtering.
+   - Optimize repeated work and phase scheduling before increasing raw mutation budgets. Keep a bounded maximum amount of work per tick.
+   - Test item-drop cleanup separately from block clearing and other entity removal.
 
 ## AV-059 — Dungeon synchronous generation caused server-thread stalls
 

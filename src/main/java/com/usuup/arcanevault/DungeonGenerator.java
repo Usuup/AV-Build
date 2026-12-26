@@ -3,9 +3,7 @@ package com.usuup.arcanevault;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -16,21 +14,15 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
-import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 
 /** Deterministic unbounded 9-block Dungeon grid. All world mutation is tick-budgeted by GroupBuilder. */
@@ -42,13 +34,10 @@ public final class DungeonGenerator {
     public static final BlockPos GRID_ORIGIN = new BlockPos(0, 63, 0);
     private static final long GRID_SALT = 0x415243414E45564CL;
     private static final int NORTH = 1, EAST = 2, SOUTH = 4, WEST = 8;
-    private static final int CLEAR_BLOCKS_PER_STEP = 1024;
-    private static final int PLACE_BLOCKS_PER_STEP = 512;
-    private static final int LOOT_POSITIONS_PER_STEP = 1024;
+    private static final int CLEAR_BLOCKS_PER_STEP = LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT;
+    private static final int LOOT_POSITIONS_PER_STEP = LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT;
     private static final int ENTITY_DISCARDS_PER_STEP = 64;
-    private static final int BLOCK_TYPES_SCANNED_PER_STEP = 256;
     public static final int DOOR_HEIGHT = 2;
-    private static final List<Block> BLOCK_TYPES = BuiltInRegistries.BLOCK.stream().toList();
 
     private record RoomOption(String path, int weight) { }
     private static final List<RoomOption> SMALL_ROOMS = List.of(
@@ -84,14 +73,10 @@ public final class DungeonGenerator {
     }
 
     public static final class GroupBuilder {
-        private enum Phase { CLEAR_ENTITIES, CLEAR_BLOCKS, SELECT, SCAN_TEMPLATE, PLACE_TEMPLATE, DOORS, LOOT, FINALIZE, DONE, ABORTED }
+        private enum Phase { CLEAR_ENTITIES, CLEAR_BLOCKS, SELECT, PLACE_TEMPLATE, DOORS, LOOT, FINALIZE, DONE, ABORTED }
         private static final class TemplatePlan {
             final StructureTemplate template;
             final BlockPos origin;
-            final List<StructureTemplate.StructureBlockInfo> blocks = new ArrayList<>();
-            final Map<BlockPos, BlockState> sealedStates = new HashMap<>();
-            int blockTypeIndex;
-            int placeIndex;
             TemplatePlan(StructureTemplate template, BlockPos origin) { this.template = template; this.origin = origin; }
         }
 
@@ -153,12 +138,11 @@ public final class DungeonGenerator {
                         if (DungeonSavedData.get(level).isSpawnRoomInitialized() && isStaticSpawnRoomPosition(pos)) continue;
                         BlockEntity be = level.getBlockEntity(pos);
                         if (be instanceof Container container) container.clearContent();
-                        if (!level.getBlockState(pos).isAir()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+                        if (!level.getBlockState(pos).isAir()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
                     }
                     if (blockIndex >= LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT) phase = Phase.SELECT;
                 }
                 case SELECT -> selectTemplates();
-                case SCAN_TEMPLATE -> scanTemplateBlocks();
                 case PLACE_TEMPLATE -> placeTemplateBlocks();
                 case DOORS -> processDoors();
                 case LOOT -> populateLoot();
@@ -198,7 +182,7 @@ public final class DungeonGenerator {
             int expectedPlans = large ? 1 : 4 - (DungeonSavedData.get(level).isSpawnRoomInitialized() && containsArrival(anchorX, anchorZ) ? 1 : 0);
             if (plans.size() != expectedPlans) { phase = Phase.ABORTED; return; }
             planIndex = 0;
-            phase = Phase.SCAN_TEMPLATE;
+            phase = Phase.PLACE_TEMPLATE;
         }
 
         private void addPlan(StructureTemplateManager manager, Identifier id, BlockPos at, int expectedWidth) {
@@ -216,81 +200,15 @@ public final class DungeonGenerator {
             plans.add(new TemplatePlan(template, at));
         }
 
-        private void scanTemplateBlocks() {
-            TemplatePlan plan = plans.get(planIndex);
-            StructurePlaceSettings settings = new StructurePlaceSettings();
-            int end = Math.min(BLOCK_TYPES.size(), plan.blockTypeIndex + BLOCK_TYPES_SCANNED_PER_STEP);
-            while (plan.blockTypeIndex < end) {
-                Block block = BLOCK_TYPES.get(plan.blockTypeIndex++);
-                plan.blocks.addAll(plan.template.filterBlocks(plan.origin, settings, block));
-            }
-            if (plan.blockTypeIndex >= BLOCK_TYPES.size()) {
-                plan.blocks.sort(Comparator.comparing(info -> info.state().hasBlockEntity()));
-                sealTemplateOpenings(plan);
-                phase = Phase.PLACE_TEMPLATE;
-            }
-        }
-
         private void placeTemplateBlocks() {
             TemplatePlan plan = plans.get(planIndex);
-            int end = Math.min(plan.blocks.size(), plan.placeIndex + PLACE_BLOCKS_PER_STEP);
-            while (plan.placeIndex < end) {
-                StructureTemplate.StructureBlockInfo info = plan.blocks.get(plan.placeIndex++);
-                BlockPos pos = info.pos();
-                BlockState placedState = plan.sealedStates.getOrDefault(pos, info.state());
-                if (!level.getBlockState(pos).equals(placedState)) level.setBlock(pos, placedState, 3);
-                CompoundTag nbt = info.nbt();
-                if (nbt != null && !placedState.isAir()) {
-                    BlockEntity blockEntity = BlockEntity.loadStatic(pos, placedState, nbt, level.registryAccess());
-                    if (blockEntity != null) {
-                        LevelChunk chunk = level.getChunkAt(pos);
-                        chunk.setBlockEntity(blockEntity);
-                        blockEntity.setChanged();
-                    }
-                }
-            }
-            if (plan.placeIndex >= plan.blocks.size()) {
-                planIndex++;
-                if (planIndex < plans.size()) phase = Phase.SCAN_TEMPLATE;
-                else {
-                    buildDoorList();
-                    phase = Phase.DOORS;
-                }
-            }
-        }
-
-        private static void sealTemplateOpenings(TemplatePlan plan) {
-            int width = plan.template.getSize().getX(), depth = plan.template.getSize().getZ();
-            Map<BlockPos, BlockState> states = new HashMap<>();
-            for (StructureTemplate.StructureBlockInfo info : plan.blocks) states.put(info.pos(), info.state());
-            for (int y = 1; y <= 3; y++) {
-                sealEdgeRow(plan, states, y, true, false, width, depth);
-                sealEdgeRow(plan, states, y, true, true, width, depth);
-                sealEdgeRow(plan, states, y, false, false, width, depth);
-                sealEdgeRow(plan, states, y, false, true, width, depth);
-            }
-        }
-        private static void sealEdgeRow(TemplatePlan plan, Map<BlockPos, BlockState> states, int y,
-                                        boolean horizontal, boolean farSide, int width, int depth) {
-            int length = horizontal ? width : depth;
-            List<BlockPos> positions = new ArrayList<>(length);
-            List<Integer> solidIndices = new ArrayList<>();
-            for (int i = 0; i < length; i++) {
-                BlockPos pos = horizontal
-                        ? new BlockPos(plan.origin.getX() + i, plan.origin.getY() + y, plan.origin.getZ() + (farSide ? depth - 1 : 0))
-                        : new BlockPos(plan.origin.getX() + (farSide ? width - 1 : 0), plan.origin.getY() + y, plan.origin.getZ() + i);
-                positions.add(pos);
-                BlockState state = states.get(pos);
-                if (state != null && !state.isAir()) solidIndices.add(i);
-            }
-            if (solidIndices.isEmpty()) return;
-            for (int i = 0; i < positions.size(); i++) {
-                BlockPos pos = positions.get(i);
-                BlockState current = states.get(pos);
-                if (current == null || !current.isAir()) continue;
-                int nearest = solidIndices.get(0);
-                for (int candidate : solidIndices) if (Math.abs(candidate - i) < Math.abs(nearest - i)) nearest = candidate;
-                plan.sealedStates.put(pos, states.get(positions.get(nearest)));
+            StructurePlaceSettings settings = new StructurePlaceSettings().setIgnoreEntities(true);
+            // Native palette placement preserves authored NBT and avoids registry-wide filtering per room.
+            plan.template.placeInWorld(level, plan.origin, plan.origin, settings, random, 2);
+            planIndex++;
+            if (planIndex >= plans.size()) {
+                buildDoorList();
+                phase = Phase.DOORS;
             }
         }
 
@@ -332,12 +250,11 @@ public final class DungeonGenerator {
         }
 
         private void processDoors() {
-            int end = Math.min(doors.size(), doorIndex + PLACE_BLOCKS_PER_STEP);
-            while (doorIndex < end) {
+            while (doorIndex < doors.size()) {
                 BlockPos base = doors.get(doorIndex++);
-                for (int y = 1; y <= DOOR_HEIGHT; y++) level.setBlock(base.above(y), Blocks.AIR.defaultBlockState(), 3);
+                for (int y = 1; y <= DOOR_HEIGHT; y++) level.setBlock(base.above(y), Blocks.AIR.defaultBlockState(), 2);
             }
-            if (doorIndex >= doors.size()) phase = Phase.LOOT;
+            phase = Phase.LOOT;
         }
 
         private void populateLoot() {
@@ -381,23 +298,12 @@ public final class DungeonGenerator {
         StructureTemplate template = level.getServer().getStructureTemplateManager().get(roomId("9x9x9", "normal_room")).orElse(null);
         if (template == null || template.getSize().getX() != CELL_SIZE || template.getSize().getY() != ROOM_HEIGHT
                 || template.getSize().getZ() != CELL_SIZE) return false;
-        GroupBuilder.TemplatePlan plan = new GroupBuilder.TemplatePlan(template, cellOrigin(GRID_ORIGIN, 0, 0));
-        StructurePlaceSettings settings = new StructurePlaceSettings();
-        for (Block block : BLOCK_TYPES) plan.blocks.addAll(template.filterBlocks(plan.origin, settings, block));
-        plan.blocks.sort(Comparator.comparing(info -> info.state().hasBlockEntity()));
-        GroupBuilder.sealTemplateOpenings(plan);
-        for (StructureTemplate.StructureBlockInfo info : plan.blocks) {
-            BlockPos pos = info.pos();
-            BlockState placedState = plan.sealedStates.getOrDefault(pos, info.state());
-            level.setBlock(pos, placedState, 3);
-            CompoundTag nbt = info.nbt();
-            if (nbt != null && !placedState.isAir()) {
-                BlockEntity blockEntity = BlockEntity.loadStatic(pos, placedState, nbt, level.registryAccess());
-                if (blockEntity != null) { LevelChunk chunk = level.getChunkAt(pos); chunk.setBlockEntity(blockEntity); blockEntity.setChanged(); }
-            }
-        }
+        BlockPos spawnOrigin = cellOrigin(GRID_ORIGIN, 0, 0);
+        StructurePlaceSettings settings = new StructurePlaceSettings().setIgnoreEntities(true);
+        // Place the authored normal-room palette unchanged; never synthesize wall blocks over NBT openings.
+        template.placeInWorld(level, spawnOrigin, spawnOrigin, settings, level.getRandom(), 2);
         BlockPos eastDoor = cellOrigin(GRID_ORIGIN, 0, 0).offset(8, 0, 4);
-        for (int y = 1; y <= DOOR_HEIGHT; y++) level.setBlock(eastDoor.above(y), Blocks.AIR.defaultBlockState(), 3);
+        for (int y = 1; y <= DOOR_HEIGHT; y++) level.setBlock(eastDoor.above(y), Blocks.AIR.defaultBlockState(), 2);
         saved.markSpawnRoomInitialized();
         return true;
     }
