@@ -1,7 +1,7 @@
 # ArcaneVault 3.0.0-A20 — Stable Release Candidate
 
 **Release date:** 26 December 2026  
-**Status:** Release candidate; synchronized AV-Build CI verification required before stable promotion  
+**Status:** Stable release verified by AV-Build Build and Fabric GameTests  
 **Minecraft:** Java Edition 26.3  
 **Java toolchain:** 25  
 **Fabric Loader:** 0.20.1  
@@ -38,7 +38,15 @@ ArcaneVault 3.0.0-A20 is the next stable-release candidate after the owner-appro
 
 ## Automated verification
 
-**Pending.** Record the final AV-Build Build and Fabric GameTest run numbers, exact mirror/source commits, required test totals, and artifact checksum here only after both workflows finish successfully on the final synchronized source snapshot.
+**Verified successful on AV-Build main commit** `6bc76464173b2196d4a5e31cb341aaf041f53a40`.
+
+- Build run #1362: `51908504034` — both `release` and `test-100` build jobs passed; release JAR artifact uploaded.
+- Fabric GameTests run #1209: `51908504007` — both `release` and `test-100` jobs passed.
+- Required GameTests: 270/270 passed in each profile (540 successful test executions total).
+- Source commit pinned by AV-Build: `349f814ddd087dd6e2aca9b44dd0b3371b693a2c`.
+- Release artifact: `AV-release-ArcaneVault-3.0.0-A20`, artifact ID `17896288610`, SHA-256 `75c16facdd8d73252bc7cdc6d2e8139d114651212b2a8e7dbce47361c5e1500c`.
+
+The automated checks do not claim manual client visual validation, dedicated-server soak testing, multiplayer testing, or compatibility testing.
 
 Build success does not claim manual client visual verification, dedicated-server soak testing, multiplayer testing, or compatibility testing unless those checks are separately performed and recorded.
 
