@@ -173,6 +173,7 @@ jobs:
             a3199c47f0d3ad0f9a1a9c57f997fc465d83408e) ;;
             d8a53ea0f9f9a132fff053aafd51cb6f17250722|0cd68b02d95458187996442dd5ddc187a5c508de|a6e850c4a6283a188282bb9c9e4f0bd5e42133e3|3b006b7c51a52d3a90f7e6baefa58b03f6ab3881|235937691a39971d1990c9fbe5e0f3499ae8d18b) ;;
             349f814ddd087dd6e2aca9b44dd0b3371b693a2c) ;;
+            7e83d33c7e04df2900a1b2e32f4e485ae6c345ad) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify centralized key mapping categories
