@@ -162,6 +162,11 @@ public final class DungeonSavedData extends SavedData {
         long key = packCell(cellX, cellZ);
         if (!Long.valueOf(sessionId).equals(cellSessionStamps.put(key, sessionId))) setDirty();
     }
+    public void markCellStale(int cellX, int cellZ) {
+        long staleSession = sessionId - 1L;
+        long key = packCell(cellX, cellZ);
+        if (!Long.valueOf(staleSession).equals(cellSessionStamps.put(key, staleSession))) setDirty();
+    }
 
     public static long packCell(int cellX, int cellZ) {
         return ((long) cellX << 32) | (cellZ & 0xffffffffL);

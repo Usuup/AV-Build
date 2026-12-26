@@ -52,7 +52,10 @@ public final class DungeonGenerationQueue {
         if (queue.resetLocked) return;
         if (queue.observedSessionId != sessionId) {
             queue.observedSessionId = sessionId;
-            if (queue.active != null && queue.active.sessionId() != sessionId) queue.active = null;
+            if (queue.active != null && queue.active.sessionId() != sessionId) {
+                markGroupStale(saved, queue.active);
+                queue.active = null;
+            }
             queue.pending.entrySet().removeIf(entry -> entry.getValue().sessionId() != sessionId);
         }
 
@@ -63,13 +66,19 @@ public final class DungeonGenerationQueue {
 
         discoverPlayerRadius(level, players, sessionId);
         pruneOutOfRange(queue, players, sessionId);
-        if (queue.active != null && (queue.active.sessionId() != sessionId || !withinRadius(queue.active.x(), queue.active.z(), players))) {
+        if (queue.active != null && queue.active.sessionId() != sessionId) {
+            markGroupStale(saved, queue.active);
             queue.active = null;
         }
         if (queue.active != null) {
+            // Once a group starts, finish it even if the player walks beyond the discovery radius.
+            // If its chunks unload, retain the builder and resume when those chunks are loaded again.
             if (!DungeonGenerator.allChunksLoaded(level, queue.active.x(), queue.active.z())) return;
             if (queue.active.builder().step()) queue.active = null;
-            else if (queue.active.builder().isAborted()) queue.active = null;
+            else if (queue.active.builder().isAborted()) {
+                markGroupStale(saved, queue.active);
+                queue.active = null;
+            }
             return;
         }
 
@@ -91,7 +100,10 @@ public final class DungeonGenerationQueue {
             queue.active = new GroupWork(group.x(), group.z(), sessionId,
                     DungeonGenerator.createGroupBuilder(level, group.x(), group.z(), sessionId));
             queue.active.builder().step();
-            if (queue.active.builder().isAborted()) queue.active = null;
+            if (queue.active.builder().isAborted()) {
+                markGroupStale(saved, queue.active);
+                queue.active = null;
+            }
             return;
         }
     }
@@ -203,8 +215,10 @@ public final class DungeonGenerationQueue {
 
     static Set<Long> cancelForResetAndGetCells(ServerLevel level) {
         QueueState queue = state(level);
-        Set<Long> cells = new HashSet<>(DungeonSavedData.get(level).cellSessionStamps().keySet());
+        DungeonSavedData saved = DungeonSavedData.get(level);
+        Set<Long> cells = new HashSet<>(saved.cellSessionStamps().keySet());
         if (queue.active != null) {
+            markGroupStale(saved, queue.active);
             for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++)
                 cells.add(DungeonSavedData.packCell(queue.active.x() + dx, queue.active.z() + dz));
         }
@@ -220,9 +234,15 @@ public final class DungeonGenerationQueue {
     }
     static boolean isResetLockedForGameTest(ServerLevel level) { return state(level).resetLocked; }
 
+    private static void markGroupStale(DungeonSavedData saved, GroupWork group) {
+        for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++)
+            saved.markCellStale(group.x() + dx, group.z() + dz);
+    }
+
     static void resetForSession(ServerLevel level, DungeonSavedData state) {
         QueueState queue = state(level);
         queue.pending.clear();
+        if (queue.active != null) markGroupStale(state, queue.active);
         queue.active = null;
         queue.observedSessionId = state.sessionId();
         enqueueTrackedGroups(level, state);
