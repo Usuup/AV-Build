@@ -474,13 +474,12 @@ public final class TalentInterfaceScreen extends Screen {
 
                 Font f = Minecraft.getInstance().font;
                 int textX = cardX + 40;
-                int textWidth = Math.max(1, cardWidth - 56);
-                graphics.text(f, Component.literal(ellipsize(family.title(), f, Math.max(1, statusX - textX - 3))), textX, cardY + 5, GOLD, false);
-                graphics.text(f, Component.literal(ellipsize(nodeSummary(family.root()), f, Math.max(1, cardWidth - 48))),
-                        textX, cardY + 18, MUTED, false);
                 Component status = Component.translatable(familyStatusKey(family));
                 int statusWidth = Math.min(Math.max(34, f.width(status) + 8), Math.max(34, cardWidth - 50));
                 int statusX = cardX + cardWidth - statusWidth - 5, statusY = cardY + 5;
+                graphics.text(f, Component.literal(ellipsize(family.title(), f, Math.max(1, statusX - textX - 3))), textX, cardY + 5, GOLD, false);
+                graphics.text(f, Component.literal(ellipsize(nodeSummary(family.root()), f, Math.max(1, cardWidth - 48))),
+                        textX, cardY + 18, MUTED, false);
                 graphics.fill(statusX, statusY, statusX + statusWidth, statusY + 11, 0xD0202630);
                 graphics.outline(statusX, statusY, statusWidth, 11, familyStatusColor(family));
                 drawScaledCenteredText(graphics, status, statusX + statusWidth / 2, statusY + 2,
