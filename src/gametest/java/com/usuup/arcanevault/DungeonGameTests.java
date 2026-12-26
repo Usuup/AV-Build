@@ -89,7 +89,7 @@ public final class DungeonGameTests {
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = 1200)
     public void dungeonGeneratorBuildsArrivalRoomAcrossMultipleTicks(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         loadGroupChunks(level, 0, 0);
@@ -136,7 +136,7 @@ public final class DungeonGameTests {
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = 1200)
     public void unboundedDungeonGridSupportsNegativeAndFarCoordinates(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         int cellX = 7, cellZ = -9;
@@ -245,7 +245,7 @@ public final class DungeonGameTests {
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = 1200)
     public void dungeonSessionRegenerationClearsOldBlocksAndContainerContents(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         loadGroupChunks(level, 0, 0);

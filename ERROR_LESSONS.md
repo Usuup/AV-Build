@@ -2666,3 +2666,23 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - Prefer BlockPos integer coordinates for block/chunk calculations. Verify field visibility and numeric types under the active Mojang mappings instead of assuming public record fields.
+
+## AV-061 — Set Fabric GameTest maxTicks for intentionally multi-tick builders
+
+1. **Gejala**
+   - The Dungeon staged-generation GameTests deliberately advance one bounded builder step per scheduled server tick and may need several hundred ticks for template scan, placement, clearing, and loot phases.
+
+2. **Akar masalah**
+   - Fabric's GameTest annotation has a small default maxTicks value. A long-running asynchronous builder test would time out even when each individual tick step is functioning correctly.
+
+3. **Perbaikan**
+   - Set maxTicks = 1200 only on the three tests that exercise complete multi-tick group generation. Keep short queue/radius/session tests on their default duration.
+
+4. **Verifikasi wajib**
+   - Run both release and test-100 GameTest profiles and confirm the staged builder tests finish before their explicit timeout.
+
+5. **Hasil aktual**
+   - Timeout budget was raised in the test fixture; CI verification is pending.
+
+6. **Pencegahan**
+   - When a GameTest intentionally spans multiple scheduled ticks, set a bounded maxTicks appropriate to its known work phases instead of relying on the short default.

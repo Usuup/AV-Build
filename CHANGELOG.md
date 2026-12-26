@@ -1,3 +1,7 @@
+## [Unreleased] — Dungeon staged-generation GameTest timeout
+
+- Raised maxTicks to 1,200 for the three tests that intentionally complete multi-tick Dungeon group generation. Short queue/session tests retain default timeouts.
+
 ## [Unreleased] — Dungeon queue mapped-coordinate compile correction
 
 - Derive player chunk coordinates from integer BlockPos values using Math.floorDiv and calculate queue distance from integer block coordinates. CI re-verification pending.
