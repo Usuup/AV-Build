@@ -1,4 +1,4 @@
-## [Unreleased] — Talent Tree 30px custom icon buttons (25 December 2026)
+## [3.0.0-A20] — Talent Tree 30px custom icon buttons (25 December 2026)
 
 ### Changed
 - Replaced the wide rectangular node controls with dedicated 30×30 px inner-class controls derived from Minecraft 26.3 AbstractButton.
@@ -9,7 +9,7 @@
 ### Verified by
 - Pending synchronized AV-Build Build and Fabric GameTests.
 
-## [Unreleased] — Wellspring I requirement evaluation and off-hand Vessel lookup (25 December 2026)
+## [3.0.0-A20] — Wellspring I requirement evaluation and off-hand Vessel lookup (25 December 2026)
 
 ### Fixed
 - Wellspring I no longer treats its structural Resource category parent as an unlock prerequisite; the four visible requirement rows now align with the server unlock contract.
@@ -19,7 +19,7 @@
 ### Verified by
 - Pending synchronized AV-Build Build and Fabric GameTests.
 
-## [Unreleased] — Requirement-aware Talent unlock controls
+## [3.0.0-A20] — Requirement-aware Talent unlock controls
 
 ### Added
 - Connected the bottom action in `NODE DETAILS` to the existing server-authoritative unlock payloads for Wellspring, Riftvault, Magnetism, Alveus, and Sword Oathstrike mastery.
@@ -29,7 +29,7 @@
 ### Fixed
 - Replaced the unresolved `TALENT NODES: %s` placeholder with the actual node count and shortened the panel footer so the full unlock guidance is readable.
 
-## [Unreleased] — Talent Interface animation and test-100 GameTest repair
+## [3.0.0-A20] — Talent Interface animation and test-100 GameTest repair
 
 ### Fixed
 - Removed the Smart Mine Selector Fortune GameTest's pre-roll of live Gravel loot positions, which consumed RNG state before the real chain. The fixture now seeds the actual vanilla trigger and SMS chain once.
@@ -39,18 +39,18 @@
 - Added a short node scale pulse and border glow, eased horizontal shake for locked nodes, and a low-volume success chime when the server confirms an unlock.
 - Retained the existing `MouseButtonEvent` handling, node layout/reflow, panel geometry, and vanilla sound event choices.
 
-## [Unreleased] — Hoardhold independent reserve drawers and refill conservation (25 December 2026)
+## [3.0.0-A20] — Hoardhold independent reserve drawers and refill conservation (25 December 2026)
 
 - Reserve drawer entries now retain independent UUID identities and equal item/component templates are not coalesced.
 - Legacy drawer counts are decoded without clamping to current capacity; over-capacity data remains intact.
 - Refill remains bounded by the observed exact item/component count decrease and removes reserve only after destination insertion succeeds.
 - Added GameTests for independent drawer identities, legacy count preservation, partial consumption, split/move/swap conservation, and full destination inventory.
 
-## [Unreleased] — Hoardhold inventory conservation and reserve-full fallback (25 December 2026)
+## [3.0.0-A20] — Hoardhold inventory conservation and reserve-full fallback (25 December 2026)
 
 **Status: CI VERIFIED.** Source implementation commit `db81b3ee4d832a11eea32ee2338410a4cef0dc20` passed Build #1237 (release and test-100) and Fabric GameTests #1083 (285/285 required tests in each profile). Hoardhold now detects consumption from changes in the total exact-identity count across the active menu slots and cursor, instead of refilling unconditionally every server tick. Slot moves, splits, drags, hotbar swaps, and container transfers preserve that total and do not withdraw from reserve. Intentional player drops are excluded. When reserve capacity is full, pickup and generic inventory insertion fall back to ordinary vanilla inventory slots; when both reserve and inventory are full, unaccepted pickup items remain at the source. Legacy over-limit inventory stacks are normalized transactionally on join/respawn, with rollback if every excess item cannot be placed. Added GameTests for these invariants.
 
-## [3.0.0-A11] — Sanctuary Spawn Exclusion, Vanilla Locate & Support Columns (24 December 2026)
+## [3.0.0-A20] — Sanctuary Spawn Exclusion, Vanilla Locate & Support Columns (24 December 2026)
 
 **Status: implementation prepared; CI verification pending.** Sanctuary's vanilla `random_spread` structure set now uses its vanilla `exclusion_zone` hook to enforce a live 1,000-block clearance from the actual Overworld world spawn, with an additional 160-block structure-footprint margin. The exclusion-zone mixin is scoped only to `arcanevault:spawn_exclusion`; its marker set uses a biome-eligible `minecraft:empty` pool and places no blocks. GameTests exercise the real vanilla exclusion hook for candidate chunks inside and outside the safety radius. The Sanctuary locate command uses vanilla-style coordinate suggestion clicks. Support generation finds the lowest non-air block independently in each X/Z column and fills only air below it, stopping at the first non-air block. The center-most transformed crying-obsidian marker remains dynamically selected from the template, without a fixed Y coordinate.
 
@@ -602,7 +602,7 @@ The stable baseline is recorded in [docs/RELEASE_2.9.0.md](docs/RELEASE_2.9.0.md
 - The new `sanctuary.nbt` binary was not present in the repository or the user's Library during implementation. Until that exact file is installed at the documented path, Sanctuary generation safely remains disabled while the rest of the mod builds normally.
 
 
-## [Unreleased] — Client KeyMapping category registration
+## [3.0.0-A20] — Client KeyMapping category registration
 
 ### Fixed
 - Centralized the four ArcaneVault client key-mapping categories in `ArcaneVaultKeyCategories`.
@@ -611,14 +611,14 @@ The stable baseline is recorded in [docs/RELEASE_2.9.0.md](docs/RELEASE_2.9.0.md
 - Added an AV-Build source guard to prevent category registration from drifting back into individual input classes.
 
 
-## [Unreleased] — ArcaneVault UI/UX roadmap
+## [3.0.0-A20] — ArcaneVault UI/UX roadmap
 
 - Added `ROADMAP.md` with a Work Breakdown Structure for the Riftvault inventory experience, a dedicated Talent interface, and integration/release verification.
 - Prioritized the Riftvault visual/layout repair as Phase 1; Talent Interface redesign is Phase 2.
 - Recorded UI acceptance criteria and preserved existing storage, advancement authority, and project safety constraints. Planning only; no gameplay or UI implementation changed in this documentation commit.
 
 
-## [Unreleased] — Riftvault UI Phase 1
+## [3.0.0-A20] — Riftvault UI Phase 1
 
 - Added visible 18×18 slot cells for every Riftvault storage slot and player inventory slot, including empty slots.
 - Separated the storage and player inventory sections with dedicated localized headings, capacity text, panel backgrounds, and a divider.
@@ -627,7 +627,7 @@ The stable baseline is recorded in [docs/RELEASE_2.9.0.md](docs/RELEASE_2.9.0.md
 - Updated `ROADMAP.md`: audit and the first slot/section presentation tasks are implemented; visual playtest and responsive tab integration remain pending.
 
 
-## [Unreleased] — Riftvault vanilla GUI polish
+## [3.0.0-A20] — Riftvault vanilla GUI polish
 
 - Removed the redundant Riftvault Storage and Player Inventory section headings; retained a compact unlocked-slot capacity indicator.
 - Replaced hard-coded panel and slot fills with Minecraft's vanilla generic chest background and GUI slot sprite, including a vanilla slot sprite for the seventh storage row.
@@ -638,7 +638,7 @@ The stable baseline is recorded in [docs/RELEASE_2.9.0.md](docs/RELEASE_2.9.0.md
 
 **Verification:** corrected source commit af0b8496828887ab9edaf900348ecb2a9a891fc1 passed AV-Build Build #1264 and Fabric GameTests #1110 (268/268 required tests in both profiles). Manual in-client visual and resource-pack verification remains pending.
 
-## [Unreleased] — Talent Interface vanilla Button navigation
+## [3.0.0-A20] — Talent Interface vanilla Button navigation
 
 - Replaced the Talent canvas's manual node hit-testing, free panning, and zoom controls with a fixed-gap grid of native Minecraft `Button` widgets. Every Talent node is registered through `addRenderableWidget`; clicking a node selects it and refreshes the right-hand detail panel.
 - Added standard vertical mouse-wheel scrolling for the node grid. Filtering and search update the visible widget positions without changing the underlying Advancement tree or progression state.
