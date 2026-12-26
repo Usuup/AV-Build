@@ -232,7 +232,7 @@ jobs:
           grep -Fq 'player.getOffhandItem()' "$VESSEL_SERVICE"
           grep -Fq 'WellspringVesselService.findVessel(minecraft.player)' "$ACTIONS"
           grep -Fq 'requirement_parent_category' "$ACTIONS"
-          grep -Fq 'req.lines().stream()' "$SCREEN"
+          grep -Fq 'requirementStatus.lines().stream()' "$SCREEN"
           grep -Fq 'offhandWellspringVesselUsesSharedLookupAndUnlocksAtExactCost' src/gametest/java/com/usuup/arcanevault/WellspringGameTests.java
           grep -Fq 'gui.arcanevault.talents.requirement_oathstrike_sword' "$ACTIONS"
           grep -Fq 'Component.literal(awaitingServer ? "UNLOCKING..."' "$SCREEN"
