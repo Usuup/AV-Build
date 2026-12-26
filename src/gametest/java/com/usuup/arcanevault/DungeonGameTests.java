@@ -245,11 +245,12 @@ public final class DungeonGameTests {
                 "Occupied -> empty must advance the session exactly once and clear occupancy.");
         helper.assertTrue(!DungeonGenerationQueue.isActiveForGameTest(level),
                 "The active builder from the previous session must be cancelled.");
-        helper.assertTrue(DungeonGenerationQueue.pendingCountForGameTest(level) >= 2
+        helper.assertTrue(DungeonGenerationQueue.pendingCountForGameTest(level) >= 3
                         && DungeonGenerationQueue.hasPendingForGameTest(level, 0, 0)
                         && DungeonGenerationQueue.hasPendingForGameTest(level, 4, 6)
-                        && !DungeonGenerationQueue.hasPendingForGameTest(level, 8, 8),
-                "Reset must clear stale work and enqueue deduplicated tracked groups.");
+                        && DungeonGenerationQueue.hasPendingForGameTest(level, 8, 8)
+                        && state.cellStamp(8, 8) != resetSession,
+                "Reset must requeue completed stale groups and any partially generated active group.");
         DungeonSessionService.reconcileOccupancyForGameTest(level, 0);
         helper.assertTrue(state.sessionId() == resetSession,
                 "Repeated empty ticks must not increment sessionId more than once.");
