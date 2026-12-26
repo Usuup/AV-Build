@@ -179,6 +179,7 @@ jobs:
             fc0bf9f1f3a0620035fee75ec88de7eab296bd2b) ;;
             39f5bcc6ce24fe077dd5d3d002d7934946846061) ;;
             d5a8f6814abcde41d6dbf71fd3aa4ba5d119bc55) ;;
+            18e5e40516869d4936e01ecd1bb368beeb537aaf) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify centralized key mapping categories
