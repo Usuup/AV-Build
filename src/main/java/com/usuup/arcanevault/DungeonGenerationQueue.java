@@ -135,6 +135,7 @@ public final class DungeonGenerationQueue {
 
     private static void enqueue(ServerLevel level, int groupX, int groupZ, boolean priority) {
         DungeonSavedData state = DungeonSavedData.get(level);
+        if (groupIsCurrent(state, groupX, groupZ)) return;
         long key = DungeonSavedData.packCell(groupX, groupZ);
         PendingGroup existing = PENDING.get(key);
         if (existing != null && existing.sessionId() == state.sessionId()) {
@@ -145,6 +146,13 @@ public final class DungeonGenerationQueue {
         if (active != null && active.x() == groupX && active.z() == groupZ
                 && active.sessionId() == state.sessionId()) return;
         PENDING.put(key, new PendingGroup(groupX, groupZ, state.sessionId(), priority));
+    }
+
+    private static boolean groupIsCurrent(DungeonSavedData state, int x, int z) {
+        return state.cellStamp(x, z) == state.sessionId()
+                && state.cellStamp(x + 1, z) == state.sessionId()
+                && state.cellStamp(x, z + 1) == state.sessionId()
+                && state.cellStamp(x + 1, z + 1) == state.sessionId();
     }
 
     private static void pruneOutOfRange(List<ServerPlayer> players, long sessionId) {

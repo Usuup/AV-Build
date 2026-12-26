@@ -270,6 +270,23 @@ public final class DungeonGameTests {
         });
     }
 
+
+    @GameTest
+    public void dungeonQueueSkipsGroupsAlreadyStampedForCurrentSession(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        DungeonGenerationQueue.clearForGameTest();
+        DungeonSavedData state = DungeonSavedData.get(level);
+        state.stampCell(4, 6);
+        state.stampCell(5, 6);
+        state.stampCell(4, 7);
+        state.stampCell(5, 7);
+        DungeonGenerationQueue.enqueueForGameTest(level, 4, 6, false);
+        helper.assertTrue(DungeonGenerationQueue.pendingCountForGameTest() == 0,
+                "A current-session group must not be regenerated or refill its loot on repeated discovery.");
+        DungeonGenerationQueue.clearForGameTest();
+        helper.succeed();
+    }
+
     private static void loadGroupChunks(ServerLevel level, int anchorX, int anchorZ) {
         BlockPos origin = DungeonGenerator.GRID_ORIGIN.offset(anchorX * 9 - 4, 0, anchorZ * 9 - 4);
         int maxX = origin.getX() + 17;
