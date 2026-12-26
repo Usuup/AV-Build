@@ -10,6 +10,8 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
@@ -18,6 +20,8 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
@@ -117,6 +121,73 @@ public final class DungeonGameTests {
             }
             helper.succeed();
         });
+    }
+
+
+    @GameTest
+    public void dungeonRoomChanceWeightsMatchApprovedFallbackDistribution(GameTestHelper helper) {
+        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("normal_room") == 60,
+                "Normal Room must have a 60% chance.");
+        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("arch_room") == 5,
+                "Arch Room must have a 5% chance.");
+        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("house_room") == 4,
+                "House Room must have a 4% chance.");
+        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("pillar_room") == 4,
+                "Pillar Room must have a 4% chance.");
+        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("tree_room") == 2,
+                "Tree Room must have a 2% chance.");
+        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("well_room") == 3,
+                "Well Room must have a 3% chance.");
+        for (int i = 1; i <= 3; i++) {
+            helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("supply_room" + i) == 2,
+                    "Each Supply Room must have a 2% chance.");
+        }
+        for (int i = 1; i <= 4; i++) {
+            helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("ladder_room" + i) == 2,
+                    "Each Ladder Room must have a 2% chance.");
+        }
+        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("execution_room") == 4
+                        && DungeonGenerator.roomChancePercentForGameTest("meeting_room") == 4,
+                "Execution and Meeting Large Rooms must each have a 4% chance.");
+        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("market_room") == 0,
+                "Market Room remains in the NBT set but is not selected by the approved distribution.");
+        helper.assertTrue(DungeonGenerator.totalRoomChancePercentForGameTest() == 100,
+                "All room selection chances, including Large Rooms, must total exactly 100%.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void generatedDungeonRoomsSpawnOnlyTheApprovedVanillaMobRoster(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(0, 1, 0));
+        for (int x = 0; x < DungeonGenerator.CELL_SIZE; x++) {
+            for (int z = 0; z < DungeonGenerator.CELL_SIZE; z++) {
+                level.setBlock(origin.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 3);
+                for (int y = 0; y < DungeonGenerator.ROOM_HEIGHT; y++) {
+                    level.setBlock(origin.offset(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+                }
+            }
+        }
+        int spawned = DungeonMobService.spawnRoomMobsForGameTest(
+                level, origin, DungeonGenerator.CELL_SIZE, RandomSource.create(12345L));
+        AABB roomBounds = new AABB(origin.getX(), origin.getY(), origin.getZ(),
+                origin.getX() + DungeonGenerator.CELL_SIZE, origin.getY() + DungeonGenerator.ROOM_HEIGHT,
+                origin.getZ() + DungeonGenerator.CELL_SIZE);
+        var roomMobs = level.getEntities((Entity) null, roomBounds,
+                entity -> entity instanceof Mob mob && mob.getCustomName() != null);
+        helper.assertTrue(spawned >= DungeonMobService.SMALL_ROOM_MIN_MOBS
+                        && spawned <= DungeonMobService.SMALL_ROOM_MAX_MOBS
+                        && roomMobs.size() == spawned,
+                "A generated small room must receive one to three persistent dungeon mobs.");
+        for (Entity entity : roomMobs) {
+            helper.assertTrue(DungeonMobService.isSupportedMobTypeForGameTest(entity.getType()),
+                    "Only Zombie, Husk, Skeleton, Stray, Bogged, Spider, Cave Spider, and Creeper may spawn.");
+            helper.assertTrue(entity.getCustomName().getString().contains(" | "),
+                    "Every spawned mob must immediately receive its dungeon nameplate.");
+        }
+        helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 8,
+                "The Dungeon roster must contain exactly the eight approved vanilla base mob types.");
+        helper.succeed();
     }
 
     @GameTest

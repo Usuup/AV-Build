@@ -31,6 +31,7 @@ public final class DungeonGenerator {
     public static final int ROOM_HEIGHT = 9;
     public static final int LARGE_SIZE = 18;
     public static final float LARGE_ROOM_CHANCE = 0.08F;
+    private static final long MOB_SPAWN_SALT = 0x4D4F42535041574EL;
     public static final BlockPos GRID_ORIGIN = new BlockPos(0, 63, 0);
     private static final long GRID_SALT = 0x415243414E45564CL;
     private static final int CLEAR_BLOCKS_PER_STEP = LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT;
@@ -39,17 +40,17 @@ public final class DungeonGenerator {
 
     private record RoomOption(String path, int weight) { }
     private static final List<RoomOption> SMALL_ROOMS = List.of(
-            new RoomOption("normal_room", 30), new RoomOption("arch_room", 12),
-            new RoomOption("house_room", 8), new RoomOption("ladder_room1", 4),
-            new RoomOption("ladder_room2", 4), new RoomOption("ladder_room3", 4),
-            new RoomOption("ladder_room4", 4), new RoomOption("pillar_room", 8),
-            new RoomOption("supply_room1", 5), new RoomOption("supply_room2", 5),
-            new RoomOption("supply_room3", 5), new RoomOption("tree_room", 5),
-            new RoomOption("well_room", 6)
+            new RoomOption("normal_room", 60), new RoomOption("arch_room", 5),
+            new RoomOption("house_room", 4), new RoomOption("ladder_room1", 2),
+            new RoomOption("ladder_room2", 2), new RoomOption("ladder_room3", 2),
+            new RoomOption("ladder_room4", 2), new RoomOption("pillar_room", 4),
+            new RoomOption("supply_room1", 2), new RoomOption("supply_room2", 2),
+            new RoomOption("supply_room3", 2), new RoomOption("tree_room", 2),
+            new RoomOption("well_room", 3)
     );
     private static final List<RoomOption> LARGE_ROOMS = List.of(
-            new RoomOption("execution_room", 2), new RoomOption("market_room", 3),
-            new RoomOption("meeting_room", 5)
+            new RoomOption("execution_room", 1), new RoomOption("market_room", 0),
+            new RoomOption("meeting_room", 1)
     );
 
     private DungeonGenerator() { }
@@ -71,11 +72,16 @@ public final class DungeonGenerator {
     }
 
     public static final class GroupBuilder {
-        private enum Phase { CLEAR_ENTITIES, CLEAR_BLOCKS, SELECT, PLACE_TEMPLATE, LOOT, FINALIZE, DONE, ABORTED }
+        private enum Phase { CLEAR_ENTITIES, CLEAR_BLOCKS, SELECT, PLACE_TEMPLATE, SPAWN_MOBS, LOOT, FINALIZE, DONE, ABORTED }
         private static final class TemplatePlan {
             final StructureTemplate template;
             final BlockPos origin;
-            TemplatePlan(StructureTemplate template, BlockPos origin) { this.template = template; this.origin = origin; }
+            final boolean spawnMobs;
+            TemplatePlan(StructureTemplate template, BlockPos origin, boolean spawnMobs) {
+                this.template = template;
+                this.origin = origin;
+                this.spawnMobs = spawnMobs;
+            }
         }
 
         private final ServerLevel level;
@@ -85,6 +91,7 @@ public final class DungeonGenerator {
         private final BlockPos origin;
         private final long seed;
         private final RandomSource random;
+        private final RandomSource mobRandom;
         private final List<Entity> entities;
         private final List<TemplatePlan> plans = new ArrayList<>();
         private final List<Holder.Reference<Enchantment>> eligibleEnchantments;
@@ -92,6 +99,7 @@ public final class DungeonGenerator {
         private int entityIndex;
         private int blockIndex;
         private int planIndex;
+        private int spawnIndex;
         private int lootIndex;
         private boolean large;
 
@@ -105,6 +113,7 @@ public final class DungeonGenerator {
                     ^ ((long) anchorX * 0x9E3779B97F4A7C15L)
                     ^ ((long) anchorZ * 0xC2B2AE3D27D4EB4FL));
             this.random = RandomSource.create(seed);
+            this.mobRandom = RandomSource.create(mix64(seed ^ MOB_SPAWN_SALT));
             BlockPos max = origin.offset(LARGE_SIZE - 1, ROOM_HEIGHT - 1, LARGE_SIZE - 1);
             this.entities = new ArrayList<>(level.getEntities((Entity) null,
                     new AABB(origin.getX(), origin.getY(), origin.getZ(),
@@ -140,6 +149,7 @@ public final class DungeonGenerator {
                 }
                 case SELECT -> selectTemplates();
                 case PLACE_TEMPLATE -> placeTemplateBlocks();
+                case SPAWN_MOBS -> populateRoomMobs();
                 case LOOT -> populateLoot();
                 case FINALIZE -> {
                     DungeonSavedData state = DungeonSavedData.get(level);
@@ -161,7 +171,7 @@ public final class DungeonGenerator {
             StructureTemplateManager manager = level.getServer().getStructureTemplateManager();
             large = !containsArrival(anchorX, anchorZ) && random.nextFloat() < LARGE_ROOM_CHANCE;
             if (large) {
-                addPlan(manager, roomId("18x9x18", chooseRoom(LARGE_ROOMS, random)), origin, LARGE_SIZE);
+                addPlan(manager, roomId("18x9x18", chooseRoom(LARGE_ROOMS, random)), origin, LARGE_SIZE, true);
             } else {
                 for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) {
                     int x = anchorX + dx, z = anchorZ + dz;
@@ -171,7 +181,7 @@ public final class DungeonGenerator {
                     RandomSource cellRandom = RandomSource.create(cellSeed);
                     if (x == 0 && z == 0 && DungeonSavedData.get(level).isSpawnRoomInitialized()) continue;
                     String room = x == 0 && z == 0 ? "normal_room" : chooseRoom(SMALL_ROOMS, cellRandom);
-                    addPlan(manager, roomId("9x9x9", room), cellOrigin(GRID_ORIGIN, x, z), CELL_SIZE);
+                    addPlan(manager, roomId("9x9x9", room), cellOrigin(GRID_ORIGIN, x, z), CELL_SIZE, !(x == 0 && z == 0));
                 }
             }
             int expectedPlans = large ? 1 : 4 - (DungeonSavedData.get(level).isSpawnRoomInitialized() && containsArrival(anchorX, anchorZ) ? 1 : 0);
@@ -180,7 +190,7 @@ public final class DungeonGenerator {
             phase = Phase.PLACE_TEMPLATE;
         }
 
-        private void addPlan(StructureTemplateManager manager, Identifier id, BlockPos at, int expectedWidth) {
+        private void addPlan(StructureTemplateManager manager, Identifier id, BlockPos at, int expectedWidth, boolean spawnMobs) {
             Optional<StructureTemplate> optional = manager.get(id);
             if (optional.isEmpty()) {
                 ArcaneVault.LOGGER.warn("Dungeon room template {} is missing.", id);
@@ -192,7 +202,7 @@ public final class DungeonGenerator {
                 ArcaneVault.LOGGER.warn("Ignoring Dungeon room {} with unexpected size {}.", id, size);
                 return;
             }
-            plans.add(new TemplatePlan(template, at));
+            plans.add(new TemplatePlan(template, at, spawnMobs));
         }
 
         private void placeTemplateBlocks() {
@@ -201,7 +211,16 @@ public final class DungeonGenerator {
             // Native palette placement preserves authored NBT and avoids registry-wide filtering per room.
             plan.template.placeInWorld(level, plan.origin, plan.origin, settings, random, 2);
             planIndex++;
-            if (planIndex >= plans.size()) phase = Phase.LOOT;
+            if (planIndex >= plans.size()) phase = Phase.SPAWN_MOBS;
+        }
+
+        private void populateRoomMobs() {
+            TemplatePlan plan = plans.get(spawnIndex);
+            if (plan.spawnMobs) {
+                DungeonMobService.spawnRoomMobs(level, plan.origin, plan.template.getSize().getX(), mobRandom);
+            }
+            spawnIndex++;
+            if (spawnIndex >= plans.size()) phase = Phase.LOOT;
         }
 
         private void populateLoot() {
@@ -312,4 +331,15 @@ public final class DungeonGenerator {
     }
     static List<String> smallRoomNamesForGameTest() { return SMALL_ROOMS.stream().map(RoomOption::path).toList(); }
     static List<String> largeRoomNamesForGameTest() { return LARGE_ROOMS.stream().map(RoomOption::path).toList(); }
+    static int roomChancePercentForGameTest(String roomName) {
+        for (RoomOption option : SMALL_ROOMS) if (option.path().equals(roomName)) return option.weight();
+        int largeWeightTotal = LARGE_ROOMS.stream().mapToInt(RoomOption::weight).sum();
+        for (RoomOption option : LARGE_ROOMS) if (option.path().equals(roomName)) {
+            return largeWeightTotal == 0 ? 0 : Math.round(LARGE_ROOM_CHANCE * 100.0F * option.weight() / largeWeightTotal);
+        }
+        return -1;
+    }
+    static int totalRoomChancePercentForGameTest() {
+        return SMALL_ROOMS.stream().mapToInt(RoomOption::weight).sum() + Math.round(LARGE_ROOM_CHANCE * 100.0F);
+    }
 }
