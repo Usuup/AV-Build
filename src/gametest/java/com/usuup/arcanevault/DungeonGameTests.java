@@ -34,7 +34,7 @@ public final class DungeonGameTests {
         helper.assertTrue(normalPreset != null, "The vanilla normal world preset must be available.");
         helper.assertTrue(normalPreset.createWorldDimensions().dimensions().containsKey(stemKey),
                 "The normal world preset must include arcanevault:dungeon.");
-        helper.assertTrue(DungeonDimensions.DUNGEON.location().equals(
+        helper.assertTrue(DungeonDimensions.DUNGEON.identifier().equals(
                         Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon")),
                 "The Dungeon ResourceKey must use the stable arcanevault:dungeon identifier.");
         helper.succeed();
