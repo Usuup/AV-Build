@@ -1,4 +1,5 @@
 name: Build ArcaneVault
+# A20 release verification
 
 on:
   push:
