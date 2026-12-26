@@ -26,6 +26,8 @@ public final class PhotosynthesisService {
     private static final int MIN_DIRECT_SUNLIGHT_LEVEL = 12;
     private static final Identifier NODE_ID = Identifier.fromNamespaceAndPath(
             ArcaneVault.MOD_ID, "talent_tree/passive/global_passive/photosynthesis");
+    private static final Identifier LEGACY_NODE_ID = Identifier.fromNamespaceAndPath(
+            ArcaneVault.MOD_ID, "talent_tree/passive/survival/photosynthesis");
     private static final Map<UUID, Integer> SUNLIGHT_TICKS = new HashMap<>();
     private PhotosynthesisService() { }
 
@@ -37,8 +39,16 @@ public final class PhotosynthesisService {
     }
 
     public static void onJoin(ServerPlayer player) {
-        if (isUnlocked(player) && player.level().getServer() != null)
-            PhotosynthesisWorldData.get(player.level().getServer()).enable();
+        if (player == null || player.level().getServer() == null) return;
+        MinecraftServer server = player.level().getServer();
+        AdvancementHolder current = server.getAdvancements().get(NODE_ID);
+        AdvancementHolder legacy = server.getAdvancements().get(LEGACY_NODE_ID);
+        if (current != null && legacy != null
+                && !player.getAdvancements().getOrStartProgress(current).isDone()
+                && player.getAdvancements().getOrStartProgress(legacy).isDone()) {
+            player.getAdvancements().award(current, "unlock");
+        }
+        if (isUnlocked(player)) PhotosynthesisWorldData.get(server).enable();
     }
     public static void onDisconnect(ServerPlayer player) {
         if (player != null) SUNLIGHT_TICKS.remove(player.getUUID());
