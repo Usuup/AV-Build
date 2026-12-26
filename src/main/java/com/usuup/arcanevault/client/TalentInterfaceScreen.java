@@ -940,14 +940,14 @@ public final class TalentInterfaceScreen extends Screen {
 
         AdvancementNode node = findNode(selected);
         if (node == null || !TalentUnlockClientActions.isManualUnlockNode(selected.id())) {
-            unlockButton.active = false;
+            unlockButton.active = node != null;
             unlockButton.setMessage(Component.literal("LOCKED"));
             return;
         }
 
         NodeStatus effectiveStatus = effectiveStatus(node);
         boolean awaitingServer = pendingUnlockTarget != null;
-        unlockButton.active = !awaitingServer && effectiveStatus == NodeStatus.AVAILABLE;
+        unlockButton.active = !awaitingServer && effectiveStatus != NodeStatus.UNLOCKED;
         unlockButton.setMessage(Component.literal(awaitingServer ? "UNLOCKING..."
                 : effectiveStatus == NodeStatus.AVAILABLE ? "UNLOCK"
                 : effectiveStatus == NodeStatus.UNLOCKED ? "UNLOCKED" : "LOCKED"));
