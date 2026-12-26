@@ -1,3 +1,9 @@
+## [Unreleased] — Consolidated Dungeon queue/session GameTest
+
+- Consolidated enqueue-only chunk discovery, key deduplication, seven-chunk radius, current-session stamp skipping, occupancy transition, stale-work cancellation, and tracked-group requeue into one serial helper-level GameTest.
+- Keep all GameTest world access on helper.getLevel(); avoid relying on dimensions not instantiated by the harness.
+- Keep block-generation fixtures at distinct non-overlapping grid groups and retain 1,200-tick bounds for multi-tick builders.
+
 ## [Unreleased] — Dungeon GameTest fixture correction
 
 - Move session-transition fixtures to loaded vanilla Nether/End ServerLevels; keep block-generation tests on the Overworld with separated coordinates.

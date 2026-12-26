@@ -2687,30 +2687,29 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 6. **Pencegahan**
    - When a GameTest intentionally spans multiple scheduled ticks, set a bounded maxTicks appropriate to its known work phases instead of relying on the short default.
 
-## AV-062 — Isolate parallel Dungeon GameTests by dimension and queue state
+## AV-062 — Isolate shared SavedData and queue state in concurrent GameTests
 
 1. **Gejala**
-   - The staged group-builder tests aborted on their first scheduled tick while the GameTest server ran other session-transition tests concurrently.
-   - The old test fixture reused one Test Level SavedData object, allowing a separate session-reset test to advance the same sessionId during a builder test.
+   - Builder tests could be aborted or have their queue assertions disturbed when session-transition tests mutated the same dimension-scoped SavedData or static queue during parallel execution.
 
 2. **Akar masalah**
-   - GameTests execute concurrently in shared server dimensions. DungeonSavedData is dimension-scoped, not test-method-scoped.
-   - The generation queue was also held in one static global pending map, so test helper operations could clear or cancel unrelated test work.
+   - GameTests can execute concurrently against one helper ServerLevel. SavedData is shared by that level, and service queue state must not be globally cleared by unrelated tests.
+   - Requesting additional vanilla or mod dimensions from the GameTest server is not reliable; the harness may not instantiate them.
 
 3. **Perbaikan**
-   - Keep queue state scoped by ServerLevel using a weak-key map, while production still uses the single Dungeon dimension.
-   - Run independent builder, session-transition, and queue tests against separate vanilla/mod dimensions and distinct group coordinates.
-   - Test old-block clearing at a non-overlapping group offset from the runtime GRID_ORIGIN without advancing a shared session during other builder tests.
+   - Scope queue state by ServerLevel with a weak-key map.
+   - Keep GameTest world mutation on helper.getLevel(), use non-overlapping group coordinates, and avoid cross-test session changes during direct builder tests.
+   - Combine chunk-load enqueue, deduplication, radius, current-stamp, occupancy transition, and stale-work cancellation assertions into one queue/session GameTest so shared queue state is mutated serially within that test.
+   - Keep builder tests independent of queue state and let the queue own production session cancellation.
 
 4. **Verifikasi wajib**
-   - Run release and test-100 GameTests and confirm no test can cancel another test's builder or queue state.
-   - Confirm the production Dungeon queue remains scoped to its own ServerLevel and sessionId.
+   - Run both release and test-100 GameTests and confirm no test clears another test's queue or invalidates a builder fixture.
 
 5. **Hasil aktual**
-   - The initial test run showed two builder tests aborting on tick 1 and the old clearing test timing out. Test state isolation and per-level queue state are corrected; CI re-verification pending.
+   - Queue state is per ServerLevel; the combined queue/session fixture uses the single guaranteed GameTest helper level. CI re-verification pending.
 
 6. **Pencegahan**
-   - Treat SavedData and static service state as shared across concurrent GameTests. Use dimension-specific fixtures or unique state keys, and avoid test helpers that globally clear shared queues.
+   - Assume only helper.getLevel() is guaranteed in GameTests. Do not dereference server.getLevel() for an additional dimension unless the harness explicitly creates it.
 
 ## AV-063 — Keep session cancellation in the owning Dungeon queue
 
@@ -2737,25 +2736,24 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 6. **Pencegahan**
    - Give lifecycle ownership to one layer. Do not duplicate mutable session checks in both the scheduler and its resumable worker unless both have a distinct, tested responsibility.
 
-## AV-064 — GameTest fixtures must use dimensions actually loaded by the test server
+## AV-064 — Use only the GameTest helper level unless extra dimensions are explicitly created
 
 1. **Gejala**
-   - The staged Dungeon GameTest suite passed all but the two session-transition tests. Both failed because ServerLevel was null when the fixture requested the mod's custom Dungeon/Void Arena dimensions.
+   - Session-transition tests failed because ServerLevel was null when fixtures requested the custom Dungeon/Void Arena dimensions; a later attempt to use vanilla Nether/End levels also returned null in this GameTest harness.
 
 2. **Akar masalah**
-   - The Fabric GameTest server did not instantiate those custom dimensions for the test environment, even though the normal world preset registry contains them.
-   - A registered dimension key is not proof that server.getLevel(key) returns a live ServerLevel in the GameTest harness.
+   - The Fabric GameTest server only guarantees the ServerLevel supplied by GameTestHelper. Registry presence for a dimension does not guarantee that server.getLevel(key) returns a live instance.
 
 3. **Perbaikan**
-   - Use the always-loaded vanilla Nether and End ServerLevels for isolated SavedData/session transition tests.
-   - Keep builder and queue fixtures on the GameTest Overworld with distinct, non-overlapping group coordinates; use per-ServerLevel queue state and avoid clearing shared test queues.
+   - Run queue/session lifecycle assertions on helper.getLevel().
+   - Combine occupancy transition, sessionId bump, stale active-work cancellation, and tracked-group requeue assertions into one test to avoid concurrent mutation of shared SavedData.
+   - Keep builder fixtures on non-overlapping coordinates in the same helper level; the builder no longer duplicates the queue's session cancellation check.
 
 4. **Verifikasi wajib**
-   - Run both release and test-100 GameTests. No fixture should dereference a missing ServerLevel.
-   - Verify session transition and stale-work cancellation still exercise the real service methods and queue state.
+   - Run release and test-100 GameTests. No test should request an uninstantiated ServerLevel.
 
 5. **Hasil aktual**
-   - The null-level fixture error is corrected in the next test revision; CI re-verification pending.
+   - The fixtures now use only helper.getLevel(); CI re-verification pending.
 
 6. **Pencegahan**
-   - Before using a custom dimension in GameTests, check that the harness creates its ServerLevel. Registry presence alone is insufficient; use a loaded vanilla dimension for pure SavedData/queue fixtures when appropriate.
+   - Check actual level availability, not just dimension registry keys. Use the helper-provided level for test-only SavedData and queue checks unless a test setup explicitly creates additional levels.
