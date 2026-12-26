@@ -129,6 +129,8 @@ public final class TalentInterfaceScreen extends Screen {
 
     @Override
     protected void init() {
+        resetNodeScroll();
+        detailScroll = 0.0D;
         openedAt = System.currentTimeMillis();
         detailAnimStartedAt = openedAt;
         closing = false;
@@ -346,7 +348,7 @@ public final class TalentInterfaceScreen extends Screen {
             TalentFamily family=familyByRoot.get(node);
             if(!family.tiers().isEmpty()){
                 ArrayList<TierPillButton> cards=new ArrayList<>(),details=new ArrayList<>();int count=family.tiers().size();
-                int cw=Math.max(10,Math.min(20,(cardWidth-52-(count-1)*3)/Math.max(1,count)));
+                int cw=Math.max(8,Math.min(20,(cardWidth-40-48-10-(count-1)*3)/Math.max(1,count)));
                 int dw=Math.max(18,Math.min(26,(detailWidth-24-(count-1)*3)/Math.max(1,count)));
                 for(int i=0;i<count;i++){
                     cards.add(addRenderableWidget(new TierPillButton(family,family.tiers().get(i),i,cw,false)));
@@ -476,15 +478,28 @@ public final class TalentInterfaceScreen extends Screen {
                 Font f = Minecraft.getInstance().font;
                 int textX = cardX + 40;
                 Component status = Component.translatable(familyStatusKey(family));
-                int statusWidth = Math.min(Math.max(34, f.width(status) + 8), Math.max(34, cardWidth - 50));
-                int statusX = cardX + cardWidth - statusWidth - 5, statusY = cardY + 5;
-                graphics.text(f, Component.literal(ellipsize(family.title(), f, Math.max(1, statusX - textX - 3))), textX, cardY + 5, GOLD, false);
+                int statusWidth = Math.min(48, Math.max(34, (int) Math.ceil(f.width(status) * 0.72F) + 8));
+                int statusX = cardX + cardWidth - statusWidth - 5, statusY = cardY + 30;
+                graphics.pose().pushMatrix();
+                graphics.pose().translate(textX, cardY + 5);
+                graphics.pose().scale(0.88F, 0.88F);
+                try {
+                    graphics.text(f, Component.literal(family.title()), 0, 0, GOLD, false);
+                } finally {
+                    graphics.pose().popMatrix();
+                }
                 graphics.text(f, Component.literal(ellipsize(nodeSummary(family.root()), f, Math.max(1, cardWidth - 48))),
                         textX, cardY + 18, MUTED, false);
                 graphics.fill(statusX, statusY, statusX + statusWidth, statusY + 11, 0xD0202630);
                 graphics.outline(statusX, statusY, statusWidth, 11, familyStatusColor(family));
-                drawScaledCenteredText(graphics, status, statusX + statusWidth / 2, statusY + 2,
-                        Math.max(1, statusWidth - 3), familyStatusColor(family));
+                graphics.pose().pushMatrix();
+                graphics.pose().translate(statusX + statusWidth / 2.0F, 0.0F);
+                graphics.pose().scale(0.72F, 0.72F);
+                try {
+                    graphics.centeredText(f, status, 0, statusY + 3, familyStatusColor(family));
+                } finally {
+                    graphics.pose().popMatrix();
+                }
             } finally {
                 graphics.disableScissor();
             }
@@ -648,7 +663,7 @@ public final class TalentInterfaceScreen extends Screen {
 
             List<TierPillButton> pills = tierButtons.getOrDefault(root, List.of());
             int pillWidth = pills.isEmpty() ? 0 : pills.get(0).pillWidth;
-            int pillX = position[0] + cardWidth - (pills.size() * (pillWidth + 3) - 3) - 5;
+            int pillX = position[0] + 40;
             int pillY = position[1] + 30;
             for (TierPillButton pill : pills) {
                 pill.setX(pillX);
@@ -1020,7 +1035,7 @@ public final class TalentInterfaceScreen extends Screen {
             int ty=detailY+32;for(FormattedCharSequence line:f.split(nodeTitle(node),Math.max(24,detailWidth-80)).stream().limit(2).toList()){
                 graphics.text(f,line,detailX+56,ty,GOLD,false);ty+=10;
             }
-            int bx=detailX+10,bw=detailWidth-20,descY=detailY+90,progressH=74;
+            int bx=detailX+10,bw=detailWidth-20,descY=detailY+90,progressH=34;
             int descH=Math.max(64,detailHeight-90-progressH-6-28-8),progressY=descY+descH+6;
             graphics.fill(bx,descY,bx+bw,descY+descH,0xFF10141D);graphics.outline(bx,descY,bw,descH,0xFF2B3344);
             Component description=selected.value().display().map(d->d.description()).filter(v->!v.getString().isBlank())
@@ -1029,37 +1044,54 @@ public final class TalentInterfaceScreen extends Screen {
                     Component.translatable("gui.arcanevault.talents.description").withStyle(net.minecraft.ChatFormatting.GOLD),
                     TalentNodeTooltipFormatter.highlightDescription(description));
             ArrayList<FormattedCharSequence> lines=new ArrayList<>();ArrayList<Integer> colors=new ArrayList<>();
-            for(int i=0;i<blocks.size();i++)for(FormattedCharSequence line:f.split(blocks.get(i),Math.max(40,bw-16))){lines.add(line);colors.add(i<2?GOLD:TEXT);}
-            detailContentHeight=lines.size()*10+8;detailViewportHeight=Math.max(1,descH-12);
+            for(int i=0;i<blocks.size();i++)for(FormattedCharSequence line:f.split(blocks.get(i),Math.max(40,bw-22))){lines.add(line);colors.add(i<2?GOLD:TEXT);}
+            int extraSpacing=(lines.size()>0?5:0)+(lines.size()>1?5:0);
+            detailContentHeight=lines.size()*10+extraSpacing+8;
+            detailViewportHeight=Math.max(1,(int)((descH-12)/0.81F));
             detailScroll=Math.max(0.0D,Math.min(Math.max(0,detailContentHeight-detailViewportHeight),detailScroll));
-            graphics.enableScissor(bx+6,descY+6,bx+bw-6,descY+descH-6);
-            graphics.pose().pushMatrix();graphics.pose().translate(bx+6,descY+6);graphics.pose().scale(0.88F,0.88F);
+            int descTrackX=bx+bw-5,descTrackY=descY+6,descTrackH=Math.max(1,descH-12);
+            graphics.enableScissor(bx+6,descY+6,bx+bw-9,descY+descH-6);
+            graphics.pose().pushMatrix();graphics.pose().translate(bx+6,descY+6);graphics.pose().scale(0.81F,0.81F);
             try{int y=-(int)detailScroll;for(int i=0;i<lines.size();i++){graphics.text(f,lines.get(i),0,y,colors.get(i),false);y+=10;if(i==0||i==lines.size()-2)y+=5;}}
             finally{graphics.pose().popMatrix();graphics.disableScissor();}
+            if(detailContentHeight>detailViewportHeight){
+                int thumbH=Math.max(10,descTrackH*detailViewportHeight/Math.max(1,detailContentHeight));
+                int travel=Math.max(0,descTrackH-thumbH),maxDetailScroll=Math.max(1,detailContentHeight-detailViewportHeight);
+                int thumbY=descTrackY+(int)Math.round(travel*detailScroll/maxDetailScroll);
+                graphics.fill(descTrackX,descTrackY,descTrackX+2,descTrackY+descTrackH,0xAA000000);
+                graphics.fill(descTrackX,thumbY,descTrackX+2,thumbY+thumbH,GOLD_DARK);
+            }
             graphics.fill(bx,progressY,bx+bw,progressY+progressH,0xFF10141D);graphics.outline(bx,progressY,bw,progressH,0xFF2B3344);
-            graphics.pose().pushMatrix();graphics.pose().translate(bx+6,progressY+5);graphics.pose().scale(0.88F,0.88F);
-            try{
-                graphics.text(f,Component.literal("REQUIREMENTS & PROGRESS"),0,0,GOLD,false);
-                Component reason=Component.literal("Requires listed conditions").withStyle(net.minecraft.ChatFormatting.RED);
-                if(isUnlocked(selected))reason=Component.literal("Unlocked").withStyle(net.minecraft.ChatFormatting.GREEN);
-                else if(TalentUnlockClientActions.isManualUnlockNode(selected.id())){
-                    TalentUnlockClientActions.RequirementStatus req=requirementStatus(node);
-                    if(req.canUnlock())reason=Component.literal("Requirements met").withStyle(net.minecraft.ChatFormatting.GREEN);
-                    else if(!req.lines().isEmpty())reason=req.lines().stream().filter(v->v.getString().startsWith("✗")).findFirst().orElse(req.lines().get(0));
-                }else if(node.parent()!=null&&!isStructuralCategory(node.parent())&&!isUnlocked(node.parent().holder())){
-                    reason=Component.translatable("gui.arcanevault.talents.requirement_parent",parentTitle(node)).withStyle(net.minecraft.ChatFormatting.RED);
-                }
-                graphics.text(f,reason,0,13,TEXT,false);
-            }finally{graphics.pose().popMatrix();}
             advanceProgressAnimation();
-            int total=Math.max(1,totalCriteria(selected)),done=isUnlocked(selected)?total:Math.min(total,completedCriteria(selected));
-            int percent=(int)Math.round(displayProgress*100.0D),barX=bx+6,barY=progressY+42,barW=bw-12;
+            TalentUnlockClientActions.RequirementStatus requirementStatus=node!=null&&TalentUnlockClientActions.isManualUnlockNode(selected.id())?requirementStatus(node):null;
+            int requiredCount=requirementStatus==null?totalCriteria(selected):requirementStatus.total();
+            int requirementSize=requirementStatus==null?requiredCount:requirementStatus.lines().size();
+            int total=Math.max(1,Math.max(requirementSize,requiredCount));
+            int done=isUnlocked(selected)?total:Math.min(total,requirementStatus==null?completedCriteria(selected):requirementStatus.completed());
+            int percent=(int)Math.round(displayProgress*100.0D);
+            int textY=progressY+4,barX=bx+6,barY=progressY+28,barW=bw-12;
+            Component progressText=Component.literal(percent+"% ("+done+"/"+total+")");
+            graphics.pose().pushMatrix();graphics.pose().translate(bx+6,textY);graphics.pose().scale(0.80F,0.80F);
+            try{graphics.text(f,Component.literal("REQUIREMENTS & PROGRESS"),0,0,GOLD,false);}
+            finally{graphics.pose().popMatrix();}
+            graphics.pose().pushMatrix();graphics.pose().translate(bx+bw-6,textY);graphics.pose().scale(0.80F,0.80F);
+            try{graphics.text(f,progressText,-f.width(progressText),0,TEXT,false);}
+            finally{graphics.pose().popMatrix();}
+            if(!isUnlocked(selected)){
+                Component reason=Component.literal("Requires listed conditions").withStyle(net.minecraft.ChatFormatting.RED);
+                if(requirementStatus!=null){
+                    if(requirementStatus.canUnlock())reason=Component.literal("Requirements met").withStyle(net.minecraft.ChatFormatting.GREEN);
+                    else if(!requirementStatus.lines().isEmpty())reason=requirementStatus.lines().stream().filter(v->v.getString().startsWith("✗")).findFirst().orElse(requirementStatus.lines().get(0));
+                }else if(node!=null&&node.parent()!=null&&!isStructuralCategory(node.parent())&&!isUnlocked(node.parent().holder())){
+                    reason=Component.literal("Unlock "+nodeTitle(node.parent()).getString()+" first").withStyle(net.minecraft.ChatFormatting.RED);
+                }
+                graphics.pose().pushMatrix();graphics.pose().translate(bx+6,progressY+14);graphics.pose().scale(0.78F,0.78F);
+                try{graphics.text(f,Component.literal(ellipsize(reason.getString(),f,Math.max(1,(int)((bw-18)/0.78F)))).withStyle(reason.getStyle()),0,0,reason.getStyle().getColor()==null?STATUS_LOCKED:reason.getStyle().getColor().getValue(),false);}
+                finally{graphics.pose().popMatrix();}
+            }
             graphics.fill(barX,barY,barX+barW,barY+4,0xFF2A303C);
             int fillW=Math.max(0,Math.min(barW,Math.round(barW*(float)displayProgress)));
             if(fillW>0)graphics.fill(barX,barY,barX+fillW,barY+4,displayProgress>=0.999F?STATUS_UNLOCKED:GOLD);
-            graphics.pose().pushMatrix();graphics.pose().translate(bx+6,progressY+51);graphics.pose().scale(0.88F,0.88F);
-            try{graphics.centeredText(f,Component.translatable("gui.arcanevault.talents.progress_percent",percent,done,total),bw/2-6,0,TEXT);}
-            finally{graphics.pose().popMatrix();}
         }finally{graphics.pose().popMatrix();}
     }
 
