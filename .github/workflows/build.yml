@@ -250,7 +250,7 @@ jobs:
           grep -Fq 'effectiveStatus == NodeStatus.AVAILABLE ? "UNLOCK"' "$SCREEN"
           test "$(grep -Fc 'graphics.text(f, Component.literal(statusText)' "$SCREEN")" -eq 1
           grep -Fq 'scale(0.81F,0.81F)' "$SCREEN"
-          grep -Fq 'scale(0.72F, 0.72F)' "$SCREEN"
+          grep -Fq 'scale(0.70f, 0.70f)' "$SCREEN"
           grep -Fq 'detailContentHeight>detailViewportHeight' "$SCREEN"
           grep -Fq 'targetScrollY = 0.0D;' "$SCREEN"
           grep -Fq 'currentScrollY = 0.0D;' "$SCREEN"
