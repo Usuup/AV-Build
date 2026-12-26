@@ -30,28 +30,29 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.Random;
 
 /** Standalone Talent UI. Advancement progress and unlock authority remain vanilla/server-owned. */
 public final class TalentInterfaceScreen extends Screen {
-    private static final int BACKDROP = 0xFF12141A;
-    private static final int PANEL = 0xFF12141A;
-    private static final int CANVAS = 0xFF151820;
+    private static final int BACKDROP = 0xA610131A;
+    private static final int PANEL = 0xF0151820;
+    private static final int CANVAS = 0xE6151820;
     private static final int CARD_FILL = 0xFF1B1E26;
     private static final int NODE_FILL = 0xFF1E1B16;
-    private static final int BORDER = 0xFF262B36;
+    private static final int BORDER = 0xFF3B4252;
+    private static final int INNER_BORDER = 0xFF3B3120;
+    private static final int DIVIDER = 0xFF7A6330;
     private static final int GOLD_DARK = 0xFF8C6D2E;
     private static final int GOLD = 0xFFE5B84B;
-    private static final int ICE = 0xFF83D9F2;
-    private static final int SLATE = 0xFF647080;
     private static final int TEXT = 0xFFE8EAF0;
     private static final int MUTED = 0xFF929AA8;
     private static final int STATUS_UNLOCKED = 0xFF4ADE80;
     private static final int STATUS_LOCKED = 0xFFF87171;
     private static final int STATUS_AVAILABLE = 0xFF60A5FA;
-    private static final int NODE_BUTTON_SIZE = 30;
-    private static final int NODE_GAP = 10;
-    private static final int CARD_HEIGHT = 64;
-    private static final int CARD_GAP = 8;
+    private static final int NODE_BUTTON_SIZE = 26;
+    private static final int NODE_GAP = 6;
+    private static final int CARD_HEIGHT = 45;
+    private static final int CARD_GAP = 6;
     private static final int VIEWPORT_INSET = 8;
     private static final Identifier PANEL_SPRITE = Identifier.withDefaultNamespace("popup/background");
     private static final Identifier CARD_SPRITE = Identifier.withDefaultNamespace("widget/button");
@@ -91,6 +92,15 @@ public final class TalentInterfaceScreen extends Screen {
     private long closingAt;
     private AdvancementHolder pendingUnlockTarget;
     private long pendingUnlockAt;
+    private long rejectionStartedAt, successStartedAt;
+    private AdvancementHolder rejectionTarget, successTarget;
+    private double scrollVelocity;
+    private long lastParticleFrameNanos;
+    private final Random dustRandom = new Random();
+    private final float[] dustX = new float[16], dustY = new float[16], dustSpeed = new float[16];
+    private final float[] dustPhase = new float[16], dustAge = new float[16], dustLifetime = new float[16];
+    private final int[] dustSize = new int[16];
+    private static volatile Set<String> synchronizedUnlockedTalentIds = Set.of();
 
     private enum Filter { ALL, LOCKED, UNLOCKED }
     private enum MainFilter { ALL, SKILL, ABILITY, PASSIVE }
@@ -112,6 +122,7 @@ public final class TalentInterfaceScreen extends Screen {
         openedAt = System.currentTimeMillis();
         closing = false;
         closingAt = 0L;
+        initializeDust();
         layout();
         rebuildTalentNodes();
 
@@ -119,8 +130,8 @@ public final class TalentInterfaceScreen extends Screen {
         int toolbarInset = 8;
         int toolbarGap = 3;
         int toolbarWidth = Math.max(1, canvasWidth - toolbarInset * 2);
-        int searchWidth = Math.min(190, Math.max(44, Math.round(toolbarWidth * 0.40F)));
-        int filterWidth = Math.max(1, (toolbarWidth - searchWidth - toolbarGap * 3) / 3);
+        int filterWidth = Math.min(78, Math.max(48, toolbarWidth / 5));
+        int searchWidth = Math.max(1, toolbarWidth - filterWidth * 3 - toolbarGap * 3);
         searchBox = new EditBox(font, canvasX + toolbarInset, toolbarY, searchWidth, 20,
                 Component.translatable("gui.arcanevault.talents.search"));
         searchBox.setMaxLength(64);
@@ -140,7 +151,7 @@ public final class TalentInterfaceScreen extends Screen {
 
         int tabY = panelY + 34;
         int tabGap = 3;
-        int tabWidth = Math.max(1, Math.min(72, (canvasWidth - 16 - tabGap * 3) / 4));
+        int tabWidth = Math.max(1, (canvasWidth - 16 - tabGap * 3) / 4);
         MainFilter[] tabs = MainFilter.values();
         for (int i = 0; i < tabs.length; i++) {
             MainTabButton button = addRenderableWidget(new MainTabButton(
@@ -159,25 +170,25 @@ public final class TalentInterfaceScreen extends Screen {
     }
 
     private void layout() {
-        panelWidth = Math.max(320, Math.min(width - 20, 1240));
-        panelHeight = Math.max(190, Math.min(height - 20, 760));
+        panelWidth = Math.max(1, Math.round(width * 0.80F));
+        panelHeight = Math.max(1, Math.round(height * 0.76F));
         panelX = (width - panelWidth) / 2;
         panelY = (height - panelHeight) / 2;
 
-        int innerX = panelX + 14;
-        int innerWidth = panelWidth - 28;
-        canvasWidth = Math.max(160, (int) (innerWidth * 0.62));
-        detailWidth = innerWidth - canvasWidth - 12;
+        int innerX = panelX + 12;
+        int innerWidth = panelWidth - 24;
+        canvasWidth = Math.max(1, Math.round(innerWidth * 0.58F));
+        detailWidth = Math.max(1, innerWidth - canvasWidth - 1);
         canvasX = innerX;
-        canvasY = panelY + 62;
-        canvasHeight = panelHeight - 76;
-        detailX = canvasX + canvasWidth + 12;
+        canvasY = panelY + 58;
+        canvasHeight = panelHeight - 70;
+        detailX = canvasX + canvasWidth + 1;
         detailY = canvasY;
         detailHeight = canvasHeight;
 
-        viewportY = canvasY + 57;
+        viewportY = canvasY + 34;
         viewportHeight = Math.max(1, canvasY + canvasHeight - VIEWPORT_INSET - viewportY);
-        cardWidth = Math.max(100, (canvasWidth - 34) / 2);
+        cardWidth = Math.max(90, (canvasWidth - 28) / 2);
     }
 
     private void rebuildTalentNodes() {
@@ -310,8 +321,8 @@ public final class TalentInterfaceScreen extends Screen {
             if (!family.tiers().isEmpty()) {
                 ArrayList<TierPillButton> pills = new ArrayList<>();
                 int count = family.tiers().size();
-                int pillWidth = Math.max(12, Math.min(28,
-                        (cardWidth - 58 - (count - 1) * 3) / Math.max(1, count)));
+                int pillWidth = Math.max(13, Math.min(20,
+                        (cardWidth - 52 - (count - 1) * 2) / Math.max(1, count)));
                 for (int i = 0; i < count; i++) {
                     pills.add(addRenderableWidget(new TierPillButton(
                             family, family.tiers().get(i), i, pillWidth)));
@@ -396,11 +407,14 @@ public final class TalentInterfaceScreen extends Screen {
             graphics.enableScissor(canvasX + 1, viewportY, canvasX + canvasWidth - 1,
                     viewportY + viewportHeight);
             try {
-                int cardX = getX();
+                int cardX = getX() + rejectionOffset(family);
                 int cardY = getY();
                 int right = cardX + cardWidth;
                 int bottom = cardY + CARD_HEIGHT;
-                int border = familyStatusColor(family);
+                boolean selectedFamily = family.members().stream().anyMatch(member -> member.holder().equals(selected));
+                int border = selectedFamily ? (familyStatusColor(family) == STATUS_LOCKED ? STATUS_LOCKED : STATUS_AVAILABLE) : familyStatusColor(family);
+                if (isRejectionActive(family)) border = STATUS_LOCKED;
+                if (isSuccessActive(family)) border = STATUS_UNLOCKED;
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, CARD_SPRITE,
                         cardX, cardY, cardWidth, CARD_HEIGHT);
                 graphics.fill(cardX, cardY, right, bottom, CARD_FILL);
@@ -413,11 +427,11 @@ public final class TalentInterfaceScreen extends Screen {
 
                 if (isMouseOver(mouseX, mouseY) || family.members().stream()
                         .anyMatch(member -> member.holder().equals(selected))) {
-                    graphics.outline(cardX + 2, cardY + 2, cardWidth - 4, CARD_HEIGHT - 4, 0xFFB9C0CC);
+                    graphics.outline(cardX + 2, cardY + 2, cardWidth - 4, CARD_HEIGHT - 4, border);
                 }
 
-                int x = cardX + 8;
-                int y = cardY + 16;
+                int x = cardX + 7;
+                int y = cardY + 9;
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE,
                         x, y, NODE_BUTTON_SIZE, NODE_BUTTON_SIZE);
                 graphics.fill(x + 1, y + 1, x + NODE_BUTTON_SIZE - 1, y + NODE_BUTTON_SIZE - 1,
@@ -425,28 +439,22 @@ public final class TalentInterfaceScreen extends Screen {
                 graphics.outline(x, y, NODE_BUTTON_SIZE, NODE_BUTTON_SIZE, border);
                 graphics.outline(x + 2, y + 2, NODE_BUTTON_SIZE - 4, NODE_BUTTON_SIZE - 4, border);
                 drawCardCornerAccents(graphics, x, y, NODE_BUTTON_SIZE, NODE_BUTTON_SIZE, border);
-                if (!icon.isEmpty()) graphics.item(icon, x + 7, y + 7);
+                if (!icon.isEmpty()) graphics.item(icon, x + 5, y + 5);
 
                 Font f = Minecraft.getInstance().font;
-                int textX = cardX + 46;
-                int textWidth = Math.max(1, cardWidth - 54);
-                List<FormattedCharSequence> titleLines = f.split(Component.literal(family.title()), textWidth);
-                int titleY = cardY + (family.tiers().isEmpty() ? 18 : 8);
-                for (int i = 0; i < Math.min(2, titleLines.size()); i++) {
-                    graphics.text(f, titleLines.get(i), textX, titleY + i * 10, TEXT, false);
-                }
-
-                if (family.tiers().isEmpty()) {
-                    Component status = Component.translatable(familyStatusKey(family));
-                    int pillWidth = Math.min(Math.max(1, f.width(status) + 12), Math.max(1, cardWidth - 58));
-                    int pillY = cardY + 39;
-                    graphics.blitSprite(RenderPipelines.GUI_TEXTURED, CARD_SPRITE,
-                            textX, pillY, pillWidth, 15);
-                    graphics.fill(textX + 1, pillY + 1, textX + pillWidth - 1, pillY + 14, 0xD0202630);
-                    graphics.outline(textX, pillY, pillWidth, 15, border);
-                    drawScaledCenteredText(graphics, status, textX + pillWidth / 2,
-                            pillY + 4, Math.max(1, pillWidth - 4), border);
-                }
+                int textX = cardX + 40;
+                int pillSpace = family.tiers().isEmpty() ? 0 : Math.min(cardWidth - 48, family.tiers().size() * 20 + 8);
+                int textWidth = Math.max(1, cardWidth - 48 - pillSpace);
+                graphics.text(f, Component.literal(ellipsize(family.title(), f, textWidth)), textX, cardY + 5, GOLD, false);
+                graphics.text(f, Component.literal(ellipsize(nodeSummary(family.root()), f, Math.max(1, cardWidth - 48))),
+                        textX, cardY + 18, MUTED, false);
+                Component status = Component.translatable(familyStatusKey(family));
+                int statusWidth = Math.min(Math.max(34, f.width(status) + 8), Math.max(34, cardWidth - 50));
+                int statusX = cardX + cardWidth - statusWidth - 5, statusY = cardY + 31;
+                graphics.fill(statusX, statusY, statusX + statusWidth, statusY + 11, 0xD0202630);
+                graphics.outline(statusX, statusY, statusWidth, 11, border);
+                drawScaledCenteredText(graphics, status, statusX + statusWidth / 2, statusY + 2,
+                        Math.max(1, statusWidth - 3), border);
             } finally {
                 graphics.disableScissor();
             }
@@ -500,13 +508,15 @@ public final class TalentInterfaceScreen extends Screen {
             graphics.enableScissor(canvasX + 1, viewportY, canvasX + canvasWidth - 1,
                     viewportY + viewportHeight);
             try {
-                graphics.blitSprite(RenderPipelines.GUI_TEXTURED, CARD_SPRITE, x, y, pillWidth, 15);
-                graphics.fill(x + 1, y + 1, x + pillWidth - 1, y + 14, 0xD0202630);
-                graphics.outline(x, y, pillWidth, 15, color);
+                graphics.fill(x, y, x + pillWidth, 13, 0xFF10141D);
+                graphics.outline(x, y, pillWidth, 13, color);
                 graphics.fill(x + 2, y + 2, x + 5, y + 3, color);
-                if (tier.holder().equals(selected)) graphics.outline(x + 1, y + 1, pillWidth - 2, 13, GOLD);
+                if (tier.holder().equals(selected)) {
+                    graphics.outline(x - 1, y - 1, pillWidth + 2, 15, GOLD);
+                    graphics.fill(x + 1, y + 1, x + pillWidth - 1, y + 2, 0xFFFFE7A3);
+                }
                 drawScaledCenteredText(graphics, Component.literal(label), x + pillWidth / 2,
-                        y + 4, Math.max(1, pillWidth - 3), color);
+                        y + 3, Math.max(1, pillWidth - 3), TEXT);
             } finally {
                 graphics.disableScissor();
             }
@@ -539,11 +549,10 @@ public final class TalentInterfaceScreen extends Screen {
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED,
                     isHovered() ? Identifier.withDefaultNamespace("widget/button_highlighted") : CARD_SPRITE,
                     x, y, width, height);
-            graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1,
-                    active ? 0xD0292E39 : 0xD0191D25);
-            graphics.outline(x, y, width, height, active ? GOLD_DARK : BORDER);
-            drawScaledCenteredText(graphics, getMessage(), x + width / 2,
-                    y + 6, Math.max(1, width - 4), active ? GOLD : MUTED);
+            int color = target == Filter.ALL ? GOLD : target == Filter.LOCKED ? STATUS_LOCKED : STATUS_UNLOCKED;
+            graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, active ? 0xFF2B2518 : 0xFF151922);
+            graphics.outline(x, y, width, height, color);
+            drawScaledCenteredText(graphics, getMessage(), x + width / 2, y + 6, Math.max(1, width - 4), active ? TEXT : color);
             if (active) graphics.fill(x + 2, y + height - 2, x + width - 2, y + height, GOLD);
         }
     }
@@ -574,11 +583,9 @@ public final class TalentInterfaceScreen extends Screen {
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED,
                     active ? Identifier.withDefaultNamespace("widget/button_highlighted") : CARD_SPRITE,
                     x, y, width, height);
-            graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1,
-                    active ? 0xD0292E39 : 0xD0191D25);
-            graphics.outline(x, y, width, height, active ? GOLD_DARK : BORDER);
-            drawScaledCenteredText(graphics, getMessage(), x + width / 2,
-                    y + 6, Math.max(1, width - 4), active ? GOLD : MUTED);
+            graphics.fill(x + 1, y + 1, x + width - 1, y + height - 1, active ? 0xFF2B2518 : 0xFF151922);
+            graphics.outline(x, y, width, height, active ? GOLD : BORDER);
+            drawScaledCenteredText(graphics, getMessage(), x + width / 2, y + 6, Math.max(1, width - 4), active ? TEXT : MUTED);
             if (active) graphics.fill(x + 2, y + height - 2, x + width - 2, y + height, GOLD);
         }
     }
@@ -604,7 +611,7 @@ public final class TalentInterfaceScreen extends Screen {
         contentHeight = cursor;
         double maxScroll = Math.max(0, contentHeight - viewportHeight);
         targetScrollY = Math.max(0.0D, Math.min(maxScroll, targetScrollY));
-        currentScrollY = Math.max(0.0D, Math.min(maxScroll, currentScrollY));
+        currentScrollY = Math.max(-2.5D, Math.min(maxScroll + 2.5D, currentScrollY));
 
         int sectionTop = 0;
         Map<AdvancementNode, int[]> cardPositions = new HashMap<>();
@@ -643,8 +650,9 @@ public final class TalentInterfaceScreen extends Screen {
             card.refreshTooltip();
 
             List<TierPillButton> pills = tierButtons.getOrDefault(root, List.of());
-            int pillX = position[0] + 48;
-            int pillY = position[1] + 40;
+            int pillWidth = pills.isEmpty() ? 0 : pills.get(0).pillWidth;
+            int pillX = position[0] + cardWidth - (pills.size() * (pillWidth + 2)) - 5;
+            int pillY = position[1] + 4;
             for (TierPillButton pill : pills) {
                 pill.setX(pillX);
                 pill.setY(pillY);
@@ -717,7 +725,7 @@ public final class TalentInterfaceScreen extends Screen {
         var connection = Minecraft.getInstance().getConnection();
         if (connection == null) return false;
         AdvancementProgress progress = connection.getAdvancements().progress().get(holder);
-        return progress != null && progress.isDone();
+        return synchronizedUnlockedTalentIds.contains(holder.id().toString()) || (progress != null && progress.isDone());
     }
 
     private AdvancementNode findNode(AdvancementHolder holder) {
@@ -807,7 +815,8 @@ public final class TalentInterfaceScreen extends Screen {
     private int progressPercent(AdvancementHolder holder) {
         if (isUnlocked(holder)) return 100;
         int total = totalCriteria(holder);
-        return total <= 0 ? 0 : Math.round(completedCriteria(holder) * 100.0F / total);
+        if (total <= 0) return isUnlocked(holder) ? 100 : 0;
+        return Math.max(0, Math.min(100, Math.round(completedCriteria(holder) * 100.0F / total)));
     }
 
     private AdvancementProgress currentProgress(AdvancementHolder holder) {
@@ -837,7 +846,7 @@ public final class TalentInterfaceScreen extends Screen {
 
         TalentUnlockClientActions.RequirementStatus requirements = requirementStatus(node);
         boolean awaitingServer = pendingUnlockTarget != null;
-        unlockButton.active = requirements.canUnlock() && !awaitingServer;
+        unlockButton.active = !awaitingServer;
         unlockButton.setMessage(Component.translatable(awaitingServer
                 ? "gui.arcanevault.talents.button_sending"
                 : requirements.canUnlock() ? "gui.arcanevault.talents.unlock"
@@ -847,9 +856,9 @@ public final class TalentInterfaceScreen extends Screen {
     private void requestSelectedUnlock() {
         if (selected == null || pendingUnlockTarget != null || isUnlocked(selected)) return;
         AdvancementNode node = findNode(selected);
-        if (node == null || !TalentUnlockClientActions.isManualUnlockNode(selected.id())
-                || !requirementStatus(node).canUnlock()) return;
-        if (!TalentUnlockClientActions.request(selected)) return;
+        if (node == null || !TalentUnlockClientActions.isManualUnlockNode(selected.id())) return;
+        if (!requirementStatus(node).canUnlock()) { triggerRejectedUnlock(); return; }
+        if (!TalentUnlockClientActions.request(selected)) { triggerRejectedUnlock(); return; }
 
         playUiClick(1.0F);
         pendingUnlockTarget = selected;
@@ -899,33 +908,28 @@ public final class TalentInterfaceScreen extends Screen {
     @Override
     public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         graphics.fill(0, 0, width, height, BACKDROP);
-        graphics.outline(3, 3, width - 6, height - 6, BORDER);
-        graphics.outline(5, 5, width - 10, height - 10, GOLD_DARK);
+        int px = Math.round((mouseX / (float) Math.max(1, width) - 0.5F) * 5.0F);
+        int py = Math.round((mouseY / (float) Math.max(1, height) - 0.5F) * 5.0F);
+        for (int i = 0; i < 4; i++) {
+            int inset = i * 18, shade = (0x12 + i * 7) << 24;
+            graphics.fill(inset, inset, width - inset, inset + 1, shade);
+            graphics.fill(inset, height - inset - 1, width - inset, height - inset, shade);
+            graphics.fill(inset, inset, inset + 1, height - inset, shade);
+            graphics.fill(width - inset - 1, inset, width - inset, height - inset, shade);
+        }
+        for (int x = Math.floorMod(px, 28); x < width; x += 28) graphics.fill(x, 0, x + 1, height, 0x18E5B84B);
+        for (int y = Math.floorMod(py, 28); y < height; y += 28) graphics.fill(0, y, width, y + 1, 0x18E5B84B);
+        advanceAndDrawDust(graphics, mouseX);
         pushPanelTransition(graphics, System.currentTimeMillis());
         try {
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, PANEL_SPRITE,
-                    panelX, panelY, panelWidth, panelHeight);
-            graphics.fill(panelX + 2, panelY + 2, panelX + panelWidth - 2,
-                    panelY + panelHeight - 2, 0xE612141A);
-            graphics.outline(panelX, panelY, panelWidth, panelHeight, BORDER);
-            graphics.outline(panelX + 2, panelY + 2, panelWidth - 4, panelHeight - 4, GOLD_DARK);
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, PANEL_SPRITE,
-                    canvasX, canvasY, canvasWidth, canvasHeight);
-            graphics.fill(canvasX + 2, canvasY + 2, canvasX + canvasWidth - 2,
-                    canvasY + canvasHeight - 2, 0xE6151820);
-            graphics.outline(canvasX, canvasY, canvasWidth, canvasHeight, BORDER);
-            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, PANEL_SPRITE,
-                    detailX, detailY, detailWidth, detailHeight);
-            graphics.fill(detailX + 2, detailY + 2, detailX + detailWidth - 2,
-                    detailY + detailHeight - 2, 0xE612141A);
-            graphics.outline(detailX, detailY, detailWidth, detailHeight, BORDER);
-            graphics.outline(detailX + 2, detailY + 2, detailWidth - 4, detailHeight - 4, GOLD_DARK);
-            graphics.fill(detailX - 6, detailY, detailX - 5, detailY + detailHeight, GOLD_DARK);
-        } finally {
-            popPanelTransition(graphics);
-        }
+            graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, PANEL);
+            graphics.outline(panelX, panelY, panelWidth, panelHeight, 0xFFC9A145);
+            graphics.outline(panelX + 2, panelY + 2, panelWidth - 4, panelHeight - 4, INNER_BORDER);
+            graphics.fill(canvasX, canvasY, canvasX + canvasWidth, canvasY + canvasHeight, CANVAS);
+            graphics.fill(detailX, detailY, detailX + detailWidth, detailY + detailHeight, PANEL);
+            graphics.fill(detailX - 1, detailY, detailX, detailY + detailHeight, DIVIDER);
+        } finally { popPanelTransition(graphics); }
     }
-
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
         advanceSmoothScroll();
@@ -934,14 +938,13 @@ public final class TalentInterfaceScreen extends Screen {
         pushPanelTransition(graphics, now);
         try {
             Font f = Minecraft.getInstance().font;
-            Component title = Component.translatable("gui.arcanevault.talents");
-            int titleX = panelX + 26;
-            int titleY = panelY + 10;
-            graphics.text(f, title, titleX, titleY, GOLD, false);
-            drawTitleBrackets(graphics, titleX - 10, titleY - 2, f.width(title) + 20, 13);
+            Component title = Component.literal("TALENTS");
+            int titleX = panelX + 30, titleY = panelY + 12;
+            drawStar(graphics, panelX + 17, titleY + 3, GOLD); graphics.text(f, title, titleX, titleY, GOLD, false);
             Component nodeCount = Component.translatable("gui.arcanevault.talents.nodes", nodes.size());
-            int countX = canvasX + canvasWidth - f.width(nodeCount) - 14;
-            graphics.text(f, nodeCount, countX, titleY, MUTED, false);
+            int countX = detailX + detailWidth - f.width(nodeCount) - 12;
+            graphics.text(f, nodeCount, countX, titleY, 0xFFD1D5DB, false);
+            graphics.fill(panelX + 10, panelY + 27, panelX + panelWidth - 10, panelY + 28, INNER_BORDER);
 
             extractNodeViewport(graphics);
             extractDetails(graphics);
@@ -958,41 +961,18 @@ public final class TalentInterfaceScreen extends Screen {
 
     private void extractNodeViewport(GuiGraphicsExtractor graphics) {
         Font f = Minecraft.getInstance().font;
-        Component heading = Component.literal("Main Talent");
-        int headingX = canvasX + 10;
-        int headingY = canvasY + 35;
-        graphics.text(f, heading, headingX, headingY, GOLD, false);
-        int diamondX = headingX + f.width(heading) + 8;
-        int diamondY = headingY + 4;
-        graphics.fill(diamondX + 2, diamondY - 2, diamondX + 4, diamondY, GOLD);
-        graphics.fill(diamondX + 1, diamondY, diamondX + 5, diamondY + 4, GOLD);
-        graphics.fill(diamondX + 2, diamondY + 4, diamondX + 4, diamondY + 6, GOLD);
-        int lineStart = diamondX + 11;
-        int lineEnd = canvasX + canvasWidth - 12;
-        int segments = Math.max(1, lineEnd - lineStart);
-        for (int i = 0; i < segments; i++) {
-            float t = i / (float) segments;
-            graphics.fill(lineStart + i, headingY + 5, lineStart + i + 1, headingY + 6,
-                    blendColor(GOLD_DARK, BORDER, t));
-        }
-
-        graphics.enableScissor(canvasX + 1, viewportY,
-                canvasX + canvasWidth - 1, viewportY + viewportHeight);
+        graphics.enableScissor(canvasX + 1, viewportY, canvasX + canvasWidth - 1, viewportY + viewportHeight);
         try {
             for (SectionLayout section : sectionLayouts) {
                 int y = viewportY + section.y() - (int) Math.round(currentScrollY);
                 if (y >= viewportY - 18 && y < viewportY + viewportHeight) {
                     Component label = nodeTitle(section.sub());
                     graphics.text(f, label, canvasX + 10, y + 3, GOLD_DARK, false);
-                    graphics.horizontalLine(canvasX + 10 + f.width(label) + 8,
-                            canvasX + canvasWidth - 10, y + 8, BORDER);
+                    graphics.horizontalLine(canvasX + 10 + f.width(label) + 8, canvasX + canvasWidth - 10, y + 8, BORDER);
                 }
             }
-        } finally {
-            graphics.disableScissor();
-        }
+        } finally { graphics.disableScissor(); }
     }
-
     private void extractNodeScrollbar(GuiGraphicsExtractor graphics) {
         if (contentHeight <= viewportHeight) return;
         int trackX = canvasX + canvasWidth - 5;
@@ -1009,7 +989,7 @@ public final class TalentInterfaceScreen extends Screen {
     private void extractDetails(GuiGraphicsExtractor graphics) {
         Font f = Minecraft.getInstance().font;
         AdvancementNode selectedNode = selected == null ? null : findNode(selected);
-        int detailsColor = selectedNode == null ? GOLD : statusColor(selectedNode);
+        int detailsColor = GOLD;
         graphics.text(f, Component.translatable("gui.arcanevault.talents.details"),
                 detailX + 24, detailY + 9, detailsColor, false);
         graphics.horizontalLine(detailX + 20, detailX + detailWidth - 10, detailY + 25, GOLD_DARK);
@@ -1025,32 +1005,32 @@ public final class TalentInterfaceScreen extends Screen {
                 .orElse(ItemStack.EMPTY);
         int iconX = detailX + 12;
         int iconY = detailY + 34;
-        int iconSize = 30;
+        int iconSize = 36;
         int statusTint = statusColor(selectedNode);
         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE, iconX, iconY, iconSize, iconSize);
         graphics.fill(iconX + 1, iconY + 1, iconX + iconSize - 1, iconY + iconSize - 1, NODE_FILL);
         graphics.outline(iconX, iconY, iconSize, iconSize, statusTint);
         graphics.outline(iconX + 1, iconY + 1, iconSize - 2, iconSize - 2, statusTint);
         drawCardCornerAccents(graphics, iconX, iconY, iconSize, iconSize, statusTint);
-        if (!icon.isEmpty()) graphics.item(icon, iconX + 7, iconY + 7);
+        if (!icon.isEmpty()) graphics.item(icon, iconX + 10, iconY + 10);
 
         Component title = nodeTitle(selectedNode);
         Component status = Component.translatable(statusKey(selectedNode));
         int pillWidth = Math.min(Math.max(54, f.width(status) + 14), Math.max(54, detailWidth - 70));
         int titleX = detailX + 54;
         int titleY = detailY + 36;
-        int titleWidth = Math.max(24, detailWidth - 70 - pillWidth);
+        int titleWidth = Math.max(24, detailWidth - 70);
         List<FormattedCharSequence> titleLines = f.split(title, titleWidth);
         for (int i = 0; i < Math.min(2, titleLines.size()); i++) {
             graphics.text(f, titleLines.get(i), titleX, titleY + i * 10, TEXT, false);
         }
         int pillX = detailX + detailWidth - pillWidth - 12;
-        int pillY = detailY + 42;
+        int pillY = detailY + 7;
         graphics.fill(pillX, pillY, pillX + pillWidth, pillY + 15, 0xFF202630);
         graphics.outline(pillX, pillY, pillWidth, 15, statusColor(selectedNode));
         graphics.centeredText(f, status, pillX + pillWidth / 2, pillY + 4, statusColor(selectedNode));
 
-        int dividerY = detailY + 76;
+        int dividerY = detailY + 78;
         graphics.horizontalLine(detailX + 10, detailX + detailWidth - 10, dividerY, GOLD_DARK);
         int contentTop = dividerY + 9;
         int barY = detailY + detailHeight - 50;
@@ -1059,12 +1039,13 @@ public final class TalentInterfaceScreen extends Screen {
         List<Component> formatted = TalentNodeTooltipFormatter.formatPanelContent(selected,
                 currentProgress(selected));
         ArrayList<Component> content = new ArrayList<>(formatted);
+        content.add(0, Component.literal("TYPE: " + nodeType(selectedNode)).withStyle(net.minecraft.ChatFormatting.GOLD));
         Component description = selected.value().display().map(display -> display.description())
                 .filter(value -> !value.getString().isBlank())
                 .orElse(Component.translatable("gui.arcanevault.talents.description_unavailable"));
-        if (content.size() >= 2) content.set(1, TalentNodeTooltipFormatter.highlightDescription(description));
+        if (content.size() >= 3) content.set(2, TalentNodeTooltipFormatter.highlightDescription(description));
         if (TalentUnlockClientActions.isManualUnlockNode(selected.id())) {
-            if (content.size() > 3) content.subList(3, content.size()).clear();
+            if (content.size() > 4) content.subList(4, content.size()).clear();
             TalentUnlockClientActions.RequirementStatus requirements = requirementStatus(selectedNode);
             content.addAll(requirements.lines());
             content.add(Component.translatable(isUnlocked(selected)
@@ -1075,10 +1056,12 @@ public final class TalentInterfaceScreen extends Screen {
 
         ArrayList<FormattedCharSequence> lines = new ArrayList<>();
         ArrayList<Integer> lineColors = new ArrayList<>();
+        ArrayList<Boolean> paragraphEnds = new ArrayList<>();
         for (int i = 0; i < content.size(); i++) {
-            for (FormattedCharSequence line : f.split(content.get(i), Math.max(48, detailWidth - 40))) {
-                lines.add(line);
-                lineColors.add(i == 0 || i == 2 ? GOLD : (i == 1 ? MUTED : TEXT));
+            List<FormattedCharSequence> wrapped = f.split(content.get(i), Math.max(48, detailWidth - 40));
+            for (int j = 0; j < wrapped.size(); j++) {
+                lines.add(wrapped.get(j)); lineColors.add(i == 0 || i == 1 || i == 3 ? GOLD : (i == 2 ? MUTED : TEXT));
+                paragraphEnds.add(j == wrapped.size() - 1);
             }
         }
 
@@ -1093,6 +1076,7 @@ public final class TalentInterfaceScreen extends Screen {
             for (int i = 0; i < lines.size(); i++) {
                 graphics.text(f, lines.get(i), detailX + 12, lineY, lineColors.get(i), false);
                 lineY += 10;
+                if (paragraphEnds.get(i)) lineY += 6;
             }
         } finally {
             graphics.disableScissor();
@@ -1101,19 +1085,26 @@ public final class TalentInterfaceScreen extends Screen {
         int total = totalCriteria(selected);
         int done = isUnlocked(selected) ? total : completedCriteria(selected);
         int percent = progressPercent(selected);
-        graphics.fill(detailX + 12, barY, detailX + detailWidth - 12, barY + 7, 0xFF090B10);
+        graphics.fill(detailX + 12, barY, detailX + detailWidth - 12, barY + 4, 0xFF2A303C);
         int fillWidth = Math.max(0, (detailWidth - 24) * percent / 100);
-        if (fillWidth > 0) graphics.fill(detailX + 12, barY, detailX + 12 + fillWidth, barY + 7, GOLD);
+        if (fillWidth > 0) graphics.fill(detailX + 12, barY, detailX + 12 + fillWidth, barY + 4,
+                percent >= 100 ? STATUS_UNLOCKED : GOLD);
+        graphics.text(f, Component.literal("REQUIREMENTS & PROGRESS"), detailX + 12, barY - 14, GOLD, false);
         graphics.centeredText(f, Component.translatable("gui.arcanevault.talents.progress_percent",
-                percent, done, total), detailX + detailWidth / 2, barY + 9, TEXT);
+                percent, done, total), detailX + detailWidth / 2, barY + 6, TEXT);
     }
 
     private void extractChromeOverlay(GuiGraphicsExtractor graphics) {
-        drawFrameOrnaments(graphics, 3, 3, width - 6, height - 6);
         drawFrameOrnaments(graphics, panelX, panelY, panelWidth, panelHeight);
-        drawFrameOrnaments(graphics, detailX, detailY, detailWidth, detailHeight);
+        if (unlockButton != null) {
+            int color = isRejectionActiveForSelected() ? STATUS_LOCKED : isSuccessActiveForSelected() ? STATUS_UNLOCKED : GOLD;
+            if (selected != null && !isUnlocked(selected) && TalentUnlockClientActions.isManualUnlockNode(selected.id())) {
+                AdvancementNode selectedNode = findNode(selected);
+                if (selectedNode != null && !requirementStatus(selectedNode).canUnlock()) color = STATUS_LOCKED;
+            }
+            graphics.outline(unlockButton.getX() - 1, unlockButton.getY() - 1, unlockButton.getWidth() + 2, unlockButton.getHeight() + 2, color);
+        }
     }
-
     private void drawFrameOrnaments(GuiGraphicsExtractor graphics, int x, int y, int w, int h) {
         if (w < 8 || h < 8) return;
         drawCornerOrnament(graphics, x, y, false, false, w, h);
@@ -1124,20 +1115,19 @@ public final class TalentInterfaceScreen extends Screen {
 
     private void drawCornerOrnament(GuiGraphicsExtractor graphics, int x, int y,
                                     boolean right, boolean bottom, int frameWidth, int frameHeight) {
-        int cornerX = right ? x + frameWidth - 16 : x + 4;
-        int cornerY = bottom ? y + frameHeight - 16 : y + 4;
-        drawOrnamentPixel(graphics, cornerX, cornerY, right, bottom, 0, 0, 12, 2, GOLD);
-        drawOrnamentPixel(graphics, cornerX, cornerY, right, bottom, 0, 0, 2, 12, GOLD);
-        drawOrnamentPixel(graphics, cornerX, cornerY, right, bottom, 4, 4, 8, 2, GOLD_DARK);
-        drawOrnamentPixel(graphics, cornerX, cornerY, right, bottom, 4, 4, 2, 6, GOLD_DARK);
-        drawOrnamentPixel(graphics, cornerX, cornerY, right, bottom, 8, 8, 2, 2, GOLD);
+        int cornerX = right ? x + frameWidth - 7 : x;
+        int cornerY = bottom ? y + frameHeight - 7 : y;
+        drawOrnamentPixel(graphics, cornerX, cornerY, right, bottom, 0, 0, 6, 1, GOLD);
+        drawOrnamentPixel(graphics, cornerX, cornerY, right, bottom, 0, 0, 1, 6, GOLD);
+        drawOrnamentPixel(graphics, cornerX, cornerY, right, bottom, 2, 2, 4, 1, GOLD_DARK);
+        drawOrnamentPixel(graphics, cornerX, cornerY, right, bottom, 2, 2, 1, 3, GOLD_DARK);
     }
 
     private void drawOrnamentPixel(GuiGraphicsExtractor graphics, int cornerX, int cornerY,
                                    boolean flipHorizontal, boolean flipVertical,
                                    int localX, int localY, int pixelWidth, int pixelHeight, int color) {
-        int px = flipHorizontal ? cornerX + 12 - localX - pixelWidth : cornerX + localX;
-        int py = flipVertical ? cornerY + 12 - localY - pixelHeight : cornerY + localY;
+        int px = flipHorizontal ? cornerX + 6 - localX - pixelWidth : cornerX + localX;
+        int py = flipVertical ? cornerY + 6 - localY - pixelHeight : cornerY + localY;
         graphics.fill(px, py, px + pixelWidth, py + pixelHeight, color);
     }
 
@@ -1176,6 +1166,7 @@ public final class TalentInterfaceScreen extends Screen {
     private void resetNodeScroll() {
         targetScrollY = 0.0D;
         currentScrollY = 0.0D;
+        scrollVelocity = 0.0D;
         lastScrollFrameNanos = 0L;
     }
 
@@ -1189,9 +1180,12 @@ public final class TalentInterfaceScreen extends Screen {
         lastScrollFrameNanos = now;
         if (deltaSeconds <= 0.0D) return;
 
-        double easing = 1.0D - Math.exp(-20.0D * deltaSeconds);
-        currentScrollY += (targetScrollY - currentScrollY) * easing;
-        if (Math.abs(targetScrollY - currentScrollY) < 0.08D) currentScrollY = targetScrollY;
+        double error = targetScrollY - currentScrollY;
+        scrollVelocity += error * 105.0D * deltaSeconds; scrollVelocity *= Math.exp(-17.0D * deltaSeconds);
+        currentScrollY += scrollVelocity * deltaSeconds;
+        double maxScroll = Math.max(0, contentHeight - viewportHeight);
+        currentScrollY = Math.max(-2.5D, Math.min(maxScroll + 2.5D, currentScrollY));
+        if (Math.abs(targetScrollY - currentScrollY) < 0.08D && Math.abs(scrollVelocity) < 0.15D) { currentScrollY = targetScrollY; scrollVelocity = 0.0D; }
         updateNodeButtons();
     }
 
@@ -1205,6 +1199,79 @@ public final class TalentInterfaceScreen extends Screen {
         return (na << 24) | (nr << 16) | (ng << 8) | nb;
     }
 
+    public static void applyServerSync(List<String> unlockedIds) {
+        synchronizedUnlockedTalentIds = Set.copyOf(unlockedIds);
+        if (Minecraft.getInstance().screen instanceof TalentInterfaceScreen screen) screen.refreshFromServer();
+    }
+    public static void clearServerSync() { synchronizedUnlockedTalentIds = Set.of(); }
+    private void refreshFromServer() {
+        if (pendingUnlockTarget != null && isUnlocked(pendingUnlockTarget)) {
+            successTarget = pendingUnlockTarget; successStartedAt = System.currentTimeMillis(); playUnlockChime();
+            pendingUnlockTarget = null; pendingUnlockAt = 0L;
+        }
+        updateFilterButtons(); updateNodeButtons(); updateUnlockButton(); detailScroll = 0.0D;
+    }
+    private void triggerRejectedUnlock() {
+        rejectionTarget = selected; rejectionStartedAt = System.currentTimeMillis(); updateNodeButtons(); updateUnlockButton();
+    }
+    private int rejectionOffset(TalentFamily family) {
+        if (!isRejectionActive(family)) return 0;
+        double t = Math.min(1.0D, (System.currentTimeMillis() - rejectionStartedAt) / 220.0D);
+        return (int) Math.round(Math.sin(t * Math.PI * 6.0D) * 4.0D * (1.0D - t));
+    }
+    private boolean isRejectionActive(TalentFamily family) {
+        return rejectionTarget != null && family.members().stream().anyMatch(n -> n.holder().equals(rejectionTarget)) && System.currentTimeMillis() - rejectionStartedAt < 220L;
+    }
+    private boolean isSuccessActive(TalentFamily family) {
+        return successTarget != null && family.members().stream().anyMatch(n -> n.holder().equals(successTarget)) && System.currentTimeMillis() - successStartedAt < 240L;
+    }
+    private boolean isRejectionActiveForSelected() { return rejectionTarget != null && rejectionTarget.equals(selected) && System.currentTimeMillis() - rejectionStartedAt < 220L; }
+    private boolean isSuccessActiveForSelected() { return successTarget != null && successTarget.equals(selected) && System.currentTimeMillis() - successStartedAt < 240L; }
+    private String nodeType(AdvancementNode node) {
+        AdvancementNode cursor = node; while (cursor.parent() != null && pathDepth(cursor.holder()) > 2) cursor = cursor.parent();
+        String path = cursor.holder().id().getPath(); return path.substring(path.lastIndexOf('/') + 1).toUpperCase(Locale.ROOT);
+    }
+    private String nodeSummary(AdvancementNode node) {
+        String description = node.holder().value().display().map(d -> d.description().getString()).orElse("");
+        for (String line : description.split("\\n")) {
+            String trimmed = line.trim(); int colon = trimmed.indexOf(':');
+            String label = colon < 0 ? "" : trimmed.substring(0, colon).trim().toLowerCase(Locale.ROOT);
+            if (label.equals("efek") || label.equals("effect")) return colon < 0 ? trimmed : trimmed.substring(colon + 1).trim();
+        }
+        return description.replace('\n', ' ').trim();
+    }
+    private String ellipsize(String value, Font f, int maxWidth) {
+        String original = value == null ? "" : value.replace('\n', ' ').trim(), result = value == null ? "" : original;
+        while (!result.isEmpty() && f.width(Component.literal(result + "…")) > maxWidth) result = result.substring(0, result.length() - 1);
+        return result.length() < original.length() ? result + "…" : result;
+    }
+    private void drawStar(GuiGraphicsExtractor graphics, int x, int y, int color) {
+        graphics.fill(x + 2, y, x + 3, y + 5, color); graphics.fill(x, y + 2, x + 5, y + 3, color); graphics.fill(x + 1, y + 1, x + 4, y + 4, color);
+    }
+    private void initializeDust() {
+        for (int i = 0; i < dustX.length; i++) {
+            dustX[i] = dustRandom.nextFloat() * Math.max(1, width); dustY[i] = dustRandom.nextFloat() * Math.max(1, height);
+            dustSpeed[i] = 7.0F + dustRandom.nextFloat() * 17.0F; dustPhase[i] = dustRandom.nextFloat() * (float) (Math.PI * 2.0D);
+            dustAge[i] = dustRandom.nextFloat() * 2.0F; dustLifetime[i] = 2.5F + dustRandom.nextFloat() * 3.5F; dustSize[i] = dustRandom.nextBoolean() ? 1 : 2;
+        }
+        lastParticleFrameNanos = System.nanoTime();
+    }
+    private void advanceAndDrawDust(GuiGraphicsExtractor graphics, int mouseX) {
+        long now = System.nanoTime(); float dt = Math.min(0.05F, Math.max(0.0F, (now - lastParticleFrameNanos) / 1_000_000_000.0F));
+        lastParticleFrameNanos = now; float parallax = (mouseX / (float) Math.max(1, width) - 0.5F) * 1.4F; float time = now / 1_000_000_000.0F;
+        for (int i = 0; i < dustX.length; i++) {
+            dustAge[i] += dt; dustY[i] -= dustSpeed[i] * dt; dustX[i] += (float) Math.sin(time * 1.7F + dustPhase[i]) * 4.0F * dt + parallax * dt;
+            if (dustY[i] < -3.0F || dustAge[i] >= dustLifetime[i]) {
+                dustX[i] = dustRandom.nextFloat() * Math.max(1, width); dustY[i] = height + dustRandom.nextFloat() * 18.0F;
+                dustSpeed[i] = 7.0F + dustRandom.nextFloat() * 17.0F; dustPhase[i] = dustRandom.nextFloat() * (float) (Math.PI * 2.0D);
+                dustAge[i] = 0.0F; dustLifetime[i] = 2.5F + dustRandom.nextFloat() * 3.5F; dustSize[i] = dustRandom.nextBoolean() ? 1 : 2;
+            }
+            float fade = Math.min(Math.min(1.0F, dustAge[i] / 0.55F), Math.min(1.0F, (dustLifetime[i] - dustAge[i]) / 0.7F));
+            int alpha = Math.max(0, Math.min(150, Math.round(150.0F * fade)));
+            if (alpha > 0) { int color = (alpha << 24) | 0x00E5B84B, x = Math.round(dustX[i]), y = Math.round(dustY[i]); graphics.fill(x, y, x + dustSize[i], y + dustSize[i], color); }
+        }
+    }
+
     @Override
     public void tick() {
         super.tick();
@@ -1215,15 +1282,9 @@ public final class TalentInterfaceScreen extends Screen {
 
         if (pendingUnlockTarget != null) {
             if (isUnlocked(pendingUnlockTarget)) {
-                playUnlockChime();
-                pendingUnlockTarget = null;
-                pendingUnlockAt = 0L;
-                updateNodeButtons();
-                updateUnlockButton();
+                beginUnlockSuccess(pendingUnlockTarget); pendingUnlockTarget = null; pendingUnlockAt = 0L; refreshFromServer();
             } else if (now - pendingUnlockAt >= 5_000L) {
-                pendingUnlockTarget = null;
-                pendingUnlockAt = 0L;
-                updateUnlockButton();
+                triggerRejectedUnlock(); pendingUnlockTarget = null; pendingUnlockAt = 0L; updateUnlockButton();
             }
         }
 

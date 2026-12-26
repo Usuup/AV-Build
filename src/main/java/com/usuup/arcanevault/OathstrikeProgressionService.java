@@ -202,6 +202,7 @@ public final class OathstrikeProgressionService {
         sword.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
         player.getAdvancements().award(current, "mastery_complete");
         if (masteredLevel == 4) player.getAdvancements().award(next, "automatic_samsara_unlock");
+        TalentProgressSyncService.syncPlayer(player);
         player.getInventory().setChanged();
         player.containerMenu.broadcastChanges();
         notify(player, masteredLevel == 4
@@ -242,8 +243,10 @@ public final class OathstrikeProgressionService {
     private static void award(ServerPlayer player, String path) {
         MinecraftServer server = player.level().getServer();
         AdvancementHolder advancement = server == null ? null : server.getAdvancements().get(id(path));
-        if (advancement != null) player.getAdvancements().award(advancement, "final_forging_complete");
-        else ArcaneVault.LOGGER.error("Cannot award Sword Oathstrike root Advancement: {}", path);
+        if (advancement != null) {
+            player.getAdvancements().award(advancement, "final_forging_complete");
+            TalentProgressSyncService.syncPlayer(player);
+        } else ArcaneVault.LOGGER.error("Cannot award Sword Oathstrike root Advancement: {}", path);
     }
 
     private static String progressText(int level, OathstrikeQuestSavedData.PlayerProgress p) {

@@ -208,6 +208,7 @@ public final class WellspringVesselService {
         });
 
         awardAdvancement(player, requestedLevel);
+        TalentProgressSyncService.syncPlayer(player);
         player.getInventory().setChanged();
         player.containerMenu.broadcastChanges();
         player.sendSystemMessage(
@@ -262,6 +263,7 @@ public final class WellspringVesselService {
         CustomData.update(DataComponents.CUSTOM_DATA, vessel,
                 tag -> tag.putInt(XP_KEY, stored - ALVEUS_UNLOCK_COST));
         player.getAdvancements().award(advancement, "unlock");
+        TalentProgressSyncService.syncPlayer(player);
         player.getInventory().setChanged();
         player.containerMenu.broadcastChanges();
         player.sendSystemMessage(Component.translatable("message.arcanevault.alveus.unlocked"), true);

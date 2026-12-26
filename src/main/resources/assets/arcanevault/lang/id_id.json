@@ -112,7 +112,8 @@
   "gui.arcanevault.talents.requirement_strike_kills": "Kill Hostile Mob saat Strike aktif: %s / %s",
   "gui.arcanevault.talents.requirement_lunge_distance": "Jarak Lunge: %s / %s blok",
   "gui.arcanevault.talents.requirement_whirlwind_kills": "Kill dengan Whirlwind: %s / %s",
-  "gui.arcanevault.talents.button_missing": "SYARAT BELUM TERPENUHI",
+  "gui.arcanevault.talents.button_missing": "TERKUNCI - SYARAT BELUM TERPENUHI",
   "gui.arcanevault.talents.button_sending": "MEMBUKA...",
-  "gui.arcanevault.talents.footer_ready": "Semua syarat terpenuhi. Tekan UNLOCK di bawah."
+  "gui.arcanevault.talents.footer_ready": "Semua syarat terpenuhi. Tekan UNLOCK di bawah.",
+  "gui.arcanevault.talents.riftvault_first_level": "Riftvault I tidak memerlukan level sebelumnya"
 }

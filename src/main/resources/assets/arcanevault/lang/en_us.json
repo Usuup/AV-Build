@@ -161,7 +161,8 @@
   "gui.arcanevault.talents.requirement_strike_kills": "Hostile kills during Strike: %s / %s",
   "gui.arcanevault.talents.requirement_lunge_distance": "Lunge distance: %s / %s blocks",
   "gui.arcanevault.talents.requirement_whirlwind_kills": "Whirlwind kills: %s / %s",
-  "gui.arcanevault.talents.button_missing": "REQUIREMENTS NOT MET",
+  "gui.arcanevault.talents.button_missing": "LOCKED - REQUIRES LISTED CONDITIONS",
   "gui.arcanevault.talents.button_sending": "UNLOCKING...",
-  "gui.arcanevault.talents.footer_ready": "All requirements are met. Press UNLOCK below."
+  "gui.arcanevault.talents.footer_ready": "All requirements are met. Press UNLOCK below.",
+  "gui.arcanevault.talents.riftvault_first_level": "Riftvault I has no previous-level prerequisite"
 }

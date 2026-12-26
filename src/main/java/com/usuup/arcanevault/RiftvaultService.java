@@ -103,6 +103,7 @@ public final class RiftvaultService {
         }
         player.getAdvancements().award(holder, "unlock");
         ensureCapacity(player);
+        TalentProgressSyncService.syncPlayer(player);
         player.sendSystemMessage(Component.literal("Riftvault Level " + next + " terbuka — "
                 + capacityForLevel(next) + " slot (" + next + " × 9)."), true);
         return true;

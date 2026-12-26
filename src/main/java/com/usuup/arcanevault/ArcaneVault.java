@@ -38,6 +38,7 @@ public final class ArcaneVault implements ModInitializer {
             throw new IllegalStateException("Failed to register the required ArcaneVault Void Arena data pack.");
         }
 
+        TalentProgressSyncService.register();
         WellspringVesselItem.register();
         DamagedHeirloomItem.register();
         OathkeepersHeirloomItem.register();
@@ -93,6 +94,7 @@ public final class ArcaneVault implements ModInitializer {
             SmartMineSelectorService.onJoin(player);
             BroadworkService.onJoin(player);
             RiftvaultService.onJoin(player);
+            TalentProgressSyncService.syncPlayer(player);
             Identifier rootId = Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree/root");
             AdvancementHolder root = server.getAdvancements().get(rootId);
             if (root != null) {
@@ -108,6 +110,7 @@ public final class ArcaneVault implements ModInitializer {
             SmartMineSelectorService.onRespawn(newPlayer);
             BroadworkService.onRespawn(newPlayer);
             RiftvaultService.onJoin(newPlayer);
+            TalentProgressSyncService.syncPlayer(newPlayer);
         });
 
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {

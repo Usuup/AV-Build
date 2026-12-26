@@ -14,12 +14,13 @@ import java.util.Locale;
 public final class ArcaneVaultClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        TalentProgressSyncClientNetworking.register();
         RiftvaultClientNetworking.register();
         RiftvaultClientInput.register();
         MenuScreens.register(RiftvaultMenu.TYPE, RiftvaultScreen::new);
         GroundItemClumpClientNetworking.register();
         GroundItemClumpRenderer.register();
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { OathstrikeHudState.clear(); OathvolleyHudState.clear(); SamsaraClientState.clear(); OathboundQuestClientState.clear(); OathstrikeQuestClientState.clear(); ToolTalentPreviewClientState.clear(); SmartMineSelectorClientState.clear(); BroadworkClientState.clear(); UtilityTalentProgressClientState.clear(); RiftvaultClientState.clear(); });
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { com.usuup.arcanevault.client.TalentInterfaceScreen.clearServerSync(); OathstrikeHudState.clear(); OathvolleyHudState.clear(); SamsaraClientState.clear(); OathboundQuestClientState.clear(); OathstrikeQuestClientState.clear(); ToolTalentPreviewClientState.clear(); SmartMineSelectorClientState.clear(); BroadworkClientState.clear(); UtilityTalentProgressClientState.clear(); RiftvaultClientState.clear(); });
         com.usuup.arcanevault.client.TalentClientInput.register();
         LeylineClientNetworking.register();
         LeylineClientInput.register();

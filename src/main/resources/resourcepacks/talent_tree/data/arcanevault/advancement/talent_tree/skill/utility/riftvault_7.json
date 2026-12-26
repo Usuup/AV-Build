@@ -13,12 +13,12 @@
     ],
     "description": [
       {
-        "text": "Kapasitas: ",
+        "text": "\nKapasitas: ",
         "color": "#8E95B2"
       },
       {
         "text": "63 slot total (7 baris × 9)",
-        "color": "#FFAA00",
+        "color": "#E5B84B",
         "bold": true
       },
       {
@@ -27,7 +27,23 @@
       },
       {
         "text": "Membuka kapasitas 63 slot pada penyimpanan dimensi Riftvault pribadi. Setiap level baru menambahkan 9 slot tanpa menghapus item yang sudah disimpan.",
-        "color": "#86EFAC"
+        "color": "#4ADE80"
+      },
+      {
+        "text": "\nCara membuka: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Pilih node ini di Talent Tree lalu tekan UNLOCK setelah syarat terpenuhi.",
+        "color": "#60A5FA"
+      },
+      {
+        "text": "\nSyarat: ",
+        "color": "#8E95B2"
+      },
+      {
+        "text": "Membutuhkan Riftvault VI terbuka terlebih dahulu.",
+        "color": "#F87171"
       },
       {
         "text": "\nAkses: ",
@@ -35,7 +51,7 @@
       },
       {
         "text": "Tekan ",
-        "color": "#D4D8E8"
+        "color": "#D1D5DB"
       },
       {
         "text": "B",

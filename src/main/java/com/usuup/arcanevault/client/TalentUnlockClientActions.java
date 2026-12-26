@@ -50,16 +50,18 @@ public final class TalentUnlockClientActions {
         String path = holder.id().getPath();
         if (parentTitle != null) {
             if (path.equals("talent_tree/passive/resource/wellspring_1")) {
-                // Resource is a structural category, not an unlock prerequisite
-                // for Wellspring I; the server handler does not require it.
                 requirements.check(Component.translatable(
                         "gui.arcanevault.talents.requirement_parent_category", parentTitle), true);
-            } else {
+            } else if (!path.equals("talent_tree/skill/utility/riftvault_1")) {
                 requirements.check(Component.translatable("gui.arcanevault.talents.requirement_parent",
                         parentTitle), parentUnlocked);
             }
         }
-        if (path.startsWith("talent_tree/passive/resource/wellspring_")) {
+        if (path.equals("talent_tree/skill/utility/riftvault_1")) {
+            requirements.check(Component.translatable("gui.arcanevault.talents.riftvault_first_level"), true);
+        } else if (path.startsWith("talent_tree/skill/utility/riftvault_")) {
+            // Previous Riftvault level is represented by the parent requirement above.
+        } else if (path.startsWith("talent_tree/passive/resource/wellspring_")) {
             int level = parseLevel(path);
             ItemStack vessel = findWellspringVessel();
             boolean hasVessel = !vessel.isEmpty();

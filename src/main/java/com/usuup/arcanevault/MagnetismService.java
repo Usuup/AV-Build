@@ -35,6 +35,7 @@ public final class MagnetismService {
         AdvancementHolder a=p.level().getServer().getAdvancements().get(ADVANCEMENT_ID);
         if(a==null||p.getAdvancements().getOrStartProgress(a).isDone())return false;
         p.getAdvancements().award(a,"unlock");
+        TalentProgressSyncService.syncPlayer(p);
         p.sendSystemMessage(Component.literal("Magnetism unlocked. Keep the Magnet in your inventory to use its effect."),true);
         return true;
     }
