@@ -1,0 +1,26 @@
+{
+  "parent": "arcanevault:talent_tree/passive/survival",
+  "display": {
+    "icon": { "id": "minecraft:sunflower" },
+    "title": [{ "text": "Photosynthesis", "color": "#86EFAC", "bold": false }],
+    "description": [
+      { "text": "Tipe: ", "color": "#8E95B2" },
+      { "text": "Single-level Passive Talent", "color": "#55AAFF" },
+      { "text": "\nEfek: ", "color": "#8E95B2" },
+      { "text": "Saat terkena sinar matahari langsung selama 30 detik berturut-turut, item Main Hand dan seluruh armor yang dikenakan memulihkan 5% dari durability maksimum masing-masing.", "color": "#86EFAC" },
+      { "text": "\nPemulihan: ", "color": "#8E95B2" },
+      { "text": "Memulihkan 1 hati setiap 30 detik paparan sinar matahari langsung jika tidak memakai helm.", "color": "#86EFAC" },
+      { "text": "\nPertumbuhan: ", "color": "#8E95B2" },
+      { "text": "Pertumbuhan tanaman CropBlock di seluruh dunia meningkat 40% secara permanen setelah Photosynthesis dibuka.", "color": "#86EFAC" },
+      { "text": "\nSyarat: ", "color": "#8E95B2" },
+      { "text": "Riftvault I harus sudah terbuka. Pilih node Photosynthesis, lalu tekan UNLOCK.", "color": "#F87171" }
+    ],
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false,
+    "position": { "x": 0, "y": 1 }
+  },
+  "criteria": { "unlock": { "trigger": "minecraft:impossible" } },
+  "requirements": [["unlock"]]
+}

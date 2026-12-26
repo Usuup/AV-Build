@@ -49,6 +49,7 @@ public final class ArcaneVault implements ModInitializer {
         GroundItemClumpService.register();
         RiftvaultMenu.register();
         RiftvaultService.register();
+        PhotosynthesisService.register();
         
 
         ElytraEnchantments.register();
@@ -94,6 +95,7 @@ public final class ArcaneVault implements ModInitializer {
             SmartMineSelectorService.onJoin(player);
             BroadworkService.onJoin(player);
             RiftvaultService.onJoin(player);
+            PhotosynthesisService.onJoin(player);
             TalentProgressSyncService.syncPlayer(player);
             Identifier rootId = Identifier.fromNamespaceAndPath(MOD_ID, "talent_tree/root");
             AdvancementHolder root = server.getAdvancements().get(rootId);
@@ -124,6 +126,7 @@ public final class ArcaneVault implements ModInitializer {
             ToolTalentsService.onDisconnect(handler.getPlayer());
             SmartMineSelectorService.onDisconnect(handler.getPlayer());
             BroadworkService.onDisconnect(handler.getPlayer());
+            PhotosynthesisService.onDisconnect(handler.getPlayer());
         });
 
         PlayerBlockBreakEvents.AFTER.register((level, player, pos, state, blockEntity) -> {
@@ -154,6 +157,6 @@ public final class ArcaneVault implements ModInitializer {
             GlowcapService.onJoin(newPlayer);
             EcholocatorService.onJoin(newPlayer);
         });
-        LOGGER.info("ArcaneVault initialized (ground item clumps, Riftvault, Wellspring, Leyline, Alveus, Glowcap, Echolocator, Bastion, Magnetism, Timber, Harvester, Veinminer, Smart Mine Selector, Broadwork, Oathstrike, Oathbound Stages 1-4).");
+        LOGGER.info("ArcaneVault initialized (ground item clumps, Riftvault, Wellspring, Photosynthesis, Leyline, Alveus, Glowcap, Echolocator, Bastion, Magnetism, Timber, Harvester, Veinminer, Smart Mine Selector, Broadwork, Oathstrike, Oathbound Stages 1-4).");
     }
 }

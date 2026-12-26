@@ -91,6 +91,7 @@ public abstract class TalentTreeNodeOrderMixin {
                 case "utility" -> 4;
                 case "exploration" -> 5;
                 case "resource" -> 6;
+                case "survival" -> 7;
                 default -> Integer.MAX_VALUE;
             };
         }

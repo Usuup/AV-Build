@@ -37,7 +37,8 @@
     "ServerPlayerGameModeDestroyBlockMixin",
     "BlockStateBroadworkMiningMixin",
     "ServerLevelBroadworkCrackSyncMixin",
-    "SanctuarySpawnExclusionZoneMixin"
+    "SanctuarySpawnExclusionZoneMixin",
+    "CropBlockPhotosynthesisMixin"
   ],
   "client": [
     "ScreenAccessor",

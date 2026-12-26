@@ -5,6 +5,7 @@ import com.usuup.arcanevault.MagnetismService;
 import com.usuup.arcanevault.MagnetismUnlockPayload;
 import com.usuup.arcanevault.OathstrikeQuestClientState;
 import com.usuup.arcanevault.OathstrikeUnlockPayload;
+import com.usuup.arcanevault.PhotosynthesisUnlockPayload;
 import com.usuup.arcanevault.RiftvaultUnlockPayload;
 import com.usuup.arcanevault.WellspringUnlockPayload;
 import com.usuup.arcanevault.WellspringVesselService;
@@ -36,7 +37,8 @@ public final class TalentUnlockClientActions {
                 || path.matches("talent_tree/passive/resource/wellspring_[1-3]")
                 || path.matches("talent_tree/skill/offensive/oathstrike_[1-4]")
                 || path.equals("talent_tree/skill/utility/magnetism")
-                || path.equals("talent_tree/skill/utility/alveus");
+                || path.equals("talent_tree/skill/utility/alveus")
+                || path.equals("talent_tree/passive/survival/photosynthesis");
     }
 
     /** Evaluates the same player-facing prerequisites that the server unlock handlers validate. */
@@ -61,6 +63,9 @@ public final class TalentUnlockClientActions {
             requirements.check(Component.translatable("gui.arcanevault.talents.riftvault_first_level"), true);
         } else if (path.startsWith("talent_tree/skill/utility/riftvault_")) {
             // Previous Riftvault level is represented by the parent requirement above.
+        } else if (path.equals("talent_tree/passive/survival/photosynthesis")) {
+            Identifier riftvaultOne = Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/riftvault_1");
+            requirements.check(Component.translatable("gui.arcanevault.talents.requirement_riftvault"), isAdvancementUnlocked(riftvaultOne));
         } else if (path.startsWith("talent_tree/passive/resource/wellspring_")) {
             int level = parseLevel(path);
             ItemStack vessel = findWellspringVessel();
@@ -148,12 +153,26 @@ public final class TalentUnlockClientActions {
         }
 
         if (path.equals("talent_tree/skill/utility/alveus")) {
-            return send(new AlveusUnlockPayload(), AlveusUnlockPayload.TYPE,
-                    "Alveus unlock request sent");
+            return send(new AlveusUnlockPayload(), AlveusUnlockPayload.TYPE, "Alveus unlock request sent");
+        }
+        if (path.equals("talent_tree/passive/survival/photosynthesis")) {
+            return send(new PhotosynthesisUnlockPayload(), PhotosynthesisUnlockPayload.TYPE, "Photosynthesis unlock request sent");
         }
         return false;
     }
 
+    private static boolean isAdvancementUnlocked(Identifier id) {
+        if (id == null) return false;
+        if (synchronizedUnlockedTalentIds.contains(id.toString())) return true;
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection == null) return false;
+        for (var node : connection.getAdvancements().tree().nodes()) {
+            if (!node.holder().id().equals(id)) continue;
+            var progress = connection.getAdvancements().progress().get(node.holder());
+            return progress != null && progress.isDone();
+        }
+        return false;
+    }
     private static ItemStack findWellspringVessel() {
         Minecraft minecraft = Minecraft.getInstance();
         return minecraft.player == null

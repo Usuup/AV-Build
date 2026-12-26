@@ -1,3 +1,14 @@
+## [3.0.0-A21] — Photosynthesis Passive Talent
+
+### Added
+- Added Photosynthesis under Passive → Nature & Survival, with a manual Talent unlock gated by Riftvault I.
+- Added server-authoritative sunlight regeneration: every 600 consecutive ticks in direct daylight, repair the main-hand item and equipped armor by 5% of each item's maximum durability; restore 1 heart only when no helmet is equipped.
+- Added a persistent world-wide 40% vanilla crop growth-speed bonus after Photosynthesis is unlocked by a player.
+- Added progression, sunlight-cycle, durability, healing, and crop-growth regression GameTests.
+
+### Verified by
+- Pending synchronized AV-Build Build and Fabric GameTests.
+
 ## [3.0.0-A20] — Talent Tree 30px custom icon buttons (25 December 2026)
 
 ### Changed
