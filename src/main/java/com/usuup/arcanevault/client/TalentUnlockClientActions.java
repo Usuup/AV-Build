@@ -38,7 +38,7 @@ public final class TalentUnlockClientActions {
                 || path.matches("talent_tree/skill/offensive/oathstrike_[1-4]")
                 || path.equals("talent_tree/skill/utility/magnetism")
                 || path.equals("talent_tree/skill/utility/alveus")
-                || path.equals("talent_tree/passive/survival/photosynthesis");
+                || path.equals("talent_tree/passive/global_passive/photosynthesis");
     }
 
     /** Evaluates the same player-facing prerequisites that the server unlock handlers validate. */
@@ -63,7 +63,7 @@ public final class TalentUnlockClientActions {
             requirements.check(Component.translatable("gui.arcanevault.talents.riftvault_first_level"), true);
         } else if (path.startsWith("talent_tree/skill/utility/riftvault_")) {
             // Previous Riftvault level is represented by the parent requirement above.
-        } else if (path.equals("talent_tree/passive/survival/photosynthesis")) {
+        } else if (path.equals("talent_tree/passive/global_passive/photosynthesis")) {
             Identifier riftvaultOne = Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/riftvault_1");
             requirements.check(Component.translatable("gui.arcanevault.talents.requirement_riftvault"), isAdvancementUnlocked(riftvaultOne));
         } else if (path.startsWith("talent_tree/passive/resource/wellspring_")) {
@@ -155,7 +155,7 @@ public final class TalentUnlockClientActions {
         if (path.equals("talent_tree/skill/utility/alveus")) {
             return send(new AlveusUnlockPayload(), AlveusUnlockPayload.TYPE, "Alveus unlock request sent");
         }
-        if (path.equals("talent_tree/passive/survival/photosynthesis")) {
+        if (path.equals("talent_tree/passive/global_passive/photosynthesis")) {
             return send(new PhotosynthesisUnlockPayload(), PhotosynthesisUnlockPayload.TYPE, "Photosynthesis unlock request sent");
         }
         return false;
