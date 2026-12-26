@@ -1,3 +1,11 @@
+## [3.0.0-A22] — Global Passive & Photosynthesis Fix
+
+- Added the requested Passive → Global Passive SubTalent and moved Photosynthesis beneath it; removed the replaced Nature & Survival category.
+- Updated both client-side manual-unlock routing and the server advancement ID to the new Photosynthesis path, preserving the Riftvault I prerequisite.
+- Relaxed the direct-sunlight sky-brightness threshold to include normal clear daytime rather than requiring maximum sky brightness.
+- Added a GameTest that invokes vanilla CropBlock growth-speed calculation and verifies the real mixin applies the persistent +40% world bonus.
+- Kept Photosynthesis effects unchanged: 5% maximum durability repair for the main-hand item and worn armor every 30 seconds in direct sunlight; one heart of healing every 30 seconds without a helmet; and a persistent global +40% CropBlock growth bonus after unlock.
+
 ## [3.0.0-A21] — Photosynthesis Passive Talent
 
 ### Added
