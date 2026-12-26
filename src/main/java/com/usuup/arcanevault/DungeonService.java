@@ -26,6 +26,7 @@ public final class DungeonService {
     private static final int SPAWN_Y = 64;
     private static final int SPAWN_Z = 0;
     private static final int PLATFORM_RADIUS = 2;
+    private static final int SPAWN_SEARCH_RADIUS = 4;
 
     private DungeonService() {
     }
@@ -162,6 +163,10 @@ public final class DungeonService {
     private static BlockPos ensureArrivalPlatform(ServerLevel level) {
         DungeonSavedData savedData = DungeonSavedData.get(level);
         BlockPos spawnFeet = new BlockPos(SPAWN_X, SPAWN_Y, SPAWN_Z);
+        if (!savedData.areRoomsGenerated()
+                && DungeonGenerator.generate(level, spawnFeet.below())) {
+            savedData.markRoomsGenerated();
+        }
         if (!savedData.isArrivalPlatformInitialized()) {
             createArrivalPlatform(level, spawnFeet);
             savedData.markArrivalPlatformInitialized();
@@ -182,7 +187,7 @@ public final class DungeonService {
     }
 
     private static BlockPos findSafeSpawn(ServerLevel level, BlockPos preferredFeet) {
-        for (int radius = 0; radius <= PLATFORM_RADIUS; radius++) {
+        for (int radius = 0; radius <= SPAWN_SEARCH_RADIUS; radius++) {
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     if (Math.max(Math.abs(dx), Math.abs(dz)) != radius) continue;

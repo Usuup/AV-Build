@@ -37,6 +37,8 @@ public final class DungeonSavedData extends SavedData {
     private static final Codec<DungeonSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.BOOL.optionalFieldOf("arrival_platform_initialized", false)
                     .forGetter(data -> data.arrivalPlatformInitialized),
+            Codec.BOOL.optionalFieldOf("rooms_generated", false)
+                    .forGetter(data -> data.roomsGenerated),
             Codec.unboundedMap(Codec.STRING, ReturnLocation.CODEC)
                     .optionalFieldOf("return_locations", Map.of())
                     .forGetter(data -> Map.copyOf(data.returnLocations))
@@ -50,14 +52,16 @@ public final class DungeonSavedData extends SavedData {
     );
 
     private boolean arrivalPlatformInitialized;
+    private boolean roomsGenerated;
     private final Map<String, ReturnLocation> returnLocations = new HashMap<>();
 
     public DungeonSavedData() {
-        this(false, Map.of());
+        this(false, false, Map.of());
     }
 
-    private DungeonSavedData(boolean platformInitialized, Map<String, ReturnLocation> locations) {
+    private DungeonSavedData(boolean platformInitialized, boolean generated, Map<String, ReturnLocation> locations) {
         arrivalPlatformInitialized = platformInitialized;
+        roomsGenerated = generated;
         if (locations != null) returnLocations.putAll(locations);
     }
 
@@ -67,6 +71,17 @@ public final class DungeonSavedData extends SavedData {
 
     public boolean isArrivalPlatformInitialized() {
         return arrivalPlatformInitialized;
+    }
+
+    public boolean areRoomsGenerated() {
+        return roomsGenerated;
+    }
+
+    public void markRoomsGenerated() {
+        if (!roomsGenerated) {
+            roomsGenerated = true;
+            setDirty();
+        }
     }
 
     public void markArrivalPlatformInitialized() {

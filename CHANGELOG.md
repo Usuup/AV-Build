@@ -1,3 +1,12 @@
+## [3.0.0-A24] — Procedural Dungeon Rooms & Enchanted-Book Containers
+
+- Added one-time 5×5 Dungeon room generation using the 13 authored 9×9×9 templates and the three 18×9×18 special-room templates.
+- Room selection uses weighted chances; the guaranteed normal arrival room preserves a predictable safe starting point, while large special rooms have an independent low chance and occupy a 2×2 room footprint.
+- Detected container block entities are populated with 1–3 random enchanted books without replacing authored non-empty slots. The book pool includes vanilla Minecraft and ArcaneVault enchantments, with a random valid enchantment level.
+- Persisted the room-generation completion flag with an optional SavedData codec field so existing A23 worlds migrate safely and do not regenerate rooms on later visits.
+- Expanded the arrival safe-position search to cover the full 9×9 start room. The existing darkness, dimension settings, access commands, and Void Arena remain unchanged.
+- Added GameTests for all 16 template dimensions, arrival-room placement, and enchanted-book container loot.
+
 ## [3.0.0-A23] — Dedicated Dungeon Dimension Foundation
 
 - Added the always-enabled `arcanevault:dungeon` dimension to the existing ArcaneVault dimensions data pack and the normal world preset, preserving the existing Void Arena dimension and pack ID.

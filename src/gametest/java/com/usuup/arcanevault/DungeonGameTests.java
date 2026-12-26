@@ -8,6 +8,13 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.presets.WorldPreset;
@@ -62,6 +69,65 @@ public final class DungeonGameTests {
         DungeonService.createArrivalPlatformForGameTest(level, feet);
         helper.assertTrue(level.getBlockState(feet.below()).is(Blocks.STONE),
                 "An existing solid room floor must never be overwritten by the temporary platform.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonRoomTemplatesArePresentWithTheirAuthoredDimensions(GameTestHelper helper) {
+        StructureTemplateManager manager = helper.getLevel().getServer().getStructureTemplateManager();
+        for (String name : DungeonGenerator.smallRoomNamesForGameTest()) {
+            StructureTemplate template = manager.get(Identifier.fromNamespaceAndPath(
+                    ArcaneVault.MOD_ID, "dungeon/9x9x9/" + name)).orElse(null);
+            helper.assertTrue(template != null, "Missing 9x9x9 Dungeon room template: " + name);
+            helper.assertTrue(template.getSize().getX() == 9 && template.getSize().getY() == 9
+                            && template.getSize().getZ() == 9,
+                    "Unexpected dimensions for 9x9x9 Dungeon room: " + name);
+        }
+        for (String name : DungeonGenerator.largeRoomNamesForGameTest()) {
+            StructureTemplate template = manager.get(Identifier.fromNamespaceAndPath(
+                    ArcaneVault.MOD_ID, "dungeon/18x9x18/" + name)).orElse(null);
+            helper.assertTrue(template != null, "Missing 18x9x18 Dungeon room template: " + name);
+            helper.assertTrue(template.getSize().getX() == 18 && template.getSize().getY() == 9
+                            && template.getSize().getZ() == 18,
+                    "Unexpected dimensions for 18x9x18 Dungeon room: " + name);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonGeneratorPlacesSafeArrivalRoom(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos floor = helper.absolutePos(new BlockPos(8, 1, 8));
+        helper.assertTrue(DungeonGenerator.generateForGameTest(level, floor),
+                "The Dungeon generator must place the guaranteed normal arrival room.");
+        helper.assertTrue(level.getBlockState(floor).isSolidRender(),
+                "The arrival room must provide a solid floor at its center.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonContainersReceiveRandomEnchantedBooks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos chestPos = helper.absolutePos(new BlockPos(5, 1, 5));
+        level.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), 3);
+        helper.assertTrue(level.getBlockEntity(chestPos) instanceof Container,
+                "A placed chest must expose a Container block entity.");
+
+        int placed = DungeonGenerator.fillContainerForGameTest(level, chestPos, level.getRandom());
+        Container container = (Container) level.getBlockEntity(chestPos);
+        helper.assertTrue(placed > 0, "An empty Dungeon container must receive at least one enchanted book.");
+
+        boolean foundValidBook = false;
+        for (int slot = 0; slot < container.getContainerSize(); slot++) {
+            ItemStack stack = container.getItem(slot);
+            if (stack.is(Items.ENCHANTED_BOOK)
+                    && !stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty()) {
+                foundValidBook = true;
+                break;
+            }
+        }
+        helper.assertTrue(foundValidBook,
+                "Generated loot must be an enchanted book with a stored vanilla or ArcaneVault enchantment.");
         helper.succeed();
     }
 }
