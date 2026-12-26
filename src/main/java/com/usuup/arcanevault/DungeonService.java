@@ -117,6 +117,17 @@ public final class DungeonService {
             source.sendFailure(Component.literal("Your saved return dimension is not available."));
             return 0;
         }
+        long dungeonPlayers = source.getServer().getPlayerList().getPlayers().stream()
+                .filter(candidate -> candidate.isAlive() && candidate.level().dimension().equals(DungeonDimensions.DUNGEON))
+                .count();
+        if (dungeonPlayers <= 1L) {
+            if (!DungeonResetService.beginLastPlayerExit(dungeon, player, destination)) {
+                source.sendFailure(Component.literal("Could not start the Dungeon reset safely."));
+                return 0;
+            }
+            source.sendSuccess(() -> Component.literal("Dungeon reset started. You will return automatically when it finishes."), false);
+            return 1;
+        }
         boolean teleported = player.teleportTo(destinationLevel, destination.x(), destination.y(), destination.z(),
                 Set.of(), destination.yaw(), destination.pitch(), true);
         if (!teleported) {
@@ -131,6 +142,7 @@ public final class DungeonService {
     /** Creates only the small immediate arrival platform; the room group is queued separately. */
     private static BlockPos ensureArrivalPlatform(ServerLevel level) {
         BlockPos spawnFeet = new BlockPos(SPAWN_X, SPAWN_Y, SPAWN_Z);
+        DungeonGenerator.ensureStaticSpawnRoom(level);
         if (!level.getBlockState(spawnFeet.below()).isSolidRender()) {
             createArrivalPlatform(level, spawnFeet);
         }

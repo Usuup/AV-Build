@@ -18,7 +18,7 @@ public final class OathstrikeHud {
 
     private static void extract(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
         Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.player == null || minecraft.level == null || !OathstrikeHudState.isVisible()
+        if (minecraft.player == null || minecraft.level == null || DungeonResetHudState.isVisible() || !OathstrikeHudState.isVisible()
                 || OathstrikeEnchantment.getLevel(minecraft.player.getMainHandItem()) < 3) {
             return;
         }

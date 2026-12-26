@@ -17,6 +17,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
+import java.util.Set;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.dimension.LevelStem;
 import net.minecraft.world.level.levelgen.presets.WorldPreset;
@@ -252,6 +253,39 @@ public final class DungeonGameTests {
         DungeonSessionService.reconcileOccupancyForGameTest(level, 0);
         helper.assertTrue(state.sessionId() == resetSession,
                 "Repeated empty ticks must not increment sessionId more than once.");
+        DungeonGenerationQueue.clearForGameTest(level);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonSpawnRoomAndDoorwaysUsePermanentVanillaGeometry(GameTestHelper helper) {
+        helper.assertTrue(DungeonGenerator.isStaticSpawnRoomPosition(new BlockPos(0, 64, 0)),
+                "The central 9x9 normal room must be reserved as the permanent Dungeon spawn room.");
+        helper.assertTrue(!DungeonGenerator.isStaticSpawnRoomPosition(new BlockPos(5, 64, 0)),
+                "Adjacent randomized rooms must remain outside the static spawn footprint.");
+        helper.assertTrue(DungeonGenerator.edgeOpen(12345L, 1, 0, 1),
+                "The permanent spawn room must retain its fixed east exit to the adjacent room.");
+        helper.assertTrue(DungeonGenerator.DOOR_HEIGHT == 2,
+                "Randomized room connections must be standard two-block-high doorways.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonResetQueueLockCancelsPartialGeneration(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        DungeonGenerationQueue.clearForGameTest(level);
+        DungeonSavedData state = DungeonSavedData.get(level);
+        DungeonGenerationQueue.startForGameTest(level, 12, -8);
+        Set<Long> cells = DungeonGenerationQueue.cancelForResetAndGetCells(level);
+        helper.assertTrue(DungeonGenerationQueue.isResetLockedForGameTest(level),
+                "Reset must pause further generation while rooms are being cleared.");
+        helper.assertTrue(!DungeonGenerationQueue.isActiveForGameTest(level)
+                        && cells.contains(DungeonSavedData.packCell(12, -8))
+                        && cells.contains(DungeonSavedData.packCell(13, -7)),
+                "A partially generated group must contribute all four cells to the reset target.");
+        DungeonGenerationQueue.finishReset(level);
+        helper.assertTrue(!DungeonGenerationQueue.isResetLockedForGameTest(level),
+                "Generation must resume only after reset completion.");
         DungeonGenerationQueue.clearForGameTest(level);
         helper.succeed();
     }

@@ -12,9 +12,11 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /** Deduplicated, player-radius-limited and tick-budgeted Dungeon generation queue. */
 public final class DungeonGenerationQueue {
@@ -24,6 +26,7 @@ public final class DungeonGenerationQueue {
         final Map<Long, PendingGroup> pending = new HashMap<>();
         GroupWork active;
         long observedSessionId = Long.MIN_VALUE;
+        boolean resetLocked;
     }
     private static final Map<ServerLevel, QueueState> STATES = new java.util.WeakHashMap<>();
     private static QueueState state(ServerLevel level) { return STATES.computeIfAbsent(level, ignored -> new QueueState()); }
@@ -46,6 +49,7 @@ public final class DungeonGenerationQueue {
         QueueState queue = state(level);
         DungeonSavedData saved = DungeonSavedData.get(level);
         long sessionId = saved.sessionId();
+        if (queue.resetLocked) return;
         if (queue.observedSessionId != sessionId) {
             queue.observedSessionId = sessionId;
             if (queue.active != null && queue.active.sessionId() != sessionId) queue.active = null;
@@ -197,6 +201,25 @@ public final class DungeonGenerationQueue {
         return best;
     }
 
+    static Set<Long> cancelForResetAndGetCells(ServerLevel level) {
+        QueueState queue = state(level);
+        Set<Long> cells = new HashSet<>(DungeonSavedData.get(level).cellSessionStamps().keySet());
+        if (queue.active != null) {
+            for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++)
+                cells.add(DungeonSavedData.packCell(queue.active.x() + dx, queue.active.z() + dz));
+        }
+        queue.resetLocked = true;
+        queue.pending.clear();
+        queue.active = null;
+        return cells;
+    }
+    static void finishReset(ServerLevel level) {
+        QueueState queue = state(level);
+        queue.active = null;
+        queue.resetLocked = false;
+    }
+    static boolean isResetLockedForGameTest(ServerLevel level) { return state(level).resetLocked; }
+
     static void resetForSession(ServerLevel level, DungeonSavedData state) {
         QueueState queue = state(level);
         queue.pending.clear();
@@ -216,7 +239,7 @@ public final class DungeonGenerationQueue {
         return state(level).pending.containsKey(DungeonSavedData.packCell(x, z));
     }
     static boolean enqueueForGameTest(ServerLevel level, int x, int z, boolean priority) { return enqueue(level, x, z, priority); }
-    static void clearForGameTest(ServerLevel level) { QueueState queue = state(level); queue.pending.clear(); queue.active = null; queue.observedSessionId = Long.MIN_VALUE; }
+    static void clearForGameTest(ServerLevel level) { QueueState queue = state(level); queue.pending.clear(); queue.active = null; queue.resetLocked = false; queue.observedSessionId = Long.MIN_VALUE; }
     static boolean isActiveForGameTest(ServerLevel level) { return state(level).active != null; }
     static String activePhaseForGameTest(ServerLevel level) { QueueState queue = state(level); return queue.active == null ? "" : queue.active.builder().phaseName(); }
 }
