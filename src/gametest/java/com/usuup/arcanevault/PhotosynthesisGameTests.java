@@ -1,4 +1,5 @@
 package com.usuup.arcanevault;
+import java.lang.reflect.Method;
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.server.level.ServerPlayer;
@@ -72,5 +73,9 @@ public final class PhotosynthesisGameTests implements CustomTestMethodInvoker {
         PhotosynthesisService.tickPlayerForGameTest(player,true);
         h.assertTrue(player.getHealth()==10.0F,"Leaving direct sunlight must reset the 30-second timer");
         h.succeed();
+    }
+    @Override
+    public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
+        method.invoke(this, helper);
     }
 }
