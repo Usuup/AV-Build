@@ -787,6 +787,7 @@ def validate_talent_tree(root: Path) -> None:
         "resource": "minecraft:wheat",
         "support": "minecraft:honey_bottle",
         "utility": "minecraft:repeater",
+        "survival": "minecraft:sunflower",
     }
     category_descriptions = {
         "offensive": "daya serang",
@@ -796,6 +797,7 @@ def validate_talent_tree(root: Path) -> None:
         "utility": "Kemudahan mekanik",
         "exploration": "Navigasi dunia",
         "resource": "Perolehan, penggandaan",
+        "survival": "Adaptasi terhadap alam",
     }
 
     for branch, (title, color) in main_talents.items():
@@ -814,7 +816,10 @@ def validate_talent_tree(root: Path) -> None:
         require("Penanda jalur" in main_description and "Efek:" in main_description,
                 f"{path}: main Talent must explain its effect and marker role")
 
-        for category, icon_id in category_icons.items():
+        branch_category_icons = dict(category_icons)
+        if branch != "passive":
+            branch_category_icons.pop("survival")
+        for category, icon_id in branch_category_icons.items():
             category_path = base / branch / f"{category}.json"
             category_data = require_object(load_json(category_path), str(category_path))
             require(category_data.get("parent") == f"arcanevault:talent_tree/{branch}",
@@ -823,7 +828,8 @@ def validate_talent_tree(root: Path) -> None:
                                               f"{category_path}.display")
             category_title = require_component_array(
                 category_display.get("title"), f"{category_path}.display.title")
-            require(category_title == category.title(),
+            expected_category_title = "Nature & Survival" if category == "survival" else category.title()
+            require(category_title == expected_category_title,
                     f"{category_path}: incorrect Sub Talent title")
             require(category_display["title"][0].get("color") == "#9AD1FF"
                     and category_display["title"][0].get("bold") is True,
