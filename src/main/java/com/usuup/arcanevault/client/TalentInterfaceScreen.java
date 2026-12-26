@@ -71,6 +71,7 @@ public final class TalentInterfaceScreen extends Screen {
     private final Map<AdvancementNode, TalentFamily> familyByRoot = new HashMap<>();
     private final Map<AdvancementNode, NodeIconButton> nodeButtons = new HashMap<>();
     private final Map<AdvancementNode, List<TierPillButton>> tierButtons = new HashMap<>();
+    private final Map<AdvancementNode, List<TierPillButton>> detailTierButtons = new HashMap<>();
     private final List<MainTabButton> mainTabButtons = new ArrayList<>();
     private final List<SectionLayout> sectionLayouts = new ArrayList<>();
 
@@ -1052,7 +1053,7 @@ public final class TalentInterfaceScreen extends Screen {
             }finally{graphics.pose().popMatrix();}
             advanceProgressAnimation();
             int total=Math.max(1,totalCriteria(selected)),done=isUnlocked(selected)?total:Math.min(total,completedCriteria(selected));
-            int percent=Math.round(displayProgress*100.0F),barX=bx+6,barY=progressY+42,barW=bw-12;
+            int percent=(int)Math.round(displayProgress*100.0D),barX=bx+6,barY=progressY+42,barW=bw-12;
             graphics.fill(barX,barY,barX+barW,barY+4,0xFF2A303C);
             int fillW=Math.max(0,Math.min(barW,Math.round(barW*(float)displayProgress)));
             if(fillW>0)graphics.fill(barX,barY,barX+fillW,barY+4,displayProgress>=0.999F?STATUS_UNLOCKED:GOLD);
