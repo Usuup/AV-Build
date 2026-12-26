@@ -101,7 +101,7 @@ public final class PhotosynthesisService {
 
     private static boolean isInDirectSunlight(ServerPlayer player) {
         if (player == null || !(player.level() instanceof ServerLevel level)
-                || !level.isDay() || level.isRaining()) return false;
+                || (level.getDayTime() % 24000L) >= 12000L || level.isRaining()) return false;
         BlockPos pos = player.blockPosition();
         return level.canSeeSky(pos) && level.getBrightness(LightLayer.SKY, pos) >= 15;
     }

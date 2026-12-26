@@ -163,7 +163,6 @@ public final class TalentUnlockClientActions {
 
     private static boolean isAdvancementUnlocked(Identifier id) {
         if (id == null) return false;
-        if (synchronizedUnlockedTalentIds.contains(id.toString())) return true;
         var connection = Minecraft.getInstance().getConnection();
         if (connection == null) return false;
         for (var node : connection.getAdvancements().tree().nodes()) {
