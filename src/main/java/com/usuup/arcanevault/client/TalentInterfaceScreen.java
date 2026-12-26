@@ -114,6 +114,7 @@ public final class TalentInterfaceScreen extends Screen {
 
     private enum Filter { ALL, LOCKED, UNLOCKED }
     private enum MainFilter { ALL, SKILL, ABILITY, PASSIVE }
+    private enum NodeStatus { UNLOCKED, AVAILABLE, LOCKED }
     private record TalentFamily(AdvancementNode root, AdvancementNode main, AdvancementNode sub,
                                 String mainId, String title, List<AdvancementNode> tiers,
                                 List<AdvancementNode> members) {}
@@ -348,7 +349,13 @@ public final class TalentInterfaceScreen extends Screen {
             TalentFamily family=familyByRoot.get(node);
             if(!family.tiers().isEmpty()){
                 ArrayList<TierPillButton> cards=new ArrayList<>(),details=new ArrayList<>();int count=family.tiers().size();
-                int cw=Math.max(8,Math.min(20,(cardWidth-40-48-10-(count-1)*3)/Math.max(1,count)));
+                Font font = Minecraft.getInstance().font;
+                int maxStatusTextWidth = Math.max(
+                        font.width(Component.translatable("gui.arcanevault.talents.status_unlocked")),
+                        Math.max(font.width(Component.translatable("gui.arcanevault.talents.status_available")),
+                                font.width(Component.translatable("gui.arcanevault.talents.status_locked"))));
+                int tierSpace = Math.max(1, cardWidth - 40 - Math.round(maxStatusTextWidth * 0.70F) - 4);
+                int cw=Math.max(1,Math.min(20,(tierSpace-(count-1)*3)/Math.max(1,count)));
                 int dw=Math.max(18,Math.min(26,(detailWidth-24-(count-1)*3)/Math.max(1,count)));
                 for(int i=0;i<count;i++){
                     cards.add(addRenderableWidget(new TierPillButton(family,family.tiers().get(i),i,cw,false)));
@@ -445,9 +452,11 @@ public final class TalentInterfaceScreen extends Screen {
                 int cardX = getX();
                 int cardY = getY();
                 int right = cardX + cardWidth;
+                int cardRight = right;
                 int bottom = cardY + CARD_HEIGHT;
                 boolean selectedFamily = family.members().stream().anyMatch(member -> member.holder().equals(selected));
-                int border = isSuccessActive(family) ? STATUS_UNLOCKED : selectedFamily ? SELECTED_VIOLET : familyStatusColor(family);
+                NodeStatus cardStatus = selectedFamily ? selectedStatus() : familyStatus(family);
+                int border = isSuccessActive(family) ? STATUS_UNLOCKED : selectedFamily ? SELECTED_VIOLET : statusColor(cardStatus);
                 graphics.blitSprite(RenderPipelines.GUI_TEXTURED, CARD_SPRITE,
                         cardX, cardY, cardWidth, CARD_HEIGHT);
                 graphics.fill(cardX, cardY, right, bottom, selectedFamily ? SELECTED_VIOLET_FILL : blendColor(CARD_FILL, 0xFF242A35, hoverAmount));
@@ -476,27 +485,36 @@ public final class TalentInterfaceScreen extends Screen {
                 if (!icon.isEmpty()) graphics.item(icon, x + 5, y + 5);
 
                 Font f = Minecraft.getInstance().font;
-                int textX = cardX + 40;
-                Component status = Component.translatable(familyStatusKey(family));
-                int statusWidth = Math.min(48, Math.max(34, (int) Math.ceil(f.width(status) * 0.72F) + 8));
-                int statusX = cardX + cardWidth - statusWidth - 5, statusY = cardY + 30;
+                int textStartX = cardX + 40;
+                String title = family.title();
+                float titleScale = 0.85f;
+                int maxTitleUnscaled = (int) ((cardRight - textStartX - 2) / titleScale);
+                if (f.width(title) > maxTitleUnscaled) {
+                    title = f.plainSubstrByWidth(title, Math.max(0, maxTitleUnscaled - f.width("..."))) + "...";
+                }
                 graphics.pose().pushMatrix();
-                graphics.pose().translate(textX, cardY + 5);
-                graphics.pose().scale(0.88F, 0.88F);
+                graphics.pose().translate(textStartX, cardY + 5);
+                graphics.pose().scale(titleScale, titleScale);
                 try {
-                    graphics.text(f, Component.literal(family.title()), 0, 0, GOLD, false);
+                    graphics.text(f, Component.literal(title), 0, 0, GOLD, false);
                 } finally {
                     graphics.pose().popMatrix();
                 }
                 graphics.text(f, Component.literal(ellipsize(nodeSummary(family.root()), f, Math.max(1, cardWidth - 48))),
-                        textX, cardY + 18, MUTED, false);
-                graphics.fill(statusX, statusY, statusX + statusWidth, statusY + 11, 0xD0202630);
-                graphics.outline(statusX, statusY, statusWidth, 11, familyStatusColor(family));
+                        textStartX, cardY + 18, MUTED, false);
+
+                String statusText = Component.translatable(statusKey(cardStatus)).getString();
+                int statusBadgeX = cardRight - Math.round(f.width(statusText) * 0.70f);
+                int statusBadgeY = cardY + CARD_HEIGHT - 11;
+                int statusColor = statusColor(cardStatus);
+                graphics.fill(statusBadgeX - 3, statusBadgeY - 2, cardRight - 3, statusBadgeY + 9, 0xD0202630);
+                graphics.outline(statusBadgeX - 3, statusBadgeY - 2,
+                        cardRight - statusBadgeX, 11, statusColor);
                 graphics.pose().pushMatrix();
-                graphics.pose().translate(statusX + statusWidth / 2.0F, 0.0F);
-                graphics.pose().scale(0.72F, 0.72F);
+                graphics.pose().translate(statusBadgeX, 0.0F);
+                graphics.pose().scale(0.70f, 0.70f);
                 try {
-                    graphics.centeredText(f, status, 0, statusY + 3, familyStatusColor(family));
+                    graphics.text(f, Component.literal(statusText), 0, statusBadgeY, statusColor, false);
                 } finally {
                     graphics.pose().popMatrix();
                 }
@@ -664,6 +682,15 @@ public final class TalentInterfaceScreen extends Screen {
             List<TierPillButton> pills = tierButtons.getOrDefault(root, List.of());
             int pillWidth = pills.isEmpty() ? 0 : pills.get(0).pillWidth;
             int pillX = position[0] + 40;
+            int pillRightLimit = position[0] + cardWidth - 4;
+            if (!pills.isEmpty()) {
+                Font f = Minecraft.getInstance().font;
+                int maxStatusWidth = Math.max(
+                        f.width(Component.translatable("gui.arcanevault.talents.status_unlocked")),
+                        Math.max(f.width(Component.translatable("gui.arcanevault.talents.status_available")),
+                                f.width(Component.translatable("gui.arcanevault.talents.status_locked"))));
+                pillRightLimit -= Math.round(maxStatusWidth * 0.70F);
+            }
             int pillY = position[1] + 30;
             for (TierPillButton pill : pills) {
                 pill.setX(pillX);
@@ -769,41 +796,58 @@ public final class TalentInterfaceScreen extends Screen {
         return TalentUnlockClientActions.evaluate(node.holder(), parentUnlocked, parentTitle(node));
     }
 
-    private boolean isAvailable(AdvancementNode node) {
-        if (isUnlocked(node.holder())) return false;
-        if (TalentUnlockClientActions.isManualUnlockNode(node.holder().id())) {
-            return requirementStatus(node).canUnlock();
-        }
-        AdvancementNode parent = node.parent();
-        return parent == null || isStructuralCategory(parent) || isUnlocked(parent.holder());
+    private NodeStatus effectiveStatus(AdvancementNode node) {
+        if (node == null) return NodeStatus.LOCKED;
+        if (isUnlocked(node.holder())) return NodeStatus.UNLOCKED;
+        if (TalentUnlockClientActions.isManualUnlockNode(node.holder().id())
+                && requirementStatus(node).canUnlock()) return NodeStatus.AVAILABLE;
+        return NodeStatus.LOCKED;
+    }
+
+    private NodeStatus selectedStatus() {
+        return selected == null ? NodeStatus.LOCKED : effectiveStatus(findNode(selected));
+    }
+
+    private String statusKey(NodeStatus status) {
+        return switch (status) {
+            case UNLOCKED -> "gui.arcanevault.talents.status_unlocked";
+            case AVAILABLE -> "gui.arcanevault.talents.status_available";
+            case LOCKED -> "gui.arcanevault.talents.status_locked";
+        };
+    }
+
+    private int statusColor(NodeStatus status) {
+        return switch (status) {
+            case UNLOCKED -> STATUS_UNLOCKED;
+            case AVAILABLE -> STATUS_AVAILABLE;
+            case LOCKED -> STATUS_LOCKED;
+        };
     }
 
     private String statusKey(AdvancementNode node) {
-        if (isUnlocked(node.holder())) return "gui.arcanevault.talents.status_unlocked";
-        if (isAvailable(node)) return "gui.arcanevault.talents.status_available";
-        return "gui.arcanevault.talents.status_locked";
+        return statusKey(effectiveStatus(node));
     }
 
     private int statusColor(AdvancementNode node) {
-        if (isUnlocked(node.holder())) return STATUS_UNLOCKED;
-        if (isAvailable(node)) return STATUS_AVAILABLE;
-        return STATUS_LOCKED;
+        return statusColor(effectiveStatus(node));
+    }
+
+    private NodeStatus familyStatus(TalentFamily family) {
+        if (family.members().stream().anyMatch(member -> effectiveStatus(member) == NodeStatus.UNLOCKED)) {
+            return NodeStatus.UNLOCKED;
+        }
+        if (family.members().stream().anyMatch(member -> effectiveStatus(member) == NodeStatus.AVAILABLE)) {
+            return NodeStatus.AVAILABLE;
+        }
+        return NodeStatus.LOCKED;
     }
 
     private String familyStatusKey(TalentFamily family) {
-        if (family.members().stream().anyMatch(member -> isUnlocked(member.holder()))) {
-            return "gui.arcanevault.talents.status_unlocked";
-        }
-        if (family.members().stream().anyMatch(this::isAvailable)) {
-            return "gui.arcanevault.talents.status_available";
-        }
-        return "gui.arcanevault.talents.status_locked";
+        return statusKey(familyStatus(family));
     }
 
     private int familyStatusColor(TalentFamily family) {
-        if (family.members().stream().anyMatch(member -> isUnlocked(member.holder()))) return STATUS_UNLOCKED;
-        if (family.members().stream().anyMatch(this::isAvailable)) return STATUS_AVAILABLE;
-        return STATUS_LOCKED;
+        return statusColor(familyStatus(family));
     }
 
     private int completedCriteria(AdvancementHolder holder) {
@@ -878,18 +922,22 @@ public final class TalentInterfaceScreen extends Screen {
             return;
         }
 
-        TalentUnlockClientActions.RequirementStatus requirements = requirementStatus(node);
+        NodeStatus effectiveStatus = effectiveStatus(node);
         boolean awaitingServer = pendingUnlockTarget != null;
-        unlockButton.active = !awaitingServer;
+        unlockButton.active = !awaitingServer && effectiveStatus == NodeStatus.AVAILABLE;
         unlockButton.setMessage(Component.literal(awaitingServer ? "UNLOCKING..."
-                : requirements.canUnlock() ? "UNLOCK" : "LOCKED"));
+                : effectiveStatus == NodeStatus.AVAILABLE ? "UNLOCK"
+                : effectiveStatus == NodeStatus.UNLOCKED ? "UNLOCKED" : "LOCKED"));
     }
 
     private void requestSelectedUnlock() {
         if (selected == null || pendingUnlockTarget != null || isUnlocked(selected)) return;
         AdvancementNode node = findNode(selected);
-        if (node == null || !TalentUnlockClientActions.isManualUnlockNode(selected.id())) return;
-        if (!requirementStatus(node).canUnlock()) { triggerRejectedUnlock(); return; }
+        if (node == null || effectiveStatus(node) != NodeStatus.AVAILABLE
+                || !TalentUnlockClientActions.isManualUnlockNode(selected.id())) {
+            if (node != null && effectiveStatus(node) == NodeStatus.LOCKED) triggerRejectedUnlock();
+            return;
+        }
         if (!TalentUnlockClientActions.request(selected)) { triggerRejectedUnlock(); return; }
 
         playUiClick(1.0F);
@@ -1026,9 +1074,10 @@ public final class TalentInterfaceScreen extends Screen {
         float t=Math.min(1.0F,Math.max(0.0F,(System.currentTimeMillis()-detailAnimStartedAt)/150.0F));
         graphics.pose().pushMatrix();graphics.pose().translate(4.0F*(1.0F-easeOut(t)),0.0F);
         try{
-            Component status=Component.translatable(statusKey(node));int sw=Math.min(Math.max(54,f.width(status)+14),Math.max(54,detailWidth-28));
+            NodeStatus effectiveStatus = effectiveStatus(node);
+            Component status=Component.translatable(statusKey(effectiveStatus));int sw=Math.min(Math.max(54,f.width(status)+14),Math.max(54,detailWidth-28));
             int sx=detailX+detailWidth-sw-12,sy=detailY+5;graphics.fill(sx,sy,sx+sw,sy+15,0xFF202630);
-            graphics.outline(sx,sy,sw,15,statusColor(node));graphics.centeredText(f,status,sx+sw/2,sy+4,statusColor(node));
+            graphics.outline(sx,sy,sw,15,statusColor(effectiveStatus));graphics.centeredText(f,status,sx+sw/2,sy+4,statusColor(effectiveStatus));
             ItemStack icon=selected.value().display().map(d->d.icon().create()).orElse(ItemStack.EMPTY);int ix=detailX+12,iy=detailY+28;
             graphics.blitSprite(RenderPipelines.GUI_TEXTURED,SLOT_SPRITE,ix,iy,36,36);graphics.fill(ix+1,iy+1,ix+35,iy+35,NODE_FILL);
             graphics.outline(ix,iy,36,36,statusColor(node));if(!icon.isEmpty())graphics.item(icon,ix+10,iy+10);
@@ -1097,11 +1146,13 @@ public final class TalentInterfaceScreen extends Screen {
 
         private void extractChromeOverlay(GuiGraphicsExtractor graphics) {
         drawFrameOrnaments(graphics,panelX,panelY,panelWidth,panelHeight);
-        if(unlockButton==null)return;boolean unlocked=selected!=null&&isUnlocked(selected);AdvancementNode node=selected==null?null:findNode(selected);
-        boolean locked=!unlocked&&(node==null||!TalentUnlockClientActions.isManualUnlockNode(selected.id())||!requirementStatus(node).canUnlock());
+        if(unlockButton==null)return;
+        NodeStatus effectiveStatus = selectedStatus();
+        boolean unlocked = effectiveStatus == NodeStatus.UNLOCKED;
+        boolean locked = effectiveStatus == NodeStatus.LOCKED;
         int x=unlockButton.getX()+unlockButtonShakeOffset(),y=unlockButton.getY();
         int fill=locked?(unlockButton.isHovered()?0xFF351B24:LOCKED_BUTTON_FILL):unlocked?0xFF14291E:0xFF202719;
-        int border=isRejectionActiveForSelected()?0xFFFB7185:isSuccessActiveForSelected()||unlocked?STATUS_UNLOCKED:locked?LOCKED_BUTTON_BORDER:GOLD;
+        int border=isRejectionActiveForSelected()?0xFFFB7185:isSuccessActiveForSelected()||unlocked?STATUS_UNLOCKED:locked?LOCKED_BUTTON_BORDER:STATUS_AVAILABLE;
         int text=locked?LOCKED_BUTTON_TEXT:unlocked?STATUS_UNLOCKED:GOLD;
         graphics.fill(x,y,x+unlockButton.getWidth(),y+unlockButton.getHeight(),fill);graphics.outline(x,y,unlockButton.getWidth(),unlockButton.getHeight(),border);
         drawScaledCenteredText(graphics,unlockButton.getMessage(),x+unlockButton.getWidth()/2,y+5,unlockButton.getWidth()-10,text);
