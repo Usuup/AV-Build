@@ -33,7 +33,7 @@
   "message.arcanevault.alveus.requires_leyline": "At least one Leyline-enchanted item is required.",
   "message.arcanevault.photosynthesis.unlocked": "Photosynthesis unlocked! The global crop growth bonus is now active.",
   "message.arcanevault.photosynthesis.already_unlocked": "Photosynthesis is already unlocked.",
-  "message.arcanevault.photosynthesis.requires_riftvault": "Photosynthesis requires Riftvault I."
+  "message.arcanevault.photosynthesis.requires_riftvault": "Photosynthesis requires Riftvault I.",
   "tooltip.arcanevault.oathstrike.samsara.title": "Samsara",
   "tooltip.arcanevault.oathstrike.samsara.sync": "Progress: waiting for server sync",
   "tooltip.arcanevault.oathstrike.samsara.karma": "stack : %s/%s",
