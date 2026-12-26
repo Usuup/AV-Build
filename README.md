@@ -199,3 +199,6 @@ The Sanctuary structure set uses vanilla `random_spread` placement and a vanilla
 Gate-marker detection transforms `minecraft:crying_obsidian` positions from the rotated template and selects the marker nearest the Sanctuary's three-dimensional center; it does not assume a fixed Y coordinate. Existing saved anchors remain supported for worlds created by the retired generator. On chunk load, support handling finds the lowest non-air block independently in each X/Z column, then fills only air below it with `minecraft:stone` until the first non-air block.
 
 The commands `/locate structure arcanevault:sanctuary` and `/arcanevault sanctuary locate` both use the vanilla structure registry. The mod command presents clickable coordinates using vanilla's `SuggestCommand` teleport suggestion.
+
+
+A20 release verification snapshot: `7e83d33c7e04df2900a1b2e32f4e485ae6c345ad`.
