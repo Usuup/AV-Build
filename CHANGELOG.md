@@ -1,3 +1,8 @@
+## [Unreleased] — Queue-owned builder session cancellation
+
+- Keep sessionId validation at the Dungeon queue boundary before every builder step; stale active work is discarded by the queue and reset transition.
+- Remove duplicate session-state checks inside the resumable GroupBuilder so the scheduler remains the single lifecycle authority.
+
 ## [Unreleased] — Dungeon queue and GameTest isolation
 
 - Scope pending/active generation queue state to each ServerLevel so separate worlds and GameTest dimensions cannot clear or cancel each other's work.

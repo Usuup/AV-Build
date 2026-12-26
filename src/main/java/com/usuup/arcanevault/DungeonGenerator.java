@@ -134,10 +134,7 @@ public final class DungeonGenerator {
         /** Advances at most one bounded phase step. Returns true only after all four stamps are committed. */
         public boolean step() {
             if (phase == Phase.DONE) return true;
-            if (phase == Phase.ABORTED || DungeonSavedData.get(level).sessionId() != sessionId) {
-                phase = Phase.ABORTED;
-                return false;
-            }
+            if (phase == Phase.ABORTED) return false;
             switch (phase) {
                 case CLEAR_ENTITIES -> {
                     int end = Math.min(entities.size(), entityIndex + ENTITY_DISCARDS_PER_STEP);
@@ -161,7 +158,7 @@ public final class DungeonGenerator {
                 case LOOT -> populateLoot();
                 case FINALIZE -> {
                     DungeonSavedData state = DungeonSavedData.get(level);
-                    if (state.sessionId() != sessionId) { phase = Phase.ABORTED; return false; }
+                    // The owning queue validates its sessionId before every step and discards stale builders.
                     for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) {
                         state.stampCell(anchorX + dx, anchorZ + dz);
                     }

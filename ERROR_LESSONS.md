@@ -2711,3 +2711,28 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - Treat SavedData and static service state as shared across concurrent GameTests. Use dimension-specific fixtures or unique state keys, and avoid test helpers that globally clear shared queues.
+
+## AV-063 — Keep session cancellation in the owning Dungeon queue
+
+1. **Gejala**
+   - Builder-only GameTests aborted immediately when DungeonSavedData session state was changed by another lifecycle test sharing the same test level.
+   - Production queue already tracks the sessionId on each active group and checks it before advancing work.
+
+2. **Akar masalah**
+   - GroupBuilder duplicated the queue's sessionId guard internally. That made direct builder fixtures depend on globally shared SavedData state even when the test was exercising only resumable phase progression.
+   - Session lifecycle ownership was split between the queue and the builder.
+
+3. **Perbaikan**
+   - Make DungeonGenerationQueue the sole owner of active-work lifecycle: compare the active GroupWork sessionId against DungeonSavedData before every tick step and clear active work on reset.
+   - Remove the duplicate SavedData session check from GroupBuilder. The queue cannot advance a stale builder, and finalization occurs only through that queue after the same-tick session check.
+
+4. **Verifikasi wajib**
+   - Verify a sessionId bump clears active and pending work before any further builder step.
+   - Verify staged builder tests complete without coupling to unrelated SavedData transitions.
+   - Run both Build and Fabric GameTests in release and test-100 profiles.
+
+5. **Hasil aktual**
+   - Queue-owned cancellation is implemented; CI re-verification pending.
+
+6. **Pencegahan**
+   - Give lifecycle ownership to one layer. Do not duplicate mutable session checks in both the scheduler and its resumable worker unless both have a distinct, tested responsibility.
