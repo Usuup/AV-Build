@@ -787,7 +787,7 @@ def validate_talent_tree(root: Path) -> None:
         "resource": "minecraft:wheat",
         "support": "minecraft:honey_bottle",
         "utility": "minecraft:repeater",
-        "survival": "minecraft:sunflower",
+        "global_passive": "minecraft:sunflower",
     }
     category_descriptions = {
         "offensive": "daya serang",
@@ -797,7 +797,7 @@ def validate_talent_tree(root: Path) -> None:
         "utility": "Kemudahan mekanik",
         "exploration": "Navigasi dunia",
         "resource": "Perolehan, penggandaan",
-        "survival": "Adaptasi terhadap alam",
+        "global_passive": "Efek pasif yang berlaku secara global",
     }
 
     for branch, (title, color) in main_talents.items():
@@ -818,7 +818,7 @@ def validate_talent_tree(root: Path) -> None:
 
         branch_category_icons = dict(category_icons)
         if branch != "passive":
-            branch_category_icons.pop("survival")
+            branch_category_icons.pop("global_passive")
         for category, icon_id in branch_category_icons.items():
             category_path = base / branch / f"{category}.json"
             category_data = require_object(load_json(category_path), str(category_path))
@@ -828,7 +828,7 @@ def validate_talent_tree(root: Path) -> None:
                                               f"{category_path}.display")
             category_title = require_component_array(
                 category_display.get("title"), f"{category_path}.display.title")
-            expected_category_title = "Nature & Survival" if category == "survival" else category.title()
+            expected_category_title = "Global Passive" if category == "global_passive" else category.title()
             require(category_title == expected_category_title,
                     f"{category_path}: incorrect Sub Talent title")
             require(category_display["title"][0].get("color") == "#9AD1FF"
@@ -843,6 +843,18 @@ def validate_talent_tree(root: Path) -> None:
             require("Penanda kategori; tidak memiliki syarat pembuka." in description
                     and category_descriptions[category].lower() in description.lower(),
                     f"{category_path}: missing category specialization or marker note")
+
+    global_passive_path = base / "passive" / "global_passive.json"
+    global_passive = require_object(load_json(global_passive_path), str(global_passive_path))
+    require(global_passive.get("parent") == "arcanevault:talent_tree/passive",
+            f"{global_passive_path}: Global Passive must be a Passive SubTalent")
+    photosynthesis_path = base / "passive" / "global_passive" / "photosynthesis.json"
+    photosynthesis = require_object(load_json(photosynthesis_path), str(photosynthesis_path))
+    require(photosynthesis.get("parent") == "arcanevault:talent_tree/passive/global_passive",
+            f"{photosynthesis_path}: Photosynthesis must be a child of Global Passive")
+    require(not (base / "passive" / "survival.json").exists()
+            and not (base / "passive" / "survival").exists(),
+            f"{base}: replaced Nature & Survival SubTalent must be removed")
 
     alveus_path = base / "skill" / "utility" / "alveus.json"
     require(alveus_path.is_file(), f"{base}: Alveus Talent node is missing")
