@@ -2826,7 +2826,7 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Mobs display the approved pipe-separated nameplate without replacing explicitly named entities.
 
 5. **Hasil aktual**
-   - Source implementation and regression GameTests are committed for AV-Build verification. Automated CI and manual in-client verification remain pending until the new source commit passes both release and test-100 profiles.
+   - AV-Build Build #1438 passed in release and test-100 profiles. Fabric GameTest #1284 passed 293/293 required tests in both release and test-100 profiles. Manual in-client verification of room visuals, player block restrictions, and mob griefing remains pending.
 
 6. **Jika hasil tidak sesuai**
    - Compare the generated room block-for-block with the matching NBT template; do not restore automatic door carving as a connectivity workaround.
