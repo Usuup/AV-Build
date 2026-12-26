@@ -1,5 +1,7 @@
 package com.usuup.arcanevault.mixin;
 
+import com.usuup.arcanevault.DungeonBlockProtectionService;
+
 import com.usuup.arcanevault.PlayerPlacedTreeData;
 import com.usuup.arcanevault.SmartMineSelectorService;
 import net.minecraft.world.InteractionResult;

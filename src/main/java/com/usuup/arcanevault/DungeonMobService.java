@@ -14,7 +14,7 @@ import net.minecraft.world.entity.MobCategory;
 
 import java.util.Locale;
 
-/** Vanilla-hostile mob rarity, elite label, and distance-level presentation for the UnboundDungeon. */
+/** Vanilla mob rarity, elite label, and distance-level presentation for the UnboundDungeon. */
 public final class DungeonMobService {
     private static final String APPLIED_TAG = "arcanevault_unbound_dungeon_mob";
     private static final int RARITY_ROLL_RANGE = 10_000;

@@ -4,7 +4,7 @@
 - Prevent players from breaking or placing BlockItems inside the UnboundDungeon while preserving normal block interaction outside it.
 - Scope mob-griefing and mob-owned projectile block-breaking suppression to entity ticks inside the UnboundDungeon without changing server-wide gamerules.
 - Refresh Blindness for five seconds every five seconds while players remain in the UnboundDungeon; preserve the existing Darkness pulse.
-- Add vanilla hostile-mob nameplates in the requested `name | type | level` format, with rarity colors (Common white, Uncommon green, Rare aqua, Epic light purple, Legendary gold, Mythic red), Normal/Elite type, and distance-based levels (one level per 256 horizontal blocks).
+- Add vanilla mob nameplates in the requested `name | type | level` format, with rarity colors (Common white, Uncommon green, Rare aqua, Epic light purple, Legendary gold, Mythic red), Normal/Elite type, and distance-based levels (one level per 256 horizontal blocks).
 - Add GameTests for authored-template fidelity, dimension-scoped protections, Blindness cadence, mob nameplate formatting, and the removal of the automatic door phase.
 - Preserve all 16 Dungeon NBT templates and all other protected structure assets unchanged.
 

@@ -2816,14 +2816,14 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Cancel player block breaking with PlayerBlockBreakEvents.BEFORE and reject player BlockItem placement only in the UnboundDungeon.
    - Track the entity currently ticking and override mob-griefing/projectile-block-breaking rule reads only for mobs and mob-owned projectiles ticking inside the UnboundDungeon. Never mutate the global gamerules.
    - Apply Blindness for 100 ticks and refresh it every 100 ticks while a player remains in the dimension; retain the existing Darkness schedule.
-   - Add vanilla hostile mob nameplates in the requested name | type | level format. Rarity is color-coded; Mythic uses red. Normal/Elite classification and level progression are shown without adding custom entity types or assets.
+   - Add vanilla mob nameplates in the requested name | type | level format. Rarity is color-coded; Mythic uses red. Normal/Elite classification and level progression are shown without adding custom entity types or assets.
 
 4. **Hasil yang seharusnya**
    - Every generated room, including Execution Room, Supply Rooms, and the permanent spawn room, matches its authored NBT openings exactly.
    - Players cannot break or place blocks in the UnboundDungeon; mobs cannot use vanilla mob-griefing or mob-owned projectile rules to destroy blocks there.
    - Other dimensions retain the server's original gamerule behavior.
    - Blindness refreshes every five seconds while the player remains in the UnboundDungeon.
-   - Hostile mobs display the approved pipe-separated nameplate without replacing explicitly named entities.
+   - Mobs display the approved pipe-separated nameplate without replacing explicitly named entities.
 
 5. **Hasil aktual**
    - Source implementation and regression GameTests are committed for AV-Build verification. Automated CI and manual in-client verification remain pending until the new source commit passes both release and test-100 profiles.
