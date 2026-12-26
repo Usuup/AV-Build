@@ -45,7 +45,7 @@ public final class DungeonGameTests {
 
     @GameTest
     public void dungeonArrivalPlatformProvidesSafeTwoBlockHeadroom(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
+        ServerLevel level = helper.getLevel().getServer().getLevel(Level.NETHER);
         BlockPos feet = helper.absolutePos(new BlockPos(10, 64, 10));
         level.setBlock(feet.below(), Blocks.AIR.defaultBlockState(), 3);
         level.setBlock(feet, Blocks.AIR.defaultBlockState(), 3);
@@ -92,7 +92,7 @@ public final class DungeonGameTests {
 
     @GameTest(maxTicks = 1200)
     public void dungeonGeneratorBuildsArrivalRoomAcrossMultipleTicks(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel().getServer().getLevel(Level.NETHER);
+        ServerLevel level = helper.getLevel();
         loadGroupChunks(level, 0, 0);
         DungeonSavedData state = DungeonSavedData.get(level);
         DungeonGenerator.GroupBuilder builder =
@@ -139,7 +139,7 @@ public final class DungeonGameTests {
 
     @GameTest(maxTicks = 1200)
     public void unboundedDungeonGridSupportsNegativeAndFarCoordinates(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel().getServer().getLevel(Level.END);
+        ServerLevel level = helper.getLevel();
         int cellX = 7, cellZ = -9;
         int anchorX = Math.floorDiv(cellX, 2) * 2;
         int anchorZ = Math.floorDiv(cellZ, 2) * 2;
@@ -172,7 +172,7 @@ public final class DungeonGameTests {
 
     @GameTest
     public void dungeonSessionOccupancyTransitionResetsExactlyOnce(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel().getServer().getLevel(DungeonDimensions.DUNGEON);
+        ServerLevel level = helper.getLevel().getServer().getLevel(Level.NETHER);
         DungeonSavedData state = DungeonSavedData.get(level);
         long before = state.sessionId();
         DungeonSessionService.reconcileOccupancyForGameTest(level, 2);
@@ -190,8 +190,7 @@ public final class DungeonGameTests {
 
     @GameTest
     public void dungeonChunkLoadOnlyEnqueuesWithoutPlacingBlocks(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel().getServer().getLevel(Level.NETHER);
-        DungeonGenerationQueue.clearForGameTest(level);
+        ServerLevel level = helper.getLevel();
         BlockPos marker = DungeonGenerator.GRID_ORIGIN.offset(100 * 9 - 4, 0, 100 * 9 - 4);
         level.setBlock(marker, Blocks.DIAMOND_BLOCK.defaultBlockState(), 3);
         LevelChunk chunk = level.getChunk(56, 56);
@@ -200,30 +199,28 @@ public final class DungeonGameTests {
                 "A Dungeon chunk-load callback must enqueue candidate group keys.");
         helper.assertTrue(level.getBlockState(marker).is(Blocks.DIAMOND_BLOCK),
                 "Chunk-load enqueue must not synchronously place or clear any blocks.");
-        DungeonGenerationQueue.clearForGameTest(level);
         helper.succeed();
     }
 
     @GameTest
     public void dungeonQueueDeduplicatesGroupsAndFiltersSevenChunkRadius(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        DungeonGenerationQueue.clearForGameTest(level);
-        DungeonGenerationQueue.enqueueForGameTest(level, 200, -400, false);
-        DungeonGenerationQueue.enqueueForGameTest(level, 200, -400, false);
-        DungeonGenerationQueue.enqueueForGameTest(level, 200, -400, true);
-        helper.assertTrue(DungeonGenerationQueue.pendingCountForGameTest(level) == 1,
+        boolean first = DungeonGenerationQueue.enqueueForGameTest(level, 200, -400, false);
+        boolean duplicate = DungeonGenerationQueue.enqueueForGameTest(level, 200, -400, false);
+        boolean priorityUpgrade = DungeonGenerationQueue.enqueueForGameTest(level, 200, -400, true);
+        helper.assertTrue(first && !duplicate && !priorityUpgrade
+                        && DungeonGenerationQueue.hasPendingForGameTest(level, 200, -400),
                 "Repeated chunk/player discoveries must deduplicate the same packed group key.");
         helper.assertTrue(DungeonGenerationQueue.groupWithinPlayerRadiusForGameTest(12, 0, 0, 0),
                 "A group whose complete chunk footprint is within seven chunks must be eligible.");
         helper.assertTrue(!DungeonGenerationQueue.groupWithinPlayerRadiusForGameTest(14, 0, 0, 0),
                 "A group extending beyond the seven-chunk radius must be rejected.");
-        DungeonGenerationQueue.clearForGameTest(level);
         helper.succeed();
     }
 
     @GameTest
     public void dungeonSessionResetCancelsStaleActiveAndQueuedWork(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel().getServer().getLevel(VoidArenaDimensions.VOID_ARENA);
+        ServerLevel level = helper.getLevel().getServer().getLevel(Level.END);
         DungeonGenerationQueue.clearForGameTest(level);
         DungeonSavedData state = DungeonSavedData.get(level);
         state.stampCell(0, 0);
@@ -242,7 +239,6 @@ public final class DungeonGameTests {
                         && DungeonGenerationQueue.hasPendingForGameTest(level, 0, 0)
                         && !DungeonGenerationQueue.hasPendingForGameTest(level, 8, 8),
                 "Reset must discard stale work and enqueue deduplicated tracked groups.");
-        DungeonGenerationQueue.clearForGameTest(level);
         helper.succeed();
     }
 
@@ -274,17 +270,15 @@ public final class DungeonGameTests {
 
     @GameTest
     public void dungeonQueueSkipsGroupsAlreadyStampedForCurrentSession(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel().getServer().getLevel(Level.END);
-        DungeonGenerationQueue.clearForGameTest(level);
+        ServerLevel level = helper.getLevel();
         DungeonSavedData state = DungeonSavedData.get(level);
         state.stampCell(4, 6);
         state.stampCell(5, 6);
         state.stampCell(4, 7);
         state.stampCell(5, 7);
-        DungeonGenerationQueue.enqueueForGameTest(level, 4, 6, false);
-        helper.assertTrue(DungeonGenerationQueue.pendingCountForGameTest(level) == 0,
+        boolean enqueued = DungeonGenerationQueue.enqueueForGameTest(level, 4, 6, false);
+        helper.assertTrue(!enqueued && !DungeonGenerationQueue.hasPendingForGameTest(level, 4, 6),
                 "A current-session group must not be regenerated or refill its loot on repeated discovery.");
-        DungeonGenerationQueue.clearForGameTest(level);
         helper.succeed();
     }
 

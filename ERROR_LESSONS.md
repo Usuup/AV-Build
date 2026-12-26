@@ -2736,3 +2736,26 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - Give lifecycle ownership to one layer. Do not duplicate mutable session checks in both the scheduler and its resumable worker unless both have a distinct, tested responsibility.
+
+## AV-064 — GameTest fixtures must use dimensions actually loaded by the test server
+
+1. **Gejala**
+   - The staged Dungeon GameTest suite passed all but the two session-transition tests. Both failed because ServerLevel was null when the fixture requested the mod's custom Dungeon/Void Arena dimensions.
+
+2. **Akar masalah**
+   - The Fabric GameTest server did not instantiate those custom dimensions for the test environment, even though the normal world preset registry contains them.
+   - A registered dimension key is not proof that server.getLevel(key) returns a live ServerLevel in the GameTest harness.
+
+3. **Perbaikan**
+   - Use the always-loaded vanilla Nether and End ServerLevels for isolated SavedData/session transition tests.
+   - Keep builder and queue fixtures on the GameTest Overworld with distinct, non-overlapping group coordinates; use per-ServerLevel queue state and avoid clearing shared test queues.
+
+4. **Verifikasi wajib**
+   - Run both release and test-100 GameTests. No fixture should dereference a missing ServerLevel.
+   - Verify session transition and stale-work cancellation still exercise the real service methods and queue state.
+
+5. **Hasil aktual**
+   - The null-level fixture error is corrected in the next test revision; CI re-verification pending.
+
+6. **Pencegahan**
+   - Before using a custom dimension in GameTests, check that the harness creates its ServerLevel. Registry presence alone is insufficient; use a loaded vanilla dimension for pure SavedData/queue fixtures when appropriate.

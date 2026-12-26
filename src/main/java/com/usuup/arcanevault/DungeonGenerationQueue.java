@@ -131,20 +131,21 @@ public final class DungeonGenerationQueue {
         }
     }
 
-    private static void enqueue(ServerLevel level, int groupX, int groupZ, boolean priority) {
+    private static boolean enqueue(ServerLevel level, int groupX, int groupZ, boolean priority) {
         DungeonSavedData state = DungeonSavedData.get(level);
-        if (groupIsCurrent(state, groupX, groupZ)) return;
+        if (groupIsCurrent(state, groupX, groupZ)) return false;
         long key = DungeonSavedData.packCell(groupX, groupZ);
         QueueState queue = state(level);
         PendingGroup existing = queue.pending.get(key);
         if (existing != null && existing.sessionId() == state.sessionId()) {
             if (priority && !existing.priority()) queue.pending.put(key,
                     new PendingGroup(groupX, groupZ, state.sessionId(), true));
-            return;
+            return false;
         }
         if (queue.active != null && queue.active.x() == groupX && queue.active.z() == groupZ
-                && queue.active.sessionId() == state.sessionId()) return;
+                && queue.active.sessionId() == state.sessionId()) return false;
         queue.pending.put(key, new PendingGroup(groupX, groupZ, state.sessionId(), priority));
+        return true;
     }
 
     private static boolean groupIsCurrent(DungeonSavedData state, int x, int z) {
@@ -214,7 +215,7 @@ public final class DungeonGenerationQueue {
     static boolean hasPendingForGameTest(ServerLevel level, int x, int z) {
         return state(level).pending.containsKey(DungeonSavedData.packCell(x, z));
     }
-    static void enqueueForGameTest(ServerLevel level, int x, int z, boolean priority) { enqueue(level, x, z, priority); }
+    static boolean enqueueForGameTest(ServerLevel level, int x, int z, boolean priority) { return enqueue(level, x, z, priority); }
     static void clearForGameTest(ServerLevel level) { QueueState queue = state(level); queue.pending.clear(); queue.active = null; queue.observedSessionId = Long.MIN_VALUE; }
     static boolean isActiveForGameTest(ServerLevel level) { return state(level).active != null; }
     static String activePhaseForGameTest(ServerLevel level) { QueueState queue = state(level); return queue.active == null ? "" : queue.active.builder().phaseName(); }

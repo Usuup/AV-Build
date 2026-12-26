@@ -1,3 +1,8 @@
+## [Unreleased] — Dungeon GameTest fixture correction
+
+- Move session-transition fixtures to loaded vanilla Nether/End ServerLevels; keep block-generation tests on the Overworld with separated coordinates.
+- Use enqueue return values to assert that duplicate group requests are rejected without globally clearing shared pending test state.
+
 ## [Unreleased] — Queue-owned builder session cancellation
 
 - Keep sessionId validation at the Dungeon queue boundary before every builder step; stale active work is discarded by the queue and reset transition.
