@@ -511,10 +511,10 @@ public final class TalentInterfaceScreen extends Screen {
                 graphics.outline(statusBadgeX - 3, statusBadgeY - 2,
                         cardRight - statusBadgeX, 11, statusColor);
                 graphics.pose().pushMatrix();
-                graphics.pose().translate(statusBadgeX, 0.0F);
+                graphics.pose().translate(statusBadgeX, statusBadgeY);
                 graphics.pose().scale(0.70f, 0.70f);
                 try {
-                    graphics.text(f, Component.literal(statusText), 0, statusBadgeY, statusColor, false);
+                    graphics.text(f, Component.literal(statusText), 0, 0, statusColor, false);
                 } finally {
                     graphics.pose().popMatrix();
                 }
