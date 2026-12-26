@@ -12,7 +12,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.LightLayer;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -101,9 +100,9 @@ public final class PhotosynthesisService {
 
     private static boolean isInDirectSunlight(ServerPlayer player) {
         if (player == null || !(player.level() instanceof ServerLevel level)
-                || (level.getDayTime() % 24000L) >= 12000L || level.isRaining()) return false;
+                || level.isRaining()) return false;
         BlockPos pos = player.blockPosition();
-        return level.canSeeSky(pos) && level.getBrightness(LightLayer.SKY, pos) >= 15;
+        return level.canSeeSky(pos) && level.getEffectiveSkyBrightness(pos) >= 15;
     }
 
     private static void applySunlightCycle(ServerPlayer player) {
