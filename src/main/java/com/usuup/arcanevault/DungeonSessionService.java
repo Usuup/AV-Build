@@ -34,7 +34,7 @@ public final class DungeonSessionService {
         if (!state.isSessionOccupied()) return;
 
         state.setSessionOccupied(false);
-        state.advanceSession();
+        if (!DungeonResetService.isResetting(level)) state.advanceSession();
         DungeonGenerationQueue.resetForSession(level, state);
     }
 

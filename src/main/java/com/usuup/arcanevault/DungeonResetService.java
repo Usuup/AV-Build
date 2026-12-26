@@ -61,7 +61,9 @@ public final class DungeonResetService {
         BlockPos spawn = new BlockPos(0, 64, 0);
         if (!level.getBlockState(spawn.below()).isSolidRender() || !level.getBlockState(spawn).isAir()
                 || !level.getBlockState(spawn.above()).isAir()) return false;
-        DungeonSavedData.get(level).setSessionOccupied(true);
+        DungeonSavedData saved = DungeonSavedData.get(level);
+        saved.setSessionOccupied(true);
+        saved.advanceSession();
         if (!player.teleportTo(level, 0.5D, 64.0D, 0.5D, Set.of(), player.getYRot(), player.getXRot(), true)) return false;
         Set<Long> cells = DungeonGenerationQueue.cancelForResetAndGetCells(level);
         ResetState reset = createState(cells, player, destination);
@@ -157,6 +159,11 @@ public final class DungeonResetService {
     private static void finish(ServerLevel level, ResetState reset) {
         ACTIVE.remove(level);
         DungeonGenerationQueue.finishReset(level);
+        DungeonSavedData saved = DungeonSavedData.get(level);
+        boolean occupied = level.getServer().getPlayerList().getPlayers().stream()
+                .anyMatch(candidate -> candidate.isAlive() && candidate.level().dimension().equals(DungeonDimensions.DUNGEON));
+        saved.setSessionOccupied(occupied);
+        DungeonGenerationQueue.resetForSession(level, saved);
         ServerPlayer player = reset.player;
         if (player == null || !player.isAlive() || player.level() != level) return;
         syncHud(player, reset, false);
@@ -179,5 +186,6 @@ public final class DungeonResetService {
             if (reset.player != null && reset.player.getUUID().equals(player.getUUID())) reset.player = null;
         }
     }
-    static boolean isResettingForGameTest(ServerLevel level) { return ACTIVE.containsKey(level); }
+    static boolean isResetting(ServerLevel level) { return ACTIVE.containsKey(level); }
+    static boolean isResettingForGameTest(ServerLevel level) { return isResetting(level); }
 }
