@@ -1,66 +1,53 @@
 package com.usuup.arcanevault;
 
-import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
-import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
-import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 import java.util.HashSet;
 import java.util.Set;
-import java.util.UUID;
 
-/** Idempotent player membership and chunk-safe regeneration for Dungeon sessions. */
+/** Tick-reconciled occupancy and chunk-safe regeneration for Dungeon sessions. */
 public final class DungeonSessionService {
     private static final BlockPos GRID_ORIGIN = new BlockPos(0, 63, 0);
 
     private DungeonSessionService() { }
 
     public static void register() {
-        ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
-            ServerPlayer player = handler.getPlayer();
-            if (player.level().dimension().equals(DungeonDimensions.DUNGEON)
-                    && player.level() instanceof ServerLevel dungeon) enter(dungeon, player);
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            int dungeonPlayers = (int) server.getPlayerList().getPlayers().stream()
+                    .filter(player -> player.isAlive()
+                            && player.level().dimension().equals(DungeonDimensions.DUNGEON))
+                    .count();
+            reconcileOccupancy(server, dungeonPlayers);
         });
-        ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
-            ServerPlayer player = handler.getPlayer();
-            if (player.level().dimension().equals(DungeonDimensions.DUNGEON)
-                    && player.level() instanceof ServerLevel dungeon) exit(dungeon, player.getUUID());
-        });
-        ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> {
-            if (origin.dimension().equals(DungeonDimensions.DUNGEON)) exit(origin, player.getUUID());
-            if (destination.dimension().equals(DungeonDimensions.DUNGEON)) enter(destination, player);
-        });
-        ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
-            if (oldPlayer.level().dimension().equals(DungeonDimensions.DUNGEON)
-                    && !newPlayer.level().dimension().equals(DungeonDimensions.DUNGEON)
-                    && oldPlayer.level() instanceof ServerLevel dungeon) {
-                exit(dungeon, oldPlayer.getUUID());
-            }
-            if (newPlayer.level().dimension().equals(DungeonDimensions.DUNGEON)
-                    && newPlayer.level() instanceof ServerLevel dungeon) enter(dungeon, newPlayer);
-        });
+
         ServerChunkEvents.CHUNK_LOAD.register((level, chunk, generated) -> {
             if (level.dimension().equals(DungeonDimensions.DUNGEON)) onChunkLoaded(level, chunk);
         });
-        ServerLifecycleEvents.SERVER_STARTED.register(DungeonSessionService::onServerStarted);
     }
 
-    private static void enter(ServerLevel level, ServerPlayer player) {
-        DungeonSavedData.get(level).addActivePlayer(player.getUUID());
-        int cellX = Math.floorDiv(player.blockPosition().getX() + 4, 9);
-        int cellZ = Math.floorDiv(player.blockPosition().getZ() + 4, 9);
-        DungeonGenerator.ensureCell(level, cellX, cellZ, DungeonSavedData.get(level));
+    /** Testable server entry point; the count is computed from live, alive Dungeon players. */
+    static void reconcileOccupancy(MinecraftServer server, int dungeonPlayers) {
+        ServerLevel level = server.getLevel(DungeonDimensions.DUNGEON);
+        if (level != null) reconcileOccupancy(level, dungeonPlayers);
     }
 
-    private static void exit(ServerLevel level, UUID playerId) {
+    /** Package-visible overload lets GameTests exercise transitions without synthetic player entities. */
+    static void reconcileOccupancy(ServerLevel level, int dungeonPlayers) {
         DungeonSavedData state = DungeonSavedData.get(level);
-        if (state.removeActivePlayerAndResetIfLast(playerId)) regenerateLoadedCells(level, state);
+        if (dungeonPlayers > 0) {
+            state.setSessionOccupied(true);
+            return;
+        }
+        if (!state.isSessionOccupied()) return;
+
+        state.setSessionOccupied(false);
+        state.advanceSession();
+        regenerateLoadedCells(level, state);
     }
 
     private static void regenerateLoadedCells(ServerLevel level, DungeonSavedData state) {
@@ -72,6 +59,8 @@ public final class DungeonSessionService {
             int anchorZ = Math.floorDiv(z, 2) * 2;
             long anchor = DungeonSavedData.packCell(anchorX, anchorZ);
             if (!handled.add(anchor)) continue;
+            // regenerateGroup checks every chunk intersecting the complete 18x9x18 AABB.
+            // Incomplete groups retain their old stamps and regenerate lazily on next access.
             DungeonGenerator.regenerateGroup(level, GRID_ORIGIN, anchorX, anchorZ, state);
         }
     }
@@ -89,15 +78,7 @@ public final class DungeonSessionService {
         }
     }
 
-    private static void onServerStarted(MinecraftServer server) {
-        ServerLevel level = server.getLevel(DungeonDimensions.DUNGEON);
-        if (level == null) return;
-        DungeonSavedData state = DungeonSavedData.get(level);
-        if (state.resetOrphanedSession()) regenerateLoadedCells(level, state);
-    }
-
-    static void addPlayerForGameTest(DungeonSavedData state, UUID id) { state.addActivePlayer(id); }
-    static boolean removePlayerForGameTest(DungeonSavedData state, UUID id) {
-        return state.removeActivePlayerAndResetIfLast(id);
+    static void reconcileOccupancyForGameTest(ServerLevel level, int dungeonPlayers) {
+        reconcileOccupancy(level, dungeonPlayers);
     }
 }

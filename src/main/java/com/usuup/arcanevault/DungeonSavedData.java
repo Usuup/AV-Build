@@ -45,14 +45,15 @@ public final class DungeonSavedData extends SavedData {
             Codec.BOOL.optionalFieldOf("arrival_platform_initialized", false).forGetter(data -> data.arrivalPlatformInitialized),
             Codec.LONG.optionalFieldOf("session_id", 0L).forGetter(data -> data.sessionId),
             Codec.LONG.optionalFieldOf("session_seed", 0L).forGetter(data -> data.sessionSeed),
+            Codec.BOOL.optionalFieldOf("session_occupied", false).forGetter(data -> data.sessionOccupied),
             Codec.list(UUID_CODEC).optionalFieldOf("active_players", java.util.List.of())
                     .forGetter(data -> java.util.List.copyOf(data.activePlayers)),
             STAMPS_CODEC.optionalFieldOf("cell_session_stamps", Map.of()).forGetter(data -> Map.copyOf(data.cellSessionStamps)),
             Codec.unboundedMap(Codec.STRING, ReturnLocation.CODEC).optionalFieldOf("return_locations", Map.of())
                     .forGetter(data -> Map.copyOf(data.returnLocations)),
             Codec.BOOL.optionalFieldOf("rooms_generated", false).forGetter(data -> false)
-    ).apply(instance, (platform, id, seed, players, stamps, locations, legacyGenerated) ->
-            new DungeonSavedData(platform, id, seed, players, stamps, locations, legacyGenerated)));
+    ).apply(instance, (platform, id, seed, occupied, players, stamps, locations, legacyGenerated) ->
+            new DungeonSavedData(platform, id, seed, occupied, players, stamps, locations, legacyGenerated)));
 
     public static final SavedDataType<DungeonSavedData> TYPE = new SavedDataType<>(
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon_state"),
@@ -64,19 +65,22 @@ public final class DungeonSavedData extends SavedData {
     private boolean arrivalPlatformInitialized;
     private long sessionId;
     private long sessionSeed;
+    private boolean sessionOccupied;
     private final Set<UUID> activePlayers = new HashSet<>();
     private final Map<Long, Long> cellSessionStamps = new HashMap<>();
     private final Map<String, ReturnLocation> returnLocations = new HashMap<>();
 
     public DungeonSavedData() {
-        this(false, 0L, ThreadLocalRandom.current().nextLong(), Set.of(), Map.of(), Map.of(), false);
+        this(false, 0L, ThreadLocalRandom.current().nextLong(), false, Set.of(), Map.of(), Map.of(), false);
     }
 
-    private DungeonSavedData(boolean platform, long id, long seed, java.util.Collection<UUID> players,
-                             Map<Long, Long> stamps, Map<String, ReturnLocation> locations, boolean legacyGenerated) {
+    private DungeonSavedData(boolean platform, long id, long seed, boolean occupied,
+                             java.util.Collection<UUID> players, Map<Long, Long> stamps,
+                             Map<String, ReturnLocation> locations, boolean legacyGenerated) {
         arrivalPlatformInitialized = platform;
         sessionId = Math.max(0L, id);
         sessionSeed = seed == 0L ? ThreadLocalRandom.current().nextLong() : seed;
+        sessionOccupied = occupied;
         if (players != null) activePlayers.addAll(players);
         if (stamps != null) cellSessionStamps.putAll(stamps);
         if (locations != null) returnLocations.putAll(locations);
@@ -100,6 +104,23 @@ public final class DungeonSavedData extends SavedData {
 
     public long sessionId() { return sessionId; }
     public long sessionSeed() { return sessionSeed; }
+    public boolean isSessionOccupied() { return sessionOccupied; }
+
+    /** Marks occupancy only when the value changes, avoiding dirty writes on every tick. */
+    public boolean setSessionOccupied(boolean occupied) {
+        if (sessionOccupied == occupied) return false;
+        sessionOccupied = occupied;
+        setDirty();
+        return true;
+    }
+
+    /** Called exactly once on the occupied -> empty transition. */
+    public void advanceSession() {
+        sessionId++;
+        sessionSeed = mix64(sessionSeed + 0x9E3779B97F4A7C15L + sessionId);
+        setDirty();
+    }
+
     public Set<UUID> activePlayers() { return Set.copyOf(activePlayers); }
     public Map<Long, Long> cellSessionStamps() { return Map.copyOf(cellSessionStamps); }
     public long cellStamp(int cellX, int cellZ) { return cellSessionStamps.getOrDefault(packCell(cellX, cellZ), Long.MIN_VALUE); }

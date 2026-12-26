@@ -167,25 +167,24 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void dungeonExitLifecycleIsIdempotentAcrossLogoutDimensionChangeAndRespawn(GameTestHelper helper) {
-        DungeonSavedData state = DungeonSavedData.get(helper.getLevel());
-        java.util.UUID first = java.util.UUID.randomUUID();
-        java.util.UUID second = java.util.UUID.randomUUID();
+    public void dungeonSessionOccupancyTransitionResetsExactlyOnce(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        DungeonSavedData state = DungeonSavedData.get(level);
         long before = state.sessionId();
-        DungeonSessionService.addPlayerForGameTest(state, first);
-        DungeonSessionService.addPlayerForGameTest(state, second);
-        helper.assertTrue(!DungeonSessionService.removePlayerForGameTest(state, first),
-                "Removing one of multiple players must not reset the session.");
-        helper.assertTrue(state.sessionId() == before, "Session ID changed while a player remained.");
-        helper.assertTrue(DungeonSessionService.removePlayerForGameTest(state, second),
-                "The final player exit must trigger exactly one reset.");
+
+        DungeonSessionService.reconcileOccupancyForGameTest(level, 2);
+        helper.assertTrue(state.isSessionOccupied(), "A non-empty Dungeon player count must mark the session occupied.");
+        helper.assertTrue(state.sessionId() == before, "Entering occupancy must not reset the session.");
+
+        DungeonSessionService.reconcileOccupancyForGameTest(level, 0);
         long afterReset = state.sessionId();
-        helper.assertTrue(afterReset == before + 1, "The last-player transition must increment sessionId once.");
-        helper.assertTrue(!DungeonSessionService.removePlayerForGameTest(state, second)
-                        && !DungeonSessionService.removePlayerForGameTest(state, first),
-                "Repeated logout/dimension-change/respawn callbacks must be idempotent.");
+        helper.assertTrue(!state.isSessionOccupied(), "Zero Dungeon players must clear occupancy.");
+        helper.assertTrue(afterReset == before + 1, "Occupied -> empty must increment sessionId exactly once.");
+
+        DungeonSessionService.reconcileOccupancyForGameTest(level, 0);
+        DungeonSessionService.reconcileOccupancyForGameTest(level, 0);
         helper.assertTrue(state.sessionId() == afterReset,
-                "Duplicate exit callbacks must not increment sessionId again.");
+                "Repeated empty ticks must not increment sessionId more than once.");
         helper.succeed();
     }
 
@@ -203,11 +202,11 @@ public final class DungeonGameTests {
         oldContainer.setChanged();
         level.setBlock(oldChest.offset(0, 0, -1), Blocks.BEDROCK.defaultBlockState(), 3);
 
-        java.util.UUID player = java.util.UUID.randomUUID();
-        state.addActivePlayer(player);
         long oldSession = state.sessionId();
-        helper.assertTrue(state.removeActivePlayerAndResetIfLast(player),
-                "Removing the last player must rotate the dungeon session.");
+        DungeonSessionService.reconcileOccupancyForGameTest(level, 1);
+        helper.assertTrue(state.isSessionOccupied(), "Test occupancy must be active before reset.");
+        DungeonSessionService.reconcileOccupancyForGameTest(level, 0);
+        helper.assertTrue(!state.isSessionOccupied(), "Reset must clear occupancy.");
         helper.assertTrue(state.sessionId() == oldSession + 1, "Session ID did not advance.");
         helper.assertTrue(DungeonGenerator.generateForGameTest(level, new BlockPos(8, 1, 8)),
                 "The new session must regenerate the room group.");
