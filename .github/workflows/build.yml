@@ -200,8 +200,8 @@ jobs:
           MIXINS="src/main/resources/arcanevault.mixins.json"
           grep -Fq 'addRenderableWidget(new NodeIconButton(node))' "$SCREEN"
           grep -Fq 'private final class NodeIconButton extends AbstractButton' "$SCREEN"
-          grep -Fq 'NODE_BUTTON_SIZE = 30' "$SCREEN"
-          grep -Fq 'NODE_GAP = 10' "$SCREEN"
+          grep -Fq 'NODE_BUTTON_SIZE = 26' "$SCREEN"
+          grep -Fq 'NODE_GAP = 6' "$SCREEN"
           grep -Fq 'NODE_FILL = 0xFF1E1B16' "$SCREEN"
           grep -Fq 'Tooltip.create(Component.empty()' "$SCREEN"
           grep -Fq 'import net.minecraft.client.gui.components.Tooltip;' "$SCREEN"
@@ -212,7 +212,7 @@ jobs:
             echo "Tooltip import does not match the project's Mojang Official Mappings." >&2
             exit 1
           fi
-          grep -Fq 'graphics.item(icon, x + 7, y + 7)' "$SCREEN"
+          grep -Fq 'graphics.item(icon, x + 5, y + 5)' "$SCREEN"
           grep -Fq 'graphics.outline(x + 2, y + 2' "$SCREEN"
           if grep -nE 'nodeButtonMessage\(|extractDefaultSprite\(' "$SCREEN"; then
             echo "Legacy node labels or vanilla button sprite rendering remain in the custom Talent node button." >&2
@@ -224,7 +224,7 @@ jobs:
           grep -Fq 'public static RequirementStatus evaluate(' "$ACTIONS"
           grep -Fq 'WellspringVesselService.getStoredExperience(vessel)' "$ACTIONS"
           grep -Fq 'OathstrikeQuestClientState.hasFinalSword()' "$ACTIONS"
-          grep -Fq 'requirements.canUnlock() && !awaitingServer' "$SCREEN"
+          grep -Fq 'unlockButton.active = !awaitingServer' "$SCREEN"
           grep -Fq 'Component.translatable("gui.arcanevault.talents.nodes", nodes.size())' "$SCREEN"
           grep -Fq 'gui.arcanevault.talents.requirement_stored_xp' "$ACTIONS"
           VESSEL_SERVICE="src/main/java/com/usuup/arcanevault/WellspringVesselService.java"
@@ -237,8 +237,8 @@ jobs:
           grep -Fq 'gui.arcanevault.talents.requirement_oathstrike_sword' "$ACTIONS"
           grep -Fq 'gui.arcanevault.talents.button_missing' "$SCREEN"
           grep -Fq 'gui.arcanevault.talents.footer_ready' "$SCREEN"
-          grep -Fq 'Math.min(width - 20, 1240)' "$SCREEN"
-          grep -Fq 'Math.min(height - 20, 760)' "$SCREEN"
+          grep -Fq 'Math.round(width * 0.80F)' "$SCREEN"
+          grep -Fq 'Math.round(height * 0.76F)' "$SCREEN"
           grep -Fq '"TALENT NODES: %s"' src/main/resources/assets/arcanevault/lang/en_us.json
           grep -Fq '"NODE TALENT: %s"' src/main/resources/assets/arcanevault/lang/id_id.json
           if grep -R -nF 'Klik kanan node ini' src/main/resources/resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree; then
@@ -248,15 +248,15 @@ jobs:
           grep -Fq 'private double targetScrollY' "$SCREEN"
           grep -Fq 'private double currentScrollY' "$SCREEN"
           grep -Fq 'advanceSmoothScroll()' "$SCREEN"
-          grep -Fq 'Math.exp(-20.0D * deltaSeconds)' "$SCREEN"
+          grep -Fq 'Math.exp(-17.0D * deltaSeconds)' "$SCREEN"
           grep -Fq 'graphics.enableScissor(canvasX + 1, viewportY' "$SCREEN"
-          grep -Fq 'graphics.blitSprite(RenderPipelines.GUI_TEXTURED, PANEL_SPRITE' "$SCREEN"
+          grep -Fq 'graphics.fill(panelX, panelY, panelX + panelWidth, panelY + panelHeight, PANEL)' "$SCREEN"
           grep -Fq 'graphics.blitSprite(RenderPipelines.GUI_TEXTURED, CARD_SPRITE' "$SCREEN"
           grep -Fq 'graphics.blitSprite(RenderPipelines.GUI_TEXTURED, SLOT_SPRITE' "$SCREEN"
           grep -Fq 'private final class FilterButton extends AbstractButton' "$SCREEN"
-          grep -Fq 'int countX = canvasX + canvasWidth - f.width(nodeCount) - 14;' "$SCREEN"
+          grep -Fq 'int countX = detailX + detailWidth - f.width(nodeCount) - 12;' "$SCREEN"
           grep -Fq 'int toolbarWidth = Math.max(1, canvasWidth - toolbarInset * 2);' "$SCREEN"
-          grep -Fq 'int filterWidth = Math.max(1, (toolbarWidth - searchWidth - toolbarGap * 3) / 3);' "$SCREEN"
+          grep -Fq 'int filterWidth = Math.min(78, Math.max(48, toolbarWidth / 5));' "$SCREEN"
           grep -Fq 'STATUS_UNLOCKED = 0xFF4ADE80' "$SCREEN"
           grep -Fq 'STATUS_LOCKED = 0xFFF87171' "$SCREEN"
           grep -Fq 'STATUS_AVAILABLE = 0xFF60A5FA' "$SCREEN"
@@ -268,7 +268,7 @@ jobs:
           grep -Fq 'drawOrnamentPixel' "$SCREEN"
           grep -Fq 'highlightDescription(description)' "$SCREEN"
           grep -Fq 'graphics.fill(cardX, cardY, right, bottom, CARD_FILL)' "$SCREEN"
-          grep -Fq 'iconSize = 30' "$SCREEN"
+          grep -Fq 'iconSize = 36' "$SCREEN"
           grep -Fq 'talentCategoryParentsAreInformationalAndPartialCardsKeepTheirVisibleHitArea' src/gametest/java/com/usuup/arcanevault/ToolTalentsGameTests.java
           grep -Fq 'Meet all listed requirements above to unlock this Talent.' src/main/resources/assets/arcanevault/lang/en_us.json
           grep -Fq '2x Player · 3x Leyline' src/main/resources/resourcepacks/talent_tree/data/arcanevault/advancement/talent_tree/passive/resource/wellspring_1.json
