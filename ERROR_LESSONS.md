@@ -673,6 +673,7 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
 | AV-013 | Targeted Lunge terlalu jauh/tanpa block LOS dan fall damage penuh | Resolved in 2.5.0; Build #461 and GameTest #307 passed (81/81) | Pisahkan target acquisition dari gap-closer range, lakukan block raycast server-side, dan batasi mitigasi jatuh pada landing/window tertentu. |
 | AV-038 | Broadwork plane override, camera hit-face orientation, and five-point visibility raycasts | Resolved; Build #1149 and GameTest #995 passed (241/241 in both profiles) | Use the live remappable KeyMapping for modifier chords, version-correct mapped input APIs, and deterministic absolute-world raycast fixtures; verify both server actions and client preview. |
 | AV-057 | Minecraft 26.3 Registry holder enumeration and local variable collision in Dungeon loot generation | Cause confirmed; API and naming fixes committed; CI re-verification pending | Use the exact target Registry API (listElements()), and avoid shadowing the ServerLevel parameter with an enchantment-level local. |
+| AV-058 | Dungeon NBT templates existed in the private source branch but were absent from the AV-Build mirror | Cause confirmed; all 16 binary templates are being synchronized; CI re-verification pending | When adding resources to a source feature, mirror binary assets as well as Java/JSON files, then require every runtime template in the artifact validator. |
 
 - **Pelajaran umum:** klasifikasikan kegagalan berdasarkan tahap pertama yang gagal. Error Java compiler, resource validation, artifact verification, dan perilaku runtime adalah kategori berbeda.
 - **Pencegahan lintas insiden:** baca pesan error lengkap dan file/baris penyebab sebelum memperbaiki. Setelah perubahan source, sinkronkan pointer source dan seluruh SHA guard Build/GameTest secara atomik.
@@ -2578,3 +2579,28 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 7. **Pencegahan**
    - For registry enumeration, verify the exact 26.3 Mojang-mapped interface before coding; prefer methods exposed by the target Registry/HolderLookup contract. Give locals names that preserve the semantic distinction between a world/level object and an enchantment level.
+
+
+## AV-058 — Dungeon structure NBT files omitted from the AV-Build mirror
+
+1. **Gejala**
+   - Build #1411 test-100 successfully compiled the A24 code and produced a JAR, but artifact verification failed because data/arcanevault/structure/dungeon/9x9x9/arch_room.nbt was absent.
+
+2. **Akar masalah**
+   - The 16 Dungeon room NBT files were present in Usuup/ArcaneVault develop/3.0.0 but had not been copied into the AV-Build public mirror. The new validator correctly exposed that the source and mirror resource sets were not identical.
+
+3. **Perbaikan**
+   - Copy all 13 9x9x9 and all three 18x9x18 binary NBT room templates from the source branch into the matching src/main/resources/data/arcanevault/structure/dungeon paths in AV-Build.
+   - Keep the artifact validator's 16 explicit required-entry checks so a future mirror omission fails before artifact upload.
+
+4. **Hasil yang seharusnya**
+   - The packaged A24 JAR contains every room template at the exact resource identifier used by DungeonGenerator, and all room-template dimension GameTests can load them.
+
+5. **Hasil aktual**
+   - Build #1411 test-100 confirmed the missing NBT entry. Binary resource synchronization is in progress; final Build and GameTest results are pending.
+
+6. **Kalau tidak sesuai**
+   - Compare the source and mirror Git trees for all 16 NBT paths, inspect the JAR with jar tf, and verify exact resource capitalization and folder names.
+
+7. **Pencegahan**
+   - Treat NBT, PNG, OGG, and other binary resources as first-class source files during mirror synchronization. A successful Java compile does not prove that the runtime templates are packaged.
