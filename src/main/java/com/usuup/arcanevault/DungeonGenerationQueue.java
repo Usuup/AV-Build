@@ -73,7 +73,13 @@ public final class DungeonGenerationQueue {
         if (queue.active != null) {
             // Once a group starts, finish it even if the player walks beyond the discovery radius.
             // If its chunks unload, retain the builder and resume when those chunks are loaded again.
-            if (!DungeonGenerator.allChunksLoaded(level, queue.active.x(), queue.active.z())) return;
+            if (!DungeonGenerator.allChunksLoaded(level, queue.active.x(), queue.active.z())) {
+                // Do not let an unloaded, partially placed group block nearby work.
+                // Its stale stamps guarantee a full clear/rebuild when its chunks load again.
+                markGroupStale(saved, queue.active);
+                queue.active = null;
+                return;
+            }
             if (queue.active.builder().step()) queue.active = null;
             else if (queue.active.builder().isAborted()) {
                 markGroupStale(saved, queue.active);
