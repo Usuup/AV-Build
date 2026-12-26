@@ -672,6 +672,7 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
 | AV-012 | Client mixin membatalkan serangan vanilla pada jarak dekat | Fixed; Build #448, GameTest #294 (70/70) | Periksa kondisi penolakan di client sebelum mengintersep input; tetap validasi ulang di server. |
 | AV-013 | Targeted Lunge terlalu jauh/tanpa block LOS dan fall damage penuh | Resolved in 2.5.0; Build #461 and GameTest #307 passed (81/81) | Pisahkan target acquisition dari gap-closer range, lakukan block raycast server-side, dan batasi mitigasi jatuh pada landing/window tertentu. |
 | AV-038 | Broadwork plane override, camera hit-face orientation, and five-point visibility raycasts | Resolved; Build #1149 and GameTest #995 passed (241/241 in both profiles) | Use the live remappable KeyMapping for modifier chords, version-correct mapped input APIs, and deterministic absolute-world raycast fixtures; verify both server actions and client preview. |
+| AV-057 | Minecraft 26.3 Registry holder enumeration and local variable collision in Dungeon loot generation | Cause confirmed; API and naming fixes committed; CI re-verification pending | Use the exact target Registry API (listElements()), and avoid shadowing the ServerLevel parameter with an enchantment-level local. |
 
 - **Pelajaran umum:** klasifikasikan kegagalan berdasarkan tahap pertama yang gagal. Error Java compiler, resource validation, artifact verification, dan perilaku runtime adalah kategori berbeda.
 - **Pencegahan lintas insiden:** baca pesan error lengkap dan file/baris penyebab sebelum memperbaiki. Setelah perubahan source, sinkronkan pointer source dan seluruh SHA guard Build/GameTest secara atomik.
@@ -2551,3 +2552,29 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 7. **Pencegahan**
    - Treat mappings namespace as part of the API contract. Verify class package, method signature, and inherited abstract callbacks against the exact project mapping set before committing custom widgets.
    - Add compile and static workflow guards for custom widget imports, narration, and the absence of vanilla sprite extraction.
+
+
+## AV-057 — Minecraft 26.3 Registry enumeration and enchantment-level variable collision
+
+1. **Gejala**
+   - Build #1410 test-100 failed during :compileJava in DungeonGenerator.java with two errors: Registry<Enchantment> did not expose holders(), and a local integer named level conflicted with the ServerLevel level parameter.
+
+2. **Akar masalah**
+   - The Registry enumeration method was inferred from older mappings/API examples instead of being checked against the project's exact Minecraft 26.3 Mojang-mapped compile classpath. In 26.3, the available holder stream is listElements().
+   - The local variable for the randomly selected enchantment level reused the name of the method's ServerLevel parameter, which Java forbids within the same method scope.
+
+3. **Perbaikan**
+   - Replace Registry.holders() with the target-version Registry.listElements() API.
+   - Rename the selected enchantment level local to enchantmentLevel and pass that value to ItemEnchantments.Mutable.set.
+
+4. **Hasil yang seharusnya**
+   - Main and GameTest source sets compile against Minecraft 26.3, and the eligible enchantment pool contains only minecraft and arcanevault registry entries.
+
+5. **Hasil aktual**
+   - Build #1410 test-100 reproduced both compile errors. The API and variable-name corrections are committed to source; Build and GameTest re-verification on the corrected mirror commit is pending.
+
+6. **Kalau tidak sesuai**
+   - Inspect the first compiler diagnostics and verify the mapped Registry/HolderLookup method names against the exact 26.3 compile classpath. Do not substitute a Yarn or older Mojang method name based on memory.
+
+7. **Pencegahan**
+   - For registry enumeration, verify the exact 26.3 Mojang-mapped interface before coding; prefer methods exposed by the target Registry/HolderLookup contract. Give locals names that preserve the semantic distinction between a world/level object and an enchantment level.

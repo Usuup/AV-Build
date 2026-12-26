@@ -192,7 +192,7 @@ public final class DungeonGenerator {
     private static ItemStack createRandomEnchantedBook(ServerLevel level, RandomSource random) {
         List<Holder.Reference<Enchantment>> eligible = level.registryAccess()
                 .lookupOrThrow(Registries.ENCHANTMENT)
-                .holders()
+                .listElements()
                 .filter(holder -> holder.unwrapKey().map(key -> {
                     String namespace = key.identifier().getNamespace();
                     return namespace.equals("minecraft") || namespace.equals(ArcaneVault.MOD_ID);
@@ -203,11 +203,11 @@ public final class DungeonGenerator {
         Holder<Enchantment> selected = eligible.get(random.nextInt(eligible.size()));
         int minimum = Math.max(1, selected.value().getMinLevel());
         int maximum = Math.max(minimum, selected.value().getMaxLevel());
-        int level = minimum + random.nextInt(maximum - minimum + 1);
+        int enchantmentLevel = minimum + random.nextInt(maximum - minimum + 1);
 
         ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
         ItemEnchantments.Mutable stored = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-        stored.set(selected, level);
+        stored.set(selected, enchantmentLevel);
         book.set(DataComponents.STORED_ENCHANTMENTS, stored.toImmutable());
         return book;
     }
