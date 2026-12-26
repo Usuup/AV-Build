@@ -32,10 +32,10 @@ public final class ArcaneVault implements ModInitializer {
         if (!ResourceLoader.registerBuiltinPack(
                 Identifier.fromNamespaceAndPath(MOD_ID, "void_arena"),
                 FabricLoader.getInstance().getModContainer(MOD_ID).orElseThrow(),
-                Component.literal("ArcaneVault Void Arena Dimension"),
+                Component.literal("ArcaneVault Dimensions (Void Arena & Dungeon)"),
                 PackActivationType.ALWAYS_ENABLED
         )) {
-            throw new IllegalStateException("Failed to register the required ArcaneVault Void Arena data pack.");
+            throw new IllegalStateException("Failed to register the required ArcaneVault dimensions data pack.");
         }
 
         TalentProgressSyncService.register();
@@ -78,6 +78,7 @@ public final class ArcaneVault implements ModInitializer {
         OathboundQuestService.register();
         OathboundRemnantService.register();
         VoidArenaService.register();
+        DungeonService.register();
         SanctuaryService.register();
         OathkeeperFinalForgingService.register();
         OathkeeperStage3Service.register();
@@ -112,6 +113,7 @@ public final class ArcaneVault implements ModInitializer {
             SmartMineSelectorService.onRespawn(newPlayer);
             BroadworkService.onRespawn(newPlayer);
             RiftvaultService.onJoin(newPlayer);
+            DungeonService.onRespawn(oldPlayer, newPlayer);
             TalentProgressSyncService.syncPlayer(newPlayer);
         });
 
@@ -157,6 +159,6 @@ public final class ArcaneVault implements ModInitializer {
             GlowcapService.onJoin(newPlayer);
             EcholocatorService.onJoin(newPlayer);
         });
-        LOGGER.info("ArcaneVault initialized (ground item clumps, Riftvault, Wellspring, Photosynthesis, Leyline, Alveus, Glowcap, Echolocator, Bastion, Magnetism, Timber, Harvester, Veinminer, Smart Mine Selector, Broadwork, Oathstrike, Oathbound Stages 1-4).");
+        LOGGER.info("ArcaneVault initialized (ground item clumps, Riftvault, Wellspring, Photosynthesis, Leyline, Alveus, Glowcap, Echolocator, Bastion, Magnetism, Timber, Harvester, Veinminer, Smart Mine Selector, Broadwork, Oathstrike, Oathbound Stages 1-4, Void Arena, Dungeon).");
     }
 }
