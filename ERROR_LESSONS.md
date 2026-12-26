@@ -2686,3 +2686,28 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - When a GameTest intentionally spans multiple scheduled ticks, set a bounded maxTicks appropriate to its known work phases instead of relying on the short default.
+
+## AV-062 — Isolate parallel Dungeon GameTests by dimension and queue state
+
+1. **Gejala**
+   - The staged group-builder tests aborted on their first scheduled tick while the GameTest server ran other session-transition tests concurrently.
+   - The old test fixture reused one Test Level SavedData object, allowing a separate session-reset test to advance the same sessionId during a builder test.
+
+2. **Akar masalah**
+   - GameTests execute concurrently in shared server dimensions. DungeonSavedData is dimension-scoped, not test-method-scoped.
+   - The generation queue was also held in one static global pending map, so test helper operations could clear or cancel unrelated test work.
+
+3. **Perbaikan**
+   - Keep queue state scoped by ServerLevel using a weak-key map, while production still uses the single Dungeon dimension.
+   - Run independent builder, session-transition, and queue tests against separate vanilla/mod dimensions and distinct group coordinates.
+   - Test old-block clearing at a non-overlapping group offset from the runtime GRID_ORIGIN without advancing a shared session during other builder tests.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests and confirm no test can cancel another test's builder or queue state.
+   - Confirm the production Dungeon queue remains scoped to its own ServerLevel and sessionId.
+
+5. **Hasil aktual**
+   - The initial test run showed two builder tests aborting on tick 1 and the old clearing test timing out. Test state isolation and per-level queue state are corrected; CI re-verification pending.
+
+6. **Pencegahan**
+   - Treat SavedData and static service state as shared across concurrent GameTests. Use dimension-specific fixtures or unique state keys, and avoid test helpers that globally clear shared queues.

@@ -20,10 +20,13 @@ import java.util.Map;
 public final class DungeonGenerationQueue {
     public static final int PLAYER_RADIUS_CHUNKS = 7;
     private static final BlockPos GRID_ORIGIN = DungeonGenerator.GRID_ORIGIN;
-    private static final Map<Long, PendingGroup> PENDING = new HashMap<>();
-    private static GroupWork active;
-    private static long observedSessionId = Long.MIN_VALUE;
-    private static ServerLevel ownerLevel;
+    private static final class QueueState {
+        final Map<Long, PendingGroup> pending = new HashMap<>();
+        GroupWork active;
+        long observedSessionId = Long.MIN_VALUE;
+    }
+    private static final Map<ServerLevel, QueueState> STATES = new java.util.WeakHashMap<>();
+    private static QueueState state(ServerLevel level) { return STATES.computeIfAbsent(level, ignored -> new QueueState()); }
 
     private record PendingGroup(int x, int z, long sessionId, boolean priority) { }
     private record GroupWork(int x, int z, long sessionId, DungeonGenerator.GroupBuilder builder) { }
@@ -40,18 +43,13 @@ public final class DungeonGenerationQueue {
     static void tick(MinecraftServer server) {
         ServerLevel level = server.getLevel(DungeonDimensions.DUNGEON);
         if (level == null) return;
-        if (ownerLevel != level) {
-            ownerLevel = level;
-            PENDING.clear();
-            active = null;
-            observedSessionId = Long.MIN_VALUE;
-        }
-        DungeonSavedData state = DungeonSavedData.get(level);
-        long sessionId = state.sessionId();
-        if (observedSessionId != sessionId) {
-            observedSessionId = sessionId;
-            if (active != null && active.sessionId() != sessionId) active = null;
-            PENDING.entrySet().removeIf(entry -> entry.getValue().sessionId() != sessionId);
+        QueueState queue = state(level);
+        DungeonSavedData saved = DungeonSavedData.get(level);
+        long sessionId = saved.sessionId();
+        if (queue.observedSessionId != sessionId) {
+            queue.observedSessionId = sessionId;
+            if (queue.active != null && queue.active.sessionId() != sessionId) queue.active = null;
+            queue.pending.entrySet().removeIf(entry -> entry.getValue().sessionId() != sessionId);
         }
 
         List<ServerPlayer> players = server.getPlayerList().getPlayers().stream()
@@ -60,36 +58,36 @@ public final class DungeonGenerationQueue {
         if (players.isEmpty()) return;
 
         discoverPlayerRadius(level, players, sessionId);
-        pruneOutOfRange(players, sessionId);
-        if (active != null && (active.sessionId() != sessionId || !withinRadius(active.x(), active.z(), players))) {
-            active = null;
+        pruneOutOfRange(queue, players, sessionId);
+        if (queue.active != null && (queue.active.sessionId() != sessionId || !withinRadius(queue.active.x(), queue.active.z(), players))) {
+            queue.active = null;
         }
-        if (active != null) {
-            if (!DungeonGenerator.allChunksLoaded(level, active.x(), active.z())) return;
-            if (active.builder().step()) active = null;
-            else if (active.builder().isAborted()) active = null;
+        if (queue.active != null) {
+            if (!DungeonGenerator.allChunksLoaded(level, queue.active.x(), queue.active.z())) return;
+            if (queue.active.builder().step()) queue.active = null;
+            else if (queue.active.builder().isAborted()) queue.active = null;
             return;
         }
 
-        List<PendingGroup> candidates = new ArrayList<>(PENDING.values());
+        List<PendingGroup> candidates = new ArrayList<>(queue.pending.values());
         candidates.sort(Comparator
                 .comparing(PendingGroup::priority).reversed()
                 .thenComparingLong(group -> nearestDistanceSquared(group.x(), group.z(), players)));
         for (PendingGroup group : candidates) {
             if (group.sessionId() != sessionId) {
-                PENDING.remove(DungeonSavedData.packCell(group.x(), group.z()));
+                queue.pending.remove(DungeonSavedData.packCell(group.x(), group.z()));
                 continue;
             }
             if (!withinRadius(group.x(), group.z(), players)) {
-                PENDING.remove(DungeonSavedData.packCell(group.x(), group.z()));
+                queue.pending.remove(DungeonSavedData.packCell(group.x(), group.z()));
                 continue;
             }
             if (!DungeonGenerator.allChunksLoaded(level, group.x(), group.z())) continue;
-            PENDING.remove(DungeonSavedData.packCell(group.x(), group.z()));
-            active = new GroupWork(group.x(), group.z(), sessionId,
+            queue.pending.remove(DungeonSavedData.packCell(group.x(), group.z()));
+            queue.active = new GroupWork(group.x(), group.z(), sessionId,
                     DungeonGenerator.createGroupBuilder(level, group.x(), group.z(), sessionId));
-            active.builder().step();
-            if (active.builder().isAborted()) active = null;
+            queue.active.builder().step();
+            if (queue.active.builder().isAborted()) queue.active = null;
             return;
         }
     }
@@ -137,15 +135,16 @@ public final class DungeonGenerationQueue {
         DungeonSavedData state = DungeonSavedData.get(level);
         if (groupIsCurrent(state, groupX, groupZ)) return;
         long key = DungeonSavedData.packCell(groupX, groupZ);
-        PendingGroup existing = PENDING.get(key);
+        QueueState queue = state(level);
+        PendingGroup existing = queue.pending.get(key);
         if (existing != null && existing.sessionId() == state.sessionId()) {
-            if (priority && !existing.priority()) PENDING.put(key,
+            if (priority && !existing.priority()) queue.pending.put(key,
                     new PendingGroup(groupX, groupZ, state.sessionId(), true));
             return;
         }
-        if (active != null && active.x() == groupX && active.z() == groupZ
-                && active.sessionId() == state.sessionId()) return;
-        PENDING.put(key, new PendingGroup(groupX, groupZ, state.sessionId(), priority));
+        if (queue.active != null && queue.active.x() == groupX && queue.active.z() == groupZ
+                && queue.active.sessionId() == state.sessionId()) return;
+        queue.pending.put(key, new PendingGroup(groupX, groupZ, state.sessionId(), priority));
     }
 
     private static boolean groupIsCurrent(DungeonSavedData state, int x, int z) {
@@ -155,8 +154,8 @@ public final class DungeonGenerationQueue {
                 && state.cellStamp(x + 1, z + 1) == state.sessionId();
     }
 
-    private static void pruneOutOfRange(List<ServerPlayer> players, long sessionId) {
-        Iterator<Map.Entry<Long, PendingGroup>> iterator = PENDING.entrySet().iterator();
+    private static void pruneOutOfRange(QueueState queue, List<ServerPlayer> players, long sessionId) {
+        Iterator<Map.Entry<Long, PendingGroup>> iterator = queue.pending.entrySet().iterator();
         while (iterator.hasNext()) {
             PendingGroup group = iterator.next().getValue();
             if (group.sessionId() != sessionId || !withinRadius(group.x(), group.z(), players)) iterator.remove();
@@ -198,10 +197,10 @@ public final class DungeonGenerationQueue {
     }
 
     static void resetForSession(ServerLevel level, DungeonSavedData state) {
-        PENDING.clear();
-        active = null;
-        ownerLevel = level;
-        observedSessionId = state.sessionId();
+        QueueState queue = state(level);
+        queue.pending.clear();
+        queue.active = null;
+        queue.observedSessionId = state.sessionId();
         enqueueTrackedGroups(level, state);
     }
     static boolean groupWithinPlayerRadiusForGameTest(int gx, int gz, int pcx, int pcz) {
@@ -209,15 +208,14 @@ public final class DungeonGenerationQueue {
     }
     static void startForGameTest(ServerLevel level, int x, int z) {
         long session = DungeonSavedData.get(level).sessionId();
-        active = new GroupWork(x, z, session, DungeonGenerator.createGroupBuilder(level, x, z, session));
+        state(level).active = new GroupWork(x, z, session, DungeonGenerator.createGroupBuilder(level, x, z, session));
     }
-    static int pendingCountForGameTest() { return PENDING.size(); }
-    static boolean hasPendingForGameTest(int x, int z) {
-        PendingGroup group = PENDING.get(DungeonSavedData.packCell(x, z));
-        return group != null;
+    static int pendingCountForGameTest(ServerLevel level) { return state(level).pending.size(); }
+    static boolean hasPendingForGameTest(ServerLevel level, int x, int z) {
+        return state(level).pending.containsKey(DungeonSavedData.packCell(x, z));
     }
     static void enqueueForGameTest(ServerLevel level, int x, int z, boolean priority) { enqueue(level, x, z, priority); }
-    static void clearForGameTest() { PENDING.clear(); active = null; observedSessionId = Long.MIN_VALUE; ownerLevel = null; }
-    static boolean isActiveForGameTest() { return active != null; }
-    static String activePhaseForGameTest() { return active == null ? "" : active.builder().phaseName(); }
+    static void clearForGameTest(ServerLevel level) { QueueState queue = state(level); queue.pending.clear(); queue.active = null; queue.observedSessionId = Long.MIN_VALUE; }
+    static boolean isActiveForGameTest(ServerLevel level) { return state(level).active != null; }
+    static String activePhaseForGameTest(ServerLevel level) { QueueState queue = state(level); return queue.active == null ? "" : queue.active.builder().phaseName(); }
 }

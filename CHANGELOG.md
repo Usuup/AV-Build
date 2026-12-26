@@ -1,3 +1,9 @@
+## [Unreleased] — Dungeon queue and GameTest isolation
+
+- Scope pending/active generation queue state to each ServerLevel so separate worlds and GameTest dimensions cannot clear or cancel each other's work.
+- Isolate concurrent staged-builder, session-transition, and queue tests across dimensions and unique group coordinates.
+- Correct the runtime-origin clearing fixture and retain the extended maxTicks budget for multi-tick builders.
+
 ## [Unreleased] — Dungeon staged-generation GameTest timeout
 
 - Raised maxTicks to 1,200 for the three tests that intentionally complete multi-tick Dungeon group generation. Short queue/session tests retain default timeouts.
