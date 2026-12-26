@@ -2642,3 +2642,27 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Never call full Dungeon generation from teleport or chunk lifecycle callbacks.
    - Keep all large world mutations on the server tick queue with explicit work budgets.
    - Do not treat loaded-chunk checks alone as proof of non-blocking behavior; verify the work performed after the check is itself bounded.
+
+## AV-060 — Use BlockPos integer coordinates for ChunkPos and distance calculations
+
+1. **Gejala**
+   - The first tick-budgeted Dungeon queue Build/GameTest attempt failed compilation in DungeonGenerationQueue.java with six errors.
+   - Mojang-mapped ChunkPos x/z fields are private, and ServerPlayer.getX()/getZ() return doubles that cannot be assigned to long without an explicit conversion.
+
+2. **Akar masalah**
+   - Queue radius code accessed ChunkPos fields directly rather than deriving chunk coordinates from the player's integer block position.
+   - Nearest-distance calculations mixed integer block coordinates with double player coordinates while assigning the result to long.
+
+3. **Perbaikan**
+   - Derive chunk coordinates with Math.floorDiv(player.blockPosition().getX()/getZ(), 16).
+   - Derive nearest-distance deltas from integer BlockPos coordinates before squaring.
+
+4. **Verifikasi wajib**
+   - Re-run Build and Fabric GameTests in release and test-100 profiles.
+   - Confirm no direct ChunkPos x/z field access remains.
+
+5. **Hasil aktual**
+   - The first CI attempt exposed the compile errors before runtime tests could start. Corrected source and mirror synchronization are pending CI re-verification.
+
+6. **Pencegahan**
+   - Prefer BlockPos integer coordinates for block/chunk calculations. Verify field visibility and numeric types under the active Mojang mappings instead of assuming public record fields.

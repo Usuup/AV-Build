@@ -119,8 +119,8 @@ public final class DungeonGenerationQueue {
 
     private static void discoverPlayerRadius(ServerLevel level, List<ServerPlayer> players, long sessionId) {
         for (ServerPlayer player : players) {
-            int playerChunkX = player.chunkPosition().x;
-            int playerChunkZ = player.chunkPosition().z;
+            int playerChunkX = Math.floorDiv(player.blockPosition().getX(), 16);
+            int playerChunkZ = Math.floorDiv(player.blockPosition().getZ(), 16);
             int cellX = Math.floorDiv(player.blockPosition().getX() - GRID_ORIGIN.getX() + 4, DungeonGenerator.CELL_SIZE);
             int cellZ = Math.floorDiv(player.blockPosition().getZ() - GRID_ORIGIN.getZ() + 4, DungeonGenerator.CELL_SIZE);
             int centerX = Math.floorDiv(cellX, 2) * 2;
@@ -165,7 +165,7 @@ public final class DungeonGenerationQueue {
 
     private static boolean withinRadius(int groupX, int groupZ, List<ServerPlayer> players) {
         for (ServerPlayer player : players) {
-            if (groupWithinPlayerRadius(groupX, groupZ, player.chunkPosition().x, player.chunkPosition().z)) return true;
+            if (groupWithinPlayerRadius(groupX, groupZ, Math.floorDiv(player.blockPosition().getX(), 16), Math.floorDiv(player.blockPosition().getZ(), 16))) return true;
         }
         return false;
     }
@@ -190,8 +190,8 @@ public final class DungeonGenerationQueue {
                 groupZ * DungeonGenerator.CELL_SIZE + 5);
         long best = Long.MAX_VALUE;
         for (ServerPlayer player : players) {
-            long dx = (long) origin.getX() - player.getX();
-            long dz = (long) origin.getZ() - player.getZ();
+            long dx = (long) origin.getX() - player.blockPosition().getX();
+            long dz = (long) origin.getZ() - player.blockPosition().getZ();
             best = Math.min(best, dx * dx + dz * dz);
         }
         return best;

@@ -1,3 +1,7 @@
+## [Unreleased] — Dungeon queue mapped-coordinate compile correction
+
+- Derive player chunk coordinates from integer BlockPos values using Math.floorDiv and calculate queue distance from integer block coordinates. CI re-verification pending.
+
 ## [Unreleased] — Dungeon non-blocking staged generation queue
 
 - Replaced synchronous Dungeon group regeneration with a deduplicated session-scoped queue.
