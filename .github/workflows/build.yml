@@ -268,7 +268,7 @@ jobs:
           grep -Fq 'drawOrnamentPixel' "$SCREEN"
           grep -Fq 'highlightDescription(description)' "$SCREEN"
           grep -Fq 'selectedFamily ? SELECTED_VIOLET_FILL : blendColor(CARD_FILL, 0xFF242A35, hoverAmount)' "$SCREEN"
-           grep -Fq 'detailY + 28' "$SCREEN"
+           grep -Fq 'iy=detailY+28' "$SCREEN"
            grep -Fq 'Component.literal(target.name())' "$SCREEN"
            grep -Fq 'detailTierButtons' "$SCREEN"
            grep -Fq 'isNumberedTierChain' "$SCREEN"
