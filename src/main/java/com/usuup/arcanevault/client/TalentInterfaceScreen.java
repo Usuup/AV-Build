@@ -1103,9 +1103,9 @@ public final class TalentInterfaceScreen extends Screen {
             int sx = detailX + detailWidth - 12 - badgeW, sy = detailY + 7;
             graphics.fill(sx, sy, sx + badgeW, sy + badgeH, 0xFF202630);
             graphics.outline(sx, sy, badgeW, badgeH, statusColor(effectiveStatus));
-            int textX = sx + (badgeW - textW) / 2, textY = sy + 2;
+            int statusTextX = sx + (badgeW - textW) / 2, statusTextY = sy + 2;
             graphics.enableScissor(sx, sy, sx + badgeW, sy + badgeH);
-            graphics.pose().pushMatrix(); graphics.pose().translate(textX, textY); graphics.pose().scale(0.64f, 0.64f);
+            graphics.pose().pushMatrix(); graphics.pose().translate(statusTextX, statusTextY); graphics.pose().scale(0.64f, 0.64f);
             try { graphics.text(f, Component.literal(statusText), 0, 0, statusColor(effectiveStatus), false); }
             finally { graphics.pose().popMatrix(); graphics.disableScissor(); }
             ItemStack icon=selected.value().display().map(d->d.icon().create()).orElse(ItemStack.EMPTY);int ix=detailX+12,iy=detailY+28;
