@@ -1,0 +1,21 @@
+{
+  "parent": "arcanevault:talent_tree/passive",
+  "display": {
+    "icon": { "id": "minecraft:sunflower" },
+    "title": [{ "text": "Global Passive", "color": "#9AD1FF", "bold": true }],
+    "description": [
+      { "text": "Cabang Utama: ", "color": "#8E95B2" },
+      { "text": "Passive", "color": "#55AAFF" },
+      { "text": "\nSpesialisasi: ", "color": "#8E95B2" },
+      { "text": "Efek pasif yang berlaku secara global pada dunia setelah Talent dibuka.", "color": "#D4D8E8" },
+      { "text": "\nCatatan: ", "color": "#8E95B2" },
+      { "text": "Penanda kategori; tidak memiliki syarat pembuka.", "color": "#D4D8E8" }
+    ],
+    "frame": "task",
+    "show_toast": false,
+    "announce_to_chat": false,
+    "hidden": false
+  },
+  "criteria": { "unimplemented": { "trigger": "minecraft:impossible" } },
+  "requirements": [["unimplemented"]]
+}
