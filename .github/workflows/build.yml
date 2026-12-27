@@ -196,6 +196,8 @@ jobs:
           set -euo pipefail
           GENERATOR="src/main/java/com/usuup/arcanevault/DungeonGenerator.java"
           MOBS="src/main/java/com/usuup/arcanevault/DungeonMobService.java"
+          DEPTH="src/main/java/com/usuup/arcanevault/DungeonProgressionService.java"
+          ATMOSPHERE="src/main/java/com/usuup/arcanevault/DungeonAtmosphereService.java"
           TESTS="src/gametest/java/com/usuup/arcanevault/DungeonGameTests.java"
           grep -Fq 'new RoomOption("normal_room", 60)' "$GENERATOR"
           grep -Fq 'new RoomOption("arch_room", 5)' "$GENERATOR"
@@ -210,18 +212,30 @@ jobs:
           grep -Fq 'DungeonMobService.spawnRoomMobs' "$GENERATOR"
           grep -Fq 'EntityTypes.ZOMBIE' "$MOBS"
           grep -Fq 'EntityTypes.HUSK' "$MOBS"
-          grep -Fq 'EntityTypes.SKELETON' "$MOBS"
-          grep -Fq 'EntityTypes.STRAY' "$MOBS"
-          grep -Fq 'EntityTypes.BOGGED' "$MOBS"
-          grep -Fq 'EntityTypes.SPIDER' "$MOBS"
-          grep -Fq 'EntityTypes.CAVE_SPIDER' "$MOBS"
-          grep -Fq 'EntityTypes.CREEPER' "$MOBS"
+          grep -Fq 'EntityTypes.DROWNED' "$MOBS"
+          grep -Fq '"minecraft:frostbite"' "$MOBS"
+          grep -Fq 'GLOBAL_MOB_CAP = 30' "$MOBS"
+          grep -Fq 'SAFE_PLAYER_DISTANCE = 12' "$MOBS"
           grep -Fq 'SMALL_ROOM_MIN_MOBS = 1' "$MOBS"
           grep -Fq 'SMALL_ROOM_MAX_MOBS = 3' "$MOBS"
           grep -Fq 'LARGE_ROOM_MIN_MOBS = 3' "$MOBS"
           grep -Fq 'LARGE_ROOM_MAX_MOBS = 5' "$MOBS"
+          if grep -Eq 'EntityTypes\.(SKELETON|STRAY|BOGGED|SPIDER|CAVE_SPIDER|CREEPER)|discardCreepers' "$MOBS"; then
+            echo "Unapproved mob types or the per-tick Creeper cleanup pass remain in the Dungeon service." >&2
+            exit 1
+          fi
+          grep -Fq 'BLOCKS_PER_DEPTH_POINT = 100' "$DEPTH"
+          grep -Fq 'pointsRequiredForDepth(int level)' "$DEPTH"
+          grep -Fq 'shouldCountMovement(double horizontalDistance' "$DEPTH"
+          grep -Fq 'BLINDNESS_DURATION_TICKS = 100' "$ATMOSPHERE"
+          grep -Fq 'BLINDNESS_INTERVAL_TICKS = 90' "$ATMOSPHERE"
           grep -Fq 'dungeonRoomChanceWeightsMatchApprovedFallbackDistribution' "$TESTS"
           grep -Fq 'generatedDungeonRoomsSpawnOnlyTheApprovedVanillaMobRoster' "$TESTS"
+          grep -Fq 'dungeonCreepersAreNotInTheSpawnRosterOrCleanupPass' "$TESTS"
+          grep -Fq 'dungeonMobCapIsThirtyForTheEntireDungeon' "$TESTS"
+          grep -Fq 'dungeonDepthAwardsPointsFromTravelAndUsesApprovedCurve' "$TESTS"
+          grep -Fq 'dungeonDepthResetsOnExitAndKeepsMarketplaceMultiplier' "$TESTS"
+          grep -Fq 'unboundDungeonBlindnessRefreshesEveryFourPointFiveSeconds' "$TESTS"
       - name: Verify centralized key mapping categories
         shell: bash
         run: |
