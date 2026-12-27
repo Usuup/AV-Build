@@ -14,6 +14,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import java.util.UUID;
+import java.util.List;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.Entity;
@@ -474,6 +475,52 @@ public final class DungeonGameTests {
     }
 
 
+
+    @GameTest
+    public void dungeonOverflowSpillsIntoLoadedNeighborRoomsWhenCenterRoomIsFull(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos raw = helper.absolutePos(new BlockPos(0, 0, 0));
+        int cellX = Math.floorDiv(raw.getX() - DungeonGenerator.GRID_ORIGIN.getX(), DungeonGenerator.CELL_SIZE);
+        int cellZ = Math.floorDiv(raw.getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), DungeonGenerator.CELL_SIZE);
+        BlockPos center = DungeonGenerator.GRID_ORIGIN.offset(cellX * DungeonGenerator.CELL_SIZE, 0,
+                cellZ * DungeonGenerator.CELL_SIZE);
+        BlockPos east = DungeonGenerator.GRID_ORIGIN.offset((cellX + 1) * DungeonGenerator.CELL_SIZE, 0,
+                cellZ * DungeonGenerator.CELL_SIZE);
+        BlockPos south = DungeonGenerator.GRID_ORIGIN.offset(cellX * DungeonGenerator.CELL_SIZE, 0,
+                (cellZ + 1) * DungeonGenerator.CELL_SIZE);
+        level.getChunk(Math.floorDiv(center.getX(), 16), Math.floorDiv(center.getZ(), 16));
+        level.getChunk(Math.floorDiv(east.getX(), 16), Math.floorDiv(east.getZ(), 16));
+        level.getChunk(Math.floorDiv(south.getX(), 16), Math.floorDiv(south.getZ(), 16));
+        for (BlockPos room : List.of(center, east, south)) {
+            for (int x = 0; x < DungeonGenerator.CELL_SIZE; x++) for (int z = 0; z < DungeonGenerator.CELL_SIZE; z++) {
+                level.setBlock(room.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 3);
+                for (int y = 1; y < DungeonGenerator.ROOM_HEIGHT; y++) {
+                    level.setBlock(room.offset(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+                }
+            }
+        }
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(center.getX() + 4.5D, center.getY() + 1.0D, center.getZ() + 4.5D);
+        for (BlockPos pos : List.of(center.offset(1, 1, 1), center.offset(2, 1, 2), center.offset(3, 1, 3))) {
+            Mob existing = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+            helper.assertTrue(existing != null, "The three center-room cap mobs must spawn for the fixture.");
+            existing.addTag("arcanevault_unbound_dungeon_mob");
+        }
+        DungeonSavedData state = DungeonSavedData.get(level);
+        state.stampCell(cellX + 1, cellZ);
+        state.stampCell(cellX, cellZ + 1);
+        int spawned = DungeonMobService.spawnRoomMobsForGameTest(
+                level, center, DungeonGenerator.CELL_SIZE, RandomSource.create(99221L), player);
+        int centerCount = DungeonMobService.countMobsInRoomForGameTest(level, center, DungeonGenerator.CELL_SIZE);
+        int eastCount = DungeonMobService.countMobsInRoomForGameTest(level, east, DungeonGenerator.CELL_SIZE);
+        int southCount = DungeonMobService.countMobsInRoomForGameTest(level, south, DungeonGenerator.CELL_SIZE);
+        helper.assertTrue(centerCount == 3 && spawned >= 1 && spawned <= 3,
+                "A full center room must spill spawn attempts instead of exceeding its local cap.");
+        helper.assertTrue(eastCount + southCount == spawned && eastCount <= 2 && southCount <= 2,
+                "Overflow mobs must be placed in valid orthogonal neighboring rooms within their two-mob local caps.");
+        helper.succeed();
+    }
+
     @GameTest
     public void dungeonMobCapScalesWithPlayersAndLoadedRooms(GameTestHelper helper) {
         helper.assertTrue(DungeonMobService.dynamicMobCapForGameTest(1, 10) == 30,
@@ -527,9 +574,15 @@ public final class DungeonGameTests {
 
     @GameTest
     public void dungeonCreepersAreExcludedFromTheRosterAndSpawnGate(GameTestHelper helper) {
-        helper.assertTrue(!DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.CREEPER)
+        ServerLevel level = helper.getLevel();
+        BlockPos creeperPos = helper.absolutePos(new BlockPos(4, 2, 4));
+        Mob creeper = EntityTypes.CREEPER.spawn(level, creeperPos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(creeper != null && creeper.isAlive(), "A test Creeper must exist before the Dungeon discard pass.");
+        DungeonMobService.discardCreepersForGameTest(level);
+        helper.assertTrue(!creeper.isAlive()
+                        && !DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.CREEPER)
                         && DungeonMobService.blocksCreeperForGameTest(EntityTypes.CREEPER),
-                "Creepers must be excluded from room spawns and rejected by the dimension load gate.");
+                "Creepers must be excluded from room spawns and discarded by the Dungeon safety pass.");
         helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 7,
                 "Only the seven approved vanilla zombie, skeleton, and spider variants may spawn.");
         helper.succeed();

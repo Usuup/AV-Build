@@ -69,10 +69,7 @@ public final class DungeonMobService {
     public static void register() {
         ServerTickEvents.START_SERVER_TICK.register(server -> spawnedThisTick = 0);
         ServerTickEvents.END_LEVEL_TICK.register(level -> {
-            if (!level.dimension().equals(DungeonDimensions.DUNGEON)) return;
-            for (Entity entity : level.getAllEntities()) {
-                if (entity.getType() == EntityTypes.CREEPER) entity.discard();
-            }
+            if (level.dimension().equals(DungeonDimensions.DUNGEON)) discardCreepers(level);
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof Mob mob && mob.level() instanceof ServerLevel level
@@ -147,6 +144,14 @@ public final class DungeonMobService {
             if (!placed) break;
         }
         return spawned;
+    }
+
+    private static void discardCreepers(ServerLevel level) {
+        List<Entity> creepers = new ArrayList<>();
+        for (Entity entity : level.getAllEntities()) {
+            if (entity.getType() == EntityTypes.CREEPER) creepers.add(entity);
+        }
+        for (Entity creeper : creepers) creeper.discard();
     }
 
     private static BlockPos findSafeLocation(ServerLevel level, RoomCandidate room,
@@ -348,8 +353,13 @@ public final class DungeonMobService {
 
     static int spawnRoomMobsForGameTest(ServerLevel level, BlockPos roomOrigin, int roomSize,
                                         RandomSource random, ServerPlayer testPlayer) {
+        spawnedThisTick = 0;
         return testPlayer == null ? 0 : spawnRoomMobsWithPlayers(level, roomOrigin, roomSize, random, List.of(testPlayer));
     }
+    static int countMobsInRoomForGameTest(ServerLevel level, BlockPos origin, int size) {
+        return countMobsInRoom(level, origin, size);
+    }
+    static void discardCreepersForGameTest(ServerLevel level) { discardCreepers(level); }
     static boolean isSupportedMobTypeForGameTest(EntityType<?> type) { return ROOM_MOB_TYPES.contains(type); }
     static int roomMobTypeCountForGameTest() { return ROOM_MOB_TYPES.size(); }
     static int dynamicMobCapForGameTest(int players, int rooms) { return dynamicMobCap(players, rooms); }
