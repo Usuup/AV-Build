@@ -1,3 +1,9 @@
+## 3.0.0-A35 — Isolate UnboundDungeon Trait verification (27 December 2026)
+
+- Split the combined six-Trait GameTest assertion into individual behavioral assertions so any failed Trait is identified precisely.
+- Preserve all six required Trait checks; no assertion is removed or weakened.
+- Record the A34 test failure and diagnostic correction in ERROR_LESSONS.md.
+
 ## 3.0.0-A34 — Correct Minecraft 26.3 LootContext accessor (27 December 2026)
 
 - Use the exact Minecraft 26.3 Mojang-mapped `LootContext.getOptional(ContextKey)` accessor for null-safe entity lookup in the vanilla-drop filter.

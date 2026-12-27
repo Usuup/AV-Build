@@ -804,14 +804,20 @@ public final class DungeonGameTests {
         DungeonMobService.applyTraitForGameTest(venomous, "VENOMOUS");
         DungeonMobService.applyTraitForGameTest(regeneration, "REGENERATION");
         DungeonMobService.applyTraitForGameTest(unstoppable, "UNSTOPPABLE");
-        helper.assertTrue(swift.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue() > baseSpeed
-                        && brutal.getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() > baseAttack
-                        && resilient.getAttribute(Attributes.ARMOR).getBaseValue() >= 4.0D
-                        && DungeonMobService.isVenomousForGameTest(venomous)
-                        && DungeonMobService.traitLabelsForGameTest(venomous).equals("Venomous")
-                        && regeneration.hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION)
-                        && unstoppable.getAttribute(Attributes.KNOCKBACK_RESISTANCE).getBaseValue() >= 0.75D,
-                "Swift, Brutal, Resilient, Venomous, Regeneration, and Unstoppable must each apply their defined effect.");
+        helper.assertTrue(swift.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue() > baseSpeed,
+                "Swift must increase movement speed.");
+        helper.assertTrue(brutal.getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() > baseAttack,
+                "Brutal must increase attack damage.");
+        helper.assertTrue(resilient.getAttribute(Attributes.ARMOR).getBaseValue() >= 4.0D,
+                "Resilient must add armor.");
+        helper.assertTrue(DungeonMobService.isVenomousForGameTest(venomous),
+                "Venomous must persist its trait tag.");
+        helper.assertTrue(DungeonMobService.traitLabelsForGameTest(venomous).equals("Venomous"),
+                "Venomous must appear in the trait tooltip.");
+        helper.assertTrue(regeneration.hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION),
+                "Regeneration must apply its status effect.");
+        helper.assertTrue(unstoppable.getAttribute(Attributes.KNOCKBACK_RESISTANCE).getBaseValue() >= 0.75D,
+                "Unstoppable must increase knockback resistance.");
         helper.assertTrue(DungeonMobService.eliteChanceForGameTest(1) == 8
                         && DungeonMobService.eliteChanceForGameTest(49) == 20,
                 "Elite chance must scale gradually with Depth and cap at twenty percent.");
