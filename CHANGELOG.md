@@ -1,3 +1,9 @@
+## 3.0.0-A59 — Add a Mixin invoker for deterministic base-XP verification (27 December 2026)
+
+- Add a narrow Mixin invoker to observe the protected `Mob.getBaseExperienceReward(ServerLevel)` method in GameTests.
+- Compare the same Skeleton entity's vanilla base reward before and after applying the Dungeon marker tags, avoiding cross-entity random reward differences.
+- Keep the production XP scaling Mixin unchanged.
+
 ## 3.0.0-A58 — Assert the exact vanilla base-XP Mixin hook (27 December 2026)
 
 - Verify Dungeon XP scaling by comparing the actual `Mob.getBaseExperienceReward(ServerLevel)` return value against the approved formula.

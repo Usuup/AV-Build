@@ -21,6 +21,7 @@
     "LivingEntityOathboundDeathMixin",
     "ExperienceOrbLeylineMixin",
     "MobExperienceRewardMixin",
+    "MobExperienceRewardAccessor",
     "ServerPlayerLeylineExperienceMixin",
     "EnchantmentSupportedItemMixin",
     "TalentTreeNodeOrderMixin",

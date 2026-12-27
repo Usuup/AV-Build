@@ -28,6 +28,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.projectile.Projectile;
+import com.usuup.arcanevault.mixin.MobExperienceRewardAccessor;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
@@ -907,6 +908,9 @@ public final class DungeonMobService {
     }
     static int experienceDropForGameTest(int vanillaBase, int level, String rarity) {
         return scaledDungeonExperience(vanillaBase, level, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)));
+    }
+    static int baseExperienceForGameTest(Mob mob, ServerLevel level) {
+        return ((MobExperienceRewardAccessor) (Object) mob).arcanevault$getBaseExperienceReward(level);
     }
     static void dropKarshaForGameTest(ServerLevel level, Mob mob, double roll) {
         int mobLevel = readTagNumber(mob, LEVEL_PREFIX, 1);

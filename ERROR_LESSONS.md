@@ -3451,3 +3451,26 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - An integration test should observe the precise method boundary modified by the implementation, not a higher-level method with unrelated reward modifiers.
+
+
+## AV-088 — Access protected Mixin target methods through an Invoker — Kesalahan ke-AV-088 — 27/12/2026
+
+1. **Gejala**
+   - A58 GameTest compilation failed because `Mob.getBaseExperienceReward(ServerLevel)` is protected.
+
+2. **Akar masalah**
+   - The GameTest class is not a subclass of Mob and cannot directly call a protected method.
+
+3. **Perbaikan**
+   - Add a narrow `@Invoker` interface targeting the protected method.
+   - Expose it through a package-local GameTest helper and compare one entity before/after adding the Dungeon marker tags.
+
+4. **Verifikasi wajib**
+   - Confirm the Invoker applies at runtime and that the post-tag return value equals the approved 5× Level 1 Common formula.
+   - Run both release and test-100 GameTests.
+
+5. **Hasil aktual**
+   - A59 adds the Invoker and same-entity test; CI verification is pending.
+
+6. **Pencegahan**
+   - Do not call protected Minecraft methods directly from GameTest source; use a minimal Mixin Invoker when exact method-level assertions are required.

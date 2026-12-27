@@ -850,3 +850,10 @@ Before implementation is declared complete, automated and runtime tests must ver
 - The prior `getExperienceReward(level, killer)` comparison included player-kill reward behavior and could be affected by independent reward randomness.
 - The assertion reports vanilla base XP, Dungeon base XP, expected formula output, and Dungeon tag state on failure.
 - Production XP code is unchanged.
+
+
+## 21. Implementation notes — A59 protected base-XP observation
+
+- A59 adds `MobExperienceRewardAccessor`, a Mixin Invoker for the protected base-XP method.
+- The integration test now observes one Skeleton's base reward before and after applying the Dungeon tags, avoiding comparisons between separate random XP rolls.
+- The Invoker is used only by GameTests; production XP scaling still runs through `MobExperienceRewardMixin`.
