@@ -933,6 +933,11 @@ public final class DungeonGameTests {
         helper.assertTrue(level.getBlockState(center.offset(1, 0, 0)).isAir()
                         && level.getBlockState(center.offset(-1, 0, 0)).is(Blocks.STONE),
                 "Fireball may destroy explicitly whitelisted Brick blocks only; stone and Dungeon structure blocks remain intact.");
+        // Do not leave live entities behind to consume shared ServerLevel RNG in later fixtures.
+        ordinary.discard();
+        dungeon.discard();
+        owner.discard();
+        projectile.discard();
         helper.succeed();
     }
 
