@@ -281,8 +281,8 @@ public final class DungeonMobService {
             case BRUTAL -> multiplyAttribute(mob, Attributes.ATTACK_DAMAGE, 1.25D);
             case RESILIENT -> addAttribute(mob, Attributes.ARMOR, 4.0D);
             case VENOMOUS -> mob.addTag(TRAIT_PREFIX + "venomous");
-            case REGENERATION -> mob.addEffect(new MobEffectInstance(
-                    MobEffects.REGENERATION, 12_000, 0, false, true, true));
+            case REGENERATION -> mob.forceAddEffect(new MobEffectInstance(
+                    MobEffects.REGENERATION, 12_000, 0, false, true, true), null);
             case UNSTOPPABLE -> {
                 AttributeInstance attribute = mob.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
                 if (attribute != null) attribute.setBaseValue(Math.max(attribute.getBaseValue(), 0.75D));

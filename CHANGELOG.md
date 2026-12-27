@@ -1,3 +1,9 @@
+## 3.0.0-A36 — Allow Regeneration Trait on undead Dungeon mobs (27 December 2026)
+
+- Apply the authored Regeneration Trait through `LivingEntity.forceAddEffect` so undead Dungeon mobs such as Zombies can receive the Trait despite vanilla undead immunity to Regeneration.
+- Preserve ordinary vanilla effect immunity; only the explicit Dungeon Trait path bypasses it.
+- Record the A35 isolated GameTest failure and the targeted fix in ERROR_LESSONS.md.
+
 ## 3.0.0-A35 — Isolate UnboundDungeon Trait verification (27 December 2026)
 
 - Split the combined six-Trait GameTest assertion into individual behavioral assertions so any failed Trait is identified precisely.
