@@ -14,6 +14,8 @@
     "ItemCombinerMenuAccessor",
     "AbstractContainerMenuAccessor",
     "SlotAccessor",
+    "ContainerKarshaStackLimitMixin",
+    "SlotKarshaStackLimitMixin",
     "SmithingMenuMixin",
     "ItemEntityOathboundMixin",
     "ItemEntityClumpMixin",
