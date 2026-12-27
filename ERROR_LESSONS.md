@@ -3429,3 +3429,25 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - Avoid comparing independently randomized reward rolls when a test intends to verify a deterministic multiplier.
+
+
+## AV-087 — Assert the exact XP method intercepted by the Mixin — Kesalahan ke-AV-087 — 27/12/2026
+
+1. **Gejala**
+   - The XP integration test intermittently failed when comparing `getExperienceReward(level, killer)` across two different mobs.
+
+2. **Akar masalah**
+   - The player-kill reward method includes additional reward behavior beyond the Mixin's base-XP injection point. Comparing two independent mobs can introduce unrelated variability.
+
+3. **Perbaikan**
+   - Test `getBaseExperienceReward(ServerLevel)` directly because it is the exact method intercepted by `MobExperienceRewardMixin`.
+   - Compare the actual Dungeon return value against the approved formula and include diagnostic values in the assertion.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests; confirm the direct base-XP hook returns the exact scaled value.
+
+5. **Hasil aktual**
+   - A58 changes the integration assertion only; CI verification is pending.
+
+6. **Pencegahan**
+   - An integration test should observe the precise method boundary modified by the implementation, not a higher-level method with unrelated reward modifiers.

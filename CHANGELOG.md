@@ -1,3 +1,9 @@
+## 3.0.0-A58 — Assert the exact vanilla base-XP Mixin hook (27 December 2026)
+
+- Verify Dungeon XP scaling by comparing the actual `Mob.getBaseExperienceReward(ServerLevel)` return value against the approved formula.
+- Include diagnostic values for vanilla base XP, Dungeon base XP, expected output, and Dungeon tag state.
+- Avoid the separate player-kill reward path in the integration assertion; production XP code is unchanged.
+
 ## 3.0.0-A57 — Stabilize the vanilla XP mixin GameTest fixture (27 December 2026)
 
 - Use Skeletons instead of Zombies for the vanilla-vs-Dungeon XP comparison, avoiding randomized Zombie base XP in a cross-entity assertion.

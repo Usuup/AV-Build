@@ -842,3 +842,11 @@ Before implementation is declared complete, automated and runtime tests must ver
 - The actual XP mixin comparison now uses two vanilla Skeletons instead of Zombies.
 - Zombie base XP is randomized in the tested kill-reward path, so comparing two independent Zombie instances could produce a false failure even when the mixin correctly multiplies the Dungeon mob's own base XP.
 - Skeleton provides a deterministic same-species comparison for the 5× Level 1 Common check. Production XP behavior is unchanged.
+
+
+## 20. Implementation notes — A58 direct base-XP hook assertion
+
+- The XP integration GameTest now compares `getBaseExperienceReward(ServerLevel)` directly, which is the exact method intercepted by the Mixin.
+- The prior `getExperienceReward(level, killer)` comparison included player-kill reward behavior and could be affected by independent reward randomness.
+- The assertion reports vanilla base XP, Dungeon base XP, expected formula output, and Dungeon tag state on failure.
+- Production XP code is unchanged.
