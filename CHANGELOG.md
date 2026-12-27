@@ -1,3 +1,16 @@
+## 3.0.0-A32 — UnboundDungeon encounter progression and combat polish (27 December 2026)
+
+- Scale the global Dungeon mob cap with the highest active player's Depth: 30 at Depth 1, +2 mobs per additional Depth level, capped at 100; player count does not multiply the global cap.
+- Correct every mob nameplate to the exact `Mob Name | Rarity Tier | Level` format; preserve Common (white), Uncommon (green), Rare (aqua), Epic (light purple), Legendary (gold), and Mythic (red).
+- Add the missing Skeleton family to the Dungeon roster: Skeleton, Stray, and Bogged. Remove Drowned. Keep Zombie and Husk, plus registry-optional Frostbite for Minecraft 26.4+ only; Minecraft 26.3 naturally uses the five available variants.
+- Replace all vanilla Dungeon mob loot-table drops (including Rotten Flesh, Bones, and Arrows) with the existing tier/level-scaled ArcaneVault material drop table.
+- Restore the six agreed NatSP+ Hostile Balance traits for Elite mobs: Swift (+15% movement speed), Brutal (+25% attack damage), Resilient (+4 armor), Venomous (60-tick Poison on successful melee hits), Regeneration (Regeneration I), and Unstoppable (75% knockback resistance). Trait count rises by Depth, and trait names are available on the mob-name hover tooltip.
+- Increase Elite chance from 8% at Depth 1 up to 20% at Depth 49+, with a one/two-trait progression across Threat Levels.
+- Change the personal Depth Boss Bar to green, matching the Dungeon fog's color family.
+- Expand the temporary reset Barrier perimeter to radius 14, enclosing the full 3×3 permanent spawn core with a one-block margin.
+- Audit the reported sprint restriction: no Dungeon code applies Slowness or modifies player movement/sprinting; Blindness and reset-only Nausea do not disable sprint. Keep this as a manual runtime follow-up rather than adding an unsupported movement override.
+- Add GameTests for depth-scaled mob cap, corrected roster/nameplate, vanilla-loot suppression, all six traits, green Boss Bar selection, and the enlarged Barrier perimeter.
+
 ## 3.0.0-A31 — UnboundDungeon performance, Depth, and mob progression (27 December 2026)
 
 - Clear only currently loaded Dungeon chunk slices during last-player reset; never force-load distant chunks. Keep incomplete cells stale for lazy cleanup when their chunks are next loaded.

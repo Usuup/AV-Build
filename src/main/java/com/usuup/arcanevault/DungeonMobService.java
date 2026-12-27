@@ -2,11 +2,13 @@ package com.usuup.arcanevault;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -14,6 +16,8 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
@@ -23,6 +27,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -39,6 +44,8 @@ public final class DungeonMobService {
     private static final String APPLIED_TAG = "arcanevault_unbound_dungeon_mob";
     private static final String LEVEL_PREFIX = "arcanevault_unbound_level_";
     private static final String TIER_PREFIX = "arcanevault_unbound_tier_";
+    private static final String ELITE_TAG = "arcanevault_unbound_elite";
+    private static final String TRAIT_PREFIX = "arcanevault_unbound_trait_";
     private static final int RARITY_ROLL_RANGE = 10_000;
     public static final int ELITE_CHANCE_PERCENT = 8;
     public static final int SMALL_ROOM_MIN_MOBS = 1;
@@ -46,12 +53,15 @@ public final class DungeonMobService {
     public static final int LARGE_ROOM_MIN_MOBS = 3;
     public static final int LARGE_ROOM_MAX_MOBS = 5;
     public static final int GLOBAL_MOB_CAP = 30;
+    public static final int MAX_GLOBAL_MOB_CAP = 100;
+    public static final int MOB_CAP_PER_DEPTH = 2;
     public static final int MAX_SPAWNS_PER_TICK = 4;
     public static final int SAFE_PLAYER_DISTANCE = 12;
     private static int spawnedThisTick;
 
     private static final List<String> ROOM_MOB_TYPE_IDS = List.of(
-            "minecraft:zombie", "minecraft:husk", "minecraft:drowned", "minecraft:frostbite");
+            "minecraft:zombie", "minecraft:husk", "minecraft:frostbite",
+            "minecraft:skeleton", "minecraft:stray", "minecraft:bogged");
 
     private enum Rarity {
         COMMON("Common", ChatFormatting.WHITE), UNCOMMON("Uncommon", ChatFormatting.GREEN),
@@ -62,12 +72,31 @@ public final class DungeonMobService {
         Rarity(String label, ChatFormatting color) { this.label = label; this.color = color; }
     }
 
+    private enum Trait {
+        SWIFT("Swift"), BRUTAL("Brutal"), RESILIENT("Resilient"),
+        VENOMOUS("Venomous"), REGENERATION("Regeneration"), UNSTOPPABLE("Unstoppable");
+        private final String label;
+        Trait(String label) { this.label = label; }
+    }
+
     private record RoomCandidate(int cellX, int cellZ, BlockPos origin, int size, int localCap, int distance) { }
 
     private DungeonMobService() { }
 
     public static void register() {
         ServerTickEvents.START_SERVER_TICK.register(server -> spawnedThisTick = 0);
+        LootTableEvents.MODIFY_DROPS.register((holder, context, drops) -> {
+            Entity target = context.getOptionalParameter(LootContextParams.THIS_ENTITY);
+            clearVanillaLoot(target, drops);
+        });
+        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
+            if (blocked || damageTaken <= 0.0F || !(entity instanceof ServerPlayer victim)
+                    || !(source.getEntity() instanceof Mob attacker)
+                    || source.getDirectEntity() != attacker
+                    || !isDungeonMob(attacker)
+                    || !attacker.entityTags().contains(TRAIT_PREFIX + "venomous")) return;
+            victim.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 0, false, true, true));
+        });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof Mob mob && mob.level() instanceof ServerLevel level
                     && level.dimension().equals(DungeonDimensions.DUNGEON)
@@ -115,7 +144,8 @@ public final class DungeonMobService {
                     currentRoom ? roomSize : DungeonGenerator.CELL_SIZE, localCap, Math.abs(dx) + Math.abs(dz)));
         }
         candidates.sort(Comparator.comparingInt(RoomCandidate::distance));
-        int cap = dynamicMobCap(players.size(), 1);
+        int highestDepth = players.stream().mapToInt(DungeonProgressionService::getDepth).max().orElse(1);
+        int cap = dynamicMobCap(players.size(), highestDepth);
         List<Mob> existingMobs = snapshotDungeonMobs(level);
         int globalCount = existingMobs.size();
         List<EntityType<? extends Mob>> availableTypes = availableRoomMobTypes();
@@ -209,10 +239,13 @@ public final class DungeonMobService {
         setAttribute(mob, Attributes.ARMOR, (tier - 1) * 2.0D);
         equipTierGear(mob, tier, random);
         Rarity rarity = rollRarity(random);
-        String eliteName = rollEliteName(mob, random);
+        String eliteName = rollEliteName(mob, random, level);
+        if (eliteName != null) {
+            mob.addTag(ELITE_TAG);
+            applyEliteTraits(mob, level, random);
+        }
         Component mobName = Component.literal(eliteName == null ? mob.getDisplayName().getString() : eliteName);
-        String typeLabel = eliteName == null ? "Normal" : "Elite";
-        mob.setCustomName(formatNameplate(mobName, rarity, typeLabel));
+        mob.setCustomName(formatNameplate(mobName, rarity, level, mob));
         mob.setCustomNameVisible(true);
         mob.addTag("arcanevault_unbound_tier_" + tier);
         mob.addTag(LEVEL_PREFIX + level);
@@ -224,9 +257,66 @@ public final class DungeonMobService {
         if (instance != null) instance.setBaseValue(value);
     }
 
-    private static double baseAttack(Mob mob) { return 3.0D; }
+    private static double baseAttack(Mob mob) {
+        AttributeInstance attribute = mob.getAttribute(Attributes.ATTACK_DAMAGE);
+        return attribute == null ? 3.0D : Math.max(0.0D, attribute.getBaseValue());
+    }
 
-    private static double baseSpeed(Mob mob) { return 0.23D; }
+    private static double baseSpeed(Mob mob) {
+        AttributeInstance attribute = mob.getAttribute(Attributes.MOVEMENT_SPEED);
+        return attribute == null ? 0.23D : Math.max(0.0D, attribute.getBaseValue());
+    }
+
+    private static void applyEliteTraits(Mob mob, int depth, RandomSource random) {
+        List<Trait> available = new ArrayList<>(List.of(Trait.values()));
+        int traitCount = depth >= 25 ? 2 : depth >= 10 && random.nextFloat() < 0.35F ? 2 : 1;
+        for (int i = 0; i < traitCount && !available.isEmpty(); i++) {
+            Trait trait = available.remove(random.nextInt(available.size()));
+            applyTrait(mob, trait);
+        }
+    }
+
+    private static void applyTrait(Mob mob, Trait trait) {
+        switch (trait) {
+            case SWIFT -> multiplyAttribute(mob, Attributes.MOVEMENT_SPEED, 1.15D);
+            case BRUTAL -> multiplyAttribute(mob, Attributes.ATTACK_DAMAGE, 1.25D);
+            case RESILIENT -> addAttribute(mob, Attributes.ARMOR, 4.0D);
+            case VENOMOUS -> mob.addTag(TRAIT_PREFIX + "venomous");
+            case REGENERATION -> mob.addEffect(new MobEffectInstance(
+                    MobEffects.REGENERATION, 12_000, 0, false, true, true));
+            case UNSTOPPABLE -> {
+                AttributeInstance attribute = mob.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
+                if (attribute != null) attribute.setBaseValue(Math.max(attribute.getBaseValue(), 0.75D));
+            }
+        }
+        mob.addTag(TRAIT_PREFIX + trait.name().toLowerCase(Locale.ROOT));
+    }
+
+    private static void multiplyAttribute(Mob mob,
+            net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> key, double multiplier) {
+        AttributeInstance attribute = mob.getAttribute(key);
+        if (attribute != null) attribute.setBaseValue(attribute.getBaseValue() * multiplier);
+    }
+
+    private static void addAttribute(Mob mob,
+            net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> key, double amount) {
+        AttributeInstance attribute = mob.getAttribute(key);
+        if (attribute != null) attribute.setBaseValue(attribute.getBaseValue() + amount);
+    }
+
+    private static int eliteChancePercent(int depth) {
+        return Math.min(20, ELITE_CHANCE_PERCENT + Math.max(0, depth - 1) / 4);
+    }
+
+    private static boolean isDungeonMob(Entity entity) {
+        // The private tag is only assigned by the Dungeon room spawner; keep loot filtering
+        // compatible with GameTests and prevent vanilla drops for every managed Dungeon mob.
+        return entity instanceof Mob mob && mob.entityTags().contains(APPLIED_TAG);
+    }
+
+    private static void clearVanillaLoot(Entity entity, List<ItemStack> drops) {
+        if (isDungeonMob(entity)) drops.clear();
+    }
 
     private static void equipTierGear(Mob mob, int tier, RandomSource random) {
         net.minecraft.world.item.Item[] helmets = {Items.LEATHER_HELMET, Items.CHAINMAIL_HELMET, Items.IRON_HELMET,
@@ -303,14 +393,17 @@ public final class DungeonMobService {
 
 
 
-    static int dynamicMobCap(int players, int loadedRooms) {
-        return players <= 0 ? 0 : GLOBAL_MOB_CAP;
+    static int dynamicMobCap(int players, int highestDepth) {
+        if (players <= 0) return 0;
+        long cap = GLOBAL_MOB_CAP + (long) Math.max(0, highestDepth - 1) * MOB_CAP_PER_DEPTH;
+        return (int) Math.min(MAX_GLOBAL_MOB_CAP, cap);
     }
 
     @SuppressWarnings("unchecked")
     private static List<EntityType<? extends Mob>> availableRoomMobTypes() {
         List<EntityType<? extends Mob>> available = new ArrayList<>(List.of(
-                EntityTypes.ZOMBIE, EntityTypes.HUSK, EntityTypes.DROWNED));
+                EntityTypes.ZOMBIE, EntityTypes.HUSK, EntityTypes.SKELETON,
+                EntityTypes.STRAY, EntityTypes.BOGGED));
         EntityType<?> frostbite = BuiltInRegistries.ENTITY_TYPE
                 .getOptional(Identifier.fromNamespaceAndPath("minecraft", "frostbite")).orElse(null);
         if (frostbite != null) available.add((EntityType<? extends Mob>) frostbite);
@@ -334,19 +427,37 @@ public final class DungeonMobService {
         return Rarity.MYTHIC;
     }
 
-    private static String rollEliteName(Mob mob, RandomSource random) {
-        if (random.nextInt(100) >= ELITE_CHANCE_PERCENT) return null;
+    private static String rollEliteName(Mob mob, RandomSource random, int depth) {
+        if (random.nextInt(100) >= eliteChancePercent(depth)) return null;
         if (mob.getType() == EntityTypes.ZOMBIE) return "Armored Zombie";
         if (mob.getType() == EntityTypes.HUSK) return "Desert Stalker";
-        if (mob.getType() == EntityTypes.DROWNED) return "Abyssal Drowned";
+        if (mob.getType() == EntityTypes.SKELETON || mob.getType() == EntityTypes.STRAY
+                || mob.getType() == EntityTypes.BOGGED) return "Hunter Skeleton";
         if (BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath().equals("frostbite")) return "Frozen Hunter";
         return null;
     }
 
-    private static Component formatNameplate(Component name, Rarity rarity, String type) {
-        return Component.empty().append(name.copy().withStyle(rarity.color))
+    private static Component formatNameplate(Component name, Rarity rarity, int level) {
+        return formatNameplate(name, rarity, level, null);
+    }
+
+    private static Component formatNameplate(Component name, Rarity rarity, int level, Mob mob) {
+        Component result = Component.empty().append(name.copy().withStyle(rarity.color))
                 .append(Component.literal(" | " + rarity.label).withStyle(rarity.color))
-                .append(Component.literal(" | " + type).withStyle(ChatFormatting.GRAY));
+                .append(Component.literal(" | " + level).withStyle(ChatFormatting.GRAY));
+        String traits = traitLabels(mob);
+        if (!traits.isEmpty()) {
+            result = result.withStyle(style -> style.withHoverEvent(
+                    new HoverEvent.ShowText(Component.literal("Traits: " + traits))));
+        }
+        return result;
+    }
+
+    private static String traitLabels(Mob mob) {
+        if (mob == null) return "";
+        return java.util.Arrays.stream(Trait.values())
+                .filter(trait -> mob.entityTags().contains(TRAIT_PREFIX + trait.name().toLowerCase(Locale.ROOT)))
+                .map(trait -> trait.label).collect(java.util.stream.Collectors.joining(", "));
     }
 
     /** Vanilla entity name rendering supplies distance clipping and depth-tested wall occlusion. */
@@ -369,7 +480,7 @@ public final class DungeonMobService {
     static boolean isSupportedMobTypeForGameTest(EntityType<?> type) { return availableRoomMobTypes().contains(type); }
     static int roomMobTypeCountForGameTest() { return ROOM_MOB_TYPE_IDS.size(); }
     static int availableRoomMobTypeCountForGameTest() { return availableRoomMobTypes().size(); }
-    static int dynamicMobCapForGameTest(int players, int rooms) { return dynamicMobCap(players, rooms); }
+    static int dynamicMobCapForGameTest(int players, int depth) { return dynamicMobCap(players, depth); }
     static int netheriteDropChanceBasisForGameTest(int tier, int level) { return Math.min(100, Math.max(1, tier) * 10 + Math.max(1, level) * 2); }
     static void applyProgressionForGameTest(Mob mob, int depth, RandomSource random) { applyProgressionAtDepth(mob, depth, random); }
     static void dropUpgradeMaterialForGameTest(ServerLevel level, Mob mob) { dropUpgradeMaterial(level, mob); }
@@ -378,12 +489,20 @@ public final class DungeonMobService {
     static int localRoomCapForGameTest(int dx, int dz) { return localRoomCap(dx, dz); }
     static boolean safeFootingForGameTest(ServerLevel level, BlockPos feet) { return isSafeFooting(level, feet); }
     static boolean canViewerSeeNameplateForGameTest(ServerPlayer viewer, Mob mob) { return canViewerSeeNameplate(viewer, mob); }
-    static Component formatNameplateForGameTest(String name, int tier, int level, String rarity) {
-        return formatNameplate(Component.literal(name), Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), "Normal");
+    static Component formatNameplateForGameTest(String name, int level, String rarity) {
+        return formatNameplate(Component.literal(name), Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), level);
     }
-    static Component formatNameplateForGameTest(String name, String type, int level, String rarity) {
-        return formatNameplate(Component.literal(name), Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), type);
+    static Component formatNameplateForGameTest(String name, String ignoredType, int level, String rarity) {
+        return formatNameplate(Component.literal(name), Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), level);
     }
+    static void applyTraitForGameTest(Mob mob, String trait) {
+        applyTrait(mob, Trait.valueOf(trait.toUpperCase(Locale.ROOT)));
+    }
+    static boolean shouldReplaceVanillaLootForGameTest(Mob mob) { return isDungeonMob(mob); }
+    static void clearVanillaLootForGameTest(Mob mob, List<ItemStack> drops) { clearVanillaLoot(mob, drops); }
+    static boolean isVenomousForGameTest(Mob mob) { return mob.entityTags().contains(TRAIT_PREFIX + "venomous"); }
+    static String traitLabelsForGameTest(Mob mob) { return traitLabels(mob); }
+    static int eliteChanceForGameTest(int depth) { return eliteChancePercent(depth); }
     static ChatFormatting colorForRarityForGameTest(String rarity) {
         return Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)).color;
     }

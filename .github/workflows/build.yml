@@ -189,6 +189,7 @@ jobs:
             9272262572851f1cd9a6a9177bfc3111d6b332eb) ;;
             0262a143b515afb85435f5949a6f67cf6729eaf2) ;;
             43791b88880194f9b54673c4a0d2a43113c9f248) ;;
+            15ca46fc175a7c7bace9e3d9cce7fbab73ea9b22) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract
@@ -213,29 +214,47 @@ jobs:
           grep -Fq 'DungeonMobService.spawnRoomMobs' "$GENERATOR"
           grep -Fq 'EntityTypes.ZOMBIE' "$MOBS"
           grep -Fq 'EntityTypes.HUSK' "$MOBS"
-          grep -Fq 'EntityTypes.DROWNED' "$MOBS"
+          grep -Fq 'EntityTypes.SKELETON' "$MOBS"
+          grep -Fq 'EntityTypes.STRAY' "$MOBS"
+          grep -Fq 'EntityTypes.BOGGED' "$MOBS"
           grep -Fq '"minecraft:frostbite"' "$MOBS"
           grep -Fq 'GLOBAL_MOB_CAP = 30' "$MOBS"
+          grep -Fq 'MAX_GLOBAL_MOB_CAP = 100' "$MOBS"
+          grep -Fq 'MOB_CAP_PER_DEPTH = 2' "$MOBS"
           grep -Fq 'SAFE_PLAYER_DISTANCE = 12' "$MOBS"
+          grep -Fq 'LootTableEvents.MODIFY_DROPS' "$MOBS"
+          grep -Fq 'MobEffects.POISON' "$MOBS"
+          grep -Fq 'SWIFT("Swift")' "$MOBS"
+          grep -Fq 'BRUTAL("Brutal")' "$MOBS"
+          grep -Fq 'RESILIENT("Resilient")' "$MOBS"
+          grep -Fq 'VENOMOUS("Venomous")' "$MOBS"
+          grep -Fq 'REGENERATION("Regeneration")' "$MOBS"
+          grep -Fq 'UNSTOPPABLE("Unstoppable")' "$MOBS"
           grep -Fq 'SMALL_ROOM_MIN_MOBS = 1' "$MOBS"
           grep -Fq 'SMALL_ROOM_MAX_MOBS = 3' "$MOBS"
           grep -Fq 'LARGE_ROOM_MIN_MOBS = 3' "$MOBS"
           grep -Fq 'LARGE_ROOM_MAX_MOBS = 5' "$MOBS"
-          if grep -Eq 'EntityTypes\.(SKELETON|STRAY|BOGGED|SPIDER|CAVE_SPIDER|CREEPER)|discardCreepers' "$MOBS"; then
-            echo "Unapproved mob types or the per-tick Creeper cleanup pass remain in the Dungeon service." >&2
+          if grep -Eq 'EntityTypes\.(DROWNED|SPIDER|CAVE_SPIDER|CREEPER)|discardCreepers' "$MOBS"; then
+            echo "Removed Dungeon mob types or the per-tick Creeper cleanup pass remain in the service." >&2
             exit 1
           fi
           grep -Fq 'BLOCKS_PER_DEPTH_POINT = 100' "$DEPTH"
+          grep -Fq 'BossEvent.BossBarColor.GREEN' "$DEPTH"
           grep -Fq 'pointsRequiredForDepth(int level)' "$DEPTH"
           grep -Fq 'shouldCountMovement(double horizontalDistance' "$DEPTH"
+          grep -Fq 'SPAWN_CORE_BARRIER_RADIUS = 14' src/main/java/com/usuup/arcanevault/DungeonResetService.java
           grep -Fq 'BLINDNESS_DURATION_TICKS = 100' "$ATMOSPHERE"
           grep -Fq 'BLINDNESS_INTERVAL_TICKS = 90' "$ATMOSPHERE"
           grep -Fq 'dungeonRoomChanceWeightsMatchApprovedFallbackDistribution' "$TESTS"
           grep -Fq 'generatedDungeonRoomsSpawnOnlyTheApprovedVanillaMobRoster' "$TESTS"
           grep -Fq 'dungeonCreepersAreNotInTheSpawnRosterOrCleanupPass' "$TESTS"
-          grep -Fq 'dungeonMobCapIsThirtyForTheEntireDungeon' "$TESTS"
+          grep -Fq 'dungeonMobCapIncreasesWithHighestActiveDepth' "$TESTS"
+          grep -Fq 'dungeonEliteTraitsApplyTheirSixApprovedEffects' "$TESTS"
+          grep -Fq 'dungeonResetBarrierEnclosesTheFullThreeByThreeSpawnCore' "$TESTS"
           grep -Fq 'dungeonDepthAwardsPointsFromTravelAndUsesApprovedCurve' "$TESTS"
           grep -Fq 'dungeonDepthResetsOnExitAndKeepsMarketplaceMultiplier' "$TESTS"
+          grep -Fq 'dungeonMobDeathLootUsesOnlyUpgradeMaterials' "$TESTS"
+          grep -Fq 'unboundDungeonMobNameplateShowsRarityTierAndLevel' "$TESTS"
           grep -Fq 'unboundDungeonBlindnessRefreshesEveryFourPointFiveSeconds' "$TESTS"
       - name: Verify centralized key mapping categories
         shell: bash

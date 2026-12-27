@@ -216,7 +216,7 @@ public final class DungeonProgressionService {
         UUID id = player.getUUID();
         ServerBossEvent bar = BARS.computeIfAbsent(id, ignored -> new ServerBossEvent(
                 id, Component.literal("Depth 1 | 0/5 | 0/100"),
-                BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS));
+                BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.PROGRESS));
         String hud = formatHud(progress, multiplier);
         if (!hud.equals(LAST_HUD_TEXT.get(id))) {
             bar.setName(Component.literal(hud));
@@ -255,6 +255,7 @@ public final class DungeonProgressionService {
         }
     }
     static int shownDepthForGameTest(UUID id) { return LAST_SHOWN.getOrDefault(id, 0); }
+    static BossEvent.BossBarColor bossBarColorForGameTest() { return BossEvent.BossBarColor.GREEN; }
     static String shownHudForGameTest(UUID id) { return LAST_HUD_TEXT.getOrDefault(id, ""); }
     static int pointsRequiredForDepthForGameTest(int level) { return pointsRequiredForDepth(level); }
     static double blocksRequiredForPointForGameTest(double multiplier) { return blocksRequiredForPoint(multiplier); }

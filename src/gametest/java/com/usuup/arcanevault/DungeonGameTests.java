@@ -14,6 +14,7 @@ import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import java.util.UUID;
+import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
@@ -215,17 +216,21 @@ public final class DungeonGameTests {
                 "A generated small room must receive one to three persistent dungeon mobs.");
         for (Entity entity : roomMobs) {
             helper.assertTrue(DungeonMobService.isSupportedMobTypeForGameTest(entity.getType()),
-                    "Only Zombie, Husk, Drowned, and the optional 26.4 Frostbite may spawn.");
+                    "Only Zombie, Husk, Skeleton, Stray, Bogged, and optional 26.4 Frostbite may spawn.");
             helper.assertTrue(entity.getCustomName().getString().contains(" | "),
                     "Every spawned mob must immediately receive its dungeon nameplate.");
         }
-        helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 4
-                        && DungeonMobService.availableRoomMobTypeCountForGameTest() == 3
-                        && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.DROWNED)
-                        && !DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.SKELETON)
+        helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 6
+                        && DungeonMobService.availableRoomMobTypeCountForGameTest() == 5
+                        && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.ZOMBIE)
+                        && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.HUSK)
+                        && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.SKELETON)
+                        && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.STRAY)
+                        && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.BOGGED)
+                        && !DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.DROWNED)
                         && !DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.SPIDER)
                         && DungeonMobService.SAFE_PLAYER_DISTANCE == 12,
-                "The roster is Zombie, Husk, Drowned, and optional Frostbite; 26.3 spawns only the first three.");
+                "The 26.3 roster is Zombie, Husk, Skeleton, Stray, and Bogged; Frostbite is optional in 26.4.");
         helper.succeed();
     }
 
@@ -450,10 +455,10 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void unboundDungeonMobNameplateShowsRarityTierAndType(GameTestHelper helper) {
-        var nameplate = DungeonMobService.formatNameplateForGameTest("Zombie", "Elite", 2, "MYTHIC");
-        helper.assertTrue(nameplate.getString().equals("Zombie | Mythic | Elite"),
-                "Mob nameplates must show mob name, color-coded rarity tier, and Normal/Elite type.");
+    public void unboundDungeonMobNameplateShowsRarityTierAndLevel(GameTestHelper helper) {
+        var nameplate = DungeonMobService.formatNameplateForGameTest("Zombie", "Elite", 12, "MYTHIC");
+        helper.assertTrue(nameplate.getString().equals("Zombie | Mythic | 12"),
+                "Mob nameplates must show exactly mob name, color-coded rarity tier, and numeric Level.");
         helper.assertTrue(DungeonMobService.colorForRarityForGameTest("MYTHIC") == ChatFormatting.RED,
                 "Mythic rarity must use the approved red name color.");
         helper.assertTrue(DungeonMobService.levelForDepthForGameTest(1) == 1
@@ -559,12 +564,15 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void dungeonMobCapIsThirtyForTheEntireDungeon(GameTestHelper helper) {
-        helper.assertTrue(DungeonMobService.dynamicMobCapForGameTest(1, 10) == 30,
-                "The entire Dungeon must have a global cap of thirty mobs.");
-        helper.assertTrue(DungeonMobService.dynamicMobCapForGameTest(2, 40) == 30
-                        && DungeonMobService.dynamicMobCapForGameTest(3, 40) == 30,
-                "Additional players must not multiply the global Dungeon mob cap.");
+    public void dungeonMobCapIncreasesWithHighestActiveDepth(GameTestHelper helper) {
+        helper.assertTrue(DungeonMobService.dynamicMobCapForGameTest(1, 1) == 30,
+                "Depth 1 must retain the base global Dungeon cap of thirty.");
+        helper.assertTrue(DungeonMobService.dynamicMobCapForGameTest(1, 5) == 38
+                        && DungeonMobService.dynamicMobCapForGameTest(3, 5) == 38,
+                "The global cap must rise by two mobs per Depth level, independent of player count.");
+        helper.assertTrue(DungeonMobService.dynamicMobCapForGameTest(1, 36) == 100
+                        && DungeonMobService.dynamicMobCapForGameTest(2, 100) == 100,
+                "The global Dungeon cap must stop increasing at one hundred.");
         helper.assertTrue(DungeonMobService.dynamicMobCapForGameTest(0, 40) == 0,
                 "No active Dungeon players must produce a zero spawn cap.");
         helper.succeed();
@@ -616,8 +624,9 @@ public final class DungeonGameTests {
         helper.assertTrue(creeper != null && creeper.isAlive()
                         && !DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.CREEPER),
                 "Creepers must not be part of the Dungeon custom spawn roster; no per-tick cleanup removes them.");
-        helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 4,
-                "The configured zombie-variant roster must contain four entries, including optional Frostbite.");
+        helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 6
+                        && !DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.DROWNED),
+                "Drowned is excluded; the roster contains the zombie and skeleton families.");
         creeper.discard();
         helper.succeed();
     }
@@ -715,8 +724,9 @@ public final class DungeonGameTests {
                         && DungeonProgressionService.addDepth(dungeon, id, 3) == 10,
                 "Marketplace read and additive update hooks must use the same per-player value.");
         DungeonProgressionService.updateBarForGameTest(player, 10);
-        helper.assertTrue(DungeonProgressionService.shownDepthForGameTest(id) == 10,
-                "The personal Boss Bar must refresh its displayed Depth when progression changes.");
+        helper.assertTrue(DungeonProgressionService.shownDepthForGameTest(id) == 10
+                        && DungeonProgressionService.bossBarColorForGameTest() == net.minecraft.world.BossEvent.BossBarColor.GREEN,
+                "The personal Boss Bar must refresh Depth and use the same green family as the Dungeon fog.");
         DungeonProgressionService.onDisconnect(player);
         helper.succeed();
     }
@@ -748,6 +758,12 @@ public final class DungeonGameTests {
         mob.addTag("arcanevault_unbound_dungeon_mob");
         mob.addTag("arcanevault_unbound_tier_4");
         mob.addTag("arcanevault_unbound_level_20");
+        List<ItemStack> vanillaDrops = new ArrayList<>(List.of(
+                new ItemStack(Items.ROTTEN_FLESH), new ItemStack(Items.BONE), new ItemStack(Items.ARROW)));
+        DungeonMobService.clearVanillaLootForGameTest(mob, vanillaDrops);
+        helper.assertTrue(vanillaDrops.isEmpty()
+                        && DungeonMobService.shouldReplaceVanillaLootForGameTest(mob),
+                "Dungeon mobs must suppress their entire vanilla loot table before custom material drops are added.");
         DungeonMobService.dropUpgradeMaterialForGameTest(level, mob);
         var drops = level.getEntities((Entity) null, new AABB(pos.getX() - 2, pos.getY() - 1, pos.getZ() - 2,
                 pos.getX() + 3, pos.getY() + 3, pos.getZ() + 3), entity -> entity instanceof ItemEntity);
@@ -758,6 +774,62 @@ public final class DungeonGameTests {
                 "Dungeon mob death must drop an upgrade material, never rotten flesh or other trash.");
         helper.assertTrue(DungeonMobService.netheriteDropChanceBasisForGameTest(6, 1000) == 100,
                 "Netherite material chance must scale with Tier and Level but never exceed one percent.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonEliteTraitsApplyTheirSixApprovedEffects(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos base = helper.absolutePos(new BlockPos(2, 2, 2));
+        Mob swift = EntityTypes.ZOMBIE.spawn(level, base, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob brutal = EntityTypes.ZOMBIE.spawn(level, base.offset(2, 0, 0), net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob resilient = EntityTypes.ZOMBIE.spawn(level, base.offset(4, 0, 0), net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob venomous = EntityTypes.ZOMBIE.spawn(level, base.offset(6, 0, 0), net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob regeneration = EntityTypes.ZOMBIE.spawn(level, base.offset(8, 0, 0), net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob unstoppable = EntityTypes.ZOMBIE.spawn(level, base.offset(10, 0, 0), net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(swift != null && brutal != null && resilient != null && venomous != null
+                        && regeneration != null && unstoppable != null,
+                "All six trait fixtures must spawn.");
+        double baseSpeed = swift.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue();
+        double baseAttack = brutal.getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue();
+        DungeonMobService.applyTraitForGameTest(swift, "SWIFT");
+        DungeonMobService.applyTraitForGameTest(brutal, "BRUTAL");
+        DungeonMobService.applyTraitForGameTest(resilient, "RESILIENT");
+        DungeonMobService.applyTraitForGameTest(venomous, "VENOMOUS");
+        DungeonMobService.applyTraitForGameTest(regeneration, "REGENERATION");
+        DungeonMobService.applyTraitForGameTest(unstoppable, "UNSTOPPABLE");
+        helper.assertTrue(swift.getAttribute(Attributes.MOVEMENT_SPEED).getBaseValue() > baseSpeed
+                        && brutal.getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() > baseAttack
+                        && resilient.getAttribute(Attributes.ARMOR).getBaseValue() >= 4.0D
+                        && DungeonMobService.isVenomousForGameTest(venomous)
+                        && DungeonMobService.traitLabelsForGameTest(venomous).equals("Venomous")
+                        && regeneration.hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION)
+                        && unstoppable.getAttribute(Attributes.KNOCKBACK_RESISTANCE).getBaseValue() >= 0.75D,
+                "Swift, Brutal, Resilient, Venomous, Regeneration, and Unstoppable must each apply their defined effect.");
+        helper.assertTrue(DungeonMobService.eliteChanceForGameTest(1) == 8
+                        && DungeonMobService.eliteChanceForGameTest(49) == 20,
+                "Elite chance must scale gradually with Depth and cap at twenty percent.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonResetBarrierEnclosesTheFullThreeByThreeSpawnCore(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int radius = DungeonResetService.barrierRadiusForGameTest();
+        for (int y = 64; y <= 66; y++) for (int offset = -radius; offset <= radius; offset++) {
+            for (BlockPos pos : List.of(new BlockPos(offset, y, -radius), new BlockPos(offset, y, radius),
+                    new BlockPos(-radius, y, offset), new BlockPos(radius, y, offset))) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+            }
+        }
+        List<BlockPos> barrier = DungeonResetService.placeBarrierBoundaryForGameTest(level);
+        helper.assertTrue(radius == 14 && barrier.size() == 336
+                        && level.getBlockState(new BlockPos(14, 64, 0)).is(Blocks.BARRIER)
+                        && level.getBlockState(new BlockPos(-14, 66, 14)).is(Blocks.BARRIER),
+                "The temporary barrier must surround the complete 3x3 spawn core with a one-block margin.");
+        DungeonResetService.removeBarrierBoundaryForGameTest(level, barrier);
+        helper.assertTrue(level.getBlockState(new BlockPos(14, 64, 0)).isAir(),
+                "The enlarged temporary barrier must still be removed after reset.");
         helper.succeed();
     }
 

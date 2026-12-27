@@ -30,6 +30,7 @@ import java.util.Set;
 public final class DungeonResetService {
     private static final int BLOCK_POSITIONS_PER_TICK = 16384;
     private static final int HUD_SYNC_INTERVAL_TICKS = 10;
+    private static final int SPAWN_CORE_BARRIER_RADIUS = 14;
     private static final int NAUSEA_REFRESH_INTERVAL_TICKS = 100;
     private static final int NAUSEA_DURATION_TICKS = 220;
     private static final Map<ServerLevel, ResetState> ACTIVE = new java.util.WeakHashMap<>();
@@ -294,11 +295,11 @@ public final class DungeonResetService {
     private static List<BlockPos> placeBarrierBoundary(ServerLevel level) {
         List<BlockPos> placed = new ArrayList<>();
         for (int y = 64; y <= 66; y++) {
-            for (int offset = -5; offset <= 5; offset++) {
-                placeBarrierIfAir(level, new BlockPos(offset, y, -5), placed);
-                placeBarrierIfAir(level, new BlockPos(offset, y, 5), placed);
-                placeBarrierIfAir(level, new BlockPos(-5, y, offset), placed);
-                placeBarrierIfAir(level, new BlockPos(5, y, offset), placed);
+            for (int offset = -SPAWN_CORE_BARRIER_RADIUS; offset <= SPAWN_CORE_BARRIER_RADIUS; offset++) {
+                placeBarrierIfAir(level, new BlockPos(offset, y, -SPAWN_CORE_BARRIER_RADIUS), placed);
+                placeBarrierIfAir(level, new BlockPos(offset, y, SPAWN_CORE_BARRIER_RADIUS), placed);
+                placeBarrierIfAir(level, new BlockPos(-SPAWN_CORE_BARRIER_RADIUS, y, offset), placed);
+                placeBarrierIfAir(level, new BlockPos(SPAWN_CORE_BARRIER_RADIUS, y, offset), placed);
             }
         }
         return placed;
@@ -319,6 +320,9 @@ public final class DungeonResetService {
         }
     }
 
+    static List<BlockPos> placeBarrierBoundaryForGameTest(ServerLevel level) { return placeBarrierBoundary(level); }
+    static void removeBarrierBoundaryForGameTest(ServerLevel level, List<BlockPos> positions) { removeBarrierBoundary(level, positions); }
+    static int barrierRadiusForGameTest() { return SPAWN_CORE_BARRIER_RADIUS; }
     static boolean chunkReadyForResetForGameTest(boolean loaded) { return loaded; }
     static int clearBudgetForGameTest() { return BLOCK_POSITIONS_PER_TICK; }
     static boolean isResetting(ServerLevel level) { return ACTIVE.containsKey(level); }
