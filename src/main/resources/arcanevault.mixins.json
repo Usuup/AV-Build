@@ -19,6 +19,7 @@
     "SmithingMenuMixin",
     "ItemEntityOathboundMixin",
     "ItemEntityClumpMixin",
+    "ItemStackKarshaCodecMixin",
     "HopperBlockEntityClumpMixin",
     "LivingEntityOathboundDeathMixin",
     "ExperienceOrbLeylineMixin",
