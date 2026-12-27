@@ -37,6 +37,7 @@ public final class DungeonProgressionService {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 UUID id = player.getUUID();
                 if (!player.isAlive() || !player.level().dimension().equals(DungeonDimensions.DUNGEON)
+                        || DungeonService.isChecking(player)
                         || !(player.level() instanceof ServerLevel dungeon)) {
                     if (TRACKED_LEVELS.containsKey(id)) endExploration(id);
                     removeBar(player);
@@ -231,7 +232,10 @@ public final class DungeonProgressionService {
     /** Required Depth Points to advance from the supplied Depth level. */
     public static int pointsRequiredForDepth(int level) {
         long safeLevel = Math.max(1L, level);
-        long required = 5L + ((safeLevel - 1L) * (safeLevel + 4L)) / 2L;
+        int[] earlyDepthCosts = {8, 12, 18, 26, 35, 45, 57, 71, 86, 102};
+        if (safeLevel <= earlyDepthCosts.length) return earlyDepthCosts[(int) safeLevel - 1];
+        double beyondTen = safeLevel - 10.0D;
+        double required = 102.0D + beyondTen * 18.0D + beyondTen * (beyondTen - 1.0D) / 2.0D;
         return (int) Math.min(Integer.MAX_VALUE, required);
     }
 

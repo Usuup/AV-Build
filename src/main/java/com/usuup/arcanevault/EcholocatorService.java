@@ -52,6 +52,7 @@ public final class EcholocatorService {
     private static boolean isSurfaceLayer(ServerLevel level,LivingEntity entity) {
         BlockPos pos=entity.blockPosition();
         int surfaceY=level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,pos.getX(),pos.getZ());
+        // Sky-exposed ravines count as Surface; a covered position well below local terrain counts as Cave.
         return level.canSeeSky(pos)||pos.getY()>=surfaceY-SURFACE_BUFFER_BLOCKS;
     }
     public static List<EcholocatorSyncPayload.Contact> scan(ServerPlayer p) {

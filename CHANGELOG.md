@@ -1,3 +1,448 @@
+## 3.0.0-A77 — UnboundDungeon continuation baseline (27 December 2026)
+
+- Start A77 from the existing A75 development source without removing or rewriting the A73–A75 implementation history.
+- Carry forward the approved UnboundDungeon behavior already present in the source, including Checking Dungeon, the 24-block safe-spawn distance, shield timing and axe counter, Depth progression, verified clearing, performance work, mob balancing, and Depth-based equipment limits.
+- This version bootstrap does not introduce additional gameplay changes by itself.
+- AV-Build must compile the exact private ArcaneVault source commit and verify the JAR metadata before A77 can be considered built.
+
+## 3.0.0-A75 — UnboundDungeon final balance pass (27 December 2026)
+
+- Reduce local 3×3 mob population cap from 15 to 7 (main 3, cardinal 1, diagonal 0).
+- Reduce Level 1–9 Rarity odds to Common 70%, Uncommon 20%, Rare 7%, Epic 2%, Legendary 0.8%, Mythic 0.2%.
+- Reduce mob/container Enchantment Power to 8 + 3Q + 2R + 3×Brutal.
+- Cap Mob Level at 50, progressively weight Trait availability by Depth, and allow container quality rounding to reach Netherite.
+- Add full-inventory and equipped-slot checks during the 30-second Checking phase and ongoing Dungeon play; over-limit material and combat-enchantment effectiveness is reduced without modifying or deleting items.
+- Keep Darkness active with a long-lived single application and disable periodic refresh/pulsing; preserve Dungeon fog.
+- Add GameTests for the new balance rules and equipment audit.
+
+## 3.0.0-A73 — Dungeon room artifact sanitation (27 December 2026)
+
+- Sanitize each authored room footprint after template placement and when ensuring the permanent 3×3 arrival core.
+- Remove obsolete stray Spruce Doors, unsupported Soul Lantern blocks, and dropped Soul Lantern/Spruce Door items without disturbing supported authored Soul Lanterns.
+- Add GameTest coverage using a Deepslate Brick Wall support case to verify valid lantern preservation alongside invalid artifact cleanup.
+- AV-Build Build and GameTest passed release and test-100; the latest GameTest run completed 328 tests in each profile.
+
+## 3.0.0-A72 — UnboundDungeon nameplate line-of-sight (27 December 2026)
+
+- Hide managed UnboundDungeon mob nameplates when opaque blocks obstruct the viewer's sightline.
+- Preserve normal vanilla nameplate distance handling and leave non-Dungeon mob nameplates unchanged.
+- Add shared line-of-sight validation and client renderer integration; GameTests cover range and occlusion behavior.
+- AV-Build Build and GameTest passed release and test-100.
+
+## 3.0.0-A71 — Diverse Riftvault loot and safe Fireball (27 December 2026)
+
+- Add 1–3 general loot stacks to eligible containers, with Loot Score-weighted Equipment (25–40%), Food (30%), Fireball (5%), and Miscellaneous supplies (25–40%) categories.
+- Equipment rewards include armor, weapons, bows/crossbows, and tools across the supported quality tiers; equipment can roll eligible enchantments or remain unenchanted.
+- Add survival food and low-value miscellaneous supplies as distinct reward categories; their quantities scale modestly with Loot Score.
+- Set enchanted-book appearance to one fixed 5% category roll per eligible container. Karsha remains an independent currency roll.
+- Add throwable `arcanevault:fireball` (stack limit 8), using the vanilla Fire Charge visual. It deals up to 10 area damage within 3.5 blocks with falloff and brief ignition.
+- Fireball cannot damage its owner or managed Dungeon mobs. Its only breakable block is ordinary Brick within 2 blocks of impact; stone and other Dungeon structures remain protected.
+- Add GameTests for category diversity, Fireball item availability, area damage, Dungeon-mob immunity, Brick-only destruction, and the fixed 5% book chance.
+- AV-Build Build #1582 passed release and test-100. GameTest #1428 passed release and test-100; 327 tests completed in each profile.
+
+## 3.0.0-A70 — Karsha stack expansion and persistence (27 December 2026)
+
+- Raise Karsha's item-specific maximum stack size to 256 and keep its gold name styling non-bold.
+- Update loot-container Karsha splitting to honor the declared item maximum instead of vanilla's 64-item limit.
+- Add Slot and Container stack-limit handling so Karsha stacks above vanilla size can be inserted, split, merged, and moved through inventory/container slots.
+- Extend the Minecraft 26.3 ItemStack serialization codec count range to 256 for valid high-count stacks; other items continue to be constrained by their item-specific maximum and strict stack validation.
+- Add GameTest coverage for 192-count creation, container insertion, splitting/merging without loss or duplication, player inventory insertion, and ItemStack codec persistence.
+- AV-Build Build #1563 passed release and test-100. GameTest #1409 passed release and test-100; 326 tests completed in each profile.
+
+## 3.0.0-A69 — Randomized melee/ranged Dungeon mob loadouts (27 December 2026)
+
+- Enable weighted melee/ranged weapon selection for all eight approved Dungeon mob species.
+- Ranged chance scales with rarity and equipment quality (25% base, +2.5 percentage points per rarity ordinal, +1 percentage point per quality tier, capped at 42%); ranged weapons are 70% Bow / 30% Crossbow.
+- Melee weapon selection retains the quality-tier Sword/Axe pool; Brutal/Unstoppable traits select Axe, with a 20% baseline Axe chance otherwise.
+- Preserve vanilla Skeleton-family Bow attack behavior, including Brutal ranged Bow profiles and Power V.
+- Add `DungeonRangedAttackGoal` for non-Skeleton Bow users and all Crossbow users. It handles target approach, line-of-sight, Bow draw, vanilla Crossbow charge duration, real projectile firing, and weapon-specific cooldowns.
+- Crossbow projectiles use the vanilla charged-projectile component; mobs receive internal arrow supply without requiring inventory ammunition.
+- Add GameTests for all eight species, weighted weapon distribution, actual Bow/Crossbow projectile ownership, Crossbow charge consumption, and preserved vanilla Skeleton behavior.
+- AV-Build Build #1531 passed release and test-100. GameTest #1377 passed release and test-100; release completed 325 tests.
+
+## 3.0.0-A68 — Copper equipment and random vanilla armor trims (27 December 2026)
+
+- Add Copper armor as an intermediate quality tier between Leather and Chainmail.
+- Add Copper Sword and Copper Axe between Stone and Iron weapon quality.
+- Expand mob equipment quality progression to six tiers while retaining level/rarity scaling and trait adjustments.
+- Apply random registry-valid vanilla ArmorTrim cosmetics to generated armor pieces at a 45% per-piece chance; trims do not change stats.
+- Add GameTests for Copper tier mapping, valid trim registry holders, and unchanged `ItemAttributeModifiers`. The trim fixture uses a local fixed-seed RNG and does not spawn an extra entity.
+- Make the existing Smart Mine Selector Fortune test deterministic by checking the queued tool retains Fortune III and all 49 Gravel trigger/chain blocks produce a vanilla Gravel/Flint drop, rather than asserting a random Flint count.
+- AV-Build Build #1526 passed release and test-100. GameTest #1372 passed release and test-100; 324 tests passed in each profile.
+
+## 3.0.0-A67 — Prevent UnboundDungeon mob friendly fire (27 December 2026)
+
+- Cancel damage before mitigation when both attacker and victim are managed Dungeon mobs.
+- Resolve direct Mob attacks and projectile owners so ranged hits cannot bypass the friendly-fire rule.
+- Clear Dungeon mobs' targets when they are other managed Dungeon mobs while preserving valid non-Dungeon targets.
+- Add GameTests for direct and projectile attacks, non-Dungeon exceptions, and target selection behavior.
+- AV-Build Build #1519 passed release and test-100. GameTest #1365 passed release and test-100; 323 tests passed in each profile.
+
+## 3.0.0-A66 — Personal Depth Points from Dungeon mob kills (27 December 2026)
+
+- Award personal Depth Points when a player kills a managed UnboundDungeon mob.
+- Scale the reward from Rarity base points, one point per ten Mob Levels, and one point per assigned Trait; preserve the existing unbounded Depth curve and exploration remainder.
+- Credit direct player and player-owned projectile kills only; prevent duplicate rewards per mob and keep the reward outside the session-clearing path.
+- Add GameTest coverage for four reward examples, independent player progress, level-up behavior, and travel-meter preservation.
+- AV-Build Build #1514 passed release and test-100. GameTest #1360 passed release and test-100 after a successful retry of one unrelated Fortune Gravel test; 322 tests passed in each profile.
+
+## 3.0.0-A65 — Test the vanilla Skeleton ranged-attack callback deterministically (27 December 2026)
+
+- Replace the flaky asynchronous AI scheduling test with a deterministic call to vanilla `RangedAttackMob.performRangedAttack`.
+- Verify a progressed Dungeon Skeleton retains its Bow and the callback creates an Arrow entity owned by the mob.
+- Keep vanilla Skeleton AI goals and projectile behavior unchanged.
+
+## 3.0.0-A64 — Activate nearby mob ticking in ranged AI test (27 December 2026)
+
+- Add a nearby mock ServerPlayer to activate normal server-side mob ticking while the Dungeon Skeleton attacks its Iron Golem target.
+- Keep the test assertion on a real Arrow owned by the Skeleton.
+- No production gameplay changes.
+
+## 3.0.0-A63 — Use a stable hostile target for Bow AI GameTest (27 December 2026)
+
+- Replace the mock ServerPlayer target in the ranged-AI GameTest with a stationary Iron Golem, a valid vanilla Skeleton target.
+- Continue verifying that the Dungeon Skeleton fires a real owned Arrow projectile.
+- No production behavior changes.
+
+## 3.0.0-A62 — Correct the Minecraft 26.3 AbstractArrow package in GameTest (27 December 2026)
+
+- Correct the test-only AbstractArrow type reference to the mapped 26.3 `projectile.arrow` package.
+- No production code changes.
+
+## 3.0.0-A61 — Verify actual Dungeon Skeleton Bow AI firing (27 December 2026)
+
+- Add a 80-tick GameTest that verifies a progressed Dungeon Skeleton with its vanilla Bow loadout actually fires an Arrow owned by that mob at a live target.
+- Preserve vanilla ranged attack AI; no custom projectile path is added.
+
+## 3.0.0-A60 — Capture the raw XP base from the same Mixin invocation (27 December 2026)
+
+- Add a GameTest-gated capture hook that records the vanilla base XP before the Mixin applies scaling.
+- Compare the scaled return value against the raw base captured from the same invocation, eliminating randomness between independent XP rolls.
+- Keep the capture disabled during normal gameplay and reset it immediately after the test call.
+
+## 3.0.0-A59 — Add a Mixin invoker for deterministic base-XP verification (27 December 2026)
+
+- Add a narrow Mixin invoker to observe the protected `Mob.getBaseExperienceReward(ServerLevel)` method in GameTests.
+- Compare the same Skeleton entity's vanilla base reward before and after applying the Dungeon marker tags, avoiding cross-entity random reward differences.
+- Keep the production XP scaling Mixin unchanged.
+
+## 3.0.0-A58 — Assert the exact vanilla base-XP Mixin hook (27 December 2026)
+
+- Verify Dungeon XP scaling by comparing the actual `Mob.getBaseExperienceReward(ServerLevel)` return value against the approved formula.
+- Include diagnostic values for vanilla base XP, Dungeon base XP, expected output, and Dungeon tag state.
+- Avoid the separate player-kill reward path in the integration assertion; production XP code is unchanged.
+
+## 3.0.0-A57 — Stabilize the vanilla XP mixin GameTest fixture (27 December 2026)
+
+- Use Skeletons instead of Zombies for the vanilla-vs-Dungeon XP comparison, avoiding randomized Zombie base XP in a cross-entity assertion.
+- No production gameplay changes.
+
+## 3.0.0-A56 — Use a valid Venomous effect test victim (27 December 2026)
+
+- Replace the Zombie victim in the Venomous GameTest with a mock ServerPlayer, avoiding vanilla undead Poison immunity.
+- Reuse the player victim while clearing prior effects between Stray, Wither Skeleton, and Cave Spider assertions.
+- No production gameplay changes.
+
+## 3.0.0-A55 — Verify Venomous projectile damage delivery (27 December 2026)
+
+- Route the production AFTER_DAMAGE callback through a shared Venomous effect-delivery function.
+- Resolve projectile owners before checking Dungeon Mob ownership and the Venomous Trait.
+- Suppress effects for blocked hits and zero-damage events.
+- Add GameTests for projectile Poison, blocked-hit suppression, Stray Slowness, Wither Skeleton Wither, and Cave Spider's stronger Poison.
+
+## 3.0.0-A54 — Remove duplicate projectile resolver declaration (27 December 2026)
+
+- Remove a duplicate private GameTest helper declaration that blocked A53 compilation.
+- Keep the package-visible GameTest bridge delegated to the same resolver used by the production damage-source path.
+- No gameplay behavior changes.
+
+## 3.0.0-A53 — Species-aware ranged combat and regeneration (27 December 2026)
+
+- Resolve Dungeon Mob attackers through projectile owners so Venomous ranged profiles can apply their species-specific debuffs.
+- Give Brutal Skeleton, Stray, and Bogged Bow profiles a guaranteed Power level scaled by equipment quality and Rarity, capped at Power V.
+- Give Spider, Cave Spider, ranged species, Wither Skeleton, and front-line undead distinct regeneration rates.
+- Add GameTests for Brutal Bow damage enchantment, regeneration profiles, and projectile-owner resolution.
+
+## 3.0.0-A52 — Weighted container books and independent Karsha loot (27 December 2026)
+
+- Capture the nearest active Dungeon player's Depth as the generation group's effective container Level.
+- Roll each eligible container's Rarity using the approved Level-Band distribution.
+- Replace guaranteed random books with the approved 18%–60% book appearance chance and 1–4 distinct enchantments per book.
+- Add target-compatible Armor/Shield, Weapon/Tool, and Bow/Crossbow/Trident pools, weighted class tags, per-enchantment authored weight modifiers, and explicit quest-gated exclusion.
+- Apply per-enchantment weighted base levels plus Level/Rarity bonuses, with an explicit safe cap of 255.
+- Add an independent container Karsha roll using the approved mob currency chance/quantity formulas; split stacks at 64 and preserve overflow rather than discarding it.
+- Preserve template-authored container contents and existing one-time GroupBuilder stamping behavior.
+- Add GameTests for independent book/Karsha rolls, target compatibility, quest-gated exclusion, enchantment count distributions, and currency stack splitting.
+
+## 3.0.0-A51 — Expose XP mixin bridge helpers across packages (27 December 2026)
+
+- Make the two Dungeon XP bridge helpers public so the dedicated mixin subpackage can access them.
+- Keep XP scaling formulas, vanilla orb handling, material weights, and Karsha reward logic unchanged.
+
+## 3.0.0-A50 — Loot Score material rewards, Karsha drops, and vanilla XP scaling (27 December 2026)
+
+- Replace legacy Tier/Level material chance modifiers with one normalized Loot Score model and bounded six-material weights.
+- Add independent physical Karsha mob drops using the approved Level/Rarity chance and quantity formulas, splitting stacks at 64.
+- Scale the vanilla Mob base XP reward through a dedicated mixin using the approved 5× baseline and Level/Rarity multipliers; vanilla XP orbs remain the delivery mechanism.
+- Preserve the rule that session-cleared mobs are discarded rather than killed, so they produce no material, Karsha, or XP rewards.
+- Add GameTests for independent material/Karsha drops, Loot Score, normalized material weights, Karsha chance/quantity, and actual vanilla XP reward scaling.
+
+## 3.0.0-A49 — Remove unsupported body-yaw diagnostic getter (27 December 2026)
+
+- Keep explicit body-yaw alignment in Shield guard.
+- Replace the unavailable `getYBodyRot()` diagnostic with the supported entity yaw value.
+- Preserve Shield blocking and direction diagnostics.
+
+## 3.0.0-A48 — Face Shield guard toward incoming target (27 December 2026)
+
+- Make Resilient Shield guard explicitly align mob body, head, and entity yaw toward its nearby target.
+- Extend diagnostics with body/head/entity yaw and include attacker/mob positions when the frontal block assertion fails.
+- Preserve active Shield use and real frontal player-attack damage verification.
+
+## 3.0.0-A47 — Advance Shield item use directly in GameTest fixture (27 December 2026)
+
+- Remove unsupported GameTest timeout annotation assumptions.
+- Advance the isolated no-AI Zombie through 40 entity ticks so its Shield use state can reach the vanilla active-block phase without scheduling a delayed callback.
+- Preserve the real frontal damage-blocking assertion and diagnostics.
+
+## 3.0.0-A46 — Use the official GameTest tickLimit field (27 December 2026)
+
+- Replace the unsupported `timeoutTicks` annotation argument with Minecraft's `tickLimit = 60` field.
+- Keep the 20-tick Shield use observation and diagnostic assertion intact.
+
+## 3.0.0-A45 — Extend Shield guard GameTest timeout for timed blocking (27 December 2026)
+
+- Extend the Resilient Shield GameTest timeout to 60 ticks so its 20-tick item-use observation can complete.
+- Preserve the use-duration diagnostics and real frontal damage-blocking assertion.
+
+## 3.0.0-A44 — Measure Shield use duration and blocking state (27 December 2026)
+
+- Extend Shield guard diagnostics with elapsed item-use ticks, remaining use ticks, and the actual blocking-item state.
+- Wait 20 ticks before the delayed blocking assertion to avoid assuming an undocumented fixed delay.
+- Preserve the real frontal melee damage-blocking assertion.
+
+## 3.0.0-A43 — Complete Shield guard hostile-target fixture (27 December 2026)
+
+- Complete the A42 GameTest fixture by explicitly spawning and positioning its hostile Spider target.
+- Keep the mock player as the frontal damage source only.
+- Preserve the valid-target assertion, active Shield use, vanilla block delay, and actual damage-blocking check.
+
+## 3.0.0-A42 — Use a valid hostile target in Shield guard GameTest (27 December 2026)
+
+- Replace the mock player as the Zombie's AI target with a live, stationary Spider hostile target accepted by vanilla Mob targeting.
+- Keep the mock player as the frontal melee damage source so the test still verifies real player-attack blocking.
+- Preserve diagnostic preconditions, vanilla block delay, and actual health-loss assertion.
+
+## 3.0.0-A41 — Diagnose Resilient Shield guard activation (27 December 2026)
+
+- Add targeted GameTest diagnostics for the Resilient Shield guard: equipped offhand, accessible hand stack, target validity, distance, active use state, and current use item.
+- Disable unrelated Zombie AI in the fixture so the guard test isolates the authored shield behavior.
+- Preserve the delayed active-block and frontal damage-blocking assertions.
+
+## 3.0.0-A40 — Respect vanilla Shield block delay in GameTests (27 December 2026)
+
+- Update the Resilient Shield GameTest to distinguish beginning item use from the actual active-block state.
+- Wait through the vanilla `blockDelayTicks` before asserting frontal damage is blocked.
+- Preserve the real damage-blocking assertion; no behavior check is removed or weakened.
+- Record the Minecraft 26.3 Shield timing contract in ERROR_LESSONS.md.
+
+## 3.0.0-A39 — UnboundDungeon role equipment, shield guard, and quest-gated enchantment filtering (27 December 2026)
+
+- Replace generic armor/sword equipment with species-aware role loadouts and trait-driven light/heavy armor adjustments.
+- Preserve vanilla Bow AI for Skeleton, Stray, and Bogged; melee species receive swords or axes according to Brutal/Unstoppable traits.
+- Add real offhand Shield equipment for Resilient profiles that support blocking, with server-side guard behavior and frontal damage-blocking GameTest.
+- Add vanilla + ArcaneVault enchantment selection for equipped items.
+- Add the explicit `arcanevault:quest_gated` enchantment tag and exclude its entries from mob equipment generation.
+- Make Venomous effects species-aware and projectile-capable: Poison for most species, Slowness for Stray, Wither for Wither Skeleton.
+- Add GameTests for equipment roles, actual Shield blocking, ranged Bow path preservation, and quest-gated enchantment exclusion.
+
+## 3.0.0-A38 — UnboundDungeon Level, Rarity, scaling, and identity foundation (27 December 2026)
+
+- Replace the legacy Elite chance/name model with the approved six Rarity Tiers and Level-band weighted distributions.
+- Implement the approved unbounded Mob Level scaling formulas for Health, Damage, Armor, Toughness, and Knockback Resistance with finite engine-safe bounds.
+- Assign Trait counts by Rarity and Level, selecting without replacement from the extensible Trait catalogue.
+- Persist Level, Level Band, Rarity, and Trait tags on generated Dungeon mobs.
+- Generate deterministic species + complete Trait-set identities for all eight active mob species.
+- Update nameplates to the exact `<Variant Name> | <Rarity Tier> | Level <N>` format and show Traits plus equipment/enchantment details on hover.
+- Align the armor material ladder with Leather → Chainmail → Iron → Diamond → Netherite and scale its quality from Level Band + Rarity.
+- Add GameTests for Rarity distributions, Trait-count boundaries, scaling formulas, high-Level numeric safety, species identities, and the literal Level nameplate label.
+
+## 3.0.0-A37 — Species-safe Dungeon Regeneration Trait (27 December 2026)
+
+- Replace the rejected vanilla Regeneration potion effect with a dedicated Dungeon Trait healing tick.
+- Heal Regeneration-trait Dungeon mobs by 1 HP every 50 entity ticks, including undead species that are immune to vanilla Regeneration.
+- Keep vanilla potion immunity unchanged; no global effect override or forced potion application.
+- Update GameTest to verify actual HP recovery on a Zombie and record the Minecraft 26.3 effect-immunity lesson.
+
+## 3.0.0-A36 — Allow Regeneration Trait on undead Dungeon mobs (27 December 2026)
+
+- Apply the authored Regeneration Trait through `LivingEntity.forceAddEffect` so undead Dungeon mobs such as Zombies can receive the Trait despite vanilla undead immunity to Regeneration.
+- Preserve ordinary vanilla effect immunity; only the explicit Dungeon Trait path bypasses it.
+- Record the A35 isolated GameTest failure and the targeted fix in ERROR_LESSONS.md.
+
+## 3.0.0-A35 — Isolate UnboundDungeon Trait verification (27 December 2026)
+
+- Split the combined six-Trait GameTest assertion into individual behavioral assertions so any failed Trait is identified precisely.
+- Preserve all six required Trait checks; no assertion is removed or weakened.
+- Record the A34 test failure and diagnostic correction in ERROR_LESSONS.md.
+
+## 3.0.0-A34 — Correct Minecraft 26.3 LootContext accessor (27 December 2026)
+
+- Use the exact Minecraft 26.3 Mojang-mapped `LootContext.getOptional(ContextKey)` accessor for null-safe entity lookup in the vanilla-drop filter.
+- Retain the A33 eight-type Dungeon roster and its GameTest/specification coverage.
+- Record the failed A33 accessor attempt and the verified 26.3 API surface in ERROR_LESSONS.md.
+
+## 3.0.0-A33 — UnboundDungeon expanded mob roster and loot-context compatibility (27 December 2026)
+
+- Add Spider, Cave Spider, and Wither Skeleton to the active Dungeon spawn roster; the roster now contains exactly eight vanilla hostile types.
+- Keep Drowned and Creeper excluded from the room-spawn roster.
+- Remove the obsolete optional Frostbite lookup; Minecraft 26.3 uses the same exact eight-type roster.
+- Fix Minecraft 26.3 LootContext access by using the optional-parameter API when filtering vanilla Dungeon mob drops.
+- Update roster GameTests and the canonical UnboundDungeon specification to include all eight approved types.
+- Record the A32 CI compile failure and the mapped LootContext API correction in ERROR_LESSONS.md.
+
+## 3.0.0-A32 — UnboundDungeon encounter progression and combat polish (27 December 2026)
+
+- Scale the global Dungeon mob cap with the highest active player's Depth: 30 at Depth 1, +2 mobs per additional Depth level, capped at 100; player count does not multiply the global cap.
+- Correct every mob nameplate to the exact `Mob Name | Rarity Tier | Level` format; preserve Common (white), Uncommon (green), Rare (aqua), Epic (light purple), Legendary (gold), and Mythic (red).
+- Add the missing Skeleton family to the Dungeon roster: Skeleton, Stray, and Bogged. Remove Drowned. Keep Zombie and Husk, plus registry-optional Frostbite for Minecraft 26.4+ only; Minecraft 26.3 naturally uses the five available variants.
+- Replace all vanilla Dungeon mob loot-table drops (including Rotten Flesh, Bones, and Arrows) with the existing tier/level-scaled ArcaneVault material drop table.
+- Restore the six agreed NatSP+ Hostile Balance traits for Elite mobs: Swift (+15% movement speed), Brutal (+25% attack damage), Resilient (+4 armor), Venomous (60-tick Poison on successful melee hits), Regeneration (Regeneration I), and Unstoppable (75% knockback resistance). Trait count rises by Depth, and trait names are available on the mob-name hover tooltip.
+- Increase Elite chance from 8% at Depth 1 up to 20% at Depth 49+, with a one/two-trait progression across Threat Levels.
+- Change the personal Depth Boss Bar to green, matching the Dungeon fog's color family.
+- Expand the temporary reset Barrier perimeter to radius 14, enclosing the full 3×3 permanent spawn core with a one-block margin.
+- Audit the reported sprint restriction: no Dungeon code applies Slowness or modifies player movement/sprinting; Blindness and reset-only Nausea do not disable sprint. Keep this as a manual runtime follow-up rather than adding an unsupported movement override.
+- Add GameTests for depth-scaled mob cap, corrected roster/nameplate, vanilla-loot suppression, all six traits, green Boss Bar selection, and the enlarged Barrier perimeter.
+
+## 3.0.0-A31 — UnboundDungeon performance, Depth, and mob progression (27 December 2026)
+
+- Clear only currently loaded Dungeon chunk slices during last-player reset; never force-load distant chunks. Keep incomplete cells stale for lazy cleanup when their chunks are next loaded.
+- Retire generation stamps only after every chunk intersecting a cell has been cleared, preventing the same explored area from being queued and rebuilt on every leave/re-enter cycle.
+- Raise the reset work budget to 16,384 block positions per tick and reduce progress HUD synchronization to twice per second.
+- Expand the permanent arrival area from one Normal Room to a protected 3×3 Normal Room core. Existing worlds preserve their original center room and add the eight surrounding rooms during migration.
+- Randomly rotate every generated room and every permanent Normal Room using vanilla structure-template rotation transforms; authored NBT templates remain unchanged.
+- Cache player chunk positions so the 20-chunk generation discovery scan runs only when a player changes chunk, while chunk-load callbacks continue to discover newly loaded areas.
+- Track Depth from actual horizontal exploration: every 100 blocks grants one Depth Point, teleports are excluded, and the increasing point curve governs level-ups. Display the requested `Depth level | points/required | blocks/100` HUD format.
+- Reset earned Depth, points, and travel progress whenever an individual player leaves or disconnects from the Dungeon; retain their persistent Marketplace Depth Multiplier.
+- Replace Darkness with Blindness for five seconds, refreshed every 4.5 seconds.
+- Set the entire Dungeon's custom hostile mob cap to 30, retain the four-spawn-per-tick budget and room caps, and count existing Dungeon mobs once per spawn cycle instead of repeatedly scanning entities for every spawn attempt.
+- Use Zombie, Husk, and Drowned; register Frostbite as an optional fourth roster entry that only resolves on versions where the entity exists (not Minecraft 26.3). Remove the Creeper cleanup scan entirely.
+- Set mob Level from the active player's Depth, use the floored average Depth for shared-room spawns, keep the existing Common-to-Mythic rarity colors, and display `mob name | rarity tier | Normal/Elite`.
+- Increase the minimum spawn distance from players to 12 blocks and keep all nine permanent spawn-core rooms free of mob spawns.
+- Add GameTests for the 3×3 spawn core, room rotation placement, reset behavior, Depth progression, mob roster/cap, nameplates, and Blindness cadence.
+
+## [Unreleased] — UnboundDungeon barrier and void-drop cleanup hardening (27 December 2026)
+
+- Protect temporary Barrier boundary positions from the chunk clearing and verification passes so the safety perimeter cannot disappear early when adjacent rooms are included in the reset target.
+- Remove and verify dropped ItemEntities across the full vertical column of each target chunk, including Soul Lanterns that have already fallen below the room slice.
+
+## [Unreleased] — UnboundDungeon clearing completion gate (27 December 2026)
+
+- Correct the reset completion bug: unloaded target chunks must never be counted as processed. Clear target chunks sequentially (one loaded target chunk at a time), then verify all target block positions are air and no non-player entities remain before incrementing the completed counter. Keep the reset active and retry return teleport if it fails.
+- Place a temporary Barrier perimeter around the permanent arrival room so the player can move safely inside while clearing runs; remove it only after successful return to the saved Overworld location.
+- Expand room discovery from a 7-chunk radius to a 20-chunk radius without bulk-loading the discovery area or changing the staged generation queue.
+- Replace recurring Blindness with the approved Darkness-only pulse (10 seconds active every 30 seconds).
+
+## [Unreleased] — UnboundDungeon master design approved (27 December 2026)
+
+- Expand room discovery from a 7-chunk player radius to a 20-chunk player radius while retaining staged, loaded-chunk-only generation and never force-loading chunks.
+- Record the shared Mob Cap formula: 50 mobs for one Dungeon player, increasing by 25 for each additional player (1.5× at two players).
+- Approve the 3×3 room population pattern: main room 2–3 mobs, cardinal neighbors 1–2, diagonal neighbors 0–1; overflow routes to the nearest room with capacity or is cancelled.
+- Exclude Creepers; retain only Zombie, Husk, Skeleton, Stray, Bogged, Spider, and Cave Spider for Dungeon-system spawning. Block vanilla natural hostile spawns inside the Dungeon.
+- Approve NatSP+-style spawn-group safe placement, with a 128-block maximum search range, one safe anchor search per group, original-mob relocation, and reduced group size when safe positions are insufficient.
+- Define personal, unbounded Depth progression and per-player Boss Bars; newly spawned mobs in a shared room use the rounded-down average Depth of players in that room. Depth progression is to be developed alongside Marketplace.
+- Define unbounded 10-level Mob Tier bands, Tier/Level-driven equipment, and the six-material Dungeon loot pool with a 1% Tier I / Level 1 Netherite baseline and approved Tier/Level weight progression.
+- Replace Blindness with the existing Darkness pulse, require line of sight for mob nameplates, and specify dedicated ArcaneVault spawn/death particles and sound events.
+- Specify temporary Barrier safety boundaries during last-player Dungeon clearing, mob removal without death loot/effects, and prevention plus cleanup of stray Soul Lantern drops.
+- Canonical design: [docs/UNBOUNDDUNGEON.md](docs/UNBOUNDDUNGEON.md). Roadmap updated; this entry records design approval only, not implementation or test completion.
+
+## 3.0.0-A28 — UnboundDungeon authored geometry, protections, atmosphere, and mob identity
+
+- Remove all automatic doorway carving, including the permanent spawn room's hard-coded east exit. Room openings now come only from the unchanged authored NBT templates.
+- Prevent players from breaking or placing BlockItems inside the UnboundDungeon while preserving normal block interaction outside it.
+- Scope mob-griefing and mob-owned projectile block-breaking suppression to entity ticks inside the UnboundDungeon without changing server-wide gamerules.
+- Refresh Blindness for five seconds every five seconds while players remain in the UnboundDungeon; preserve the existing Darkness pulse.
+- Add vanilla mob nameplates in the requested `name | type | level` format, with rarity colors (Common white, Uncommon green, Rare aqua, Epic light purple, Legendary gold, Mythic red), Normal/Elite type, and distance-based levels (one level per 256 horizontal blocks).
+- Add GameTests for authored-template fidelity, dimension-scoped protections, Blindness cadence, mob nameplate formatting, and the removal of the automatic door phase.
+- Preserve all 16 Dungeon NBT templates and all other protected structure assets unchanged.
+
+## 3.0.0-A27 — Dungeon template fidelity and generation throughput\n\n- Remove runtime wall-filling/sealing entirely. Every room, including the permanent normal spawn room, is placed directly from its authored NBT palette without synthetic blocks.\n- Replace repeated full-block-registry filtering with Minecraft's native StructureTemplate.placeInWorld path, which processes the template palette directly.\n- Process up to four bounded generation phases per server tick and clear/populate one complete 18×18×9 group volume per phase budget, reducing queue latency while retaining loaded-chunk checks and no force-loading.\n- Explicitly discard ItemEntity drops in each reset chunk before clearing other non-player entities.\n- Keep all 16 Dungeon NBT templates unchanged; no NBT asset is modified.\n\n## 3.0.0-A26 — Dungeon reset, spawn persistence, and atmosphere\n\n- Reserve the central 9×9 normal room as a persistent Dungeon spawn room; session resets and nearby group generation no longer clear or randomize it.\n- Add a fixed east exit from spawn and standardize generated doorways to two blocks high. Authored NBT openings remain untouched; only the deterministic doorway pass clears selected two-block connections.\n- Add recurring Darkness for 10 seconds every 30 seconds while a player remains in the Dungeon. Existing fog settings are unchanged for a later visual pass.\n- When the last player uses the Dungeon leave command, move them to the permanent spawn room, apply Nausea, clear loaded Dungeon room chunks with a progress HUD at the Lunge HUD position, then return them to their saved location. Unloaded chunks remain session-stale and are cleared lazily without force-loading.\n- Increase generation budgets and avoid regenerating the permanent spawn room.\n\n## [Unreleased] — Consolidated Dungeon queue/session GameTest
+
+- Consolidated enqueue-only chunk discovery, key deduplication, seven-chunk radius, current-session stamp skipping, occupancy transition, stale-work cancellation, and tracked-group requeue into one serial helper-level GameTest.
+- Keep all GameTest world access on helper.getLevel(); avoid relying on dimensions not instantiated by the harness.
+- Keep block-generation fixtures at distinct non-overlapping grid groups and retain 1,200-tick bounds for multi-tick builders.
+
+## [Unreleased] — Dungeon GameTest fixture correction
+
+- Move session-transition fixtures to loaded vanilla Nether/End ServerLevels; keep block-generation tests on the Overworld with separated coordinates.
+- Use enqueue return values to assert that duplicate group requests are rejected without globally clearing shared pending test state.
+
+## [Unreleased] — Queue-owned builder session cancellation
+
+- Keep sessionId validation at the Dungeon queue boundary before every builder step; stale active work is discarded by the queue and reset transition.
+- Remove duplicate session-state checks inside the resumable GroupBuilder so the scheduler remains the single lifecycle authority.
+
+## [Unreleased] — Dungeon queue and GameTest isolation
+
+- Scope pending/active generation queue state to each ServerLevel so separate worlds and GameTest dimensions cannot clear or cancel each other's work.
+- Isolate concurrent staged-builder, session-transition, and queue tests across dimensions and unique group coordinates.
+- Correct the runtime-origin clearing fixture and retain the extended maxTicks budget for multi-tick builders.
+
+## [Unreleased] — Dungeon staged-generation GameTest timeout
+
+- Raised maxTicks to 1,200 for the three tests that intentionally complete multi-tick Dungeon group generation. Short queue/session tests retain default timeouts.
+
+## [Unreleased] — Dungeon queue mapped-coordinate compile correction
+
+- Derive player chunk coordinates from integer BlockPos values using Math.floorDiv and calculate queue distance from integer block coordinates. CI re-verification pending.
+
+## [Unreleased] — Dungeon non-blocking staged generation queue
+
+- Replaced synchronous Dungeon group regeneration with a deduplicated session-scoped queue.
+- Chunk-load callbacks now enqueue candidates only; teleport creates only the immediate arrival platform and prioritizes the spawn group.
+- Added seven-chunk player-radius discovery, nearest-ready-first scheduling, loaded-footprint checks, and session-reset cancellation/requeue.
+- Added resumable block-budgeted group phases for clearing, template scanning/placement, doors, loot, and final stamp commit.
+- Preserved the 9×9 grid, 18×18 group layout, 8% large-room chance, deterministic door edges, loot pool, and all 16 existing NBT templates.
+- Added GameTests for enqueue-only chunk load, deduplication, radius filtering, staged stamp timing, stale-session cancellation, runtime-origin clearing, and all template dimensions. CI and live client validation pending.
+
+## [3.0.0-A24] — Procedural Dungeon Rooms & Enchanted-Book Containers
+
+- Added one-time 5×5 Dungeon room generation using the 13 authored 9×9×9 templates and the three 18×9×18 special-room templates.
+- Room selection uses weighted chances; the guaranteed normal arrival room preserves a predictable safe starting point, while large special rooms have an independent low chance and occupy a 2×2 room footprint.
+- Detected container block entities are populated with 1–3 random enchanted books without replacing authored non-empty slots. The book pool includes vanilla Minecraft and ArcaneVault enchantments, with a random valid enchantment level.
+- Persisted the room-generation completion flag with an optional SavedData codec field so existing A23 worlds migrate safely and do not regenerate rooms on later visits.
+- Expanded the arrival safe-position search to cover the full 9×9 start room. The existing darkness, dimension settings, access commands, and Void Arena remain unchanged.
+- Added GameTests for all 16 template dimensions, arrival-room placement, and enchanted-book container loot.
+
+## [3.0.0-A23] — Dedicated Dungeon Dimension Foundation
+
+- Added the always-enabled `arcanevault:dungeon` dimension to the existing ArcaneVault dimensions data pack and the normal world preset, preserving the existing Void Arena dimension and pack ID.
+- Created a void-based Dungeon dimension using the vanilla `minecraft:the_void` biome, with no terrain features or natural biome spawn entries; the Dungeon's future enemy encounters remain reserved for explicit dungeon-system spawning.
+- Added temporary operator commands `/arcanevault dungeon visit` and `/arcanevault dungeon leave`, including persistent per-player return locations.
+- Added a one-time 5×5 polished-blackstone arrival platform at Y=63, with safe two-block headroom and a check that preserves an existing room floor.
+- Added GameTests for dimension registry/world-preset inclusion and arrival-platform safety.
+- Bumped the development build to 3.0.0-A23. Room generation, encounter spawning, fog/render-distance presentation, and permanent player access are not part of this foundation step.
+
+## [3.0.0-A22] — Global Passive & Photosynthesis Fix
+
+- Added the requested Passive → Global Passive SubTalent and moved Photosynthesis beneath it; removed the replaced Nature & Survival category.
+- Updated both client-side manual-unlock routing and the server advancement ID to the new Photosynthesis path, preserving the Riftvault I prerequisite.
+- Preserved A21 unlock progress through a hidden legacy advancement alias; old IDs are migrated to the new node on player join and never shown in the Talent interface.
+- Relaxed the direct-sunlight sky-brightness threshold to include normal clear daytime rather than requiring maximum sky brightness.
+- Added a GameTest that invokes vanilla CropBlock growth-speed calculation and verifies the real mixin applies the persistent +40% world bonus.
+- Kept Photosynthesis effects unchanged: 5% maximum durability repair for the main-hand item and worn armor every 30 seconds in direct sunlight; one heart of healing every 30 seconds without a helmet; and a persistent global +40% CropBlock growth bonus after unlock.
+
+## [3.0.0-A21] — Photosynthesis Passive Talent
+## 3.0.0-A75 — UnboundDungeon final balance pass (27 December 2026)
+
+- Reduce local 3×3 mob population cap from 15 to 7 (main 3, cardinal 1, diagonal 0).
+- Reduce Level 1–9 Rarity odds to Common 70%, Uncommon 20%, Rare 7%, Epic 2%, Legendary 0.8%, Mythic 0.2%.
+- Reduce mob/container Enchantment Power to 8 + 3Q + 2R + 3×Brutal.
+- Cap Mob Level at 50, progressively weight Trait availability by Depth, and allow container quality rounding to reach Netherite.
+- Add full-inventory and equipped-slot checks during the 30-second Checking phase and ongoing Dungeon play; over-limit material and combat-enchantment effectiveness is reduced without modifying or deleting items.
+- Keep Darkness active with a long-lived single application and disable periodic refresh/pulsing; preserve Dungeon fog.
+- Add GameTests for the new balance rules and equipment audit.
+
 ## 3.0.0-A73 — Dungeon room artifact sanitation (27 December 2026)
 
 - Sanitize each authored room footprint after template placement and when ensuring the permanent 3×3 arrival core.

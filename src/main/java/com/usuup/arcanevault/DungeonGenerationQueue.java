@@ -21,7 +21,7 @@ import java.util.Set;
 /** Deduplicated, player-radius-limited and tick-budgeted Dungeon generation queue. */
 public final class DungeonGenerationQueue {
     public static final int PLAYER_RADIUS_CHUNKS = 20;
-    private static final int BUILDER_STEPS_PER_TICK = 4;
+    private static final int BUILDER_STEPS_PER_TICK = 1;
     private static final BlockPos GRID_ORIGIN = DungeonGenerator.GRID_ORIGIN;
     private static final class QueueState {
         final Map<Long, PendingGroup> pending = new HashMap<>();
@@ -63,7 +63,8 @@ public final class DungeonGenerationQueue {
         }
 
         List<ServerPlayer> players = server.getPlayerList().getPlayers().stream()
-                .filter(player -> player.isAlive() && player.level().dimension().equals(DungeonDimensions.DUNGEON))
+                .filter(player -> player.isAlive() && player.level().dimension().equals(DungeonDimensions.DUNGEON)
+                        && !DungeonService.isChecking(player))
                 .toList();
         if (players.isEmpty()) return;
 

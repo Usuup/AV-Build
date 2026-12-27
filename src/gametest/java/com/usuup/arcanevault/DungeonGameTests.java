@@ -241,7 +241,7 @@ public final class DungeonGameTests {
                         && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.WITHER_SKELETON)
                         && !DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.DROWNED)
                         && !DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.CREEPER)
-                        && DungeonMobService.SAFE_PLAYER_DISTANCE == 12,
+                        && DungeonMobService.SAFE_PLAYER_DISTANCE == 24,
                 "The exact 26.3 Dungeon roster contains Zombie, Husk, Skeleton, Stray, Bogged, Spider, Cave Spider, and Wither Skeleton.");
         helper.succeed();
     }
@@ -481,16 +481,11 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void unboundDungeonBlindnessRefreshesEveryFourPointFiveSeconds(GameTestHelper helper) {
-        helper.assertTrue(DungeonAtmosphereService.shouldRefreshForGameTest(0, 0),
-                "Blindness must be applied immediately when a player enters.");
-        helper.assertTrue(!DungeonAtmosphereService.shouldRefreshForGameTest(89, 90),
-                "Blindness must not refresh before 4.5 seconds have elapsed.");
-        helper.assertTrue(DungeonAtmosphereService.shouldRefreshForGameTest(90, 90),
-                "Blindness must refresh at exactly 90 ticks.");
-        helper.assertTrue(DungeonAtmosphereService.BLINDNESS_DURATION_TICKS == 100
-                        && DungeonAtmosphereService.BLINDNESS_INTERVAL_TICKS == 90,
-                "Blindness must last five seconds and recur every 4.5 seconds.");
+    public void unboundDungeonDarknessRemainsWithoutPeriodicPulsing(GameTestHelper helper) {
+        helper.assertTrue(DungeonAtmosphereService.darknessDurationForGameTest() == Integer.MAX_VALUE,
+                "Dungeon Darkness must use a long-lived effect so periodic refresh is unnecessary.");
+        helper.assertTrue(!DungeonAtmosphereService.usesPeriodicPulseForGameTest(),
+                "Darkness remains active without a timed refresh/pulse loop.");
         helper.succeed();
     }
 
@@ -502,7 +497,9 @@ public final class DungeonGameTests {
         helper.assertTrue(DungeonMobService.colorForRarityForGameTest("MYTHIC") == ChatFormatting.RED,
                 "Mythic rarity must use the approved red name color.");
         helper.assertTrue(DungeonMobService.levelForDepthForGameTest(1) == 1
-                        && DungeonMobService.levelForDepthForGameTest(11) == 11,
+                        && DungeonMobService.levelForDepthForGameTest(11) == 11
+                        && DungeonMobService.levelForDepthForGameTest(50) == 50
+                        && DungeonMobService.levelForDepthForGameTest(100) == 50,
                 "Mob Level must follow the player's session Depth, not distance from the Dungeon origin.");
         helper.succeed();
     }
@@ -551,8 +548,9 @@ public final class DungeonGameTests {
                 "An unloaded reset target must never be counted as processed.");
         helper.assertTrue(DungeonResetService.chunkReadyForResetForGameTest(true),
                 "Only a loaded target chunk may enter the clearing and verification pass.");
-        helper.assertTrue(DungeonResetService.clearBudgetForGameTest() >= 16384,
-                "The reset block-position budget must be raised to reduce long clearing sessions.");
+        helper.assertTrue(DungeonResetService.clearBudgetForGameTest() >= 4096
+                        && DungeonResetService.clearBudgetForGameTest() <= 8192,
+                "The reset block-position budget must stay bounded to reduce FPS spikes during clearing.");
         helper.succeed();
     }
 
@@ -622,14 +620,14 @@ public final class DungeonGameTests {
     public void dungeonMobDistributionUsesCenterCardinalAndDiagonalCaps(GameTestHelper helper) {
         helper.assertTrue(DungeonMobService.localRoomCapForGameTest(0, 0) == 3,
                 "The player-centered room must allow at most three mobs.");
-        helper.assertTrue(DungeonMobService.localRoomCapForGameTest(1, 0) == 2
-                        && DungeonMobService.localRoomCapForGameTest(-1, 0) == 2
-                        && DungeonMobService.localRoomCapForGameTest(0, 1) == 2
-                        && DungeonMobService.localRoomCapForGameTest(0, -1) == 2,
-                "Orthogonal neighboring rooms must allow at most two mobs each.");
-        helper.assertTrue(DungeonMobService.localRoomCapForGameTest(1, 1) == 1
-                        && DungeonMobService.localRoomCapForGameTest(-1, -1) == 1,
-                "Diagonal rooms must allow at most one mob each for overflow spillover.");
+        helper.assertTrue(DungeonMobService.localRoomCapForGameTest(1, 0) == 1
+                        && DungeonMobService.localRoomCapForGameTest(-1, 0) == 1
+                        && DungeonMobService.localRoomCapForGameTest(0, 1) == 1
+                        && DungeonMobService.localRoomCapForGameTest(0, -1) == 1,
+                "Each orthogonal neighboring room must allow at most one mob.");
+        helper.assertTrue(DungeonMobService.localRoomCapForGameTest(1, 1) == 0
+                        && DungeonMobService.localRoomCapForGameTest(-1, -1) == 0,
+                "Diagonal rooms must not receive overflow mobs; the full 3x3 area is capped at seven.");
         helper.succeed();
     }
 
@@ -726,22 +724,22 @@ public final class DungeonGameTests {
         progress = DungeonProgressionService.addTravelDistanceForGameTest(dungeon, id, 1.0D);
         helper.assertTrue(progress.level() == 1 && progress.points() == 1 && progress.traveledBlocks() == 0.0D,
                 "Each one hundred traveled blocks must award one Depth Point and reset the travel meter.");
-        progress = DungeonProgressionService.addTravelDistanceForGameTest(dungeon, id, 400.0D);
+        progress = DungeonProgressionService.addTravelDistanceForGameTest(dungeon, id, 700.0D);
         helper.assertTrue(progress.level() == 2 && progress.points() == 0,
-                "Five points must advance Depth 1 to Depth 2.");
-        helper.assertTrue(DungeonProgressionService.pointsRequiredForDepthForGameTest(1) == 5
-                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(2) == 8
-                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(3) == 12
-                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(4) == 17
-                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(5) == 23
-                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(6) == 30
-                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(7) == 38
-                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(8) == 47
-                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(9) == 57
-                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(10) == 68,
-                "Depth Point requirements must follow the approved increasing curve.");
+                "Eight points must advance Depth 1 to Depth 2.");
+        helper.assertTrue(DungeonProgressionService.pointsRequiredForDepthForGameTest(1) == 8
+                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(2) == 12
+                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(3) == 18
+                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(4) == 26
+                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(5) == 35
+                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(6) == 45
+                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(7) == 57
+                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(8) == 71
+                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(9) == 86
+                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(10) == 102,
+                "Depth Point requirements must follow the newly approved increasing curve.");
         helper.assertTrue(DungeonProgressionService.formatHudForGameTest(4, 9, 65.0D, 1.0D)
-                        .equals("Depth 4 | 9/17 | 65/100"),
+                        .equals("Depth 4 | 9/26 | 65/100"),
                 "The HUD must display Depth, points-to-next-level, and blocks-to-next-point.");
         helper.assertTrue(data.setDepthMultiplier(id, 2.0D)
                         && DungeonProgressionService.blocksRequiredForPointForGameTest(2.0D) == 50.0D,
@@ -1056,7 +1054,7 @@ public final class DungeonGameTests {
     @GameTest
     public void dungeonRarityWeightsAndTraitCountsFollowApprovedLevelBands(GameTestHelper helper) {
         helper.assertTrue(java.util.Arrays.equals(DungeonMobService.rarityWeightsForGameTest(1),
-                        new int[]{6_000, 2_400, 1_000, 400, 150, 50})
+                        new int[]{7_000, 2_000, 700, 200, 80, 20})
                         && java.util.Arrays.equals(DungeonMobService.rarityWeightsForGameTest(10),
                         new int[]{5_200, 2_500, 1_200, 600, 300, 200})
                         && java.util.Arrays.equals(DungeonMobService.rarityWeightsForGameTest(20),
@@ -1081,6 +1079,19 @@ public final class DungeonGameTests {
                         && DungeonMobService.traitCountForGameTest("MYTHIC", 51, 0) == 5
                         && DungeonMobService.traitCountForGameTest("MYTHIC", 101, 0) == 6,
                 "Trait count must follow each approved Rarity distribution and Mythic Level formula.");
+        helper.assertTrue(DungeonMobService.traitWeightForGameTest("SWIFT", 1) == 100
+                        && DungeonMobService.traitWeightForGameTest("VENOMOUS", 1) == 10
+                        && DungeonMobService.traitWeightForGameTest("UNSTOPPABLE", 1) == 2
+                        && DungeonMobService.traitWeightForGameTest("VENOMOUS", 5) == 60
+                        && DungeonMobService.traitWeightForGameTest("UNSTOPPABLE", 10) == 60
+                        && DungeonMobService.traitWeightForGameTest("UNSTOPPABLE", 20) == 100,
+                "Trait selection weights must progressively unlock the full Trait pool.");
+        helper.assertTrue(DungeonMobService.enchantmentPowerForGameTest(2, "MYTHIC", false) == 24
+                        && DungeonMobService.enchantmentPowerForGameTest(2, "MYTHIC", true) == 27,
+                "Initial Enchantment Power must follow the reduced 8 + 3Q + 2R + 3 Brutal formula.");
+        helper.assertTrue(DungeonGenerator.qualityIndexForLootScoreForGameTest(
+                        DungeonMobService.lootScoreForGameTest(50, "MYTHIC")) == 5,
+                "High Loot Scores must reach quality index five and permit Netherite container equipment.");
         helper.assertTrue(DungeonMobService.levelBandForGameTest(1) == 1
                         && DungeonMobService.levelBandForGameTest(9) == 1
                         && DungeonMobService.levelBandForGameTest(10) == 2
@@ -1147,17 +1158,25 @@ public final class DungeonGameTests {
                 "The shield guard AI must begin using the offhand Shield when a target is in guard range: "
                         + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
 
-        for (int tick = 0; tick < 40; tick++) zombie.tick();
+        for (int tick = 0; tick < 39; tick++) zombie.tick();
         DungeonMobService.tickShieldGuardForGameTest(zombie);
         helper.assertTrue(zombie.isBlocking() && zombie.getUseItem().is(Items.SHIELD),
-                "The Shield must become an active block after its vanilla blockDelayTicks: "
+                "The Shield must become an active block during its two-second guard window: "
                         + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
         float healthBefore = zombie.getHealth();
+        attacker.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_AXE));
         zombie.hurt(level.damageSources().playerAttack(attacker), 5.0F);
-        helper.assertTrue(zombie.getHealth() == healthBefore,
-                "A frontal melee hit must be blocked by the actively used Shield: "
+        helper.assertTrue(zombie.getHealth() == healthBefore && !zombie.isUsingItem(),
+                "A frontal axe hit must be blocked and then disable the Shield guard: "
                         + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie)
                         + ", attackerPos=" + attacker.position() + ", mobPos=" + zombie.position());
+        DungeonMobService.tickShieldGuardForGameTest(zombie);
+        helper.assertTrue(!zombie.isUsingItem(),
+                "An axe break must prevent the mob from immediately raising its Shield again.");
+        for (int tick = 0; tick < 121; tick++) zombie.tick();
+        DungeonMobService.tickShieldGuardForGameTest(zombie);
+        helper.assertTrue(zombie.isUsingItem() && zombie.getUseItem().is(Items.SHIELD),
+                "The Shield guard may resume after its axe-disable duration expires.");
 
         Mob skeleton = EntityTypes.SKELETON.spawn(level, pos.offset(3, 0, 0),
                 net.minecraft.world.entity.EntitySpawnReason.EVENT);
@@ -1583,4 +1602,28 @@ public final class DungeonGameTests {
             else runBuilder(helper, builder, completed);
         });
     }
+
+    @GameTest
+    public void dungeonEquipmentLimitsScanAllInventoryAndScaleWithDepth(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.getInventory().setItem(0, new ItemStack(Items.NETHERITE_SWORD));
+        player.getInventory().setItem(1, new ItemStack(Items.DIAMOND_CHESTPLATE));
+        int[] audit = DungeonEquipmentService.auditForGameTest(player, 1);
+        helper.assertTrue(audit[0] >= 2 && audit[1] >= 2,
+                "The equipment audit must inspect stored inventory stacks, not only equipped slots.");
+        helper.assertTrue(DungeonEquipmentService.allowedMaterialTierForGameTest(1) == 3
+                        && DungeonEquipmentService.allowedMaterialTierForGameTest(5) == 4
+                        && DungeonEquipmentService.allowedMaterialTierForGameTest(10) == 5
+                        && DungeonEquipmentService.maxCombatEnchantmentLevelForGameTest(1) == 2
+                        && DungeonEquipmentService.maxCombatEnchantmentLevelForGameTest(5) == 3
+                        && DungeonEquipmentService.maxCombatEnchantmentLevelForGameTest(10) == 4
+                        && DungeonEquipmentService.maxCombatEnchantmentLevelForGameTest(20) == 5,
+                "Material and combat-enchantment limits must increase with the player's personal Depth.");
+        helper.assertTrue(DungeonEquipmentService.materialTierForPathForGameTest("netherite_sword") == 5
+                        && DungeonEquipmentService.materialTierForPathForGameTest("iron_helmet") == 3
+                        && DungeonEquipmentService.materialTierForPathForGameTest("diamond_chestplate") == 4,
+                "Vanilla gear materials must map to the expected progression tiers.");
+        helper.succeed();
+    }
+
 }

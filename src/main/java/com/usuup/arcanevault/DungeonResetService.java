@@ -28,7 +28,7 @@ import java.util.Map;
 import java.util.Set;
 /** Last-player exit flow: safe spawn, visible reset, then return to the saved dimension. */
 public final class DungeonResetService {
-    private static final int BLOCK_POSITIONS_PER_TICK = 16384;
+    private static final int BLOCK_POSITIONS_PER_TICK = 4096;
     private static final int HUD_SYNC_INTERVAL_TICKS = 10;
     private static final int SPAWN_CORE_BARRIER_RADIUS = 14;
     private static final int NAUSEA_REFRESH_INTERVAL_TICKS = 100;
@@ -42,7 +42,7 @@ public final class DungeonResetService {
         final List<CellSlice> slices = new ArrayList<>();
         final Set<Long> cellKeys = new HashSet<>();
         int sliceIndex, positionIndex, verifySliceIndex, verifyPositionIndex, totalPositions;
-        boolean entitiesCleared;
+        boolean entitiesCleared, forceRequested;
         ChunkTask(int x, int z) { this.x = x; this.z = z; }
     }
     private static final class ResetState {
@@ -104,16 +104,11 @@ public final class DungeonResetService {
             int minX = DungeonGenerator.GRID_ORIGIN.getX() + cellX * DungeonGenerator.CELL_SIZE - 4;
             int minZ = DungeonGenerator.GRID_ORIGIN.getZ() + cellZ * DungeonGenerator.CELL_SIZE - 4;
             int maxX = minX + DungeonGenerator.CELL_SIZE - 1, maxZ = minZ + DungeonGenerator.CELL_SIZE - 1;
-            boolean allChunksLoaded = true;
             for (int chunkX = Math.floorDiv(minX, 16); chunkX <= Math.floorDiv(maxX, 16); chunkX++) {
                 int sliceMinX = Math.max(minX, chunkX * 16), sliceMaxX = Math.min(maxX, chunkX * 16 + 15);
                 for (int chunkZ = Math.floorDiv(minZ, 16); chunkZ <= Math.floorDiv(maxZ, 16); chunkZ++) {
                     int sliceMinZ = Math.max(minZ, chunkZ * 16), sliceMaxZ = Math.min(maxZ, chunkZ * 16 + 15);
                     final int cx = chunkX, cz = chunkZ;
-                    if (!level.getChunkSource().hasChunk(cx, cz)) {
-                        allChunksLoaded = false;
-                        continue;
-                    }
                     long key = DungeonSavedData.packCell(cx, cz);
                     ChunkTask task = tasks.computeIfAbsent(key, ignored -> new ChunkTask(cx, cz));
                     task.cellKeys.add(packed);
@@ -123,7 +118,7 @@ public final class DungeonResetService {
                     totalBlocks += slice.size();
                 }
             }
-            if (allChunksLoaded) cellsToForget.add(packed);
+            cellsToForget.add(packed);
         }
         List<ChunkTask> ordered = new ArrayList<>(tasks.values());
         ordered.sort(Comparator.comparingLong(task -> (long) task.x * task.x + (long) task.z * task.z));
@@ -147,11 +142,13 @@ public final class DungeonResetService {
         while (budget > 0 && reset.chunkIndex < reset.chunks.size()) {
             ChunkTask task = reset.chunks.get(reset.chunkIndex);
             if (!chunkReadyForResetForGameTest(level.getChunkSource().hasChunk(task.x, task.z))) {
-                // Never force-load reset targets. Keep every partially unloaded cell stale so
-                // its group is cleared lazily when the player next loads that area.
-                reset.cellsToForget.removeAll(task.cellKeys);
-                reset.chunkIndex++;
-                continue;
+                // Load one reset chunk at a time so stale cells are never skipped and the
+                // reset does not force-load the entire dungeon in a single burst.
+                if (!task.forceRequested) {
+                    level.setChunkForced(task.x, task.z, true);
+                    task.forceRequested = true;
+                }
+                return;
             }
             if (!task.entitiesCleared) {
                 discardChunkEntities(level, task.x, task.z);
@@ -218,6 +215,10 @@ public final class DungeonResetService {
                 return;
             }
             reset.processedChunks++;
+            if (task.forceRequested) {
+                level.setChunkForced(task.x, task.z, false);
+                task.forceRequested = false;
+            }
             reset.chunkIndex++;
         }
     }
@@ -270,6 +271,14 @@ public final class DungeonResetService {
                 // Keep the player at the safe Dungeon spawn and retry while the saved dimension is unavailable.
                 syncHud(player, reset, true);
                 return;
+            }
+        }
+
+        // Release any chunk tickets left by an interrupted/aborted reset.
+        for (ChunkTask task : reset.chunks) {
+            if (task.forceRequested) {
+                level.setChunkForced(task.x, task.z, false);
+                task.forceRequested = false;
             }
         }
 

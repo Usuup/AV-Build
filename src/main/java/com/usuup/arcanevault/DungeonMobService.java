@@ -35,6 +35,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.AxeItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -55,6 +56,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 /** Tick-budgeted UnboundDungeon mob population, progression, protection, and material loot. */
 public final class DungeonMobService {
@@ -70,7 +76,7 @@ public final class DungeonMobService {
     private static final int RARITY_ROLL_RANGE = 10_000;
     private static final double MAX_ATTRIBUTE_VALUE = 1_024.0D;
     private static final int[][] RARITY_WEIGHTS_BY_LEVEL_BAND = {
-            {6_000, 2_400, 1_000, 400, 150, 50},
+            {7_000, 2_000, 700, 200, 80, 20},
             {5_200, 2_500, 1_200, 600, 300, 200},
             {4_400, 2_500, 1_400, 800, 500, 400},
             {3_600, 2_400, 1_600, 1_000, 700, 700},
@@ -85,7 +91,8 @@ public final class DungeonMobService {
     public static final int MAX_GLOBAL_MOB_CAP = 100;
     public static final int MOB_CAP_PER_DEPTH = 2;
     public static final int MAX_SPAWNS_PER_TICK = 4;
-    public static final int SAFE_PLAYER_DISTANCE = 12;
+    public static final int SAFE_PLAYER_DISTANCE = 24;
+    private static final Map<UUID, Integer> SHIELD_DISABLED_UNTIL = new HashMap<>();
     private static int spawnedThisTick;
     private static boolean captureBaseExperienceForGameTest;
     private static int capturedBaseExperienceForGameTest = -1;
@@ -134,23 +141,36 @@ public final class DungeonMobService {
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
                 !shouldBlockDungeonFriendlyFire(entity, source));
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            for (ServerLevel level : server.getAllLevels()) {
-                if (!level.dimension().equals(DungeonDimensions.DUNGEON)) continue;
-                for (Entity entity : level.getAllEntities()) {
-                    if (entity instanceof Mob mob && isDungeonMob(mob)) {
-                        clearFriendlyDungeonTarget(mob);
-                        tickRegeneration(mob);
-                        tickShieldGuard(mob);
-                    }
+            ServerLevel level = server.getLevel(DungeonDimensions.DUNGEON);
+            if (level == null) return;
+            Set<Mob> nearbyMobs = new HashSet<>();
+            for (ServerPlayer player : level.players()) {
+                if (!player.isAlive()) continue;
+                AABB area = player.getBoundingBox().inflate(64.0D);
+                nearbyMobs.addAll(level.getEntitiesOfClass(Mob.class, area, DungeonMobService::isDungeonMob));
+            }
+            for (Mob mob : nearbyMobs) {
+                if (Math.abs(mob.getX()) <= 6.0D && Math.abs(mob.getZ()) <= 6.0D) {
+                    mob.discard();
+                    continue;
                 }
+                clearFriendlyDungeonTarget(mob);
+                tickRegeneration(mob);
+                tickShieldGuard(mob);
             }
         });
         LootTableEvents.MODIFY_DROPS.register((holder, context, drops) -> {
             Entity target = context.getOptional(LootContextParams.THIS_ENTITY);
             clearVanillaLoot(target, drops);
         });
-        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) ->
-                applyVenomousDamageEffect(entity, source.getEntity(), source.getDirectEntity(), damageTaken, blocked));
+        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
+            applyVenomousDamageEffect(entity, source.getEntity(), source.getDirectEntity(), damageTaken, blocked);
+            if (blocked && entity instanceof Mob mob && source.getEntity() instanceof Player attacker
+                    && attacker.getMainHandItem().getItem() instanceof AxeItem) {
+                SHIELD_DISABLED_UNTIL.put(mob.getUUID(), mob.tickCount + 100);
+                mob.stopUsingItem();
+            }
+        });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof Mob mob && mob.level() instanceof ServerLevel level
                     && level.dimension().equals(DungeonDimensions.DUNGEON)
@@ -289,7 +309,7 @@ public final class DungeonMobService {
     }
 
     static void applyProgressionAtDepth(Mob mob, int depth, RandomSource random) {
-        int level = Math.max(1, depth);
+        int level = levelForDepth(depth);
         Rarity rarity = rollRarity(random, level);
         List<Trait> traits = selectTraits(rarity, level, random);
 
@@ -370,10 +390,31 @@ public final class DungeonMobService {
         int requested = traitCountForRoll(rarity, level, random.nextInt(RARITY_ROLL_RANGE));
         List<Trait> available = new ArrayList<>(List.of(Trait.values()));
         List<Trait> selected = new ArrayList<>();
-        for (int i = 0; i < requested && !available.isEmpty(); i++)
-            selected.add(available.remove(random.nextInt(available.size())));
+        while (selected.size() < requested && !available.isEmpty()) {
+            int totalWeight = available.stream().mapToInt(trait -> traitWeight(trait, level)).sum();
+            int roll = random.nextInt(totalWeight);
+            Trait chosen = available.get(available.size() - 1);
+            for (Trait trait : available) {
+                int weight = traitWeight(trait, level);
+                if (roll < weight) { chosen = trait; break; }
+                roll -= weight;
+            }
+            selected.add(chosen);
+            available.remove(chosen);
+        }
         return selected;
     }
+
+    private static int traitWeight(Trait trait, int level) {
+        int safeLevel = Math.max(1, level);
+        return switch (trait) {
+            case SWIFT, BRUTAL, RESILIENT -> 100;
+            case VENOMOUS, REGENERATION -> safeLevel <= 4 ? 10 : safeLevel <= 9 ? 60 : 100;
+            case UNSTOPPABLE -> safeLevel <= 4 ? 2 : safeLevel <= 9 ? 10 : safeLevel <= 19 ? 60 : 100;
+        };
+    }
+
+    static int levelForDepth(int depth) { return Math.min(50, Math.max(1, depth)); }
 
     private static int levelBand(int level) {
         int safeLevel = Math.max(1, level);
@@ -547,8 +588,8 @@ public final class DungeonMobService {
 
         if (mob.level() instanceof ServerLevel level) {
             List<Holder<Enchantment>> eligible = eligibleDungeonEnchantments(level);
-            int enchantmentPower = 8 + qualityIndex * 5 + rarity.ordinal() * 4
-                    + (hasTrait(mob, Trait.BRUTAL) ? 5 : 0);
+            int enchantmentPower = enchantmentPower(qualityIndex, rarity,
+                    hasTrait(mob, Trait.BRUTAL));
             for (EquipmentSlot slot : EquipmentSlot.values()) {
                 ItemStack stack = mob.getItemBySlot(slot);
                 if (stack != null && !stack.isEmpty()) {
@@ -629,6 +670,10 @@ public final class DungeonMobService {
                 .toList();
     }
 
+    private static int enchantmentPower(int qualityIndex, Rarity rarity, boolean brutal) {
+        return 8 + Math.max(0, qualityIndex) * 3 + rarity.ordinal() * 2 + (brutal ? 3 : 0);
+    }
+
     private static void enchantEquipment(ItemStack stack, int enchantmentPower, RandomSource random,
                                          List<Holder<Enchantment>> eligible) {
         List<EnchantmentInstance> selected = EnchantmentHelper.selectEnchantment(
@@ -639,7 +684,7 @@ public final class DungeonMobService {
     static void enchantContainerEquipment(ServerLevel level, ItemStack stack, int qualityIndex,
                                            Rarity rarity, double score, RandomSource random) {
         if (random.nextFloat() >= 0.20F + 0.30F * (float) Math.max(0.0D, Math.min(1.0D, score))) return;
-        int power = 8 + Math.max(0, qualityIndex) * 5 + rarity.ordinal() * 4;
+        int power = enchantmentPower(qualityIndex, rarity, false);
         enchantEquipment(stack, power, random, eligibleDungeonEnchantments(level));
     }
 
@@ -656,6 +701,19 @@ public final class DungeonMobService {
     }
 
     private static void tickShieldGuard(Mob mob) {
+        Integer disabledUntil = SHIELD_DISABLED_UNTIL.get(mob.getUUID());
+        if (disabledUntil != null) {
+            if (mob.tickCount < disabledUntil) {
+                if (mob.isUsingItem()) mob.stopUsingItem();
+                return;
+            }
+            SHIELD_DISABLED_UNTIL.remove(mob.getUUID());
+        }
+        // Alternate two seconds of guarding with two seconds of vulnerability.
+        if (Math.floorMod(mob.tickCount, 80) >= 40) {
+            if (mob.isUsingItem()) mob.stopUsingItem();
+            return;
+        }
         ItemStack offhand = mob.getItemBySlot(EquipmentSlot.OFFHAND);
         boolean usingShield = mob.isUsingItem() && mob.getUseItem().is(Items.SHIELD);
         if (offhand == null || !offhand.is(Items.SHIELD)) {
@@ -886,7 +944,7 @@ public final class DungeonMobService {
     static int localRoomCap(int dx, int dz) {
         int distance = Math.max(Math.abs(dx), Math.abs(dz));
         if (distance == 0) return 3;
-        return distance == 1 && (dx == 0 || dz == 0) ? 2 : 1;
+        return distance == 1 && (dx == 0 || dz == 0) ? 1 : 0;
     }
 
     static Rarity rollRarity(RandomSource random, int level) {
@@ -1173,7 +1231,13 @@ public final class DungeonMobService {
     static ChatFormatting colorForRarityForGameTest(String rarity) {
         return Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)).color;
     }
-    static int levelForDepthForGameTest(int depth) { return Math.max(1, depth); }
+    static int levelForDepthForGameTest(int depth) { return levelForDepth(depth); }
+    static int traitWeightForGameTest(String trait, int level) {
+        return traitWeight(Trait.valueOf(trait.toUpperCase(Locale.ROOT)), level);
+    }
+    static int enchantmentPowerForGameTest(int quality, String rarity, boolean brutal) {
+        return enchantmentPower(quality, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), brutal);
+    }
     static int levelBandForGameTest(int level) { return levelBand(level); }
     static int[] rarityWeightsForGameTest(int level) { return RARITY_WEIGHTS_BY_LEVEL_BAND[levelBand(level) - 1].clone(); }
     static int traitCountForGameTest(String rarity, int level, int roll) {

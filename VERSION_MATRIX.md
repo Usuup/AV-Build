@@ -1,14 +1,15 @@
-# Version Matrix
+# Version matrix
 
-| Component | Build target |
+| Component | Project target |
 |---|---|
-| Minecraft Java Edition | 26.3 |
+| Minecraft Java | 26.3 |
 | Java toolchain | 25 |
-| Fabric Loader | 0.20.1 |
+| Fabric Loader | 0.20.1+ |
 | Fabric API | 0.167.0+26.3 |
-| Fabric Loom | 1.19.7 |
-| Gradle | 9.9.3 |
-| ArcaneVault | 2.0.0 |
-| Optional Penchant integration | 0.6.2+mc26.3 |
+| Fabric Loom | 1.19-SNAPSHOT |
+| Mappings | Mojang Official Mappings |
+| Gradle | 9.8.1 |
 
-The Penchant integration is implemented through resource data and optional mod suggestions. Penchant itself is not bundled with the ArcaneVault JAR.
+Do not combine these dependencies with an older Minecraft target such as 26.2. If the target version changes, update the Minecraft version, Fabric API, Loom compatibility, loader constraints, and CI configuration as one reviewed set.
+
+The version coordinates are project targets and still require a successful build against the published artifacts before release.

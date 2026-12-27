@@ -464,13 +464,17 @@ public final class DungeonGenerator {
     private static ItemStack createGeneralLootReward(ServerLevel level, int effectiveLevel,
                                                       DungeonMobService.Rarity rarity, double score,
                                                       RandomSource random) {
-        int quality = Math.max(0, Math.min(5, (int) Math.floor(score * 5.0D)));
+        int quality = qualityIndexForLootScore(score);
         int equipmentWeight = 25 + (int) Math.round(score * 15.0D);
         int roll = random.nextInt(100);
         if (roll < equipmentWeight) return createEquipmentReward(level, quality, rarity, score, random);
         if (roll < equipmentWeight + 30) return createFoodReward(score, random);
         if (roll < equipmentWeight + 35) return FireballItem.createStack();
         return createMiscReward(score, random);
+    }
+
+    static int qualityIndexForLootScore(double score) {
+        return Math.max(0, Math.min(5, (int) Math.round(Math.max(0.0D, Math.min(1.0D, score)) * 5.0D)));
     }
 
     private static ItemStack createEquipmentReward(ServerLevel level, int quality,
@@ -663,7 +667,7 @@ public final class DungeonGenerator {
                 nearest = player;
             }
         }
-        return nearest == null ? 1 : Math.max(1, DungeonProgressionService.getDepth(nearest));
+        return nearest == null ? 1 : DungeonMobService.levelForDepth(DungeonProgressionService.getDepth(nearest));
     }
 
     private static long mix64(long value) {
@@ -681,6 +685,7 @@ public final class DungeonGenerator {
         return fillContainerForGameTest(level, container, BlockPos.ZERO, random, 1, "COMMON",
                 random.nextDouble(), random.nextDouble());
     }
+    static int qualityIndexForLootScoreForGameTest(double score) { return qualityIndexForLootScore(score); }
     static double bookAppearanceChanceForGameTest(int level, String rarity) {
         return bookAppearanceChance(DungeonMobService.lootScore(level,
                 DungeonMobService.Rarity.valueOf(rarity.toUpperCase(java.util.Locale.ROOT))));

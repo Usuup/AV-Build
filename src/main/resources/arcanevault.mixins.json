@@ -37,6 +37,7 @@
     "RaidOathboundMixin",
     "ZombieVillagerOathboundMixin",
     "LivingEntityBastionMixin",
+    "DungeonEquipmentLimitMixin",
     "ItemEntityMagnetismMixin",
     "ExperienceOrbMagnetismMixin",
     "BlockItemTreeProtectionMixin",

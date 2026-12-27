@@ -80,6 +80,8 @@ public final class ArcaneVault implements ModInitializer {
         OathboundRemnantService.register();
         VoidArenaService.register();
         DungeonEffects.register();
+        DungeonAtmosphereService.register();
+        DungeonEquipmentService.register();
         DungeonService.register();
         DungeonResetService.register();
         DungeonBlockProtectionService.register();
@@ -127,6 +129,8 @@ public final class ArcaneVault implements ModInitializer {
             AlveusRepairService.release(handler.getPlayer());
             OathstrikeService.onDisconnect(handler.getPlayer());
             DungeonResetService.onDisconnect(handler.getPlayer());
+            DungeonAtmosphereService.onDisconnect(handler.getPlayer());
+            DungeonEquipmentService.onDisconnect(handler.getPlayer());
             DungeonProgressionService.onDisconnect(handler.getPlayer());
             OathstrikeProgressionService.onDisconnect(handler.getPlayer());
             OathkeeperStage3Service.onDisconnect(handler.getPlayer());

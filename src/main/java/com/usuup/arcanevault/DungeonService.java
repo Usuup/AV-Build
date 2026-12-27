@@ -3,6 +3,7 @@ package com.usuup.arcanevault;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -12,10 +13,14 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 
 import java.util.Set;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 
 /** Operator access to the procedural Dungeon dimension. */
 public final class DungeonService {
@@ -24,12 +29,61 @@ public final class DungeonService {
     private static final int SPAWN_Z = 0;
     private static final int PLATFORM_RADIUS = 2;
     private static final int SPAWN_SEARCH_RADIUS = 4;
+    private static final int ENTRY_CHECK_TICKS = 30 * 20;
+    private static final Map<UUID, Long> CHECKING_PLAYERS = new HashMap<>();
+    private static final Map<UUID, BlockPos> CHECKING_SPAWNS = new HashMap<>();
 
     private DungeonService() { }
 
     public static void register() {
         CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
                 registerCommands(dispatcher));
+        ServerTickEvents.END_SERVER_TICK.register(DungeonService::tickEntryChecks);
+    }
+
+    static boolean isChecking(ServerPlayer player) {
+        return player != null && CHECKING_PLAYERS.containsKey(player.getUUID());
+    }
+
+    private static void tickEntryChecks(MinecraftServer server) {
+        for (UUID id : new java.util.ArrayList<>(CHECKING_PLAYERS.keySet())) {
+            ServerPlayer player = server.getPlayerList().getPlayer(id);
+            if (player == null || !player.isAlive()
+                    || !player.level().dimension().equals(DungeonDimensions.DUNGEON)
+                    || !(player.level() instanceof ServerLevel dungeon)) {
+                CHECKING_PLAYERS.remove(id);
+                CHECKING_SPAWNS.remove(id);
+                continue;
+            }
+
+            BlockPos spawn = CHECKING_SPAWNS.getOrDefault(id, new BlockPos(SPAWN_X, SPAWN_Y, SPAWN_Z));
+            double centerX = spawn.getX() + 0.5D;
+            double centerZ = spawn.getZ() + 0.5D;
+            double dx = player.getX() - centerX;
+            double dz = player.getZ() - centerZ;
+            if (dx * dx + dz * dz > 2.25D || player.getY() < spawn.getY() - 1.0D
+                    || player.getY() > spawn.getY() + 3.0D) {
+                player.teleportTo(dungeon, centerX, spawn.getY(), centerZ, Set.of(),
+                        player.getYRot(), player.getXRot(), true);
+                player.setDeltaMovement(0.0D, 0.0D, 0.0D);
+            }
+
+            long remaining = CHECKING_PLAYERS.get(id) - dungeon.getGameTime();
+            if (remaining > 0L) {
+                if (player.tickCount % 20 == 0) {
+                    player.sendSystemMessage(Component.literal(
+                            "Checking Dungeon... " + (int) Math.ceil(remaining / 20.0D) + "s"), true);
+                }
+                continue;
+            }
+
+            CHECKING_PLAYERS.remove(id);
+            CHECKING_SPAWNS.remove(id);
+            DungeonProgressionService.beginExploration(dungeon, player);
+            DungeonEquipmentService.sendCheckResult(player);
+            DungeonGenerationQueue.enqueueSpawnGroup(dungeon);
+            player.sendSystemMessage(Component.literal("Dungeon siap. Selamat menjelajah."), true);
+        }
     }
 
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -44,6 +98,9 @@ public final class DungeonService {
     }
 
     public static void onRespawn(ServerPlayer oldPlayer, ServerPlayer newPlayer) {
+        if (newPlayer != null && newPlayer.level().dimension().equals(DungeonDimensions.DUNGEON)) {
+            DungeonAtmosphereService.onRespawn(newPlayer);
+        }
         if (oldPlayer != null && oldPlayer.level().dimension().equals(DungeonDimensions.DUNGEON)
                 && oldPlayer.level() instanceof ServerLevel dungeon) {
             DungeonSavedData.get(dungeon).removeReturnLocation(oldPlayer.getUUID());
@@ -69,6 +126,11 @@ public final class DungeonService {
             return 0;
         }
 
+        if (DungeonResetService.isResetting(dungeon)) {
+            source.sendFailure(Component.literal("Dungeon is still being cleaned. Please wait until the reset finishes."));
+            return 0;
+        }
+
         DungeonSavedData savedData = DungeonSavedData.get(dungeon);
         if (!savedData.hasReturnLocation(player.getUUID())) {
             savedData.putReturnLocation(player.getUUID(), new DungeonSavedData.ReturnLocation(
@@ -83,10 +145,14 @@ public final class DungeonService {
             source.sendFailure(Component.literal("Could not teleport you to the Dungeon."));
             return 0;
         }
-        DungeonProgressionService.beginExploration(dungeon, player);
-        DungeonGenerationQueue.enqueueSpawnGroup(dungeon);
+        DungeonAtmosphereService.onPlayerEnter(player);
+        CHECKING_PLAYERS.put(player.getUUID(), dungeon.getGameTime() + ENTRY_CHECK_TICKS);
+        CHECKING_SPAWNS.put(player.getUUID(), spawn.immutable());
+        player.setDeltaMovement(0.0D, 0.0D, 0.0D);
+        player.sendSystemMessage(Component.literal(
+                "Checking Dungeon... 30s. Kamu ditahan di area spawn 3×3 sementara dungeon diperiksa."), true);
         source.sendSuccess(() -> Component.literal(
-                "Entered the UnboundDungeon. Nearby rooms are generating progressively."), false);
+                "Entered the UnboundDungeon. Dungeon checking will take up to 30 seconds."), false);
         return 1;
     }
 
@@ -94,6 +160,10 @@ public final class DungeonService {
         ServerPlayer player = source.getPlayerOrException();
         if (!player.level().dimension().equals(DungeonDimensions.DUNGEON)) {
             source.sendFailure(Component.literal("You must be in the UnboundDungeon to use this command."));
+            return 0;
+        }
+        if (isChecking(player)) {
+            source.sendFailure(Component.literal("Please wait until Checking Dungeon is complete before leaving."));
             return 0;
         }
         ServerLevel dungeon = source.getServer().getLevel(DungeonDimensions.DUNGEON);
@@ -149,9 +219,7 @@ public final class DungeonService {
         if (!level.getBlockState(spawnFeet.below()).isSolidRender()) {
             createArrivalPlatform(level, spawnFeet);
         }
-        BlockPos safe = findSafeSpawn(level, spawnFeet);
-        if (safe != null) DungeonGenerationQueue.enqueueSpawnGroup(level);
-        return safe;
+        return findSafeSpawn(level, spawnFeet);
     }
 
     private static void createArrivalPlatform(ServerLevel level, BlockPos spawnFeet) {

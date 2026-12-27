@@ -1,26 +1,22 @@
-# Wellspring — Direct Advancement Unlock Design
+# Wellspring & Alveus — Direct Advancement Unlock
 
-Status: **ACC — approved by project owner (Usuup), 15 December 2026. Build #420 and GameTest #266 passed (54/54); manual client verification pending.**
+Status: **ACC — VERIFIED IN CLIENT** (Minecraft Java 26.3, 15 December 2026).
 
-## Interaction
+This document records the final one-step interaction on the vanilla Advancement screen. The user confirmed the complete client checklist against `AV-test-Wellspring-Direct-Advancement-Unlock.jar`, Build #420, including Wellspring I–III, Alveus, zoom, panning, tabs, nine-slice frame, and End Gateway background.
 
-- Open the vanilla Talent Advancement screen with `L`.
-- Right-click directly on Wellspring I, II, or III.
-- The client checks whether `arcanevault:wellspring_vessel` exists anywhere in the player's inventory.
-- If no Vessel exists, show `Wellspring Vessel not found in inventory` in the actionbar and do not send a request.
-- If the payload channel is available, send `WellspringUnlockPayload` containing the exact Advancement ID that was right-clicked.
-- Left-click remains vanilla node selection/navigation. Wellspring does not use a separate selected-node state.
+## Direct interaction
 
-## Server authority
+- Open the vanilla Advancement screen with `L`.
+- **Wellspring I, II, III:** right-click the exact Wellspring node to request its unlock. Left-click remains vanilla navigation/selection and does not create a persistent Talent selection state.
+- **Alveus:** right-click its Advancement node directly; it continues to use its own `AlveusUnlockPayload` and server-side requirements.
+- Wellspring client checks whether `arcanevault:wellspring_vessel` exists in the player's inventory. If absent, it displays actionbar feedback and does not send an unlock request.
+- When available, the client sends `WellspringUnlockPayload` with the exact clicked Advancement ID.
+- The server independently validates the requested ID, Vessel presence, next-level order, and stored XP. It consumes XP and awards only the requested Advancement after all checks pass.
+- Server validation failures and success use actionbar feedback. No chat spam is introduced.
 
-The server remains authoritative and must independently validate, in order:
+## Server authority and XP costs
 
-1. The requested ID is exactly Wellspring I, II, or III.
-2. A Wellspring Vessel exists in the player's inventory.
-3. The requested level is exactly the next level after the Vessel's stored level.
-4. The Vessel has enough stored XP for that level.
-
-XP costs remain:
+The server remains authoritative. Client-side inventory checks are convenience feedback only; they do not weaken or replace server validation.
 
 | Level | Stored XP required |
 |---|---:|
@@ -28,22 +24,49 @@ XP costs remain:
 | Wellspring II | 3,000 |
 | Wellspring III | 5,500 |
 
-Only after every validation passes does the server set the Vessel's stored level, consume the required XP, award the matching Advancement, and send success feedback. Rejected requests consume no XP and do not unlock a node. The existing server receiver and validation service remain the authority; client checks are convenience feedback only.
+Rejected requests consume no XP and do not unlock a node. On success, the required stored XP is consumed, the Vessel remains in inventory, and its stored progress is reset according to the existing service behavior.
 
-## Feedback
+## Removed legacy interaction
 
-- Client-side missing Vessel / unavailable network feedback uses the actionbar.
-- Server validation failures and success use the existing server actionbar feedback.
-- No chat spam is introduced.
+- Two-step left-click node selection followed by right-clicking the Vessel in Inventory.
+- `SelectedTalentNode` and its disconnect reset.
+- `WellspringVesselInventoryClickMixin`, `InventoryScreenSlotAccessor`, and their Mixin registrations.
+- Inventory click interception for Wellspring.
+- Temporary `[Talent click]` / `[Vessel click]` diagnostics and the old selected-node status panel.
 
-## Removed interaction
+Right-clicking the Vessel in Inventory no longer unlocks Wellspring.
 
-- No left-click selection state for Wellspring.
-- No `SelectedTalentNode` persistence.
-- No requirement to close Advancement and right-click the Vessel in Inventory.
-- No InventoryScreen / AbstractRecipeBookScreen Vessel click interception.
-- No temporary `[Talent click]` or `[Vessel click]` diagnostic logging.
+## Preserved Advancement GUI behavior
 
-## Scope guard
+The direct-unlock change does not replace or redesign the vanilla Advancement GUI work. The following were confirmed in the same client verification:
 
-Do not alter Advancement node positions, canvas coordinates, zoom, tab rendering/hitboxes, vanilla hover detection, or unrelated Alveus behavior as part of this interaction change.
+- Dynamic canvas and node hit detection.
+- Ctrl + mouse-wheel zoom from 0.5× to 1.6×.
+- Canvas panning.
+- Top-tab switching and tab hitboxes.
+- Nine-slice frame and atlas UV rendering.
+- Talent End Gateway background.
+- Alveus direct-right-click request path.
+
+## Automated verification
+
+- [Build #420](https://github.com/Usuup/AV-Build/actions/runs/49455175601) — passed; release-profile JAR artifact was produced by the then-current mirror workflow.
+- [GameTest #266](https://github.com/Usuup/AV-Build/actions/runs/49455175657) — passed, all 54 required tests.
+- [Build #421](https://github.com/Usuup/AV-Build/actions/runs/49455565341) — passed on the mirror documentation/workflow follow-up snapshot.
+- [GameTest #267](https://github.com/Usuup/AV-Build/actions/runs/49455565516) — passed on the same follow-up snapshot.
+- The Build #420 JAR inspection recorded the expected direct-unlock classes and absence of the obsolete selection/inventory-click classes.
+
+## Manual client verification
+
+**Status: VERIFIED IN CLIENT — user-confirmed, 15 December 2026.**
+
+- [x] Right-click Wellspring I with Vessel and sufficient stored XP.
+- [x] Right-click Wellspring II/III and verify level-order validation.
+- [x] Verify Vessel presence and XP requirements across Wellspring I–III.
+- [x] Verify direct right-click on Alveus.
+- [x] Verify right-clicking the Vessel in Inventory does not trigger unlock.
+- [x] Verify Advancement zoom from 0.5× to 1.6×.
+- [x] Verify canvas panning and top-tab switching.
+- [x] Verify nine-slice frame and End Gateway background.
+
+This client status is based on the project owner's explicit in-game confirmation. Dedicated-server startup and multiplayer compatibility remain separate verification states and are not claimed by this document.

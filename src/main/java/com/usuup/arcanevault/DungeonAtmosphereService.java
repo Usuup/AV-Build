@@ -5,41 +5,55 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Recurring blindness pressure while players explore the UnboundDungeon. */
+/** Applies Dungeon Darkness once per entry; the long-lived effect is never periodically pulsed. */
 public final class DungeonAtmosphereService {
-    public static final int BLINDNESS_DURATION_TICKS = 100;
-    public static final int BLINDNESS_INTERVAL_TICKS = 90;
-
-    private static final Map<UUID, Long> NEXT_BLINDNESS_TICK = new HashMap<>();
+    public static final int DARKNESS_DURATION_TICKS = Integer.MAX_VALUE;
+    private static final Set<UUID> ACTIVE_PLAYERS = new HashSet<>();
 
     private DungeonAtmosphereService() { }
 
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
-            Set<UUID> active = new HashSet<>();
+            Set<UUID> present = new HashSet<>();
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                if (!player.isAlive() || !player.level().dimension().equals(DungeonDimensions.DUNGEON)) continue;
-
                 UUID id = player.getUUID();
-                active.add(id);
-                long now = player.level().getGameTime();
-                if (isRefreshDue(now, NEXT_BLINDNESS_TICK.getOrDefault(id, Long.MIN_VALUE))) {
-                    player.addEffect(new MobEffectInstance(
-                            MobEffects.BLINDNESS, BLINDNESS_DURATION_TICKS, 0, false, false, true));
-                    NEXT_BLINDNESS_TICK.put(id, now + BLINDNESS_INTERVAL_TICKS);
+                if (player.isAlive() && player.level().dimension().equals(DungeonDimensions.DUNGEON)) {
+                    present.add(id);
+                    if (ACTIVE_PLAYERS.add(id)) applyDarkness(player);
+                } else if (ACTIVE_PLAYERS.remove(id)) {
+                    player.removeEffect(MobEffects.DARKNESS);
                 }
             }
-            NEXT_BLINDNESS_TICK.keySet().removeIf(id -> !active.contains(id));
+            ACTIVE_PLAYERS.removeIf(id -> !present.contains(id));
         });
     }
 
-    private static boolean isRefreshDue(long now, long nextTick) { return now >= nextTick; }
+    public static void onPlayerEnter(ServerPlayer player) {
+        if (player == null || !player.level().dimension().equals(DungeonDimensions.DUNGEON)) return;
+        ACTIVE_PLAYERS.add(player.getUUID());
+        applyDarkness(player);
+    }
 
-    static boolean shouldRefreshForGameTest(long now, long nextTick) { return isRefreshDue(now, nextTick); }
+    public static void onRespawn(ServerPlayer player) {
+        if (player == null) return;
+        ACTIVE_PLAYERS.remove(player.getUUID());
+        if (player.level().dimension().equals(DungeonDimensions.DUNGEON)) onPlayerEnter(player);
+    }
+
+    public static void onDisconnect(ServerPlayer player) {
+        if (player == null) return;
+        ACTIVE_PLAYERS.remove(player.getUUID());
+        if (player.level().dimension().equals(DungeonDimensions.DUNGEON)) player.removeEffect(MobEffects.DARKNESS);
+    }
+
+    private static void applyDarkness(ServerPlayer player) {
+        player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, DARKNESS_DURATION_TICKS, 0, false, false, true));
+    }
+
+    static boolean usesPeriodicPulseForGameTest() { return false; }
+    static int darknessDurationForGameTest() { return DARKNESS_DURATION_TICKS; }
 }

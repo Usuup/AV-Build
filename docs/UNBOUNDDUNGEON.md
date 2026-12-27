@@ -64,23 +64,24 @@ Spawned Dungeon mobs are persistent while the Dungeon session is active so ordin
 
 ### 4.1 Shared Dungeon Mob Cap
 
-The Mob Cap is shared by all players in the same Dungeon instance. It is not a separate 50-mob allowance for every player's personal area.
+The Mob Cap is shared by all players in the same Dungeon instance. It is not a separate allowance for each player's personal area. The current implementation scales the shared cap from the highest personal Depth among players inside the Dungeon.
 
-Use this approved scaling formula:
+Use this formula:
 
 \[
-\text{Mob Cap} = 50 \times (1 + 0.5 \times (P - 1))
+\text{Mob Cap} = \min(100, 30 + 2(D - 1))
 \]
 
-where \(P\) is the number of players currently inside that Dungeon instance.
+where \(D\) is the highest current Depth among active Dungeon players.
 
-| Players in Dungeon | Shared Mob Cap |
+| Highest active Depth | Shared Mob Cap |
 |---:|---:|
-| 1 | 50 |
-| 2 | 75 |
-| 3 | 100 |
-| 4 | 125 |
-| 5 | 150 |
+| 1 | 30 |
+| 5 | 38 |
+| 10 | 48 |
+| 20 | 68 |
+| 30 | 88 |
+| 36+ | 100 |
 
 The Mob Cap is a ceiling for all living Dungeon-system mobs in that Dungeon instance. When the cap is reached, stop creating new mobs until the population falls below the cap. Do not kill, replace, or forcibly upgrade existing mobs to make room.
 
@@ -96,9 +97,9 @@ The room population limit is local and must be enforced in addition to the globa
 
 | Symbol | Room position | Allowed mob count |
 |---|---|---:|
-| `+` | Main/target room | 2–3 |
-| `-` | Direct cardinal neighbor: left, right, front, or back | 1–2 |
-| `*` | Diagonal neighbor | 0–1 |
+| `+` | Main/target room | 3 |
+| `-` | Direct cardinal neighbor: left, right, front, or back | 1 |
+| `*` | Diagonal neighbor | 0 |
 
 The permanent center/arrival room is excluded from hostile population even if it is inside the discovery area.
 
@@ -127,36 +128,58 @@ The exact minimum-distance values must follow the NatSP+ distance preset impleme
 - A player's Depth starts at **Level 1**.
 - There is **no maximum Depth level**; progression is unbounded by design.
 - Display each player's Depth level and progress through that player's own Boss Bar. One player's progress must not change another player's Boss Bar or Depth.
-- Depth progression mechanics are to be designed and implemented together with the Marketplace system. This document does not invent a separate progression currency or a standalone level-up trigger.
+- Depth Points are personal progression points. Existing horizontal exploration awards one point per 100 valid traveled blocks (adjusted by the player's persistent Depth Multiplier); credited kills of managed Dungeon mobs also award points using the mob's Rarity, Mob Level, and Trait count. Both sources feed the same unbounded Depth curve; there is no separate kill currency.
 - Mob Level is determined by Depth when that mob is spawned. Existing mobs keep the Level, Tier, and gear assigned at spawn; they are not retroactively rescaled when players enter or leave.
 
 ### 5.1 Shared room with players at different Depth levels
 
-When a new spawn group is created in a room containing multiple players, calculate the arithmetic mean of the Depth levels of the players currently inside that room, then round down to the nearest whole number. Use that result as the new mobs' Level, with a minimum of Level 1.
+When a new spawn group is created, use the Depth of the nearest living, non-spectator player to the center of that room group. Convert that Depth to Mob Level with a minimum of Level 1 and a maximum of Level 50.
 
 This shared-room rule affects only newly spawned mobs. Each player's personal Depth and Boss Bar remain independent.
 
-### 5.2 Mob Tier progression
+### 5.2 Mob Level ceiling by Depth
 
-Mob Tier is derived from Mob Level. Tier has no maximum.
+Mob Level follows the room's effective player Depth, with a maximum of Level 50. The following table describes the highest possible Mob Level in each Depth band; at Depths below the band ceiling, Mob Level remains equal to Depth.
 
-| Mob Level | Tier |
-|---:|---|
-| 1–9 | Tier I |
-| 10–19 | Tier II |
-| 20–29 | Tier III |
-| 30–39 | Tier IV |
-| 40–49 | Tier V |
-| 50–59 | Tier VI |
-| 60–69 | Tier VII |
-| 70–79 | Tier VIII |
-| Every next 10-level band | Continue to the next Tier |
+| Player Depth | Maximum Mob Level |
+|---:|---:|
+| 1–4 | 9 |
+| 5–9 | 19 |
+| 10–19 | 29 |
+| 20–29 | 39 |
+| 30–39 | 49 |
+| 40+ | 50 |
 
-The Tier is a power/gear/loot band, not a cap on Mob Level or player Depth.
+### 5.3 Trait availability by Depth
+
+Trait count continues to follow Rarity. Depth changes the weighted selection of which Traits appear, not the allowed Trait count. Swift, Brutal, and Resilient remain common throughout progression. Venomous and Regeneration become more likely from Depth 5, while Unstoppable becomes more likely from Depth 10; all six Traits have equal selection weight from Depth 20 onward.
+
+| Trait group | Depth 1–4 | Depth 5–9 | Depth 10–19 | Depth 20+ |
+|---|---:|---:|---:|---:|
+| Swift, Brutal, Resilient | 100 | 100 | 100 | 100 |
+| Venomous, Regeneration | 10 | 60 | 100 | 100 |
+| Unstoppable | 2 | 10 | 60 | 100 |
+
+These are relative selection weights, not percentages. Traits are selected without repetition within one mob.
+
+### 5.4 Player equipment check and Depth limits
+
+During the first 30 seconds of entry Checking, the server scans the player's entire carried inventory and all equipment slots. The scan continues while the player remains in the Dungeon, so moving an item between inventory, hands, and armor slots cannot bypass the limit.
+
+| Player Depth | Maximum gear material | Maximum combat enchantment level |
+|---|---|---:|
+| 1–4 | Iron and below | II |
+| 5–9 | Diamond and below | III |
+| 10–19 | Netherite and below | IV |
+| 20+ | Netherite and below | V |
+
+Equipment is never deleted, damaged, or permanently modified. Material limits reduce the damage contribution of over-tier weapons and increase damage received while over-tier armor is worn. Combat enchantments above the Depth limit similarly reduce their effective damage/defense contribution. Inventory items are included in the audit; the limit is applied whenever an over-limit item is equipped or used.
+
+The check reports how many gear items and combat-enchantment levels exceed the current Depth limit. A player's Depth is personal and starts at 1 for each Dungeon run.
 
 ## 6. Mob attributes and equipment
 
-Mob strength, equipment quality, and loot quality are based on the Mob Level and derived Tier.
+Mob strength, equipment quality, and loot quality are based on Mob Level and Rarity. Level Bands determine Rarity probabilities; they are not a separate Mob Tier.
 
 - Lower Tiers primarily use basic vanilla equipment.
 - Middle Tiers use stronger vanilla equipment and progressively better vanilla enchantments.
@@ -216,13 +239,13 @@ Mobs removed during Dungeon chunk clearing are not considered killed and must no
 
 ### 8.1 Darkness
 
-Replace the recurring Blindness effect with Darkness. Do not refresh or apply Blindness to Dungeon players. Preserve the existing Darkness pulse: **10 seconds active every 30 seconds** while the player remains in the Dungeon. Do not change the existing fog settings as part of this specification.
+Apply the vanilla Darkness effect once when a player enters the Dungeon, using a long-lived duration. Do not periodically refresh/reapply it; Darkness remains active without the recurring system refresh/pulse. Remove the Dungeon-applied effect when the player leaves or disconnects from the Dungeon. Do not refresh or apply Blindness. Preserve the existing green Dungeon fog.
 
 ### 8.2 Mob nameplate visibility
 
-- Keep the nameplate format: `Mob Name | Mob Type | Level N`.
-- Keep the existing rarity colors: Common white, Uncommon green, Rare aqua, Epic light purple, Legendary gold, Mythic red.
-- Keep the Normal/Elite type label and the existing 8% Elite presentation chance.
+- Keep the nameplate format: `Variant Name | Rarity | Level N`.
+- Keep the rarity colors: Common white, Uncommon green, Rare aqua, Epic light purple, Legendary gold, Mythic red.
+- Do not add a separate Normal/Elite type label; the variant name is derived from the mob species and its selected Traits.
 - Replace distance-based Mob Level assignment (one level per 256 horizontal blocks) with Depth-based Mob Level assignment described in Section 5.
 - A Dungeon mob nameplate is visible only when the viewer has an unobstructed line of sight to the mob. Blocks/walls between the viewer and mob hide the nameplate, following the visibility behavior of vanilla dropped-item name tags. Do not render mob nameplates through walls.
 
@@ -460,7 +483,7 @@ Roll one Rarity Tier when a mob is generated. Use the following weighted distrib
 
 | Mob Level Band | Common | Uncommon | Rare | Epic | Legendary | Mythic |
 |---|---:|---:|---:|---:|---:|---:|
-| 1–9 | 60% | 24% | 10% | 4% | 1.5% | 0.5% |
+| 1–9 | 70% | 20% | 7% | 2% | 0.8% | 0.2% |
 | 10–19 | 52% | 25% | 12% | 6% | 3% | 2% |
 | 20–29 | 44% | 25% | 14% | 8% | 5% | 4% |
 | 30–39 | 36% | 24% | 16% | 10% | 7% | 7% |
@@ -601,13 +624,13 @@ Dungeon containers retain enchanted books as a core reward, but book generation 
 
 **Book appearance chance**
 
-For each eligible loot container, perform one enchanted-book appearance roll:
+For each eligible loot container, perform exactly one enchanted-book category roll:
 
 [
-P_B = 0.18 + 0.42 \times \text{Loot Score}
+P_B = 0.05
 ]
 
-Thus the chance starts at 18% for a Level 1 Common reward profile and rises toward 60% for the highest Loot Score. A container may also receive a separate Karsha roll; Karsha does not consume or replace its book roll.
+The enchanted-book category has a fixed **5% chance per eligible container**. This is one category roll, not a per-enchantment or per-book roll. A container may also receive separate general-loot and Karsha rolls; neither consumes or replaces the book roll.
 
 **Number of enchantments on one book**
 
@@ -656,8 +679,12 @@ Use an explicit quest-gated exclusion registry/tag/metadata as the source of tru
 **Container contents**
 
 - Preserve the existing container/room placement and container discovery logic.
-- Preserve other existing room loot unless explicitly replaced by this section.
-- Enchanted books and Karsha are generated as independent reward channels.
+- Each eligible container receives **1–3 general reward stacks** selected from equipment, food, and miscellaneous supplies. Loot Score controls equipment quality, category weights, and stack quantities.
+- General reward category weights: Equipment 25–40% (increases with Loot Score), Food 30%, special Fireball 5%, and Miscellaneous supplies 25–40% (decreases with Loot Score).
+- Equipment includes armor, melee weapons, bows/crossbows, and tools. Quality follows the six available tiers; individual pieces may be enchanted or unenchanted using the quest-gated-safe Dungeon enchantment pool.
+- Food includes practical survival supplies such as Bread, Baked Potato, Cooked Beef, Cooked Porkchop, Golden Carrot, Apple, Cooked Chicken, and Carrot. Miscellaneous supplies include low-value materials such as Paper, Leather, Stick, String, Bone, Rotten Flesh, Spider Eye, Arrow, Feather, Flint, Coal, and Gunpowder.
+- Fireball is a throwable special item. On impact it deals area damage to nearby non-owner living entities, never damages managed Dungeon mobs, and can destroy only explicitly whitelisted Brick blocks. It must not damage or destroy other Dungeon structure blocks.
+- Enchanted books (fixed 5% chance) and Karsha are generated as independent reward channels; neither replaces the general loot roll.
 - The same container must not be rerolled on every chunk load or player re-entry. Persist or use the existing one-time container initialization mechanism so its contents remain stable.
 - Do not modify any authored Dungeon NBT template as part of this loot redesign.
 
@@ -672,11 +699,11 @@ Allowed main-hand / ranged equipment:
 
 A Shield is offhand-only. A mob may use a main-hand weapon and offhand Shield at the same time. Shield-bearing profiles must execute real block behavior with timing/guard logic; merely placing a Shield in the offhand is not sufficient.
 
-Armor material progression uses the available vanilla ladder (Leather → Chainmail → Iron → Diamond → Netherite). Lower Level/Common profiles favor Leather/Chainmail; middle progression introduces Iron; higher Level/Rarity profiles increasingly use Diamond and Netherite. Do not assign top-tier equipment to every mob at once. Tool/weapon classes may be nonstandard for the species when the authored combat role supports them.
+Armor material progression uses the available vanilla ladder (Leather → Copper → Chainmail → Iron → Diamond → Netherite). Lower Level/Common profiles favor Leather/Chainmail; middle progression introduces Iron; higher Level/Rarity profiles increasingly use Diamond and Netherite. Do not assign top-tier equipment to every mob at once. Tool/weapon classes may be nonstandard for the species when the authored combat role supports them.
 
 Enchantments:
 - Both vanilla and ArcaneVault enchantments are eligible when their behavior can actually function on the chosen equipment and AI path.
-- Enchantment level is generated with the same Level/Rarity bonus model as container books.
+- Enchantment Power uses the reduced initial formula `E = 8 + 3Q + 2R + 3 × I(Brutal)`, where `Q` is equipment quality index, `R` is the Rarity ordinal (Common = 0 through Mythic = 5), and `I(Brutal)` is 1 only for Brutal mobs. Container equipment uses the same formula without the Brutal bonus.
 - Vanilla maximum-level restrictions are not a generation ceiling. Levels above vanilla caps are allowed when the enchantment implementation safely supports them.
 - Normally incompatible enchantments may coexist if both can meaningfully function on that item. Examples: Protection + Projectile Protection on armor; Multishot on a Bow; Infinity on a Crossbow.
 - Do not add inert enchantments, enchantments incompatible with the actual item-use behavior, or quest-gated enchantments.
@@ -737,7 +764,8 @@ Before implementation is declared complete, automated and runtime tests must ver
 ## 13. Implementation notes — A50 reward and equipment pass
 
 ### 13.1 Material quality roll
-- Material quality is driven by the single Loot Score (S), not a second independent Tier/Level modifier.
+- Material quality is driven by the single Loot Score (S), not a second independent Level/Rarity modifier.
+- Container equipment quality index uses `round(5 × S)` clamped to 0–5, allowing the Netherite quality index to be reached at high Loot Scores.
 - Netherite chance basis is `round(5 + 95 × S)` out of 10,000, clamped to 5–100 (0.05%–1.00%).
 - Remaining material roll weights are Diamond `round(100 + 2100S)`, Gold `round(500 + 2500S)`, Iron `round(1800 + 1020S)`, Copper `round(2330 - 850S)`; Coal receives the remaining weight.
 - Existing material stack quantity behavior is retained separately from material quality.
@@ -899,3 +927,84 @@ Before implementation is declared complete, automated and runtime tests must ver
 - It asserts the mob retains its Bow and the vanilla callback creates a real Arrow owned by that Dungeon Skeleton.
 - The test no longer relies on asynchronous mob target scheduling or simulation-distance activation, which proved nondeterministic in the isolated GameTest environment.
 - This validates the actual projectile creation/ownership path; vanilla Skeleton AI goals remain unchanged.
+
+
+## 28. Implementation notes — A66 personal kill-earned Depth Points
+
+- A credited player kill of a managed UnboundDungeon mob awards personal Depth Points in addition to the existing horizontal-exploration source.
+- Reward formula: Rarity base (Common 1, Uncommon 2, Rare 3, Epic 5, Legendary 8, Mythic 12) + one point per ten Mob Levels (integer division) + one point per assigned Trait.
+- Examples: Common Level 10 with no Traits = 2; Rare Level 20 with two Traits = 7; Epic Level 30 with three Traits = 11; Mythic Level 50 with four Traits = 21.
+- The award is applied to the killer's own persisted Depth progress and the existing Depth curve. Other players' progress and travel remainder remain unchanged.
+- Only a managed Dungeon mob death with a player or player-owned projectile as the direct credited killer can award points. Mob removal during session clearing does not run the death reward path; a per-mob claim tag prevents duplicate awards.
+- GameTest verifies the four formula examples, independent player progress, Depth 1 → Depth 2 at five points, and preservation of traveled-block remainder.
+- Build #1514 passed release and test-100; GameTest #1360 passed release and test-100 after retrying one unrelated nondeterministic Fortune Gravel assertion. Each profile completed 322 GameTests. CI: https://github.com/Usuup/AV-Build/actions/runs/52091076700 and https://github.com/Usuup/AV-Build/actions/runs/52091076771.
+
+
+## 29. Implementation notes — A67 Dungeon mob friendly-fire protection
+
+- Damage is denied before armor and other mitigation when both the victim and resolved attacker are managed UnboundDungeon mobs.
+- Attacker resolution covers direct Mob attacks, direct entities, and projectile owners; this also covers ranged projectile hits whose owner is a Dungeon mob.
+- Managed Dungeon mobs clear another managed Dungeon mob from their target each server tick. Valid non-Dungeon targets remain available.
+- The protection is deliberately scoped to managed Dungeon mobs; it does not make Dungeon mobs immune to player or non-Dungeon damage, and it does not prevent them from damaging valid non-Dungeon targets.
+- GameTest covers direct mob-to-mob damage classification, projectile-owner classification, non-Dungeon attacker/victim exceptions, and target clearing while preserving a valid target.
+- Build #1519 passed release and test-100. GameTest #1365 passed release and test-100 with 323 tests per profile.
+
+
+## 30. Implementation notes — A68 Copper gear tier and random armor trims
+
+- Copper armor is included as a real intermediate quality tier between Leather and Chainmail; the six armor tiers are Leather, Copper, Chainmail, Iron, Diamond, and Netherite.
+- Copper Sword and Copper Axe are included between Stone and Iron weapon quality.
+- Equipment quality can reach the sixth tier using the existing Mob Level band and Rarity contributions; trait adjustments still apply within the six-tier range.
+- Each generated armor piece has a 45% chance to receive a random ArmorTrim using a material and pattern selected from the active vanilla trim registries. Invalid/empty registries safely skip the cosmetic trim.
+- Armor trims are cosmetic only and do not modify mob attributes or combat stats.
+- GameTest verifies Copper armor/tool mapping, valid registry-backed trim components, and unchanged `ItemAttributeModifiers` after trimming. The fixture uses a local fixed-seed RNG and does not spawn an extra entity or consume shared world RNG.
+- Smart Mine Selector's Fortune test now verifies the queued job preserves the exact Fortune III tool and that the vanilla Gravel/Flint loot table produces a valid drop for the trigger and all 48 connected blocks. It no longer assumes a random minimum Flint count.
+- The trim GameTest uses a local fixed-seed RandomSource so it cannot perturb shared ServerLevel RNG used by room-generation tests.
+- Build #1526 passed release and test-100. GameTest #1372 passed release and test-100 with 324 tests per profile.
+
+
+## 31. Implementation notes — A69 randomized melee/ranged loadouts and combat AI
+
+- All eight approved Dungeon species can receive melee or ranged weapons: Zombie, Husk, Skeleton, Stray, Bogged, Spider, Cave Spider, and Wither Skeleton.
+- Ranged loadout chance is weighted by rarity and equipment quality: base 25%, +2.5 percentage points per rarity ordinal, +1 percentage point per quality tier, capped at 42%. Within ranged loadouts, Bow is selected 70% and Crossbow 30%.
+- Melee loadouts use the current quality-tier Sword/Axe pool; Axe has a 20% baseline chance, while Brutal/Unstoppable traits select Axe.
+- Skeleton-family Bow users retain the vanilla `RangedAttackMob`/Bow attack path. Brutal Skeleton-family ranged profiles remain Bow-based and keep their authored Power V behavior.
+- Non-Skeleton Bow users and every Crossbow user receive `DungeonRangedAttackGoal`. The goal approaches targets beyond 15 blocks, maintains a ranged band, charges Bow for 20 ticks or uses vanilla Crossbow charge duration, and applies 20-tick Bow / 40-tick Crossbow post-shot cooldowns.
+- Bow arrows and Crossbow projectiles are created through vanilla projectile helpers/items. Crossbow uses the vanilla charged-projectile component and consumes its charge on firing. Mobs do not require player inventory ammunition.
+- Friendly-fire protection from A67 applies to all owned projectiles.
+- GameTest verifies all eight species accept Bow/Crossbow loadouts, weighted selection produces Bow/Crossbow/melee options, real projectiles are owned by non-Skeleton mobs, Crossbow charge is consumed, and Skeleton-family Bow behavior remains vanilla.
+- Build #1531 passed release and test-100. GameTest #1377 passed release and test-100; release completed 325 tests.
+
+
+## 32. Implementation notes — A70 Karsha stack expansion and persistence
+
+- Karsha declares a maximum stack size of 256; its display name remains gold and is not bold.
+- Loot-container Karsha stack splitting uses the declared 256 maximum instead of a hard-coded vanilla 64.
+- Slot insertion and generic Container stack-size queries recognize Karsha's item-specific maximum, allowing transfers and merges above the vanilla slot cap.
+- Minecraft 26.3's ItemStack disk codec normally restricts the serialized count field to 1–99. A targeted ItemStack codec mixin widens that field to the Karsha maximum (256); other items remain constrained by their own item stack size and strict validation.
+- Persistence is verified through the real ItemStack codec round trip and player-inventory save path, not only by inspecting the in-memory count.
+- GameTest verifies a 192-count Karsha stack, insertion into a container, splitting and merging without count loss, player inventory insertion, and codec serialization/deserialization.
+- Build #1563 passed release and test-100. GameTest #1409 passed release and test-100; 326 tests completed in each profile.
+
+
+## 33. Implementation notes — A71 diverse Riftvault loot and safe Fireball
+
+- Eligible containers now receive 1–3 additional general reward stacks, independent of enchanted-book and Karsha rolls.
+- General loot categories use Loot Score-weighted chances: Equipment 25–40%, Food 30%, Fireball 5%, Miscellaneous supplies 25–40%. Equipment share rises with Loot Score; miscellaneous share falls.
+- Equipment pools include armor, swords, axes, bows, crossbows, pickaxes, shovels, and hoes. Armor uses Leather, Copper, Chainmail, Iron, Diamond, and Netherite; tools use the supported vanilla/Copper quality mapping. Equipment may remain unenchanted or receive a random eligible enchantment; quest-gated enchantments are excluded.
+- Food and miscellaneous stack quantities scale modestly with Loot Score. Fireball uses a vanilla Fire Charge visual and has a stack limit of 8.
+- Enchanted Book appearance is a single fixed 5% category chance per eligible container, not a per-book/per-enchantment chance. Karsha remains an independent roll.
+- Fireball deals up to 10 damage in a 3.5-block radius with falloff and 2 seconds of ignition. It never damages managed Dungeon mobs or its owner. Its block whitelist is deliberately limited to ordinary Brick blocks within a 2-block impact radius; stone and other structures remain intact.
+- GameTest verifies diverse category coverage, Fireball availability, hostile area damage, Dungeon-mob immunity, Brick-only block destruction, and the fixed 5% book channel.
+- Build #1582 passed release and test-100. GameTest #1428 passed release and test-100; 327 tests completed in each profile.
+
+## 34. Implementation notes — A75 Dungeon balance and equipment limits
+
+- Reduce the Level 1–9 Rarity distribution to Common 70%, Uncommon 20%, Rare 7%, Epic 2%, Legendary 0.8%, Mythic 0.2%; later Level Bands remain unchanged.
+- Reduce local 3×3 room population cap from 15 to 7: main room 3, each cardinal room 1, diagonal rooms 0. The shared Mob Cap follows the implementation formula `min(100, 30 + 2 × (highest active Depth − 1))`; this section and Section 4.1 supersede the obsolete player-count formula.
+- Reduce mob/container equipment Enchantment Power from `8 + 5Q + 4R + 5 × I(Brutal)` to `8 + 3Q + 2R + 3 × I(Brutal)`.
+- Cap generated Mob Level at 50. Trait selection uses progressive relative weights by Depth while preserving the Rarity-based number of Traits.
+- Fix container quality rounding so high Loot Scores can reach quality index 5 and generate Netherite equipment.
+- Add a full carried-inventory and equipped-slot audit during the 30-second entry Checking phase and throughout the Dungeon run. Apply Depth-based material/enchantment effectiveness limits without deleting, damaging, or permanently rewriting player items.
+- Keep Darkness active with one long-lived application per entry; disable the periodic system refresh/pulse. Keep green fog unchanged.
+- Verification: both AV-Build Build profiles and both release/test-100 GameTest profiles must pass before treating A75 as stable.
