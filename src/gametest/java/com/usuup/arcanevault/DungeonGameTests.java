@@ -813,6 +813,12 @@ public final class DungeonGameTests {
         helper.assertTrue(!DungeonMobService.shouldBlockDungeonFriendlyFireForGameTest(ordinaryMob, attacker, null),
                 "Dungeon mobs may still damage valid non-Dungeon targets.");
 
+        var arrow = EntityTypes.ARROW.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(arrow != null, "Projectile friendly-fire fixture must spawn.");
+        arrow.setOwner(attacker);
+        helper.assertTrue(DungeonMobService.shouldBlockDungeonFriendlyFireForGameTest(victim, null, arrow),
+                "A projectile owned by a Dungeon mob must not damage another Dungeon mob.");
+
         attacker.setTarget(victim);
         DungeonMobService.clearFriendlyDungeonTargetForGameTest(attacker);
         helper.assertTrue(attacker.getTarget() == null,
