@@ -58,6 +58,7 @@ public final class DungeonMobService {
     private static final String LEVEL_BAND_PREFIX = "arcanevault_unbound_level_band_";
     private static final String RARITY_PREFIX = "arcanevault_unbound_rarity_";
     private static final String TRAIT_PREFIX = "arcanevault_unbound_trait_";
+    private static final String DEPTH_REWARD_TAG = "arcanevault_unbound_depth_reward_claimed";
     private static final TagKey<Enchantment> QUEST_GATED_ENCHANTMENTS = TagKey.create(
             Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "quest_gated"));
     private static final int RARITY_ROLL_RANGE = 10_000;
@@ -145,6 +146,11 @@ public final class DungeonMobService {
             if (entity instanceof Mob mob && mob.level() instanceof ServerLevel level
                     && level.dimension().equals(DungeonDimensions.DUNGEON)
                     && mob.entityTags().contains(APPLIED_TAG)) {
+                ServerPlayer killer = resolvePlayerKiller(source);
+                if (killer != null && killer.level() == level && !mob.entityTags().contains(DEPTH_REWARD_TAG)) {
+                    mob.addTag(DEPTH_REWARD_TAG);
+                    DungeonProgressionService.awardKillPoints(killer, depthPointsForKill(mob));
+                }
                 DungeonEffects.death(level, mob);
                 dropUpgradeMaterial(level, mob);
                 dropKarsha(level, mob);
@@ -708,6 +714,45 @@ public final class DungeonMobService {
 
     public static int scaleDungeonExperienceForMixin(Mob mob, int vanillaBase) {
         return scaledDungeonExperience(vanillaBase, readTagNumber(mob, LEVEL_PREFIX, 1), readRarity(mob));
+    }
+
+    private static ServerPlayer resolvePlayerKiller(net.minecraft.world.damagesource.DamageSource source) {
+        Entity causing = source.getEntity();
+        if (causing instanceof ServerPlayer player) return player;
+        Entity direct = source.getDirectEntity();
+        if (direct instanceof ServerPlayer player) return player;
+        if (direct instanceof Projectile projectile && projectile.getOwner() instanceof ServerPlayer player) return player;
+        return null;
+    }
+
+    private static int depthPointsForKill(Mob mob) {
+        int level = readTagNumber(mob, LEVEL_PREFIX, 1);
+        Rarity rarity = readRarity(mob);
+        int traits = (int) mob.getTags().stream().filter(tag -> tag.startsWith(TRAIT_PREFIX)).count();
+        return depthPointsForKill(level, rarity, traits);
+    }
+
+    private static int depthPointsForKill(int level, Rarity rarity, int traitCount) {
+        int base = switch (rarity) {
+            case COMMON -> 1;
+            case UNCOMMON -> 2;
+            case RARE -> 3;
+            case EPIC -> 5;
+            case LEGENDARY -> 8;
+            case MYTHIC -> 12;
+        };
+        long points = (long) base + Math.max(1, level) / 10L + Math.max(0, traitCount);
+        return (int) Math.min(Integer.MAX_VALUE, points);
+    }
+
+    static int depthPointsForKillForGameTest(int level, String rarity, int traitCount) {
+        Rarity parsed;
+        try {
+            parsed = Rarity.valueOf(rarity == null ? "COMMON" : rarity.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException exception) {
+            parsed = Rarity.COMMON;
+        }
+        return depthPointsForKill(level, parsed, traitCount);
     }
 
     private static int readTagNumber(Mob mob, String prefix, int fallback) {
