@@ -877,3 +877,10 @@ Before implementation is declared complete, automated and runtime tests must ver
 
 - The ranged-AI GameTest now references `net.minecraft.world.entity.projectile.arrow.AbstractArrow`, matching the actual 26.3 mapped package used by the existing ArcaneVault arrow accessor.
 - No production code or behavior changes.
+
+
+## 25. Implementation notes — A63 stable ranged-AI target fixture
+
+- The ranged-AI GameTest now uses a stationary Iron Golem as the Skeleton's target rather than a mock player.
+- This avoids target-validity differences in the mock player fixture while exercising the same vanilla Skeleton Bow attack goal.
+- The test still requires a real Arrow projectile owned by the Dungeon Skeleton.

@@ -1,3 +1,9 @@
+## 3.0.0-A63 — Use a stable hostile target for Bow AI GameTest (27 December 2026)
+
+- Replace the mock ServerPlayer target in the ranged-AI GameTest with a stationary Iron Golem, a valid vanilla Skeleton target.
+- Continue verifying that the Dungeon Skeleton fires a real owned Arrow projectile.
+- No production behavior changes.
+
 ## 3.0.0-A62 — Correct the Minecraft 26.3 AbstractArrow package in GameTest (27 December 2026)
 
 - Correct the test-only AbstractArrow type reference to the mapped 26.3 `projectile.arrow` package.

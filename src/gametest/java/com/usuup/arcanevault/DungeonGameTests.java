@@ -954,11 +954,13 @@ public final class DungeonGameTests {
     public void dungeonSkeletonFamilyUsesVanillaBowProjectileAttackAI(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(3, 2, 3));
-        ServerPlayer target = helper.makeMockServerPlayerInLevel();
-        target.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 8.5D);
+        Mob target = EntityTypes.IRON_GOLEM.spawn(level, pos.offset(0, 0, 8),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
         Mob skeleton = EntityTypes.SKELETON.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
         helper.assertTrue(skeleton != null && target != null,
-                "The Dungeon Skeleton and ranged target fixtures must spawn.");
+                "The Dungeon Skeleton and ranged Iron Golem target fixtures must spawn.");
+        target.setNoAi(true);
+        target.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 8.5D);
         DungeonMobService.applyProgressionForGameTest(skeleton, 10, RandomSource.create(1001L));
         DungeonMobService.markDungeonMobForGameTest(skeleton);
         helper.assertTrue(skeleton.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.BOW),

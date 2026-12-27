@@ -3541,3 +3541,25 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - Reuse exact mapped package names from existing project accessors instead of inferring Minecraft package names.
+
+
+## AV-092 — Use a valid vanilla target for Skeleton Bow AI tests — Kesalahan ke-AV-092 — 27/12/2026
+
+1. **Gejala**
+   - A61's ranged-AI GameTest could not retain the mock ServerPlayer as the Skeleton target before ticking.
+
+2. **Akar masalah**
+   - The mock player fixture did not satisfy the Skeleton's target-validity conditions in this test setup.
+
+3. **Perbaikan**
+   - Use a stationary Iron Golem, a vanilla Skeleton target, in the same loaded GameTest area.
+   - Keep the clear firing lane and assert an actual Arrow owned by the Skeleton after the vanilla attack window.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests and confirm both target retention and actual Arrow creation.
+
+5. **Hasil aktual**
+   - A63 changes only the ranged-AI GameTest target fixture; CI verification is pending.
+
+6. **Pencegahan**
+   - Use an entity type recognized by the vanilla AI goal when testing target retention.
