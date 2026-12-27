@@ -41,6 +41,8 @@ public final class DungeonSavedData extends SavedData {
                 return encoded;
             });
 
+    private static final Codec<Map<String, Integer>> DEPTH_CODEC = Codec.unboundedMap(Codec.STRING, Codec.INT);
+
     private static final Codec<DungeonSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.BOOL.optionalFieldOf("arrival_platform_initialized", false).forGetter(data -> data.arrivalPlatformInitialized),
             Codec.LONG.optionalFieldOf("session_id", 0L).forGetter(data -> data.sessionId),
@@ -52,9 +54,10 @@ public final class DungeonSavedData extends SavedData {
             STAMPS_CODEC.optionalFieldOf("cell_session_stamps", Map.of()).forGetter(data -> Map.copyOf(data.cellSessionStamps)),
             Codec.unboundedMap(Codec.STRING, ReturnLocation.CODEC).optionalFieldOf("return_locations", Map.of())
                     .forGetter(data -> Map.copyOf(data.returnLocations)),
+            DEPTH_CODEC.optionalFieldOf("player_depth", Map.of()).forGetter(data -> Map.copyOf(data.playerDepth)),
             Codec.BOOL.optionalFieldOf("rooms_generated", false).forGetter(data -> false)
-    ).apply(instance, (platform, id, seed, occupied, spawnRoom, players, stamps, locations, legacyGenerated) ->
-            new DungeonSavedData(platform, id, seed, occupied, spawnRoom, players, stamps, locations, legacyGenerated)));
+    ).apply(instance, (platform, id, seed, occupied, spawnRoom, players, stamps, locations, depths, legacyGenerated) ->
+            new DungeonSavedData(platform, id, seed, occupied, spawnRoom, players, stamps, locations, depths, legacyGenerated)));
 
     public static final SavedDataType<DungeonSavedData> TYPE = new SavedDataType<>(
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon_state"),
@@ -71,14 +74,15 @@ public final class DungeonSavedData extends SavedData {
     private final Set<UUID> activePlayers = new HashSet<>();
     private final Map<Long, Long> cellSessionStamps = new HashMap<>();
     private final Map<String, ReturnLocation> returnLocations = new HashMap<>();
+    private final Map<String, Integer> playerDepth = new HashMap<>();
 
     public DungeonSavedData() {
-        this(false, 0L, ThreadLocalRandom.current().nextLong(), false, false, Set.of(), Map.of(), Map.of(), false);
+        this(false, 0L, ThreadLocalRandom.current().nextLong(), false, false, Set.of(), Map.of(), Map.of(), Map.of(), false);
     }
 
     private DungeonSavedData(boolean platform, long id, long seed, boolean occupied, boolean spawnRoom,
                              java.util.Collection<UUID> players, Map<Long, Long> stamps,
-                             Map<String, ReturnLocation> locations, boolean legacyGenerated) {
+                             Map<String, ReturnLocation> locations, Map<String, Integer> depths, boolean legacyGenerated) {
         arrivalPlatformInitialized = platform;
         sessionId = Math.max(0L, id);
         sessionSeed = seed == 0L ? ThreadLocalRandom.current().nextLong() : seed;
@@ -87,6 +91,7 @@ public final class DungeonSavedData extends SavedData {
         if (players != null) activePlayers.addAll(players);
         if (stamps != null) cellSessionStamps.putAll(stamps);
         if (locations != null) returnLocations.putAll(locations);
+        if (depths != null) depths.forEach((key, value) -> playerDepth.put(key, Math.max(1, value)));
         // A24 used a global rooms_generated flag. Mark its original 5x5 footprint stale
         // so those persisted structures are cleared lazily without touching region files.
         if (legacyGenerated && cellSessionStamps.isEmpty()) {
@@ -179,6 +184,19 @@ public final class DungeonSavedData extends SavedData {
         value = (value ^ (value >>> 30)) * 0xBF58476D1CE4E5B9L;
         value = (value ^ (value >>> 27)) * 0x94D049BB133111EBL;
         return value ^ (value >>> 31);
+    }
+
+    public int getDepth(UUID playerId) {
+        return playerId == null ? 1 : Math.max(1, playerDepth.getOrDefault(playerId.toString(), 1));
+    }
+    public boolean setDepth(UUID playerId, int depth) {
+        if (playerId == null) return false;
+        int safeDepth = Math.max(1, depth);
+        String key = playerId.toString();
+        if (playerDepth.getOrDefault(key, 1) == safeDepth) return false;
+        playerDepth.put(key, safeDepth);
+        setDirty();
+        return true;
     }
 
     public ReturnLocation getReturnLocation(UUID playerId) {

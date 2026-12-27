@@ -1,3 +1,14 @@
+## [Unreleased] — UnboundDungeon mob ecosystem and Depth progression (27 December 2026)
+
+- Add a 50-per-active-player hostile mob cap, loaded-room capacity scaling, a four-spawn-per-tick budget, and 3×3 center/cardinal/diagonal room caps with overflow spillover.
+- Add NatSP+-style safe spawn validation: solid dry footing, two-block clearance, hazard/collision checks, 12-block player separation, and arrival barrier exclusion.
+- Exclude and discard Creepers in the UnboundDungeon.
+- Add persistent per-player Depth in DungeonSavedData, personal Boss Bars, distance-band progression, and public Marketplace read/set/add hooks.
+- Add six mob Tiers, unbounded mob Levels, deterministic vanilla attribute scaling, and tier-matched vanilla armor/weapons.
+- Add tier/level-scaled death material drops using Coal, Copper, Iron, Gold, Diamond, and Netherite; Netherite chance is capped at 1%. Container enchanted-book loot remains unchanged.
+- Add Dungeon mob line-of-sight/range validation and original ArcaneVault spawn/death sound and particle cues.
+- Add ten Fabric GameTests for caps, distribution, safe positions, Creepers, Depth/Marketplace/Boss Bar, gear/stat scaling, material loot, LOS, and audiovisual event triggers.
+
 ## [Unreleased] — UnboundDungeon barrier and void-drop cleanup hardening (27 December 2026)
 
 - Protect temporary Barrier boundary positions from the chunk clearing and verification passes so the safety perimeter cannot disappear early when adjacent rooms are included in the reset target.

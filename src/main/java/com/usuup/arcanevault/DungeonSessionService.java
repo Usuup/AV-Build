@@ -18,6 +18,7 @@ public final class DungeonSessionService {
         });
         DungeonGenerationQueue.register();
         DungeonAtmosphereService.register();
+        DungeonProgressionService.register();
     }
 
     static void reconcileOccupancy(MinecraftServer server, int dungeonPlayers) {

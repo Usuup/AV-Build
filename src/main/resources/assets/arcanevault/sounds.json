@@ -6,5 +6,23 @@
         "volume": 1.45
       }
     ]
+  },
+  "dungeon.mob_spawn": {
+    "sounds": [
+      {
+        "name": "arcanevault:dungeon/mob_spawn",
+        "volume": 0.85,
+        "pitch": 1.0
+      }
+    ]
+  },
+  "dungeon.mob_death": {
+    "sounds": [
+      {
+        "name": "arcanevault:dungeon/mob_spawn",
+        "volume": 0.9,
+        "pitch": 0.68
+      }
+    ]
   }
 }

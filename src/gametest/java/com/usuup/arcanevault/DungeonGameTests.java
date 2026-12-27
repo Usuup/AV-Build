@@ -8,6 +8,12 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.ChatFormatting;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import java.util.UUID;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.Entity;
@@ -462,6 +468,167 @@ public final class DungeonGameTests {
                 "An unloaded reset target must never be counted as processed.");
         helper.assertTrue(DungeonResetService.chunkReadyForResetForGameTest(true),
                 "Only a loaded target chunk may enter the clearing and verification pass.");
+        helper.succeed();
+    }
+
+
+    @GameTest
+    public void dungeonMobCapScalesWithPlayersAndLoadedRooms(GameTestHelper helper) {
+        helper.assertTrue(DungeonMobService.dynamicMobCapForGameTest(1, 10) == 30,
+                "One player with ten discovered loaded rooms must be capped by room capacity.");
+        helper.assertTrue(DungeonMobService.dynamicMobCapForGameTest(2, 40) == 100,
+                "Two active Dungeon players must raise the hard mob cap to one hundred.");
+        helper.assertTrue(DungeonMobService.dynamicMobCapForGameTest(3, 40) == 120,
+                "Three active Dungeon players must scale the hard mob cap by fifty each.");
+        helper.assertTrue(DungeonMobService.dynamicMobCapForGameTest(0, 40) == 0,
+                "No active Dungeon players must produce a zero spawn cap.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonMobDistributionUsesCenterCardinalAndDiagonalCaps(GameTestHelper helper) {
+        helper.assertTrue(DungeonMobService.localRoomCapForGameTest(0, 0) == 3,
+                "The player-centered room must allow at most three mobs.");
+        helper.assertTrue(DungeonMobService.localRoomCapForGameTest(1, 0) == 2
+                        && DungeonMobService.localRoomCapForGameTest(-1, 0) == 2
+                        && DungeonMobService.localRoomCapForGameTest(0, 1) == 2
+                        && DungeonMobService.localRoomCapForGameTest(0, -1) == 2,
+                "Orthogonal neighboring rooms must allow at most two mobs each.");
+        helper.assertTrue(DungeonMobService.localRoomCapForGameTest(1, 1) == 1
+                        && DungeonMobService.localRoomCapForGameTest(-1, -1) == 1,
+                "Diagonal rooms must allow at most one mob each for overflow spillover.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonSafeLocationFinderRejectsBlockedLiquidAndHazardSpots(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos feet = helper.absolutePos(new BlockPos(5, 2, 5));
+        level.setBlock(feet.below(), Blocks.STONE.defaultBlockState(), 3);
+        level.setBlock(feet, Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(feet.above(), Blocks.AIR.defaultBlockState(), 3);
+        helper.assertTrue(DungeonMobService.safeFootingForGameTest(level, feet),
+                "A solid, dry floor with two clear blocks must be accepted.");
+        level.setBlock(feet.above(), Blocks.STONE.defaultBlockState(), 3);
+        helper.assertTrue(!DungeonMobService.safeFootingForGameTest(level, feet),
+                "Blocked two-block headroom must be rejected.");
+        level.setBlock(feet.above(), Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(feet, Blocks.WATER.defaultBlockState(), 3);
+        helper.assertTrue(!DungeonMobService.safeFootingForGameTest(level, feet),
+                "Liquid at the feet must be rejected.");
+        level.setBlock(feet, Blocks.AIR.defaultBlockState(), 3);
+        level.setBlock(feet.below(), Blocks.MAGMA_BLOCK.defaultBlockState(), 3);
+        helper.assertTrue(!DungeonMobService.safeFootingForGameTest(level, feet),
+                "Hazardous footing must be rejected.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonCreepersAreExcludedFromTheRosterAndSpawnGate(GameTestHelper helper) {
+        helper.assertTrue(!DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.CREEPER)
+                        && DungeonMobService.blocksCreeperForGameTest(EntityTypes.CREEPER),
+                "Creepers must be excluded from room spawns and rejected by the dimension load gate.");
+        helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 7,
+                "Only the seven approved vanilla zombie, skeleton, and spider variants may spawn.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonDepthPersistsPerPlayerAndMarketplaceHooksUpdateIt(GameTestHelper helper) {
+        DungeonSavedData data = DungeonSavedData.get(helper.getLevel());
+        UUID first = UUID.randomUUID(), second = UUID.randomUUID();
+        helper.assertTrue(data.getDepth(first) == 1 && data.getDepth(second) == 1,
+                "Each player must start with independent Depth 1.");
+        data.setDepth(first, 17);
+        helper.assertTrue(data.getDepth(first) == 17 && data.getDepth(second) == 1,
+                "Persisted Depth must be keyed by player UUID and isolated between players.");
+        helper.assertTrue(data.setDepth(first, 18) && !data.setDepth(first, 18),
+                "Depth update hooks must mark data dirty only when the value changes.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonDepthMarketplaceHookAndPersonalBossBarRefresh(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockPlayer();
+        helper.assertTrue(DungeonProgressionService.setDepth(player, 7),
+                "Marketplace must be able to set this player's persisted Dungeon Depth.");
+        helper.assertTrue(DungeonProgressionService.getDepth(player) == 7
+                        && DungeonProgressionService.addDepth(player, 3) == 10,
+                "Marketplace read and additive update hooks must use the same per-player value.");
+        DungeonProgressionService.updateBarForGameTest(player);
+        helper.assertTrue(DungeonProgressionService.shownDepthForGameTest(player.getUUID()) == 10,
+                "The personal Boss Bar must refresh its displayed Depth when progression changes.");
+        DungeonProgressionService.onDisconnect(player);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonMobTierLevelScaleStatsAndVanillaGear(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
+        level.setBlock(pos.below(), Blocks.STONE.defaultBlockState(), 3);
+        Mob mob = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(mob != null, "The vanilla test Zombie must spawn.");
+        DungeonMobService.applyProgressionForGameTest(mob, 11, level.getRandom());
+        helper.assertTrue(mob.getMaxHealth() > 20.0F
+                        && mob.getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() > 3.0D,
+                "Higher Depth must scale hostile mob health and attack damage deterministically.");
+        helper.assertTrue(mob.getItemBySlot(EquipmentSlot.HEAD) != null
+                        && mob.entityTags().stream().anyMatch(tag -> tag.startsWith("arcanevault_unbound_tier_"))
+                        && mob.entityTags().stream().anyMatch(tag -> tag.startsWith("arcanevault_unbound_level_")),
+                "Tier and Level metadata plus vanilla equipment must be applied to Dungeon mobs.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonMobDeathLootUsesOnlyUpgradeMaterials(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
+        Mob mob = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(mob != null, "The vanilla test Zombie must spawn.");
+        mob.addTag("arcanevault_unbound_dungeon_mob");
+        mob.addTag("arcanevault_unbound_tier_4");
+        mob.addTag("arcanevault_unbound_level_20");
+        DungeonMobService.dropUpgradeMaterialForGameTest(level, mob);
+        var drops = level.getEntities((Entity) null, new AABB(pos.getX() - 2, pos.getY() - 1, pos.getZ() - 2,
+                pos.getX() + 3, pos.getY() + 3, pos.getZ() + 3), entity -> entity instanceof ItemEntity);
+        helper.assertTrue(drops.size() == 1 && drops.getFirst() instanceof ItemEntity item
+                        && (item.getItem().is(Items.COAL) || item.getItem().is(Items.COPPER_INGOT)
+                        || item.getItem().is(Items.IRON_INGOT) || item.getItem().is(Items.GOLD_INGOT)
+                        || item.getItem().is(Items.DIAMOND) || item.getItem().is(Items.NETHERITE_INGOT)),
+                "Dungeon mob death must drop an upgrade material, never rotten flesh or other trash.");
+        helper.assertTrue(DungeonMobService.netheriteDropChanceBasisForGameTest(6, 1000) == 100,
+                "Netherite material chance must scale with Tier and Level but never exceed one percent.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonNameplateLineOfSightUsesRangeAndOcclusion(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer viewer = helper.makeMockPlayer();
+        BlockPos viewerPos = helper.absolutePos(new BlockPos(1, 2, 1));
+        viewer.setPos(viewerPos.getX() + 0.5D, viewerPos.getY(), viewerPos.getZ() + 0.5D);
+        BlockPos mobPos = viewerPos.offset(4, 0, 0);
+        Mob mob = EntityTypes.ZOMBIE.spawn(level, mobPos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(mob != null, "The nameplate test mob must spawn.");
+        mob.setPos(mobPos.getX() + 0.5D, mobPos.getY(), mobPos.getZ() + 0.5D);
+        helper.assertTrue(DungeonMobService.canViewerSeeNameplateForGameTest(viewer, mob),
+                "A nearby mob with unobstructed line of sight must show its nameplate.");
+        level.setBlock(viewerPos.offset(2, 1, 0), Blocks.STONE.defaultBlockState(), 3);
+        helper.assertTrue(!DungeonMobService.canViewerSeeNameplateForGameTest(viewer, mob),
+                "An opaque wall between viewer and mob must hide the nameplate.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonSpawnAndDeathEffectsUseRegisteredArcaneVaultAudio(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
+        Mob mob = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(mob != null && DungeonEffects.soundEventsRegisteredForGameTest(),
+                "Both original ArcaneVault Dungeon sound events must be registered.");
+        DungeonMobService.spawnEffectForGameTest(level, mob);
+        DungeonMobService.deathEffectForGameTest(level, mob);
         helper.succeed();
     }
 
