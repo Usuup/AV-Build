@@ -816,7 +816,7 @@ public final class DungeonGameTests {
         helper.succeed();
     }
 
-    @GameTest(tickLimit = 60)
+    @GameTest
     public void dungeonRoleEquipmentUsesRealShieldBlockingAndPreservesRangedAI(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
@@ -850,33 +850,32 @@ public final class DungeonGameTests {
                 "The shield guard AI must begin using the offhand Shield when a target is in guard range: "
                         + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
 
-        helper.runAfterDelay(20, () -> {
-            DungeonMobService.tickShieldGuardForGameTest(zombie);
-            helper.assertTrue(zombie.isBlocking() && zombie.getUseItem().is(Items.SHIELD),
-                    "The Shield must become an active block after its vanilla blockDelayTicks: "
-                            + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
-            float healthBefore = zombie.getHealth();
-            zombie.hurt(level.damageSources().playerAttack(attacker), 5.0F);
-            helper.assertTrue(zombie.getHealth() == healthBefore,
-                    "A frontal melee hit must be blocked by the actively used Shield.");
+        for (int tick = 0; tick < 40; tick++) zombie.tick();
+        DungeonMobService.tickShieldGuardForGameTest(zombie);
+        helper.assertTrue(zombie.isBlocking() && zombie.getUseItem().is(Items.SHIELD),
+                "The Shield must become an active block after its vanilla blockDelayTicks: "
+                        + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
+        float healthBefore = zombie.getHealth();
+        zombie.hurt(level.damageSources().playerAttack(attacker), 5.0F);
+        helper.assertTrue(zombie.getHealth() == healthBefore,
+                "A frontal melee hit must be blocked by the actively used Shield.");
 
-            Mob skeleton = EntityTypes.SKELETON.spawn(level, pos.offset(3, 0, 0),
-                    net.minecraft.world.entity.EntitySpawnReason.EVENT);
-            helper.assertTrue(skeleton != null, "The ranged Skeleton fixture must spawn.");
-            DungeonMobService.applyTraitForGameTest(skeleton, "BRUTAL");
-            DungeonMobService.equipRoleGearForGameTest(skeleton, 3, "EPIC", level.getRandom());
-            helper.assertTrue(skeleton.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.BOW),
-                    "Skeleton-family mobs must keep their vanilla Bow attack path for Brutal ranged profiles.");
+        Mob skeleton = EntityTypes.SKELETON.spawn(level, pos.offset(3, 0, 0),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(skeleton != null, "The ranged Skeleton fixture must spawn.");
+        DungeonMobService.applyTraitForGameTest(skeleton, "BRUTAL");
+        DungeonMobService.equipRoleGearForGameTest(skeleton, 3, "EPIC", level.getRandom());
+        helper.assertTrue(skeleton.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.BOW),
+                "Skeleton-family mobs must keep their vanilla Bow attack path for Brutal ranged profiles.");
 
-            Mob spider = EntityTypes.SPIDER.spawn(level, pos.offset(6, 0, 0),
-                    net.minecraft.world.entity.EntitySpawnReason.EVENT);
-            helper.assertTrue(spider != null, "The Spider fixture must spawn.");
-            DungeonMobService.applyTraitForGameTest(spider, "RESILIENT");
-            DungeonMobService.equipRoleGearForGameTest(spider, 3, "EPIC", level.getRandom());
-            helper.assertTrue(!spider.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD),
-                    "Spider-family profiles must not receive a Shield without an authored blocking profile.");
-            helper.succeed();
-        });
+        Mob spider = EntityTypes.SPIDER.spawn(level, pos.offset(6, 0, 0),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(spider != null, "The Spider fixture must spawn.");
+        DungeonMobService.applyTraitForGameTest(spider, "RESILIENT");
+        DungeonMobService.equipRoleGearForGameTest(spider, 3, "EPIC", level.getRandom());
+        helper.assertTrue(!spider.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD),
+                "Spider-family profiles must not receive a Shield without an authored blocking profile.");
+        helper.succeed();
     }
 
     @GameTest

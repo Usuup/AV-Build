@@ -1,3 +1,9 @@
+## 3.0.0-A47 — Advance Shield item use directly in GameTest fixture (27 December 2026)
+
+- Remove unsupported GameTest timeout annotation assumptions.
+- Advance the isolated no-AI Zombie through 40 entity ticks so its Shield use state can reach the vanilla active-block phase without scheduling a delayed callback.
+- Preserve the real frontal damage-blocking assertion and diagnostics.
+
 ## 3.0.0-A46 — Use the official GameTest tickLimit field (27 December 2026)
 
 - Replace the unsupported `timeoutTicks` annotation argument with Minecraft's `tickLimit = 60` field.
