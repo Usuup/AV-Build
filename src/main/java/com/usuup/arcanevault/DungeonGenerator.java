@@ -1,6 +1,8 @@
 package com.usuup.arcanevault;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
@@ -248,6 +250,7 @@ public final class DungeonGenerator {
                     plan.rotation, size.getX(), size.getZ());
             // Native palette placement preserves authored NBT and avoids registry-wide filtering per room.
             plan.template.placeInWorld(level, placementOrigin, plan.origin, settings, random, 2);
+            sanitizeRoomFootprint(level, plan.origin, size.getX(), size.getY(), size.getZ());
             planIndex++;
             if (planIndex >= plans.size()) phase = Phase.SPAWN_MOBS;
         }
@@ -299,7 +302,10 @@ public final class DungeonGenerator {
     /** Places a permanent 3x3 core of authored Normal Rooms around the Dungeon origin. */
     public static boolean ensureStaticSpawnRoom(ServerLevel level) {
         DungeonSavedData saved = DungeonSavedData.get(level);
-        if (saved.isSpawnRoomInitialized()) return true;
+        if (saved.isSpawnRoomInitialized()) {
+            sanitizeRoomFootprint(level, new BlockPos(-13, GRID_ORIGIN.getY(), -13), 27, ROOM_HEIGHT, 27);
+            return true;
+        }
         boolean preserveLegacyCenter = saved.isLegacySpawnRoomInitialized();
         for (int cellX = -1; cellX <= 1; cellX++) {
             for (int cellZ = -1; cellZ <= 1; cellZ++) {
@@ -308,6 +314,7 @@ public final class DungeonGenerator {
             }
         }
         saved.markSpawnRoomInitialized();
+        sanitizeRoomFootprint(level, new BlockPos(-13, GRID_ORIGIN.getY(), -13), 27, ROOM_HEIGHT, 27);
         return true;
     }
 
@@ -329,12 +336,41 @@ public final class DungeonGenerator {
         BlockPos placementOrigin = StructureTemplate.getZeroPositionWithTransform(origin, Mirror.NONE, rotation,
                 CELL_SIZE, CELL_SIZE);
         template.placeInWorld(level, placementOrigin, origin, settings, random, 2);
+        sanitizeRoomFootprint(level, origin, CELL_SIZE, ROOM_HEIGHT, CELL_SIZE);
         return true;
     }
 
     static boolean placeStaticSpawnRoomAtForGameTest(ServerLevel level, BlockPos origin) {
         return placeAuthoredNormalRoom(level, origin, level.getRandom(), Rotation.NONE);
     }
+    /**
+     * Repairs only known stray artifacts from structure placement. Authored Soul Lanterns
+     * with valid support remain untouched; the obsolete spruce-door block is never part
+     * of the approved room palette and is removed if it appears.
+     */
+    private static void sanitizeRoomFootprint(ServerLevel level, BlockPos origin,
+                                              int width, int height, int depth) {
+        for (int x = 0; x < width; x++) for (int y = 0; y < height; y++) for (int z = 0; z < depth; z++) {
+            BlockPos pos = origin.offset(x, y, z);
+            var state = level.getBlockState(pos);
+            if (state.is(Blocks.SPRUCE_DOOR)
+                    || (state.is(Blocks.SOUL_LANTERN) && !state.canSurvive(level, pos))) {
+                level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+            }
+        }
+        AABB area = new AABB(origin.getX(), origin.getY(), origin.getZ(),
+                origin.getX() + width, origin.getY() + height, origin.getZ() + depth);
+        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, area,
+                entity -> entity.getItem().is(Items.SOUL_LANTERN) || entity.getItem().is(Items.SPRUCE_DOOR))) {
+            item.discard();
+        }
+    }
+
+    static void sanitizeRoomFootprintForGameTest(ServerLevel level, BlockPos origin,
+                                                 int width, int height, int depth) {
+        sanitizeRoomFootprint(level, origin, width, height, depth);
+    }
+
 
     private static String chooseRoom(List<RoomOption> options, RandomSource random) {
         int total = options.stream().mapToInt(RoomOption::weight).sum();

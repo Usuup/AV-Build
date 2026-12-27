@@ -1496,6 +1496,36 @@ public final class DungeonGameTests {
     }
 
     @GameTest
+    public void dungeonRoomSanitizerRemovesStrayDoorAndInvalidLanternDropsOnly(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = helper.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos supportedLantern = origin.above();
+        BlockPos unsupportedLantern = origin.offset(2, 1, 0);
+        BlockPos strayDoor = origin.offset(1, 1, 0);
+        level.setBlock(origin, Blocks.STONE.defaultBlockState(), 3);
+        level.setBlock(supportedLantern, Blocks.SOUL_LANTERN.defaultBlockState(), 2);
+        level.setBlock(unsupportedLantern, Blocks.SOUL_LANTERN.defaultBlockState(), 2);
+        level.setBlock(strayDoor, Blocks.SPRUCE_DOOR.defaultBlockState(), 2);
+        ItemEntity lanternDrop = new ItemEntity(level, origin.getX() + 0.5D, origin.getY() + 1.2D,
+                origin.getZ() + 0.5D, new ItemStack(Items.SOUL_LANTERN));
+        ItemEntity doorDrop = new ItemEntity(level, origin.getX() + 1.5D, origin.getY() + 1.2D,
+                origin.getZ() + 0.5D, new ItemStack(Items.SPRUCE_DOOR));
+        level.addFreshEntity(lanternDrop);
+        level.addFreshEntity(doorDrop);
+
+        DungeonGenerator.sanitizeRoomFootprintForGameTest(level, origin, 3, 3, 3);
+        helper.assertTrue(level.getBlockState(strayDoor).isAir(),
+                "Unexpected Spruce Door blocks must be removed from generated room footprints.");
+        helper.assertTrue(level.getBlockState(supportedLantern).is(Blocks.SOUL_LANTERN),
+                "Supported authored Soul Lanterns must be preserved.");
+        helper.assertTrue(level.getBlockState(unsupportedLantern).isAir(),
+                "Unsupported Soul Lantern blocks must be removed without changing valid lantern layout.");
+        helper.assertTrue(!lanternDrop.isAlive() && !doorDrop.isAlive(),
+                "Stray Soul Lantern and Spruce Door item drops must not remain scattered in the room.");
+        helper.succeed();
+    }
+
+    @GameTest
     public void dungeonNameplateLineOfSightUsesRangeAndOcclusion(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer viewer = helper.makeMockServerPlayerInLevel();
