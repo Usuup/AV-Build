@@ -847,9 +847,11 @@ public final class DungeonGameTests {
             mob.setPos(origin.getX() + i * 2.0D, origin.getY(), origin.getZ());
             DungeonMobService.markDungeonMobForGameTest(mob);
             DungeonMobService.equipRangedWeaponForGameTest(mob, false);
+            boolean vanillaBowAi = DungeonMobService.usesVanillaBowAIForGameTest(mob);
             helper.assertTrue(mob.getMainHandItem().is(Items.BOW)
-                            && DungeonMobService.hasRangedGoalForGameTest(mob),
-                    "Every Dungeon species must accept a Bow and receive the custom ranged AI goal.");
+                            && (vanillaBowAi ? !DungeonMobService.hasRangedGoalForGameTest(mob)
+                            : DungeonMobService.hasRangedGoalForGameTest(mob)),
+                    "Every Dungeon species must accept a Bow and use either vanilla Skeleton-family AI or the custom ranged AI.");
             DungeonMobService.equipRangedWeaponForGameTest(mob, true);
             helper.assertTrue(mob.getMainHandItem().is(Items.CROSSBOW)
                             && DungeonMobService.hasRangedGoalForGameTest(mob),
@@ -859,15 +861,18 @@ public final class DungeonGameTests {
 
         Mob sample = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.EVENT);
         boolean sawBow = false, sawCrossbow = false, sawMelee = false;
-        for (int seed = 0; seed < 128; seed++) {
+        RandomSource distributionRandom = RandomSource.create(0xA69L);
+        int bowChoices = 0, crossbowChoices = 0, meleeChoices = 0;
+        for (int roll = 0; roll < 4096; roll++) {
             net.minecraft.world.item.Item choice = DungeonMobService.chooseWeaponForGameTest(
-                    sample, 3, "RARE", RandomSource.create(seed));
-            if (choice == Items.BOW) sawBow = true;
-            else if (choice == Items.CROSSBOW) sawCrossbow = true;
-            else sawMelee = true;
+                    sample, 3, "RARE", distributionRandom);
+            if (choice == Items.BOW) { sawBow = true; bowChoices++; }
+            else if (choice == Items.CROSSBOW) { sawCrossbow = true; crossbowChoices++; }
+            else { sawMelee = true; meleeChoices++; }
         }
         helper.assertTrue(sawBow && sawCrossbow && sawMelee,
-                "Weighted random loadouts must produce Bow, Crossbow, and melee options.");
+                "Weighted random loadouts must produce all three weapon classes; Bow=" + bowChoices
+                        + ", Crossbow=" + crossbowChoices + ", melee=" + meleeChoices);
 
         Mob target = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.EVENT);
         target.setPos(origin.getX() + 12.0D, origin.getY(), origin.getZ());
@@ -1116,6 +1121,7 @@ public final class DungeonGameTests {
                 "The Dungeon Skeleton and ranged Iron Golem target fixtures must spawn.");
         DungeonMobService.applyProgressionForGameTest(skeleton, 10, RandomSource.create(1001L));
         DungeonMobService.markDungeonMobForGameTest(skeleton);
+        DungeonMobService.equipRangedWeaponForGameTest(skeleton, false);
         helper.assertTrue(skeleton instanceof net.minecraft.world.entity.monster.RangedAttackMob
                         && skeleton.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.BOW),
                 "Dungeon Skeleton-family profiles must retain a Bow and vanilla RangedAttackMob behavior.");

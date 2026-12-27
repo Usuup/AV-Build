@@ -563,6 +563,7 @@ public final class DungeonMobService {
 
     private static net.minecraft.world.item.Item chooseWeaponForLoadout(Mob mob, int qualityIndex,
                                                                           Rarity rarity, RandomSource random) {
+        if (isRangedSpecies(mob) && hasTrait(mob, Trait.BRUTAL)) return Items.BOW;
         float rangedChance = Math.min(0.42F, 0.25F + rarity.ordinal() * 0.025F
                 + Math.min(0.06F, qualityIndex * 0.01F));
         if (random.nextFloat() < rangedChance) {
@@ -575,7 +576,7 @@ public final class DungeonMobService {
 
     private static void equipRangedWeapon(Mob mob, boolean crossbow) {
         mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(crossbow ? Items.CROSSBOW : Items.BOW));
-        if (mob.entityTags().add(RANGED_GOAL_TAG)) {
+        if ((crossbow || !isRangedSpecies(mob)) && mob.entityTags().add(RANGED_GOAL_TAG)) {
             ((MobGoalSelectorAccessor) (Object) mob).arcanevault$getGoalSelector()
                     .addGoal(1, new DungeonRangedAttackGoal(mob));
         }
@@ -1117,6 +1118,7 @@ public final class DungeonMobService {
     }
     static void equipRangedWeaponForGameTest(Mob mob, boolean crossbow) { equipRangedWeapon(mob, crossbow); }
     static boolean hasRangedGoalForGameTest(Mob mob) { return mob.entityTags().contains(RANGED_GOAL_TAG); }
+    static boolean usesVanillaBowAIForGameTest(Mob mob) { return isRangedSpecies(mob); }
 
     static net.minecraft.world.item.Item armorForQualityIndexForGameTest(EquipmentSlot slot, int qualityIndex) {
         int index = Math.max(0, Math.min(5, qualityIndex));
