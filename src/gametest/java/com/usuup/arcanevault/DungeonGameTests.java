@@ -29,6 +29,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.Level;
@@ -856,7 +857,7 @@ public final class DungeonGameTests {
         helper.assertTrue(leftover.isEmpty() && chest.getItem(0).getCount() == 192,
                 "Merging a split Karsha stack back into a container must not lose or duplicate items.");
 
-        ServerPlayer player = createSurvivalServerPlayer(helper);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.getInventory().add(KarshaItem.createStack(192));
         int inventoryTotal = 0;
         int largestStack = 0;
@@ -870,7 +871,9 @@ public final class DungeonGameTests {
         helper.assertTrue(inventoryTotal == 192 && largestStack == 192,
                 "Player inventory pickup/add must preserve a single Karsha stack above 99.");
 
-        var saved = KarshaItem.createStack(192).save(level.registryAccess());
+        var saved = ItemStack.CODEC.encodeStart(
+                level.registryAccess().createSerializationContext(NbtOps.INSTANCE),
+                KarshaItem.createStack(192)).getOrThrow();
         ItemStack restored = ItemStack.parse(level.registryAccess(), saved).orElse(ItemStack.EMPTY);
         helper.assertTrue(restored.getCount() == 192 && restored.getMaxStackSize() == KarshaItem.MAX_STACK_SIZE,
                 "Karsha stack counts above vanilla limits must survive ItemStack serialization.");
