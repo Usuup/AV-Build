@@ -1,3 +1,8 @@
+## 3.0.0-A51 — Expose XP mixin bridge helpers across packages (27 December 2026)
+
+- Make the two Dungeon XP bridge helpers public so the dedicated mixin subpackage can access them.
+- Keep XP scaling formulas, vanilla orb handling, material weights, and Karsha reward logic unchanged.
+
 ## 3.0.0-A50 — Loot Score material rewards, Karsha drops, and vanilla XP scaling (27 December 2026)
 
 - Replace legacy Tier/Level material chance modifiers with one normalized Loot Score model and bounded six-material weights.

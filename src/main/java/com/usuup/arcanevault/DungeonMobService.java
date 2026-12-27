@@ -659,11 +659,11 @@ public final class DungeonMobService {
         return (int) Math.max(1L, Math.min((long) Integer.MAX_VALUE, Math.round(scaled)));
     }
 
-    static boolean isDungeonMobForExperienceMixin(Mob mob) {
+    public static boolean isDungeonMobForExperienceMixin(Mob mob) {
         return mob.entityTags().contains(APPLIED_TAG);
     }
 
-    static int scaleDungeonExperienceForMixin(Mob mob, int vanillaBase) {
+    public static int scaleDungeonExperienceForMixin(Mob mob, int vanillaBase) {
         return scaledDungeonExperience(vanillaBase, readTagNumber(mob, LEVEL_PREFIX, 1), readRarity(mob));
     }
 
