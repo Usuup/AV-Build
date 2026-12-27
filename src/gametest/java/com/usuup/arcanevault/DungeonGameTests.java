@@ -823,7 +823,7 @@ public final class DungeonGameTests {
         ServerPlayer attacker = helper.makeMockServerPlayerInLevel();
         Mob zombie = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
         helper.assertTrue(zombie != null, "The resilient Zombie fixture must spawn.");
-        attacker.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 2.5D);
+        attacker.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
         DungeonMobService.applyTraitForGameTest(zombie, "RESILIENT");
         DungeonMobService.equipRoleGearForGameTest(zombie, 3, "EPIC", level.getRandom());
         helper.assertTrue(zombie.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD)
@@ -832,11 +832,18 @@ public final class DungeonGameTests {
                         && !zombie.getItemBySlot(EquipmentSlot.LEGS).isEmpty()
                         && !zombie.getItemBySlot(EquipmentSlot.FEET).isEmpty(),
                 "Resilient profiles must equip full armor and a real offhand Shield.");
+        zombie.setNoAi(true);
         zombie.setTarget(attacker);
         zombie.lookAt(attacker, 30.0F, 30.0F);
+        helper.assertTrue(zombie.getTarget() == attacker && attacker.isAlive()
+                        && zombie.getItemInHand(net.minecraft.world.InteractionHand.OFF_HAND).is(Items.SHIELD)
+                        && zombie.distanceToSqr(attacker) <= 25.0D,
+                "Shield test preconditions must include a live nearby target and an accessible offhand Shield: "
+                        + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
         DungeonMobService.tickShieldGuardForGameTest(zombie);
         helper.assertTrue(zombie.isUsingItem() && zombie.getUseItem().is(Items.SHIELD),
-                "The shield guard AI must begin using the offhand Shield when a target is in guard range.");
+                "The shield guard AI must begin using the offhand Shield when a target is in guard range: "
+                        + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
 
         helper.runAfterDelay(6, () -> {
             DungeonMobService.tickShieldGuardForGameTest(zombie);

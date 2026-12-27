@@ -765,6 +765,17 @@ public final class DungeonMobService {
     }
     static void tickRegenerationForGameTest(Mob mob) { applyRegenerationHeal(mob); }
     static void tickShieldGuardForGameTest(Mob mob) { tickShieldGuard(mob); }
+    static String shieldGuardDiagnosticForGameTest(Mob mob) {
+        ItemStack offhand = mob.getItemBySlot(EquipmentSlot.OFFHAND);
+        LivingEntity target = mob.getTarget();
+        return "offhand=" + (offhand == null ? "null" : offhand.getItem())
+                + ", hand=" + mob.getItemInHand(InteractionHand.OFF_HAND).getItem()
+                + ", target=" + (target != null)
+                + ", targetAlive=" + (target != null && target.isAlive())
+                + ", distance=" + (target == null ? -1.0D : mob.distanceToSqr(target))
+                + ", using=" + mob.isUsingItem()
+                + ", useItem=" + mob.getUseItem().getItem();
+    }
     static void equipRoleGearForGameTest(Mob mob, int qualityIndex, String rarity, RandomSource random) {
         equipRoleGear(mob, qualityIndex, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), random);
     }

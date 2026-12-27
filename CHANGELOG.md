@@ -1,3 +1,9 @@
+## 3.0.0-A41 — Diagnose Resilient Shield guard activation (27 December 2026)
+
+- Add targeted GameTest diagnostics for the Resilient Shield guard: equipped offhand, accessible hand stack, target validity, distance, active use state, and current use item.
+- Disable unrelated Zombie AI in the fixture so the guard test isolates the authored shield behavior.
+- Preserve the delayed active-block and frontal damage-blocking assertions.
+
 ## 3.0.0-A40 — Respect vanilla Shield block delay in GameTests (27 December 2026)
 
 - Update the Resilient Shield GameTest to distinguish beginning item use from the actual active-block state.
