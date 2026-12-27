@@ -909,8 +909,8 @@ public final class DungeonGameTests {
                 "Container loot must include equipment, food, miscellaneous supplies, and the special Fireball.");
 
         ServerPlayer owner = helper.makeMockServerPlayerInLevel();
-        Zombie ordinary = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.EVENT);
-        Zombie dungeon = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.EVENT);
+        Mob ordinary = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.EVENT);
+        Mob dungeon = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.EVENT);
         BlockPos center = helper.absolutePos(new BlockPos(6, 1, 6));
         ordinary.setPos(center.getX() + 0.5D, center.getY(), center.getZ() + 0.5D);
         dungeon.setPos(center.getX() + 0.8D, center.getY(), center.getZ() + 0.5D);
