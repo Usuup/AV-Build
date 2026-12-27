@@ -549,7 +549,7 @@ public final class DungeonGameTests {
 
     @GameTest
     public void dungeonDepthMarketplaceHookAndPersonalBossBarRefresh(GameTestHelper helper) {
-        ServerPlayer player = helper.makeMockPlayer();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ServerLevel dungeon = helper.getLevel();
         UUID id = player.getUUID();
         helper.assertTrue(DungeonProgressionService.setDepth(dungeon, id, 7),
@@ -607,7 +607,7 @@ public final class DungeonGameTests {
     @GameTest
     public void dungeonNameplateLineOfSightUsesRangeAndOcclusion(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        ServerPlayer viewer = helper.makeMockPlayer();
+        ServerPlayer viewer = helper.makeMockServerPlayerInLevel();
         BlockPos viewerPos = helper.absolutePos(new BlockPos(1, 2, 1));
         viewer.setPos(viewerPos.getX() + 0.5D, viewerPos.getY(), viewerPos.getZ() + 0.5D);
         BlockPos mobPos = viewerPos.offset(4, 0, 0);

@@ -357,6 +357,13 @@ public final class DungeonMobService {
     static Component formatNameplateForGameTest(String name, int tier, int level, String rarity) {
         return formatNameplate(Component.literal(name), tier, level, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)));
     }
+    static Component formatNameplateForGameTest(String name, String type, int level, String rarity) {
+        Rarity value = Rarity.valueOf(rarity.toUpperCase(Locale.ROOT));
+        return Component.literal(name + " | " + type + " | Level " + level).withStyle(value.color);
+    }
+    static ChatFormatting colorForRarityForGameTest(String rarity) {
+        return Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)).color;
+    }
     static int levelForPositionForGameTest(BlockPos pos) {
         return 1 + (int) Math.floor(Math.hypot(pos.getX(), pos.getZ()) / LEVEL_DISTANCE_BLOCKS);
     }
