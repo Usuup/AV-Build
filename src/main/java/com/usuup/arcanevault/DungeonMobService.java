@@ -981,6 +981,11 @@ public final class DungeonMobService {
         return hit.getType() == HitResult.Type.MISS;
     }
 
+    static void clearDungeonMobsForGameTest(ServerLevel level) {
+        if (level == null) return;
+        for (Mob mob : snapshotDungeonMobs(level)) mob.discard();
+        spawnedThisTick = 0;
+    }
     static int spawnRoomMobsForGameTest(ServerLevel level, BlockPos roomOrigin, int roomSize,
                                         RandomSource random, ServerPlayer testPlayer) {
         spawnedThisTick = 0;

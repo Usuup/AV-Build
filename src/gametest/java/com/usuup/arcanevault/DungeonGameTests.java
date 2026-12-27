@@ -189,6 +189,7 @@ public final class DungeonGameTests {
     @GameTest
     public void generatedDungeonRoomsSpawnOnlyTheApprovedVanillaMobRoster(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
+        DungeonMobService.clearDungeonMobsForGameTest(level);
         BlockPos origin = helper.absolutePos(new BlockPos(0, 1, 0));
         int roomCellX = Math.floorDiv(origin.getX() - DungeonGenerator.GRID_ORIGIN.getX(), DungeonGenerator.CELL_SIZE);
         int roomCellZ = Math.floorDiv(origin.getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), DungeonGenerator.CELL_SIZE);
