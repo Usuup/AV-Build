@@ -909,6 +909,47 @@ public final class DungeonGameTests {
     }
 
     @GameTest
+    public void dungeonBrutalRangedProfilesScaleBowDamageAndSpeciesRegeneration(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
+        Mob skeleton = EntityTypes.SKELETON.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob spider = EntityTypes.SPIDER.spawn(level, pos.offset(2, 0, 0), net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob caveSpider = EntityTypes.CAVE_SPIDER.spawn(level, pos.offset(4, 0, 0), net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob zombie = EntityTypes.ZOMBIE.spawn(level, pos.offset(6, 0, 0), net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(skeleton != null && spider != null && caveSpider != null && zombie != null,
+                "All species-specific equipment and regeneration fixtures must spawn.");
+
+        DungeonMobService.applyTraitForGameTest(skeleton, "BRUTAL");
+        DungeonMobService.equipRoleGearForGameTest(skeleton, 4, "MYTHIC", level.getRandom());
+        ItemStack bow = skeleton.getItemBySlot(EquipmentSlot.MAINHAND);
+        var powerKey = ResourceKey.create(Registries.ENCHANTMENT,
+                Identifier.fromNamespaceAndPath("minecraft", "power"));
+        var power = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).get(powerKey).orElse(null);
+        ItemEnchantments bowEnchantments = bow.getOrDefault(DataComponents.ENCHANTMENTS, ItemEnchantments.EMPTY);
+        helper.assertTrue(bow.is(Items.BOW) && power != null && bowEnchantments.getLevel(power) == 5,
+                "Brutal ranged profiles must receive a high-impact Power V Bow because melee Attack Damage does not scale arrows.");
+
+        helper.assertTrue(DungeonMobService.regenerationIntervalForGameTest(zombie) == 50
+                        && DungeonMobService.regenerationHealAmountForGameTest(zombie) == 1.0F
+                        && DungeonMobService.regenerationIntervalForGameTest(spider) == 45
+                        && DungeonMobService.regenerationHealAmountForGameTest(spider) == 0.75F
+                        && DungeonMobService.regenerationIntervalForGameTest(caveSpider) == 60
+                        && DungeonMobService.regenerationHealAmountForGameTest(caveSpider) == 0.75F
+                        && DungeonMobService.regenerationIntervalForGameTest(skeleton) == 60
+                        && DungeonMobService.regenerationHealAmountForGameTest(skeleton) == 0.75F,
+                "Regeneration must use species-aware rates: front-line undead, spiders, cave spiders, and ranged species are distinct.");
+
+        Mob arrowOwner = EntityTypes.SKELETON.spawn(level, pos.offset(8, 0, 0),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        var arrow = EntityTypes.ARROW.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(arrowOwner != null && arrow != null, "Projectile ownership fixtures must spawn.");
+        arrow.setOwner(arrowOwner);
+        helper.assertTrue(DungeonMobService.resolveDungeonAttackerForGameTest(null, arrow) == arrowOwner,
+                "Projectile damage must resolve the owning Mob so Venomous ranged profiles can apply their authored debuff.");
+        helper.succeed();
+    }
+
+    @GameTest
     public void dungeonQuestGatedEnchantmentsAreExcludedFromMobEquipment(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         helper.assertTrue(DungeonMobService.isQuestGatedEnchantmentForGameTest(level, "arcanevault", "oathstrike")

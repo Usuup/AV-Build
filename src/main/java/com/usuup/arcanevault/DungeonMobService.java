@@ -27,6 +27,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
@@ -77,8 +78,6 @@ public final class DungeonMobService {
     public static final int MOB_CAP_PER_DEPTH = 2;
     public static final int MAX_SPAWNS_PER_TICK = 4;
     public static final int SAFE_PLAYER_DISTANCE = 12;
-    private static final int REGENERATION_INTERVAL_TICKS = 50;
-    private static final float REGENERATION_HEAL_AMOUNT = 1.0F;
     private static int spawnedThisTick;
 
     private static final List<String> ROOM_MOB_TYPE_IDS = List.of(
@@ -115,6 +114,7 @@ public final class DungeonMobService {
     }
 
     private record RoomCandidate(int cellX, int cellZ, BlockPos origin, int size, int localCap, int distance) { }
+    private record RegenerationProfile(int intervalTicks, float healAmount) { }
     private record ScaledAttributes(double health, double damage, double armor, double toughness, double knockbackResistance) { }
 
     private DungeonMobService() { }
@@ -137,7 +137,8 @@ public final class DungeonMobService {
             clearVanillaLoot(target, drops);
         });
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
-            if (blocked || damageTaken <= 0.0F || !(source.getEntity() instanceof Mob attacker)
+            Mob attacker = resolveDungeonAttacker(source);
+            if (blocked || damageTaken <= 0.0F || attacker == null
                     || !isDungeonMob(attacker) || !hasTrait(attacker, Trait.VENOMOUS)) return;
             entity.addEffect(venomousEffect(attacker));
         });
@@ -419,14 +420,35 @@ public final class DungeonMobService {
         return new MobEffectInstance(MobEffects.POISON, 80, 0, false, true, true);
     }
 
+    private static RegenerationProfile regenerationProfile(Mob mob) {
+        if (mob.getType() == EntityTypes.CAVE_SPIDER) return new RegenerationProfile(60, 0.75F);
+        if (mob.getType() == EntityTypes.SPIDER) return new RegenerationProfile(45, 0.75F);
+        if (mob.getType() == EntityTypes.WITHER_SKELETON) return new RegenerationProfile(60, 1.0F);
+        if (isRangedSpecies(mob)) return new RegenerationProfile(60, 0.75F);
+        return new RegenerationProfile(50, 1.0F);
+    }
+
     private static void tickRegeneration(Mob mob) {
-        if (!mob.isAlive() || mob.tickCount % REGENERATION_INTERVAL_TICKS != 0) return;
+        if (!mob.isAlive() || !hasTrait(mob, Trait.REGENERATION)) return;
+        RegenerationProfile profile = regenerationProfile(mob);
+        if (mob.tickCount % profile.intervalTicks() != 0) return;
         applyRegenerationHeal(mob);
     }
 
     private static void applyRegenerationHeal(Mob mob) {
-        if (mob.isAlive() && mob.entityTags().contains(TRAIT_PREFIX + "regeneration"))
-            mob.heal(REGENERATION_HEAL_AMOUNT);
+        if (mob.isAlive() && hasTrait(mob, Trait.REGENERATION))
+            mob.heal(regenerationProfile(mob).healAmount());
+    }
+
+    private static Mob resolveDungeonAttacker(net.minecraft.world.damagesource.DamageSource source) {
+        return resolveDungeonAttacker(source.getEntity(), source.getDirectEntity());
+    }
+
+    private static Mob resolveDungeonAttacker(Entity causing, Entity direct) {
+        if (causing instanceof Mob mob) return mob;
+        if (direct instanceof Mob mob) return mob;
+        if (direct instanceof Projectile projectile && projectile.getOwner() instanceof Mob owner) return owner;
+        return null;
     }
 
 
@@ -498,6 +520,8 @@ public final class DungeonMobService {
                 ItemStack stack = mob.getItemBySlot(slot);
                 if (stack != null && !stack.isEmpty()) enchantEquipment(stack, enchantmentPower, random, eligible);
             }
+            if (hasTrait(mob, Trait.BRUTAL) && mob.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.BOW))
+                ensureBrutalBowPower(level, mob.getItemBySlot(EquipmentSlot.MAINHAND), qualityIndex, rarity);
         }
         for (EquipmentSlot slot : EquipmentSlot.values()) mob.setDropChance(slot, 0.0F);
     }
@@ -519,6 +543,25 @@ public final class DungeonMobService {
                 random, stack, enchantmentPower, eligible.stream());
         for (EnchantmentInstance enchantment : selected)
             stack.enchant(enchantment.enchantment(), enchantment.level());
+    }
+
+    /** Brutal ranged profiles need projectile damage, not only the unused melee Attack Damage attribute. */
+    private static void ensureBrutalBowPower(ServerLevel level, ItemStack bow, int qualityIndex, Rarity rarity) {
+        ResourceKey<Enchantment> powerKey = ResourceKey.create(Registries.ENCHANTMENT,
+                Identifier.fromNamespaceAndPath("minecraft", "power"));
+        Holder.Reference<Enchantment> power = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
+                .get(powerKey).orElse(null);
+        if (power == null || !power.value().isSupportedItem(bow)) return;
+        int desiredLevel = Math.min(5, 1 + Math.max(0, qualityIndex) + rarity.ordinal() / 3);
+        ItemEnchantments existing = EnchantmentHelper.getEnchantmentsForCrafting(bow);
+        bow.enchant(power, Math.max(desiredLevel, existing.getLevel(power)));
+    }
+
+    private static Mob resolveDungeonAttackerForGameTest(Entity causing, Entity direct) {
+        if (causing instanceof Mob mob) return mob;
+        if (direct instanceof Mob mob) return mob;
+        if (direct instanceof Projectile projectile && projectile.getOwner() instanceof Mob owner) return owner;
+        return null;
     }
 
     private static void tickShieldGuard(Mob mob) {
@@ -891,6 +934,11 @@ public final class DungeonMobService {
         applyTrait(mob, Trait.valueOf(trait.toUpperCase(Locale.ROOT)));
     }
     static void tickRegenerationForGameTest(Mob mob) { applyRegenerationHeal(mob); }
+    static int regenerationIntervalForGameTest(Mob mob) { return regenerationProfile(mob).intervalTicks(); }
+    static float regenerationHealAmountForGameTest(Mob mob) { return regenerationProfile(mob).healAmount(); }
+    static Mob resolveDungeonAttackerForGameTest(Entity causing, Entity direct) {
+        return resolveDungeonAttacker(causing, direct);
+    }
     static void tickShieldGuardForGameTest(Mob mob) { tickShieldGuard(mob); }
     static String shieldGuardDiagnosticForGameTest(Mob mob) {
         ItemStack offhand = mob.getItemBySlot(EquipmentSlot.OFFHAND);

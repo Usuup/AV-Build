@@ -2839,3 +2839,504 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Never change server-wide gamerules to implement a single-dimension restriction.
    - Keep mixin targets narrowly scoped and validate exact Minecraft 26.3 descriptors with startup and GameTests.
    - Treat build, automated tests, and manual gameplay as separate verification states.
+
+
+## AV-067 — LootContext parameter access on Minecraft 26.3 — Kesalahan ke-AV-067 — 27/12/2026
+
+1. **Gejala**
+   - AV-Build #1469 failed in both release and test-100 during `:compileJava`.
+   - Fabric GameTests #1315 failed in both profiles before test discovery because the same main-source compilation error blocked the GameTest build.
+   - Compiler diagnostic: `LootContext.getParameter(ContextKey<Entity>)` could not be found in `DungeonMobService.java`.
+
+2. **Akar masalah**
+   - Dungeon loot filtering used a required-parameter accessor that is not exposed by the Minecraft 26.3 Mojang-mapped `LootContext` API used by this project.
+   - The callback can be invoked with a context where the queried parameter is absent, so the implementation must also handle the optional case safely.
+   - The first attempted correction, `getOptionalParameter(...)`, also failed compilation because that method belongs to the builder API, not the `LootContext` instance.
+
+3. **Perbaikan**
+   - Read `LootContextParams.THIS_ENTITY` through `context.getOptional(...)`, which returns a nullable entity in the Minecraft 26.3 Mojang-mapped API.
+   - Keep the existing Dungeon-mob tag check and vanilla-drop clearing behavior unchanged.
+   - In the same update, align the active Dungeon spawn roster with the owner's approval: Zombie, Husk, Skeleton, Stray, Bogged, Spider, Cave Spider, and Wither Skeleton.
+
+4. **Verifikasi wajib**
+   - Run AV-Build Build and Fabric GameTests for both release and test-100 profiles on the new upstream source commit.
+   - Confirm vanilla drops are still suppressed for tagged Dungeon mobs and ordinary mobs outside the Dungeon retain their normal drops.
+   - Confirm all eight approved mob types are accepted, while Drowned and Creeper remain excluded.
+
+5. **Hasil aktual**
+   - A32 failure evidence: Build #1469, https://github.com/Usuup/AV-Build/actions/runs/52054275750; GameTests #1315, https://github.com/Usuup/AV-Build/actions/runs/52054275643.
+   - A33's `getOptionalParameter(...)` attempt also failed in Build #1470 test-100.
+   - The correct `LootContext.getOptional(ContextKey)` method is verified against the Minecraft 26.3 source surface: https://mc-packet-reference.netlify.app/26.x/source/net/minecraft/world/level/storage/loot/lootcontext/.
+   - The correction is committed in source version 3.0.0-A34. Final CI verification is pending.
+
+6. **Jika hasil tidak sesuai**
+   - Recheck the exact mapped `LootContext` API for Minecraft 26.3 and inspect the first compiler diagnostic.
+   - Do not replace the callback or remove vanilla-loot suppression to bypass the compilation error.
+
+7. **Pencegahan**
+   - Verify the exact Minecraft/Fabric callback context type and available accessor methods against the pinned target before implementation.
+   - Prefer optional context access when a loot parameter may not exist, and preserve a null-safe path before entity-specific filtering.
+
+
+## AV-068 — Isolate Dungeon Trait GameTest assertions — Kesalahan ke-AV-068 — 27/12/2026
+
+1. **Gejala**
+   - A34 Fabric GameTests #1317 failed in both release and test-100 profiles at `dungeonEliteTraitsApplyTheirSixApprovedEffects`, line 807.
+   - The failing assertion combined seven independent checks (movement speed, attack damage, armor, Venomous tag, tooltip label, Regeneration effect, and knockback resistance), so the log did not identify which behavior was wrong.
+
+2. **Akar masalah**
+   - The test grouped unrelated Trait outcomes into one boolean expression. The first failure concealed all later checks and provided no actionable diagnostic.
+
+3. **Perbaikan**
+   - Split the combined assertion into one assertion per Trait behavior and one additional assertion for the Venomous tooltip label.
+   - Preserve every original condition and threshold; do not weaken or remove any behavior check.
+   - A35 isolated the failure to the Regeneration effect check. Zombies are undead, and vanilla LivingEntity effect eligibility rejects Regeneration for undead entities.
+   - A36 tried `forceAddEffect`, but Minecraft 26.3's implementation also calls `canBeAffected` before adding the effect, so the same immunity still blocks it.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests.
+   - Confirm all seven checks pass independently and keep the elite-chance assertions intact.
+   - Run both Build profiles after the source version bump.
+
+5. **Hasil aktual**
+   - A34 run #1317 failed both profiles at the combined Trait assertion. A35 run #1319 isolated the failure to Regeneration on the Zombie fixture. The targeted source correction is recorded in AV-069 and committed in A36.
+   - A34 Build #1471 compiled successfully but its artifact-verification step still referenced the A31 JAR name/version. AV-Build workflow was changed to derive the artifact version from `gradle.properties`; rerun is pending.
+
+6. **Jika hasil tidak sesuai**
+   - Fix only the Trait behavior identified by the isolated assertion. Keep all six Trait effects and the tooltip check.
+   - Do not change the expected behavior to make the test pass without a design-approved reason.
+
+7. **Pencegahan**
+   - Keep complex behavior tests diagnostically narrow: one independent behavior per assertion, with messages that name the exact contract being verified.
+
+
+## AV-069 — Dungeon Regeneration Trait must bypass vanilla undead immunity — Kesalahan ke-AV-069 — 27/12/2026
+
+1. **Gejala**
+   - A35 GameTest isolated the failure to `Regeneration must apply its status effect` in `dungeonEliteTraitsApplyTheirSixApprovedEffects`.
+   - The fixture is a Zombie, and `addEffect(MobEffects.REGENERATION)` left `hasEffect(REGENERATION)` false.
+
+2. **Akar masalah**
+   - Vanilla undead entities reject Regeneration (and Poison) through normal `LivingEntity.canBeAffected` rules.
+   - The Dungeon Regeneration Trait is an authored exception and must work on undead species; using ordinary `addEffect` incorrectly inherits vanilla immunity.
+
+3. **Perbaikan**
+   - Implement Regeneration as a dedicated Dungeon trait tick: heal 1 HP every 50 entity ticks for mobs carrying the persisted Regeneration trait tag.
+   - Do not change vanilla undead immunity globally and do not use force application for unrelated effects.
+
+4. **Verifikasi wajib**
+   - Run the isolated Regeneration GameTest for Zombie and verify the effect is present.
+   - Run the full release and test-100 GameTest suites.
+   - Confirm no unrelated mob effects or vanilla undead immunity behavior changed.
+
+5. **Hasil aktual**
+   - A35 test-100 run #1319 identified Regeneration as the first failing Trait assertion. A36's `forceAddEffect` attempt still failed in run #1320 because the vanilla method checks `canBeAffected`. A37 replaces it with a dedicated heal tick and an HP-recovery GameTest; CI verification is pending.
+
+6. **Jika hasil tidak sesuai**
+   - Inspect the actual active effect map and verify the registered `MobEffects.REGENERATION` holder.
+   - Keep the fix scoped to the Dungeon Trait handler; do not weaken the test or globally change effect eligibility.
+
+7. **Pencegahan**
+   - When applying status effects to mobs, account for vanilla species immunities. Test authored Trait exceptions against the actual species used by the Trait profile.
+
+
+## AV-070 — Shield GameTest must wait for vanilla blockDelayTicks — Kesalahan ke-AV-070 — 27/12/2026
+
+1. **Gejala**
+   - A39 GameTests #1323 failed in `dungeonRoleEquipmentUsesRealShieldBlockingAndPreservesRangedAI` at tick 0.
+   - The test called `startUsingItem(OFF_HAND)` and immediately expected `isBlocking()` to be true.
+
+2. **Akar masalah**
+   - Minecraft 26.3's `LivingEntity.isBlocking()` delegates to `getItemBlockingWith()`, which checks the active item's `BLOCKS_ATTACKS.blockDelayTicks`.
+   - Starting Shield use and entering the actual block state are separate moments.
+
+3. **Perbaikan**
+   - Assert immediately that the mob has begun using the offhand Shield.
+   - Wait six ticks (past the vanilla block delay), then assert `isBlocking()` and test a real frontal melee hit.
+   - Keep the damage-blocking assertion; do not replace it with an equipment-only check.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests.
+   - Confirm the Shield becomes actively blocking after the delay and the frontal hit causes no health loss.
+   - Confirm Skeleton Bow AI and Spider no-shield profile checks still pass.
+
+5. **Hasil aktual**
+   - A39's build succeeded; the GameTest failure was limited to the immediate tick-0 block-state assertion. A40 contains the timing-corrected test; CI verification is pending.
+
+6. **Jika hasil tidak sesuai**
+   - Inspect the actual `BLOCKS_ATTACKS.blockDelayTicks`, use-item remaining ticks, and attacker facing.
+   - Keep the guard implementation active across the delay; do not shorten or bypass the vanilla delay.
+
+7. **Pencegahan**
+   - Tests for timed item-use states must distinguish item-use initiation, delay completion, and the resulting gameplay effect.
+
+
+## AV-071 — Diagnose Shield guard activation before changing blocking logic — Kesalahan ke-AV-071 — 27/12/2026
+
+1. **Gejala**
+   - A40 GameTests #1324 still failed at tick 0: the Resilient Zombie did not enter offhand Shield use, even after the test was changed to wait for the vanilla block delay.
+   - The failure occurs before the delayed `isBlocking()` assertion, so the root cause is not yet established as a block-delay issue.
+
+2. **Akar masalah**
+   - Pending. A39/A40 logs only show that the initial Shield-use state was not active. They do not identify whether the guard preconditions, offhand hand mapping, target, distance, or item-use state caused the early return.
+
+3. **Perbaikan diagnostik**
+   - Disable unrelated Zombie AI in the fixture.
+   - Assert a live nearby target and an accessible offhand Shield before invoking the guard.
+   - Include offhand, hand stack, target validity, distance, active-use state, and use-item values in the failure message.
+   - Do not weaken the actual blocking or frontal damage test.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests.
+   - Use the diagnostic values to fix the exact failing condition, then confirm the mob actively blocks after the vanilla delay.
+
+5. **Hasil aktual**
+   - A40's build passed, but both GameTest profiles failed before Shield use began. A41 adds the required diagnostics; root-cause verification is pending.
+
+6. **Jika hasil tidak sesuai**
+   - Trace `Mob.getItemInHand(OFF_HAND)`, `Mob.getTarget()`, target liveness/range, and `LivingEntity.startUsingItem`.
+   - Keep the Shield guard behavior real; do not replace it with an armor-only or attribute-only substitute.
+
+7. **Pencegahan**
+   - When a runtime guard has multiple early-return conditions, expose a narrow diagnostic helper and test each precondition before changing the gameplay implementation.
+
+
+## AV-072 — Shield guard GameTest needs a valid Mob target — Kesalahan ke-AV-072 — 27/12/2026
+
+1. **Gejala**
+   - A41 GameTests #1325 reported: `offhand=minecraft:shield, hand=minecraft:shield, target=false, targetAlive=false`.
+   - The test attempted to set a `makeMockServerPlayerInLevel()` fixture as the Zombie's target, but vanilla `Mob.setTarget` rejected it.
+
+2. **Akar masalah**
+   - The embedded mock player is suitable as a damage-source fixture but is not accepted as a valid AI target by this Mob targeting path.
+
+3. **Perbaikan**
+   - Use a live, stationary hostile Spider as the Zombie's AI target.
+   - Keep the mock player positioned in the same frontal direction and use it only as the `playerAttack` damage source.
+   - Preserve the active Shield delay and frontal damage-blocking assertions.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests.
+   - Confirm the Zombie target is the Spider, Shield use begins, the block delay elapses, and the mock player's frontal melee hit causes no health loss.
+
+5. **Hasil aktual**
+   - A41 Build #1479 succeeded. GameTests #1325 isolated the precondition failure to the mock-player target; A42 changes only the test target fixture and retains the real player-attack blocking test.
+
+6. **Jika hasil tidak sesuai**
+   - Inspect the target type's vanilla `canAttack` result and verify the mock player remains only the damage source.
+   - Do not bypass vanilla Mob targeting rules in production code.
+
+7. **Pencegahan**
+   - Separate AI target fixtures from damage-source fixtures when the test harness uses embedded mock players.
+
+
+## AV-073 — Complete Shield guard test fixture declarations — Kesalahan ke-AV-073 — 27/12/2026
+
+1. **Gejala**
+   - A42 GameTest compilation failed because the test referenced `guardTarget` without declaring the Spider fixture.
+
+2. **Akar masalah**
+   - The test patch changed target references but its first fixture replacement did not match the current source block, leaving the declaration and positioning code absent.
+
+3. **Perbaikan**
+   - Declare the hostile Spider before using it, assert both entities spawned, disable Spider AI, and position it within the Zombie's guard range.
+   - Keep the mock player positioned at the same frontal location as the hostile target for the damage-source assertion.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 Build and GameTests.
+   - Confirm test compilation succeeds before interpreting runtime shield diagnostics.
+
+5. **Hasil aktual**
+   - A42 Build #1480 succeeded for release but GameTest compilation failed on the missing variable. A43 adds the complete fixture declaration; CI verification is pending.
+
+6. **Jika hasil tidak sesuai**
+   - Inspect the exact GameTest source block and compile logs before changing runtime Shield logic.
+
+7. **Pencegahan**
+   - After string-based source edits, assert that all newly referenced fixture variables have matching declarations in the same method before creating a commit.
+
+
+## AV-074 — Measure Shield item-use elapsed ticks before diagnosing block delay — Kesalahan ke-AV-074 — 27/12/2026
+
+1. **Gejala**
+   - A43 builds successfully and the hostile Spider target preconditions pass.
+   - The Resilient Zombie begins using the offhand Shield, but `isBlocking()` is still false at tick 6.
+
+2. **Akar masalah**
+   - Pending. The current test does not expose elapsed item-use ticks or the active blocking-item result, so it cannot distinguish a longer block delay from interrupted item use.
+
+3. **Perbaikan diagnostik**
+   - Include `getTicksUsingItem()`, `getUseItemRemainingTicks()`, and `getItemBlockingWith() != null` in the Shield guard diagnostic.
+   - Wait 20 ticks before the blocking assertion while preserving the actual damage test.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests.
+   - Confirm the use timer advances and identify the actual `BLOCKS_ATTACKS.blockDelayTicks` boundary.
+   - Confirm a frontal melee hit is blocked and does not reduce health.
+
+5. **Hasil aktual**
+   - A43 test-100 failed at tick 6 on the active-block assertion. A44 adds elapsed-use diagnostics and a longer observation window; CI verification is pending.
+
+6. **Jika hasil tidak sesuai**
+   - If elapsed ticks remain zero or reset, trace use-item interruption.
+   - If elapsed ticks exceed the component delay but no blocking item appears, inspect the Shield's `BLOCKS_ATTACKS` component and source-specific eligibility.
+   - Do not replace the actual damage test with a status-only assertion.
+
+7. **Pencegahan**
+   - Timed item-use tests must report elapsed time, remaining duration, and the resolved blocking item—not just the boolean state.
+
+
+## AV-075 — Timed Shield GameTest needs a matching test timeout — Kesalahan ke-AV-075 — 27/12/2026
+
+1. **Gejala**
+   - A44 GameTests #1328 did not reach the delayed assertion: `Didn't succeed or fail within 20 ticks`.
+   - The test scheduled its diagnostic check after 20 ticks but retained the default 20-tick GameTest timeout.
+
+2. **Akar masalah**
+   - The test timeout expired at the same boundary as the scheduled callback, so the new use-duration diagnostics never ran.
+
+3. **Perbaikan**
+   - Set `@GameTest(timeoutTicks = 60)` on the Shield guard test.
+   - Keep the 20-tick observation window and the actual frontal damage-blocking assertion.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests.
+   - Confirm the delayed assertion executes and reports elapsed use ticks, remaining ticks, and blocking-item state.
+
+5. **Hasil aktual**
+   - A44 Build #1482 succeeded; test-100 GameTests #1328 expired at the 20-tick timeout before the delayed assertion. A45 extends only this test's timeout; CI verification is pending.
+
+6. **Jika hasil tidak sesuai**
+   - Use the emitted diagnostics to determine whether the item-use timer advances and whether the Shield's blocking component resolves.
+   - Do not interpret a timeout as a gameplay failure.
+
+7. **Pencegahan**
+   - Any delayed GameTest callback must be scheduled strictly before its test timeout, or the test must explicitly extend `timeoutTicks`.
+
+
+## AV-076 — Use GameTest.tickLimit, not timeoutTicks — Kesalahan ke-AV-076 — 27/12/2026
+
+1. **Gejala**
+   - A45 GameTest compilation failed because `@GameTest(timeoutTicks = 60)` is not a valid annotation argument in this Minecraft version.
+
+2. **Akar masalah**
+   - Minecraft 26.3's official `GameTest` annotation exposes `tickLimit`, not `timeoutTicks`.
+
+3. **Perbaikan**
+   - Set `@GameTest(tickLimit = 60)` on the timed Shield test.
+   - Keep the delayed diagnostic callback and gameplay assertions unchanged.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests.
+   - Confirm the test executes beyond 20 ticks and emits the use-duration diagnostics.
+
+5. **Hasil aktual**
+   - A45 failed GameTest compilation due the unsupported annotation member. A46 uses the official `tickLimit` field; CI verification is pending.
+
+6. **Jika hasil tidak sesuai**
+   - Inspect the exact 26.3 annotation API and compile output before selecting a timeout field.
+
+7. **Pencegahan**
+   - Confirm the target version's annotation members instead of assuming an API name from another Minecraft version.
+
+
+## AV-077 — Avoid unsupported GameTest timeout annotation members — Kesalahan ke-AV-077 — 27/12/2026
+
+1. **Gejala**
+   - A46 GameTest compilation failed because Mojang-mapped Minecraft 26.3's `@GameTest` annotation does not expose `tickLimit`.
+   - The delayed callback also cannot be relied on with the default 20-tick test window.
+
+2. **Akar masalah**
+   - Yarn-mapped annotation references from other versions are not interchangeable with this project's Mojang Official Mappings API.
+
+3. **Perbaikan**
+   - Restore plain `@GameTest`.
+   - Advance the isolated no-AI Zombie by 40 direct entity ticks to progress the active Shield-use state synchronously.
+   - Keep the diagnostic and actual frontal damage-blocking assertion.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests.
+   - Confirm elapsed use ticks advance, the blocking item resolves, and the frontal hit causes no health loss.
+
+5. **Hasil aktual**
+   - A46 Build #1484 compiled the production source, but GameTest compilation failed on the unsupported annotation member. A47 removes that member and avoids the delayed callback; CI verification is pending.
+
+6. **Jika hasil tidak sesuai**
+   - Use the emitted item-use diagnostics to determine whether direct entity ticking advances the use state.
+   - If not, inspect the actual 26.3 item-use API rather than copying Yarn names.
+
+7. **Pencegahan**
+   - GameTest API examples must match the project's mappings and Minecraft version exactly.
+
+
+## AV-078 — Shield blocking requires body-facing alignment, not only active item use — Kesalahan ke-AV-078 — 27/12/2026
+
+1. **Gejala**
+   - A47 GameTests reached `isBlocking() == true` after direct entity ticks, but a frontal `playerAttack` still reduced the mob's health.
+
+2. **Akar masalah**
+   - Pending confirmation from A48 diagnostics. The guard used `lookAt`, which may update look/head control without guaranteeing the entity/body yaw used by the shield's damage-blocking arc.
+
+3. **Perbaikan**
+   - Compute the horizontal yaw toward the current target and align entity yaw, head yaw, and body yaw before maintaining Shield use.
+   - Include all three yaw values and both entity positions in the damage-blocking failure message.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests.
+   - Confirm the active Shield blocks a frontal player melee hit without health loss.
+   - Confirm the target remains in front according to the shield's block arc.
+
+5. **Hasil aktual**
+   - A47 Build #1485 succeeded. GameTest reached active blocking but the frontal damage assertion failed. A48 adds explicit body-facing alignment and diagnostics; CI verification is pending.
+
+6. **Jika hasil tidak sesuai**
+   - Inspect yaw values, attacker position, damage-source origin, and the Shield's resolved blocking component.
+   - Do not treat `isBlocking()` alone as proof that damage is actually blocked.
+
+7. **Pencegahan**
+   - Combat guard tests must validate both active guard state and the resulting damage outcome from a controlled frontal angle.
+
+
+## AV-079 — Use supported body-yaw diagnostics in Mojang mappings — Kesalahan ke-AV-079 — 27/12/2026
+
+1. **Gejala**
+   - A48 release compilation failed because `Mob.getYBodyRot()` does not exist in the project's Mojang Official Mappings API.
+
+2. **Akar masalah**
+   - The setter `setYBodyRot(float)` is available, but this mapped class does not expose a matching getter.
+
+3. **Perbaikan**
+   - Keep `setYBodyRot(yaw)` for the runtime guard.
+   - Report the supported entity yaw via `getYRot()` instead of calling the unavailable getter.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 Build and GameTests.
+   - Confirm compilation and the frontal Shield damage assertion.
+
+5. **Hasil aktual**
+   - A48 release compilation failed only on the diagnostic getter. A49 removes that unsupported call; CI verification is pending.
+
+6. **Jika hasil tidak sesuai**
+   - Inspect Mojang Official Mappings signatures for the exact Minecraft version before using entity rotation accessors.
+
+7. **Pencegahan**
+   - Validate getter and setter availability independently; one does not guarantee the other exists.
+
+
+## AV-080 — Scale Dungeon XP at the vanilla base-reward hook — Kesalahan ke-AV-080 — 27/12/2026
+
+1. **Tujuan**
+   - Apply the approved Dungeon XP formula without adding a second XP-orb drop on top of vanilla XP.
+
+2. **Implementasi**
+   - Inject into `Mob.getBaseExperienceReward(ServerLevel)` only for mobs carrying the ArcaneVault Dungeon mob tag.
+   - Multiply the vanilla base XP by 5, the Level factor, and the Rarity XP multiplier.
+   - Keep vanilla XP-orb spawning and collection unchanged.
+
+3. **Karsha dan material**
+   - Keep the existing six-material pool, but calculate its quality weights from one Loot Score.
+   - Roll physical Karsha independently using the approved chance/quantity formulas.
+   - Split Karsha into stacks no larger than 64.
+
+4. **Clearing behavior**
+   - Dungeon session clearing discards mobs rather than killing them. The death-reward event is therefore not invoked for cleared mobs.
+
+5. **Verifikasi wajib**
+   - Verify Level 1 Common yields five times the vanilla base XP.
+   - Verify Rarity and Level multipliers, zero-vanilla-XP preservation, and high-level overflow safety.
+   - Verify material and Karsha can both drop from one valid death and Karsha stack splitting respects 64.
+   - Verify the actual `getExperienceReward` result is modified by the mixin and still follows vanilla XP-orb handling.
+
+6. **Hasil aktual**
+   - A50 implementation and GameTests are authored; AV-Build CI verification is pending.
+
+7. **Pencegahan**
+   - Do not add custom XP orbs in `AFTER_DEATH` when vanilla XP is already emitted. Scale the base reward instead to avoid duplicate XP.
+
+
+## AV-081 — Mixin bridge methods must be accessible across Java packages — Kesalahan ke-AV-081 — 27/12/2026
+
+1. **Gejala**
+   - A50 release compilation failed because `MobExperienceRewardMixin` in `com.usuup.arcanevault.mixin` could not access package-private XP helpers in `com.usuup.arcanevault.DungeonMobService`.
+
+2. **Akar masalah**
+   - Java package-private access does not extend into subpackages.
+
+3. **Perbaikan**
+   - Expose only the two required XP bridge methods as `public static`: the Dungeon-mob tag check and the XP scaling bridge.
+   - Keep formula internals private.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 Build and GameTests.
+   - Confirm mixin application and actual XP scaling.
+
+5. **Hasil aktual**
+   - A50 test-100 and release compilation both exposed the same package-access error. A51 changes only helper visibility; CI verification is pending.
+
+6. **Jika hasil tidak sesuai**
+   - Inspect package declarations and Java access modifiers before changing the Mixin injection.
+
+7. **Pencegahan**
+   - Any Mixin bridge crossing package boundaries must expose only the minimal required public API.
+
+
+## AV-082 — Container loot must use effective Level, per-container Rarity, and independent reward rolls — Kesalahan ke-AV-082 — 27/12/2026
+
+1. **Gejala**
+   - The prior Dungeon generator placed 1–3 guaranteed single-enchantment books in each container.
+   - It did not apply the approved Loot Score appearance chance, weighted multi-enchantment pools, quest-gated exclusion, or container Karsha roll.
+
+2. **Akar masalah**
+   - Container loot generation was still using the original flat random enchantment list and did not receive a Level/Rarity context.
+
+3. **Perbaikan**
+   - Capture the nearest active Dungeon player's Depth when the GroupBuilder is created; use Level 1 only when no eligible player exists.
+   - Roll each container's Rarity from the same approved Level-Band distribution as Dungeon mobs.
+   - Apply the approved book chance and 1–4 distinct-enchantment count distribution.
+   - Select from target-compatible Armor/Shield, Weapon/Tool, or Bow/Crossbow/Trident pools.
+   - Use Common/Uncommon/Rare/Very Rare/Relic class weights multiplied by each enchantment's authored definition weight.
+   - Filter the explicit `arcanevault:quest_gated` tag before selecting any book enchantment.
+   - Roll Karsha independently, use the approved quantity formula, and split stacks at 64. If the container has no remaining slot, spawn overflow at the container position.
+
+4. **Persistence**
+   - Fill only empty slots and call `Container.setChanged()`.
+   - Keep the existing deterministic GroupBuilder seed and group stamp so generated contents survive chunk reload and ordinary re-entry without a second roll.
+
+5. **Verifikasi wajib**
+   - Run release and test-100 GameTests.
+   - Verify book appearance/count distributions, target compatibility, unique enchantments, quest-gated exclusion, level bonuses, and safe level cap.
+   - Verify book and Karsha rolls independently, physical Karsha quantity, legal stack splitting, and container overflow handling.
+   - Verify the nearest player's effective Level is captured and the same stamped group is not re-generated.
+
+6. **Hasil aktual**
+   - A52 container implementation and tests are authored; AV-Build CI verification is pending.
+
+7. **Pencegahan**
+   - Do not keep guaranteed book drops when the approved design specifies a per-container probability.
+   - Do not use one global enchantment list without target compatibility, pool class weights, individual authored weights, and quest-gated filtering.
+
+
+## AV-082 — Ranged mob damage must scale through the projectile path — Kesalahan ke-AV-082 — 27/12/2026
+
+1. **Gejala**
+   - Scaling `Attributes.ATTACK_DAMAGE` does not meaningfully increase Skeleton-family arrow damage because arrows use their projectile damage and bow enchantments.
+
+2. **Akar masalah**
+   - The generic Brutal attribute multiplier affected melee damage, but the Skeleton/Stray/Bogged role uses vanilla Bow AI.
+
+3. **Perbaikan**
+   - Preserve vanilla Bow AI and ensure Brutal ranged profiles receive a quality/Rarity-scaled Power enchantment, capped at Power V.
+   - Resolve the Mob owner of a projectile in the AFTER_DAMAGE hook so Venomous ranged traits can apply their species-specific effects.
+
+4. **Regeneration**
+   - Use a small species-aware profile table rather than one universal heal interval, preserving lower sustain for fast spiders and ranged attackers.
+
+5. **Verifikasi wajib**
+   - GameTest Brutal ranged Bow Power, projectile-owner resolution, and species regeneration rates.
+   - Manual in-world test that Skeleton-family mobs fire and damage players through vanilla AI and that Venomous effects trigger on arrow hits.
+
+6. **Hasil aktual**
+   - A53 implementation and tests authored; AV-Build CI verification is pending.
+
+7. **Pencegahan**
+   - When a mob uses a ranged weapon, verify the actual projectile damage path; do not assume the melee Attack Damage attribute scales ranged attacks.

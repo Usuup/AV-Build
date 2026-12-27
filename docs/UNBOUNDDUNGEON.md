@@ -788,3 +788,28 @@ Before implementation is declared complete, automated and runtime tests must ver
 ### 14.4 Persistence
 - The existing GroupBuilder LOOT phase writes container contents and calls `setChanged()`; the existing group stamp prevents ordinary re-entry from generating a second loot roll.
 - Chunk unload/reload uses the saved block-entity contents. Session clearing/re-generation remains governed by the existing stamped-group lifecycle.
+
+
+## 15. Implementation notes — A53 species-aware combat behavior
+
+### 15.1 Brutal ranged damage
+- Skeleton, Stray, and Bogged use vanilla Bow AI. Their melee Attack Damage attribute does not control arrow damage.
+- A Brutal ranged profile therefore receives a guaranteed Power enchantment on its Bow, scaled by equipment quality and Rarity and capped at vanilla Power V.
+- This preserves the vanilla projectile path and avoids inventing a second projectile implementation.
+
+### 15.2 Venomous projectile ownership
+- Damage-source resolution checks the causing Mob, direct Mob, and projectile owner.
+- This ensures a projectile fired by a Dungeon Mob can be attributed to its Dungeon shooter before the species-specific Venomous effect is applied.
+- The existing effect mapping remains species-aware: Stray slow, Wither Skeleton Wither, Cave Spider longer Poison, Spider Poison, and the remaining melee/ranged species their authored Poison effect.
+
+### 15.3 Regeneration balance
+- Zombie/Husk frontliners: 1 HP every 50 ticks.
+- Spider: 0.75 HP every 45 ticks.
+- Cave Spider: 0.75 HP every 60 ticks.
+- Skeleton/Stray/Bogged ranged species: 0.75 HP every 60 ticks.
+- Wither Skeleton: 1 HP every 60 ticks.
+- Regeneration remains a server-side trait effect and does not rely on vanilla Regeneration potion behavior.
+
+### 15.4 Validation boundary
+- A53 adds GameTests for Brutal Bow Power V, species-specific regeneration profiles, and projectile-owner attribution.
+- These tests do not replace in-world manual validation of actual Skeleton-family arrow combat or all eight species' AI.

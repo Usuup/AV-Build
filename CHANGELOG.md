@@ -1,3 +1,10 @@
+## 3.0.0-A53 — Species-aware ranged combat and regeneration (27 December 2026)
+
+- Resolve Dungeon Mob attackers through projectile owners so Venomous ranged profiles can apply their species-specific debuffs.
+- Give Brutal Skeleton, Stray, and Bogged Bow profiles a guaranteed Power level scaled by equipment quality and Rarity, capped at Power V.
+- Give Spider, Cave Spider, ranged species, Wither Skeleton, and front-line undead distinct regeneration rates.
+- Add GameTests for Brutal Bow damage enchantment, regeneration profiles, and projectile-owner resolution.
+
 ## 3.0.0-A52 — Weighted container books and independent Karsha loot (27 December 2026)
 
 - Capture the nearest active Dungeon player's Depth as the generation group's effective container Level.
