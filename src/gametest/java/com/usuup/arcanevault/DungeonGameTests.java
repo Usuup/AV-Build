@@ -821,8 +821,13 @@ public final class DungeonGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
         ServerPlayer attacker = helper.makeMockServerPlayerInLevel();
+        Mob guardTarget = EntityTypes.SPIDER.spawn(level, pos.offset(0, 0, 1),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
         Mob zombie = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
-        helper.assertTrue(zombie != null, "The resilient Zombie fixture must spawn.");
+        helper.assertTrue(zombie != null && guardTarget != null,
+                "The resilient Zombie and hostile guard target must spawn.");
+        guardTarget.setNoAi(true);
+        guardTarget.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
         attacker.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
         DungeonMobService.applyTraitForGameTest(zombie, "RESILIENT");
         DungeonMobService.equipRoleGearForGameTest(zombie, 3, "EPIC", level.getRandom());

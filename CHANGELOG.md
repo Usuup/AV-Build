@@ -1,3 +1,9 @@
+## 3.0.0-A43 — Complete Shield guard hostile-target fixture (27 December 2026)
+
+- Complete the A42 GameTest fixture by explicitly spawning and positioning its hostile Spider target.
+- Keep the mock player as the frontal damage source only.
+- Preserve the valid-target assertion, active Shield use, vanilla block delay, and actual damage-blocking check.
+
 ## 3.0.0-A42 — Use a valid hostile target in Shield guard GameTest (27 December 2026)
 
 - Replace the mock player as the Zombie's AI target with a live, stationary Spider hostile target accepted by vanilla Mob targeting.
