@@ -298,12 +298,15 @@ public final class DungeonGenerator {
     }
 
     private static boolean placeAuthoredNormalRoom(ServerLevel level, BlockPos origin, RandomSource random) {
+        return placeAuthoredNormalRoom(level, origin, random, randomRotation(random));
+    }
+
+    private static boolean placeAuthoredNormalRoom(ServerLevel level, BlockPos origin, RandomSource random, Rotation rotation) {
         StructureTemplate template = level.getServer().getStructureTemplateManager()
                 .get(roomId("9x9x9", "normal_room")).orElse(null);
         if (template == null || template.getSize().getX() != CELL_SIZE
                 || template.getSize().getY() != ROOM_HEIGHT
                 || template.getSize().getZ() != CELL_SIZE) return false;
-        Rotation rotation = randomRotation(random);
         StructurePlaceSettings settings = new StructurePlaceSettings().setIgnoreEntities(true).setRotation(rotation);
         BlockPos placementOrigin = StructureTemplate.getZeroPositionWithTransform(origin, Mirror.NONE, rotation,
                 CELL_SIZE, CELL_SIZE);
@@ -312,7 +315,7 @@ public final class DungeonGenerator {
     }
 
     static boolean placeStaticSpawnRoomAtForGameTest(ServerLevel level, BlockPos origin) {
-        return placeAuthoredNormalRoom(level, origin, level.getRandom());
+        return placeAuthoredNormalRoom(level, origin, level.getRandom(), Rotation.NONE);
     }
 
     private static String chooseRoom(List<RoomOption> options, RandomSource random) {

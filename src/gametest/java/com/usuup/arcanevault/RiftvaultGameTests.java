@@ -265,7 +265,8 @@ public final class RiftvaultGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void groundItemClumpRaycastFindsEveryVisibleItemWithin64Blocks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
+        BlockPos origin = h.absolutePos(new BlockPos(320, 1, 320));
+        level.getChunk(Math.floorDiv(origin.getX(), 16), Math.floorDiv(origin.getZ(), 16));
         ServerPlayer player = createSurvivalServerPlayer(h);
         player.setPos(origin.getX() + 0.5D, origin.getY() + 1.0D, origin.getZ() + 0.5D);
         player.setYRot(90.0F);

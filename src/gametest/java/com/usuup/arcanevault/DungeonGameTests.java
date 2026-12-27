@@ -106,6 +106,31 @@ public final class DungeonGameTests {
         helper.succeed();
     }
 
+    @GameTest(maxTicks = 1200)
+    public void dungeonGeneratorBuildsArrivalRoomAcrossMultipleTicks(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        loadGroupChunks(level, 0, 0);
+        DungeonSavedData state = DungeonSavedData.get(level);
+        DungeonGenerator.GroupBuilder builder =
+                DungeonGenerator.createGroupBuilder(level, 0, 0, state.sessionId());
+        builder.step();
+        runBuilder(helper, builder, () -> {
+            helper.assertTrue(state.isSpawnRoomInitialized(),
+                    "The first arrival-group build must initialize the permanent 3x3 spawn core.");
+            helper.assertTrue(level.getBlockState(DungeonGenerator.GRID_ORIGIN).isSolidRender(),
+                    "The generated arrival area must provide a solid floor.");
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                helper.assertTrue(state.cellStamp(dx, dz) == state.sessionId(),
+                        "All nine permanent spawn-core cells must be current for every session.");
+                BlockPos roomCenter = DungeonGenerator.GRID_ORIGIN.offset(dx * 9, 0, dz * 9);
+                helper.assertTrue(level.getBlockState(roomCenter).isSolidRender(),
+                        "Each Normal Room in the 3x3 spawn core must retain its center floor.");
+            }
+            helper.succeed();
+        });
+    }
+
+
     @GameTest
     public void dungeonPermanentSpawnCoreContainsNineNormalRooms(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -125,31 +150,6 @@ public final class DungeonGameTests {
                 "Rooms immediately outside the 3x3 core must remain eligible for normal generation and reset.");
         helper.succeed();
     }
-
-    @GameTest(maxTicks = 1200)
-    public void dungeonGeneratorBuildsArrivalRoomAcrossMultipleTicks(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        loadGroupChunks(level, 0, 0);
-        DungeonSavedData state = DungeonSavedData.get(level);
-        DungeonGenerator.GroupBuilder builder =
-                DungeonGenerator.createGroupBuilder(level, 0, 0, state.sessionId());
-        helper.assertTrue(state.cellStamp(0, 0) != state.sessionId(),
-                "The arrival group must start without a current-session stamp.");
-        builder.step();
-        helper.assertTrue(state.cellStamp(0, 0) != state.sessionId()
-                        && state.cellStamp(1, 1) != state.sessionId(),
-                "Intermediate builder steps must not write cell session stamps.");
-        runBuilder(helper, builder, () -> {
-            helper.assertTrue(level.getBlockState(DungeonGenerator.GRID_ORIGIN).isSolidRender(),
-                    "The generated arrival room must provide a solid floor.");
-            for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) {
-                helper.assertTrue(state.cellStamp(dx, dz) == state.sessionId(),
-                        "All four cell stamps must be written after finalization.");
-            }
-            helper.succeed();
-        });
-    }
-
 
     @GameTest
     public void dungeonRoomChanceWeightsMatchApprovedFallbackDistribution(GameTestHelper helper) {
@@ -334,8 +334,8 @@ public final class DungeonGameTests {
                 "Occupied -> empty must advance the session exactly once and clear occupancy.");
         helper.assertTrue(!DungeonGenerationQueue.isActiveForGameTest(level),
                 "The active builder from the previous session must be cancelled.");
-        helper.assertTrue(DungeonGenerationQueue.pendingCountForGameTest(level) >= 3
-                        && DungeonGenerationQueue.hasPendingForGameTest(level, 0, 0)
+        helper.assertTrue(DungeonGenerationQueue.pendingCountForGameTest(level) >= 2
+                        && !DungeonGenerationQueue.hasPendingForGameTest(level, 0, 0)
                         && DungeonGenerationQueue.hasPendingForGameTest(level, 4, 6)
                         && DungeonGenerationQueue.hasPendingForGameTest(level, 8, 8)
                         && state.cellStamp(8, 8) != resetSession,
@@ -351,8 +351,8 @@ public final class DungeonGameTests {
     public void dungeonSpawnRoomReservationIsPermanent(GameTestHelper helper) {
         helper.assertTrue(DungeonGenerator.isStaticSpawnRoomPosition(new BlockPos(0, 64, 0)),
                 "The central 9x9 normal room must remain reserved as the permanent UnboundDungeon spawn room.");
-        helper.assertTrue(!DungeonGenerator.isStaticSpawnRoomPosition(new BlockPos(5, 64, 0)),
-                "Adjacent randomized rooms must remain outside the static spawn footprint.");
+        helper.assertTrue(!DungeonGenerator.isStaticSpawnRoomPosition(new BlockPos(14, 64, 0)),
+                "The first room immediately outside the 3x3 spawn core must remain outside the static footprint.");
         helper.succeed();
     }
 

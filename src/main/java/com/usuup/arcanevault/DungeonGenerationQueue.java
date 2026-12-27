@@ -276,6 +276,7 @@ public final class DungeonGenerationQueue {
         if (queue.active != null) markGroupStale(state, queue.active);
         queue.active = null;
         queue.observedSessionId = state.sessionId();
+        queue.lastDiscoveryChunk.clear();
         enqueueTrackedGroups(level, state);
     }
     static boolean groupWithinPlayerRadiusForGameTest(int gx, int gz, int pcx, int pcz) {
@@ -290,7 +291,7 @@ public final class DungeonGenerationQueue {
         return state(level).pending.containsKey(DungeonSavedData.packCell(x, z));
     }
     static boolean enqueueForGameTest(ServerLevel level, int x, int z, boolean priority) { return enqueue(level, x, z, priority); }
-    static void clearForGameTest(ServerLevel level) { QueueState queue = state(level); queue.pending.clear(); queue.active = null; queue.resetLocked = false; queue.observedSessionId = Long.MIN_VALUE; }
+    static void clearForGameTest(ServerLevel level) { QueueState queue = state(level); queue.pending.clear(); queue.active = null; queue.resetLocked = false; queue.observedSessionId = Long.MIN_VALUE; queue.lastDiscoveryChunk.clear(); }
     static boolean isActiveForGameTest(ServerLevel level) { return state(level).active != null; }
     static boolean discoveryCacheContainsForGameTest(ServerLevel level, java.util.UUID playerId) {
         return state(level).lastDiscoveryChunk.containsKey(playerId);
