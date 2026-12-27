@@ -10,6 +10,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -21,6 +22,7 @@ import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
@@ -828,6 +830,69 @@ public final class DungeonGameTests {
         DungeonMobService.clearFriendlyDungeonTargetForGameTest(attacker);
         helper.assertTrue(attacker.getTarget() == ordinaryMob,
                 "A managed Dungeon mob must retain valid non-Dungeon targets.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void allDungeonMobSpeciesSupportRandomMeleeAndRangedWeapons(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        List<EntityType<? extends Mob>> species = List.of(EntityTypes.ZOMBIE, EntityTypes.HUSK,
+                EntityTypes.SKELETON, EntityTypes.STRAY, EntityTypes.BOGGED, EntityTypes.SPIDER,
+                EntityTypes.CAVE_SPIDER, EntityTypes.WITHER_SKELETON);
+        BlockPos origin = helper.absolutePos(new BlockPos(4, 2, 4));
+        List<Mob> fixtures = new ArrayList<>();
+        for (int i = 0; i < species.size(); i++) {
+            Mob mob = species.get(i).create(level, EntitySpawnReason.EVENT);
+            helper.assertTrue(mob != null, "Every approved Dungeon species must be constructible for weapon AI.");
+            mob.setPos(origin.getX() + i * 2.0D, origin.getY(), origin.getZ());
+            DungeonMobService.markDungeonMobForGameTest(mob);
+            DungeonMobService.equipRangedWeaponForGameTest(mob, false);
+            helper.assertTrue(mob.getMainHandItem().is(Items.BOW)
+                            && DungeonMobService.hasRangedGoalForGameTest(mob),
+                    "Every Dungeon species must accept a Bow and receive the custom ranged AI goal.");
+            DungeonMobService.equipRangedWeaponForGameTest(mob, true);
+            helper.assertTrue(mob.getMainHandItem().is(Items.CROSSBOW)
+                            && DungeonMobService.hasRangedGoalForGameTest(mob),
+                    "Every Dungeon species must accept a Crossbow and retain one ranged AI goal.");
+            fixtures.add(mob);
+        }
+
+        Mob sample = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.EVENT);
+        boolean sawBow = false, sawCrossbow = false, sawMelee = false;
+        for (int seed = 0; seed < 128; seed++) {
+            net.minecraft.world.item.Item choice = DungeonMobService.chooseWeaponForGameTest(
+                    sample, 3, "RARE", RandomSource.create(seed));
+            if (choice == Items.BOW) sawBow = true;
+            else if (choice == Items.CROSSBOW) sawCrossbow = true;
+            else sawMelee = true;
+        }
+        helper.assertTrue(sawBow && sawCrossbow && sawMelee,
+                "Weighted random loadouts must produce Bow, Crossbow, and melee options.");
+
+        Mob target = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.EVENT);
+        target.setPos(origin.getX() + 12.0D, origin.getY(), origin.getZ());
+        Mob bowShooter = fixtures.get(0);
+        Mob crossbowShooter = fixtures.get(1);
+        bowShooter.setPos(origin.getX(), origin.getY(), origin.getZ());
+        crossbowShooter.setPos(origin.getX(), origin.getY(), origin.getZ() + 2.0D);
+        bowShooter.setTarget(target);
+        crossbowShooter.setTarget(target);
+        DungeonMobService.equipRangedWeaponForGameTest(bowShooter, false);
+        DungeonMobService.equipRangedWeaponForGameTest(crossbowShooter, true);
+
+        AABB projectileBounds = new AABB(origin).inflate(24.0D);
+        boolean bowFired = DungeonRangedAttackGoal.fireForGameTest(bowShooter, target);
+        int bowProjectiles = level.getEntitiesOfClass(AbstractArrow.class, projectileBounds,
+                arrow -> arrow.getOwner() == bowShooter).size();
+        helper.assertTrue(bowFired && bowProjectiles > 0,
+                "A non-Skeleton Dungeon mob must fire a real owned Arrow from its Bow.");
+
+        boolean crossbowFired = DungeonRangedAttackGoal.fireForGameTest(crossbowShooter, target);
+        int crossbowProjectiles = level.getEntitiesOfClass(AbstractArrow.class, projectileBounds,
+                arrow -> arrow.getOwner() == crossbowShooter).size();
+        helper.assertTrue(crossbowFired && crossbowProjectiles > 0
+                        && !net.minecraft.world.item.CrossbowItem.isCharged(crossbowShooter.getMainHandItem()),
+                "A non-Skeleton Dungeon mob must fire a real owned Arrow from its Crossbow and consume its charge.");
         helper.succeed();
     }
 

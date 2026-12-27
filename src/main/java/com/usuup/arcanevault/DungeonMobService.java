@@ -30,6 +30,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.projectile.Projectile;
 import com.usuup.arcanevault.mixin.MobExperienceRewardAccessor;
+import com.usuup.arcanevault.mixin.MobGoalSelectorAccessor;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
@@ -63,6 +64,7 @@ public final class DungeonMobService {
     private static final String RARITY_PREFIX = "arcanevault_unbound_rarity_";
     private static final String TRAIT_PREFIX = "arcanevault_unbound_trait_";
     private static final String DEPTH_REWARD_TAG = "arcanevault_unbound_depth_reward_claimed";
+    private static final String RANGED_GOAL_TAG = "arcanevault_unbound_ranged_goal";
     private static final TagKey<Enchantment> QUEST_GATED_ENCHANTMENTS = TagKey.create(
             Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "quest_gated"));
     private static final int RARITY_ROLL_RANGE = 10_000;
@@ -534,12 +536,11 @@ public final class DungeonMobService {
 
         if (resilient && supportsShield(mob)) mob.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
 
-        if (isRangedSpecies(mob)) {
-            mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
-        } else if (mob.getType() == EntityTypes.ZOMBIE || mob.getType() == EntityTypes.HUSK
-                || mob.getType() == EntityTypes.WITHER_SKELETON) {
-            boolean axe = hasTrait(mob, Trait.BRUTAL) || hasTrait(mob, Trait.UNSTOPPABLE);
-            mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(weaponForQualityIndex(axe, index)));
+        net.minecraft.world.item.Item weapon = chooseWeaponForLoadout(mob, index, rarity, random);
+        if (weapon == Items.BOW || weapon == Items.CROSSBOW) {
+            equipRangedWeapon(mob, weapon == Items.CROSSBOW);
+        } else {
+            mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(weapon));
         }
 
         if (mob.level() instanceof ServerLevel level) {
@@ -558,6 +559,26 @@ public final class DungeonMobService {
                 ensureBrutalBowPower(level, mob.getItemBySlot(EquipmentSlot.MAINHAND), qualityIndex, rarity);
         }
         for (EquipmentSlot slot : EquipmentSlot.values()) mob.setDropChance(slot, 0.0F);
+    }
+
+    private static net.minecraft.world.item.Item chooseWeaponForLoadout(Mob mob, int qualityIndex,
+                                                                          Rarity rarity, RandomSource random) {
+        float rangedChance = Math.min(0.42F, 0.25F + rarity.ordinal() * 0.025F
+                + Math.min(0.06F, qualityIndex * 0.01F));
+        if (random.nextFloat() < rangedChance) {
+            return random.nextFloat() < 0.70F ? Items.BOW : Items.CROSSBOW;
+        }
+        boolean axe = hasTrait(mob, Trait.BRUTAL) || hasTrait(mob, Trait.UNSTOPPABLE)
+                || random.nextFloat() < 0.20F;
+        return weaponForQualityIndex(axe, qualityIndex);
+    }
+
+    private static void equipRangedWeapon(Mob mob, boolean crossbow) {
+        mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(crossbow ? Items.CROSSBOW : Items.BOW));
+        if (mob.entityTags().add(RANGED_GOAL_TAG)) {
+            ((MobGoalSelectorAccessor) (Object) mob).arcanevault$getGoalSelector()
+                    .addGoal(1, new DungeonRangedAttackGoal(mob));
+        }
     }
 
     private static net.minecraft.world.item.Item weaponForQualityIndex(boolean axe, int qualityIndex) {
@@ -1090,6 +1111,13 @@ public final class DungeonMobService {
     static void equipRoleGearForGameTest(Mob mob, int qualityIndex, String rarity, RandomSource random) {
         equipRoleGear(mob, qualityIndex, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), random);
     }
+    static net.minecraft.world.item.Item chooseWeaponForGameTest(Mob mob, int qualityIndex, String rarity,
+                                                                  RandomSource random) {
+        return chooseWeaponForLoadout(mob, qualityIndex, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), random);
+    }
+    static void equipRangedWeaponForGameTest(Mob mob, boolean crossbow) { equipRangedWeapon(mob, crossbow); }
+    static boolean hasRangedGoalForGameTest(Mob mob) { return mob.entityTags().contains(RANGED_GOAL_TAG); }
+
     static net.minecraft.world.item.Item armorForQualityIndexForGameTest(EquipmentSlot slot, int qualityIndex) {
         int index = Math.max(0, Math.min(5, qualityIndex));
         return switch (slot) {
