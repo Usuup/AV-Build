@@ -119,7 +119,7 @@ public final class DungeonEquipmentService {
         if (player != null) LAST_AUDIT.remove(player.getUUID());
     }
 
-    static float scaleDamage(LivingEntity victim, ServerLevel level, DamageSource source, float damage) {
+    public static float scaleDamage(LivingEntity victim, ServerLevel level, DamageSource source, float damage) {
         if (damage <= 0.0F || !Float.isFinite(damage)) return damage;
         float adjusted = damage;
         if (source.getEntity() instanceof ServerPlayer attacker

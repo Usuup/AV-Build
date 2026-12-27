@@ -35,7 +35,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.AxeItem;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -166,7 +166,7 @@ public final class DungeonMobService {
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
             applyVenomousDamageEffect(entity, source.getEntity(), source.getDirectEntity(), damageTaken, blocked);
             if (blocked && entity instanceof Mob mob && source.getEntity() instanceof Player attacker
-                    && attacker.getMainHandItem().getItem() instanceof AxeItem) {
+                    && attacker.getMainHandItem().is(ItemTags.AXES)) {
                 SHIELD_DISABLED_UNTIL.put(mob.getUUID(), mob.tickCount + 100);
                 mob.stopUsingItem();
             }
