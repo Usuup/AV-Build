@@ -884,3 +884,10 @@ Before implementation is declared complete, automated and runtime tests must ver
 - The ranged-AI GameTest now uses a stationary Iron Golem as the Skeleton's target rather than a mock player.
 - This avoids target-validity differences in the mock player fixture while exercising the same vanilla Skeleton Bow attack goal.
 - The test still requires a real Arrow projectile owned by the Dungeon Skeleton.
+
+
+## 26. Implementation notes — A64 activate mob AI in ranged GameTest
+
+- Add a nearby mock ServerPlayer as a ticking activator while retaining the Iron Golem as the Skeleton's actual target.
+- This ensures the server's normal nearby-player entity activation rules do not leave the Skeleton AI dormant during the asynchronous firing test.
+- The assertion still requires a real owned Arrow after the vanilla ranged attack window.

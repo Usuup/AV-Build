@@ -3563,3 +3563,25 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - Use an entity type recognized by the vanilla AI goal when testing target retention.
+
+
+## AV-093 — Keep a nearby player in mob AI integration tests — Kesalahan ke-AV-093 — 27/12/2026
+
+1. **Gejala**
+   - A63's ranged-AI test retained a valid Iron Golem target but the Skeleton did not fire an Arrow during the test window.
+
+2. **Akar masalah**
+   - Normal server entity activation/ticking can leave a mob's AI dormant when no nearby player is present, even if a target entity exists.
+
+3. **Perbaikan**
+   - Add a nearby mock ServerPlayer as the ticking activator while keeping the Iron Golem as the Skeleton's target.
+   - Continue checking for a real Arrow owned by the Skeleton after the AI window.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests and confirm actual Arrow creation.
+
+5. **Hasil aktual**
+   - A64 adds the nearby player activator; CI verification is pending.
+
+6. **Pencegahan**
+   - Integration tests of normal mob AI must include a nearby player to satisfy server entity activation conditions.

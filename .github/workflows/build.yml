@@ -222,6 +222,7 @@ jobs:
             2e885d96391869a33a418934ba8df564aa788e83) ;;
             1a9fb2d059c04d5ee378557fb5a4b508438b676d) ;;
             138f5c24c9145c580cc766e2475295d31f60aa32) ;;
+            3774cc25b13337ac8ced8c0ef3228ab658b4afc7) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract

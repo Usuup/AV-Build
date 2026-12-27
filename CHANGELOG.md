@@ -1,3 +1,9 @@
+## 3.0.0-A64 — Activate nearby mob ticking in ranged AI test (27 December 2026)
+
+- Add a nearby mock ServerPlayer to activate normal server-side mob ticking while the Dungeon Skeleton attacks its Iron Golem target.
+- Keep the test assertion on a real Arrow owned by the Skeleton.
+- No production gameplay changes.
+
 ## 3.0.0-A63 — Use a stable hostile target for Bow AI GameTest (27 December 2026)
 
 - Replace the mock ServerPlayer target in the ranged-AI GameTest with a stationary Iron Golem, a valid vanilla Skeleton target.
