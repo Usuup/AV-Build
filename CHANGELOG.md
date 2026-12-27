@@ -1,3 +1,10 @@
+## 3.0.0-A40 — Respect vanilla Shield block delay in GameTests (27 December 2026)
+
+- Update the Resilient Shield GameTest to distinguish beginning item use from the actual active-block state.
+- Wait through the vanilla `blockDelayTicks` before asserting frontal damage is blocked.
+- Preserve the real damage-blocking assertion; no behavior check is removed or weakened.
+- Record the Minecraft 26.3 Shield timing contract in ERROR_LESSONS.md.
+
 ## 3.0.0-A39 — UnboundDungeon role equipment, shield guard, and quest-gated enchantment filtering (27 December 2026)
 
 - Replace generic armor/sword equipment with species-aware role loadouts and trait-driven light/heavy armor adjustments.
