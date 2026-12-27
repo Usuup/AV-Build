@@ -1,3 +1,10 @@
+## 3.0.0-A55 — Verify Venomous projectile damage delivery (27 December 2026)
+
+- Route the production AFTER_DAMAGE callback through a shared Venomous effect-delivery function.
+- Resolve projectile owners before checking Dungeon Mob ownership and the Venomous Trait.
+- Suppress effects for blocked hits and zero-damage events.
+- Add GameTests for projectile Poison, blocked-hit suppression, Stray Slowness, Wither Skeleton Wither, and Cave Spider's stronger Poison.
+
 ## 3.0.0-A54 — Remove duplicate projectile resolver declaration (27 December 2026)
 
 - Remove a duplicate private GameTest helper declaration that blocked A53 compilation.

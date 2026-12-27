@@ -3362,3 +3362,26 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - Search the entire class for method signatures after adding/refactoring test-only accessors.
+
+
+## AV-084 — Test the complete Venomous projectile effect path — Kesalahan ke-AV-084 — 27/12/2026
+
+1. **Gejala**
+   - Testing only the projectile owner resolver does not prove that the AFTER_DAMAGE callback applies the species-specific effect.
+
+2. **Akar masalah**
+   - Owner attribution and effect delivery are separate operations. Blocked and zero-damage events also require explicit suppression.
+
+3. **Perbaikan**
+   - Factor the callback into one shared effect-delivery function used by production and GameTests.
+   - Test projectile-owner Poison, blocked/zero-damage suppression, and distinct Stray, Wither Skeleton, and Cave Spider effects.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests.
+   - Confirm the shared function is used by the registered AFTER_DAMAGE callback.
+
+5. **Hasil aktual**
+   - A55 source and tests authored; AV-Build CI verification is pending.
+
+6. **Pencegahan**
+   - Test the full event-to-effect path, not only a helper's intermediate owner-resolution result.

@@ -820,3 +820,11 @@ Before implementation is declared complete, automated and runtime tests must ver
 - A53 initially declared the same GameTest resolver twice (once as a private helper beside the production resolver and once as the package-visible GameTest bridge).
 - A54 removes the duplicate private declaration. The GameTest bridge now calls the same shared resolver used by the production damage-source path.
 - No gameplay formula or behavior changes from A53.
+
+
+## 17. Implementation notes — A55 Venomous damage validation
+
+- The registered AFTER_DAMAGE callback and GameTest path now share one effect-delivery function.
+- The shared path resolves a Mob attacker from the causing entity, direct entity, or projectile owner.
+- It rejects blocked hits and zero-damage events before checking Dungeon ownership and the Venomous Trait.
+- GameTests exercise projectile-owner Poison, blocked/zero-damage suppression, Stray Slowness, Wither Skeleton Wither, and Cave Spider's longer Poison profile.

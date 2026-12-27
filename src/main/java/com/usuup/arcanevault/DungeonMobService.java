@@ -136,12 +136,8 @@ public final class DungeonMobService {
             Entity target = context.getOptional(LootContextParams.THIS_ENTITY);
             clearVanillaLoot(target, drops);
         });
-        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
-            Mob attacker = resolveDungeonAttacker(source);
-            if (blocked || damageTaken <= 0.0F || attacker == null
-                    || !isDungeonMob(attacker) || !hasTrait(attacker, Trait.VENOMOUS)) return;
-            entity.addEffect(venomousEffect(attacker));
-        });
+        ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) ->
+                applyVenomousDamageEffect(entity, source.getEntity(), source.getDirectEntity(), damageTaken, blocked));
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof Mob mob && mob.level() instanceof ServerLevel level
                     && level.dimension().equals(DungeonDimensions.DUNGEON)
@@ -449,6 +445,14 @@ public final class DungeonMobService {
         if (direct instanceof Mob mob) return mob;
         if (direct instanceof Projectile projectile && projectile.getOwner() instanceof Mob owner) return owner;
         return null;
+    }
+
+    private static void applyVenomousDamageEffect(LivingEntity victim, Entity causing, Entity direct,
+                                                   float damageTaken, boolean blocked) {
+        if (blocked || damageTaken <= 0.0F) return;
+        Mob attacker = resolveDungeonAttacker(causing, direct);
+        if (attacker == null || !isDungeonMob(attacker) || !hasTrait(attacker, Trait.VENOMOUS)) return;
+        victim.addEffect(venomousEffect(attacker));
     }
 
 
@@ -931,6 +935,11 @@ public final class DungeonMobService {
     static float regenerationHealAmountForGameTest(Mob mob) { return regenerationProfile(mob).healAmount(); }
     static Mob resolveDungeonAttackerForGameTest(Entity causing, Entity direct) {
         return resolveDungeonAttacker(causing, direct);
+    }
+    static void markDungeonMobForGameTest(Mob mob) { mob.addTag(APPLIED_TAG); }
+    static void applyVenomousDamageForGameTest(LivingEntity victim, Entity causing, Entity direct,
+                                                float damageTaken, boolean blocked) {
+        applyVenomousDamageEffect(victim, causing, direct, damageTaken, blocked);
     }
     static void tickShieldGuardForGameTest(Mob mob) { tickShieldGuard(mob); }
     static String shieldGuardDiagnosticForGameTest(Mob mob) {

@@ -13,6 +13,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.effect.MobEffects;
 import java.util.UUID;
 import java.util.ArrayList;
 import java.util.List;
@@ -898,7 +899,7 @@ public final class DungeonGameTests {
         helper.assertTrue(skeleton.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.BOW),
                 "Skeleton-family mobs must keep their vanilla Bow attack path for Brutal ranged profiles.");
 
-        Mob spider = EntityTypes.SPIDER.spawn(level, pos.offset(6, 0, 0),
+        Mob spider = EntityTypes.SPIDER.spawn(level, pos.offset(3, 0, 0),
                 net.minecraft.world.entity.EntitySpawnReason.EVENT);
         helper.assertTrue(spider != null, "The Spider fixture must spawn.");
         DungeonMobService.applyTraitForGameTest(spider, "RESILIENT");
@@ -913,8 +914,8 @@ public final class DungeonGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
         Mob skeleton = EntityTypes.SKELETON.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
-        Mob spider = EntityTypes.SPIDER.spawn(level, pos.offset(2, 0, 0), net.minecraft.world.entity.EntitySpawnReason.EVENT);
-        Mob caveSpider = EntityTypes.CAVE_SPIDER.spawn(level, pos.offset(4, 0, 0), net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob spider = EntityTypes.SPIDER.spawn(level, pos.offset(1, 0, 0), net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob caveSpider = EntityTypes.CAVE_SPIDER.spawn(level, pos.offset(2, 0, 0), net.minecraft.world.entity.EntitySpawnReason.EVENT);
         Mob zombie = EntityTypes.ZOMBIE.spawn(level, pos.offset(6, 0, 0), net.minecraft.world.entity.EntitySpawnReason.EVENT);
         helper.assertTrue(skeleton != null && spider != null && caveSpider != null && zombie != null,
                 "All species-specific equipment and regeneration fixtures must spawn.");
@@ -939,13 +940,69 @@ public final class DungeonGameTests {
                         && DungeonMobService.regenerationHealAmountForGameTest(skeleton) == 0.75F,
                 "Regeneration must use species-aware rates: front-line undead, spiders, cave spiders, and ranged species are distinct.");
 
-        Mob arrowOwner = EntityTypes.SKELETON.spawn(level, pos.offset(8, 0, 0),
+        Mob arrowOwner = EntityTypes.SKELETON.spawn(level, pos.offset(4, 0, 0),
                 net.minecraft.world.entity.EntitySpawnReason.EVENT);
         var arrow = EntityTypes.ARROW.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
         helper.assertTrue(arrowOwner != null && arrow != null, "Projectile ownership fixtures must spawn.");
         arrow.setOwner(arrowOwner);
         helper.assertTrue(DungeonMobService.resolveDungeonAttackerForGameTest(null, arrow) == arrowOwner,
                 "Projectile damage must resolve the owning Mob so Venomous ranged profiles can apply their authored debuff.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonVenomousRangedProfilesApplyEffectsThroughProjectileOwner(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
+        Mob skeleton = EntityTypes.SKELETON.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob victim = EntityTypes.ZOMBIE.spawn(level, pos.offset(2, 0, 0),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        var arrow = EntityTypes.ARROW.create(level, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(skeleton != null && victim != null && arrow != null,
+                "Venomous projectile and victim fixtures must spawn.");
+        skeleton.setPersistenceRequired();
+        DungeonMobService.markDungeonMobForGameTest(skeleton);
+        DungeonMobService.applyTraitForGameTest(skeleton, "VENOMOUS");
+        arrow.setOwner(skeleton);
+
+        DungeonMobService.applyVenomousDamageForGameTest(victim, null, arrow, 2.0F, false);
+        helper.assertTrue(victim.hasEffect(MobEffects.POISON),
+                "A projectile's Dungeon Mob owner must apply the Venomous effect to its victim.");
+        victim.removeEffect(MobEffects.POISON);
+        DungeonMobService.applyVenomousDamageForGameTest(victim, null, arrow, 2.0F, true);
+        helper.assertTrue(!victim.hasEffect(MobEffects.POISON),
+                "Blocked projectile damage must not apply a Venomous effect.");
+        DungeonMobService.applyVenomousDamageForGameTest(victim, null, arrow, 0.0F, false);
+        helper.assertTrue(!victim.hasEffect(MobEffects.POISON),
+                "Zero-damage projectile events must not apply a Venomous effect.");
+
+        Mob stray = EntityTypes.STRAY.spawn(level, pos.offset(4, 0, 0),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob wither = EntityTypes.WITHER_SKELETON.spawn(level, pos.offset(6, 0, 0),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob caveSpider = EntityTypes.CAVE_SPIDER.spawn(level, pos.offset(8, 0, 0),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob slowVictim = EntityTypes.ZOMBIE.spawn(level, pos.offset(5, 0, 0),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob witherVictim = EntityTypes.ZOMBIE.spawn(level, pos.offset(6, 0, 0),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob poisonVictim = EntityTypes.ZOMBIE.spawn(level, pos.offset(7, 0, 0),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(stray != null && wither != null && caveSpider != null
+                        && slowVictim != null && witherVictim != null && poisonVictim != null,
+                "Species-specific Venomous fixtures must spawn.");
+        for (Mob mob : List.of(stray, wither, caveSpider)) {
+            DungeonMobService.markDungeonMobForGameTest(mob);
+            DungeonMobService.applyTraitForGameTest(mob, "VENOMOUS");
+        }
+        DungeonMobService.applyVenomousDamageForGameTest(slowVictim, stray, null, 1.0F, false);
+        DungeonMobService.applyVenomousDamageForGameTest(witherVictim, wither, null, 1.0F, false);
+        DungeonMobService.applyVenomousDamageForGameTest(poisonVictim, caveSpider, null, 1.0F, false);
+        helper.assertTrue(slowVictim.hasEffect(MobEffects.SLOWNESS)
+                        && witherVictim.hasEffect(MobEffects.WITHER)
+                        && poisonVictim.hasEffect(MobEffects.POISON)
+                        && poisonVictim.getEffect(MobEffects.POISON).getDuration() == 160,
+                "Stray, Wither Skeleton, and Cave Spider must retain their distinct slow, Wither, and stronger Poison profiles.");
         helper.succeed();
     }
 
