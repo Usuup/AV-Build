@@ -1,3 +1,8 @@
+## [Unreleased] — UnboundDungeon barrier and void-drop cleanup hardening (27 December 2026)
+
+- Protect temporary Barrier boundary positions from the chunk clearing and verification passes so the safety perimeter cannot disappear early when adjacent rooms are included in the reset target.
+- Remove and verify dropped ItemEntities across the full vertical column of each target chunk, including Soul Lanterns that have already fallen below the room slice.
+
 ## [Unreleased] — UnboundDungeon clearing completion gate (27 December 2026)
 
 - Correct the reset completion bug: unloaded target chunks must never be counted as processed. Clear target chunks sequentially (one loaded target chunk at a time), then verify all target block positions are air and no non-player entities remain before incrementing the completed counter. Keep the reset active and retry return teleport if it fails.

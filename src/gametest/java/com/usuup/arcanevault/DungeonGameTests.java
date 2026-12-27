@@ -424,11 +424,15 @@ public final class DungeonGameTests {
         BlockPos dropPos = helper.absolutePos(new BlockPos(4, 64, 4));
         ItemEntity drop = new ItemEntity(level, dropPos.getX() + 0.5D, dropPos.getY(),
                 dropPos.getZ() + 0.5D, new ItemStack(Items.DIAMOND));
+        ItemEntity fallenDrop = new ItemEntity(level, dropPos.getX() + 0.5D, 0.0D,
+                dropPos.getZ() + 0.5D, new ItemStack(Items.SOUL_LANTERN));
         level.addFreshEntity(drop);
+        level.addFreshEntity(fallenDrop);
         int chunkX = Math.floorDiv(dropPos.getX(), 16);
         int chunkZ = Math.floorDiv(dropPos.getZ(), 16);
         DungeonResetService.discardChunkEntitiesForGameTest(level, chunkX, chunkZ);
-        helper.assertTrue(!drop.isAlive(), "Loose item drops must be discarded when their Dungeon chunk is cleared.");
+        helper.assertTrue(!drop.isAlive() && !fallenDrop.isAlive(),
+                "Loose drops, including Soul Lanterns that fell below the room, must be discarded throughout the chunk column.");
         helper.succeed();
     }
 

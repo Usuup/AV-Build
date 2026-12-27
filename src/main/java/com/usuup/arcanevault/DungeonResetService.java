@@ -22,6 +22,7 @@ import net.minecraft.world.phys.AABB;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -47,12 +48,14 @@ public final class DungeonResetService {
         final int totalBlocks;
         final DungeonSavedData.ReturnLocation destination;
         final List<BlockPos> barrierPositions;
+        final Set<BlockPos> barrierPositionSet;
         ServerPlayer player;
         int chunkIndex, processedChunks, processedBlocks, elapsedTicks;
         ResetState(List<ChunkTask> chunks, int totalBlocks, ServerPlayer player,
                    DungeonSavedData.ReturnLocation destination, List<BlockPos> barrierPositions) {
             this.chunks = chunks; this.totalBlocks = totalBlocks; this.player = player;
             this.destination = destination; this.barrierPositions = List.copyOf(barrierPositions);
+            this.barrierPositionSet = new HashSet<>(barrierPositions);
         }
     }
     private DungeonResetService() { }
@@ -153,6 +156,7 @@ public final class DungeonResetService {
                 int y = DungeonGenerator.GRID_ORIGIN.getY() + task.positionIndex / plane;
                 task.positionIndex++;
                 BlockPos pos = new BlockPos(x, y, z);
+                if (reset.barrierPositionSet.contains(pos)) { budget--; continue; }
                 BlockEntity blockEntity = level.getBlockEntity(pos);
                 if (blockEntity instanceof Container container) container.clearContent();
                 if (!level.getBlockState(pos).isAir()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
@@ -177,6 +181,7 @@ public final class DungeonResetService {
                 int y = DungeonGenerator.GRID_ORIGIN.getY() + task.verifyPositionIndex / plane;
                 task.verifyPositionIndex++;
                 BlockPos pos = new BlockPos(x, y, z);
+                if (reset.barrierPositionSet.contains(pos)) { budget--; continue; }
                 if (!level.getBlockState(pos).isAir()) {
                     BlockEntity blockEntity = level.getBlockEntity(pos);
                     if (blockEntity instanceof Container container) container.clearContent();
@@ -190,7 +195,12 @@ public final class DungeonResetService {
 
             discardChunkEntities(level, task.x, task.z);
             AABB chunkArea = chunkArea(task.x, task.z);
-            if (!level.getEntities((Entity) null, chunkArea, candidate -> !(candidate instanceof Player)).isEmpty()) {
+            AABB itemArea = fullChunkArea(level, task.x, task.z);
+            boolean remainingItems = !level.getEntities((Entity) null, itemArea,
+                    candidate -> candidate instanceof ItemEntity).isEmpty();
+            boolean remainingEntities = !level.getEntities((Entity) null, chunkArea,
+                    candidate -> !(candidate instanceof Player) && !(candidate instanceof ItemEntity)).isEmpty();
+            if (remainingItems || remainingEntities) {
                 task.verifySliceIndex = 0;
                 task.verifyPositionIndex = 0;
                 task.entitiesCleared = false;
@@ -206,10 +216,16 @@ public final class DungeonResetService {
                 chunkZ * 16.0D + 16.0D);
     }
 
+    private static AABB fullChunkArea(ServerLevel level, int chunkX, int chunkZ) {
+        return new AABB(chunkX * 16.0D, level.getMinY(), chunkZ * 16.0D,
+                chunkX * 16.0D + 16.0D, level.getMaxY() + 1.0D, chunkZ * 16.0D + 16.0D);
+    }
+
     private static void discardChunkEntities(ServerLevel level, int chunkX, int chunkZ) {
         AABB area = chunkArea(chunkX, chunkZ);
-        // Remove loose drops explicitly, then discard other non-player entities in the room slice.
-        for (Entity entity : level.getEntities((Entity) null, area, candidate -> candidate instanceof ItemEntity)) entity.discard();
+        AABB itemArea = fullChunkArea(level, chunkX, chunkZ);
+        // Remove loose drops throughout the full vertical chunk column, including items below the room.
+        for (Entity entity : level.getEntities((Entity) null, itemArea, candidate -> candidate instanceof ItemEntity)) entity.discard();
         for (Entity entity : level.getEntities((Entity) null, area,
                 candidate -> !(candidate instanceof Player) && !(candidate instanceof ItemEntity))) entity.discard();
     }
