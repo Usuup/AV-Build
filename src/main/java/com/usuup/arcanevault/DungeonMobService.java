@@ -6,6 +6,10 @@ import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.TagKey;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
@@ -13,7 +17,9 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -28,6 +34,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
@@ -49,6 +56,8 @@ public final class DungeonMobService {
     private static final String LEVEL_BAND_PREFIX = "arcanevault_unbound_level_band_";
     private static final String RARITY_PREFIX = "arcanevault_unbound_rarity_";
     private static final String TRAIT_PREFIX = "arcanevault_unbound_trait_";
+    private static final TagKey<Enchantment> QUEST_GATED_ENCHANTMENTS = TagKey.create(
+            Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "quest_gated"));
     private static final int RARITY_ROLL_RANGE = 10_000;
     private static final double MAX_ATTRIBUTE_VALUE = 1_024.0D;
     private static final int[][] RARITY_WEIGHTS_BY_LEVEL_BAND = {
@@ -116,7 +125,10 @@ public final class DungeonMobService {
             for (ServerLevel level : server.getAllLevels()) {
                 if (!level.dimension().equals(DungeonDimensions.DUNGEON)) continue;
                 for (Entity entity : level.getAllEntities()) {
-                    if (entity instanceof Mob mob && isDungeonMob(mob)) tickRegeneration(mob);
+                    if (entity instanceof Mob mob && isDungeonMob(mob)) {
+                        tickRegeneration(mob);
+                        tickShieldGuard(mob);
+                    }
                 }
             }
         });
@@ -125,12 +137,9 @@ public final class DungeonMobService {
             clearVanillaLoot(target, drops);
         });
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
-            if (blocked || damageTaken <= 0.0F || !(entity instanceof ServerPlayer victim)
-                    || !(source.getEntity() instanceof Mob attacker)
-                    || source.getDirectEntity() != attacker
-                    || !isDungeonMob(attacker)
-                    || !attacker.entityTags().contains(TRAIT_PREFIX + "venomous")) return;
-            victim.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 0, false, true, true));
+            if (blocked || damageTaken <= 0.0F || !(source.getEntity() instanceof Mob attacker)
+                    || !isDungeonMob(attacker) || !hasTrait(attacker, Trait.VENOMOUS)) return;
+            entity.addEffect(venomousEffect(attacker));
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof Mob mob && mob.level() instanceof ServerLevel level
@@ -282,8 +291,8 @@ public final class DungeonMobService {
         setAttribute(mob, Attributes.KNOCKBACK_RESISTANCE, scaled.knockbackResistance());
         mob.setHealth(mob.getMaxHealth());
 
-        equipTierGear(mob, equipmentQualityIndex(level, rarity), random);
         for (Trait trait : traits) applyTrait(mob, trait);
+        equipRoleGear(mob, equipmentQualityIndex(level, rarity), rarity, random);
 
         mob.addTag(LEVEL_PREFIX + level);
         mob.addTag(LEVEL_BAND_PREFIX + levelBand(level));
@@ -362,17 +371,51 @@ public final class DungeonMobService {
 
     private static void applyTrait(Mob mob, Trait trait) {
         switch (trait) {
-            case SWIFT -> multiplyAttribute(mob, Attributes.MOVEMENT_SPEED, 1.15D);
-            case BRUTAL -> multiplyAttribute(mob, Attributes.ATTACK_DAMAGE, 1.25D);
+            case SWIFT -> multiplyAttribute(mob, Attributes.MOVEMENT_SPEED, swiftMultiplier(mob));
+            case BRUTAL -> {
+                multiplyAttribute(mob, Attributes.ATTACK_DAMAGE, 1.25D);
+                if (!isRangedSpecies(mob)) multiplyAttribute(mob, Attributes.MOVEMENT_SPEED, 0.90D);
+            }
             case RESILIENT -> addAttribute(mob, Attributes.ARMOR, 4.0D);
-            case VENOMOUS -> mob.addTag(TRAIT_PREFIX + "venomous");
-            case REGENERATION -> { }
+            case VENOMOUS, REGENERATION -> { }
             case UNSTOPPABLE -> {
                 AttributeInstance attribute = mob.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
                 if (attribute != null) attribute.setBaseValue(safeAttributeValue(Math.max(attribute.getBaseValue(), 0.75D), 0.0D, 1.0D));
             }
         }
         mob.addTag(TRAIT_PREFIX + trait.name().toLowerCase(Locale.ROOT));
+    }
+
+    private static double swiftMultiplier(Mob mob) {
+        if (mob.getType() == EntityTypes.SPIDER || mob.getType() == EntityTypes.CAVE_SPIDER) return 1.25D;
+        if (isRangedSpecies(mob)) return 1.10D;
+        if (mob.getType() == EntityTypes.WITHER_SKELETON) return 1.12D;
+        return 1.15D;
+    }
+
+    private static boolean isRangedSpecies(Mob mob) {
+        return mob.getType() == EntityTypes.SKELETON || mob.getType() == EntityTypes.STRAY
+                || mob.getType() == EntityTypes.BOGGED;
+    }
+
+    private static boolean supportsShield(Mob mob) {
+        return mob.getType() != EntityTypes.SPIDER && mob.getType() != EntityTypes.CAVE_SPIDER;
+    }
+
+    private static boolean hasTrait(Mob mob, Trait trait) {
+        return mob.entityTags().contains(TRAIT_PREFIX + trait.name().toLowerCase(Locale.ROOT));
+    }
+
+    private static MobEffectInstance venomousEffect(Mob attacker) {
+        if (attacker.getType() == EntityTypes.STRAY)
+            return new MobEffectInstance(MobEffects.SLOWNESS, 100, 1, false, true, true);
+        if (attacker.getType() == EntityTypes.WITHER_SKELETON)
+            return new MobEffectInstance(MobEffects.WITHER, 100, 0, false, true, true);
+        if (attacker.getType() == EntityTypes.CAVE_SPIDER)
+            return new MobEffectInstance(MobEffects.POISON, 160, 0, false, true, true);
+        if (attacker.getType() == EntityTypes.SPIDER)
+            return new MobEffectInstance(MobEffects.POISON, 100, 0, false, true, true);
+        return new MobEffectInstance(MobEffects.POISON, 80, 0, false, true, true);
     }
 
     private static void tickRegeneration(Mob mob) {
@@ -408,7 +451,7 @@ public final class DungeonMobService {
         if (isDungeonMob(entity)) drops.clear();
     }
 
-    private static void equipTierGear(Mob mob, int qualityIndex, RandomSource random) {
+    private static void equipRoleGear(Mob mob, int qualityIndex, Rarity rarity, RandomSource random) {
         net.minecraft.world.item.Item[] helmets = {Items.LEATHER_HELMET, Items.CHAINMAIL_HELMET, Items.IRON_HELMET,
                 Items.DIAMOND_HELMET, Items.NETHERITE_HELMET};
         net.minecraft.world.item.Item[] chest = {Items.LEATHER_CHESTPLATE, Items.CHAINMAIL_CHESTPLATE, Items.IRON_CHESTPLATE,
@@ -417,17 +460,83 @@ public final class DungeonMobService {
                 Items.DIAMOND_LEGGINGS, Items.NETHERITE_LEGGINGS};
         net.minecraft.world.item.Item[] boots = {Items.LEATHER_BOOTS, Items.CHAINMAIL_BOOTS, Items.IRON_BOOTS,
                 Items.DIAMOND_BOOTS, Items.NETHERITE_BOOTS};
-        int index = Math.max(0, Math.min(4, qualityIndex));
-        if (random.nextFloat() < 0.85F) mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(helmets[index]));
-        if (random.nextFloat() < 0.45F) mob.setItemSlot(EquipmentSlot.CHEST, new ItemStack(chest[index]));
-        if (random.nextFloat() < 0.35F) mob.setItemSlot(EquipmentSlot.LEGS, new ItemStack(legs[index]));
-        if (random.nextFloat() < 0.55F) mob.setItemSlot(EquipmentSlot.FEET, new ItemStack(boots[index]));
-        if (mob.getType() == EntityTypes.ZOMBIE || mob.getType() == EntityTypes.HUSK) {
-            net.minecraft.world.item.Item weapon = index >= 4 ? Items.NETHERITE_SWORD
-                    : index >= 3 ? Items.DIAMOND_SWORD : index >= 2 ? Items.IRON_SWORD : Items.STONE_SWORD;
+        boolean resilient = hasTrait(mob, Trait.RESILIENT);
+        boolean heavy = resilient || hasTrait(mob, Trait.UNSTOPPABLE) || hasTrait(mob, Trait.BRUTAL);
+        boolean light = !heavy && (hasTrait(mob, Trait.SWIFT) || hasTrait(mob, Trait.VENOMOUS));
+        int index = Math.max(0, Math.min(4, qualityIndex + (heavy ? 1 : light ? -1 : 0)));
+        float headChance = heavy ? 1.0F : light ? 0.60F : 0.85F;
+        float chestChance = heavy ? 0.90F : light ? 0.25F : 0.45F;
+        float legsChance = heavy ? 0.80F : light ? 0.20F : 0.35F;
+        float bootsChance = heavy ? 0.90F : light ? 0.45F : 0.55F;
+        if (resilient) headChance = chestChance = legsChance = bootsChance = 1.0F;
+        if (random.nextFloat() < headChance) mob.setItemSlot(EquipmentSlot.HEAD, new ItemStack(helmets[index]));
+        if (random.nextFloat() < chestChance) mob.setItemSlot(EquipmentSlot.CHEST, new ItemStack(chest[index]));
+        if (random.nextFloat() < legsChance) mob.setItemSlot(EquipmentSlot.LEGS, new ItemStack(legs[index]));
+        if (random.nextFloat() < bootsChance) mob.setItemSlot(EquipmentSlot.FEET, new ItemStack(boots[index]));
+
+        if (resilient && supportsShield(mob)) mob.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+
+        if (isRangedSpecies(mob)) {
+            mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+        } else if (mob.getType() == EntityTypes.ZOMBIE || mob.getType() == EntityTypes.HUSK
+                || mob.getType() == EntityTypes.WITHER_SKELETON) {
+            boolean axe = hasTrait(mob, Trait.BRUTAL) || hasTrait(mob, Trait.UNSTOPPABLE);
+            net.minecraft.world.item.Item weapon = axe
+                    ? index >= 4 ? Items.NETHERITE_AXE : index >= 3 ? Items.DIAMOND_AXE
+                    : index >= 2 ? Items.IRON_AXE : Items.STONE_AXE
+                    : index >= 4 ? Items.NETHERITE_SWORD : index >= 3 ? Items.DIAMOND_SWORD
+                    : index >= 2 ? Items.IRON_SWORD : Items.STONE_SWORD;
             mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(weapon));
         }
+
+        if (mob.level() instanceof ServerLevel level) {
+            List<Holder<Enchantment>> eligible = eligibleDungeonEnchantments(level);
+            int enchantmentPower = 8 + qualityIndex * 5 + rarity.ordinal() * 4
+                    + (hasTrait(mob, Trait.BRUTAL) ? 5 : 0);
+            for (EquipmentSlot slot : EquipmentSlot.values()) {
+                ItemStack stack = mob.getItemBySlot(slot);
+                if (stack != null && !stack.isEmpty()) enchantEquipment(stack, enchantmentPower, random, eligible);
+            }
+        }
         for (EquipmentSlot slot : EquipmentSlot.values()) mob.setDropChance(slot, 0.0F);
+    }
+
+    private static List<Holder<Enchantment>> eligibleDungeonEnchantments(ServerLevel level) {
+        return level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).listElements()
+                .filter(holder -> holder.unwrapKey().map(key -> {
+                    String namespace = key.identifier().getNamespace();
+                    return namespace.equals("minecraft") || namespace.equals(ArcaneVault.MOD_ID);
+                }).orElse(false))
+                .filter(holder -> !holder.is(QUEST_GATED_ENCHANTMENTS))
+                .map(holder -> (Holder<Enchantment>) holder)
+                .toList();
+    }
+
+    private static void enchantEquipment(ItemStack stack, int enchantmentPower, RandomSource random,
+                                         List<Holder<Enchantment>> eligible) {
+        List<EnchantmentInstance> selected = EnchantmentHelper.selectEnchantment(
+                random, stack, enchantmentPower, eligible.stream());
+        for (EnchantmentInstance enchantment : selected)
+            stack.enchant(enchantment.enchantment(), enchantment.level());
+    }
+
+    private static void tickShieldGuard(Mob mob) {
+        ItemStack offhand = mob.getItemBySlot(EquipmentSlot.OFFHAND);
+        boolean usingShield = mob.isUsingItem() && mob.getUseItem().is(Items.SHIELD);
+        if (offhand == null || !offhand.is(Items.SHIELD)) {
+            if (usingShield) mob.stopUsingItem();
+            return;
+        }
+        LivingEntity target = mob.getTarget();
+        if (target == null || !target.isAlive() || mob.distanceToSqr(target) > 25.0D) {
+            if (usingShield) mob.stopUsingItem();
+            return;
+        }
+        mob.lookAt(target, 30.0F, 30.0F);
+        if (!usingShield) {
+            if (mob.isUsingItem()) mob.stopUsingItem();
+            mob.startUsingItem(InteractionHand.OFF_HAND);
+        }
     }
 
     private static void dropUpgradeMaterial(ServerLevel level, Mob mob) {
@@ -655,6 +764,25 @@ public final class DungeonMobService {
         applyTrait(mob, Trait.valueOf(trait.toUpperCase(Locale.ROOT)));
     }
     static void tickRegenerationForGameTest(Mob mob) { applyRegenerationHeal(mob); }
+    static void tickShieldGuardForGameTest(Mob mob) { tickShieldGuard(mob); }
+    static void equipRoleGearForGameTest(Mob mob, int qualityIndex, String rarity, RandomSource random) {
+        equipRoleGear(mob, qualityIndex, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), random);
+    }
+    static boolean isQuestGatedEnchantmentForGameTest(ServerLevel level, String namespace, String path) {
+        ResourceKey<Enchantment> key = ResourceKey.create(Registries.ENCHANTMENT,
+                Identifier.fromNamespaceAndPath(namespace, path));
+        return level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).get(key)
+                .map(holder -> holder.is(QUEST_GATED_ENCHANTMENTS)).orElse(false);
+    }
+    static boolean equipmentHasQuestGatedEnchantForGameTest(Mob mob) {
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStack stack = mob.getItemBySlot(slot);
+            if (stack == null || stack.isEmpty()) continue;
+            ItemEnchantments enchantments = EnchantmentHelper.getEnchantmentsForCrafting(stack);
+            if (enchantments.keySet().stream().anyMatch(holder -> holder.is(QUEST_GATED_ENCHANTMENTS))) return true;
+        }
+        return false;
+    }
     static boolean shouldReplaceVanillaLootForGameTest(Mob mob) { return isDungeonMob(mob); }
     static void clearVanillaLootForGameTest(Mob mob, List<ItemStack> drops) { clearVanillaLoot(mob, drops); }
     static boolean isVenomousForGameTest(Mob mob) { return mob.entityTags().contains(TRAIT_PREFIX + "venomous"); }

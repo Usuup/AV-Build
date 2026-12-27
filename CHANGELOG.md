@@ -1,3 +1,13 @@
+## 3.0.0-A39 — UnboundDungeon role equipment, shield guard, and quest-gated enchantment filtering (27 December 2026)
+
+- Replace generic armor/sword equipment with species-aware role loadouts and trait-driven light/heavy armor adjustments.
+- Preserve vanilla Bow AI for Skeleton, Stray, and Bogged; melee species receive swords or axes according to Brutal/Unstoppable traits.
+- Add real offhand Shield equipment for Resilient profiles that support blocking, with server-side guard behavior and frontal damage-blocking GameTest.
+- Add vanilla + ArcaneVault enchantment selection for equipped items.
+- Add the explicit `arcanevault:quest_gated` enchantment tag and exclude its entries from mob equipment generation.
+- Make Venomous effects species-aware and projectile-capable: Poison for most species, Slowness for Stray, Wither for Wither Skeleton.
+- Add GameTests for equipment roles, actual Shield blocking, ranged Bow path preservation, and quest-gated enchantment exclusion.
+
 ## 3.0.0-A38 — UnboundDungeon Level, Rarity, scaling, and identity foundation (27 December 2026)
 
 - Replace the legacy Elite chance/name model with the approved six Rarity Tiers and Level-band weighted distributions.

@@ -197,6 +197,7 @@ jobs:
             6fade65c10c575a81ca10c610d780776b5d5d96d) ;;
             f19bf198d8ccbe0fc3b9e87aa1c793e26d3d8a3e) ;;
             5e314aa0c83b5cf7867954256ed2be5ee2cc572c) ;;
+            a227e2b8820be4faa51d08870f42f9cfc52ef80e) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract
@@ -233,6 +234,12 @@ jobs:
           grep -Fq 'SAFE_PLAYER_DISTANCE = 12' "$MOBS"
           grep -Fq 'LootTableEvents.MODIFY_DROPS' "$MOBS"
           grep -Fq 'MobEffects.POISON' "$MOBS"
+          grep -Fq 'QUEST_GATED_ENCHANTMENTS' "$MOBS"
+          grep -Fq 'EnchantmentHelper.selectEnchantment' "$MOBS"
+          grep -Fq 'startUsingItem(InteractionHand.OFF_HAND)' "$MOBS"
+          grep -Fq 'tickShieldGuard' "$MOBS"
+          grep -Fq '"arcanevault:oathstrike"' src/main/resources/data/arcanevault/tags/enchantment/quest_gated.json
+          grep -Fq '"arcanevault:oathvolley"' src/main/resources/data/arcanevault/tags/enchantment/quest_gated.json
           grep -Fq 'SWIFT("Swift")' "$MOBS"
           grep -Fq 'BRUTAL("Brutal")' "$MOBS"
           grep -Fq 'RESILIENT("Resilient")' "$MOBS"
@@ -259,6 +266,8 @@ jobs:
           grep -Fq 'dungeonCreepersAreNotInTheSpawnRosterOrCleanupPass' "$TESTS"
           grep -Fq 'dungeonMobCapIncreasesWithHighestActiveDepth' "$TESTS"
           grep -Fq 'dungeonEliteTraitsApplyTheirSixApprovedEffects' "$TESTS"
+          grep -Fq 'dungeonRoleEquipmentUsesRealShieldBlockingAndPreservesRangedAI' "$TESTS"
+          grep -Fq 'dungeonQuestGatedEnchantmentsAreExcludedFromMobEquipment' "$TESTS"
           grep -Fq 'dungeonResetBarrierEnclosesTheFullThreeByThreeSpawnCore' "$TESTS"
           grep -Fq 'dungeonDepthAwardsPointsFromTravelAndUsesApprovedCurve' "$TESTS"
           grep -Fq 'dungeonDepthResetsOnExitAndKeepsMarketplaceMultiplier' "$TESTS"

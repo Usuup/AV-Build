@@ -817,6 +817,66 @@ public final class DungeonGameTests {
     }
 
     @GameTest
+    public void dungeonRoleEquipmentUsesRealShieldBlockingAndPreservesRangedAI(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
+        ServerPlayer attacker = helper.makeMockServerPlayerInLevel();
+        Mob zombie = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(zombie != null, "The resilient Zombie fixture must spawn.");
+        attacker.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 2.5D);
+        DungeonMobService.applyTraitForGameTest(zombie, "RESILIENT");
+        DungeonMobService.equipRoleGearForGameTest(zombie, 3, "EPIC", level.getRandom());
+        helper.assertTrue(zombie.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD)
+                        && !zombie.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
+                        && !zombie.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
+                        && !zombie.getItemBySlot(EquipmentSlot.LEGS).isEmpty()
+                        && !zombie.getItemBySlot(EquipmentSlot.FEET).isEmpty(),
+                "Resilient profiles must equip full armor and a real offhand Shield.");
+        zombie.setTarget(attacker);
+        zombie.lookAt(attacker, 30.0F, 30.0F);
+        DungeonMobService.tickShieldGuardForGameTest(zombie);
+        helper.assertTrue(zombie.isBlocking() && zombie.getUseItem().is(Items.SHIELD),
+                "The shield guard AI must actively use the offhand Shield when a target is in guard range.");
+        float healthBefore = zombie.getHealth();
+        zombie.hurt(level.damageSources().playerAttack(attacker), 5.0F);
+        helper.assertTrue(zombie.getHealth() == healthBefore,
+                "A frontal melee hit must be blocked by the actively used Shield.");
+
+        Mob skeleton = EntityTypes.SKELETON.spawn(level, pos.offset(3, 0, 0),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(skeleton != null, "The ranged Skeleton fixture must spawn.");
+        DungeonMobService.applyTraitForGameTest(skeleton, "BRUTAL");
+        DungeonMobService.equipRoleGearForGameTest(skeleton, 3, "EPIC", level.getRandom());
+        helper.assertTrue(skeleton.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.BOW),
+                "Skeleton-family mobs must keep their vanilla Bow attack path for Brutal ranged profiles.");
+
+        Mob spider = EntityTypes.SPIDER.spawn(level, pos.offset(6, 0, 0),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(spider != null, "The Spider fixture must spawn.");
+        DungeonMobService.applyTraitForGameTest(spider, "RESILIENT");
+        DungeonMobService.equipRoleGearForGameTest(spider, 3, "EPIC", level.getRandom());
+        helper.assertTrue(!spider.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD),
+                "Spider-family profiles must not receive a Shield without an authored blocking profile.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonQuestGatedEnchantmentsAreExcludedFromMobEquipment(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        helper.assertTrue(DungeonMobService.isQuestGatedEnchantmentForGameTest(level, "arcanevault", "oathstrike")
+                        && DungeonMobService.isQuestGatedEnchantmentForGameTest(level, "arcanevault", "oathvolley"),
+                "Oathstrike and Oathvolley must be registered in the explicit quest-gated enchantment tag.");
+        BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
+        Mob zombie = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(zombie != null, "The equipment enchantment fixture must spawn.");
+        DungeonMobService.applyTraitForGameTest(zombie, "BRUTAL");
+        DungeonMobService.equipRoleGearForGameTest(zombie, 4, "MYTHIC", level.getRandom());
+        helper.assertTrue(!DungeonMobService.equipmentHasQuestGatedEnchantForGameTest(zombie),
+                "No equipped item may receive a quest-gated enchantment.");
+        helper.succeed();
+    }
+
+    @GameTest
     public void dungeonTraitCombinationIdentityUsesEveryAssignedTrait(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
