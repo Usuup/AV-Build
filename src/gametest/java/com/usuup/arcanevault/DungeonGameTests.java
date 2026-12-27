@@ -833,12 +833,12 @@ public final class DungeonGameTests {
                         && !zombie.getItemBySlot(EquipmentSlot.FEET).isEmpty(),
                 "Resilient profiles must equip full armor and a real offhand Shield.");
         zombie.setNoAi(true);
-        zombie.setTarget(attacker);
-        zombie.lookAt(attacker, 30.0F, 30.0F);
-        helper.assertTrue(zombie.getTarget() == attacker && attacker.isAlive()
+        zombie.setTarget(guardTarget);
+        zombie.lookAt(guardTarget, 30.0F, 30.0F);
+        helper.assertTrue(zombie.getTarget() == guardTarget && guardTarget.isAlive()
                         && zombie.getItemInHand(net.minecraft.world.InteractionHand.OFF_HAND).is(Items.SHIELD)
-                        && zombie.distanceToSqr(attacker) <= 25.0D,
-                "Shield test preconditions must include a live nearby target and an accessible offhand Shield: "
+                        && zombie.distanceToSqr(guardTarget) <= 25.0D,
+                "Shield test preconditions must include a live hostile target and an accessible offhand Shield: "
                         + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
         DungeonMobService.tickShieldGuardForGameTest(zombie);
         helper.assertTrue(zombie.isUsingItem() && zombie.getUseItem().is(Items.SHIELD),

@@ -1,3 +1,9 @@
+## 3.0.0-A42 — Use a valid hostile target in Shield guard GameTest (27 December 2026)
+
+- Replace the mock player as the Zombie's AI target with a live, stationary Spider hostile target accepted by vanilla Mob targeting.
+- Keep the mock player as the frontal melee damage source so the test still verifies real player-attack blocking.
+- Preserve diagnostic preconditions, vanilla block delay, and actual health-loss assertion.
+
 ## 3.0.0-A41 — Diagnose Resilient Shield guard activation (27 December 2026)
 
 - Add targeted GameTest diagnostics for the Resilient Shield guard: equipped offhand, accessible hand stack, target validity, distance, active use state, and current use item.
