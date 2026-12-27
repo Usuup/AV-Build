@@ -265,15 +265,11 @@ public final class RiftvaultGameTests implements CustomTestMethodInvoker {
     @GameTest
     public void groundItemClumpRaycastFindsEveryVisibleItemWithin64Blocks(GameTestHelper h) {
         ServerLevel level = h.getLevel();
-        BlockPos origin = h.absolutePos(new BlockPos(320, 1, 320));
-        level.getChunk(Math.floorDiv(origin.getX(), 16), Math.floorDiv(origin.getZ(), 16));
+        BlockPos origin = h.absolutePos(new BlockPos(1, 1, 1));
         ServerPlayer player = createSurvivalServerPlayer(h);
         player.setPos(origin.getX() + 0.5D, origin.getY() + 1.0D, origin.getZ() + 0.5D);
         player.setYRot(90.0F);
         player.setXRot(0.0F);
-        // Isolate the assertion from ItemEntities left by other GameTests in the shared test dimension.
-        level.getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(64.0D))
-                .forEach(ItemEntity::discard);
 
         ItemEntity pile = new ItemEntity(level, player.getX(), player.getY() + 1.5D,
                 player.getZ() + 5.5D, new ItemStack(Items.DIAMOND, 64));
