@@ -200,8 +200,8 @@ public final class DungeonGameTests {
         BlockPos raw = helper.absolutePos(new BlockPos(0, 1, 0));
         int roomCellX = Math.floorDiv(raw.getX() - DungeonGenerator.GRID_ORIGIN.getX(), DungeonGenerator.CELL_SIZE);
         int roomCellZ = Math.floorDiv(raw.getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), DungeonGenerator.CELL_SIZE);
-        BlockPos origin = new BlockPos(DungeonGenerator.GRID_ORIGIN.getX() + roomCellX * DungeonGenerator.CELL_SIZE,
-                raw.getY(), DungeonGenerator.GRID_ORIGIN.getZ() + roomCellZ * DungeonGenerator.CELL_SIZE);
+        BlockPos origin = new BlockPos(DungeonGenerator.GRID_ORIGIN.getX() + roomCellX * DungeonGenerator.CELL_SIZE - 4,
+                raw.getY(), DungeonGenerator.GRID_ORIGIN.getZ() + roomCellZ * DungeonGenerator.CELL_SIZE - 4);
         ServerPlayer testPlayer = helper.makeMockServerPlayerInLevel();
         testPlayer.setPos(origin.getX() + 4.5D, origin.getY() + 1.0D, origin.getZ() + 4.5D);
         for (int x = 0; x < DungeonGenerator.CELL_SIZE; x++) {
@@ -231,7 +231,8 @@ public final class DungeonGameTests {
         var roomMobs = level.getEntities((Entity) null, roomBounds,
                 entity -> entity instanceof Mob mob && mob.getCustomName() != null);
         helper.assertTrue(spawned == 1 && roomMobs.size() == 1,
-                "A mob group must spawn in the radius-four outer ring because every closer room is inside the 24-block safety radius.");
+                "A mob group must spawn in the radius-four outer ring; spawned=" + spawned + ", found=" + roomMobs.size()
+                        + ", player=" + testPlayer.position() + ", outer=" + outerEast);
         for (Entity entity : roomMobs) {
             helper.assertTrue(DungeonMobService.isSupportedMobTypeForGameTest(entity.getType()),
                     "Only the eight owner-approved Dungeon mob types may spawn.");
@@ -574,8 +575,8 @@ public final class DungeonGameTests {
         BlockPos raw = helper.absolutePos(new BlockPos(0, 0, 0));
         int cellX = Math.floorDiv(raw.getX() - DungeonGenerator.GRID_ORIGIN.getX(), DungeonGenerator.CELL_SIZE);
         int cellZ = Math.floorDiv(raw.getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), DungeonGenerator.CELL_SIZE);
-        BlockPos center = DungeonGenerator.GRID_ORIGIN.offset(cellX * DungeonGenerator.CELL_SIZE, 0,
-                cellZ * DungeonGenerator.CELL_SIZE);
+        BlockPos center = new BlockPos(DungeonGenerator.GRID_ORIGIN.getX() + cellX * DungeonGenerator.CELL_SIZE - 4,
+                raw.getY(), DungeonGenerator.GRID_ORIGIN.getZ() + cellZ * DungeonGenerator.CELL_SIZE - 4);
         BlockPos east = DungeonGenerator.GRID_ORIGIN.offset((cellX + 4) * DungeonGenerator.CELL_SIZE, 0,
                 cellZ * DungeonGenerator.CELL_SIZE);
         BlockPos south = DungeonGenerator.GRID_ORIGIN.offset(cellX * DungeonGenerator.CELL_SIZE, 0,
