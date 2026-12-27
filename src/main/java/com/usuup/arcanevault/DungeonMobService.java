@@ -125,11 +125,14 @@ public final class DungeonMobService {
 
     public static void register() {
         ServerTickEvents.START_SERVER_TICK.register(server -> spawnedThisTick = 0);
+        ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
+                !shouldBlockDungeonFriendlyFire(entity, source));
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             for (ServerLevel level : server.getAllLevels()) {
                 if (!level.dimension().equals(DungeonDimensions.DUNGEON)) continue;
                 for (Entity entity : level.getAllEntities()) {
                     if (entity instanceof Mob mob && isDungeonMob(mob)) {
+                        clearFriendlyDungeonTarget(mob);
                         tickRegeneration(mob);
                         tickShieldGuard(mob);
                     }
@@ -454,6 +457,21 @@ public final class DungeonMobService {
         if (direct instanceof Mob mob) return mob;
         if (direct instanceof Projectile projectile && projectile.getOwner() instanceof Mob owner) return owner;
         return null;
+    }
+
+    private static boolean shouldBlockDungeonFriendlyFire(LivingEntity victim,
+                                                           net.minecraft.world.damagesource.DamageSource source) {
+        return shouldBlockDungeonFriendlyFire(victim, resolveDungeonAttacker(source));
+    }
+
+    private static boolean shouldBlockDungeonFriendlyFire(LivingEntity victim, Mob attacker) {
+        return isDungeonMob(victim) && attacker != null && isDungeonMob(attacker);
+    }
+
+    private static void clearFriendlyDungeonTarget(Mob mob) {
+        if (mob != null && mob.getTarget() instanceof Mob target && isDungeonMob(target)) {
+            mob.setTarget(null);
+        }
     }
 
     private static void applyVenomousDamageEffect(LivingEntity victim, Entity causing, Entity direct,
@@ -1000,6 +1018,10 @@ public final class DungeonMobService {
     static Mob resolveDungeonAttackerForGameTest(Entity causing, Entity direct) {
         return resolveDungeonAttacker(causing, direct);
     }
+    static boolean shouldBlockDungeonFriendlyFireForGameTest(LivingEntity victim, Entity causing, Entity direct) {
+        return shouldBlockDungeonFriendlyFire(victim, resolveDungeonAttacker(causing, direct));
+    }
+    static void clearFriendlyDungeonTargetForGameTest(Mob mob) { clearFriendlyDungeonTarget(mob); }
     static void markDungeonMobForGameTest(Mob mob) { mob.addTag(APPLIED_TAG); }
     static void applyVenomousDamageForGameTest(LivingEntity victim, Entity causing, Entity direct,
                                                 float damageTaken, boolean blocked) {

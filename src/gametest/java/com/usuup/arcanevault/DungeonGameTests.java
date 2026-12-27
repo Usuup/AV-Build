@@ -793,6 +793,38 @@ public final class DungeonGameTests {
     }
 
     @GameTest
+    public void dungeonMobsCannotDamageOrTargetOtherDungeonMobs(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
+        Mob attacker = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob victim = EntityTypes.SKELETON.spawn(level, pos.offset(3, 0, 0),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob ordinaryMob = EntityTypes.ZOMBIE.spawn(level, pos.offset(6, 0, 0),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(attacker != null && victim != null && ordinaryMob != null,
+                "Friendly-fire fixtures must spawn.");
+        DungeonMobService.markDungeonMobForGameTest(attacker);
+        DungeonMobService.markDungeonMobForGameTest(victim);
+
+        helper.assertTrue(DungeonMobService.shouldBlockDungeonFriendlyFireForGameTest(victim, attacker, null),
+                "A managed Dungeon mob must not damage another managed Dungeon mob.");
+        helper.assertTrue(!DungeonMobService.shouldBlockDungeonFriendlyFireForGameTest(victim, ordinaryMob, null),
+                "An ordinary non-Dungeon mob must not be classified as Dungeon friendly fire.");
+        helper.assertTrue(!DungeonMobService.shouldBlockDungeonFriendlyFireForGameTest(ordinaryMob, attacker, null),
+                "Dungeon mobs may still damage valid non-Dungeon targets.");
+
+        attacker.setTarget(victim);
+        DungeonMobService.clearFriendlyDungeonTargetForGameTest(attacker);
+        helper.assertTrue(attacker.getTarget() == null,
+                "A managed Dungeon mob must drop a target that is another managed Dungeon mob.");
+        attacker.setTarget(ordinaryMob);
+        DungeonMobService.clearFriendlyDungeonTargetForGameTest(attacker);
+        helper.assertTrue(attacker.getTarget() == ordinaryMob,
+                "A managed Dungeon mob must retain valid non-Dungeon targets.");
+        helper.succeed();
+    }
+
+    @GameTest
     public void dungeonMobTierLevelScaleStatsAndVanillaGear(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
