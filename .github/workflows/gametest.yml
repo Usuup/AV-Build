@@ -24,6 +24,7 @@ jobs:
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
           case "$UPSTREAM" in
+            7b248d71304b08078d9314d2f12c3414750d2a25) ;;
             ea12524ca948b317a8f62b60e526e43e375b6855) ;;
             7209412420d0e30302454255bfea8bfe89cbd678) ;;
             a3462d80b43c03f8e4ee1147200ca947c63d14c5) ;;
