@@ -49,6 +49,7 @@ public final class DungeonSavedData extends SavedData {
             Codec.LONG.optionalFieldOf("session_seed", 0L).forGetter(data -> data.sessionSeed),
             Codec.BOOL.optionalFieldOf("session_occupied", false).forGetter(data -> data.sessionOccupied),
             Codec.BOOL.optionalFieldOf("spawn_room_initialized", false).forGetter(data -> data.spawnRoomInitialized),
+            Codec.BOOL.optionalFieldOf("spawn_core_initialized", false).forGetter(data -> data.spawnCoreInitialized),
             Codec.list(UUID_CODEC).optionalFieldOf("active_players", java.util.List.of())
                     .forGetter(data -> java.util.List.copyOf(data.activePlayers)),
             STAMPS_CODEC.optionalFieldOf("cell_session_stamps", Map.of()).forGetter(data -> Map.copyOf(data.cellSessionStamps)),
@@ -56,8 +57,8 @@ public final class DungeonSavedData extends SavedData {
                     .forGetter(data -> Map.copyOf(data.returnLocations)),
             DEPTH_CODEC.optionalFieldOf("player_depth", Map.of()).forGetter(data -> Map.copyOf(data.playerDepth)),
             Codec.BOOL.optionalFieldOf("rooms_generated", false).forGetter(data -> false)
-    ).apply(instance, (platform, id, seed, occupied, spawnRoom, players, stamps, locations, depths, legacyGenerated) ->
-            new DungeonSavedData(platform, id, seed, occupied, spawnRoom, players, stamps, locations, depths, legacyGenerated)));
+    ).apply(instance, (platform, id, seed, occupied, spawnRoom, spawnCore, players, stamps, locations, depths, legacyGenerated) ->
+            new DungeonSavedData(platform, id, seed, occupied, spawnRoom, spawnCore, players, stamps, locations, depths, legacyGenerated)));
 
     public static final SavedDataType<DungeonSavedData> TYPE = new SavedDataType<>(
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon_state"),
@@ -71,16 +72,17 @@ public final class DungeonSavedData extends SavedData {
     private long sessionSeed;
     private boolean sessionOccupied;
     private boolean spawnRoomInitialized;
+    private boolean spawnCoreInitialized;
     private final Set<UUID> activePlayers = new HashSet<>();
     private final Map<Long, Long> cellSessionStamps = new HashMap<>();
     private final Map<String, ReturnLocation> returnLocations = new HashMap<>();
     private final Map<String, Integer> playerDepth = new HashMap<>();
 
     public DungeonSavedData() {
-        this(false, 0L, ThreadLocalRandom.current().nextLong(), false, false, Set.of(), Map.of(), Map.of(), Map.of(), false);
+        this(false, 0L, ThreadLocalRandom.current().nextLong(), false, false, false, Set.of(), Map.of(), Map.of(), Map.of(), false);
     }
 
-    private DungeonSavedData(boolean platform, long id, long seed, boolean occupied, boolean spawnRoom,
+    private DungeonSavedData(boolean platform, long id, long seed, boolean occupied, boolean spawnRoom, boolean spawnCore,
                              java.util.Collection<UUID> players, Map<Long, Long> stamps,
                              Map<String, ReturnLocation> locations, Map<String, Integer> depths, boolean legacyGenerated) {
         arrivalPlatformInitialized = platform;
@@ -88,6 +90,7 @@ public final class DungeonSavedData extends SavedData {
         sessionSeed = seed == 0L ? ThreadLocalRandom.current().nextLong() : seed;
         sessionOccupied = occupied;
         spawnRoomInitialized = spawnRoom;
+        spawnCoreInitialized = spawnCore;
         if (players != null) activePlayers.addAll(players);
         if (stamps != null) cellSessionStamps.putAll(stamps);
         if (locations != null) returnLocations.putAll(locations);
@@ -113,9 +116,17 @@ public final class DungeonSavedData extends SavedData {
     public long sessionId() { return sessionId; }
     public long sessionSeed() { return sessionSeed; }
     public boolean isSessionOccupied() { return sessionOccupied; }
-    public boolean isSpawnRoomInitialized() { return spawnRoomInitialized; }
+    public boolean isSpawnRoomInitialized() { return spawnCoreInitialized; }
+    public boolean isLegacySpawnRoomInitialized() { return spawnRoomInitialized; }
     public void markSpawnRoomInitialized() {
-        if (!spawnRoomInitialized) { spawnRoomInitialized = true; setDirty(); }
+        if (!spawnRoomInitialized || !spawnCoreInitialized) {
+            spawnRoomInitialized = true;
+            spawnCoreInitialized = true;
+            setDirty();
+        }
+    }
+    public boolean isPermanentSpawnCell(int cellX, int cellZ) {
+        return spawnCoreInitialized && cellX >= -1 && cellX <= 1 && cellZ >= -1 && cellZ <= 1;
     }
 
     /** Marks occupancy only when the value changes, avoiding dirty writes on every tick. */
@@ -135,7 +146,16 @@ public final class DungeonSavedData extends SavedData {
 
     public Set<UUID> activePlayers() { return Set.copyOf(activePlayers); }
     public Map<Long, Long> cellSessionStamps() { return Map.copyOf(cellSessionStamps); }
-    public long cellStamp(int cellX, int cellZ) { return cellSessionStamps.getOrDefault(packCell(cellX, cellZ), Long.MIN_VALUE); }
+    public long cellStamp(int cellX, int cellZ) {
+        return isPermanentSpawnCell(cellX, cellZ) ? sessionId
+                : cellSessionStamps.getOrDefault(packCell(cellX, cellZ), Long.MIN_VALUE);
+    }
+    public void removeCellStamps(Set<Long> cells) {
+        if (cells == null || cells.isEmpty()) return;
+        boolean changed = false;
+        for (long key : cells) changed |= cellSessionStamps.remove(key) != null;
+        if (changed) setDirty();
+    }
 
     public boolean addActivePlayer(UUID playerId) {
         if (playerId == null || !activePlayers.add(playerId)) return false;
@@ -164,10 +184,12 @@ public final class DungeonSavedData extends SavedData {
     }
 
     public void stampCell(int cellX, int cellZ) {
+        if (isPermanentSpawnCell(cellX, cellZ)) return;
         long key = packCell(cellX, cellZ);
         if (!Long.valueOf(sessionId).equals(cellSessionStamps.put(key, sessionId))) setDirty();
     }
     public void markCellStale(int cellX, int cellZ) {
+        if (isPermanentSpawnCell(cellX, cellZ)) return;
         long staleSession = sessionId - 1L;
         long key = packCell(cellX, cellZ);
         if (!Long.valueOf(staleSession).equals(cellSessionStamps.put(key, staleSession))) setDirty();

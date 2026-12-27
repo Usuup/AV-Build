@@ -1,3 +1,13 @@
+## 3.0.0-A31 — UnboundDungeon reset and spawn-core optimization (27 December 2026)
+
+- Clear only currently loaded Dungeon chunk slices during last-player reset; never force-load distant chunks. Keep incomplete cells stale for lazy cleanup when their chunks are next loaded.
+- Retire generation stamps only after every chunk intersecting a cell has been cleared, preventing the same explored area from being queued and rebuilt on every leave/re-enter cycle.
+- Raise the reset work budget to 16,384 block positions per tick and reduce progress HUD synchronization to twice per second.
+- Expand the permanent arrival area from one Normal Room to a protected 3×3 Normal Room core. Existing worlds preserve their original center room and add the eight surrounding rooms during migration.
+- Randomly rotate every generated room and every permanent Normal Room using vanilla structure-template rotation transforms; authored NBT templates remain unchanged.
+- Cache player chunk positions so the 20-chunk generation discovery scan runs only when a player changes chunk, while chunk-load callbacks continue to discover newly loaded areas.
+- Add GameTests for the 3×3 spawn core, permanent cell stamps, reset budget, and reset-cell retirement.
+
 ## [Unreleased] — UnboundDungeon mob ecosystem and Depth progression (27 December 2026)
 
 - Add a 50-per-active-player hostile mob cap, loaded-room capacity scaling, a four-spawn-per-tick budget, and 3×3 center/cardinal/diagonal room caps with overflow spillover.

@@ -106,6 +106,26 @@ public final class DungeonGameTests {
         helper.succeed();
     }
 
+    @GameTest
+    public void dungeonPermanentSpawnCoreContainsNineNormalRooms(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        loadGroupChunks(level, -2, -2);
+        loadGroupChunks(level, -2, 0);
+        loadGroupChunks(level, 0, -2);
+        loadGroupChunks(level, 0, 0);
+        helper.assertTrue(DungeonGenerator.ensureStaticSpawnRoom(level),
+                "The permanent 3x3 Normal Room spawn core must be placeable.");
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+            BlockPos roomOrigin = DungeonGenerator.GRID_ORIGIN.offset(x * 9 - 4, 0, z * 9 - 4);
+            helper.assertTrue(level.getBlockState(roomOrigin).isSolidRender()
+                            && DungeonGenerator.isStaticSpawnRoomPosition(roomOrigin),
+                    "Every cell in the 3x3 spawn core must contain a protected Normal Room.");
+        }
+        helper.assertTrue(!DungeonGenerator.isStaticSpawnRoomPosition(new BlockPos(14, 64, 0)),
+                "Rooms immediately outside the 3x3 core must remain eligible for normal generation and reset.");
+        helper.succeed();
+    }
+
     @GameTest(maxTicks = 1200)
     public void dungeonGeneratorBuildsArrivalRoomAcrossMultipleTicks(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -471,6 +491,8 @@ public final class DungeonGameTests {
                 "An unloaded reset target must never be counted as processed.");
         helper.assertTrue(DungeonResetService.chunkReadyForResetForGameTest(true),
                 "Only a loaded target chunk may enter the clearing and verification pass.");
+        helper.assertTrue(DungeonResetService.clearBudgetForGameTest() >= 16384,
+                "The reset block-position budget must be raised to reduce long clearing sessions.");
         helper.succeed();
     }
 
@@ -585,6 +607,22 @@ public final class DungeonGameTests {
                 "Creepers must be excluded from room spawns and discarded by the Dungeon safety pass.");
         helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 7,
                 "Only the seven approved vanilla zombie, skeleton, and spider variants may spawn.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonCompletedCellStampsCanBeRetiredWithoutTouchingSpawnCore(GameTestHelper helper) {
+        DungeonSavedData data = DungeonSavedData.get(helper.getLevel());
+        data.markSpawnRoomInitialized();
+        data.stampCell(4, 4);
+        helper.assertTrue(data.cellStamp(0, 0) == data.sessionId()
+                        && data.cellStamp(4, 4) == data.sessionId(),
+                "The permanent spawn core and newly generated cells must both be considered current.");
+        data.removeCellStamps(Set.of(DungeonSavedData.packCell(4, 4)));
+        helper.assertTrue(data.cellStamp(4, 4) != data.sessionId()
+                        && data.cellStamp(0, 0) == data.sessionId()
+                        && !data.cellSessionStamps().containsKey(DungeonSavedData.packCell(4, 4)),
+                "Completed reset cells must be retired while the permanent spawn core stays current.");
         helper.succeed();
     }
 

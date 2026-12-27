@@ -27,6 +27,7 @@ public final class DungeonGenerationQueue {
         final Map<Long, PendingGroup> pending = new HashMap<>();
         GroupWork active;
         long observedSessionId = Long.MIN_VALUE;
+        final Map<java.util.UUID, Long> lastDiscoveryChunk = new HashMap<>();
         boolean resetLocked;
     }
     private static final Map<ServerLevel, QueueState> STATES = new java.util.WeakHashMap<>();
@@ -58,6 +59,7 @@ public final class DungeonGenerationQueue {
                 queue.active = null;
             }
             queue.pending.entrySet().removeIf(entry -> entry.getValue().sessionId() != sessionId);
+            queue.lastDiscoveryChunk.clear();
         }
 
         List<ServerPlayer> players = server.getPlayerList().getPlayers().stream()
@@ -65,7 +67,7 @@ public final class DungeonGenerationQueue {
                 .toList();
         if (players.isEmpty()) return;
 
-        discoverPlayerRadius(level, players, sessionId);
+        discoverPlayerRadius(level, players, sessionId, queue);
         pruneOutOfRange(queue, players, sessionId);
         if (queue.active != null && queue.active.sessionId() != sessionId) {
             markGroupStale(saved, queue.active);
@@ -145,10 +147,15 @@ public final class DungeonGenerationQueue {
         }
     }
 
-    private static void discoverPlayerRadius(ServerLevel level, List<ServerPlayer> players, long sessionId) {
+    private static void discoverPlayerRadius(ServerLevel level, List<ServerPlayer> players, long sessionId, QueueState queue) {
+        Set<java.util.UUID> activePlayers = new HashSet<>();
         for (ServerPlayer player : players) {
+            activePlayers.add(player.getUUID());
             int playerChunkX = Math.floorDiv(player.blockPosition().getX(), 16);
             int playerChunkZ = Math.floorDiv(player.blockPosition().getZ(), 16);
+            long discoveryKey = DungeonSavedData.packCell(playerChunkX, playerChunkZ);
+            if (Long.valueOf(discoveryKey).equals(queue.lastDiscoveryChunk.get(player.getUUID()))) continue;
+            queue.lastDiscoveryChunk.put(player.getUUID(), discoveryKey);
             int cellX = Math.floorDiv(player.blockPosition().getX() - GRID_ORIGIN.getX() + 4, DungeonGenerator.CELL_SIZE);
             int cellZ = Math.floorDiv(player.blockPosition().getZ() - GRID_ORIGIN.getZ() + 4, DungeonGenerator.CELL_SIZE);
             int centerX = Math.floorDiv(cellX, 2) * 2;
@@ -159,6 +166,7 @@ public final class DungeonGenerationQueue {
                 }
             }
         }
+        queue.lastDiscoveryChunk.keySet().removeIf(playerId -> !activePlayers.contains(playerId));
     }
 
     private static boolean enqueue(ServerLevel level, int groupX, int groupZ, boolean priority) {
@@ -246,6 +254,15 @@ public final class DungeonGenerationQueue {
         queue.active = null;
         queue.resetLocked = false;
     }
+
+    static void finishResetAfterClear(ServerLevel level, DungeonSavedData saved) {
+        QueueState queue = state(level);
+        queue.pending.clear();
+        queue.active = null;
+        queue.resetLocked = false;
+        queue.observedSessionId = saved.sessionId();
+        queue.lastDiscoveryChunk.clear();
+    }
     static boolean isResetLockedForGameTest(ServerLevel level) { return state(level).resetLocked; }
 
     private static void markGroupStale(DungeonSavedData saved, GroupWork group) {
@@ -275,5 +292,8 @@ public final class DungeonGenerationQueue {
     static boolean enqueueForGameTest(ServerLevel level, int x, int z, boolean priority) { return enqueue(level, x, z, priority); }
     static void clearForGameTest(ServerLevel level) { QueueState queue = state(level); queue.pending.clear(); queue.active = null; queue.resetLocked = false; queue.observedSessionId = Long.MIN_VALUE; }
     static boolean isActiveForGameTest(ServerLevel level) { return state(level).active != null; }
+    static boolean discoveryCacheContainsForGameTest(ServerLevel level, java.util.UUID playerId) {
+        return state(level).lastDiscoveryChunk.containsKey(playerId);
+    }
     static String activePhaseForGameTest(ServerLevel level) { QueueState queue = state(level); return queue.active == null ? "" : queue.active.builder().phaseName(); }
 }

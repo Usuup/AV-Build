@@ -15,6 +15,8 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
@@ -77,10 +79,12 @@ public final class DungeonGenerator {
             final StructureTemplate template;
             final BlockPos origin;
             final boolean spawnMobs;
-            TemplatePlan(StructureTemplate template, BlockPos origin, boolean spawnMobs) {
+            final Rotation rotation;
+            TemplatePlan(StructureTemplate template, BlockPos origin, boolean spawnMobs, Rotation rotation) {
                 this.template = template;
                 this.origin = origin;
                 this.spawnMobs = spawnMobs;
+                this.rotation = rotation;
             }
         }
 
@@ -155,7 +159,6 @@ public final class DungeonGenerator {
                     DungeonSavedData state = DungeonSavedData.get(level);
                     // The owning queue validates its sessionId before every step and discards stale builders.
                     for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) state.stampCell(anchorX + dx, anchorZ + dz);
-                    if (containsArrival(anchorX, anchorZ)) state.markSpawnRoomInitialized();
                     phase = Phase.DONE;
                     return true;
                 }
@@ -169,9 +172,15 @@ public final class DungeonGenerator {
 
         private void selectTemplates() {
             StructureTemplateManager manager = level.getServer().getStructureTemplateManager();
-            large = !containsArrival(anchorX, anchorZ) && random.nextFloat() < LARGE_ROOM_CHANCE;
+            DungeonSavedData state = DungeonSavedData.get(level);
+            if (touchesSpawnCore(anchorX, anchorZ) && !state.isSpawnRoomInitialized()
+                    && !ensureStaticSpawnRoom(level)) {
+                phase = Phase.ABORTED;
+                return;
+            }
+            large = !touchesSpawnCore(anchorX, anchorZ) && random.nextFloat() < LARGE_ROOM_CHANCE;
             if (large) {
-                addPlan(manager, roomId("18x9x18", chooseRoom(LARGE_ROOMS, random)), origin, LARGE_SIZE, true);
+                addPlan(manager, roomId("18x9x18", chooseRoom(LARGE_ROOMS, random)), origin, LARGE_SIZE, true, randomRotation(random));
             } else {
                 for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) {
                     int x = anchorX + dx, z = anchorZ + dz;
@@ -179,18 +188,25 @@ public final class DungeonGenerator {
                             ^ ((long) x * 0x9E3779B97F4A7C15L)
                             ^ ((long) z * 0xC2B2AE3D27D4EB4FL));
                     RandomSource cellRandom = RandomSource.create(cellSeed);
-                    if (x == 0 && z == 0 && DungeonSavedData.get(level).isSpawnRoomInitialized()) continue;
-                    String room = x == 0 && z == 0 ? "normal_room" : chooseRoom(SMALL_ROOMS, cellRandom);
-                    addPlan(manager, roomId("9x9x9", room), cellOrigin(GRID_ORIGIN, x, z), CELL_SIZE, !(x == 0 && z == 0));
+                    if (state.isPermanentSpawnCell(x, z)) continue;
+                    String room = chooseRoom(SMALL_ROOMS, cellRandom);
+                    addPlan(manager, roomId("9x9x9", room), cellOrigin(GRID_ORIGIN, x, z), CELL_SIZE, true,
+                            randomRotation(cellRandom));
                 }
             }
-            int expectedPlans = large ? 1 : 4 - (DungeonSavedData.get(level).isSpawnRoomInitialized() && containsArrival(anchorX, anchorZ) ? 1 : 0);
+            int expectedPlans = large ? 1 : 0;
+            if (!large) {
+                for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) {
+                    if (!state.isPermanentSpawnCell(anchorX + dx, anchorZ + dz)) expectedPlans++;
+                }
+            }
             if (plans.size() != expectedPlans) { phase = Phase.ABORTED; return; }
             planIndex = 0;
-            phase = Phase.PLACE_TEMPLATE;
+            phase = plans.isEmpty() ? Phase.FINALIZE : Phase.PLACE_TEMPLATE;
         }
 
-        private void addPlan(StructureTemplateManager manager, Identifier id, BlockPos at, int expectedWidth, boolean spawnMobs) {
+        private void addPlan(StructureTemplateManager manager, Identifier id, BlockPos at, int expectedWidth,
+                             boolean spawnMobs, Rotation rotation) {
             Optional<StructureTemplate> optional = manager.get(id);
             if (optional.isEmpty()) {
                 ArcaneVault.LOGGER.warn("Dungeon room template {} is missing.", id);
@@ -202,14 +218,19 @@ public final class DungeonGenerator {
                 ArcaneVault.LOGGER.warn("Ignoring Dungeon room {} with unexpected size {}.", id, size);
                 return;
             }
-            plans.add(new TemplatePlan(template, at, spawnMobs));
+            plans.add(new TemplatePlan(template, at, spawnMobs, rotation));
         }
 
         private void placeTemplateBlocks() {
             TemplatePlan plan = plans.get(planIndex);
-            StructurePlaceSettings settings = new StructurePlaceSettings().setIgnoreEntities(true);
+            StructurePlaceSettings settings = new StructurePlaceSettings().setIgnoreEntities(true)
+                    .setRotation(plan.rotation);
+            // Rotate around the authored origin; the vanilla helper compensates the rotated footprint.
+            var size = plan.template.getSize();
+            BlockPos placementOrigin = StructureTemplate.getZeroPositionWithTransform(plan.origin, Mirror.NONE,
+                    plan.rotation, size.getX(), size.getZ());
             // Native palette placement preserves authored NBT and avoids registry-wide filtering per room.
-            plan.template.placeInWorld(level, plan.origin, plan.origin, settings, random, 2);
+            plan.template.placeInWorld(level, placementOrigin, plan.origin, settings, random, 2);
             planIndex++;
             if (planIndex >= plans.size()) phase = Phase.SPAWN_MOBS;
         }
@@ -227,6 +248,7 @@ public final class DungeonGenerator {
             int end = Math.min(LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT, lootIndex + LOOT_POSITIONS_PER_STEP);
             while (lootIndex < end) {
                 BlockPos pos = positionAt(origin, lootIndex++);
+                if (isStaticSpawnRoomPosition(pos)) continue;
                 BlockEntity be = level.getBlockEntity(pos);
                 if (be instanceof Container container) fillContainer(level, container, random, eligibleEnchantments);
             }
@@ -241,8 +263,12 @@ public final class DungeonGenerator {
         return origin.offset(x, y, z);
     }
 
-    private static boolean containsArrival(int anchorX, int anchorZ) {
-        return anchorX <= 0 && anchorX + 1 >= 0 && anchorZ <= 0 && anchorZ + 1 >= 0;
+    private static boolean touchesSpawnCore(int anchorX, int anchorZ) {
+        return anchorX <= 1 && anchorX + 1 >= -1 && anchorZ <= 1 && anchorZ + 1 >= -1;
+    }
+
+    private static Rotation randomRotation(RandomSource random) {
+        return Rotation.values()[random.nextInt(Rotation.values().length)];
     }
 
     private static BlockPos cellOrigin(BlockPos centerFloor, int cellX, int cellZ) {
@@ -250,31 +276,43 @@ public final class DungeonGenerator {
     }
     public static boolean isStaticSpawnRoomPosition(BlockPos pos) {
         return pos.getY() >= GRID_ORIGIN.getY() && pos.getY() < GRID_ORIGIN.getY() + ROOM_HEIGHT
-                && pos.getX() >= -4 && pos.getX() <= 4 && pos.getZ() >= -4 && pos.getZ() <= 4;
+                && pos.getX() >= -13 && pos.getX() <= 13 && pos.getZ() >= -13 && pos.getZ() <= 13;
     }
-    /** Places the permanent normal room exactly as authored in its NBT template. */
+    /** Places a permanent 3x3 core of authored Normal Rooms around the Dungeon origin. */
     public static boolean ensureStaticSpawnRoom(ServerLevel level) {
         DungeonSavedData saved = DungeonSavedData.get(level);
         if (saved.isSpawnRoomInitialized()) return true;
-        BlockPos spawnOrigin = cellOrigin(GRID_ORIGIN, 0, 0);
-        if (!placeAuthoredNormalRoom(level, spawnOrigin)) return false;
+        boolean preserveLegacyCenter = saved.isLegacySpawnRoomInitialized();
+        for (int cellX = -1; cellX <= 1; cellX++) {
+            for (int cellZ = -1; cellZ <= 1; cellZ++) {
+                if (preserveLegacyCenter && cellX == 0 && cellZ == 0) continue;
+                if (!placeAuthoredNormalRoom(level, cellOrigin(GRID_ORIGIN, cellX, cellZ), level.getRandom())) return false;
+            }
+        }
         saved.markSpawnRoomInitialized();
         return true;
     }
 
-    private static boolean placeAuthoredNormalRoom(ServerLevel level, BlockPos origin) {
+    public static boolean isStaticSpawnRoomCell(int cellX, int cellZ) {
+        return cellX >= -1 && cellX <= 1 && cellZ >= -1 && cellZ <= 1;
+    }
+
+    private static boolean placeAuthoredNormalRoom(ServerLevel level, BlockPos origin, RandomSource random) {
         StructureTemplate template = level.getServer().getStructureTemplateManager()
                 .get(roomId("9x9x9", "normal_room")).orElse(null);
         if (template == null || template.getSize().getX() != CELL_SIZE
                 || template.getSize().getY() != ROOM_HEIGHT
                 || template.getSize().getZ() != CELL_SIZE) return false;
-        StructurePlaceSettings settings = new StructurePlaceSettings().setIgnoreEntities(true);
-        template.placeInWorld(level, origin, origin, settings, level.getRandom(), 2);
+        Rotation rotation = randomRotation(random);
+        StructurePlaceSettings settings = new StructurePlaceSettings().setIgnoreEntities(true).setRotation(rotation);
+        BlockPos placementOrigin = StructureTemplate.getZeroPositionWithTransform(origin, Mirror.NONE, rotation,
+                CELL_SIZE, CELL_SIZE);
+        template.placeInWorld(level, placementOrigin, origin, settings, random, 2);
         return true;
     }
 
     static boolean placeStaticSpawnRoomAtForGameTest(ServerLevel level, BlockPos origin) {
-        return placeAuthoredNormalRoom(level, origin);
+        return placeAuthoredNormalRoom(level, origin, level.getRandom());
     }
 
     private static String chooseRoom(List<RoomOption> options, RandomSource random) {
