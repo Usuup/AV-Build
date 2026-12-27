@@ -17,13 +17,14 @@ import java.util.List;
 
 /** Ancient gold-coin placeholder for the initial ArcaneVault currency concept. */
 public final class KarshaItem extends Item {
+    public static final int MAX_STACK_SIZE = 256;
     public static final Identifier ID = Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "karsha");
     private static final ResourceKey<Item> ITEM_KEY = ResourceKey.create(Registries.ITEM, ID);
     public static final KarshaItem INSTANCE = Registry.register(
             BuiltInRegistries.ITEM, ID, new KarshaItem(new Item.Properties()
-                    .setId(ITEM_KEY).stacksTo(64).rarity(Rarity.UNCOMMON)
+                    .setId(ITEM_KEY).stacksTo(MAX_STACK_SIZE).rarity(Rarity.UNCOMMON)
                     .component(DataComponents.CUSTOM_NAME, Component.translatable("item.arcanevault.karsha")
-                            .withStyle(ChatFormatting.GOLD, ChatFormatting.BOLD))
+                            .withStyle(ChatFormatting.GOLD))
                     .component(DataComponents.LORE, new ItemLore(List.of(
                             Component.translatable("lore.arcanevault.karsha.1").withStyle(ChatFormatting.GOLD),
                             Component.translatable("lore.arcanevault.karsha.2").withStyle(ChatFormatting.GRAY),
@@ -34,6 +35,6 @@ public final class KarshaItem extends Item {
     public static void register() {}
 
     public static ItemStack createStack(int count) {
-        return new ItemStack(INSTANCE, Math.max(1, Math.min(64, count)));
+        return new ItemStack(INSTANCE, Math.max(1, Math.min(MAX_STACK_SIZE, count)));
     }
 }
