@@ -238,25 +238,53 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void dungeonContainersReceiveRandomEnchantedBooks(GameTestHelper helper) {
+    public void dungeonContainersReceiveWeightedBooksAndIndependentKarsha(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos chestPos = helper.absolutePos(new BlockPos(5, 1, 5));
         level.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), 3);
         helper.assertTrue(level.getBlockEntity(chestPos) instanceof Container,
                 "A placed chest must expose a Container block entity.");
         Container container = (Container) level.getBlockEntity(chestPos);
-        int placed = DungeonGenerator.fillContainerForGameTest(level, container, level.getRandom());
-        helper.assertTrue(placed > 0, "An empty Dungeon container must receive enchanted books.");
-        boolean foundValidBook = false;
+        int placed = DungeonGenerator.fillContainerForGameTest(level, container, chestPos,
+                RandomSource.create(12345L), 50, "MYTHIC", 0.0D, 0.0D);
+        helper.assertTrue(placed >= 2, "A successful independent book and Karsha roll must fill both entries.");
+
+        ItemStack generatedBook = ItemStack.EMPTY;
+        int karshaCount = 0;
         for (int slot = 0; slot < container.getContainerSize(); slot++) {
             ItemStack stack = container.getItem(slot);
-            if (stack.is(Items.ENCHANTED_BOOK)
-                    && !stack.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty()) {
-                foundValidBook = true;
-                break;
-            }
+            if (stack.is(Items.ENCHANTED_BOOK)) generatedBook = stack;
+            if (stack.is(KarshaItem.INSTANCE)) karshaCount += stack.getCount();
         }
-        helper.assertTrue(foundValidBook, "Generated loot must contain a valid enchanted book.");
+        helper.assertTrue(!generatedBook.isEmpty()
+                        && !generatedBook.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).isEmpty()
+                        && !DungeonGenerator.containsQuestGatedBookEnchantmentsForGameTest(generatedBook)
+                        && DungeonGenerator.bookEnchantmentsAreTargetCompatibleForGameTest(generatedBook),
+                "Generated books must contain distinct target-compatible enchantments and exclude quest-gated enchants.");
+        int enchantmentCount = generatedBook.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY)
+                .keySet().size();
+        helper.assertTrue(enchantmentCount >= 1 && enchantmentCount <= 4,
+                "One generated book must contain one to four distinct enchantments.");
+        helper.assertTrue(karshaCount == DungeonMobService.karshaQuantityForGameTest(50, "MYTHIC"),
+                "Container Karsha quantity must use the same Level/Rarity formula as mob drops.");
+
+        net.minecraft.world.SimpleContainer bookOnly = new net.minecraft.world.SimpleContainer(27);
+        net.minecraft.world.SimpleContainer karshaOnly = new net.minecraft.world.SimpleContainer(27);
+        DungeonGenerator.fillContainerForGameTest(level, bookOnly, BlockPos.ZERO, RandomSource.create(5L),
+                50, "MYTHIC", 0.0D, 1.0D);
+        DungeonGenerator.fillContainerForGameTest(level, karshaOnly, BlockPos.ZERO, RandomSource.create(7L),
+                50, "MYTHIC", 1.0D, 0.0D);
+        helper.assertTrue(bookOnly.getItems().stream().anyMatch(stack -> stack.is(Items.ENCHANTED_BOOK))
+                        && bookOnly.getItems().stream().noneMatch(stack -> stack.is(KarshaItem.INSTANCE))
+                        && karshaOnly.getItems().stream().noneMatch(stack -> stack.is(Items.ENCHANTED_BOOK))
+                        && karshaOnly.getItems().stream().anyMatch(stack -> stack.is(KarshaItem.INSTANCE)),
+                "Book and Karsha rolls must succeed or fail independently.");
+
+        helper.assertTrue(Math.abs(DungeonGenerator.bookAppearanceChanceForGameTest(1, "COMMON") - 0.18D) < 1.0E-9D
+                        && DungeonGenerator.bookAppearanceChanceForGameTest(100_000, "MYTHIC") == 0.60D
+                        && DungeonGenerator.bookEnchantmentCountForGameTest(1, "COMMON", 0.0D) == 1
+                        && DungeonGenerator.bookEnchantmentCountForGameTest(1, "MYTHIC", 0.999D) == 4,
+                "Book appearance and multi-enchantment count must follow the approved Loot Score distributions.");
         helper.succeed();
     }
 
@@ -953,6 +981,25 @@ public final class DungeonGameTests {
                 "A valid Dungeon kill must roll material and Karsha as independent physical item rewards.");
         helper.assertTrue(DungeonMobService.netheriteDropChanceBasisForGameTest(100_000, "MYTHIC") == 100,
                 "Netherite material chance must scale through Loot Score and never exceed one percent.");
+
+        Mob highLevel = EntityTypes.ZOMBIE.spawn(level, pos.offset(6, 0, 0),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(highLevel != null, "The high-Level Karsha split fixture must spawn.");
+        highLevel.addTag("arcanevault_unbound_level_100000");
+        highLevel.addTag("arcanevault_unbound_rarity_mythic");
+        DungeonMobService.dropKarshaForGameTest(level, highLevel, 0.0D);
+        var splitDrops = level.getEntities((Entity) null,
+                new AABB(pos.getX() + 4, pos.getY() - 1, pos.getZ() - 2,
+                        pos.getX() + 10, pos.getY() + 3, pos.getZ() + 2),
+                entity -> entity instanceof ItemEntity item && item.getItem().is(KarshaItem.INSTANCE));
+        int splitTotal = splitDrops.stream().filter(ItemEntity.class::isInstance).map(ItemEntity.class::cast)
+                .mapToInt(item -> item.getItem().getCount()).sum();
+        boolean legalStacks = splitDrops.stream().filter(ItemEntity.class::isInstance).map(ItemEntity.class::cast)
+                .allMatch(item -> item.getItem().getCount() <= 64);
+        int expectedSplitTotal = DungeonMobService.karshaQuantityForGameTest(100_000, "MYTHIC");
+        helper.assertTrue(splitTotal == expectedSplitTotal && legalStacks
+                        && splitDrops.size() == (expectedSplitTotal + 63) / 64,
+                "High-Level Karsha drops must split into complete legal stacks of at most 64.");
         helper.succeed();
     }
 
@@ -971,8 +1018,10 @@ public final class DungeonGameTests {
         helper.assertTrue(DungeonMobService.karshaQuantityForGameTest(61, "MYTHIC") == 6,
                 "Karsha quantity must include Level bands and the Mythic quantity bonus.");
         helper.assertTrue(DungeonMobService.experienceDropForGameTest(5, 1, "COMMON") == 25
-                        && DungeonMobService.experienceDropForGameTest(0, 51, "MYTHIC") == 0,
-                "XP must use the 5x Level 1 Common baseline and preserve zero-XP vanilla mobs.");
+                        && DungeonMobService.experienceDropForGameTest(0, 51, "MYTHIC") == 0
+                        && DungeonMobService.experienceDropForGameTest(Integer.MAX_VALUE, Integer.MAX_VALUE, "MYTHIC")
+                        == Integer.MAX_VALUE,
+                "XP must use the 5x Level 1 Common baseline, preserve zero-XP vanilla mobs, and clamp safely.");
 
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));

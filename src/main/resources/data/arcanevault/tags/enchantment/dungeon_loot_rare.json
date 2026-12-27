@@ -1,0 +1,8 @@
+{
+  "replace": false,
+  "values": [
+    "arcanevault:bastion",
+    "arcanevault:echolocator",
+    "arcanevault:glowcap"
+  ]
+}

@@ -85,7 +85,7 @@ public final class DungeonMobService {
             "minecraft:zombie", "minecraft:husk", "minecraft:skeleton", "minecraft:stray",
             "minecraft:bogged", "minecraft:spider", "minecraft:cave_spider", "minecraft:wither_skeleton");
 
-    private enum Rarity {
+    enum Rarity {
         COMMON("Common", ChatFormatting.WHITE, 1.00D, 1.00D, 0.0D, 0.0D, 0.00D),
         UNCOMMON("Uncommon", ChatFormatting.GREEN, 1.10D, 1.06D, 1.0D, 0.0D, 0.05D),
         RARE("Rare", ChatFormatting.AQUA, 1.23D, 1.13D, 2.0D, 0.5D, 0.10D),
@@ -571,7 +571,7 @@ public final class DungeonMobService {
                 mob.getX(), mob.getY() + 0.2D, mob.getZ(), stack));
     }
 
-    private static double lootScore(int level, Rarity rarity) {
+    static double lootScore(int level, Rarity rarity) {
         int safeLevel = Math.max(1, level);
         double rarityScore = rarity.ordinal() * 0.20D;
         double levelScore = 1.0D - Math.exp(-(safeLevel - 1) / 25.0D);
@@ -600,7 +600,7 @@ public final class DungeonMobService {
         return Rarity.COMMON;
     }
 
-    private static double karshaDropChance(int level, Rarity rarity) {
+    static double karshaDropChance(int level, Rarity rarity) {
         double rarityBonus = switch (rarity) {
             case COMMON -> 0.0D;
             case UNCOMMON -> 0.03D;
@@ -613,7 +613,7 @@ public final class DungeonMobService {
         return Math.min(0.60D, 0.05D + 0.0035D * Math.pow(safeLevel - 1, 0.75D) + rarityBonus);
     }
 
-    private static int karshaQuantity(int level, Rarity rarity) {
+    static int karshaQuantity(int level, Rarity rarity) {
         int quantityBonus = switch (rarity) {
             case COMMON, UNCOMMON -> 0;
             case RARE, EPIC -> 1;
@@ -716,7 +716,7 @@ public final class DungeonMobService {
         return distance == 1 && (dx == 0 || dz == 0) ? 2 : 1;
     }
 
-    private static Rarity rollRarity(RandomSource random, int level) {
+    static Rarity rollRarity(RandomSource random, int level) {
         int[] weights = RARITY_WEIGHTS_BY_LEVEL_BAND[levelBand(level) - 1];
         int roll = random.nextInt(RARITY_ROLL_RANGE);
         int cumulative = 0;

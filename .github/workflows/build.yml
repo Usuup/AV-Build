@@ -210,6 +210,7 @@ jobs:
             c79a66b02f804c4dabec7290fa5ce4b372cd917a) ;;
             37e11aedb5313f32744ebe9fc6549510ecf1a7d0) ;;
             1df21dd564b92bbbfde5d70be5b9ee86562ff533) ;;
+            5b0177b1707d1b23e77b7e244465083efa98d20c) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract
@@ -232,6 +233,17 @@ jobs:
           grep -Fq 'new RoomOption("market_room", 0)' "$GENERATOR"
           grep -Fq 'LARGE_ROOM_CHANCE = 0.08F' "$GENERATOR"
           grep -Fq 'DungeonMobService.spawnRoomMobs' "$GENERATOR"
+          grep -Fq 'effectiveLevelForGroup' "$GENERATOR"
+          grep -Fq 'DungeonMobService.rollRarity(random, effectiveLevel)' "$GENERATOR"
+          grep -Fq 'bookAppearanceChance' "$GENERATOR"
+          grep -Fq 'bookEnchantmentCount' "$GENERATOR"
+          grep -Fq 'DUNGEON_LOOT_RELIC' "$GENERATOR"
+          grep -Fq 'QUEST_GATED_ENCHANTMENTS' "$GENERATOR"
+          grep -Fq 'definition().weight()' "$GENERATOR"
+          grep -Fq 'MAX_SAFE_BOOK_ENCHANTMENT_LEVEL = 255' "$GENERATOR"
+          grep -Fq '"arcanevault:quarry"' src/main/resources/data/arcanevault/tags/enchantment/dungeon_loot_relic.json
+          grep -Fq '"arcanevault:preservation"' src/main/resources/data/arcanevault/tags/enchantment/dungeon_loot_very_rare.json
+          grep -Fq '"arcanevault:bastion"' src/main/resources/data/arcanevault/tags/enchantment/dungeon_loot_rare.json
           grep -Fq 'EntityTypes.ZOMBIE' "$MOBS"
           grep -Fq 'EntityTypes.HUSK' "$MOBS"
           grep -Fq 'EntityTypes.SKELETON' "$MOBS"
@@ -281,6 +293,7 @@ jobs:
           grep -Fq 'dungeonRoleEquipmentUsesRealShieldBlockingAndPreservesRangedAI' "$TESTS"
           grep -Fq 'dungeonQuestGatedEnchantmentsAreExcludedFromMobEquipment' "$TESTS"
           grep -Fq 'dungeonMobExperienceFormulaMatchesApprovedScaling' "$TESTS"
+          grep -Fq 'dungeonContainersReceiveWeightedBooksAndIndependentKarsha' "$TESTS"
           grep -Fq 'MobExperienceRewardMixin' src/main/resources/arcanevault.mixins.json
           grep -Fq 'getBaseExperienceReward' src/main/java/com/usuup/arcanevault/mixin/MobExperienceRewardMixin.java
           grep -Fq 'KarshaItem.createStack' "$MOBS"

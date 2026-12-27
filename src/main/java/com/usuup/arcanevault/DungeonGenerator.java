@@ -4,12 +4,15 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.TagKey;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
@@ -39,8 +42,24 @@ public final class DungeonGenerator {
     private static final int CLEAR_BLOCKS_PER_STEP = LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT;
     private static final int LOOT_POSITIONS_PER_STEP = LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT;
     private static final int ENTITY_DISCARDS_PER_STEP = 64;
+    private static final int MAX_SAFE_BOOK_ENCHANTMENT_LEVEL = 255;
+    private static final TagKey<Enchantment> QUEST_GATED_ENCHANTMENTS = TagKey.create(
+            Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "quest_gated"));
+    private static final TagKey<Enchantment> DUNGEON_LOOT_COMMON = TagKey.create(
+            Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon_loot_common"));
+    private static final TagKey<Enchantment> DUNGEON_LOOT_UNCOMMON = TagKey.create(
+            Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon_loot_uncommon"));
+    private static final TagKey<Enchantment> DUNGEON_LOOT_RARE = TagKey.create(
+            Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon_loot_rare"));
+    private static final TagKey<Enchantment> DUNGEON_LOOT_VERY_RARE = TagKey.create(
+            Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon_loot_very_rare"));
+    private static final TagKey<Enchantment> DUNGEON_LOOT_RELIC = TagKey.create(
+            Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon_loot_relic"));
+    private static final TagKey<Enchantment> VANILLA_TREASURE_ENCHANTMENTS = TagKey.create(
+            Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath("minecraft", "treasure"));
 
     private record RoomOption(String path, int weight) { }
+    private enum BookTarget { ARMOR, WEAPON, RANGED }
     private static final List<RoomOption> SMALL_ROOMS = List.of(
             new RoomOption("normal_room", 60), new RoomOption("arch_room", 5),
             new RoomOption("house_room", 4), new RoomOption("ladder_room1", 2),
@@ -94,6 +113,7 @@ public final class DungeonGenerator {
         private final long sessionId;
         private final BlockPos origin;
         private final long seed;
+        private final int effectiveLevel;
         private final RandomSource random;
         private final RandomSource mobRandom;
         private final List<Entity> entities;
@@ -116,6 +136,7 @@ public final class DungeonGenerator {
             this.seed = mix64(DungeonSavedData.get(level).sessionSeed() ^ GRID_SALT
                     ^ ((long) anchorX * 0x9E3779B97F4A7C15L)
                     ^ ((long) anchorZ * 0xC2B2AE3D27D4EB4FL));
+            this.effectiveLevel = effectiveLevelForGroup(level, origin);
             this.random = RandomSource.create(seed);
             this.mobRandom = RandomSource.create(mix64(seed ^ MOB_SPAWN_SALT));
             BlockPos max = origin.offset(LARGE_SIZE - 1, ROOM_HEIGHT - 1, LARGE_SIZE - 1);
@@ -123,11 +144,7 @@ public final class DungeonGenerator {
                     new AABB(origin.getX(), origin.getY(), origin.getZ(),
                             max.getX() + 1.0D, max.getY() + 1.0D, max.getZ() + 1.0D),
                     entity -> !(entity instanceof Player)));
-            this.eligibleEnchantments = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
-                    .listElements().filter(holder -> holder.unwrapKey().map(key -> {
-                        String namespace = key.identifier().getNamespace();
-                        return namespace.equals("minecraft") || namespace.equals(ArcaneVault.MOD_ID);
-                    }).orElse(false)).toList();
+            this.eligibleEnchantments = eligibleEnchantments(level);
         }
 
         /** Advances at most one bounded phase step. Returns true only after all four stamps are committed. */
@@ -250,7 +267,8 @@ public final class DungeonGenerator {
                 BlockPos pos = positionAt(origin, lootIndex++);
                 if (isStaticSpawnRoomPosition(pos)) continue;
                 BlockEntity be = level.getBlockEntity(pos);
-                if (be instanceof Container container) fillContainer(level, container, random, eligibleEnchantments);
+                if (be instanceof Container container)
+                    fillContainer(level, container, pos, random, eligibleEnchantments, effectiveLevel);
             }
             if (lootIndex >= LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT) phase = Phase.FINALIZE;
         }
@@ -332,28 +350,198 @@ public final class DungeonGenerator {
         return Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon/" + size + "/" + room);
     }
 
-    private static int fillContainer(ServerLevel level, Container container, RandomSource random,
-                                      List<Holder.Reference<Enchantment>> eligible) {
-        int slots = container.getContainerSize();
-        if (slots <= 0 || eligible.isEmpty()) return 0;
-        int target = 1 + random.nextInt(Math.min(3, slots));
+    private static int fillContainer(ServerLevel level, Container container, BlockPos pos, RandomSource random,
+                                      List<Holder.Reference<Enchantment>> eligible, int effectiveLevel) {
+        boolean hasEmptySlot = false;
+        for (int slot = 0; slot < container.getContainerSize(); slot++) {
+            if (container.getItem(slot).isEmpty()) {
+                hasEmptySlot = true;
+                break;
+            }
+        }
+        if (!hasEmptySlot) return 0;
+        DungeonMobService.Rarity rarity = DungeonMobService.rollRarity(random, effectiveLevel);
+        return fillContainerWithRolls(level, container, pos, random, eligible, effectiveLevel, rarity,
+                random.nextDouble(), random.nextDouble());
+    }
+
+    private static int fillContainerWithRolls(ServerLevel level, Container container, BlockPos pos, RandomSource random,
+                                              List<Holder.Reference<Enchantment>> eligible, int effectiveLevel,
+                                              DungeonMobService.Rarity rarity, double bookRoll, double karshaRoll) {
+        List<Integer> emptySlots = new ArrayList<>();
+        for (int slot = 0; slot < container.getContainerSize(); slot++) {
+            if (container.getItem(slot).isEmpty()) emptySlots.add(slot);
+        }
+        if (emptySlots.isEmpty()) return 0;
+
+        double score = DungeonMobService.lootScore(effectiveLevel, rarity);
         int placed = 0;
-        for (int attempt = 0; attempt < slots * 2 && placed < target; attempt++) {
-            int slot = random.nextInt(slots);
-            if (!container.getItem(slot).isEmpty()) continue;
-            Holder<Enchantment> selected = eligible.get(random.nextInt(eligible.size()));
-            int min = Math.max(1, selected.value().getMinLevel());
-            int max = Math.max(min, selected.value().getMaxLevel());
-            int levelValue = min + random.nextInt(max - min + 1);
-            ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
-            ItemEnchantments.Mutable stored = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-            stored.set(selected, levelValue);
-            book.set(DataComponents.STORED_ENCHANTMENTS, stored.toImmutable());
-            container.setItem(slot, book);
-            placed++;
+        if (bookRoll < bookAppearanceChance(score) && !eligible.isEmpty()) {
+            ItemStack book = createEnchantedBook(effectiveLevel, rarity, score, random, eligible);
+            if (!book.isEmpty()) {
+                int slot = emptySlots.remove(random.nextInt(emptySlots.size()));
+                container.setItem(slot, book);
+                placed++;
+            }
+        }
+
+        if (karshaRoll < DungeonMobService.karshaDropChance(effectiveLevel, rarity)) {
+            int remaining = DungeonMobService.karshaQuantity(effectiveLevel, rarity);
+            while (remaining > 0 && !emptySlots.isEmpty()) {
+                int count = Math.min(64, remaining);
+                int slot = emptySlots.remove(random.nextInt(emptySlots.size()));
+                container.setItem(slot, KarshaItem.createStack(count));
+                remaining -= count;
+                placed++;
+            }
+            while (remaining > 0) {
+                int count = Math.min(64, remaining);
+                level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(level,
+                        pos.getX() + 0.5D, pos.getY() + 0.25D, pos.getZ() + 0.5D, KarshaItem.createStack(count)));
+                remaining -= count;
+                placed++;
+            }
         }
         if (placed > 0) container.setChanged();
         return placed;
+    }
+
+    private static double bookAppearanceChance(double score) {
+        return 0.18D + 0.42D * Math.max(0.0D, Math.min(1.0D, score));
+    }
+
+    private static int bookEnchantmentCount(double score, double roll) {
+        double safeScore = Math.max(0.0D, Math.min(1.0D, score));
+        double one = 0.78D - 0.33D * safeScore;
+        double two = 0.18D + 0.17D * safeScore;
+        double three = 0.035D + 0.125D * safeScore;
+        if (roll < one) return 1;
+        if (roll < one + two) return 2;
+        if (roll < one + two + three) return 3;
+        return 4;
+    }
+
+    private static ItemStack createEnchantedBook(int effectiveLevel, DungeonMobService.Rarity rarity, double score,
+                                                  RandomSource random, List<Holder.Reference<Enchantment>> eligible) {
+        BookTarget[] targets = BookTarget.values();
+        int targetStart = random.nextInt(targets.length);
+        List<Holder.Reference<Enchantment>> candidates = List.of();
+        for (int offset = 0; offset < targets.length; offset++) {
+            BookTarget target = targets[(targetStart + offset) % targets.length];
+            List<Holder.Reference<Enchantment>> compatible = eligible.stream()
+                    .filter(holder -> supportsTarget(holder.value(), target)).toList();
+            if (!compatible.isEmpty()) {
+                candidates = compatible;
+                break;
+            }
+        }
+        if (candidates.isEmpty()) return ItemStack.EMPTY;
+
+        int desiredCount = bookEnchantmentCount(score, random.nextDouble());
+        List<Holder.Reference<Enchantment>> selected = weightedEnchantments(candidates, desiredCount, random);
+        if (selected.isEmpty()) return ItemStack.EMPTY;
+
+        int levelBonus = Math.max(0, (Math.max(1, effectiveLevel) - 1) / 20);
+        int rarityBonus = switch (rarity) {
+            case COMMON -> 0;
+            case UNCOMMON -> 0;
+            case RARE -> 1;
+            case EPIC -> 2;
+            case LEGENDARY -> 3;
+            case MYTHIC -> 4;
+        };
+        ItemEnchantments.Mutable stored = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        for (Holder.Reference<Enchantment> holder : selected) {
+            Enchantment enchantment = holder.value();
+            int min = Math.max(1, enchantment.getMinLevel());
+            int max = Math.max(min, enchantment.getMaxLevel());
+            int range = max - min + 1;
+            int base = min + Math.min(random.nextInt(range), random.nextInt(range));
+            int level = Math.min(MAX_SAFE_BOOK_ENCHANTMENT_LEVEL, base + levelBonus + rarityBonus);
+            stored.set(holder, level);
+        }
+        ItemStack book = new ItemStack(Items.ENCHANTED_BOOK);
+        book.set(DataComponents.STORED_ENCHANTMENTS, stored.toImmutable());
+        return book;
+    }
+
+    private static boolean supportsTarget(Enchantment enchantment, BookTarget target) {
+        for (Item item : targetItems(target)) {
+            if (enchantment.isSupportedItem(new ItemStack(item))) return true;
+        }
+        return false;
+    }
+
+    private static List<Item> targetItems(BookTarget target) {
+        return switch (target) {
+            case ARMOR -> List.of(Items.DIAMOND_HELMET, Items.DIAMOND_CHESTPLATE,
+                    Items.DIAMOND_LEGGINGS, Items.DIAMOND_BOOTS, Items.SHIELD);
+            case WEAPON -> List.of(Items.DIAMOND_SWORD, Items.DIAMOND_AXE, Items.DIAMOND_PICKAXE,
+                    Items.DIAMOND_SHOVEL, Items.DIAMOND_HOE, Items.MACE, Items.TRIDENT);
+            case RANGED -> List.of(Items.BOW, Items.CROSSBOW, Items.TRIDENT);
+        };
+    }
+
+    private static List<Holder.Reference<Enchantment>> weightedEnchantments(
+            List<Holder.Reference<Enchantment>> candidates, int count, RandomSource random) {
+        List<Holder.Reference<Enchantment>> pool = new ArrayList<>(candidates);
+        List<Holder.Reference<Enchantment>> selected = new ArrayList<>();
+        for (int i = 0; i < count && !pool.isEmpty(); i++) {
+            int totalWeight = pool.stream().mapToInt(DungeonGenerator::enchantmentWeight).sum();
+            if (totalWeight <= 0) break;
+            int roll = random.nextInt(totalWeight);
+            for (int index = 0; index < pool.size(); index++) {
+                Holder.Reference<Enchantment> holder = pool.get(index);
+                int weight = enchantmentWeight(holder);
+                if (roll < weight) {
+                    selected.add(holder);
+                    pool.remove(index);
+                    break;
+                }
+                roll -= weight;
+            }
+        }
+        return selected;
+    }
+
+    private static int enchantmentWeight(Holder.Reference<Enchantment> holder) {
+        int classWeight;
+        if (holder.is(DUNGEON_LOOT_RELIC)) classWeight = 1;
+        else if (holder.is(DUNGEON_LOOT_VERY_RARE)) classWeight = 6;
+        else if (holder.is(DUNGEON_LOOT_RARE)) classWeight = 18;
+        else if (holder.is(DUNGEON_LOOT_UNCOMMON) || holder.is(VANILLA_TREASURE_ENCHANTMENTS)) classWeight = 45;
+        else if (holder.is(DUNGEON_LOOT_COMMON)) classWeight = 100;
+        else classWeight = 100;
+        int authoredModifier = Math.max(1, holder.value().definition().weight());
+        return classWeight * authoredModifier;
+    }
+
+    private static List<Holder.Reference<Enchantment>> eligibleEnchantments(ServerLevel level) {
+        return level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).listElements()
+                .filter(holder -> holder.unwrapKey().map(key -> {
+                    String namespace = key.identifier().getNamespace();
+                    return namespace.equals("minecraft") || namespace.equals(ArcaneVault.MOD_ID);
+                }).orElse(false))
+                .filter(holder -> !holder.is(QUEST_GATED_ENCHANTMENTS))
+                .toList();
+    }
+
+    private static int effectiveLevelForGroup(ServerLevel level, BlockPos origin) {
+        double centerX = origin.getX() + LARGE_SIZE / 2.0D;
+        double centerZ = origin.getZ() + LARGE_SIZE / 2.0D;
+        ServerPlayer nearest = null;
+        double nearestDistance = Double.MAX_VALUE;
+        for (ServerPlayer player : level.players()) {
+            if (!player.isAlive() || player.isSpectator()) continue;
+            double dx = player.getX() - centerX;
+            double dz = player.getZ() - centerZ;
+            double distance = dx * dx + dz * dz;
+            if (distance < nearestDistance) {
+                nearestDistance = distance;
+                nearest = player;
+            }
+        }
+        return nearest == null ? 1 : Math.max(1, DungeonProgressionService.getDepth(nearest));
     }
 
     private static long mix64(long value) {
@@ -362,13 +550,31 @@ public final class DungeonGenerator {
         return value ^ (value >>> 31);
     }
 
+    static int fillContainerForGameTest(ServerLevel level, Container container, BlockPos pos, RandomSource random,
+                                        int effectiveLevel, String rarity, double bookRoll, double karshaRoll) {
+        return fillContainerWithRolls(level, container, pos, random, eligibleEnchantments(level), effectiveLevel,
+                DungeonMobService.Rarity.valueOf(rarity.toUpperCase(java.util.Locale.ROOT)), bookRoll, karshaRoll);
+    }
     static int fillContainerForGameTest(ServerLevel level, Container container, RandomSource random) {
-        List<Holder.Reference<Enchantment>> eligible = level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT)
-                .listElements().filter(holder -> holder.unwrapKey().map(key -> {
-                    String namespace = key.identifier().getNamespace();
-                    return namespace.equals("minecraft") || namespace.equals(ArcaneVault.MOD_ID);
-                }).orElse(false)).toList();
-        return fillContainer(level, container, random, eligible);
+        return fillContainerForGameTest(level, container, BlockPos.ZERO, random, 1, "COMMON",
+                random.nextDouble(), random.nextDouble());
+    }
+    static double bookAppearanceChanceForGameTest(int level, String rarity) {
+        return bookAppearanceChance(DungeonMobService.lootScore(level,
+                DungeonMobService.Rarity.valueOf(rarity.toUpperCase(java.util.Locale.ROOT))));
+    }
+    static int bookEnchantmentCountForGameTest(int level, String rarity, double roll) {
+        return bookEnchantmentCount(DungeonMobService.lootScore(level,
+                DungeonMobService.Rarity.valueOf(rarity.toUpperCase(java.util.Locale.ROOT))), roll);
+    }
+    static boolean containsQuestGatedBookEnchantmentsForGameTest(ItemStack book) {
+        return book.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY)
+                .keySet().stream().anyMatch(holder -> holder.is(QUEST_GATED_ENCHANTMENTS));
+    }
+    static boolean bookEnchantmentsAreTargetCompatibleForGameTest(ItemStack book) {
+        var enchantments = book.getOrDefault(DataComponents.STORED_ENCHANTMENTS, ItemEnchantments.EMPTY).keySet();
+        return java.util.Arrays.stream(BookTarget.values())
+                .anyMatch(target -> enchantments.stream().allMatch(holder -> supportsTarget(holder.value(), target)));
     }
     static List<String> smallRoomNamesForGameTest() { return SMALL_ROOMS.stream().map(RoomOption::path).toList(); }
     static List<String> largeRoomNamesForGameTest() { return LARGE_ROOMS.stream().map(RoomOption::path).toList(); }

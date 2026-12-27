@@ -762,3 +762,29 @@ Before implementation is declared complete, automated and runtime tests must ver
 
 ### 13.5 Validation boundary
 - These implementation notes describe the A50 source changes. Build and GameTest success must be confirmed by AV-Build CI before this implementation is treated as verified.
+
+
+## 14. Implementation notes — A52 container loot generation
+
+### 14.1 Effective Level and Rarity
+- Each 18×18 generation group captures the current Depth of the nearest alive, non-spectating Dungeon player when its builder is created; if no player is present, the fallback is Level 1.
+- Each eligible container rolls its own Rarity using the same approved Level-Band rarity distribution used for Dungeon mobs.
+- The group seed, captured effective Level, per-container rarity roll, and stored block-entity contents make the generated loot stable after the group is stamped and chunks are reloaded.
+
+### 14.2 Enchanted-book appearance and contents
+- Each eligible container independently rolls one book with `P_B = 0.18 + 0.42 × Loot Score`.
+- A generated book contains 1–4 distinct enchantments using the approved four-part count distribution. The 4+ outcome currently resolves to four enchantments.
+- The generator selects one target-compatible pool per book: Armor/Shield, Weapon/Tool, or Bow/Crossbow/Trident. Every selected enchantment must support at least one item in that same target pool.
+- Weighted selection is without replacement. Pool class weights are Common 100, Uncommon 45, Rare 18, Very Rare 6, and Relic 1; the individual modifier is the enchantment's authored `definition().weight()`.
+- The `arcanevault:quest_gated` tag is filtered before selection. The authored pool-class tags are `dungeon_loot_common`, `dungeon_loot_uncommon`, `dungeon_loot_rare`, `dungeon_loot_very_rare`, and `dungeon_loot_relic`.
+- Each enchantment receives its own weighted base-level roll, then `floor((L - 1) / 20)` and the approved Rarity bonus. Levels are explicitly clamped to 255 to avoid integer overflow while remaining above ordinary vanilla caps.
+
+### 14.3 Independent Karsha currency
+- Every eligible container independently rolls the same Karsha chance and quantity formulas used by Dungeon mob drops.
+- Book and Karsha rolls are separate; either, both, or neither can succeed.
+- Karsha uses legal stacks of at most 64. If a container has insufficient empty slots, remaining stacks are spawned at the container position rather than silently discarded.
+- Existing template-authored container items are preserved; generated entries use empty slots only. The static spawn core remains excluded from ordinary group loot generation.
+
+### 14.4 Persistence
+- The existing GroupBuilder LOOT phase writes container contents and calls `setChanged()`; the existing group stamp prevents ordinary re-entry from generating a second loot roll.
+- Chunk unload/reload uses the saved block-entity contents. Session clearing/re-generation remains governed by the existing stamped-group lifecycle.

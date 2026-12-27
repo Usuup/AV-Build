@@ -1,3 +1,14 @@
+## 3.0.0-A52 — Weighted container books and independent Karsha loot (27 December 2026)
+
+- Capture the nearest active Dungeon player's Depth as the generation group's effective container Level.
+- Roll each eligible container's Rarity using the approved Level-Band distribution.
+- Replace guaranteed random books with the approved 18%–60% book appearance chance and 1–4 distinct enchantments per book.
+- Add target-compatible Armor/Shield, Weapon/Tool, and Bow/Crossbow/Trident pools, weighted class tags, per-enchantment authored weight modifiers, and explicit quest-gated exclusion.
+- Apply per-enchantment weighted base levels plus Level/Rarity bonuses, with an explicit safe cap of 255.
+- Add an independent container Karsha roll using the approved mob currency chance/quantity formulas; split stacks at 64 and preserve overflow rather than discarding it.
+- Preserve template-authored container contents and existing one-time GroupBuilder stamping behavior.
+- Add GameTests for independent book/Karsha rolls, target compatibility, quest-gated exclusion, enchantment count distributions, and currency stack splitting.
+
 ## 3.0.0-A51 — Expose XP mixin bridge helpers across packages (27 December 2026)
 
 - Make the two Dungeon XP bridge helpers public so the dedicated mixin subpackage can access them.
