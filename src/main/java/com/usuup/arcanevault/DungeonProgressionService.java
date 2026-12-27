@@ -120,6 +120,37 @@ public final class DungeonProgressionService {
         return addDepth(dungeon, player.getUUID(), amount);
     }
 
+    public static boolean awardKillPoints(ServerPlayer player, int points) {
+        if (player == null || !player.isAlive() || points <= 0
+                || !(player.level() instanceof ServerLevel dungeon)
+                || !dungeon.dimension().equals(DungeonDimensions.DUNGEON)
+                || DungeonResetService.isResetting(dungeon)) return false;
+        DungeonSavedData.DepthProgress progress = addPoints(dungeon, player.getUUID(), points);
+        updateBar(player, progress, DungeonSavedData.get(dungeon).getDepthMultiplier(player.getUUID()));
+        return true;
+    }
+
+    static DungeonSavedData.DepthProgress addKillPointsForGameTest(ServerLevel dungeon, UUID playerId, int points) {
+        return addPoints(dungeon, playerId, points);
+    }
+
+    private static DungeonSavedData.DepthProgress addPoints(ServerLevel dungeon, UUID playerId, int amount) {
+        if (dungeon == null || playerId == null || amount <= 0)
+            return dungeon == null ? new DungeonSavedData.DepthProgress(1, 0, 0.0D)
+                    : DungeonSavedData.get(dungeon).getDepthProgress(playerId);
+        DungeonSavedData saved = DungeonSavedData.get(dungeon);
+        DungeonSavedData.DepthProgress current = saved.getDepthProgress(playerId);
+        long points = (long) current.points() + amount;
+        int level = current.level();
+        while (level < Integer.MAX_VALUE && points >= pointsRequiredForDepth(level)) {
+            points -= pointsRequiredForDepth(level);
+            level++;
+        }
+        int safePoints = (int) Math.min(Integer.MAX_VALUE, points);
+        saved.setDepthProgress(playerId, level, safePoints, current.traveledBlocks());
+        return saved.getDepthProgress(playerId);
+    }
+
     /** Persistent Marketplace upgrade; the multiplier is intentionally retained after leaving the Dungeon. */
     public static double getDepthMultiplier(ServerLevel dungeon, UUID playerId) {
         return dungeon == null ? 1.0D : DungeonSavedData.get(dungeon).getDepthMultiplier(playerId);
