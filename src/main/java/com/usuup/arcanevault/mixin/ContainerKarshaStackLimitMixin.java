@@ -9,9 +9,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(Container.class)
-public abstract class ContainerKarshaStackLimitMixin {
+public interface ContainerKarshaStackLimitMixin {
     @Inject(method = "getMaxStackSize(Lnet/minecraft/world/item/ItemStack;)I", at = @At("HEAD"), cancellable = true)
-    private void arcanevault$allowKarshaStackSize(ItemStack stack, CallbackInfoReturnable<Integer> cir) {
+    private static void arcanevault$allowKarshaStackSize(ItemStack stack, CallbackInfoReturnable<Integer> cir) {
         if (stack.getItem() instanceof KarshaItem) cir.setReturnValue(stack.getMaxStackSize());
     }
 }
