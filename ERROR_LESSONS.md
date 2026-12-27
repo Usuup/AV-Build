@@ -3585,3 +3585,26 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - Integration tests of normal mob AI must include a nearby player to satisfy server entity activation conditions.
+
+
+## AV-094 — Test the vanilla ranged-attack callback instead of scheduler timing — Kesalahan ke-AV-094 — 27/12/2026
+
+1. **Gejala**
+   - A61–A64 asynchronous GameTests could not reliably observe Skeleton AI firing, despite the mob holding a Bow and having a valid target.
+
+2. **Akar masalah**
+   - Isolated GameTest entity activation, target scheduling, and simulation-distance behavior make the exact AI firing tick nondeterministic. The test was measuring scheduler conditions rather than the actual projectile path.
+
+3. **Perbaikan**
+   - Verify the vanilla `RangedAttackMob` implementation directly by invoking `performRangedAttack` on a progressed Dungeon Skeleton.
+   - Assert a real Arrow entity is created and owned by that Skeleton.
+   - Leave vanilla AI goals unchanged; the callback tested is the one those goals invoke.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests and confirm the actual Arrow projectile path passes.
+
+5. **Hasil aktual**
+   - A65 replaces the timing-sensitive test with deterministic vanilla callback verification; CI verification is pending.
+
+6. **Pencegahan**
+   - For behavior delegated to vanilla AI, test the actual vanilla action callback separately from scheduler timing when the latter is nondeterministic in GameTest.

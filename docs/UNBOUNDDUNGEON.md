@@ -891,3 +891,11 @@ Before implementation is declared complete, automated and runtime tests must ver
 - Add a nearby mock ServerPlayer as a ticking activator while retaining the Iron Golem as the Skeleton's actual target.
 - This ensures the server's normal nearby-player entity activation rules do not leave the Skeleton AI dormant during the asynchronous firing test.
 - The assertion still requires a real owned Arrow after the vanilla ranged attack window.
+
+
+## 27. Implementation notes — A65 deterministic vanilla ranged attack path test
+
+- The ranged GameTest now invokes the same vanilla `RangedAttackMob.performRangedAttack` callback used by Skeleton-family Bow AI.
+- It asserts the mob retains its Bow and the vanilla callback creates a real Arrow owned by that Dungeon Skeleton.
+- The test no longer relies on asynchronous mob target scheduling or simulation-distance activation, which proved nondeterministic in the isolated GameTest environment.
+- This validates the actual projectile creation/ownership path; vanilla Skeleton AI goals remain unchanged.

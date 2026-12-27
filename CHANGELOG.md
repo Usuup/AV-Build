@@ -1,3 +1,9 @@
+## 3.0.0-A65 — Test the vanilla Skeleton ranged-attack callback deterministically (27 December 2026)
+
+- Replace the flaky asynchronous AI scheduling test with a deterministic call to vanilla `RangedAttackMob.performRangedAttack`.
+- Verify a progressed Dungeon Skeleton retains its Bow and the callback creates an Arrow entity owned by the mob.
+- Keep vanilla Skeleton AI goals and projectile behavior unchanged.
+
 ## 3.0.0-A64 — Activate nearby mob ticking in ranged AI test (27 December 2026)
 
 - Add a nearby mock ServerPlayer to activate normal server-side mob ticking while the Dungeon Skeleton attacks its Iron Golem target.

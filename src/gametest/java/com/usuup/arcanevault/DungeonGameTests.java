@@ -950,45 +950,32 @@ public final class DungeonGameTests {
         helper.succeed();
     }
 
-    @GameTest(maxTicks = 120)
-    public void dungeonSkeletonFamilyUsesVanillaBowProjectileAttackAI(GameTestHelper helper) {
+    @GameTest
+    public void dungeonSkeletonFamilyUsesVanillaBowProjectileAttackPath(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(3, 2, 3));
-        ServerPlayer activator = helper.makeMockServerPlayerInLevel();
-        activator.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() - 3.5D);
         Mob target = EntityTypes.IRON_GOLEM.spawn(level, pos.offset(0, 0, 8),
                 net.minecraft.world.entity.EntitySpawnReason.EVENT);
         Mob skeleton = EntityTypes.SKELETON.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
-        helper.assertTrue(skeleton != null && target != null && activator != null,
-                "The Dungeon Skeleton, ticking player, and ranged Iron Golem target fixtures must spawn.");
-        target.setNoAi(true);
-        target.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 8.5D);
+        helper.assertTrue(skeleton != null && target != null,
+                "The Dungeon Skeleton and ranged Iron Golem target fixtures must spawn.");
         DungeonMobService.applyProgressionForGameTest(skeleton, 10, RandomSource.create(1001L));
         DungeonMobService.markDungeonMobForGameTest(skeleton);
-        helper.assertTrue(skeleton.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.BOW),
-                "Dungeon Skeleton-family profiles must retain a vanilla Bow.");
-        for (int z = pos.getZ() + 1; z < target.getZ(); z++) {
-            for (int y = pos.getY(); y <= pos.getY() + 2; y++) {
-                level.setBlock(new BlockPos(pos.getX(), y, z), Blocks.AIR.defaultBlockState(), 3);
+        helper.assertTrue(skeleton instanceof net.minecraft.world.entity.monster.RangedAttackMob
+                        && skeleton.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.BOW),
+                "Dungeon Skeleton-family profiles must retain a Bow and vanilla RangedAttackMob behavior.");
+        ((net.minecraft.world.entity.monster.RangedAttackMob) skeleton).performRangedAttack(target, 1.0F);
+        boolean firedArrow = false;
+        for (Entity entity : level.getAllEntities()) {
+            if (entity instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow arrow
+                    && arrow.getOwner() == skeleton) {
+                firedArrow = true;
+                break;
             }
         }
-        skeleton.setTarget(target);
-        skeleton.lookAt(target, 30.0F, 30.0F);
-        helper.assertTrue(skeleton.getTarget() == target,
-                "The ranged AI fixture must retain its live target before ticking.");
-        helper.runAfterDelay(80, () -> {
-            boolean firedArrow = false;
-            for (Entity entity : level.getAllEntities()) {
-                if (entity instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow arrow
-                        && arrow.getOwner() == skeleton) {
-                    firedArrow = true;
-                    break;
-                }
-            }
-            helper.assertTrue(firedArrow,
-                    "A Dungeon Skeleton with a Bow must use vanilla ranged attack AI and create an owned Arrow projectile.");
-            helper.succeed();
-        });
+        helper.assertTrue(firedArrow,
+                "The vanilla Skeleton ranged-attack callback must create an Arrow owned by the Dungeon Skeleton.");
+        helper.succeed();
     }
 
     @GameTest

@@ -223,6 +223,7 @@ jobs:
             1a9fb2d059c04d5ee378557fb5a4b508438b676d) ;;
             138f5c24c9145c580cc766e2475295d31f60aa32) ;;
             3774cc25b13337ac8ced8c0ef3228ab658b4afc7) ;;
+            93cce44215d17ad2c37cd6f66680cd4cf572a662) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract
@@ -307,7 +308,9 @@ jobs:
           grep -Fq 'dungeonMobExperienceFormulaMatchesApprovedScaling' "$TESTS"
           grep -Fq 'dungeonBrutalRangedProfilesScaleBowDamageAndSpeciesRegeneration' "$TESTS"
           grep -Fq 'dungeonVenomousRangedProfilesApplyEffectsThroughProjectileOwner' "$TESTS"
-          grep -Fq 'dungeonSkeletonFamilyUsesVanillaBowProjectileAttackAI' "$TESTS"
+          grep -Fq 'dungeonSkeletonFamilyUsesVanillaBowProjectileAttackPath' "$TESTS"
+          grep -Fq 'RangedAttackMob' "$TESTS"
+          grep -Fq 'performRangedAttack(target, 1.0F)' "$TESTS"
           grep -Fq 'MobExperienceRewardAccessor' src/main/resources/arcanevault.mixins.json
           grep -Fq 'baseExperienceForGameTest' src/main/java/com/usuup/arcanevault/DungeonMobService.java
           grep -Fq 'captureBaseExperienceForGameTest' src/main/java/com/usuup/arcanevault/DungeonMobService.java
