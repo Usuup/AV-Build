@@ -11,6 +11,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -830,6 +832,48 @@ public final class DungeonGameTests {
         DungeonMobService.clearFriendlyDungeonTargetForGameTest(attacker);
         helper.assertTrue(attacker.getTarget() == ordinaryMob,
                 "A managed Dungeon mob must retain valid non-Dungeon targets.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void karshaStacksExceedVanillaLimitAcrossInventoryAndContainerTransfers(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ItemStack karsha = KarshaItem.createStack(192);
+        helper.assertTrue(karsha.getCount() == 192 && karsha.getMaxStackSize() == KarshaItem.MAX_STACK_SIZE,
+                "Karsha must support a 192-item stack with a 256-item maximum.");
+
+        SimpleContainer chest = new SimpleContainer(1);
+        Slot slot = new Slot(chest, 0, 0, 0);
+        ItemStack remainder = slot.safeInsert(karsha.copy());
+        helper.assertTrue(remainder.isEmpty() && chest.getItem(0).getCount() == 192
+                        && slot.getMaxStackSize(chest.getItem(0)) == KarshaItem.MAX_STACK_SIZE,
+                "Slot and Container transfer limits must both permit a Karsha stack above vanilla size.");
+
+        ItemStack split = chest.removeItem(0, 64);
+        helper.assertTrue(split.getCount() == 64 && chest.getItem(0).getCount() == 128,
+                "Splitting a Karsha stack must preserve exact counts.");
+        ItemStack leftover = chest.addItem(split);
+        helper.assertTrue(leftover.isEmpty() && chest.getItem(0).getCount() == 192,
+                "Merging a split Karsha stack back into a container must not lose or duplicate items.");
+
+        ServerPlayer player = createSurvivalServerPlayer(helper);
+        player.getInventory().add(KarshaItem.createStack(192));
+        int inventoryTotal = 0;
+        int largestStack = 0;
+        for (int slotIndex = 0; slotIndex < player.getInventory().getContainerSize(); slotIndex++) {
+            ItemStack inventoryStack = player.getInventory().getItem(slotIndex);
+            if (inventoryStack.getItem() instanceof KarshaItem) {
+                inventoryTotal += inventoryStack.getCount();
+                largestStack = Math.max(largestStack, inventoryStack.getCount());
+            }
+        }
+        helper.assertTrue(inventoryTotal == 192 && largestStack == 192,
+                "Player inventory pickup/add must preserve a single Karsha stack above 99.");
+
+        var saved = KarshaItem.createStack(192).save(level.registryAccess());
+        ItemStack restored = ItemStack.parse(level.registryAccess(), saved).orElse(ItemStack.EMPTY);
+        helper.assertTrue(restored.getCount() == 192 && restored.getMaxStackSize() == KarshaItem.MAX_STACK_SIZE,
+                "Karsha stack counts above vanilla limits must survive ItemStack serialization.");
         helper.succeed();
     }
 
