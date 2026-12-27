@@ -142,7 +142,8 @@ public final class DungeonGameTests {
                 "The permanent 3x3 Normal Room spawn core must be placeable.");
         for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
             BlockPos roomOrigin = DungeonGenerator.GRID_ORIGIN.offset(x * 9 - 4, 0, z * 9 - 4);
-            helper.assertTrue(level.getBlockState(roomOrigin).isSolidRender()
+            BlockPos roomCenter = DungeonGenerator.GRID_ORIGIN.offset(x * 9, 0, z * 9);
+            helper.assertTrue(level.getBlockState(roomCenter).isSolidRender()
                             && DungeonGenerator.isStaticSpawnRoomPosition(roomOrigin),
                     "Every cell in the 3x3 spawn core must contain a protected Normal Room.");
         }
