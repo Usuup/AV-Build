@@ -103,6 +103,8 @@ The room population limit is local and must be enforced in addition to the globa
 
 The permanent center/arrival room is excluded from hostile population even if it is inside the discovery area.
 
+The player safety radius is **24 blocks**. Because a standard room cell is 9×9 blocks, the 3×3 core alone cannot contain valid spawn positions outside that radius. The scheduler therefore also checks the **radius-four outer ring** of a 9×9 cell neighborhood: each of its 16 rooms may hold at most one mob. Rings at radius two and three remain closed to spawning, as do the 3×3 diagonals. This preserves the approved seven-mob 3×3 core while ensuring new mobs remain at least 24 blocks from players.
+
 When a main room cannot hold the full intended group, distribute the excess into the nearest eligible neighboring room that still has capacity, respecting that room's own symbol limit. If no eligible room has capacity, cancel the excess spawn. Never exceed a room limit or the shared Mob Cap.
 
 Spawn positions must have valid solid support and two clear blocks of entity space. Room templates and room boundaries must remain intact.

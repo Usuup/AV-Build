@@ -271,6 +271,7 @@ jobs:
             70f670e141b24e2a072320ecb419aa4c3f647ee6) ;;
             9715f613c583f59ff1a60031fb5b6b3b72f88cd6) ;;
             17dc02859dacb9dfd5057291009f2fe6644c51ee) ;;
+            f74b6664168428b73eea5e4d07e644b1d62c77c6) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract
@@ -320,7 +321,10 @@ jobs:
           grep -Fq 'SAFE_PLAYER_DISTANCE = 24' "$MOBS"
           grep -Fq 'attacker.getMainHandItem().is(ItemTags.AXES)' "$MOBS"
           grep -Fq 'if (distance == 0) return 3;' "$MOBS"
-          grep -Fq 'return distance == 1 && (dx == 0 || dz == 0) ? 1 : 0;' "$MOBS"
+          grep -Fq 'private static final int SPAWN_SEARCH_RADIUS = 4;' "$MOBS"
+          grep -Fq 'for (int dx = -SPAWN_SEARCH_RADIUS; dx <= SPAWN_SEARCH_RADIUS; dx++)' "$MOBS"
+          grep -Fq 'if (distance == 1) return dx == 0 || dz == 0 ? 1 : 0;' "$MOBS"
+          grep -Fq 'return distance == SPAWN_SEARCH_RADIUS ? 1 : 0;' "$MOBS"
           grep -Fq 'static int levelForDepth(int depth) { return Math.min(50, Math.max(1, depth)); }' "$MOBS"
           grep -Fq 'return 8 + Math.max(0, qualityIndex) * 3 + rarity.ordinal() * 2 + (brutal ? 3 : 0);' "$MOBS"
           grep -Fq 'LootTableEvents.MODIFY_DROPS' "$MOBS"

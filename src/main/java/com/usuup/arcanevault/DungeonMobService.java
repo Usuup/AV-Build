@@ -92,6 +92,7 @@ public final class DungeonMobService {
     public static final int MOB_CAP_PER_DEPTH = 2;
     public static final int MAX_SPAWNS_PER_TICK = 4;
     public static final int SAFE_PLAYER_DISTANCE = 24;
+    private static final int SPAWN_SEARCH_RADIUS = 4;
     private static final Map<UUID, Integer> SHIELD_DISABLED_UNTIL = new HashMap<>();
     private static int spawnedThisTick;
     private static boolean captureBaseExperienceForGameTest;
@@ -211,7 +212,8 @@ public final class DungeonMobService {
         int playerCellX = Math.floorDiv(nearest.blockPosition().getX() - DungeonGenerator.GRID_ORIGIN.getX(), DungeonGenerator.CELL_SIZE);
         int playerCellZ = Math.floorDiv(nearest.blockPosition().getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), DungeonGenerator.CELL_SIZE);
         List<RoomCandidate> candidates = new ArrayList<>();
-        for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+        for (int dx = -SPAWN_SEARCH_RADIUS; dx <= SPAWN_SEARCH_RADIUS; dx++)
+            for (int dz = -SPAWN_SEARCH_RADIUS; dz <= SPAWN_SEARCH_RADIUS; dz++) {
             int cx = playerCellX + dx, cz = playerCellZ + dz;
             int localCap = localRoomCap(dx, dz);
             BlockPos origin = DungeonGenerator.GRID_ORIGIN.offset(cx * DungeonGenerator.CELL_SIZE, 0, cz * DungeonGenerator.CELL_SIZE);
@@ -944,7 +946,9 @@ public final class DungeonMobService {
     static int localRoomCap(int dx, int dz) {
         int distance = Math.max(Math.abs(dx), Math.abs(dz));
         if (distance == 0) return 3;
-        return distance == 1 && (dx == 0 || dz == 0) ? 1 : 0;
+        if (distance == 1) return dx == 0 || dz == 0 ? 1 : 0;
+        // Keep the approved 3x3 core at seven mobs while placing new groups outside the 24-block safety radius.
+        return distance == SPAWN_SEARCH_RADIUS ? 1 : 0;
     }
 
     static Rarity rollRarity(RandomSource random, int level) {

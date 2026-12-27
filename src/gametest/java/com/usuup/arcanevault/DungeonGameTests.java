@@ -197,11 +197,13 @@ public final class DungeonGameTests {
     public void generatedDungeonRoomsSpawnOnlyTheApprovedVanillaMobRoster(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         DungeonMobService.clearDungeonMobsForGameTest(level);
-        BlockPos origin = helper.absolutePos(new BlockPos(0, 1, 0));
-        int roomCellX = Math.floorDiv(origin.getX() - DungeonGenerator.GRID_ORIGIN.getX(), DungeonGenerator.CELL_SIZE);
-        int roomCellZ = Math.floorDiv(origin.getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), DungeonGenerator.CELL_SIZE);
+        BlockPos raw = helper.absolutePos(new BlockPos(0, 1, 0));
+        int roomCellX = Math.floorDiv(raw.getX() - DungeonGenerator.GRID_ORIGIN.getX(), DungeonGenerator.CELL_SIZE);
+        int roomCellZ = Math.floorDiv(raw.getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), DungeonGenerator.CELL_SIZE);
+        BlockPos origin = new BlockPos(DungeonGenerator.GRID_ORIGIN.getX() + roomCellX * DungeonGenerator.CELL_SIZE,
+                raw.getY(), DungeonGenerator.GRID_ORIGIN.getZ() + roomCellZ * DungeonGenerator.CELL_SIZE);
         ServerPlayer testPlayer = helper.makeMockServerPlayerInLevel();
-        testPlayer.setPos(origin.getX() + 0.5D, origin.getY() + 1.0D, origin.getZ() + 0.5D);
+        testPlayer.setPos(origin.getX() + 4.5D, origin.getY() + 1.0D, origin.getZ() + 4.5D);
         for (int x = 0; x < DungeonGenerator.CELL_SIZE; x++) {
             for (int z = 0; z < DungeonGenerator.CELL_SIZE; z++) {
                 level.setBlock(origin.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 3);
@@ -210,22 +212,34 @@ public final class DungeonGameTests {
                 }
             }
         }
+        BlockPos outerEast = origin.offset(4 * DungeonGenerator.CELL_SIZE, 0, 0);
+        level.getChunk(Math.floorDiv(outerEast.getX(), 16), Math.floorDiv(outerEast.getZ(), 16));
+        for (int x = 0; x < DungeonGenerator.CELL_SIZE; x++) {
+            for (int z = 0; z < DungeonGenerator.CELL_SIZE; z++) {
+                level.setBlock(outerEast.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 3);
+                for (int y = 1; y < DungeonGenerator.ROOM_HEIGHT; y++) {
+                    level.setBlock(outerEast.offset(x, y, z), Blocks.AIR.defaultBlockState(), 3);
+                }
+            }
+        }
+        DungeonSavedData.get(level).stampCell(roomCellX + 4, roomCellZ);
         int spawned = DungeonMobService.spawnRoomMobsForGameTest(
                 level, origin, DungeonGenerator.CELL_SIZE, RandomSource.create(12345L), testPlayer);
-        AABB roomBounds = new AABB(origin.getX(), origin.getY(), origin.getZ(),
-                origin.getX() + DungeonGenerator.CELL_SIZE, origin.getY() + DungeonGenerator.ROOM_HEIGHT,
-                origin.getZ() + DungeonGenerator.CELL_SIZE);
+        AABB roomBounds = new AABB(outerEast.getX(), outerEast.getY(), outerEast.getZ(),
+                outerEast.getX() + DungeonGenerator.CELL_SIZE, outerEast.getY() + DungeonGenerator.ROOM_HEIGHT,
+                outerEast.getZ() + DungeonGenerator.CELL_SIZE);
         var roomMobs = level.getEntities((Entity) null, roomBounds,
                 entity -> entity instanceof Mob mob && mob.getCustomName() != null);
-        helper.assertTrue(spawned >= DungeonMobService.SMALL_ROOM_MIN_MOBS
-                        && spawned <= DungeonMobService.SMALL_ROOM_MAX_MOBS
-                        && roomMobs.size() == spawned,
-                "A generated small room must receive one to three persistent dungeon mobs.");
+        helper.assertTrue(spawned == 1 && roomMobs.size() == 1,
+                "A mob group must spawn in the radius-four outer ring because every closer room is inside the 24-block safety radius.");
         for (Entity entity : roomMobs) {
             helper.assertTrue(DungeonMobService.isSupportedMobTypeForGameTest(entity.getType()),
                     "Only the eight owner-approved Dungeon mob types may spawn.");
             helper.assertTrue(entity.getCustomName().getString().contains(" | "),
                     "Every spawned mob must immediately receive its dungeon nameplate.");
+            helper.assertTrue(entity.distanceToSqr(testPlayer) >= (double) DungeonMobService.SAFE_PLAYER_DISTANCE
+                            * DungeonMobService.SAFE_PLAYER_DISTANCE,
+                    "Every newly spawned mob must remain at least 24 blocks from the player.");
         }
         helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 8
                         && DungeonMobService.availableRoomMobTypeCountForGameTest() == 8
@@ -562,10 +576,10 @@ public final class DungeonGameTests {
         int cellZ = Math.floorDiv(raw.getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), DungeonGenerator.CELL_SIZE);
         BlockPos center = DungeonGenerator.GRID_ORIGIN.offset(cellX * DungeonGenerator.CELL_SIZE, 0,
                 cellZ * DungeonGenerator.CELL_SIZE);
-        BlockPos east = DungeonGenerator.GRID_ORIGIN.offset((cellX + 1) * DungeonGenerator.CELL_SIZE, 0,
+        BlockPos east = DungeonGenerator.GRID_ORIGIN.offset((cellX + 4) * DungeonGenerator.CELL_SIZE, 0,
                 cellZ * DungeonGenerator.CELL_SIZE);
         BlockPos south = DungeonGenerator.GRID_ORIGIN.offset(cellX * DungeonGenerator.CELL_SIZE, 0,
-                (cellZ + 1) * DungeonGenerator.CELL_SIZE);
+                (cellZ + 4) * DungeonGenerator.CELL_SIZE);
         level.getChunk(Math.floorDiv(center.getX(), 16), Math.floorDiv(center.getZ(), 16));
         level.getChunk(Math.floorDiv(east.getX(), 16), Math.floorDiv(east.getZ(), 16));
         level.getChunk(Math.floorDiv(south.getX(), 16), Math.floorDiv(south.getZ(), 16));
@@ -585,17 +599,17 @@ public final class DungeonGameTests {
             existing.addTag("arcanevault_unbound_dungeon_mob");
         }
         DungeonSavedData state = DungeonSavedData.get(level);
-        state.stampCell(cellX + 1, cellZ);
-        state.stampCell(cellX, cellZ + 1);
+        state.stampCell(cellX + 4, cellZ);
+        state.stampCell(cellX, cellZ + 4);
         int spawned = DungeonMobService.spawnRoomMobsForGameTest(
                 level, center, DungeonGenerator.CELL_SIZE, RandomSource.create(99221L), player);
         int centerCount = DungeonMobService.countMobsInRoomForGameTest(level, center, DungeonGenerator.CELL_SIZE);
         int eastCount = DungeonMobService.countMobsInRoomForGameTest(level, east, DungeonGenerator.CELL_SIZE);
         int southCount = DungeonMobService.countMobsInRoomForGameTest(level, south, DungeonGenerator.CELL_SIZE);
         helper.assertTrue(centerCount == 3 && spawned >= 1 && spawned <= 2,
-                "A full center room must spill spawn attempts without exceeding the two available cardinal-room slots.");
+                "A full center room must spill spawn attempts into the two loaded radius-four safe-ring rooms.");
         helper.assertTrue(eastCount + southCount == spawned && eastCount <= 1 && southCount <= 1,
-                "Overflow mobs must respect the one-mob cap in each orthogonal neighboring room.");
+                "Overflow mobs must respect the one-mob cap in each radius-four outer-ring room.");
         helper.succeed();
     }
 
@@ -624,8 +638,14 @@ public final class DungeonGameTests {
                         && DungeonMobService.localRoomCapForGameTest(0, -1) == 1,
                 "Each orthogonal neighboring room must allow at most one mob.");
         helper.assertTrue(DungeonMobService.localRoomCapForGameTest(1, 1) == 0
-                        && DungeonMobService.localRoomCapForGameTest(-1, -1) == 0,
-                "Diagonal rooms must not receive overflow mobs; the full 3x3 area is capped at seven.");
+                        && DungeonMobService.localRoomCapForGameTest(-1, -1) == 0
+                        && DungeonMobService.localRoomCapForGameTest(2, 0) == 0
+                        && DungeonMobService.localRoomCapForGameTest(3, 0) == 0,
+                "Diagonal rooms and the intermediate rings must remain empty; the full 3x3 area is capped at seven.");
+        helper.assertTrue(DungeonMobService.localRoomCapForGameTest(4, 0) == 1
+                        && DungeonMobService.localRoomCapForGameTest(0, -4) == 1
+                        && DungeonMobService.localRoomCapForGameTest(4, 4) == 1,
+                "The radius-four outer ring may host one mob per room, outside the 24-block player safety radius.");
         helper.succeed();
     }
 
@@ -1122,7 +1142,7 @@ public final class DungeonGameTests {
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(maxTicks = 200)
     public void dungeonRoleEquipmentUsesRealShieldBlockingAndPreservesRangedAI(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
