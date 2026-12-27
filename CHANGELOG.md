@@ -1,3 +1,74 @@
+## 3.0.0-A73 — Dungeon room artifact sanitation (27 December 2026)
+
+- Sanitize each authored room footprint after template placement and when ensuring the permanent 3×3 arrival core.
+- Remove obsolete stray Spruce Doors, unsupported Soul Lantern blocks, and dropped Soul Lantern/Spruce Door items without disturbing supported authored Soul Lanterns.
+- Add GameTest coverage using a Deepslate Brick Wall support case to verify valid lantern preservation alongside invalid artifact cleanup.
+- AV-Build Build and GameTest passed release and test-100; the latest GameTest run completed 328 tests in each profile.
+
+## 3.0.0-A72 — UnboundDungeon nameplate line-of-sight (27 December 2026)
+
+- Hide managed UnboundDungeon mob nameplates when opaque blocks obstruct the viewer's sightline.
+- Preserve normal vanilla nameplate distance handling and leave non-Dungeon mob nameplates unchanged.
+- Add shared line-of-sight validation and client renderer integration; GameTests cover range and occlusion behavior.
+- AV-Build Build and GameTest passed release and test-100.
+
+## 3.0.0-A71 — Diverse Riftvault loot and safe Fireball (27 December 2026)
+
+- Add 1–3 general loot stacks to eligible containers, with Loot Score-weighted Equipment (25–40%), Food (30%), Fireball (5%), and Miscellaneous supplies (25–40%) categories.
+- Equipment rewards include armor, weapons, bows/crossbows, and tools across the supported quality tiers; equipment can roll eligible enchantments or remain unenchanted.
+- Add survival food and low-value miscellaneous supplies as distinct reward categories; their quantities scale modestly with Loot Score.
+- Set enchanted-book appearance to one fixed 5% category roll per eligible container. Karsha remains an independent currency roll.
+- Add throwable `arcanevault:fireball` (stack limit 8), using the vanilla Fire Charge visual. It deals up to 10 area damage within 3.5 blocks with falloff and brief ignition.
+- Fireball cannot damage its owner or managed Dungeon mobs. Its only breakable block is ordinary Brick within 2 blocks of impact; stone and other Dungeon structures remain protected.
+- Add GameTests for category diversity, Fireball item availability, area damage, Dungeon-mob immunity, Brick-only destruction, and the fixed 5% book chance.
+- AV-Build Build #1582 passed release and test-100. GameTest #1428 passed release and test-100; 327 tests completed in each profile.
+
+## 3.0.0-A70 — Karsha stack expansion and persistence (27 December 2026)
+
+- Raise Karsha's item-specific maximum stack size to 256 and keep its gold name styling non-bold.
+- Update loot-container Karsha splitting to honor the declared item maximum instead of vanilla's 64-item limit.
+- Add Slot and Container stack-limit handling so Karsha stacks above vanilla size can be inserted, split, merged, and moved through inventory/container slots.
+- Extend the Minecraft 26.3 ItemStack serialization codec count range to 256 for valid high-count stacks; other items continue to be constrained by their item-specific maximum and strict stack validation.
+- Add GameTest coverage for 192-count creation, container insertion, splitting/merging without loss or duplication, player inventory insertion, and ItemStack codec persistence.
+- AV-Build Build #1563 passed release and test-100. GameTest #1409 passed release and test-100; 326 tests completed in each profile.
+
+## 3.0.0-A69 — Randomized melee/ranged Dungeon mob loadouts (27 December 2026)
+
+- Enable weighted melee/ranged weapon selection for all eight approved Dungeon mob species.
+- Ranged chance scales with rarity and equipment quality (25% base, +2.5 percentage points per rarity ordinal, +1 percentage point per quality tier, capped at 42%); ranged weapons are 70% Bow / 30% Crossbow.
+- Melee weapon selection retains the quality-tier Sword/Axe pool; Brutal/Unstoppable traits select Axe, with a 20% baseline Axe chance otherwise.
+- Preserve vanilla Skeleton-family Bow attack behavior, including Brutal ranged Bow profiles and Power V.
+- Add `DungeonRangedAttackGoal` for non-Skeleton Bow users and all Crossbow users. It handles target approach, line-of-sight, Bow draw, vanilla Crossbow charge duration, real projectile firing, and weapon-specific cooldowns.
+- Crossbow projectiles use the vanilla charged-projectile component; mobs receive internal arrow supply without requiring inventory ammunition.
+- Add GameTests for all eight species, weighted weapon distribution, actual Bow/Crossbow projectile ownership, Crossbow charge consumption, and preserved vanilla Skeleton behavior.
+- AV-Build Build #1531 passed release and test-100. GameTest #1377 passed release and test-100; release completed 325 tests.
+
+## 3.0.0-A68 — Copper equipment and random vanilla armor trims (27 December 2026)
+
+- Add Copper armor as an intermediate quality tier between Leather and Chainmail.
+- Add Copper Sword and Copper Axe between Stone and Iron weapon quality.
+- Expand mob equipment quality progression to six tiers while retaining level/rarity scaling and trait adjustments.
+- Apply random registry-valid vanilla ArmorTrim cosmetics to generated armor pieces at a 45% per-piece chance; trims do not change stats.
+- Add GameTests for Copper tier mapping, valid trim registry holders, and unchanged `ItemAttributeModifiers`. The trim fixture uses a local fixed-seed RNG and does not spawn an extra entity.
+- Make the existing Smart Mine Selector Fortune test deterministic by checking the queued tool retains Fortune III and all 49 Gravel trigger/chain blocks produce a vanilla Gravel/Flint drop, rather than asserting a random Flint count.
+- AV-Build Build #1526 passed release and test-100. GameTest #1372 passed release and test-100; 324 tests passed in each profile.
+
+## 3.0.0-A67 — Prevent UnboundDungeon mob friendly fire (27 December 2026)
+
+- Cancel damage before mitigation when both attacker and victim are managed Dungeon mobs.
+- Resolve direct Mob attacks and projectile owners so ranged hits cannot bypass the friendly-fire rule.
+- Clear Dungeon mobs' targets when they are other managed Dungeon mobs while preserving valid non-Dungeon targets.
+- Add GameTests for direct and projectile attacks, non-Dungeon exceptions, and target selection behavior.
+- AV-Build Build #1519 passed release and test-100. GameTest #1365 passed release and test-100; 323 tests passed in each profile.
+
+## 3.0.0-A66 — Personal Depth Points from Dungeon mob kills (27 December 2026)
+
+- Award personal Depth Points when a player kills a managed UnboundDungeon mob.
+- Scale the reward from Rarity base points, one point per ten Mob Levels, and one point per assigned Trait; preserve the existing unbounded Depth curve and exploration remainder.
+- Credit direct player and player-owned projectile kills only; prevent duplicate rewards per mob and keep the reward outside the session-clearing path.
+- Add GameTest coverage for four reward examples, independent player progress, level-up behavior, and travel-meter preservation.
+- AV-Build Build #1514 passed release and test-100. GameTest #1360 passed release and test-100 after a successful retry of one unrelated Fortune Gravel test; 322 tests passed in each profile.
+
 ## 3.0.0-A65 — Test the vanilla Skeleton ranged-attack callback deterministically (27 December 2026)
 
 - Replace the flaky asynchronous AI scheduling test with a deterministic call to vanilla `RangedAttackMob.performRangedAttack`.
