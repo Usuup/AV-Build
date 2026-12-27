@@ -20,6 +20,7 @@
     "HopperBlockEntityClumpMixin",
     "LivingEntityOathboundDeathMixin",
     "ExperienceOrbLeylineMixin",
+    "MobExperienceRewardMixin",
     "ServerPlayerLeylineExperienceMixin",
     "EnchantmentSupportedItemMixin",
     "TalentTreeNodeOrderMixin",

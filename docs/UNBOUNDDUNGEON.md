@@ -732,3 +732,33 @@ Before implementation is declared complete, automated and runtime tests must ver
 ---
 
 **Implementation status note:** This document is the design source of truth. Sections 1–3 and the room-generation/population foundations record existing approved behavior. Sections 4–12 record approved target behavior and design revisions. Do not claim newly specified behavior is implemented until the source, GameTests, CI, and required in-client checks confirm it.
+
+
+## 13. Implementation notes — A50 reward and equipment pass
+
+### 13.1 Material quality roll
+- Material quality is driven by the single Loot Score (S), not a second independent Tier/Level modifier.
+- Netherite chance basis is `round(5 + 95 × S)` out of 10,000, clamped to 5–100 (0.05%–1.00%).
+- Remaining material roll weights are Diamond `round(100 + 2100S)`, Gold `round(500 + 2500S)`, Iron `round(1800 + 1020S)`, Copper `round(2330 - 850S)`; Coal receives the remaining weight.
+- Existing material stack quantity behavior is retained separately from material quality.
+
+### 13.2 Physical Karsha rewards
+- Karsha is an independent additional item roll after the material roll.
+- Chance and quantity use the formulas in Section 12.6 and Section 12.7, respectively.
+- Physical Karsha stacks are split into legal stacks of at most 64.
+- The existing Karsha balance and Oathkeeper victory reward systems are not replaced.
+
+### 13.3 Vanilla XP-orb scaling
+- Dungeon mob base XP is scaled through `Mob.getBaseExperienceReward` using the dedicated `MobExperienceRewardMixin`.
+- The approved 5× Level 1 Common baseline, Level exponent, and Rarity XP multiplier are applied to the vanilla base reward.
+- Vanilla XP-orb spawning, splitting, pickup, and player collection remain in the normal Minecraft path; no direct XP grant is used.
+- Session clearing discards mobs instead of killing them, so the death-reward path is not invoked.
+
+### 13.4 Verified equipment behavior
+- Armor material quality uses the Level Band/Rarity quality index described in Section 12.9.
+- Resilient profiles equip a real offhand Shield only on supported species. Guard aligns entity, head, and body yaw toward a nearby target and must pass a real frontal damage-blocking test after the vanilla Shield use delay.
+- Skeleton, Stray, and Bogged retain vanilla Bow AI. Crossbow and Trident remain unassigned until a complete firing/reload behavior exists.
+- Quest-gated enchantments are excluded through `arcanevault:quest_gated`, rather than a hard-coded list of only currently known quest enchantments.
+
+### 13.5 Validation boundary
+- These implementation notes describe the A50 source changes. Build and GameTest success must be confirmed by AV-Build CI before this implementation is treated as verified.

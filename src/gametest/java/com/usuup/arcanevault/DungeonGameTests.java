@@ -922,7 +922,7 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void dungeonMobDeathLootUsesOnlyUpgradeMaterials(GameTestHelper helper) {
+    public void dungeonMobDeathLootAddsMaterialAndIndependentKarsha(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
         Mob mob = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
@@ -930,6 +930,7 @@ public final class DungeonGameTests {
         mob.addTag("arcanevault_unbound_dungeon_mob");
         mob.addTag("arcanevault_unbound_level_band_4");
         mob.addTag("arcanevault_unbound_level_20");
+        mob.addTag("arcanevault_unbound_rarity_mythic");
         List<ItemStack> vanillaDrops = new ArrayList<>(List.of(
                 new ItemStack(Items.ROTTEN_FLESH), new ItemStack(Items.BONE), new ItemStack(Items.ARROW)));
         DungeonMobService.clearVanillaLootForGameTest(mob, vanillaDrops);
@@ -937,15 +938,56 @@ public final class DungeonGameTests {
                         && DungeonMobService.shouldReplaceVanillaLootForGameTest(mob),
                 "Dungeon mobs must suppress their entire vanilla loot table before custom material drops are added.");
         DungeonMobService.dropUpgradeMaterialForGameTest(level, mob);
+        DungeonMobService.dropKarshaForGameTest(level, mob, 0.0D);
         var drops = level.getEntities((Entity) null, new AABB(pos.getX() - 2, pos.getY() - 1, pos.getZ() - 2,
                 pos.getX() + 3, pos.getY() + 3, pos.getZ() + 3), entity -> entity instanceof ItemEntity);
-        helper.assertTrue(drops.size() == 1 && drops.getFirst() instanceof ItemEntity item
-                        && (item.getItem().is(Items.COAL) || item.getItem().is(Items.COPPER_INGOT)
+        boolean hasMaterial = drops.stream().filter(ItemEntity.class::isInstance).map(ItemEntity.class::cast)
+                .anyMatch(item -> item.getItem().is(Items.COAL) || item.getItem().is(Items.COPPER_INGOT)
                         || item.getItem().is(Items.IRON_INGOT) || item.getItem().is(Items.GOLD_INGOT)
-                        || item.getItem().is(Items.DIAMOND) || item.getItem().is(Items.NETHERITE_INGOT)),
-                "Dungeon mob death must drop an upgrade material, never rotten flesh or other trash.");
-        helper.assertTrue(DungeonMobService.netheriteDropChanceBasisForGameTest(6, 1000) == 100,
-                "Netherite material chance must scale with Tier and Level but never exceed one percent.");
+                        || item.getItem().is(Items.DIAMOND) || item.getItem().is(Items.NETHERITE_INGOT));
+        int karshaCount = drops.stream().filter(ItemEntity.class::isInstance).map(ItemEntity.class::cast)
+                .filter(item -> item.getItem().is(KarshaItem.INSTANCE))
+                .mapToInt(item -> item.getItem().getCount()).sum();
+        helper.assertTrue(drops.size() == 2 && hasMaterial
+                        && karshaCount == DungeonMobService.karshaQuantityForGameTest(20, "MYTHIC"),
+                "A valid Dungeon kill must roll material and Karsha as independent physical item rewards.");
+        helper.assertTrue(DungeonMobService.netheriteDropChanceBasisForGameTest(100_000, "MYTHIC") == 100,
+                "Netherite material chance must scale through Loot Score and never exceed one percent.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonMobExperienceFormulaMatchesApprovedScaling(GameTestHelper helper) {
+        helper.assertTrue(DungeonMobService.lootScoreForGameTest(1, "COMMON") == 0.0D
+                        && Math.abs(DungeonMobService.lootScoreForGameTest(1, "MYTHIC") - 0.60D) < 1.0E-9D,
+                "Loot Score must begin at 0 for Level 1 Common and 0.60 for Level 1 Mythic.");
+        int[] weights = DungeonMobService.materialDropWeightsForGameTest(50, "MYTHIC");
+        int weightTotal = weights[0] + weights[1] + weights[2] + weights[3];
+        helper.assertTrue(weightTotal <= 10_000 && weightTotal > 0,
+                "Material weights must remain normalized with Coal as the remaining probability.");
+        helper.assertTrue(Math.abs(DungeonMobService.karshaDropChanceForGameTest(1, "COMMON") - 0.05D) < 1.0E-9D
+                        && DungeonMobService.karshaDropChanceForGameTest(100_000, "MYTHIC") == 0.60D,
+                "Karsha chance must use its Level/Rarity formula and the 60% cap.");
+        helper.assertTrue(DungeonMobService.karshaQuantityForGameTest(61, "MYTHIC") == 6,
+                "Karsha quantity must include Level bands and the Mythic quantity bonus.");
+        helper.assertTrue(DungeonMobService.experienceDropForGameTest(5, 1, "COMMON") == 25
+                        && DungeonMobService.experienceDropForGameTest(0, 51, "MYTHIC") == 0,
+                "XP must use the 5x Level 1 Common baseline and preserve zero-XP vanilla mobs.");
+
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
+        ServerPlayer killer = helper.makeMockServerPlayerInLevel();
+        Mob vanilla = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob dungeon = EntityTypes.ZOMBIE.spawn(level, pos.offset(3, 0, 0),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(vanilla != null && dungeon != null, "Both XP comparison Zombies must spawn.");
+        dungeon.addTag("arcanevault_unbound_dungeon_mob");
+        dungeon.addTag("arcanevault_unbound_level_1");
+        dungeon.addTag("arcanevault_unbound_rarity_common");
+        int vanillaXp = vanilla.getExperienceReward(level, killer);
+        int dungeonXp = dungeon.getExperienceReward(level, killer);
+        helper.assertTrue(vanillaXp > 0 && dungeonXp == vanillaXp * 5,
+                "The Mob base-XP mixin must scale actual Dungeon mob XP while preserving vanilla XP orbs.");
         helper.succeed();
     }
 

@@ -208,6 +208,7 @@ jobs:
             86a4fe827c64ce931763f381d52ddf0698d55428) ;;
             697fe6da3e9a880d4901c95414f0620944c60a5e) ;;
             c79a66b02f804c4dabec7290fa5ce4b372cd917a) ;;
+            37e11aedb5313f32744ebe9fc6549510ecf1a7d0) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract
@@ -278,10 +279,17 @@ jobs:
           grep -Fq 'dungeonEliteTraitsApplyTheirSixApprovedEffects' "$TESTS"
           grep -Fq 'dungeonRoleEquipmentUsesRealShieldBlockingAndPreservesRangedAI' "$TESTS"
           grep -Fq 'dungeonQuestGatedEnchantmentsAreExcludedFromMobEquipment' "$TESTS"
+          grep -Fq 'dungeonMobExperienceFormulaMatchesApprovedScaling' "$TESTS"
+          grep -Fq 'MobExperienceRewardMixin' src/main/resources/arcanevault.mixins.json
+          grep -Fq 'getBaseExperienceReward' src/main/java/com/usuup/arcanevault/mixin/MobExperienceRewardMixin.java
+          grep -Fq 'KarshaItem.createStack' "$MOBS"
+          grep -Fq 'lootScore(' "$MOBS"
+          grep -Fq 'karshaDropChance(' "$MOBS"
+          grep -Fq 'scaledDungeonExperience(' "$MOBS"
           grep -Fq 'dungeonResetBarrierEnclosesTheFullThreeByThreeSpawnCore' "$TESTS"
           grep -Fq 'dungeonDepthAwardsPointsFromTravelAndUsesApprovedCurve' "$TESTS"
           grep -Fq 'dungeonDepthResetsOnExitAndKeepsMarketplaceMultiplier' "$TESTS"
-          grep -Fq 'dungeonMobDeathLootUsesOnlyUpgradeMaterials' "$TESTS"
+          grep -Fq 'dungeonMobDeathLootAddsMaterialAndIndependentKarsha' "$TESTS"
           grep -Fq 'unboundDungeonMobNameplateShowsRarityTierAndLevel' "$TESTS"
           grep -Fq 'unboundDungeonBlindnessRefreshesEveryFourPointFiveSeconds' "$TESTS"
       - name: Verify centralized key mapping categories

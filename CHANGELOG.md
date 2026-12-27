@@ -1,3 +1,11 @@
+## 3.0.0-A50 — Loot Score material rewards, Karsha drops, and vanilla XP scaling (27 December 2026)
+
+- Replace legacy Tier/Level material chance modifiers with one normalized Loot Score model and bounded six-material weights.
+- Add independent physical Karsha mob drops using the approved Level/Rarity chance and quantity formulas, splitting stacks at 64.
+- Scale the vanilla Mob base XP reward through a dedicated mixin using the approved 5× baseline and Level/Rarity multipliers; vanilla XP orbs remain the delivery mechanism.
+- Preserve the rule that session-cleared mobs are discarded rather than killed, so they produce no material, Karsha, or XP rewards.
+- Add GameTests for independent material/Karsha drops, Loot Score, normalized material weights, Karsha chance/quantity, and actual vanilla XP reward scaling.
+
 ## 3.0.0-A49 — Remove unsupported body-yaw diagnostic getter (27 December 2026)
 
 - Keep explicit body-yaw alignment in Shield guard.

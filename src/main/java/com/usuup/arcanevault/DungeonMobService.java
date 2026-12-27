@@ -147,6 +147,7 @@ public final class DungeonMobService {
                     && mob.entityTags().contains(APPLIED_TAG)) {
                 DungeonEffects.death(level, mob);
                 dropUpgradeMaterial(level, mob);
+                dropKarsha(level, mob);
             }
         });
     }
@@ -547,27 +548,123 @@ public final class DungeonMobService {
     }
 
     private static void dropUpgradeMaterial(ServerLevel level, Mob mob) {
-        int tier = readTagNumber(mob, LEVEL_BAND_PREFIX, 1);
         int mobLevel = readTagNumber(mob, LEVEL_PREFIX, 1);
-        int netheriteBasis = netheriteDropChanceBasisForGameTest(tier, mobLevel); // <=1.00%
-        int roll = level.getRandom().nextInt(10_000);
+        Rarity rarity = readRarity(mob);
+        double score = lootScore(mobLevel, rarity);
+        int netheriteBasis = netheriteDropChanceBasis(score); // 0.05%–1.00%
         net.minecraft.world.item.Item material;
-        if (roll < netheriteBasis) material = Items.NETHERITE_INGOT;
+        if (level.getRandom().nextInt(10_000) < netheriteBasis) material = Items.NETHERITE_INGOT;
         else {
             int adjusted = level.getRandom().nextInt(10_000);
-            int diamond = Math.min(2200, 100 + tier * 230 + mobLevel * 3);
-            int gold = Math.min(3000, 500 + tier * 260 + mobLevel * 4);
-            int iron = Math.min(4000, 1800 + tier * 170);
-            int copper = Math.min(3500, 2500 - tier * 170);
+            int[] weights = materialDropWeights(score);
+            int diamond = weights[0], gold = weights[1], iron = weights[2], copper = weights[3];
             if (adjusted < diamond) material = Items.DIAMOND;
             else if (adjusted < diamond + gold) material = Items.GOLD_INGOT;
             else if (adjusted < diamond + gold + iron) material = Items.IRON_INGOT;
             else if (adjusted < diamond + gold + iron + copper) material = Items.COPPER_INGOT;
             else material = Items.COAL;
         }
-        int count = material == Items.NETHERITE_INGOT || material == Items.DIAMOND ? 1 : 1 + level.getRandom().nextInt(1 + Math.min(2, mobLevel / 10));
+        int count = material == Items.NETHERITE_INGOT || material == Items.DIAMOND ? 1
+                : 1 + level.getRandom().nextInt(1 + Math.min(2, mobLevel / 10));
         ItemStack stack = new ItemStack(material, count);
-        level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(level, mob.getX(), mob.getY() + 0.2D, mob.getZ(), stack));
+        level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(level,
+                mob.getX(), mob.getY() + 0.2D, mob.getZ(), stack));
+    }
+
+    private static double lootScore(int level, Rarity rarity) {
+        int safeLevel = Math.max(1, level);
+        double rarityScore = rarity.ordinal() * 0.20D;
+        double levelScore = 1.0D - Math.exp(-(safeLevel - 1) / 25.0D);
+        return Math.max(0.0D, Math.min(1.0D, 0.60D * rarityScore + 0.40D * levelScore));
+    }
+
+    private static int[] materialDropWeights(double score) {
+        double safeScore = Math.max(0.0D, Math.min(1.0D, score));
+        return new int[] {
+                (int) Math.round(100.0D + 2100.0D * safeScore),
+                (int) Math.round(500.0D + 2500.0D * safeScore),
+                (int) Math.round(1800.0D + 1020.0D * safeScore),
+                (int) Math.round(2330.0D - 850.0D * safeScore)
+        };
+    }
+
+    private static int netheriteDropChanceBasis(double score) {
+        return Math.max(5, Math.min(100,
+                (int) Math.round(5.0D + 95.0D * Math.max(0.0D, Math.min(1.0D, score)))));
+    }
+
+    private static Rarity readRarity(Mob mob) {
+        for (Rarity rarity : Rarity.values()) {
+            if (mob.entityTags().contains(RARITY_PREFIX + rarity.name().toLowerCase(Locale.ROOT))) return rarity;
+        }
+        return Rarity.COMMON;
+    }
+
+    private static double karshaDropChance(int level, Rarity rarity) {
+        double rarityBonus = switch (rarity) {
+            case COMMON -> 0.0D;
+            case UNCOMMON -> 0.03D;
+            case RARE -> 0.06D;
+            case EPIC -> 0.10D;
+            case LEGENDARY -> 0.14D;
+            case MYTHIC -> 0.18D;
+        };
+        int safeLevel = Math.max(1, level);
+        return Math.min(0.60D, 0.05D + 0.0035D * Math.pow(safeLevel - 1, 0.75D) + rarityBonus);
+    }
+
+    private static int karshaQuantity(int level, Rarity rarity) {
+        int quantityBonus = switch (rarity) {
+            case COMMON, UNCOMMON -> 0;
+            case RARE, EPIC -> 1;
+            case LEGENDARY -> 2;
+            case MYTHIC -> 3;
+        };
+        return 1 + Math.max(0, (Math.max(1, level) - 1) / 30) + quantityBonus;
+    }
+
+    private static void dropKarsha(ServerLevel level, Mob mob) {
+        int mobLevel = readTagNumber(mob, LEVEL_PREFIX, 1);
+        Rarity rarity = readRarity(mob);
+        if (level.getRandom().nextDouble() >= karshaDropChance(mobLevel, rarity)) return;
+        spawnKarshaStacks(level, mob, karshaQuantity(mobLevel, rarity));
+    }
+
+    private static void spawnKarshaStacks(ServerLevel level, Mob mob, int quantity) {
+        int remaining = Math.max(0, quantity);
+        while (remaining > 0) {
+            int stackCount = Math.min(64, remaining);
+            ItemStack stack = KarshaItem.createStack(stackCount);
+            level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(level,
+                    mob.getX(), mob.getY() + 0.2D, mob.getZ(), stack));
+            remaining -= stackCount;
+        }
+    }
+
+    private static int scaledDungeonExperience(int vanillaBase, int level, Rarity rarity) {
+        if (vanillaBase <= 0) return 0;
+        int safeLevel = Math.max(1, level);
+        double rarityMultiplier = switch (rarity) {
+            case COMMON -> 1.00D;
+            case UNCOMMON -> 1.15D;
+            case RARE -> 1.35D;
+            case EPIC -> 1.65D;
+            case LEGENDARY -> 2.00D;
+            case MYTHIC -> 2.50D;
+        };
+        double scaled = vanillaBase * 5.0D
+                * (1.0D + 0.035D * Math.pow(safeLevel - 1, 0.80D))
+                * rarityMultiplier;
+        if (!Double.isFinite(scaled)) return Integer.MAX_VALUE;
+        return (int) Math.max(1L, Math.min((long) Integer.MAX_VALUE, Math.round(scaled)));
+    }
+
+    static boolean isDungeonMobForExperienceMixin(Mob mob) {
+        return mob.entityTags().contains(APPLIED_TAG);
+    }
+
+    static int scaleDungeonExperienceForMixin(Mob mob, int vanillaBase) {
+        return scaledDungeonExperience(vanillaBase, readTagNumber(mob, LEVEL_PREFIX, 1), readRarity(mob));
     }
 
     private static int readTagNumber(Mob mob, String prefix, int fallback) {
@@ -753,7 +850,30 @@ public final class DungeonMobService {
     static int roomMobTypeCountForGameTest() { return ROOM_MOB_TYPE_IDS.size(); }
     static int availableRoomMobTypeCountForGameTest() { return availableRoomMobTypes().size(); }
     static int dynamicMobCapForGameTest(int players, int depth) { return dynamicMobCap(players, depth); }
-    static int netheriteDropChanceBasisForGameTest(int tier, int level) { return Math.min(100, Math.max(1, tier) * 10 + Math.max(1, level) * 2); }
+    static double lootScoreForGameTest(int level, String rarity) {
+        return lootScore(level, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)));
+    }
+    static int[] materialDropWeightsForGameTest(int level, String rarity) {
+        return materialDropWeights(lootScore(level, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT))));
+    }
+    static int netheriteDropChanceBasisForGameTest(int level, String rarity) {
+        return netheriteDropChanceBasis(lootScore(level, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT))));
+    }
+    static double karshaDropChanceForGameTest(int level, String rarity) {
+        return karshaDropChance(level, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)));
+    }
+    static int karshaQuantityForGameTest(int level, String rarity) {
+        return karshaQuantity(level, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)));
+    }
+    static int experienceDropForGameTest(int vanillaBase, int level, String rarity) {
+        return scaledDungeonExperience(vanillaBase, level, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)));
+    }
+    static void dropKarshaForGameTest(ServerLevel level, Mob mob, double roll) {
+        int mobLevel = readTagNumber(mob, LEVEL_PREFIX, 1);
+        Rarity rarity = readRarity(mob);
+        if (roll < karshaDropChance(mobLevel, rarity))
+            spawnKarshaStacks(level, mob, karshaQuantity(mobLevel, rarity));
+    }
     static void applyProgressionForGameTest(Mob mob, int depth, RandomSource random) { applyProgressionAtDepth(mob, depth, random); }
     static void dropUpgradeMaterialForGameTest(ServerLevel level, Mob mob) { dropUpgradeMaterial(level, mob); }
     static void spawnEffectForGameTest(ServerLevel level, Mob mob) { DungeonEffects.spawn(level, mob); }
