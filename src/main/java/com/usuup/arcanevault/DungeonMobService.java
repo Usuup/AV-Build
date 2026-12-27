@@ -4,8 +4,10 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
@@ -38,28 +40,26 @@ public final class DungeonMobService {
     private static final String LEVEL_PREFIX = "arcanevault_unbound_level_";
     private static final String TIER_PREFIX = "arcanevault_unbound_tier_";
     private static final int RARITY_ROLL_RANGE = 10_000;
-    public static final int LEVEL_DISTANCE_BLOCKS = 256;
     public static final int ELITE_CHANCE_PERCENT = 8;
     public static final int SMALL_ROOM_MIN_MOBS = 1;
     public static final int SMALL_ROOM_MAX_MOBS = 3;
     public static final int LARGE_ROOM_MIN_MOBS = 3;
     public static final int LARGE_ROOM_MAX_MOBS = 5;
-    public static final int MOB_CAP_PER_PLAYER = 50;
+    public static final int GLOBAL_MOB_CAP = 30;
     public static final int MAX_SPAWNS_PER_TICK = 4;
-    public static final int SAFE_PLAYER_DISTANCE = 5;
+    public static final int SAFE_PLAYER_DISTANCE = 12;
     private static int spawnedThisTick;
 
-    private static final List<EntityType<? extends Mob>> ROOM_MOB_TYPES = List.of(
-            EntityTypes.ZOMBIE, EntityTypes.HUSK,
-            EntityTypes.SKELETON, EntityTypes.STRAY, EntityTypes.BOGGED,
-            EntityTypes.SPIDER, EntityTypes.CAVE_SPIDER
-    );
+    private static final List<String> ROOM_MOB_TYPE_IDS = List.of(
+            "minecraft:zombie", "minecraft:husk", "minecraft:drowned", "minecraft:frostbite");
 
     private enum Rarity {
-        COMMON(ChatFormatting.WHITE), UNCOMMON(ChatFormatting.GREEN), RARE(ChatFormatting.AQUA),
-        EPIC(ChatFormatting.LIGHT_PURPLE), LEGENDARY(ChatFormatting.GOLD), MYTHIC(ChatFormatting.RED);
+        COMMON("Common", ChatFormatting.WHITE), UNCOMMON("Uncommon", ChatFormatting.GREEN),
+        RARE("Rare", ChatFormatting.AQUA), EPIC("Epic", ChatFormatting.LIGHT_PURPLE),
+        LEGENDARY("Legendary", ChatFormatting.GOLD), MYTHIC("Mythic", ChatFormatting.RED);
+        private final String label;
         private final ChatFormatting color;
-        Rarity(ChatFormatting color) { this.color = color; }
+        Rarity(String label, ChatFormatting color) { this.label = label; this.color = color; }
     }
 
     private record RoomCandidate(int cellX, int cellZ, BlockPos origin, int size, int localCap, int distance) { }
@@ -68,9 +68,6 @@ public final class DungeonMobService {
 
     public static void register() {
         ServerTickEvents.START_SERVER_TICK.register(server -> spawnedThisTick = 0);
-        ServerTickEvents.END_LEVEL_TICK.register(level -> {
-            if (level.dimension().equals(DungeonDimensions.DUNGEON)) discardCreepers(level);
-        });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
             if (entity instanceof Mob mob && mob.level() instanceof ServerLevel level
                     && level.dimension().equals(DungeonDimensions.DUNGEON)
@@ -118,24 +115,29 @@ public final class DungeonMobService {
                     currentRoom ? roomSize : DungeonGenerator.CELL_SIZE, localCap, Math.abs(dx) + Math.abs(dz)));
         }
         candidates.sort(Comparator.comparingInt(RoomCandidate::distance));
-        int cap = dynamicMobCap(players.size(), countLoadedDiscoveredRooms(level));
-        if (countDungeonMobs(level) >= cap) return 0;
+        int cap = dynamicMobCap(players.size(), 1);
+        List<Mob> existingMobs = snapshotDungeonMobs(level);
+        int globalCount = existingMobs.size();
+        List<EntityType<? extends Mob>> availableTypes = availableRoomMobTypes();
+        if (globalCount >= cap || availableTypes.isEmpty()) return 0;
 
         int spawned = 0;
         for (int i = 0; i < desired && spawned < MAX_SPAWNS_PER_TICK - spawnedThisTick; i++) {
-            if (countDungeonMobs(level) >= cap) break;
+            if (globalCount >= cap) break;
             boolean placed = false;
             for (RoomCandidate candidate : candidates) {
-                if (countMobsInRoom(level, candidate.origin(), candidate.size()) >= candidate.localCap()) continue;
+                if (countMobsInRoom(existingMobs, candidate.origin(), candidate.size()) >= candidate.localCap()) continue;
                 BlockPos safe = findSafeLocation(level, candidate, players, random);
                 if (safe == null) continue;
-                EntityType<? extends Mob> type = ROOM_MOB_TYPES.get(random.nextInt(ROOM_MOB_TYPES.size()));
+                EntityType<? extends Mob> type = availableTypes.get(random.nextInt(availableTypes.size()));
                 Mob mob = type.spawn(level, safe, EntitySpawnReason.EVENT);
                 if (mob == null) continue;
                 mob.setPersistenceRequired();
-                applyProgression(mob, nearest, random);
+                applyProgressionAtDepth(mob, averageDepthForRoom(players, candidate, nearest), random);
                 mob.addTag(APPLIED_TAG);
                 DungeonEffects.spawn(level, mob);
+                existingMobs.add(mob);
+                globalCount++;
                 spawned++;
                 spawnedThisTick++;
                 placed = true;
@@ -146,22 +148,15 @@ public final class DungeonMobService {
         return spawned;
     }
 
-    private static void discardCreepers(ServerLevel level) {
-        List<Entity> creepers = new ArrayList<>();
-        for (Entity entity : level.getAllEntities()) {
-            if (entity.getType() == EntityTypes.CREEPER) creepers.add(entity);
-        }
-        for (Entity creeper : creepers) creeper.discard();
-    }
-
     private static BlockPos findSafeLocation(ServerLevel level, RoomCandidate room,
                                               List<ServerPlayer> players, RandomSource random) {
-        for (int attempt = 0; attempt < 28; attempt++) {
+        for (int attempt = 0; attempt < 48; attempt++) {
             int x = room.origin().getX() + 1 + random.nextInt(room.size() - 2);
             int z = room.origin().getZ() + 1 + random.nextInt(room.size() - 2);
             int y = room.origin().getY() + 1 + random.nextInt(DungeonGenerator.ROOM_HEIGHT - 2);
             BlockPos feet = new BlockPos(x, y, z);
             if (!isSafeFooting(level, feet)) continue;
+            if (DungeonGenerator.isStaticSpawnRoomPosition(feet)) continue; // permanent 3x3 spawn core
             if (Math.abs(x) <= 6 && Math.abs(z) <= 6) continue; // arrival/barrier perimeter safety radius
             boolean tooClose = players.stream().anyMatch(player ->
                     player.distanceToSqr(feet.getX() + 0.5D, feet.getY(), feet.getZ() + 0.5D)
@@ -186,14 +181,26 @@ public final class DungeonMobService {
                 && head.getCollisionShape(level, feet.above()).isEmpty();
     }
 
-    private static void applyProgression(Mob mob, ServerPlayer player, RandomSource random) {
-        applyProgressionAtDepth(mob, DungeonProgressionService.getDepth(player), random);
+    private static int averageDepthForRoom(List<ServerPlayer> players, RoomCandidate room, ServerPlayer fallback) {
+        long total = 0L;
+        int count = 0;
+        double maxX = room.origin().getX() + room.size();
+        double maxY = room.origin().getY() + DungeonGenerator.ROOM_HEIGHT;
+        double maxZ = room.origin().getZ() + room.size();
+        for (ServerPlayer player : players) {
+            if (player.getX() >= room.origin().getX() && player.getX() < maxX
+                    && player.getY() >= room.origin().getY() && player.getY() < maxY
+                    && player.getZ() >= room.origin().getZ() && player.getZ() < maxZ) {
+                total += DungeonProgressionService.getDepth(player);
+                count++;
+            }
+        }
+        return count == 0 ? DungeonProgressionService.getDepth(fallback) : (int) (total / count);
     }
 
     static void applyProgressionAtDepth(Mob mob, int depth, RandomSource random) {
-        double distance = Math.hypot(mob.getX(), mob.getZ());
-        int level = Math.max(1, depth + (int) Math.floor(distance / LEVEL_DISTANCE_BLOCKS));
-        int tier = Math.min(6, 1 + (depth - 1) / 5 + (int) Math.floor(distance / 1024.0D));
+        int level = Math.max(1, depth);
+        int tier = Math.min(6, 1 + (level - 1) / 5);
         double scale = 1.0D + Math.min(2.5D, (level - 1) * 0.035D) + (tier - 1) * 0.12D;
         setAttribute(mob, Attributes.MAX_HEALTH, 20.0D * scale);
         mob.setHealth((float) Math.min(mob.getMaxHealth(), 20.0D * scale));
@@ -204,7 +211,8 @@ public final class DungeonMobService {
         Rarity rarity = rollRarity(random);
         String eliteName = rollEliteName(mob, random);
         Component mobName = Component.literal(eliteName == null ? mob.getDisplayName().getString() : eliteName);
-        mob.setCustomName(formatNameplate(mobName, tier, level, rarity));
+        String typeLabel = eliteName == null ? "Normal" : "Elite";
+        mob.setCustomName(formatNameplate(mobName, rarity, typeLabel));
         mob.setCustomNameVisible(true);
         mob.addTag("arcanevault_unbound_tier_" + tier);
         mob.addTag(LEVEL_PREFIX + level);
@@ -216,16 +224,9 @@ public final class DungeonMobService {
         if (instance != null) instance.setBaseValue(value);
     }
 
-    private static double baseAttack(Mob mob) {
-        if (mob.getType() == EntityTypes.SKELETON || mob.getType() == EntityTypes.STRAY
-                || mob.getType() == EntityTypes.BOGGED) return 2.0D;
-        if (mob.getType() == EntityTypes.SPIDER || mob.getType() == EntityTypes.CAVE_SPIDER) return 2.0D;
-        return 3.0D;
-    }
+    private static double baseAttack(Mob mob) { return 3.0D; }
 
-    private static double baseSpeed(Mob mob) {
-        return mob.getType() == EntityTypes.SPIDER || mob.getType() == EntityTypes.CAVE_SPIDER ? 0.3D : 0.23D;
-    }
+    private static double baseSpeed(Mob mob) { return 0.23D; }
 
     private static void equipTierGear(Mob mob, int tier, RandomSource random) {
         net.minecraft.world.item.Item[] helmets = {Items.LEATHER_HELMET, Items.CHAINMAIL_HELMET, Items.IRON_HELMET,
@@ -279,36 +280,41 @@ public final class DungeonMobService {
         return fallback;
     }
 
-    private static int countDungeonMobs(ServerLevel level) {
-        int count = 0;
+    private static List<Mob> snapshotDungeonMobs(ServerLevel level) {
+        List<Mob> mobs = new ArrayList<>();
         for (Entity entity : level.getAllEntities()) {
-            if (entity instanceof Mob mob && mob.isAlive() && mob.entityTags().contains(APPLIED_TAG)) count++;
+            if (entity instanceof Mob mob && mob.isAlive() && mob.entityTags().contains(APPLIED_TAG)) mobs.add(mob);
         }
+        return mobs;
+    }
+
+    private static int countMobsInRoom(List<Mob> mobs, BlockPos origin, int size) {
+        double maxX = origin.getX() + size, maxY = origin.getY() + DungeonGenerator.ROOM_HEIGHT, maxZ = origin.getZ() + size;
+        int count = 0;
+        for (Mob mob : mobs) if (mob.getX() >= origin.getX() && mob.getX() < maxX
+                && mob.getY() >= origin.getY() && mob.getY() < maxY
+                && mob.getZ() >= origin.getZ() && mob.getZ() < maxZ) count++;
         return count;
     }
 
     private static int countMobsInRoom(ServerLevel level, BlockPos origin, int size) {
-        AABB area = new AABB(origin.getX(), origin.getY(), origin.getZ(),
-                origin.getX() + size, origin.getY() + DungeonGenerator.ROOM_HEIGHT, origin.getZ() + size);
-        return level.getEntities((Entity) null, area, entity -> entity instanceof Mob mob
-                && mob.isAlive() && mob.entityTags().contains(APPLIED_TAG)).size();
+        return countMobsInRoom(snapshotDungeonMobs(level), origin, size);
     }
 
-    private static int countLoadedDiscoveredRooms(ServerLevel level) {
-        DungeonSavedData saved = DungeonSavedData.get(level);
-        int count = 0;
-        for (long packed : saved.cellSessionStamps().keySet()) {
-            int x = DungeonSavedData.unpackCellX(packed), z = DungeonSavedData.unpackCellZ(packed);
-            if (saved.cellStamp(x, z) != saved.sessionId()) continue;
-            BlockPos origin = DungeonGenerator.GRID_ORIGIN.offset(x * DungeonGenerator.CELL_SIZE, 0, z * DungeonGenerator.CELL_SIZE);
-            if (level.getChunkSource().hasChunk(Math.floorDiv(origin.getX(), 16), Math.floorDiv(origin.getZ(), 16))) count++;
-        }
-        return Math.max(1, count);
-    }
+
 
     static int dynamicMobCap(int players, int loadedRooms) {
-        if (players <= 0 || loadedRooms <= 0) return 0;
-        return Math.min(players * MOB_CAP_PER_PLAYER, loadedRooms * 3);
+        return players <= 0 ? 0 : GLOBAL_MOB_CAP;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<EntityType<? extends Mob>> availableRoomMobTypes() {
+        List<EntityType<? extends Mob>> available = new ArrayList<>(List.of(
+                EntityTypes.ZOMBIE, EntityTypes.HUSK, EntityTypes.DROWNED));
+        EntityType<?> frostbite = BuiltInRegistries.ENTITY_TYPE
+                .getOptional(Identifier.fromNamespaceAndPath("minecraft", "frostbite")).orElse(null);
+        if (frostbite != null) available.add((EntityType<? extends Mob>) frostbite);
+        return available;
     }
 
     static int localRoomCap(int dx, int dz) {
@@ -330,16 +336,17 @@ public final class DungeonMobService {
 
     private static String rollEliteName(Mob mob, RandomSource random) {
         if (random.nextInt(100) >= ELITE_CHANCE_PERCENT) return null;
-        if (mob.getType() == EntityTypes.ZOMBIE || mob.getType() == EntityTypes.HUSK) return "Armored Zombie";
-        if (mob.getType() == EntityTypes.SKELETON || mob.getType() == EntityTypes.STRAY || mob.getType() == EntityTypes.BOGGED)
-            return "Hunter Skeleton";
-        if (mob.getType() == EntityTypes.SPIDER || mob.getType() == EntityTypes.CAVE_SPIDER) return "Stalker Spider";
+        if (mob.getType() == EntityTypes.ZOMBIE) return "Armored Zombie";
+        if (mob.getType() == EntityTypes.HUSK) return "Desert Stalker";
+        if (mob.getType() == EntityTypes.DROWNED) return "Abyssal Drowned";
+        if (BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath().equals("frostbite")) return "Frozen Hunter";
         return null;
     }
 
-    private static Component formatNameplate(Component name, int tier, int level, Rarity rarity) {
+    private static Component formatNameplate(Component name, Rarity rarity, String type) {
         return Component.empty().append(name.copy().withStyle(rarity.color))
-                .append(Component.literal(" | Tier " + tier + " | Level " + level).withStyle(ChatFormatting.GRAY));
+                .append(Component.literal(" | " + rarity.label).withStyle(rarity.color))
+                .append(Component.literal(" | " + type).withStyle(ChatFormatting.GRAY));
     }
 
     /** Vanilla entity name rendering supplies distance clipping and depth-tested wall occlusion. */
@@ -359,30 +366,26 @@ public final class DungeonMobService {
     static int countMobsInRoomForGameTest(ServerLevel level, BlockPos origin, int size) {
         return countMobsInRoom(level, origin, size);
     }
-    static void discardCreepersForGameTest(ServerLevel level) { discardCreepers(level); }
-    static boolean isSupportedMobTypeForGameTest(EntityType<?> type) { return ROOM_MOB_TYPES.contains(type); }
-    static int roomMobTypeCountForGameTest() { return ROOM_MOB_TYPES.size(); }
+    static boolean isSupportedMobTypeForGameTest(EntityType<?> type) { return availableRoomMobTypes().contains(type); }
+    static int roomMobTypeCountForGameTest() { return ROOM_MOB_TYPE_IDS.size(); }
+    static int availableRoomMobTypeCountForGameTest() { return availableRoomMobTypes().size(); }
     static int dynamicMobCapForGameTest(int players, int rooms) { return dynamicMobCap(players, rooms); }
     static int netheriteDropChanceBasisForGameTest(int tier, int level) { return Math.min(100, Math.max(1, tier) * 10 + Math.max(1, level) * 2); }
     static void applyProgressionForGameTest(Mob mob, int depth, RandomSource random) { applyProgressionAtDepth(mob, depth, random); }
     static void dropUpgradeMaterialForGameTest(ServerLevel level, Mob mob) { dropUpgradeMaterial(level, mob); }
-    static boolean blocksCreeperForGameTest(EntityType<?> type) { return type == EntityTypes.CREEPER; }
     static void spawnEffectForGameTest(ServerLevel level, Mob mob) { DungeonEffects.spawn(level, mob); }
     static void deathEffectForGameTest(ServerLevel level, Mob mob) { DungeonEffects.death(level, mob); }
     static int localRoomCapForGameTest(int dx, int dz) { return localRoomCap(dx, dz); }
     static boolean safeFootingForGameTest(ServerLevel level, BlockPos feet) { return isSafeFooting(level, feet); }
     static boolean canViewerSeeNameplateForGameTest(ServerPlayer viewer, Mob mob) { return canViewerSeeNameplate(viewer, mob); }
     static Component formatNameplateForGameTest(String name, int tier, int level, String rarity) {
-        return formatNameplate(Component.literal(name), tier, level, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)));
+        return formatNameplate(Component.literal(name), Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), "Normal");
     }
     static Component formatNameplateForGameTest(String name, String type, int level, String rarity) {
-        Rarity value = Rarity.valueOf(rarity.toUpperCase(Locale.ROOT));
-        return Component.literal(name + " | " + type + " | Level " + level).withStyle(value.color);
+        return formatNameplate(Component.literal(name), Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), type);
     }
     static ChatFormatting colorForRarityForGameTest(String rarity) {
         return Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)).color;
     }
-    static int levelForPositionForGameTest(BlockPos pos) {
-        return 1 + (int) Math.floor(Math.hypot(pos.getX(), pos.getZ()) / LEVEL_DISTANCE_BLOCKS);
-    }
+    static int levelForDepthForGameTest(int depth) { return Math.max(1, depth); }
 }

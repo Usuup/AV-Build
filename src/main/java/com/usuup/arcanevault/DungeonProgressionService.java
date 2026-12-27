@@ -7,51 +7,90 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.BossEvent;
 
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
-/** Per-player persistent Dungeon Depth and personal boss-bar presentation. */
+/** Session-scoped per-player exploration Depth and personal boss-bar presentation. */
 public final class DungeonProgressionService {
-    private static final int BLOCKS_PER_DEPTH = 256;
+    public static final int BLOCKS_PER_DEPTH_POINT = 100;
+    private static final double MIN_MULTIPLIER = 0.1D;
+    private static final double MAX_MULTIPLIER = 10.0D;
+    private static final double MAX_MOVEMENT_PER_TICK = 16.0D;
     private static final Map<UUID, ServerBossEvent> BARS = new HashMap<>();
     private static final Map<UUID, Integer> LAST_SHOWN = new HashMap<>();
+    private static final Map<UUID, String> LAST_HUD_TEXT = new HashMap<>();
     private static final Map<UUID, Float> LAST_PROGRESS = new HashMap<>();
+    private static final Map<UUID, Position> LAST_POSITIONS = new HashMap<>();
+    private static final Map<UUID, ServerLevel> TRACKED_LEVELS = new HashMap<>();
+
+    private record Position(double x, double z) { }
 
     private DungeonProgressionService() { }
 
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(server -> {
+            Set<UUID> active = new HashSet<>();
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-                if (!player.isAlive() || !player.level().dimension().equals(DungeonDimensions.DUNGEON)) {
+                UUID id = player.getUUID();
+                if (!player.isAlive() || !player.level().dimension().equals(DungeonDimensions.DUNGEON)
+                        || !(player.level() instanceof ServerLevel dungeon)) {
+                    if (TRACKED_LEVELS.containsKey(id)) endExploration(id);
                     removeBar(player);
                     continue;
                 }
-                int distanceDepth = 1 + (int) Math.floor(Math.hypot(player.getX(), player.getZ()) / BLOCKS_PER_DEPTH);
-                int depth = Math.max(getDepth(player), distanceDepth);
-                if (depth != getDepth(player)) setDepth(player, depth);
-                updateBar(player, depth);
+
+                active.add(id);
+                if (DungeonResetService.isResetting(dungeon)) {
+                    TRACKED_LEVELS.put(id, dungeon);
+                    LAST_POSITIONS.remove(id);
+                    removeBar(player);
+                    continue;
+                }
+
+                Position current = new Position(player.getX(), player.getZ());
+                Position previous = LAST_POSITIONS.get(id);
+                ServerLevel previousLevel = TRACKED_LEVELS.get(id);
+                if (previous == null || previousLevel != dungeon) {
+                    DungeonSavedData.get(dungeon).beginExploration(id);
+                } else {
+                    double dx = current.x() - previous.x();
+                    double dz = current.z() - previous.z();
+                    double traveled = Math.hypot(dx, dz);
+                    double horizontalVelocity = player.getDeltaMovement().horizontalDistance();
+                    if (shouldCountMovement(traveled, horizontalVelocity)) {
+                        addTravelDistance(dungeon, id, traveled);
+                    }
+                }
+                TRACKED_LEVELS.put(id, dungeon);
+                LAST_POSITIONS.put(id, current);
+                updateBar(player, DungeonSavedData.get(dungeon).getDepthProgress(id),
+                        DungeonSavedData.get(dungeon).getDepthMultiplier(id));
+            }
+
+            for (UUID id : new ArrayList<>(TRACKED_LEVELS.keySet())) {
+                if (!active.contains(id)) endExploration(id);
             }
         });
     }
 
-    /** Marketplace read hook: returns this player's persisted Depth, starting at 1. */
+    /** Marketplace read hook: returns this player's current exploration Depth, starting at 1. */
     public static int getDepth(ServerPlayer player) {
-        if (player == null) return 1;
-        if (player.level() instanceof ServerLevel dungeon && dungeon.dimension().equals(DungeonDimensions.DUNGEON)) {
-            return getDepth(dungeon, player.getUUID());
-        }
-        return 1;
+        if (player == null || !(player.level() instanceof ServerLevel dungeon)
+                || !dungeon.dimension().equals(DungeonDimensions.DUNGEON)) return 1;
+        return getDepth(dungeon, player.getUUID());
     }
 
-    /** Marketplace update hook: absolute Depth update, clamped to the valid unbounded positive range. */
+    /** Marketplace absolute Depth update hook for the player's active Dungeon run. */
     public static boolean setDepth(ServerPlayer player, int depth) {
-        if (player == null) return false;
-        if (!(player.level() instanceof ServerLevel dungeon)
+        if (player == null || !(player.level() instanceof ServerLevel dungeon)
                 || !dungeon.dimension().equals(DungeonDimensions.DUNGEON)) return false;
-        int safe = Math.max(1, depth);
-        boolean changed = setDepth(dungeon, player.getUUID(), safe);
-        if (changed) updateBar(player, safe);
+        boolean changed = setDepth(dungeon, player.getUUID(), depth);
+        if (changed) updateBar(player, DungeonSavedData.get(dungeon).getDepthProgress(player.getUUID()),
+                DungeonSavedData.get(dungeon).getDepthMultiplier(player.getUUID()));
         return changed;
     }
 
@@ -60,41 +99,136 @@ public final class DungeonProgressionService {
         return dungeon == null || playerId == null ? 1 : DungeonSavedData.get(dungeon).getDepth(playerId);
     }
 
-    /** Marketplace absolute update hook, usable without requiring the Marketplace screen to own a ServerPlayer. */
+    /** Marketplace absolute update hook. Exploration progress remains session-scoped. */
     public static boolean setDepth(ServerLevel dungeon, UUID playerId, int depth) {
-        if (dungeon == null || playerId == null) return false;
-        return DungeonSavedData.get(dungeon).setDepth(playerId, Math.max(1, depth));
+        return dungeon != null && playerId != null
+                && DungeonSavedData.get(dungeon).setDepth(playerId, Math.max(1, depth));
     }
 
     /** Marketplace additive update hook; integer overflow is safely saturated. */
     public static int addDepth(ServerLevel dungeon, UUID playerId, int amount) {
         int current = getDepth(dungeon, playerId);
-        if (amount <= 0) return current;
+        if (amount <= 0 || dungeon == null || playerId == null) return current;
         int next = current > Integer.MAX_VALUE - amount ? Integer.MAX_VALUE : current + amount;
         setDepth(dungeon, playerId, next);
         return next;
     }
 
     public static int addDepth(ServerPlayer player, int amount) {
-        if (player == null || amount <= 0) return getDepth(player);
-        if (!(player.level() instanceof ServerLevel dungeon)) return getDepth(player);
+        if (player == null || !(player.level() instanceof ServerLevel dungeon)
+                || !dungeon.dimension().equals(DungeonDimensions.DUNGEON)) return getDepth(player);
         return addDepth(dungeon, player.getUUID(), amount);
     }
 
-    private static void updateBar(ServerPlayer player, int depth) {
+    /** Persistent Marketplace upgrade; the multiplier is intentionally retained after leaving the Dungeon. */
+    public static double getDepthMultiplier(ServerLevel dungeon, UUID playerId) {
+        return dungeon == null ? 1.0D : DungeonSavedData.get(dungeon).getDepthMultiplier(playerId);
+    }
+
+    public static boolean setDepthMultiplier(ServerLevel dungeon, UUID playerId, double multiplier) {
+        if (dungeon == null || playerId == null || !Double.isFinite(multiplier)) return false;
+        boolean changed = DungeonSavedData.get(dungeon).setDepthMultiplier(playerId,
+                Math.max(MIN_MULTIPLIER, Math.min(MAX_MULTIPLIER, multiplier)));
+        if (changed) addTravelDistance(dungeon, playerId, 0.0D);
+        return changed;
+    }
+
+    /** Starts a fresh run immediately after the player enters the Dungeon. */
+    public static void beginExploration(ServerLevel dungeon, ServerPlayer player) {
+        if (dungeon == null || player == null) return;
+        UUID id = player.getUUID();
+        DungeonSavedData saved = DungeonSavedData.get(dungeon);
+        saved.beginExploration(id);
+        TRACKED_LEVELS.put(id, dungeon);
+        LAST_POSITIONS.put(id, new Position(player.getX(), player.getZ()));
+        updateBar(player, saved.getDepthProgress(id), saved.getDepthMultiplier(id));
+    }
+
+    /** Ends this player's run; only the purchased multiplier survives. */
+    public static void endExploration(ServerPlayer player) {
+        if (player == null) return;
+        if (player.level() instanceof ServerLevel dungeon && dungeon.dimension().equals(DungeonDimensions.DUNGEON)) {
+            DungeonSavedData.get(dungeon).resetExploration(player.getUUID());
+        }
+        endExploration(player.getUUID());
+    }
+
+    private static void endExploration(UUID id) {
+        ServerLevel dungeon = TRACKED_LEVELS.remove(id);
+        if (dungeon != null && dungeon.dimension().equals(DungeonDimensions.DUNGEON)) {
+            DungeonSavedData.get(dungeon).resetExploration(id);
+        }
+        LAST_POSITIONS.remove(id);
+        ServerBossEvent bar = BARS.remove(id);
+        LAST_SHOWN.remove(id);
+        LAST_HUD_TEXT.remove(id);
+        LAST_PROGRESS.remove(id);
+        if (bar != null) bar.setVisible(false);
+    }
+
+    private static boolean shouldCountMovement(double horizontalDistance, double horizontalVelocity) {
+        if (!Double.isFinite(horizontalDistance) || horizontalDistance <= 0.0D
+                || horizontalDistance > MAX_MOVEMENT_PER_TICK) return false;
+        double teleportThreshold = Math.min(MAX_MOVEMENT_PER_TICK,
+                Math.max(0.75D, Math.max(0.0D, horizontalVelocity) * 2.0D + 0.25D));
+        return horizontalDistance <= teleportThreshold;
+    }
+
+    private static DungeonSavedData.DepthProgress addTravelDistance(ServerLevel dungeon, UUID playerId, double distance) {
+        DungeonSavedData saved = DungeonSavedData.get(dungeon);
+        DungeonSavedData.DepthProgress current = saved.getDepthProgress(playerId);
+        double requiredBlocks = blocksRequiredForPoint(saved.getDepthMultiplier(playerId));
+        double accumulated = current.traveledBlocks() + Math.max(0.0D, distance);
+        long gained = (long) Math.floor(accumulated / requiredBlocks);
+        double remainder = accumulated - gained * requiredBlocks;
+        long points = (long) current.points() + gained;
+        int level = current.level();
+        while (level < Integer.MAX_VALUE && points >= pointsRequiredForDepth(level)) {
+            points -= pointsRequiredForDepth(level);
+            level++;
+        }
+        int safePoints = (int) Math.min(Integer.MAX_VALUE, points);
+        saved.setDepthProgress(playerId, level, safePoints, remainder);
+        return saved.getDepthProgress(playerId);
+    }
+
+    private static double blocksRequiredForPoint(double multiplier) {
+        double safe = Math.max(MIN_MULTIPLIER, Math.min(MAX_MULTIPLIER, multiplier));
+        return BLOCKS_PER_DEPTH_POINT / safe;
+    }
+
+    /** Required Depth Points to advance from the supplied Depth level. */
+    public static int pointsRequiredForDepth(int level) {
+        long safeLevel = Math.max(1L, level);
+        long required = 5L + ((safeLevel - 1L) * (safeLevel + 4L)) / 2L;
+        return (int) Math.min(Integer.MAX_VALUE, required);
+    }
+
+    private static String formatHud(DungeonSavedData.DepthProgress progress, double multiplier) {
+        int requiredPoints = pointsRequiredForDepth(progress.level());
+        int requiredBlocks = (int) Math.ceil(blocksRequiredForPoint(multiplier));
+        int traveled = Math.max(0, Math.min(requiredBlocks, (int) Math.floor(progress.traveledBlocks())));
+        return "Depth " + progress.level() + " | " + progress.points() + "/" + requiredPoints
+                + " | " + traveled + "/" + requiredBlocks;
+    }
+
+    private static void updateBar(ServerPlayer player, DungeonSavedData.DepthProgress progress, double multiplier) {
         UUID id = player.getUUID();
         ServerBossEvent bar = BARS.computeIfAbsent(id, ignored -> new ServerBossEvent(
-                id, Component.literal("Depth 1"), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS));
-        if (!Integer.valueOf(depth).equals(LAST_SHOWN.get(id))) {
-            bar.setName(Component.literal("Depth " + depth + "  •  UnboundDungeon"));
-            LAST_SHOWN.put(id, depth);
+                id, Component.literal("Depth 1 | 0/5 | 0/100"),
+                BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS));
+        String hud = formatHud(progress, multiplier);
+        if (!hud.equals(LAST_HUD_TEXT.get(id))) {
+            bar.setName(Component.literal(hud));
+            LAST_HUD_TEXT.put(id, hud);
+            LAST_SHOWN.put(id, progress.level());
         }
         if (player.tickCount % 10 == 0 || !LAST_PROGRESS.containsKey(id)) {
-            double distance = Math.hypot(player.getX(), player.getZ());
-            float progress = (float) ((distance % BLOCKS_PER_DEPTH) / BLOCKS_PER_DEPTH);
-            if (!Float.valueOf(progress).equals(LAST_PROGRESS.get(id))) {
-                bar.setProgress(progress);
-                LAST_PROGRESS.put(id, progress);
+            float progressValue = (float) Math.max(0.0D,
+                    Math.min(1.0D, progress.traveledBlocks() / blocksRequiredForPoint(multiplier)));
+            if (!Float.valueOf(progressValue).equals(LAST_PROGRESS.get(id))) {
+                bar.setProgress(progressValue);
+                LAST_PROGRESS.put(id, progressValue);
             }
         }
         bar.addPlayer(player);
@@ -102,21 +236,35 @@ public final class DungeonProgressionService {
     }
 
     private static void removeBar(ServerPlayer player) {
-        UUID id = player.getUUID();
-        ServerBossEvent bar = BARS.get(id);
+        ServerBossEvent bar = BARS.get(player.getUUID());
         if (bar != null) bar.removePlayer(player);
     }
 
-    public static void onDisconnect(ServerPlayer player) {
-        if (player == null) return;
-        ServerBossEvent bar = BARS.remove(player.getUUID());
-        LAST_SHOWN.remove(player.getUUID());
-        LAST_PROGRESS.remove(player.getUUID());
-        if (bar != null) bar.removePlayer(player);
-    }
+    public static void onDisconnect(ServerPlayer player) { endExploration(player); }
 
-    static void clearForGameTest() { BARS.clear(); LAST_SHOWN.clear(); LAST_PROGRESS.clear(); }
+    static void clearForGameTest() {
+        BARS.clear(); LAST_SHOWN.clear(); LAST_HUD_TEXT.clear(); LAST_PROGRESS.clear();
+        LAST_POSITIONS.clear(); TRACKED_LEVELS.clear();
+    }
     static int depthForGameTest(ServerPlayer player) { return getDepth(player); }
-    static void updateBarForGameTest(ServerPlayer player, int depth) { updateBar(player, depth); }
+    static void updateBarForGameTest(ServerPlayer player, int depth) {
+        if (player.level() instanceof ServerLevel dungeon) {
+            DungeonSavedData.get(dungeon).setDepth(player.getUUID(), depth);
+            updateBar(player, DungeonSavedData.get(dungeon).getDepthProgress(player.getUUID()),
+                    DungeonSavedData.get(dungeon).getDepthMultiplier(player.getUUID()));
+        }
+    }
     static int shownDepthForGameTest(UUID id) { return LAST_SHOWN.getOrDefault(id, 0); }
+    static String shownHudForGameTest(UUID id) { return LAST_HUD_TEXT.getOrDefault(id, ""); }
+    static int pointsRequiredForDepthForGameTest(int level) { return pointsRequiredForDepth(level); }
+    static double blocksRequiredForPointForGameTest(double multiplier) { return blocksRequiredForPoint(multiplier); }
+    static DungeonSavedData.DepthProgress addTravelDistanceForGameTest(ServerLevel level, UUID id, double distance) {
+        return addTravelDistance(level, id, distance);
+    }
+    static boolean shouldCountMovementForGameTest(double distance, double velocity) {
+        return shouldCountMovement(distance, velocity);
+    }
+    static String formatHudForGameTest(int level, int points, double traveled, double multiplier) {
+        return formatHud(new DungeonSavedData.DepthProgress(level, points, traveled), multiplier);
+    }
 }

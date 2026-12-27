@@ -188,8 +188,12 @@ public final class DungeonGameTests {
     public void generatedDungeonRoomsSpawnOnlyTheApprovedVanillaMobRoster(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos origin = helper.absolutePos(new BlockPos(0, 1, 0));
+        int roomCellX = Math.floorDiv(origin.getX() - DungeonGenerator.GRID_ORIGIN.getX(), DungeonGenerator.CELL_SIZE);
+        int roomCellZ = Math.floorDiv(origin.getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), DungeonGenerator.CELL_SIZE);
         ServerPlayer testPlayer = helper.makeMockServerPlayerInLevel();
-        testPlayer.setPos(origin.getX() + 0.5D, origin.getY() + 1.0D, origin.getZ() + 0.5D);
+        testPlayer.setPos(DungeonGenerator.GRID_ORIGIN.getX() + (roomCellX + 1) * DungeonGenerator.CELL_SIZE + 8.5D,
+                origin.getY() + 1.0D,
+                DungeonGenerator.GRID_ORIGIN.getZ() + (roomCellZ + 1) * DungeonGenerator.CELL_SIZE + 8.5D);
         for (int x = 0; x < DungeonGenerator.CELL_SIZE; x++) {
             for (int z = 0; z < DungeonGenerator.CELL_SIZE; z++) {
                 level.setBlock(origin.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 3);
@@ -211,12 +215,17 @@ public final class DungeonGameTests {
                 "A generated small room must receive one to three persistent dungeon mobs.");
         for (Entity entity : roomMobs) {
             helper.assertTrue(DungeonMobService.isSupportedMobTypeForGameTest(entity.getType()),
-                    "Only Zombie, Husk, Skeleton, Stray, Bogged, Spider, and Cave Spider may spawn.");
+                    "Only Zombie, Husk, Drowned, and the optional 26.4 Frostbite may spawn.");
             helper.assertTrue(entity.getCustomName().getString().contains(" | "),
                     "Every spawned mob must immediately receive its dungeon nameplate.");
         }
-        helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 7,
-                "The Dungeon roster must contain exactly the seven approved vanilla base mob types; Creepers are excluded.");
+        helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 4
+                        && DungeonMobService.availableRoomMobTypeCountForGameTest() == 3
+                        && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.DROWNED)
+                        && !DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.SKELETON)
+                        && !DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.SPIDER)
+                        && DungeonMobService.SAFE_PLAYER_DISTANCE == 12,
+                "The roster is Zombie, Husk, Drowned, and optional Frostbite; 26.3 spawns only the first three.");
         helper.succeed();
     }
 
@@ -421,30 +430,29 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void unboundDungeonDarknessRefreshesEveryThirtySeconds(GameTestHelper helper) {
+    public void unboundDungeonBlindnessRefreshesEveryFourPointFiveSeconds(GameTestHelper helper) {
         helper.assertTrue(DungeonAtmosphereService.shouldRefreshForGameTest(0, 0),
-                "Darkness must be applied immediately when a player enters.");
-        helper.assertTrue(!DungeonAtmosphereService.shouldRefreshForGameTest(599, 600),
-                "Darkness must not refresh before thirty seconds have elapsed.");
-        helper.assertTrue(DungeonAtmosphereService.shouldRefreshForGameTest(600, 600),
-                "Darkness must refresh at exactly 600 ticks.");
-        helper.assertTrue(DungeonAtmosphereService.DARKNESS_DURATION_TICKS == 200
-                        && DungeonAtmosphereService.DARKNESS_INTERVAL_TICKS == 600,
-                "Darkness must last ten seconds and recur every thirty seconds.");
+                "Blindness must be applied immediately when a player enters.");
+        helper.assertTrue(!DungeonAtmosphereService.shouldRefreshForGameTest(89, 90),
+                "Blindness must not refresh before 4.5 seconds have elapsed.");
+        helper.assertTrue(DungeonAtmosphereService.shouldRefreshForGameTest(90, 90),
+                "Blindness must refresh at exactly 90 ticks.");
+        helper.assertTrue(DungeonAtmosphereService.BLINDNESS_DURATION_TICKS == 100
+                        && DungeonAtmosphereService.BLINDNESS_INTERVAL_TICKS == 90,
+                "Blindness must last five seconds and recur every 4.5 seconds.");
         helper.succeed();
     }
 
     @GameTest
-    public void unboundDungeonMobNameplateShowsRarityNameTypeAndLevel(GameTestHelper helper) {
+    public void unboundDungeonMobNameplateShowsRarityTierAndType(GameTestHelper helper) {
         var nameplate = DungeonMobService.formatNameplateForGameTest("Zombie", "Elite", 2, "MYTHIC");
-        helper.assertTrue(nameplate.getString().equals("Zombie | Elite | Level 2"),
-                "Mob nameplates must show mob name, type, and level in the requested order.");
+        helper.assertTrue(nameplate.getString().equals("Zombie | Mythic | Elite"),
+                "Mob nameplates must show mob name, color-coded rarity tier, and Normal/Elite type.");
         helper.assertTrue(DungeonMobService.colorForRarityForGameTest("MYTHIC") == ChatFormatting.RED,
                 "Mythic rarity must use the approved red name color.");
-        helper.assertTrue(DungeonMobService.levelForPositionForGameTest(new BlockPos(0, 64, 0)) == 1,
-                "Mobs near the spawn must begin at level 1.");
-        helper.assertTrue(DungeonMobService.levelForPositionForGameTest(new BlockPos(256, 64, 0)) == 2,
-                "Mob level must increase every 256 horizontal blocks from the spawn.");
+        helper.assertTrue(DungeonMobService.levelForDepthForGameTest(1) == 1
+                        && DungeonMobService.levelForDepthForGameTest(11) == 11,
+                "Mob Level must follow the player's session Depth, not distance from the Dungeon origin.");
         helper.succeed();
     }
 
@@ -545,13 +553,12 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void dungeonMobCapScalesWithPlayersAndLoadedRooms(GameTestHelper helper) {
+    public void dungeonMobCapIsThirtyForTheEntireDungeon(GameTestHelper helper) {
         helper.assertTrue(DungeonMobService.dynamicMobCapForGameTest(1, 10) == 30,
-                "One player with ten discovered loaded rooms must be capped by room capacity.");
-        helper.assertTrue(DungeonMobService.dynamicMobCapForGameTest(2, 40) == 100,
-                "Two active Dungeon players must raise the hard mob cap to one hundred.");
-        helper.assertTrue(DungeonMobService.dynamicMobCapForGameTest(3, 40) == 120,
-                "Three active Dungeon players must scale the hard mob cap by fifty each.");
+                "The entire Dungeon must have a global cap of thirty mobs.");
+        helper.assertTrue(DungeonMobService.dynamicMobCapForGameTest(2, 40) == 30
+                        && DungeonMobService.dynamicMobCapForGameTest(3, 40) == 30,
+                "Additional players must not multiply the global Dungeon mob cap.");
         helper.assertTrue(DungeonMobService.dynamicMobCapForGameTest(0, 40) == 0,
                 "No active Dungeon players must produce a zero spawn cap.");
         helper.succeed();
@@ -596,18 +603,16 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void dungeonCreepersAreExcludedFromTheRosterAndSpawnGate(GameTestHelper helper) {
+    public void dungeonCreepersAreNotInTheSpawnRosterOrCleanupPass(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos creeperPos = helper.absolutePos(new BlockPos(4, 2, 4));
         Mob creeper = EntityTypes.CREEPER.spawn(level, creeperPos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
-        helper.assertTrue(creeper != null && creeper.isAlive(), "A test Creeper must exist before the Dungeon discard pass.");
-        DungeonMobService.discardCreepersForGameTest(level);
-        helper.assertTrue(!creeper.isAlive()
-                        && !DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.CREEPER)
-                        && DungeonMobService.blocksCreeperForGameTest(EntityTypes.CREEPER),
-                "Creepers must be excluded from room spawns and discarded by the Dungeon safety pass.");
-        helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 7,
-                "Only the seven approved vanilla zombie, skeleton, and spider variants may spawn.");
+        helper.assertTrue(creeper != null && creeper.isAlive()
+                        && !DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.CREEPER),
+                "Creepers must not be part of the Dungeon custom spawn roster; no per-tick cleanup removes them.");
+        helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 4,
+                "The configured zombie-variant roster must contain four entries, including optional Frostbite.");
+        creeper.discard();
         helper.succeed();
     }
 
@@ -628,17 +633,68 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void dungeonDepthPersistsPerPlayerAndMarketplaceHooksUpdateIt(GameTestHelper helper) {
+    public void dungeonDepthResetsOnExitAndKeepsMarketplaceMultiplier(GameTestHelper helper) {
         ServerLevel dungeon = helper.getLevel();
         DungeonSavedData data = DungeonSavedData.get(dungeon);
         UUID first = UUID.randomUUID(), second = UUID.randomUUID();
-        helper.assertTrue(data.getDepth(first) == 1 && data.getDepth(second) == 1,
-                "Each player must start with independent Depth 1.");
-        data.setDepth(first, 17);
-        helper.assertTrue(data.getDepth(first) == 17 && data.getDepth(second) == 1,
-                "Persisted Depth must be keyed by player UUID and isolated between players.");
+        data.beginExploration(first);
+        data.beginExploration(second);
+        data.setDepthProgress(first, 4, 9, 65.0D);
+        data.setDepthMultiplier(first, 2.0D);
+        helper.assertTrue(data.getDepthProgress(first).level() == 4
+                        && data.getDepthProgress(first).points() == 9
+                        && data.getDepthProgress(first).traveledBlocks() == 65.0D
+                        && data.getDepth(second) == 1,
+                "Each player's exploration progress must be independent.");
+        data.resetExploration(first);
+        helper.assertTrue(data.getDepth(first) == 1 && data.getDepthProgress(first).points() == 0
+                        && data.getDepthProgress(first).traveledBlocks() == 0.0D
+                        && data.getDepthMultiplier(first) == 2.0D,
+                "Leaving the Dungeon must reset earned Depth while preserving the purchased multiplier.");
         helper.assertTrue(data.setDepth(first, 18) && !data.setDepth(first, 18),
-                "Depth update hooks must mark data dirty only when the value changes.");
+                "Marketplace Depth update hooks must mark data dirty only when the value changes.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonDepthAwardsPointsFromTravelAndUsesApprovedCurve(GameTestHelper helper) {
+        ServerLevel dungeon = helper.getLevel();
+        UUID id = UUID.randomUUID();
+        DungeonSavedData data = DungeonSavedData.get(dungeon);
+        data.beginExploration(id);
+        var progress = DungeonProgressionService.addTravelDistanceForGameTest(dungeon, id, 99.0D);
+        helper.assertTrue(progress.level() == 1 && progress.points() == 0 && progress.traveledBlocks() == 99.0D,
+                "Ninety-nine traveled blocks must not award a point early.");
+        progress = DungeonProgressionService.addTravelDistanceForGameTest(dungeon, id, 1.0D);
+        helper.assertTrue(progress.level() == 1 && progress.points() == 1 && progress.traveledBlocks() == 0.0D,
+                "Each one hundred traveled blocks must award one Depth Point and reset the travel meter.");
+        progress = DungeonProgressionService.addTravelDistanceForGameTest(dungeon, id, 400.0D);
+        helper.assertTrue(progress.level() == 2 && progress.points() == 0,
+                "Five points must advance Depth 1 to Depth 2.");
+        helper.assertTrue(DungeonProgressionService.pointsRequiredForDepthForGameTest(1) == 5
+                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(2) == 8
+                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(3) == 12
+                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(4) == 17
+                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(5) == 23
+                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(6) == 30
+                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(7) == 38
+                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(8) == 47
+                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(9) == 57
+                        && DungeonProgressionService.pointsRequiredForDepthForGameTest(10) == 68,
+                "Depth Point requirements must follow the approved increasing curve.");
+        helper.assertTrue(DungeonProgressionService.formatHudForGameTest(4, 9, 65.0D, 1.0D)
+                        .equals("Depth 4 | 9/17 | 65/100"),
+                "The HUD must display Depth, points-to-next-level, and blocks-to-next-point.");
+        helper.assertTrue(data.setDepthMultiplier(id, 2.0D)
+                        && DungeonProgressionService.blocksRequiredForPointForGameTest(2.0D) == 50.0D,
+                "A future Marketplace multiplier must change the block rate without changing the session reset.");
+        progress = DungeonProgressionService.addTravelDistanceForGameTest(dungeon, id, 50.0D);
+        helper.assertTrue(progress.points() == 1 && progress.traveledBlocks() == 0.0D,
+                "A 2x Depth Multiplier must award one point per fifty traveled blocks.");
+        helper.assertTrue(!DungeonProgressionService.shouldCountMovementForGameTest(100.0D, 0.0D)
+                        && !DungeonProgressionService.shouldCountMovementForGameTest(5.0D, 0.0D)
+                        && DungeonProgressionService.shouldCountMovementForGameTest(0.4D, 0.2D),
+                "Teleport-sized position jumps must not count as exploration distance.");
         helper.succeed();
     }
 

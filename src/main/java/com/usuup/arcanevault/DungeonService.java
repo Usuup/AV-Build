@@ -47,6 +47,7 @@ public final class DungeonService {
         if (oldPlayer != null && oldPlayer.level().dimension().equals(DungeonDimensions.DUNGEON)
                 && oldPlayer.level() instanceof ServerLevel dungeon) {
             DungeonSavedData.get(dungeon).removeReturnLocation(oldPlayer.getUUID());
+            DungeonProgressionService.endExploration(oldPlayer);
         }
     }
 
@@ -82,6 +83,7 @@ public final class DungeonService {
             source.sendFailure(Component.literal("Could not teleport you to the Dungeon."));
             return 0;
         }
+        DungeonProgressionService.beginExploration(dungeon, player);
         DungeonGenerationQueue.enqueueSpawnGroup(dungeon);
         source.sendSuccess(() -> Component.literal(
                 "Entered the UnboundDungeon. Nearby rooms are generating progressively."), false);
@@ -135,6 +137,7 @@ public final class DungeonService {
             return 0;
         }
         savedData.removeReturnLocation(player.getUUID());
+        DungeonProgressionService.endExploration(player);
         source.sendSuccess(() -> Component.literal("Returned to your saved location."), false);
         return 1;
     }

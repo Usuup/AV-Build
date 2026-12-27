@@ -1,4 +1,4 @@
-## 3.0.0-A31 — UnboundDungeon reset and spawn-core optimization (27 December 2026)
+## 3.0.0-A31 — UnboundDungeon performance, Depth, and mob progression (27 December 2026)
 
 - Clear only currently loaded Dungeon chunk slices during last-player reset; never force-load distant chunks. Keep incomplete cells stale for lazy cleanup when their chunks are next loaded.
 - Retire generation stamps only after every chunk intersecting a cell has been cleared, preventing the same explored area from being queued and rebuilt on every leave/re-enter cycle.
@@ -6,18 +6,14 @@
 - Expand the permanent arrival area from one Normal Room to a protected 3×3 Normal Room core. Existing worlds preserve their original center room and add the eight surrounding rooms during migration.
 - Randomly rotate every generated room and every permanent Normal Room using vanilla structure-template rotation transforms; authored NBT templates remain unchanged.
 - Cache player chunk positions so the 20-chunk generation discovery scan runs only when a player changes chunk, while chunk-load callbacks continue to discover newly loaded areas.
-- Add GameTests for the 3×3 spawn core, permanent cell stamps, reset budget, and reset-cell retirement.
-
-## [Unreleased] — UnboundDungeon mob ecosystem and Depth progression (27 December 2026)
-
-- Add a 50-per-active-player hostile mob cap, loaded-room capacity scaling, a four-spawn-per-tick budget, and 3×3 center/cardinal/diagonal room caps with overflow spillover.
-- Add NatSP+-style safe spawn validation: solid dry footing, two-block clearance, hazard/collision checks, 12-block player separation, and arrival barrier exclusion.
-- Exclude and discard Creepers in the UnboundDungeon.
-- Add persistent per-player Depth in DungeonSavedData, personal Boss Bars, distance-band progression, and public Marketplace read/set/add hooks.
-- Add six mob Tiers, unbounded mob Levels, deterministic vanilla attribute scaling, and tier-matched vanilla armor/weapons.
-- Add tier/level-scaled death material drops using Coal, Copper, Iron, Gold, Diamond, and Netherite; Netherite chance is capped at 1%. Container enchanted-book loot remains unchanged.
-- Add Dungeon mob line-of-sight/range validation and original ArcaneVault spawn/death sound and particle cues.
-- Add ten Fabric GameTests for caps, distribution, safe positions, Creepers, Depth/Marketplace/Boss Bar, gear/stat scaling, material loot, LOS, and audiovisual event triggers.
+- Track Depth from actual horizontal exploration: every 100 blocks grants one Depth Point, teleports are excluded, and the increasing point curve governs level-ups. Display the requested `Depth level | points/required | blocks/100` HUD format.
+- Reset earned Depth, points, and travel progress whenever an individual player leaves or disconnects from the Dungeon; retain their persistent Marketplace Depth Multiplier.
+- Replace Darkness with Blindness for five seconds, refreshed every 4.5 seconds.
+- Set the entire Dungeon's custom hostile mob cap to 30, retain the four-spawn-per-tick budget and room caps, and count existing Dungeon mobs once per spawn cycle instead of repeatedly scanning entities for every spawn attempt.
+- Use Zombie, Husk, and Drowned; register Frostbite as an optional fourth roster entry that only resolves on versions where the entity exists (not Minecraft 26.3). Remove the Creeper cleanup scan entirely.
+- Set mob Level from the active player's Depth, use the floored average Depth for shared-room spawns, keep the existing Common-to-Mythic rarity colors, and display `mob name | rarity tier | Normal/Elite`.
+- Increase the minimum spawn distance from players to 12 blocks and keep all nine permanent spawn-core rooms free of mob spawns.
+- Add GameTests for the 3×3 spawn core, room rotation placement, reset behavior, Depth progression, mob roster/cap, nameplates, and Blindness cadence.
 
 ## [Unreleased] — UnboundDungeon barrier and void-drop cleanup hardening (27 December 2026)
 

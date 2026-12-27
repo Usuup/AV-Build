@@ -42,6 +42,7 @@ public final class DungeonSavedData extends SavedData {
             });
 
     private static final Codec<Map<String, Integer>> DEPTH_CODEC = Codec.unboundedMap(Codec.STRING, Codec.INT);
+    private static final Codec<Map<String, Double>> DOUBLE_DEPTH_CODEC = Codec.unboundedMap(Codec.STRING, Codec.DOUBLE);
 
     private static final Codec<DungeonSavedData> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.BOOL.optionalFieldOf("arrival_platform_initialized", false).forGetter(data -> data.arrivalPlatformInitialized),
@@ -56,9 +57,13 @@ public final class DungeonSavedData extends SavedData {
             Codec.unboundedMap(Codec.STRING, ReturnLocation.CODEC).optionalFieldOf("return_locations", Map.of())
                     .forGetter(data -> Map.copyOf(data.returnLocations)),
             DEPTH_CODEC.optionalFieldOf("player_depth", Map.of()).forGetter(data -> Map.copyOf(data.playerDepth)),
+            DEPTH_CODEC.optionalFieldOf("player_depth_points", Map.of()).forGetter(data -> Map.copyOf(data.playerDepthPoints)),
+            DOUBLE_DEPTH_CODEC.optionalFieldOf("player_depth_travel", Map.of()).forGetter(data -> Map.copyOf(data.playerDepthTravel)),
+            DOUBLE_DEPTH_CODEC.optionalFieldOf("player_depth_multiplier", Map.of()).forGetter(data -> Map.copyOf(data.playerDepthMultiplier)),
             Codec.BOOL.optionalFieldOf("rooms_generated", false).forGetter(data -> false)
-    ).apply(instance, (platform, id, seed, occupied, spawnRoom, spawnCore, players, stamps, locations, depths, legacyGenerated) ->
-            new DungeonSavedData(platform, id, seed, occupied, spawnRoom, spawnCore, players, stamps, locations, depths, legacyGenerated)));
+    ).apply(instance, (platform, id, seed, occupied, spawnRoom, spawnCore, players, stamps, locations, depths, points, travel, multipliers, legacyGenerated) ->
+            new DungeonSavedData(platform, id, seed, occupied, spawnRoom, spawnCore, players, stamps, locations,
+                    depths, points, travel, multipliers, legacyGenerated)));
 
     public static final SavedDataType<DungeonSavedData> TYPE = new SavedDataType<>(
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon_state"),
@@ -77,14 +82,22 @@ public final class DungeonSavedData extends SavedData {
     private final Map<Long, Long> cellSessionStamps = new HashMap<>();
     private final Map<String, ReturnLocation> returnLocations = new HashMap<>();
     private final Map<String, Integer> playerDepth = new HashMap<>();
+    private final Map<String, Integer> playerDepthPoints = new HashMap<>();
+    private final Map<String, Double> playerDepthTravel = new HashMap<>();
+    private final Map<String, Double> playerDepthMultiplier = new HashMap<>();
+
+    public record DepthProgress(int level, int points, double traveledBlocks) { }
 
     public DungeonSavedData() {
-        this(false, 0L, ThreadLocalRandom.current().nextLong(), false, false, false, Set.of(), Map.of(), Map.of(), Map.of(), false);
+        this(false, 0L, ThreadLocalRandom.current().nextLong(), false, false, false, Set.of(), Map.of(), Map.of(),
+                Map.of(), Map.of(), Map.of(), Map.of(), false);
     }
 
     private DungeonSavedData(boolean platform, long id, long seed, boolean occupied, boolean spawnRoom, boolean spawnCore,
                              java.util.Collection<UUID> players, Map<Long, Long> stamps,
-                             Map<String, ReturnLocation> locations, Map<String, Integer> depths, boolean legacyGenerated) {
+                             Map<String, ReturnLocation> locations, Map<String, Integer> depths,
+                             Map<String, Integer> points, Map<String, Double> travel,
+                             Map<String, Double> multipliers, boolean legacyGenerated) {
         arrivalPlatformInitialized = platform;
         sessionId = Math.max(0L, id);
         sessionSeed = seed == 0L ? ThreadLocalRandom.current().nextLong() : seed;
@@ -95,6 +108,13 @@ public final class DungeonSavedData extends SavedData {
         if (stamps != null) cellSessionStamps.putAll(stamps);
         if (locations != null) returnLocations.putAll(locations);
         if (depths != null) depths.forEach((key, value) -> playerDepth.put(key, Math.max(1, value)));
+        if (points != null) points.forEach((key, value) -> playerDepthPoints.put(key, Math.max(0, value)));
+        if (travel != null) travel.forEach((key, value) -> {
+            if (value != null && Double.isFinite(value)) playerDepthTravel.put(key, Math.max(0.0D, Math.min(999.999999D, value)));
+        });
+        if (multipliers != null) multipliers.forEach((key, value) -> {
+            if (value != null && Double.isFinite(value)) playerDepthMultiplier.put(key, Math.max(0.1D, Math.min(10.0D, value)));
+        });
         // A24 used a global rooms_generated flag. Mark its original 5x5 footprint stale
         // so those persisted structures are cleared lazily without touching region files.
         if (legacyGenerated && cellSessionStamps.isEmpty()) {
@@ -211,12 +231,64 @@ public final class DungeonSavedData extends SavedData {
     public int getDepth(UUID playerId) {
         return playerId == null ? 1 : Math.max(1, playerDepth.getOrDefault(playerId.toString(), 1));
     }
+    public DepthProgress getDepthProgress(UUID playerId) {
+        if (playerId == null) return new DepthProgress(1, 0, 0.0D);
+        String key = playerId.toString();
+        return new DepthProgress(getDepth(playerId), Math.max(0, playerDepthPoints.getOrDefault(key, 0)),
+                Math.max(0.0D, playerDepthTravel.getOrDefault(key, 0.0D)));
+    }
+    public boolean setDepthProgress(UUID playerId, int level, int points, double traveledBlocks) {
+        if (playerId == null) return false;
+        String key = playerId.toString();
+        int safeLevel = Math.max(1, level);
+        int safePoints = Math.max(0, points);
+        double safeTravel = Double.isFinite(traveledBlocks) ? Math.max(0.0D, Math.min(999.999999D, traveledBlocks)) : 0.0D;
+        boolean changed = playerDepth.getOrDefault(key, 1) != safeLevel
+                || playerDepthPoints.getOrDefault(key, 0) != safePoints
+                || Double.compare(playerDepthTravel.getOrDefault(key, 0.0D), safeTravel) != 0;
+        if (!changed) return false;
+        playerDepth.put(key, safeLevel);
+        playerDepthPoints.put(key, safePoints);
+        playerDepthTravel.put(key, safeTravel);
+        setDirty();
+        return true;
+    }
+    /** Starts a fresh per-player Dungeon exploration; multiplier ownership survives exits. */
+    public void beginExploration(UUID playerId) { setDepthProgress(playerId, 1, 0, 0.0D); }
+    /** Discards all exploration-earned Depth when this player leaves the Dungeon. */
+    public boolean resetExploration(UUID playerId) {
+        if (playerId == null) return false;
+        String key = playerId.toString();
+        boolean changed = playerDepth.remove(key) != null;
+        changed |= playerDepthPoints.remove(key) != null;
+        changed |= playerDepthTravel.remove(key) != null;
+        if (changed) setDirty();
+        return changed;
+    }
+    public double getDepthMultiplier(UUID playerId) {
+        return playerId == null ? 1.0D : Math.max(0.1D, Math.min(10.0D,
+                playerDepthMultiplier.getOrDefault(playerId.toString(), 1.0D)));
+    }
+    public boolean setDepthMultiplier(UUID playerId, double multiplier) {
+        if (playerId == null || !Double.isFinite(multiplier)) return false;
+        String key = playerId.toString();
+        double safe = Math.max(0.1D, Math.min(10.0D, multiplier));
+        if (Double.compare(playerDepthMultiplier.getOrDefault(key, 1.0D), safe) == 0) return false;
+        playerDepthMultiplier.put(key, safe);
+        setDirty();
+        return true;
+    }
     public boolean setDepth(UUID playerId, int depth) {
         if (playerId == null) return false;
         int safeDepth = Math.max(1, depth);
         String key = playerId.toString();
-        if (playerDepth.getOrDefault(key, 1) == safeDepth) return false;
+        boolean changed = playerDepth.getOrDefault(key, 1) != safeDepth
+                || playerDepthPoints.getOrDefault(key, 0) != 0
+                || Double.compare(playerDepthTravel.getOrDefault(key, 0.0D), 0.0D) != 0;
+        if (!changed) return false;
         playerDepth.put(key, safeDepth);
+        playerDepthPoints.put(key, 0);
+        playerDepthTravel.put(key, 0.0D);
         setDirty();
         return true;
     }
