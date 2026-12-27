@@ -11,6 +11,7 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.tags.TagKey;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
@@ -38,6 +39,9 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.EnchantmentInstance;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.item.equipment.trim.ArmorTrim;
+import net.minecraft.world.item.equipment.trim.TrimMaterial;
+import net.minecraft.world.item.equipment.trim.TrimPattern;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.block.Blocks;
@@ -345,7 +349,7 @@ public final class DungeonMobService {
     private static int equipmentQualityIndex(int level, Rarity rarity) {
         int levelContribution = (levelBand(level) - 1) / 2;
         int rarityContribution = rarity.ordinal() / 2;
-        return Math.min(4, levelContribution + rarityContribution);
+        return Math.min(5, levelContribution + rarityContribution);
     }
 
     private static int traitCountForRoll(Rarity rarity, int level, int roll) {
@@ -506,18 +510,18 @@ public final class DungeonMobService {
     }
 
     private static void equipRoleGear(Mob mob, int qualityIndex, Rarity rarity, RandomSource random) {
-        net.minecraft.world.item.Item[] helmets = {Items.LEATHER_HELMET, Items.CHAINMAIL_HELMET, Items.IRON_HELMET,
-                Items.DIAMOND_HELMET, Items.NETHERITE_HELMET};
-        net.minecraft.world.item.Item[] chest = {Items.LEATHER_CHESTPLATE, Items.CHAINMAIL_CHESTPLATE, Items.IRON_CHESTPLATE,
-                Items.DIAMOND_CHESTPLATE, Items.NETHERITE_CHESTPLATE};
-        net.minecraft.world.item.Item[] legs = {Items.LEATHER_LEGGINGS, Items.CHAINMAIL_LEGGINGS, Items.IRON_LEGGINGS,
-                Items.DIAMOND_LEGGINGS, Items.NETHERITE_LEGGINGS};
-        net.minecraft.world.item.Item[] boots = {Items.LEATHER_BOOTS, Items.CHAINMAIL_BOOTS, Items.IRON_BOOTS,
-                Items.DIAMOND_BOOTS, Items.NETHERITE_BOOTS};
+        net.minecraft.world.item.Item[] helmets = {Items.LEATHER_HELMET, Items.COPPER_HELMET, Items.CHAINMAIL_HELMET,
+                Items.IRON_HELMET, Items.DIAMOND_HELMET, Items.NETHERITE_HELMET};
+        net.minecraft.world.item.Item[] chest = {Items.LEATHER_CHESTPLATE, Items.COPPER_CHESTPLATE, Items.CHAINMAIL_CHESTPLATE,
+                Items.IRON_CHESTPLATE, Items.DIAMOND_CHESTPLATE, Items.NETHERITE_CHESTPLATE};
+        net.minecraft.world.item.Item[] legs = {Items.LEATHER_LEGGINGS, Items.COPPER_LEGGINGS, Items.CHAINMAIL_LEGGINGS,
+                Items.IRON_LEGGINGS, Items.DIAMOND_LEGGINGS, Items.NETHERITE_LEGGINGS};
+        net.minecraft.world.item.Item[] boots = {Items.LEATHER_BOOTS, Items.COPPER_BOOTS, Items.CHAINMAIL_BOOTS,
+                Items.IRON_BOOTS, Items.DIAMOND_BOOTS, Items.NETHERITE_BOOTS};
         boolean resilient = hasTrait(mob, Trait.RESILIENT);
         boolean heavy = resilient || hasTrait(mob, Trait.UNSTOPPABLE) || hasTrait(mob, Trait.BRUTAL);
         boolean light = !heavy && (hasTrait(mob, Trait.SWIFT) || hasTrait(mob, Trait.VENOMOUS));
-        int index = Math.max(0, Math.min(4, qualityIndex + (heavy ? 1 : light ? -1 : 0)));
+        int index = Math.max(0, Math.min(5, qualityIndex + (heavy ? 1 : light ? -1 : 0)));
         float headChance = heavy ? 1.0F : light ? 0.60F : 0.85F;
         float chestChance = heavy ? 0.90F : light ? 0.25F : 0.45F;
         float legsChance = heavy ? 0.80F : light ? 0.20F : 0.35F;
@@ -535,12 +539,7 @@ public final class DungeonMobService {
         } else if (mob.getType() == EntityTypes.ZOMBIE || mob.getType() == EntityTypes.HUSK
                 || mob.getType() == EntityTypes.WITHER_SKELETON) {
             boolean axe = hasTrait(mob, Trait.BRUTAL) || hasTrait(mob, Trait.UNSTOPPABLE);
-            net.minecraft.world.item.Item weapon = axe
-                    ? index >= 4 ? Items.NETHERITE_AXE : index >= 3 ? Items.DIAMOND_AXE
-                    : index >= 2 ? Items.IRON_AXE : Items.STONE_AXE
-                    : index >= 4 ? Items.NETHERITE_SWORD : index >= 3 ? Items.DIAMOND_SWORD
-                    : index >= 2 ? Items.IRON_SWORD : Items.STONE_SWORD;
-            mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(weapon));
+            mob.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(weaponForQualityIndex(axe, index)));
         }
 
         if (mob.level() instanceof ServerLevel level) {
@@ -549,12 +548,50 @@ public final class DungeonMobService {
                     + (hasTrait(mob, Trait.BRUTAL) ? 5 : 0);
             for (EquipmentSlot slot : EquipmentSlot.values()) {
                 ItemStack stack = mob.getItemBySlot(slot);
-                if (stack != null && !stack.isEmpty()) enchantEquipment(stack, enchantmentPower, random, eligible);
+                if (stack != null && !stack.isEmpty()) {
+                    if (isArmorSlot(slot) && random.nextFloat() < 0.45F)
+                        applyRandomArmorTrim(level, stack, random);
+                    enchantEquipment(stack, enchantmentPower, random, eligible);
+                }
             }
             if (hasTrait(mob, Trait.BRUTAL) && mob.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.BOW))
                 ensureBrutalBowPower(level, mob.getItemBySlot(EquipmentSlot.MAINHAND), qualityIndex, rarity);
         }
         for (EquipmentSlot slot : EquipmentSlot.values()) mob.setDropChance(slot, 0.0F);
+    }
+
+    private static net.minecraft.world.item.Item weaponForQualityIndex(boolean axe, int qualityIndex) {
+        int index = Math.max(0, Math.min(5, qualityIndex));
+        if (axe) {
+            if (index >= 5) return Items.NETHERITE_AXE;
+            if (index >= 4) return Items.DIAMOND_AXE;
+            if (index >= 2) return Items.IRON_AXE;
+            if (index >= 1) return Items.COPPER_AXE;
+            return Items.STONE_AXE;
+        }
+        if (index >= 5) return Items.NETHERITE_SWORD;
+        if (index >= 4) return Items.DIAMOND_SWORD;
+        if (index >= 2) return Items.IRON_SWORD;
+        if (index >= 1) return Items.COPPER_SWORD;
+        return Items.STONE_SWORD;
+    }
+
+    private static boolean isArmorSlot(EquipmentSlot slot) {
+        return slot == EquipmentSlot.HEAD || slot == EquipmentSlot.CHEST
+                || slot == EquipmentSlot.LEGS || slot == EquipmentSlot.FEET;
+    }
+
+    private static boolean applyRandomArmorTrim(ServerLevel level, ItemStack stack, RandomSource random) {
+        if (level == null || stack == null || stack.isEmpty()) return false;
+        List<Holder.Reference<TrimMaterial>> materials = level.registryAccess()
+                .lookupOrThrow(Registries.TRIM_MATERIAL).listElements().toList();
+        List<Holder.Reference<TrimPattern>> patterns = level.registryAccess()
+                .lookupOrThrow(Registries.TRIM_PATTERN).listElements().toList();
+        if (materials.isEmpty() || patterns.isEmpty()) return false;
+        Holder<TrimMaterial> material = materials.get(random.nextInt(materials.size()));
+        Holder<TrimPattern> pattern = patterns.get(random.nextInt(patterns.size()));
+        stack.set(DataComponents.TRIM, new ArmorTrim(material, pattern));
+        return true;
     }
 
     private static List<Holder<Enchantment>> eligibleDungeonEnchantments(ServerLevel level) {
@@ -1047,6 +1084,26 @@ public final class DungeonMobService {
     }
     static void equipRoleGearForGameTest(Mob mob, int qualityIndex, String rarity, RandomSource random) {
         equipRoleGear(mob, qualityIndex, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), random);
+    }
+    static net.minecraft.world.item.Item armorForQualityIndexForGameTest(EquipmentSlot slot, int qualityIndex) {
+        int index = Math.max(0, Math.min(5, qualityIndex));
+        return switch (slot) {
+            case HEAD -> new net.minecraft.world.item.Item[]{Items.LEATHER_HELMET, Items.COPPER_HELMET,
+                    Items.CHAINMAIL_HELMET, Items.IRON_HELMET, Items.DIAMOND_HELMET, Items.NETHERITE_HELMET}[index];
+            case CHEST -> new net.minecraft.world.item.Item[]{Items.LEATHER_CHESTPLATE, Items.COPPER_CHESTPLATE,
+                    Items.CHAINMAIL_CHESTPLATE, Items.IRON_CHESTPLATE, Items.DIAMOND_CHESTPLATE, Items.NETHERITE_CHESTPLATE}[index];
+            case LEGS -> new net.minecraft.world.item.Item[]{Items.LEATHER_LEGGINGS, Items.COPPER_LEGGINGS,
+                    Items.CHAINMAIL_LEGGINGS, Items.IRON_LEGGINGS, Items.DIAMOND_LEGGINGS, Items.NETHERITE_LEGGINGS}[index];
+            case FEET -> new net.minecraft.world.item.Item[]{Items.LEATHER_BOOTS, Items.COPPER_BOOTS,
+                    Items.CHAINMAIL_BOOTS, Items.IRON_BOOTS, Items.DIAMOND_BOOTS, Items.NETHERITE_BOOTS}[index];
+            default -> Items.AIR;
+        };
+    }
+    static net.minecraft.world.item.Item weaponForQualityIndexForGameTest(boolean axe, int qualityIndex) {
+        return weaponForQualityIndex(axe, qualityIndex);
+    }
+    static boolean applyRandomArmorTrimForGameTest(ServerLevel level, ItemStack stack, RandomSource random) {
+        return applyRandomArmorTrim(level, stack, random);
     }
     static boolean isQuestGatedEnchantmentForGameTest(ServerLevel level, String namespace, String path) {
         ResourceKey<Enchantment> key = ResourceKey.create(Registries.ENCHANTMENT,

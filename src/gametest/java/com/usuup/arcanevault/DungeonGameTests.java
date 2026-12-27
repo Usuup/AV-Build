@@ -831,6 +831,35 @@ public final class DungeonGameTests {
     }
 
     @GameTest
+    public void dungeonGearUsesCopperTierAndRandomCosmeticArmorTrims(GameTestHelper helper) {
+        helper.assertTrue(DungeonMobService.armorForQualityIndexForGameTest(EquipmentSlot.HEAD, 1) == Items.COPPER_HELMET
+                        && DungeonMobService.armorForQualityIndexForGameTest(EquipmentSlot.CHEST, 1) == Items.COPPER_CHESTPLATE
+                        && DungeonMobService.armorForQualityIndexForGameTest(EquipmentSlot.LEGS, 1) == Items.COPPER_LEGGINGS
+                        && DungeonMobService.armorForQualityIndexForGameTest(EquipmentSlot.FEET, 1) == Items.COPPER_BOOTS,
+                "Copper armor must be a valid intermediate equipment quality tier.");
+        helper.assertTrue(DungeonMobService.weaponForQualityIndexForGameTest(false, 1) == Items.COPPER_SWORD
+                        && DungeonMobService.weaponForQualityIndexForGameTest(true, 1) == Items.COPPER_AXE,
+                "Copper sword and axe must be present in the mob weapon quality pool.");
+
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
+        Mob mob = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(mob != null, "Armor trim fixture mob must spawn.");
+        mob.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.COPPER_CHESTPLATE));
+        double armorBefore = mob.getAttribute(Attributes.ARMOR).getValue();
+        ItemStack chest = mob.getItemBySlot(EquipmentSlot.CHEST);
+        boolean trimmed = DungeonMobService.applyRandomArmorTrimForGameTest(level, chest, level.getRandom());
+        var trim = chest.get(DataComponents.TRIM);
+        helper.assertTrue(trimmed && trim != null && trim.material().unwrapKey().isPresent()
+                        && trim.pattern().unwrapKey().isPresent(),
+                "A mob armor piece must receive a valid random vanilla registry trim.");
+        double armorAfter = mob.getAttribute(Attributes.ARMOR).getValue();
+        helper.assertTrue(Math.abs(armorAfter - armorBefore) < 0.001D,
+                "Armor trims must remain cosmetic and must not change mob armor attributes.");
+        helper.succeed();
+    }
+
+    @GameTest
     public void dungeonMobTierLevelScaleStatsAndVanillaGear(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
