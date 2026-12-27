@@ -848,7 +848,7 @@ public final class DungeonGameTests {
         mob.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.COPPER_CHESTPLATE));
         double armorBefore = mob.getAttribute(Attributes.ARMOR).getValue();
         ItemStack chest = mob.getItemBySlot(EquipmentSlot.CHEST);
-        boolean trimmed = DungeonMobService.applyRandomArmorTrimForGameTest(level, chest, level.getRandom());
+        boolean trimmed = DungeonMobService.applyRandomArmorTrimForGameTest(level, chest, RandomSource.create(0xA68L));
         var trim = chest.get(DataComponents.TRIM);
         helper.assertTrue(trimmed && trim != null && trim.material().unwrapKey().isPresent()
                         && trim.pattern().unwrapKey().isPresent(),
