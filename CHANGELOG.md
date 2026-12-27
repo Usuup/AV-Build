@@ -1,3 +1,8 @@
+## 3.0.0-A46 — Use the official GameTest tickLimit field (27 December 2026)
+
+- Replace the unsupported `timeoutTicks` annotation argument with Minecraft's `tickLimit = 60` field.
+- Keep the 20-tick Shield use observation and diagnostic assertion intact.
+
 ## 3.0.0-A45 — Extend Shield guard GameTest timeout for timed blocking (27 December 2026)
 
 - Extend the Resilient Shield GameTest timeout to 60 ticks so its 20-tick item-use observation can complete.
