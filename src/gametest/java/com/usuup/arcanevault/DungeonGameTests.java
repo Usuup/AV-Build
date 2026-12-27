@@ -162,8 +162,8 @@ public final class DungeonGameTests {
         BlockPos origin = helper.absolutePos(new BlockPos(0, 1, 0));
         for (int x = 0; x < DungeonGenerator.CELL_SIZE; x++) {
             for (int z = 0; z < DungeonGenerator.CELL_SIZE; z++) {
-                level.setBlock(origin.offset(x, -1, z), Blocks.STONE.defaultBlockState(), 3);
-                for (int y = 0; y < DungeonGenerator.ROOM_HEIGHT; y++) {
+                level.setBlock(origin.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 3);
+                for (int y = 1; y < DungeonGenerator.ROOM_HEIGHT; y++) {
                     level.setBlock(origin.offset(x, y, z), Blocks.AIR.defaultBlockState(), 3);
                 }
             }
