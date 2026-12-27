@@ -20,7 +20,7 @@ import java.util.Set;
 
 /** Deduplicated, player-radius-limited and tick-budgeted Dungeon generation queue. */
 public final class DungeonGenerationQueue {
-    public static final int PLAYER_RADIUS_CHUNKS = 7;
+    public static final int PLAYER_RADIUS_CHUNKS = 20;
     private static final int BUILDER_STEPS_PER_TICK = 4;
     private static final BlockPos GRID_ORIGIN = DungeonGenerator.GRID_ORIGIN;
     private static final class QueueState {
@@ -153,8 +153,8 @@ public final class DungeonGenerationQueue {
             int cellZ = Math.floorDiv(player.blockPosition().getZ() - GRID_ORIGIN.getZ() + 4, DungeonGenerator.CELL_SIZE);
             int centerX = Math.floorDiv(cellX, 2) * 2;
             int centerZ = Math.floorDiv(cellZ, 2) * 2;
-            for (int gx = centerX - 14; gx <= centerX + 14; gx += 2) {
-                for (int gz = centerZ - 14; gz <= centerZ + 14; gz += 2) {
+            for (int gx = centerX - PLAYER_RADIUS_CHUNKS * 2; gx <= centerX + PLAYER_RADIUS_CHUNKS * 2; gx += 2) {
+                for (int gz = centerZ - PLAYER_RADIUS_CHUNKS * 2; gz <= centerZ + PLAYER_RADIUS_CHUNKS * 2; gz += 2) {
                     if (groupWithinPlayerRadius(gx, gz, playerChunkX, playerChunkZ)) enqueue(level, gx, gz, false);
                 }
             }

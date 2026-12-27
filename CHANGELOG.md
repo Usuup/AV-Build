@@ -1,3 +1,23 @@
+## [Unreleased] — UnboundDungeon clearing completion gate (27 December 2026)
+
+- Correct the reset completion bug: unloaded target chunks must never be counted as processed. Clear target chunks sequentially (one loaded target chunk at a time), then verify all target block positions are air and no non-player entities remain before incrementing the completed counter. Keep the reset active and retry return teleport if it fails.
+- Place a temporary Barrier perimeter around the permanent arrival room so the player can move safely inside while clearing runs; remove it only after successful return to the saved Overworld location.
+- Expand room discovery from a 7-chunk radius to a 20-chunk radius without bulk-loading the discovery area or changing the staged generation queue.
+- Replace recurring Blindness with the approved Darkness-only pulse (10 seconds active every 30 seconds).
+
+## [Unreleased] — UnboundDungeon master design approved (27 December 2026)
+
+- Expand room discovery from a 7-chunk player radius to a 20-chunk player radius while retaining staged, loaded-chunk-only generation and never force-loading chunks.
+- Record the shared Mob Cap formula: 50 mobs for one Dungeon player, increasing by 25 for each additional player (1.5× at two players).
+- Approve the 3×3 room population pattern: main room 2–3 mobs, cardinal neighbors 1–2, diagonal neighbors 0–1; overflow routes to the nearest room with capacity or is cancelled.
+- Exclude Creepers; retain only Zombie, Husk, Skeleton, Stray, Bogged, Spider, and Cave Spider for Dungeon-system spawning. Block vanilla natural hostile spawns inside the Dungeon.
+- Approve NatSP+-style spawn-group safe placement, with a 128-block maximum search range, one safe anchor search per group, original-mob relocation, and reduced group size when safe positions are insufficient.
+- Define personal, unbounded Depth progression and per-player Boss Bars; newly spawned mobs in a shared room use the rounded-down average Depth of players in that room. Depth progression is to be developed alongside Marketplace.
+- Define unbounded 10-level Mob Tier bands, Tier/Level-driven equipment, and the six-material Dungeon loot pool with a 1% Tier I / Level 1 Netherite baseline and approved Tier/Level weight progression.
+- Replace Blindness with the existing Darkness pulse, require line of sight for mob nameplates, and specify dedicated ArcaneVault spawn/death particles and sound events.
+- Specify temporary Barrier safety boundaries during last-player Dungeon clearing, mob removal without death loot/effects, and prevention plus cleanup of stray Soul Lantern drops.
+- Canonical design: [docs/UNBOUNDDUNGEON.md](docs/UNBOUNDDUNGEON.md). Roadmap updated; this entry records design approval only, not implementation or test completion.
+
 ## 3.0.0-A28 — UnboundDungeon authored geometry, protections, atmosphere, and mob identity
 
 - Remove all automatic doorway carving, including the permanent spawn room's hard-coded east exit. Room openings now come only from the unchanged authored NBT templates.

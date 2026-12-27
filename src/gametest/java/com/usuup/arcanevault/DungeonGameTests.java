@@ -278,9 +278,9 @@ public final class DungeonGameTests {
                 "Packed group keys must deduplicate repeated discoveries while allowing priority promotion.");
 
         helper.assertTrue(DungeonGenerationQueue.groupWithinPlayerRadiusForGameTest(12, 0, 0, 0),
-                "A group whose complete chunk footprint is within seven chunks must be eligible.");
-        helper.assertTrue(!DungeonGenerationQueue.groupWithinPlayerRadiusForGameTest(14, 0, 0, 0),
-                "A group extending beyond the seven-chunk radius must be rejected.");
+                "A group whose complete chunk footprint is within twenty chunks must be eligible.");
+        helper.assertTrue(!DungeonGenerationQueue.groupWithinPlayerRadiusForGameTest(42, 0, 0, 0),
+                "A group extending beyond the twenty-chunk radius must be rejected.");
 
         state.stampCell(4, 6);
         state.stampCell(5, 6);
@@ -391,16 +391,16 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void unboundDungeonBlindnessRefreshesEveryFiveSeconds(GameTestHelper helper) {
+    public void unboundDungeonDarknessRefreshesEveryThirtySeconds(GameTestHelper helper) {
         helper.assertTrue(DungeonAtmosphereService.shouldRefreshForGameTest(0, 0),
-                "Blindness must be applied immediately when a player enters.");
-        helper.assertTrue(!DungeonAtmosphereService.shouldRefreshForGameTest(99, 100),
-                "Blindness must not refresh before five seconds have elapsed.");
-        helper.assertTrue(DungeonAtmosphereService.shouldRefreshForGameTest(100, 100),
-                "Blindness must refresh at exactly 100 ticks.");
-        helper.assertTrue(DungeonAtmosphereService.BLINDNESS_DURATION_TICKS == 100
-                        && DungeonAtmosphereService.BLINDNESS_INTERVAL_TICKS == 100,
-                "Blindness duration and refresh interval must both be five seconds.");
+                "Darkness must be applied immediately when a player enters.");
+        helper.assertTrue(!DungeonAtmosphereService.shouldRefreshForGameTest(599, 600),
+                "Darkness must not refresh before thirty seconds have elapsed.");
+        helper.assertTrue(DungeonAtmosphereService.shouldRefreshForGameTest(600, 600),
+                "Darkness must refresh at exactly 600 ticks.");
+        helper.assertTrue(DungeonAtmosphereService.DARKNESS_DURATION_TICKS == 200
+                        && DungeonAtmosphereService.DARKNESS_INTERVAL_TICKS == 600,
+                "Darkness must last ten seconds and recur every thirty seconds.");
         helper.succeed();
     }
 
@@ -449,6 +449,15 @@ public final class DungeonGameTests {
         helper.assertTrue(!DungeonGenerationQueue.isResetLockedForGameTest(level),
                 "Generation must resume only after reset completion.");
         DungeonGenerationQueue.clearForGameTest(level);
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonResetDoesNotCountAnUnloadedChunkAsCleared(GameTestHelper helper) {
+        helper.assertTrue(!DungeonResetService.chunkReadyForResetForGameTest(false),
+                "An unloaded reset target must never be counted as processed.");
+        helper.assertTrue(DungeonResetService.chunkReadyForResetForGameTest(true),
+                "Only a loaded target chunk may enter the clearing and verification pass.");
         helper.succeed();
     }
 
