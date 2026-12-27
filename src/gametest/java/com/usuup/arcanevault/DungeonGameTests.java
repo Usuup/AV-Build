@@ -1120,8 +1120,8 @@ public final class DungeonGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
         ServerPlayer killer = helper.makeMockServerPlayerInLevel();
-        Mob vanilla = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
-        Mob dungeon = EntityTypes.ZOMBIE.spawn(level, pos.offset(3, 0, 0),
+        Mob vanilla = EntityTypes.SKELETON.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob dungeon = EntityTypes.SKELETON.spawn(level, pos.offset(3, 0, 0),
                 net.minecraft.world.entity.EntitySpawnReason.EVENT);
         helper.assertTrue(vanilla != null && dungeon != null, "Both XP comparison Zombies must spawn.");
         dungeon.addTag("arcanevault_unbound_dungeon_mob");

@@ -3407,3 +3407,25 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - Check vanilla mob effect immunities before choosing a test fixture for custom debuffs.
+
+
+## AV-086 — Compare XP scaling against a deterministic same-species baseline — Kesalahan ke-AV-086 — 27/12/2026
+
+1. **Gejala**
+   - The 5× Dungeon XP mixin GameTest passed in one profile but intermittently failed in another.
+
+2. **Akar masalah**
+   - The test compared two independent Zombies, whose vanilla XP reward can be randomized. A correct 5× multiplier cannot guarantee the Dungeon Zombie's reward equals five times a separate Zombie's random roll.
+
+3. **Perbaikan**
+   - Use two same-species Skeleton fixtures with deterministic vanilla base XP for the cross-entity 5× comparison.
+   - Keep separate formula tests for zero XP and integer-overflow clamping.
+
+4. **Verifikasi wajib**
+   - Run both release and test-100 GameTests; confirm the XP assertion is stable in both profiles.
+
+5. **Hasil aktual**
+   - A57 changes only the XP comparison test fixture; CI verification is pending.
+
+6. **Pencegahan**
+   - Avoid comparing independently randomized reward rolls when a test intends to verify a deterministic multiplier.

@@ -1,3 +1,8 @@
+## 3.0.0-A57 — Stabilize the vanilla XP mixin GameTest fixture (27 December 2026)
+
+- Use Skeletons instead of Zombies for the vanilla-vs-Dungeon XP comparison, avoiding randomized Zombie base XP in a cross-entity assertion.
+- No production gameplay changes.
+
 ## 3.0.0-A56 — Use a valid Venomous effect test victim (27 December 2026)
 
 - Replace the Zombie victim in the Venomous GameTest with a mock ServerPlayer, avoiding vanilla undead Poison immunity.

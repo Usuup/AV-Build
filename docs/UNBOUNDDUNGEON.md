@@ -835,3 +835,10 @@ Before implementation is declared complete, automated and runtime tests must ver
 - The first A55 test victim was a Zombie, which is immune to Poison; the effect-delivery code was being tested against an invalid target.
 - A56 uses a mock ServerPlayer as the shared victim and clears each prior effect between species assertions.
 - This changes only the test fixture and does not alter the production combat behavior.
+
+
+## 19. Implementation notes — A57 deterministic XP GameTest fixture
+
+- The actual XP mixin comparison now uses two vanilla Skeletons instead of Zombies.
+- Zombie base XP is randomized in the tested kill-reward path, so comparing two independent Zombie instances could produce a false failure even when the mixin correctly multiplies the Dungeon mob's own base XP.
+- Skeleton provides a deterministic same-species comparison for the 5× Level 1 Common check. Production XP behavior is unchanged.
