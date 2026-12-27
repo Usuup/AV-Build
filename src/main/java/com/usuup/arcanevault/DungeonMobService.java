@@ -80,6 +80,8 @@ public final class DungeonMobService {
     public static final int MAX_SPAWNS_PER_TICK = 4;
     public static final int SAFE_PLAYER_DISTANCE = 12;
     private static int spawnedThisTick;
+    private static boolean captureBaseExperienceForGameTest;
+    private static int capturedBaseExperienceForGameTest = -1;
 
     private static final List<String> ROOM_MOB_TYPE_IDS = List.of(
             "minecraft:zombie", "minecraft:husk", "minecraft:skeleton", "minecraft:stray",
@@ -911,6 +913,19 @@ public final class DungeonMobService {
     }
     static int baseExperienceForGameTest(Mob mob, ServerLevel level) {
         return ((MobExperienceRewardAccessor) (Object) mob).arcanevault$getBaseExperienceReward(level);
+    }
+    static void beginBaseExperienceCaptureForGameTest() {
+        captureBaseExperienceForGameTest = true;
+        capturedBaseExperienceForGameTest = -1;
+    }
+    static int endBaseExperienceCaptureForGameTest() {
+        captureBaseExperienceForGameTest = false;
+        int captured = capturedBaseExperienceForGameTest;
+        capturedBaseExperienceForGameTest = -1;
+        return captured;
+    }
+    public static void captureBaseExperienceForGameTest(int vanillaBase) {
+        if (captureBaseExperienceForGameTest) capturedBaseExperienceForGameTest = vanillaBase;
     }
     static void dropKarshaForGameTest(ServerLevel level, Mob mob, double roll) {
         int mobLevel = readTagNumber(mob, LEVEL_PREFIX, 1);

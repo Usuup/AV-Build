@@ -3474,3 +3474,27 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - Do not call protected Minecraft methods directly from GameTest source; use a minimal Mixin Invoker when exact method-level assertions are required.
+
+
+## AV-089 — Capture randomized vanilla XP from the same method invocation — Kesalahan ke-AV-089 — 27/12/2026
+
+1. **Gejala**
+   - A59's same-entity XP comparison still failed intermittently: one base call returned 8 while the next returned 7, so the scaled result was 35 instead of the independently expected 40.
+
+2. **Akar masalah**
+   - The vanilla base XP method itself can produce a different random value on each call. Calling it twice on the same entity is not a deterministic baseline.
+
+3. **Perbaikan**
+   - Add a capture flag that GameTests enable only around the single Invoker call.
+   - In the production Mixin, record the raw `CallbackInfoReturnable` value before scaling when capture is enabled.
+   - Compare the return value and captured raw value from that exact invocation, then reset capture immediately.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests repeatedly; the direct base-XP assertion must pass without depending on a second random roll.
+   - Confirm capture is disabled by default and has no effect on normal gameplay.
+
+5. **Hasil aktual**
+   - A60 adds same-call capture and test-only gating; CI verification is pending.
+
+6. **Pencegahan**
+   - Never call a randomized base-reward method twice to derive an expected result for one Mixin invocation; capture the original value at the injection point.

@@ -1121,14 +1121,15 @@ public final class DungeonGameTests {
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
         Mob dungeon = EntityTypes.SKELETON.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
         helper.assertTrue(dungeon != null, "The XP mixin fixture must spawn.");
-        int vanillaBaseXp = DungeonMobService.baseExperienceForGameTest(dungeon, level);
         dungeon.addTag("arcanevault_unbound_dungeon_mob");
         dungeon.addTag("arcanevault_unbound_level_1");
         dungeon.addTag("arcanevault_unbound_rarity_common");
+        DungeonMobService.beginBaseExperienceCaptureForGameTest();
         int dungeonBaseXp = DungeonMobService.baseExperienceForGameTest(dungeon, level);
+        int vanillaBaseXp = DungeonMobService.endBaseExperienceCaptureForGameTest();
         int expectedDungeonBaseXp = DungeonMobService.experienceDropForGameTest(vanillaBaseXp, 1, "COMMON");
         helper.assertTrue(vanillaBaseXp > 0 && dungeonBaseXp == expectedDungeonBaseXp,
-                "The Mob base-XP mixin must scale the same entity's base reward through the vanilla XP-orb path. "
+                "The Mob base-XP mixin must scale the raw vanilla value from the exact same method call. "
                         + "vanillaBase=" + vanillaBaseXp + ", dungeonBase=" + dungeonBaseXp
                         + ", expected=" + expectedDungeonBaseXp
                         + ", dungeonTagged=" + DungeonMobService.isDungeonMobForExperienceMixin(dungeon));

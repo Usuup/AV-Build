@@ -15,6 +15,8 @@ public abstract class MobExperienceRewardMixin {
     private void arcanevault$scaleDungeonMobExperience(ServerLevel level, CallbackInfoReturnable<Integer> cir) {
         Mob mob = (Mob) (Object) this;
         if (!DungeonMobService.isDungeonMobForExperienceMixin(mob)) return;
-        cir.setReturnValue(DungeonMobService.scaleDungeonExperienceForMixin(mob, cir.getReturnValueI()));
+        int vanillaBase = cir.getReturnValueI();
+        DungeonMobService.captureBaseExperienceForGameTest(vanillaBase);
+        cir.setReturnValue(DungeonMobService.scaleDungeonExperienceForMixin(mob, vanillaBase));
     }
 }

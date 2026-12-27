@@ -1,3 +1,9 @@
+## 3.0.0-A60 — Capture the raw XP base from the same Mixin invocation (27 December 2026)
+
+- Add a GameTest-gated capture hook that records the vanilla base XP before the Mixin applies scaling.
+- Compare the scaled return value against the raw base captured from the same invocation, eliminating randomness between independent XP rolls.
+- Keep the capture disabled during normal gameplay and reset it immediately after the test call.
+
 ## 3.0.0-A59 — Add a Mixin invoker for deterministic base-XP verification (27 December 2026)
 
 - Add a narrow Mixin invoker to observe the protected `Mob.getBaseExperienceReward(ServerLevel)` method in GameTests.

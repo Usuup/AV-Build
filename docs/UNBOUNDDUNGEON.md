@@ -857,3 +857,10 @@ Before implementation is declared complete, automated and runtime tests must ver
 - A59 adds `MobExperienceRewardAccessor`, a Mixin Invoker for the protected base-XP method.
 - The integration test now observes one Skeleton's base reward before and after applying the Dungeon tags, avoiding comparisons between separate random XP rolls.
 - The Invoker is used only by GameTests; production XP scaling still runs through `MobExperienceRewardMixin`.
+
+
+## 22. Implementation notes — A60 same-call XP base capture
+
+- The XP Mixin now captures the raw vanilla base reward only while a GameTest explicitly enables the capture flag.
+- The test invokes the protected base method once through the Invoker, then compares the returned scaled value against the raw base captured from that exact invocation.
+- This removes cross-call randomness from the assertion. The capture flag is reset immediately after the call and has no gameplay effect.

@@ -218,6 +218,7 @@ jobs:
             8fd48f1286e521b0e9ff1a7dd139782c8b98ae4f) ;;
             caf8a1adf8538020135c3835e7a1df7c7d7fad4d) ;;
             6527c292ffad91474f9e864557762673c5f25cda) ;;
+            fc2872183a9309889b9a4d7274c12aa5d69ac99b) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract
@@ -304,6 +305,8 @@ jobs:
           grep -Fq 'dungeonVenomousRangedProfilesApplyEffectsThroughProjectileOwner' "$TESTS"
           grep -Fq 'MobExperienceRewardAccessor' src/main/resources/arcanevault.mixins.json
           grep -Fq 'baseExperienceForGameTest' src/main/java/com/usuup/arcanevault/DungeonMobService.java
+          grep -Fq 'captureBaseExperienceForGameTest' src/main/java/com/usuup/arcanevault/DungeonMobService.java
+          grep -Fq 'captureBaseExperienceForGameTest(vanillaBase)' src/main/java/com/usuup/arcanevault/mixin/MobExperienceRewardMixin.java
           grep -Fq 'applyVenomousDamageEffect(entity, source.getEntity(), source.getDirectEntity(), damageTaken, blocked)' src/main/java/com/usuup/arcanevault/DungeonMobService.java
           grep -Fq 'resolveDungeonAttacker(source.getEntity(), source.getDirectEntity())' src/main/java/com/usuup/arcanevault/DungeonMobService.java
           grep -Fq 'ensureBrutalBowPower' src/main/java/com/usuup/arcanevault/DungeonMobService.java
