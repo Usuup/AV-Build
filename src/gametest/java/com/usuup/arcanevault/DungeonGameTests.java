@@ -1502,7 +1502,7 @@ public final class DungeonGameTests {
         BlockPos supportedLantern = origin.above();
         BlockPos unsupportedLantern = origin.offset(2, 1, 0);
         BlockPos strayDoor = origin.offset(1, 1, 0);
-        level.setBlock(origin, Blocks.STONE.defaultBlockState(), 3);
+        level.setBlock(origin, Blocks.DEEPSLATE_BRICK_WALL.defaultBlockState(), 3);
         level.setBlock(supportedLantern, Blocks.SOUL_LANTERN.defaultBlockState(), 2);
         level.setBlock(unsupportedLantern, Blocks.SOUL_LANTERN.defaultBlockState(), 2);
         level.setBlock(strayDoor, Blocks.SPRUCE_DOOR.defaultBlockState(), 2);
