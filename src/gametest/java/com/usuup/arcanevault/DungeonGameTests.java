@@ -550,13 +550,15 @@ public final class DungeonGameTests {
     @GameTest
     public void dungeonDepthMarketplaceHookAndPersonalBossBarRefresh(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockPlayer();
-        helper.assertTrue(DungeonProgressionService.setDepth(player, 7),
+        ServerLevel dungeon = helper.getLevel();
+        UUID id = player.getUUID();
+        helper.assertTrue(DungeonProgressionService.setDepth(dungeon, id, 7),
                 "Marketplace must be able to set this player's persisted Dungeon Depth.");
-        helper.assertTrue(DungeonProgressionService.getDepth(player) == 7
-                        && DungeonProgressionService.addDepth(player, 3) == 10,
+        helper.assertTrue(DungeonProgressionService.getDepth(dungeon, id) == 7
+                        && DungeonProgressionService.addDepth(dungeon, id, 3) == 10,
                 "Marketplace read and additive update hooks must use the same per-player value.");
-        DungeonProgressionService.updateBarForGameTest(player);
-        helper.assertTrue(DungeonProgressionService.shownDepthForGameTest(player.getUUID()) == 10,
+        DungeonProgressionService.updateBarForGameTest(player, 10);
+        helper.assertTrue(DungeonProgressionService.shownDepthForGameTest(id) == 10,
                 "The personal Boss Bar must refresh its displayed Depth when progression changes.");
         DungeonProgressionService.onDisconnect(player);
         helper.succeed();

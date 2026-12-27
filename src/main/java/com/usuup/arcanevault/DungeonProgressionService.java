@@ -38,34 +38,53 @@ public final class DungeonProgressionService {
     /** Marketplace read hook: returns this player's persisted Depth, starting at 1. */
     public static int getDepth(ServerPlayer player) {
         if (player == null) return 1;
-        ServerLevel dungeon = player.serverLevel().getServer().getLevel(DungeonDimensions.DUNGEON);
-        return dungeon == null ? 1 : DungeonSavedData.get(dungeon).getDepth(player.getUUID());
+        if (player.level() instanceof ServerLevel dungeon && dungeon.dimension().equals(DungeonDimensions.DUNGEON)) {
+            return getDepth(dungeon, player.getUUID());
+        }
+        return 1;
     }
 
     /** Marketplace update hook: absolute Depth update, clamped to the valid unbounded positive range. */
     public static boolean setDepth(ServerPlayer player, int depth) {
         if (player == null) return false;
-        ServerLevel dungeon = player.serverLevel().getServer().getLevel(DungeonDimensions.DUNGEON);
-        if (dungeon == null) return false;
+        if (!(player.level() instanceof ServerLevel dungeon)
+                || !dungeon.dimension().equals(DungeonDimensions.DUNGEON)) return false;
         int safe = Math.max(1, depth);
-        boolean changed = DungeonSavedData.get(dungeon).setDepth(player.getUUID(), safe);
+        boolean changed = setDepth(dungeon, player.getUUID(), safe);
         if (changed) updateBar(player, safe);
         return changed;
     }
 
-    /** Marketplace update hook: additive Depth progression; integer overflow is safely saturated. */
+    /** Marketplace read hook for services that already hold the Dungeon ServerLevel and player UUID. */
+    public static int getDepth(ServerLevel dungeon, UUID playerId) {
+        return dungeon == null || playerId == null ? 1 : DungeonSavedData.get(dungeon).getDepth(playerId);
+    }
+
+    /** Marketplace absolute update hook, usable without requiring the Marketplace screen to own a ServerPlayer. */
+    public static boolean setDepth(ServerLevel dungeon, UUID playerId, int depth) {
+        if (dungeon == null || playerId == null || !dungeon.dimension().equals(DungeonDimensions.DUNGEON)) return false;
+        return DungeonSavedData.get(dungeon).setDepth(playerId, Math.max(1, depth));
+    }
+
+    /** Marketplace additive update hook; integer overflow is safely saturated. */
+    public static int addDepth(ServerLevel dungeon, UUID playerId, int amount) {
+        int current = getDepth(dungeon, playerId);
+        if (amount <= 0) return current;
+        int next = current > Integer.MAX_VALUE - amount ? Integer.MAX_VALUE : current + amount;
+        setDepth(dungeon, playerId, next);
+        return next;
+    }
+
     public static int addDepth(ServerPlayer player, int amount) {
         if (player == null || amount <= 0) return getDepth(player);
-        int current = getDepth(player);
-        int next = current > Integer.MAX_VALUE - amount ? Integer.MAX_VALUE : current + amount;
-        setDepth(player, next);
-        return next;
+        if (!(player.level() instanceof ServerLevel dungeon)) return getDepth(player);
+        return addDepth(dungeon, player.getUUID(), amount);
     }
 
     private static void updateBar(ServerPlayer player, int depth) {
         UUID id = player.getUUID();
         ServerBossEvent bar = BARS.computeIfAbsent(id, ignored -> new ServerBossEvent(
-                Component.literal("Depth 1"), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS));
+                id, Component.literal("Depth 1"), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS));
         if (!Integer.valueOf(depth).equals(LAST_SHOWN.get(id))) {
             bar.setName(Component.literal("Depth " + depth + "  •  UnboundDungeon"));
             LAST_SHOWN.put(id, depth);
@@ -98,6 +117,6 @@ public final class DungeonProgressionService {
 
     static void clearForGameTest() { BARS.clear(); LAST_SHOWN.clear(); LAST_PROGRESS.clear(); }
     static int depthForGameTest(ServerPlayer player) { return getDepth(player); }
-    static void updateBarForGameTest(ServerPlayer player) { updateBar(player, getDepth(player)); }
+    static void updateBarForGameTest(ServerPlayer player, int depth) { updateBar(player, depth); }
     static int shownDepthForGameTest(UUID id) { return LAST_SHOWN.getOrDefault(id, 0); }
 }

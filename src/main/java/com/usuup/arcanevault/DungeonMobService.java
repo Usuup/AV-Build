@@ -1,6 +1,5 @@
 package com.usuup.arcanevault;
 
-import net.fabricmc.fabric.api.entity.event.v1.ServerEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.ChatFormatting;
@@ -69,9 +68,10 @@ public final class DungeonMobService {
 
     public static void register() {
         ServerTickEvents.START_SERVER_TICK.register(server -> spawnedThisTick = 0);
-        ServerEntityEvents.ENTITY_LOAD.register((entity, world) -> {
-            if (world.dimension().equals(DungeonDimensions.DUNGEON) && entity.getType() == EntityTypes.CREEPER) {
-                entity.discard();
+        ServerTickEvents.END_LEVEL_TICK.register(level -> {
+            if (!level.dimension().equals(DungeonDimensions.DUNGEON)) return;
+            for (Entity entity : level.getAllEntities()) {
+                if (entity.getType() == EntityTypes.CREEPER) entity.discard();
             }
         });
         ServerLivingEntityEvents.AFTER_DEATH.register((entity, source) -> {
