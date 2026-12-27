@@ -728,7 +728,7 @@ public final class DungeonMobService {
     private static int depthPointsForKill(Mob mob) {
         int level = readTagNumber(mob, LEVEL_PREFIX, 1);
         Rarity rarity = readRarity(mob);
-        int traits = (int) mob.getTags().stream().filter(tag -> tag.startsWith(TRAIT_PREFIX)).count();
+        int traits = (int) mob.entityTags().stream().filter(tag -> tag.startsWith(TRAIT_PREFIX)).count();
         return depthPointsForKill(level, rarity, traits);
     }
 
