@@ -198,8 +198,10 @@ public final class DungeonGameTests {
         ServerLevel level = helper.getLevel();
         DungeonMobService.clearDungeonMobsForGameTest(level);
         BlockPos raw = helper.absolutePos(new BlockPos(0, 1, 0));
-        int roomCellX = Math.floorDiv(raw.getX() - DungeonGenerator.GRID_ORIGIN.getX(), DungeonGenerator.CELL_SIZE);
-        int roomCellZ = Math.floorDiv(raw.getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), DungeonGenerator.CELL_SIZE);
+        int roomCellX = Math.floorDiv(raw.getX() - DungeonGenerator.GRID_ORIGIN.getX()
+                + DungeonGenerator.CELL_SIZE / 2, DungeonGenerator.CELL_SIZE);
+        int roomCellZ = Math.floorDiv(raw.getZ() - DungeonGenerator.GRID_ORIGIN.getZ()
+                + DungeonGenerator.CELL_SIZE / 2, DungeonGenerator.CELL_SIZE);
         BlockPos origin = new BlockPos(DungeonGenerator.GRID_ORIGIN.getX() + roomCellX * DungeonGenerator.CELL_SIZE - 4,
                 raw.getY(), DungeonGenerator.GRID_ORIGIN.getZ() + roomCellZ * DungeonGenerator.CELL_SIZE - 4);
         ServerPlayer testPlayer = helper.makeMockServerPlayerInLevel();
@@ -573,8 +575,10 @@ public final class DungeonGameTests {
     public void dungeonOverflowSpillsIntoLoadedNeighborRoomsWhenCenterRoomIsFull(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos raw = helper.absolutePos(new BlockPos(0, 0, 0));
-        int cellX = Math.floorDiv(raw.getX() - DungeonGenerator.GRID_ORIGIN.getX(), DungeonGenerator.CELL_SIZE);
-        int cellZ = Math.floorDiv(raw.getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), DungeonGenerator.CELL_SIZE);
+        int cellX = Math.floorDiv(raw.getX() - DungeonGenerator.GRID_ORIGIN.getX()
+                + DungeonGenerator.CELL_SIZE / 2, DungeonGenerator.CELL_SIZE);
+        int cellZ = Math.floorDiv(raw.getZ() - DungeonGenerator.GRID_ORIGIN.getZ()
+                + DungeonGenerator.CELL_SIZE / 2, DungeonGenerator.CELL_SIZE);
         BlockPos center = new BlockPos(DungeonGenerator.GRID_ORIGIN.getX() + cellX * DungeonGenerator.CELL_SIZE - 4,
                 raw.getY(), DungeonGenerator.GRID_ORIGIN.getZ() + cellZ * DungeonGenerator.CELL_SIZE - 4);
         BlockPos east = DungeonGenerator.GRID_ORIGIN.offset((cellX + 4) * DungeonGenerator.CELL_SIZE, 0,

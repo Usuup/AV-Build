@@ -273,6 +273,7 @@ jobs:
             17dc02859dacb9dfd5057291009f2fe6644c51ee) ;;
             f74b6664168428b73eea5e4d07e644b1d62c77c6) ;;
             2f0b6174daaf489f1cf0bb2c8e02316347e13efb) ;;
+            8cc058071013fb0046d5cbcb552719f5b8753cf0) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract
@@ -323,6 +324,9 @@ jobs:
           grep -Fq 'attacker.getMainHandItem().is(ItemTags.AXES)' "$MOBS"
           grep -Fq 'if (distance == 0) return 3;' "$MOBS"
           grep -Fq 'private static final int SPAWN_SEARCH_RADIUS = 4;' "$MOBS"
+          grep -Fq 'int cellCenterOffset = DungeonGenerator.CELL_SIZE / 2;' "$MOBS"
+          grep -Fq 'roomOrigin.getX() - DungeonGenerator.GRID_ORIGIN.getX() + cellCenterOffset' "$MOBS"
+          grep -Fq 'nearest.blockPosition().getX() - DungeonGenerator.GRID_ORIGIN.getX() + cellCenterOffset' "$MOBS"
           grep -Fq 'for (int dx = -SPAWN_SEARCH_RADIUS; dx <= SPAWN_SEARCH_RADIUS; dx++)' "$MOBS"
           grep -Fq 'if (distance == 1) return dx == 0 || dz == 0 ? 1 : 0;' "$MOBS"
           grep -Fq 'return distance == SPAWN_SEARCH_RADIUS ? 1 : 0;' "$MOBS"

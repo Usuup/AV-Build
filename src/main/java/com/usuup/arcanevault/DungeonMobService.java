@@ -204,13 +204,18 @@ public final class DungeonMobService {
         int desiredMin = roomSize == DungeonGenerator.LARGE_SIZE ? LARGE_ROOM_MIN_MOBS : SMALL_ROOM_MIN_MOBS;
         int desiredMax = roomSize == DungeonGenerator.LARGE_SIZE ? LARGE_ROOM_MAX_MOBS : SMALL_ROOM_MAX_MOBS;
         int desired = desiredMin + random.nextInt(desiredMax - desiredMin + 1);
-        int roomCellX = Math.floorDiv(roomOrigin.getX() - DungeonGenerator.GRID_ORIGIN.getX(), DungeonGenerator.CELL_SIZE);
-        int roomCellZ = Math.floorDiv(roomOrigin.getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), DungeonGenerator.CELL_SIZE);
+        int cellCenterOffset = DungeonGenerator.CELL_SIZE / 2;
+        int roomCellX = Math.floorDiv(roomOrigin.getX() - DungeonGenerator.GRID_ORIGIN.getX() + cellCenterOffset,
+                DungeonGenerator.CELL_SIZE);
+        int roomCellZ = Math.floorDiv(roomOrigin.getZ() - DungeonGenerator.GRID_ORIGIN.getZ() + cellCenterOffset,
+                DungeonGenerator.CELL_SIZE);
         ServerPlayer nearest = players.stream().min(Comparator.comparingDouble(player ->
                 player.distanceToSqr(roomOrigin.getX() + roomSize / 2.0D, roomOrigin.getY(), roomOrigin.getZ() + roomSize / 2.0D))).orElse(null);
         if (nearest == null) return 0;
-        int playerCellX = Math.floorDiv(nearest.blockPosition().getX() - DungeonGenerator.GRID_ORIGIN.getX(), DungeonGenerator.CELL_SIZE);
-        int playerCellZ = Math.floorDiv(nearest.blockPosition().getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), DungeonGenerator.CELL_SIZE);
+        int playerCellX = Math.floorDiv(nearest.blockPosition().getX() - DungeonGenerator.GRID_ORIGIN.getX() + cellCenterOffset,
+                DungeonGenerator.CELL_SIZE);
+        int playerCellZ = Math.floorDiv(nearest.blockPosition().getZ() - DungeonGenerator.GRID_ORIGIN.getZ() + cellCenterOffset,
+                DungeonGenerator.CELL_SIZE);
         List<RoomCandidate> candidates = new ArrayList<>();
         for (int dx = -SPAWN_SEARCH_RADIUS; dx <= SPAWN_SEARCH_RADIUS; dx++)
             for (int dz = -SPAWN_SEARCH_RADIUS; dz <= SPAWN_SEARCH_RADIUS; dz++) {
