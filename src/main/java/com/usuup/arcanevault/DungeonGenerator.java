@@ -388,14 +388,14 @@ public final class DungeonGenerator {
         if (karshaRoll < DungeonMobService.karshaDropChance(effectiveLevel, rarity)) {
             int remaining = DungeonMobService.karshaQuantity(effectiveLevel, rarity);
             while (remaining > 0 && !emptySlots.isEmpty()) {
-                int count = Math.min(64, remaining);
+                int count = Math.min(KarshaItem.MAX_STACK_SIZE, remaining);
                 int slot = emptySlots.remove(random.nextInt(emptySlots.size()));
                 container.setItem(slot, KarshaItem.createStack(count));
                 remaining -= count;
                 placed++;
             }
             while (remaining > 0) {
-                int count = Math.min(64, remaining);
+                int count = Math.min(KarshaItem.MAX_STACK_SIZE, remaining);
                 level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(level,
                         pos.getX() + 0.5D, pos.getY() + 0.25D, pos.getZ() + 0.5D, KarshaItem.createStack(count)));
                 remaining -= count;
