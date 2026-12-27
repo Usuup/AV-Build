@@ -296,6 +296,12 @@ public final class DungeonGameTests {
     @GameTest
     public void dungeonQueueEnqueueDedupRadiusAndSessionReset(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
+        loadGroupChunks(level, -2, -2);
+        loadGroupChunks(level, -2, 0);
+        loadGroupChunks(level, 0, -2);
+        loadGroupChunks(level, 0, 0);
+        helper.assertTrue(DungeonGenerator.ensureStaticSpawnRoom(level),
+                "Initialize the permanent 3x3 spawn core before testing session queue retirement.");
         DungeonGenerationQueue.clearForGameTest(level);
         DungeonSavedData state = DungeonSavedData.get(level);
 
