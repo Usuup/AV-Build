@@ -13,7 +13,7 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 @Mixin(ItemStack.class)
 public abstract class ItemStackKarshaCodecMixin {
     @ModifyArg(
-            method = "lambda$static$0",
+            method = "lambda$static$1",
             at = @At(
                     value = "INVOKE",
                     target = "Lnet/minecraft/util/ExtraCodecs;intRange(II)Lcom/mojang/serialization/Codec;"
