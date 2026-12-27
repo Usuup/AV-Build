@@ -88,7 +88,7 @@ public final class FireballItem extends Item {
         int range = (int) Math.ceil(BLOCK_BREAK_RADIUS);
         for (BlockPos pos : BlockPos.betweenClosed(centerPos.offset(-range, -range, -range),
                 centerPos.offset(range, range, range))) {
-            if (pos.getCenter().distanceToSqr(center) > BLOCK_BREAK_RADIUS * BLOCK_BREAK_RADIUS) continue;
+            if (new Vec3(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D).distanceToSqr(center) > BLOCK_BREAK_RADIUS * BLOCK_BREAK_RADIUS) continue;
             // Deliberately narrow whitelist: ordinary dungeon structure blocks are never destroyed.
             if (level.getBlockState(pos).is(Blocks.BRICKS)) level.destroyBlock(pos, true, owner);
         }
