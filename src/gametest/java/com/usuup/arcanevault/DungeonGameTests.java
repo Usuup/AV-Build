@@ -814,8 +814,11 @@ public final class DungeonGameTests {
                 "Venomous must persist its trait tag.");
         helper.assertTrue(DungeonMobService.traitLabelsForGameTest(venomous).equals("Venomous"),
                 "Venomous must appear in the trait tooltip.");
-        helper.assertTrue(regeneration.hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION),
-                "Regeneration must apply its status effect.");
+        regeneration.setHealth(Math.max(1.0F, regeneration.getMaxHealth() - 2.0F));
+        float regenerationHealthBefore = regeneration.getHealth();
+        DungeonMobService.tickRegenerationForGameTest(regeneration);
+        helper.assertTrue(regeneration.getHealth() > regenerationHealthBefore,
+                "Regeneration must periodically restore health even on undead species.");
         helper.assertTrue(unstoppable.getAttribute(Attributes.KNOCKBACK_RESISTANCE).getBaseValue() >= 0.75D,
                 "Unstoppable must increase knockback resistance.");
         helper.assertTrue(DungeonMobService.eliteChanceForGameTest(1) == 8

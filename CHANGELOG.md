@@ -1,3 +1,10 @@
+## 3.0.0-A37 — Species-safe Dungeon Regeneration Trait (27 December 2026)
+
+- Replace the rejected vanilla Regeneration potion effect with a dedicated Dungeon Trait healing tick.
+- Heal Regeneration-trait Dungeon mobs by 1 HP every 50 entity ticks, including undead species that are immune to vanilla Regeneration.
+- Keep vanilla potion immunity unchanged; no global effect override or forced potion application.
+- Update GameTest to verify actual HP recovery on a Zombie and record the Minecraft 26.3 effect-immunity lesson.
+
 ## 3.0.0-A36 — Allow Regeneration Trait on undead Dungeon mobs (27 December 2026)
 
 - Apply the authored Regeneration Trait through `LivingEntity.forceAddEffect` so undead Dungeon mobs such as Zombies can receive the Trait despite vanilla undead immunity to Regeneration.

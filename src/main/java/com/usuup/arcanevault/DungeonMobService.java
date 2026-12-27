@@ -56,6 +56,8 @@ public final class DungeonMobService {
     public static final int MOB_CAP_PER_DEPTH = 2;
     public static final int MAX_SPAWNS_PER_TICK = 4;
     public static final int SAFE_PLAYER_DISTANCE = 12;
+    private static final int REGENERATION_INTERVAL_TICKS = 50;
+    private static final float REGENERATION_HEAL_AMOUNT = 1.0F;
     private static int spawnedThisTick;
 
     private static final List<String> ROOM_MOB_TYPE_IDS = List.of(
@@ -84,6 +86,14 @@ public final class DungeonMobService {
 
     public static void register() {
         ServerTickEvents.START_SERVER_TICK.register(server -> spawnedThisTick = 0);
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            for (ServerLevel level : server.getAllLevels()) {
+                if (!level.dimension().equals(DungeonDimensions.DUNGEON)) continue;
+                for (Entity entity : level.getAllEntities()) {
+                    if (entity instanceof Mob mob && isDungeonMob(mob)) tickRegeneration(mob);
+                }
+            }
+        });
         LootTableEvents.MODIFY_DROPS.register((holder, context, drops) -> {
             Entity target = context.getOptional(LootContextParams.THIS_ENTITY);
             clearVanillaLoot(target, drops);
@@ -281,8 +291,7 @@ public final class DungeonMobService {
             case BRUTAL -> multiplyAttribute(mob, Attributes.ATTACK_DAMAGE, 1.25D);
             case RESILIENT -> addAttribute(mob, Attributes.ARMOR, 4.0D);
             case VENOMOUS -> mob.addTag(TRAIT_PREFIX + "venomous");
-            case REGENERATION -> mob.forceAddEffect(new MobEffectInstance(
-                    MobEffects.REGENERATION, 12_000, 0, false, true, true), null);
+            case REGENERATION -> { }
             case UNSTOPPABLE -> {
                 AttributeInstance attribute = mob.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
                 if (attribute != null) attribute.setBaseValue(Math.max(attribute.getBaseValue(), 0.75D));
@@ -290,6 +299,17 @@ public final class DungeonMobService {
         }
         mob.addTag(TRAIT_PREFIX + trait.name().toLowerCase(Locale.ROOT));
     }
+
+    private static void tickRegeneration(Mob mob) {
+        if (!mob.isAlive() || mob.tickCount % REGENERATION_INTERVAL_TICKS != 0) return;
+        applyRegenerationHeal(mob);
+    }
+
+    private static void applyRegenerationHeal(Mob mob) {
+        if (mob.isAlive() && mob.entityTags().contains(TRAIT_PREFIX + "regeneration"))
+            mob.heal(REGENERATION_HEAL_AMOUNT);
+    }
+
 
     private static void multiplyAttribute(Mob mob,
             net.minecraft.core.Holder<net.minecraft.world.entity.ai.attributes.Attribute> key, double multiplier) {
@@ -494,6 +514,7 @@ public final class DungeonMobService {
     static void applyTraitForGameTest(Mob mob, String trait) {
         applyTrait(mob, Trait.valueOf(trait.toUpperCase(Locale.ROOT)));
     }
+    static void tickRegenerationForGameTest(Mob mob) { applyRegenerationHeal(mob); }
     static boolean shouldReplaceVanillaLootForGameTest(Mob mob) { return isDungeonMob(mob); }
     static void clearVanillaLootForGameTest(Mob mob, List<ItemStack> drops) { clearVanillaLoot(mob, drops); }
     static boolean isVenomousForGameTest(Mob mob) { return mob.entityTags().contains(TRAIT_PREFIX + "venomous"); }
