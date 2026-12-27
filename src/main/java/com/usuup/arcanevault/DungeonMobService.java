@@ -9,6 +9,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -86,7 +87,7 @@ public final class DungeonMobService {
     public static void register() {
         ServerTickEvents.START_SERVER_TICK.register(server -> spawnedThisTick = 0);
         LootTableEvents.MODIFY_DROPS.register((holder, context, drops) -> {
-            Entity target = context.getOptionalParameter(LootContextParams.THIS_ENTITY);
+            Entity target = context.getParameter(LootContextParams.THIS_ENTITY);
             clearVanillaLoot(target, drops);
         });
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
@@ -442,7 +443,7 @@ public final class DungeonMobService {
     }
 
     private static Component formatNameplate(Component name, Rarity rarity, int level, Mob mob) {
-        Component result = Component.empty().append(name.copy().withStyle(rarity.color))
+        MutableComponent result = Component.empty().append(name.copy().withStyle(rarity.color))
                 .append(Component.literal(" | " + rarity.label).withStyle(rarity.color))
                 .append(Component.literal(" | " + level).withStyle(ChatFormatting.GRAY));
         String traits = traitLabels(mob);
