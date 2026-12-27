@@ -1,3 +1,12 @@
+## 3.0.0-A33 — UnboundDungeon expanded mob roster and loot-context compatibility (27 December 2026)
+
+- Add Spider, Cave Spider, and Wither Skeleton to the active Dungeon spawn roster; the roster now contains exactly eight vanilla hostile types.
+- Keep Drowned and Creeper excluded from the room-spawn roster.
+- Remove the obsolete optional Frostbite lookup; Minecraft 26.3 uses the same exact eight-type roster.
+- Fix Minecraft 26.3 LootContext access by using the optional-parameter API when filtering vanilla Dungeon mob drops.
+- Update roster GameTests and the canonical UnboundDungeon specification to include all eight approved types.
+- Record the A32 CI compile failure and the mapped LootContext API correction in ERROR_LESSONS.md.
+
 ## 3.0.0-A32 — UnboundDungeon encounter progression and combat polish (27 December 2026)
 
 - Scale the global Dungeon mob cap with the highest active player's Depth: 30 at Depth 1, +2 mobs per additional Depth level, capped at 100; player count does not multiply the global cap.

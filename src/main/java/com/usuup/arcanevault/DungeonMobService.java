@@ -5,12 +5,10 @@ import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.HoverEvent;
 import net.minecraft.network.chat.MutableComponent;
-import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
@@ -61,8 +59,8 @@ public final class DungeonMobService {
     private static int spawnedThisTick;
 
     private static final List<String> ROOM_MOB_TYPE_IDS = List.of(
-            "minecraft:zombie", "minecraft:husk", "minecraft:frostbite",
-            "minecraft:skeleton", "minecraft:stray", "minecraft:bogged");
+            "minecraft:zombie", "minecraft:husk", "minecraft:skeleton", "minecraft:stray",
+            "minecraft:bogged", "minecraft:spider", "minecraft:cave_spider", "minecraft:wither_skeleton");
 
     private enum Rarity {
         COMMON("Common", ChatFormatting.WHITE), UNCOMMON("Uncommon", ChatFormatting.GREEN),
@@ -87,7 +85,7 @@ public final class DungeonMobService {
     public static void register() {
         ServerTickEvents.START_SERVER_TICK.register(server -> spawnedThisTick = 0);
         LootTableEvents.MODIFY_DROPS.register((holder, context, drops) -> {
-            Entity target = context.getParameter(LootContextParams.THIS_ENTITY);
+            Entity target = context.getOptionalParameter(LootContextParams.THIS_ENTITY).orElse(null);
             clearVanillaLoot(target, drops);
         });
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
@@ -400,15 +398,10 @@ public final class DungeonMobService {
         return (int) Math.min(MAX_GLOBAL_MOB_CAP, cap);
     }
 
-    @SuppressWarnings("unchecked")
     private static List<EntityType<? extends Mob>> availableRoomMobTypes() {
-        List<EntityType<? extends Mob>> available = new ArrayList<>(List.of(
-                EntityTypes.ZOMBIE, EntityTypes.HUSK, EntityTypes.SKELETON,
-                EntityTypes.STRAY, EntityTypes.BOGGED));
-        EntityType<?> frostbite = BuiltInRegistries.ENTITY_TYPE
-                .getOptional(Identifier.fromNamespaceAndPath("minecraft", "frostbite")).orElse(null);
-        if (frostbite != null) available.add((EntityType<? extends Mob>) frostbite);
-        return available;
+        return List.of(EntityTypes.ZOMBIE, EntityTypes.HUSK, EntityTypes.SKELETON,
+                EntityTypes.STRAY, EntityTypes.BOGGED, EntityTypes.SPIDER,
+                EntityTypes.CAVE_SPIDER, EntityTypes.WITHER_SKELETON);
     }
 
     static int localRoomCap(int dx, int dz) {
@@ -433,8 +426,10 @@ public final class DungeonMobService {
         if (mob.getType() == EntityTypes.ZOMBIE) return "Armored Zombie";
         if (mob.getType() == EntityTypes.HUSK) return "Desert Stalker";
         if (mob.getType() == EntityTypes.SKELETON || mob.getType() == EntityTypes.STRAY
-                || mob.getType() == EntityTypes.BOGGED) return "Hunter Skeleton";
-        if (BuiltInRegistries.ENTITY_TYPE.getKey(mob.getType()).getPath().equals("frostbite")) return "Frozen Hunter";
+                || mob.getType() == EntityTypes.BOGGED || mob.getType() == EntityTypes.WITHER_SKELETON)
+            return "Hunter Skeleton";
+        if (mob.getType() == EntityTypes.SPIDER) return "Silk Hunter";
+        if (mob.getType() == EntityTypes.CAVE_SPIDER) return "Venom Weaver";
         return null;
     }
 

@@ -43,7 +43,7 @@ The permanent center/arrival room remains a Normal Room and is not populated wit
 
 ## 3. Mob roster and natural-spawn rules
 
-The Dungeon system may spawn only these seven vanilla hostile entity types:
+The Dungeon system may spawn only these eight vanilla hostile entity types:
 
 - Zombie
 - Husk
@@ -52,6 +52,7 @@ The Dungeon system may spawn only these seven vanilla hostile entity types:
 - Bogged
 - Spider
 - Cave Spider
+- Wither Skeleton
 
 **Creeper is removed** from the UnboundDungeon roster and must never be selected by its room-spawn system.
 
@@ -271,7 +272,7 @@ The implementation is not complete until automated tests and appropriate client/
 
 - The 20-chunk room discovery radius works without force-loading chunks; generation remains staged and bounded.
 - The exact existing room distribution, Large Room behavior, authored template fidelity, and permanent arrival-room protection remain unchanged.
-- Creepers never spawn through the Dungeon system; the seven approved mob types can spawn; vanilla natural hostile spawning is blocked only inside the Dungeon.
+- Creepers never spawn through the Dungeon system; the eight approved mob types can spawn; vanilla natural hostile spawning is blocked only inside the Dungeon.
 - Mob Cap values match the formula for 1–5 players and continue by the same formula for larger parties.
 - The 3×3 room population limits, overflow routing, safe anchor search, 128-block maximum search distance, and spawn-group reduction all work without spawning mobs too close to players.
 - Depth and Boss Bar are isolated per player; the shared-room average is used only for newly spawned mobs; Level and Tier have no maximum.
@@ -282,6 +283,452 @@ The implementation is not complete until automated tests and appropriate client/
 
 A passing build or GameTest suite alone does not prove visual/audio quality or manual multiplayer behavior. Report those verification states separately.
 
+
+## 11. Mob identity, Tier, Level, Traits, and equipment — newly ACC-approved
+
+This section records the owner-approved identity and encounter-variation design. It extends the earlier encounter and loot foundations. Where older wording in Sections 4–8 conflicts with this section's Tier/nameplate/trait model, this newer approved model is authoritative for the next implementation pass. Existing source behavior is not implied to have changed.
+
+### 11.1 Nameplate and identity
+
+Use the compact nameplate format:
+
+`<Variant Name> | <Tier> | Level <N>`
+
+Example: `Riftstalker | Epic | Level 24`.
+
+- The displayed variant name identifies the mob species plus its complete Trait combination.
+- The displayed Tier is the mob's rarity/power classification and determines the name color.
+- The literal word `Level` must appear before the numeric Level.
+- Keep the nameplate compact. On hover, expose the complete Trait list and the mob's equipment/enchantment loadout.
+- Do not use the older Normal/Elite label in place of Tier.
+- Do not generate baby mob variants.
+
+### 11.2 Tier names and colors
+
+The six displayed Tiers and their approved colors are:
+
+| Tier | Name color |
+|---|---|
+| Common | White |
+| Uncommon | Green |
+| Rare | Aqua |
+| Epic | Light purple |
+| Legendary | Gold |
+| Mythic | Red |
+
+Tier is not merely decorative. It influences:
+- Loot quantity and the chance/quality of better loot.
+- Equipment and enchantment quality.
+- The number of Traits assigned to a mob.
+
+The approved starting Trait-count progression is:
+
+| Tier | Trait count |
+|---|---:|
+| Common | 0–1 |
+| Uncommon | 1 |
+| Rare | 1–2 |
+| Epic | 2–3 |
+| Legendary | 3–4 |
+| Mythic | 4 or more |
+
+There is no hard maximum Trait count. The implementation must support additional Traits and combinations without a fixed six-Trait ceiling.
+
+### 11.3 Level scaling and loot contribution
+
+Level controls the mob's individual combat power and contributes to:
+- Maximum health and defensive stats.
+- Armor and equipment strength.
+- Weapon/tool damage and enchantment levels.
+- Loot calculation.
+
+Level contributes **40% of the loot score**; Tier contributes the remaining **60%**. Normalize the Level contribution against the active Level progression before combining the two weights. This is a weighted loot-quality/roll calculation, not a flat 40% drop chance. Tier still determines its own quantity and quality bands.
+
+Every relevant stat and equipment upgrade contributes to the mob's overall Power. Level and Tier must both continue beyond their initial ranges without an arbitrary system-wide ceiling, while the resulting values remain bounded by safe game/runtime numeric limits.
+
+### 11.4 Approved Trait catalogue
+
+The six core Traits are:
+
+- **Swift**
+- **Brutal**
+- **Resilient**
+- **Venomous**
+- **Regeneration**
+- **Unstoppable**
+
+A Trait is a behavior family, not one universal effect shared by every species. The same Trait may produce different AI, combat behavior, effects, gear, and tactical role depending on the mob species. Each species + Trait combination must have its own identity, equipment loadout, and behavior definition. A mob with multiple Traits must combine the relevant behaviors and receive a distinct identity for the full combination.
+
+### 11.5 Approved mob variant names
+
+The following names are the approved initial identity vocabulary. They are examples/seed identities for their corresponding species + Trait combinations, not a limit on future combinations.
+
+**Zombie**
+
+| Trait | Variant name | Identity / loadout direction |
+|---|---|---|
+| Swift | Riftstalker | Fast pursuit; light armor and a sharp melee weapon. |
+| Brutal | Oathbreaker | Heavy axe fighter; slower, high-impact attacks. |
+| Resilient | Vaultwarden | Armored defender with an offhand shield and blocking behavior. |
+| Venomous | Blightbound | Corrupted close-range attacker whose successful melee hits inflict Poison. |
+| Regeneration | Hollowbound | Self-restoring undead with a durable melee loadout. |
+| Unstoppable | Unbound Juggernaut | Heavy, difficult-to-interrupt fighter with strong knockback resistance. |
+
+**Skeleton**
+
+| Trait | Variant name | Identity / loadout direction |
+|---|---|---|
+| Swift | Riftshot | Mobile ranged attacker that repositions to maintain distance. |
+| Brutal | Oathpiercer | High-impact bow/crossbow attacker. |
+| Resilient | Vault Sentinel | Armored ranged defender with an offhand shield and blocking behavior. |
+| Venomous | Blight Archer | Ranged attacker using poison-inflicting projectiles. |
+| Regeneration | Graveweaver | Self-restoring ranged attacker. |
+| Unstoppable | Unbound Marksman | Ranged attacker that is difficult to interrupt while aiming/firing. |
+
+**Other approved species identity seeds**
+
+| Mob species | Base identity |
+|---|---|
+| Husk | Dune Revenant |
+| Stray | Frostbound Archer |
+| Bogged | Mireborn |
+| Wither Skeleton | Ashen Knight |
+| Drowned, if reintroduced by a later approved roster decision | Abyssal Warden |
+
+Additional species + Trait names, behaviors, and loadouts are to be authored consistently with the same Dungeon / Unbound / Oathbound naming language. Do not infer that the optional/conditional species above has been added to the active spawn roster.
+
+### 11.6 Equipment and enchantment rules
+
+Dungeon mobs may use the following equipment families:
+
+- Sword
+- Axe
+- Shovel
+- Pickaxe
+- Hoe
+- Bow
+- Crossbow
+- Trident
+- Shield (offhand only)
+- Snowball (as a ranged projectile / special attack)
+
+Rules:
+- Species are not restricted to their vanilla weapon class. For example, a Zombie or Wither Skeleton may use a Bow when its variant/loadout calls for it.
+- A mob may use a main-hand weapon and an offhand Shield simultaneously.
+- A Shield must be equipped in the offhand and must actually perform defensive blocking behavior; merely assigning the item is insufficient.
+- Snowballs may serve as a ranged attack or as a substitute delivery method for a Frostbite-themed effect.
+- Vanilla and ArcaneVault enchantments are both eligible for mob equipment.
+- Enchantment levels are not constrained by vanilla maximum levels. The system must support levels above vanilla caps.
+- Normally incompatible enchantments may coexist when both can meaningfully function on the same item. Examples include Protection with Projectile Protection, Multishot on a Bow, and Infinity on a Crossbow. Compatibility relaxation must not create inert or nonsensical enchantments.
+- Enchantments must still suit the item and its actual combat behavior. Verify that the mob's AI and item-use path can activate the assigned enchantments; do not treat NBT/component assignment alone as proof of functionality.
+
+### 11.7 Unlimited combination identity
+
+The identity resolver must consider the **complete set of Traits**, not only the first or highest-priority Trait. For example, a Zombie with Swift + Brutal + Venomous must receive a distinct generated identity from a Zombie with Swift alone.
+
+The number of possible identities is intentionally open-ended. Use deterministic naming so the same species + complete Trait set resolves consistently. The implementation may use authored combination names where defined and a compositional fallback for unlisted combinations; do not impose a hard cap on the number of supported combinations.
+
+### 11.8 Implementation and balance constraints
+
+- Trait behavior and equipment are defined per species + Trait combination; avoid copy-pasting one universal effect onto every mob species.
+- Multiple Traits must compose without overwriting or disabling each other's behavior.
+- Higher Tier may add more than one Trait; there is no fixed maximum.
+- Combat power, equipment, enchantment level, loot quantity, and loot quality must scale coherently with Tier and Level.
+- Keep the active spawn roster as a separate decision from the species identity catalogue.
+- Validate actual AI use, shield blocking, ranged projectiles, crossbow/bow enchantments, and ArcaneVault enchantment activation in runtime tests.
+- This design approval does not claim these identities, loadouts, AI behaviors, or loot weights are implemented or runtime-verified.
+
+
+## 12. Approved power, rarity, loot, Karsha, and XP generation
+
+This section records the newly owner-approved generation rules for Dungeon mobs and containers. It supersedes older conflicting assumptions in Sections 5–8 about Tier terminology, mob loot, container books, and vanilla XP drops. This is a design specification only; it does not claim implementation or runtime validation.
+
+### 12.1 Terminology: Level Bands versus Rarity Tier
+
+To avoid confusing the unbounded numeric progression with the six colored rarity names:
+
+- **Mob Level** is the unbounded integer power level assigned at spawn. It has no gameplay maximum.
+- **Rarity Tier** is one of Common, Uncommon, Rare, Epic, Legendary, or Mythic. It controls name color, trait count, loot quality, and gear quality.
+- The old numeric Tier I, Tier II, etc. terminology in the Level progression table is replaced by **Level Band**. Level Bands are only probability/scaling intervals; they are not a second rarity label.
+- Nameplate remains: `<Variant Name> | <Rarity Tier> | Level <N>`.
+
+Level Bands are 1–9, 10–19, 20–29, 30–39, 40–49, and 50+. Mob Level continues increasing beyond Level 50; the 50+ band is a probability plateau, not a Level cap.
+
+### 12.2 Rarity Tier probability by Mob Level
+
+Roll one Rarity Tier when a mob is generated. Use the following weighted distribution:
+
+| Mob Level Band | Common | Uncommon | Rare | Epic | Legendary | Mythic |
+|---|---:|---:|---:|---:|---:|---:|
+| 1–9 | 60% | 24% | 10% | 4% | 1.5% | 0.5% |
+| 10–19 | 52% | 25% | 12% | 6% | 3% | 2% |
+| 20–29 | 44% | 25% | 14% | 8% | 5% | 4% |
+| 30–39 | 36% | 24% | 16% | 10% | 7% | 7% |
+| 40–49 | 30% | 22% | 17% | 12% | 9% | 10% |
+| 50+ | 25% | 20% | 18% | 13% | 11% | 13% |
+| **Total** | **100%** |  |  |  |  |  |
+
+The chance distribution becomes more dangerous/rewarding as Level rises, while all six Rarity Tiers remain possible at every Level. Mythic is the highest rarity label, not a Mob Level ceiling.
+
+### 12.3 Mob Power formula
+
+Use the mob species' vanilla base attributes as the starting point. Let:
+
+- (L = \max(1, \text{Mob Level}))
+- (r = (L-1)^{0.85})
+- (q = (L-1)^{0.70})
+
+The Level growth is deliberately sublinear: it keeps Level progression meaningful without making high-Level mobs grow exponentially.
+
+| Attribute | Level scaling before Rarity modifier |
+|---|---|
+| Maximum Health | Base Health × (1 + 0.10r) |
+| Attack Damage | Base Damage × (1 + 0.045r) |
+| Armor | Base Armor + (0.45q) |
+| Armor Toughness | Base Toughness + (0.12q) |
+| Knockback Resistance | Base Resistance + (0.015q) |
+
+Apply the Rarity modifiers below after Level scaling:
+
+| Rarity Tier | Health × | Damage × | Added Armor | Added Toughness | Added Knockback Resistance |
+|---|---:|---:|---:|---:|---:|
+| Common | 1.00 | 1.00 | 0 | 0 | 0.00 |
+| Uncommon | 1.10 | 1.06 | 1 | 0 | 0.05 |
+| Rare | 1.23 | 1.13 | 2 | 0.5 | 0.10 |
+| Epic | 1.40 | 1.22 | 4 | 1 | 0.20 |
+| Legendary | 1.62 | 1.34 | 6 | 1.5 | 0.30 |
+| Mythic | 1.90 | 1.48 | 8 | 2 | 0.40 |
+
+Rarity Health/Damage multipliers apply to the already Level-scaled values. Armor, Toughness, and Knockback Resistance bonuses are additive. Final values must remain finite and within the numeric range supported by Minecraft attributes and the active entity implementation. This is an engine-safety constraint, not a gameplay Level cap.
+
+Movement speed is not automatically increased by Level. Swift and species-specific AI determine mobility; this avoids making every high-Level enemy unnaturally fast. Other species-specific attributes may be added only when they have a clear combat purpose.
+
+### 12.4 Trait count by Rarity Tier
+
+Use the approved initial distribution:
+
+| Rarity Tier | Trait assignment |
+|---|---|
+| Common | 50% chance of 0 Traits; 50% chance of 1 |
+| Uncommon | Exactly 1 |
+| Rare | 1 Trait (60%) or 2 Traits (40%) |
+| Epic | 2 Traits (50%) or 3 Traits (50%) |
+| Legendary | 3 Traits (50%) or 4 Traits (50%) |
+| Mythic | (4 + \lfloor(L-1)/50\rfloor) Traits, limited only by the available authored Trait catalogue |
+
+A mob must not receive the same Trait twice. The Trait framework has no hard-coded six-Trait ceiling: new authored Trait families can expand the pool, and the resolver must support every available combination. If the requested count exceeds the currently authored pool, assign every available eligible Trait rather than duplicating one.
+
+Trait selection must be deterministic from the mob's stored Trait set after spawn. It must not reroll on chunk reload, save/load, or nameplate refresh.
+
+### 12.5 Loot Score — 60% Rarity, 40% Level
+
+Use one normalized score for loot-quality decisions:
+
+- Rarity Score: Common 0.0, Uncommon 0.2, Rare 0.4, Epic 0.6, Legendary 0.8, Mythic 1.0.
+- Level Score: (1 - e^{-(L-1)/25}), normalized from 0.0 toward 1.0 as Level increases.
+- **Loot Score:** (0.60 \times \text{Rarity Score} + 0.40 \times \text{Level Score}).
+
+This is a weighted quality score, not a 40% drop chance. It influences the quality distribution of generated rewards. Tier-specific quantity rules remain separate so high rarity can award more items even at a low Level.
+
+### 12.6 Mob material drops and Karsha
+
+Preserve the existing six-material upgrade pool and its Tier baseline weights as the material-roll foundation:
+
+- Coal
+- Copper Ingot
+- Iron Ingot
+- Gold Ingot
+- Diamond
+- Netherite Ingot
+
+A valid Dungeon mob death performs one material roll. The Level contribution adjusts quality through the Loot Score; the material weights must always total 100%. Existing Level-within-band modifiers may be retained only if they are incorporated into this single Loot Score model rather than double-counting Level.
+
+Add **Karsha** as a separate, additional currency drop. Its registered item ID is `arcanevault:karsha`. Karsha is not part of the six-material replacement roll and must not replace the material reward.
+
+Karsha drop chance:
+
+[
+P_K = \min(0.60,\ 0.05 + 0.0035(L-1)^{0.75} + B_R)
+]
+
+where Rarity bonus (B_R) is:
+
+| Rarity Tier | Karsha chance bonus |
+|---|---:|
+| Common | 0% |
+| Uncommon | 3% |
+| Rare | 6% |
+| Epic | 10% |
+| Legendary | 14% |
+| Mythic | 18% |
+
+On a successful Karsha roll, drop:
+
+[
+Q_K = 1 + \lfloor(L-1)/30\rfloor + B_Q
+]
+
+where quantity bonus (B_Q) is Common 0, Uncommon 0, Rare 1, Epic 1, Legendary 2, Mythic 3. Split quantities into legal ItemStacks if the result exceeds the item stack limit.
+
+Karsha is also eligible for Dungeon container loot as a separate currency entry. Container Karsha quantity is rolled independently from mob Karsha quantity and uses the container's effective Level/Rarity reward profile. The currency drop must not be granted for mobs removed during session clearing; clearing is not a kill.
+
+### 12.7 Experience Orb scaling
+
+Dungeon mobs award **5× their normal vanilla XP reward at the Level 1 / Common baseline**, then scale further with Mob Level and Rarity Tier.
+
+Use:
+
+[
+XP_{drop} = XP_{vanilla} \times 5 \times (1 + 0.035(L-1)^{0.80}) \times M_R
+]
+
+Rarity XP multiplier (M_R):
+
+| Rarity Tier | XP multiplier |
+|---|---:|
+| Common | 1.00 |
+| Uncommon | 1.15 |
+| Rare | 1.35 |
+| Epic | 1.65 |
+| Legendary | 2.00 |
+| Mythic | 2.50 |
+
+Round the final XP amount to the nearest whole XP point, with a minimum of 1 XP whenever the vanilla entity would award XP. Preserve the normal XP-orb collection behavior; do not replace XP with direct player XP grants. Mobs removed during session clearing award no XP.
+
+### 12.8 Dungeon container loot — weighted enchanted books
+
+Dungeon containers retain enchanted books as a core reward, but book generation is redesigned. Do not simply select a random book from a flat vanilla/mod list.
+
+**Book appearance chance**
+
+For each eligible loot container, perform one enchanted-book appearance roll:
+
+[
+P_B = 0.18 + 0.42 \times \text{Loot Score}
+]
+
+Thus the chance starts at 18% for a Level 1 Common reward profile and rises toward 60% for the highest Loot Score. A container may also receive a separate Karsha roll; Karsha does not consume or replace its book roll.
+
+**Number of enchantments on one book**
+
+If a book is generated, roll how many distinct enchantments it contains. Let (S) be Loot Score:
+
+| Enchantments on one book | Probability |
+|---|---:|
+| 1 | (78\% - 33\%S) |
+| 2 | (18\% + 17\%S) |
+| 3 | (3.5\% + 12.5\%S) |
+| 4 or more | (0.5\% + 3.5\%S) |
+
+All outcomes total 100%. Higher-quality containers are more likely to produce multi-enchantment books. Select distinct enchantments for a single book; do not duplicate an enchantment ID on the same book.
+
+**Per-enchantment selection weights**
+
+Every eligible enchantment has its own selection weight. Use these starting weight classes, then author a specific weight per enchantment:
+
+| Enchantment pool class | Relative weight |
+|---|---:|
+| Common | 100 |
+| Uncommon | 45 |
+| Rare | 18 |
+| Very Rare | 6 |
+| Relic | 1 |
+
+The class is a baseline, not a shared chance: the final selection weight is the class weight multiplied by that enchantment's authored individual weight modifier. Enchantments must be selected from a target-compatible pool so multi-enchantment books are practical to apply (for example, armor enchantments together, weapon enchantments together, or bow/crossbow enchantments together).
+
+**Enchantment level on books**
+
+- Roll a valid base level from the enchantment's ordinary level range, weighted toward lower levels.
+- Add (\lfloor(L-1)/20\rfloor) levels from Mob/Container Level.
+- Add a Rarity bonus: Common +0, Uncommon +0, Rare +1, Epic +2, Legendary +3, Mythic +4.
+- Enchantment levels may exceed vanilla maximum levels. They must remain within the safe numeric representation and actual effect implementation limits; never silently wrap or overflow.
+- A multi-enchantment book may contain enchantments at different levels.
+
+**Quest-gated enchantment exclusion**
+
+The Dungeon book pool must exclude:
+- `arcanevault:oathstrike`
+- `arcanevault:oathvolley`
+- Every enchantment whose acquisition, completion, activation, or intended progression requires completing a quest, advancement questline, boss quest, or other explicit quest gate.
+
+Use an explicit quest-gated exclusion registry/tag/metadata as the source of truth rather than maintaining only a fragile two-ID blacklist. If an enchantment later becomes quest-gated, it must automatically become ineligible for Dungeon container books and random Dungeon mob equipment. This exclusion does not remove those enchantments from normal gameplay or their intended quest rewards.
+
+**Container contents**
+
+- Preserve the existing container/room placement and container discovery logic.
+- Preserve other existing room loot unless explicitly replaced by this section.
+- Enchanted books and Karsha are generated as independent reward channels.
+- The same container must not be rerolled on every chunk load or player re-entry. Persist or use the existing one-time container initialization mechanism so its contents remain stable.
+- Do not modify any authored Dungeon NBT template as part of this loot redesign.
+
+### 12.9 Equipment generation and enchantment compatibility
+
+Generate mob equipment from a species-and-role loadout profile, then scale material quality and enchantments using both Mob Level and Rarity Tier.
+
+Allowed main-hand / ranged equipment:
+- Sword, Axe, Shovel, Pickaxe, Hoe
+- Bow, Crossbow, Trident
+- Snowball as a special ranged projectile
+
+A Shield is offhand-only. A mob may use a main-hand weapon and offhand Shield at the same time. Shield-bearing profiles must execute real block behavior with timing/guard logic; merely placing a Shield in the offhand is not sufficient.
+
+Armor material progression uses the available vanilla ladder (Leather → Chainmail → Iron → Diamond → Netherite). Lower Level/Common profiles favor Leather/Chainmail; middle progression introduces Iron; higher Level/Rarity profiles increasingly use Diamond and Netherite. Do not assign top-tier equipment to every mob at once. Tool/weapon classes may be nonstandard for the species when the authored combat role supports them.
+
+Enchantments:
+- Both vanilla and ArcaneVault enchantments are eligible when their behavior can actually function on the chosen equipment and AI path.
+- Enchantment level is generated with the same Level/Rarity bonus model as container books.
+- Vanilla maximum-level restrictions are not a generation ceiling. Levels above vanilla caps are allowed when the enchantment implementation safely supports them.
+- Normally incompatible enchantments may coexist if both can meaningfully function on that item. Examples: Protection + Projectile Protection on armor; Multishot on a Bow; Infinity on a Crossbow.
+- Do not add inert enchantments, enchantments incompatible with the actual item-use behavior, or quest-gated enchantments.
+- Bow/Crossbow users must use the corresponding projectile and reload/shoot path so applicable enchantments are genuinely triggered. Snowball profiles use an explicit projectile-effect mapping; do not assume bow/crossbow enchantments apply to snowballs.
+- Equipment and enchantment generation must be deterministic after the mob's loadout is assigned and must persist through chunk unload/reload.
+
+### 12.10 Species-specific Trait and equipment catalogue
+
+The six core Traits remain Swift, Brutal, Resilient, Venomous, Regeneration, and Unstoppable. The same Trait has a species-specific implementation and tactical identity; never apply one generic effect blindly to all species.
+
+Initial species + Trait identities and behavior direction:
+
+| Species | Swift | Brutal | Resilient | Venomous | Regeneration | Unstoppable |
+|---|---|---|---|---|---|---|
+| Zombie | Riftstalker — rapid pursuit, light armor, sword | Oathbreaker — heavy axe, slower heavy hits | Vaultwarden — armor + offhand Shield, active blocking | Blightbound — poisoned melee weapon / Poison on hit | Hollowbound — regenerative frontliner | Unbound Juggernaut — heavy armor/axe, high knockback resistance |
+| Husk | Dune Stalker — quick flank, light gear | Dune Reaver — heavy axe burst | Dune Bastion — shield-bearing defender | Sandblight — poison-like debuff via a distinct authored effect, not a copy of Zombie's exact proc | Sandwrought — regeneration with a desert-undead visual identity | Dune Colossus — heavy, difficult to interrupt |
+| Skeleton | Riftshot — mobile bow user | Oathpiercer — high-impact bow/crossbow | Vault Sentinel — shield + ranged/melee guard behavior | Blight Archer — poison-inflicting arrows | Graveweaver — self-restoring ranged attacker | Unbound Marksman — maintains aim/fire under pressure |
+| Stray | Froststep — evasive ranged repositioning | Hailbreaker — heavy frost projectile impact | Permafrost Guard — shield and frost-resistant defense | Rimepiercer — snowball/arrow delivery of a Frostbite-style debuff | Glacial Reclaimer — regeneration with cold-themed defense | Whiteout Stalker — relentless pursuit/aim pressure |
+| Bogged | Mirestalker — fast movement through encounter space | Fenbreaker — heavy axe/melee impact | Bog Bastion — shield and armor | Mireblight — distinct toxic projectile/area pressure | Mirecaller — regeneration with area-denial support | Mire Colossus — heavy rooted/knockback-resistant fighter |
+| Spider | Silkstalker — fast pounce and repositioning | Broodcrusher — heavy leap/melee burst | Carapace Warden — high armor and guarded approach | Venomspitter — ranged venom spit or venomous melee | Broodweaver — regeneration and web-zone control | Unbound Weaver — persistent pursuit and strong knockback resistance |
+| Cave Spider | Deepstalker — very fast short-range ambush | Gloomfang — high-impact ambush strike | Chitin Bastion — hardened defense and guarded approach | Toximancer — stronger/longer poison delivery balanced by lower durability | Deep Broodmother — regeneration and short-range brood pressure | Unbound Skitter — difficult to interrupt, relentless close pursuit |
+
+Wither Skeleton is an active member of the approved Dungeon spawn roster. Its six initial identities are Ashen Runner (Swift), Cinder Reaver (Brutal), Ashen Guard (Resilient), Witherbound (Venomous), Ember Reclaimer (Regeneration), and Unbound Executioner (Unstoppable). Its ranged Bow/Crossbow loadouts are allowed when explicitly authored.
+
+Species-specific effects above are behavior directions, not a mandate to give every species identical status effects. For example, Venomous may mean Poison for a Zombie, a poison arrow for a Skeleton, a Frostbite-style projectile for a Stray, and venom spit for a Spider. Each profile must define its own damage delivery, cooldown, duration, counterplay, equipment, and AI behavior.
+
+### 12.11 Multi-Trait composition and generated identity
+
+- A mob with multiple Traits combines all selected Trait behaviors. No Trait may silently overwrite another Trait.
+- Resolve identity from species + the complete unordered Trait set. The same set always yields the same generated name.
+- Use authored names for known combinations where available; otherwise compose a deterministic name from species/trait naming fragments. Never name a multi-Trait mob using only its first Trait.
+- Gear must support the full combination. If two Traits request conflicting roles (for example, a mobile archer and a shield tank), use a deterministic role-composition rule: preserve the species' primary attack mode, equip a Shield only when the profile explicitly supports blocking, and express the secondary Trait through behavior/effects rather than replacing the primary weapon.
+- Do not generate baby variants.
+- The Trait catalogue is extensible; do not hard-code a six-Trait maximum into data structures, serializers, name resolution, or UI.
+
+### 12.12 Validation requirements
+
+Before implementation is declared complete, automated and runtime tests must verify:
+- Attribute formulas at Level 1, boundary Levels 9/10, 49/50/51, and very high Levels; no NaN, infinity, overflow, or invalid attribute values.
+- Rarity distributions total 100% and match the configured Level Band.
+- Trait counts and complete Trait combinations persist across save/load and chunk unload/reload.
+- Every species + Trait profile uses the correct unique identity, equipment, behavior, and damage delivery.
+- Multiple Traits compose without behavior loss or duplicated application.
+- Offhand Shields actually block; ranged AI uses its correct projectile path; Snowball profiles deliver only their authored effects.
+- Vanilla and ArcaneVault enchantments function on mobs, including over-vanilla levels where supported; incompatible but intentionally coexisting enchantments are tested on real items.
+- Quest-gated enchantments never appear in mob gear or Dungeon container books.
+- Container book appearance odds, per-enchantment weights, multi-enchantment count distribution, distinct enchantments, and level generation match the Loot Score model.
+- Karsha mob/container rolls are independent of material and book rolls, use the registered `arcanevault:karsha` item, and do not occur during session clearing.
+- XP follows the 5× baseline plus Level/Rarity multipliers; cleared mobs award no XP.
+- Container contents are initialized once and remain stable through chunk reload/re-entry.
+- No authored NBT templates, the Oathkeeper Arena, or Soul Lantern Wall layout are modified.
+
 ---
 
-**Implementation status note:** Sections 1–3 and the earlier room-generation/population foundation describe existing approved behavior. Sections 4–10 record the newly ACC-approved target behavior. Do not claim those new behaviors are implemented until the source, GameTests, CI, and required in-client checks confirm them.
+**Implementation status note:** This document is the design source of truth. Sections 1–3 and the room-generation/population foundations record existing approved behavior. Sections 4–12 record approved target behavior and design revisions. Do not claim newly specified behavior is implemented until the source, GameTests, CI, and required in-client checks confirm it.

@@ -191,6 +191,7 @@ jobs:
             43791b88880194f9b54673c4a0d2a43113c9f248) ;;
             15ca46fc175a7c7bace9e3d9cce7fbab73ea9b22) ;;
             695fe26b070623f0e90436c2abe898764ef72f2c) ;;
+            55e2aa25fc5ba9ff04a077050a1b39be974424f4) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract
@@ -218,7 +219,9 @@ jobs:
           grep -Fq 'EntityTypes.SKELETON' "$MOBS"
           grep -Fq 'EntityTypes.STRAY' "$MOBS"
           grep -Fq 'EntityTypes.BOGGED' "$MOBS"
-          grep -Fq '"minecraft:frostbite"' "$MOBS"
+          grep -Fq 'EntityTypes.SPIDER' "$MOBS"
+          grep -Fq 'EntityTypes.CAVE_SPIDER' "$MOBS"
+          grep -Fq 'EntityTypes.WITHER_SKELETON' "$MOBS"
           grep -Fq 'GLOBAL_MOB_CAP = 30' "$MOBS"
           grep -Fq 'MAX_GLOBAL_MOB_CAP = 100' "$MOBS"
           grep -Fq 'MOB_CAP_PER_DEPTH = 2' "$MOBS"
@@ -235,7 +238,7 @@ jobs:
           grep -Fq 'SMALL_ROOM_MAX_MOBS = 3' "$MOBS"
           grep -Fq 'LARGE_ROOM_MIN_MOBS = 3' "$MOBS"
           grep -Fq 'LARGE_ROOM_MAX_MOBS = 5' "$MOBS"
-          if grep -Eq 'EntityTypes\.(DROWNED|SPIDER|CAVE_SPIDER|CREEPER)|discardCreepers' "$MOBS"; then
+          if grep -Eq 'EntityTypes\.(DROWNED|CREEPER)|discardCreepers' "$MOBS"; then
             echo "Removed Dungeon mob types or the per-tick Creeper cleanup pass remain in the service." >&2
             exit 1
           fi

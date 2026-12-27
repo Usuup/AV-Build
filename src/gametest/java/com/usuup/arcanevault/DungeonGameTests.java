@@ -216,21 +216,24 @@ public final class DungeonGameTests {
                 "A generated small room must receive one to three persistent dungeon mobs.");
         for (Entity entity : roomMobs) {
             helper.assertTrue(DungeonMobService.isSupportedMobTypeForGameTest(entity.getType()),
-                    "Only Zombie, Husk, Skeleton, Stray, Bogged, and optional 26.4 Frostbite may spawn.");
+                    "Only the eight owner-approved Dungeon mob types may spawn.");
             helper.assertTrue(entity.getCustomName().getString().contains(" | "),
                     "Every spawned mob must immediately receive its dungeon nameplate.");
         }
-        helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 6
-                        && DungeonMobService.availableRoomMobTypeCountForGameTest() == 5
+        helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 8
+                        && DungeonMobService.availableRoomMobTypeCountForGameTest() == 8
                         && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.ZOMBIE)
                         && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.HUSK)
                         && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.SKELETON)
                         && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.STRAY)
                         && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.BOGGED)
+                        && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.SPIDER)
+                        && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.CAVE_SPIDER)
+                        && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.WITHER_SKELETON)
                         && !DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.DROWNED)
-                        && !DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.SPIDER)
+                        && !DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.CREEPER)
                         && DungeonMobService.SAFE_PLAYER_DISTANCE == 12,
-                "The 26.3 roster is Zombie, Husk, Skeleton, Stray, and Bogged; Frostbite is optional in 26.4.");
+                "The exact 26.3 Dungeon roster contains Zombie, Husk, Skeleton, Stray, Bogged, Spider, Cave Spider, and Wither Skeleton.");
         helper.succeed();
     }
 
@@ -624,9 +627,12 @@ public final class DungeonGameTests {
         helper.assertTrue(creeper != null && creeper.isAlive()
                         && !DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.CREEPER),
                 "Creepers must not be part of the Dungeon custom spawn roster; no per-tick cleanup removes them.");
-        helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 6
-                        && !DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.DROWNED),
-                "Drowned is excluded; the roster contains the zombie and skeleton families.");
+        helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 8
+                        && !DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.DROWNED)
+                        && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.SPIDER)
+                        && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.CAVE_SPIDER)
+                        && DungeonMobService.isSupportedMobTypeForGameTest(EntityTypes.WITHER_SKELETON),
+                "Drowned and Creeper are excluded; Spider, Cave Spider, and Wither Skeleton are active roster members.");
         creeper.discard();
         helper.succeed();
     }
