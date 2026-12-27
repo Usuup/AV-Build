@@ -1,3 +1,9 @@
+## 3.0.0-A49 — Remove unsupported body-yaw diagnostic getter (27 December 2026)
+
+- Keep explicit body-yaw alignment in Shield guard.
+- Replace the unavailable `getYBodyRot()` diagnostic with the supported entity yaw value.
+- Preserve Shield blocking and direction diagnostics.
+
 ## 3.0.0-A48 — Face Shield guard toward incoming target (27 December 2026)
 
 - Make Resilient Shield guard explicitly align mob body, head, and entity yaw toward its nearby target.
