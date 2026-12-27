@@ -874,7 +874,8 @@ public final class DungeonGameTests {
         var saved = ItemStack.CODEC.encodeStart(
                 level.registryAccess().createSerializationContext(NbtOps.INSTANCE),
                 KarshaItem.createStack(192)).getOrThrow();
-        ItemStack restored = ItemStack.parse(level.registryAccess(), saved).orElse(ItemStack.EMPTY);
+        ItemStack restored = ItemStack.CODEC.parse(
+                level.registryAccess().createSerializationContext(NbtOps.INSTANCE), saved).getOrThrow();
         helper.assertTrue(restored.getCount() == 192 && restored.getMaxStackSize() == KarshaItem.MAX_STACK_SIZE,
                 "Karsha stack counts above vanilla limits must survive ItemStack serialization.");
         helper.succeed();
