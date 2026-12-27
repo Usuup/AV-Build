@@ -85,7 +85,7 @@ public final class DungeonMobService {
     public static void register() {
         ServerTickEvents.START_SERVER_TICK.register(server -> spawnedThisTick = 0);
         LootTableEvents.MODIFY_DROPS.register((holder, context, drops) -> {
-            Entity target = context.getOptionalParameter(LootContextParams.THIS_ENTITY).orElse(null);
+            Entity target = context.getOptional(LootContextParams.THIS_ENTITY);
             clearVanillaLoot(target, drops);
         });
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {

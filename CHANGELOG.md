@@ -1,3 +1,9 @@
+## 3.0.0-A34 — Correct Minecraft 26.3 LootContext accessor (27 December 2026)
+
+- Use the exact Minecraft 26.3 Mojang-mapped `LootContext.getOptional(ContextKey)` accessor for null-safe entity lookup in the vanilla-drop filter.
+- Retain the A33 eight-type Dungeon roster and its GameTest/specification coverage.
+- Record the failed A33 accessor attempt and the verified 26.3 API surface in ERROR_LESSONS.md.
+
 ## 3.0.0-A33 — UnboundDungeon expanded mob roster and loot-context compatibility (27 December 2026)
 
 - Add Spider, Cave Spider, and Wither Skeleton to the active Dungeon spawn roster; the roster now contains exactly eight vanilla hostile types.
