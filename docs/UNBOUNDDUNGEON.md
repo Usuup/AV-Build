@@ -871,3 +871,9 @@ Before implementation is declared complete, automated and runtime tests must ver
 - Add an asynchronous GameTest that gives a progressed Dungeon Skeleton its normal Bow loadout, assigns a live target, clears the firing lane, and allows 80 server ticks for vanilla ranged AI.
 - The test requires an actual Arrow projectile whose owner is the Dungeon Skeleton. Merely equipping a Bow is no longer considered sufficient ranged-AI verification.
 - Skeleton-family ranged roles continue to use vanilla Bow AI; no custom projectile or reload path is introduced.
+
+
+## 24. Implementation notes — A62 Minecraft 26.3 AbstractArrow package correction
+
+- The ranged-AI GameTest now references `net.minecraft.world.entity.projectile.arrow.AbstractArrow`, matching the actual 26.3 mapped package used by the existing ArcaneVault arrow accessor.
+- No production code or behavior changes.

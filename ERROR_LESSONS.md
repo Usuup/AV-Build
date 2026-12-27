@@ -3520,3 +3520,24 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - For ranged roles, validate the actual projectile entity and owner rather than only inspecting the equipped item.
+
+
+## AV-091 — Use the mapped Minecraft 26.3 projectile package — Kesalahan ke-AV-091 — 27/12/2026
+
+1. **Gejala**
+   - A61 GameTest compilation could not resolve `net.minecraft.world.entity.projectile.AbstractArrow`.
+
+2. **Akar masalah**
+   - Minecraft 26.3 Mojang mappings place the class under `net.minecraft.world.entity.projectile.arrow.AbstractArrow`.
+
+3. **Perbaikan**
+   - Use the exact mapped package already used by ArcaneVault's `AbstractArrowAccessor`.
+
+4. **Verifikasi wajib**
+   - Run both release and test-100 GameTests and confirm the ranged-AI test compiles and executes.
+
+5. **Hasil aktual**
+   - A62 corrects the test-only type reference; CI verification is pending.
+
+6. **Pencegahan**
+   - Reuse exact mapped package names from existing project accessors instead of inferring Minecraft package names.

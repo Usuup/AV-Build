@@ -1,3 +1,8 @@
+## 3.0.0-A62 — Correct the Minecraft 26.3 AbstractArrow package in GameTest (27 December 2026)
+
+- Correct the test-only AbstractArrow type reference to the mapped 26.3 `projectile.arrow` package.
+- No production code changes.
+
 ## 3.0.0-A61 — Verify actual Dungeon Skeleton Bow AI firing (27 December 2026)
 
 - Add a 80-tick GameTest that verifies a progressed Dungeon Skeleton with its vanilla Bow loadout actually fires an Arrow owned by that mob at a live target.

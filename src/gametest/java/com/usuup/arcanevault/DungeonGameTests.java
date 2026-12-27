@@ -975,7 +975,7 @@ public final class DungeonGameTests {
         helper.runAfterDelay(80, () -> {
             boolean firedArrow = false;
             for (Entity entity : level.getAllEntities()) {
-                if (entity instanceof net.minecraft.world.entity.projectile.AbstractArrow arrow
+                if (entity instanceof net.minecraft.world.entity.projectile.arrow.AbstractArrow arrow
                         && arrow.getOwner() == skeleton) {
                     firedArrow = true;
                     break;
