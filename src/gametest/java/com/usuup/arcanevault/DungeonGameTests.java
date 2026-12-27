@@ -950,6 +950,43 @@ public final class DungeonGameTests {
         helper.succeed();
     }
 
+    @GameTest(maxTicks = 120)
+    public void dungeonSkeletonFamilyUsesVanillaBowProjectileAttackAI(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(3, 2, 3));
+        ServerPlayer target = helper.makeMockServerPlayerInLevel();
+        target.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 8.5D);
+        Mob skeleton = EntityTypes.SKELETON.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(skeleton != null && target != null,
+                "The Dungeon Skeleton and ranged target fixtures must spawn.");
+        DungeonMobService.applyProgressionForGameTest(skeleton, 10, RandomSource.create(1001L));
+        DungeonMobService.markDungeonMobForGameTest(skeleton);
+        helper.assertTrue(skeleton.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.BOW),
+                "Dungeon Skeleton-family profiles must retain a vanilla Bow.");
+        for (int z = pos.getZ() + 1; z < target.getZ(); z++) {
+            for (int y = pos.getY(); y <= pos.getY() + 2; y++) {
+                level.setBlock(new BlockPos(pos.getX(), y, z), Blocks.AIR.defaultBlockState(), 3);
+            }
+        }
+        skeleton.setTarget(target);
+        skeleton.lookAt(target, 30.0F, 30.0F);
+        helper.assertTrue(skeleton.getTarget() == target,
+                "The ranged AI fixture must retain its live target before ticking.");
+        helper.runAfterDelay(80, () -> {
+            boolean firedArrow = false;
+            for (Entity entity : level.getAllEntities()) {
+                if (entity instanceof net.minecraft.world.entity.projectile.AbstractArrow arrow
+                        && arrow.getOwner() == skeleton) {
+                    firedArrow = true;
+                    break;
+                }
+            }
+            helper.assertTrue(firedArrow,
+                    "A Dungeon Skeleton with a Bow must use vanilla ranged attack AI and create an owned Arrow projectile.");
+            helper.succeed();
+        });
+    }
+
     @GameTest
     public void dungeonVenomousRangedProfilesApplyEffectsThroughProjectileOwner(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();

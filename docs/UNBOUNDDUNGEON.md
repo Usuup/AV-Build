@@ -864,3 +864,10 @@ Before implementation is declared complete, automated and runtime tests must ver
 - The XP Mixin now captures the raw vanilla base reward only while a GameTest explicitly enables the capture flag.
 - The test invokes the protected base method once through the Invoker, then compares the returned scaled value against the raw base captured from that exact invocation.
 - This removes cross-call randomness from the assertion. The capture flag is reset immediately after the call and has no gameplay effect.
+
+
+## 23. Implementation notes — A61 vanilla ranged AI integration test
+
+- Add an asynchronous GameTest that gives a progressed Dungeon Skeleton its normal Bow loadout, assigns a live target, clears the firing lane, and allows 80 server ticks for vanilla ranged AI.
+- The test requires an actual Arrow projectile whose owner is the Dungeon Skeleton. Merely equipping a Bow is no longer considered sufficient ranged-AI verification.
+- Skeleton-family ranged roles continue to use vanilla Bow AI; no custom projectile or reload path is introduced.

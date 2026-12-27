@@ -1,3 +1,8 @@
+## 3.0.0-A61 — Verify actual Dungeon Skeleton Bow AI firing (27 December 2026)
+
+- Add a 80-tick GameTest that verifies a progressed Dungeon Skeleton with its vanilla Bow loadout actually fires an Arrow owned by that mob at a live target.
+- Preserve vanilla ranged attack AI; no custom projectile path is added.
+
 ## 3.0.0-A60 — Capture the raw XP base from the same Mixin invocation (27 December 2026)
 
 - Add a GameTest-gated capture hook that records the vanilla base XP before the Mixin applies scaling.

@@ -3498,3 +3498,25 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - Never call a randomized base-reward method twice to derive an expected result for one Mixin invocation; capture the original value at the injection point.
+
+
+## AV-090 — Verify ranged AI by observing a real projectile — Kesalahan ke-AV-090 — 27/12/2026
+
+1. **Gejala**
+   - Checking only that a Skeleton holds a Bow does not prove that its ranged attack goal is active or that it fires.
+
+2. **Akar masalah**
+   - Equipment presence and AI execution are separate behaviors. A mob can hold the correct weapon while failing to use the intended attack path.
+
+3. **Perbaikan**
+   - Spawn a progressed Dungeon Skeleton, assign a live target with a clear firing lane, tick the world, and assert that an Arrow entity owned by that Skeleton is created.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests.
+   - Confirm an actual owned Arrow appears during the vanilla AI firing window.
+
+5. **Hasil aktual**
+   - A61 adds the asynchronous ranged-AI GameTest; CI verification is pending.
+
+6. **Pencegahan**
+   - For ranged roles, validate the actual projectile entity and owner rather than only inspecting the equipped item.
