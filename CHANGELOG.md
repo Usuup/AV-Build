@@ -1,3 +1,9 @@
+## 3.0.0-A44 — Measure Shield use duration and blocking state (27 December 2026)
+
+- Extend Shield guard diagnostics with elapsed item-use ticks, remaining use ticks, and the actual blocking-item state.
+- Wait 20 ticks before the delayed blocking assertion to avoid assuming an undocumented fixed delay.
+- Preserve the real frontal melee damage-blocking assertion.
+
 ## 3.0.0-A43 — Complete Shield guard hostile-target fixture (27 December 2026)
 
 - Complete the A42 GameTest fixture by explicitly spawning and positioning its hostile Spider target.

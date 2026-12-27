@@ -850,10 +850,11 @@ public final class DungeonGameTests {
                 "The shield guard AI must begin using the offhand Shield when a target is in guard range: "
                         + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
 
-        helper.runAfterDelay(6, () -> {
+        helper.runAfterDelay(20, () -> {
             DungeonMobService.tickShieldGuardForGameTest(zombie);
             helper.assertTrue(zombie.isBlocking() && zombie.getUseItem().is(Items.SHIELD),
-                    "The Shield must become an active block after its vanilla blockDelayTicks.");
+                    "The Shield must become an active block after its vanilla blockDelayTicks: "
+                            + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
             float healthBefore = zombie.getHealth();
             zombie.hurt(level.damageSources().playerAttack(attacker), 5.0F);
             helper.assertTrue(zombie.getHealth() == healthBefore,

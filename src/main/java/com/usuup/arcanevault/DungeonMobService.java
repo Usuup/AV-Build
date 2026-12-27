@@ -774,7 +774,10 @@ public final class DungeonMobService {
                 + ", targetAlive=" + (target != null && target.isAlive())
                 + ", distance=" + (target == null ? -1.0D : mob.distanceToSqr(target))
                 + ", using=" + mob.isUsingItem()
-                + ", useItem=" + mob.getUseItem().getItem();
+                + ", useItem=" + mob.getUseItem().getItem()
+                + ", ticksUsing=" + mob.getTicksUsingItem()
+                + ", remainingTicks=" + mob.getUseItemRemainingTicks()
+                + ", blockingItem=" + (mob.getItemBlockingWith() != null);
     }
     static void equipRoleGearForGameTest(Mob mob, int qualityIndex, String rarity, RandomSource random) {
         equipRoleGear(mob, qualityIndex, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), random);
