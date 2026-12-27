@@ -1002,8 +1002,11 @@ public final class DungeonMobService {
         return String.join("\n", lines);
     }
 
-    /** Vanilla entity name rendering supplies distance clipping and depth-tested wall occlusion. */
-    static boolean canViewerSeeNameplate(ServerPlayer viewer, Mob mob) {
+    /** True only for mobs owned by the UnboundDungeon encounter system. */
+    public static boolean isManagedDungeonMob(Entity entity) { return isDungeonMob(entity); }
+
+    /** Shared server/client nameplate occlusion check; vanilla renderer still owns normal label distance rules. */
+    public static boolean canViewerSeeNameplate(Entity viewer, Mob mob) {
         if (viewer == null || mob == null || viewer.level() != mob.level()
                 || viewer.distanceToSqr(mob) > 64.0D * 64.0D) return false;
         BlockHitResult hit = viewer.level().clip(new ClipContext(viewer.getEyePosition(), mob.getEyePosition(),
