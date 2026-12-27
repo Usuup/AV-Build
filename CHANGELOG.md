@@ -1,3 +1,14 @@
+## 3.0.0-A38 — UnboundDungeon Level, Rarity, scaling, and identity foundation (27 December 2026)
+
+- Replace the legacy Elite chance/name model with the approved six Rarity Tiers and Level-band weighted distributions.
+- Implement the approved unbounded Mob Level scaling formulas for Health, Damage, Armor, Toughness, and Knockback Resistance with finite engine-safe bounds.
+- Assign Trait counts by Rarity and Level, selecting without replacement from the extensible Trait catalogue.
+- Persist Level, Level Band, Rarity, and Trait tags on generated Dungeon mobs.
+- Generate deterministic species + complete Trait-set identities for all eight active mob species.
+- Update nameplates to the exact `<Variant Name> | <Rarity Tier> | Level <N>` format and show Traits plus equipment/enchantment details on hover.
+- Align the armor material ladder with Leather → Chainmail → Iron → Diamond → Netherite and scale its quality from Level Band + Rarity.
+- Add GameTests for Rarity distributions, Trait-count boundaries, scaling formulas, high-Level numeric safety, species identities, and the literal Level nameplate label.
+
 ## 3.0.0-A37 — Species-safe Dungeon Regeneration Trait (27 December 2026)
 
 - Replace the rejected vanilla Regeneration potion effect with a dedicated Dungeon Trait healing tick.

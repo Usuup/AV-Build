@@ -460,8 +460,8 @@ public final class DungeonGameTests {
     @GameTest
     public void unboundDungeonMobNameplateShowsRarityTierAndLevel(GameTestHelper helper) {
         var nameplate = DungeonMobService.formatNameplateForGameTest("Zombie", "Elite", 12, "MYTHIC");
-        helper.assertTrue(nameplate.getString().equals("Zombie | Mythic | 12"),
-                "Mob nameplates must show exactly mob name, color-coded rarity tier, and numeric Level.");
+        helper.assertTrue(nameplate.getString().equals("Zombie | Mythic | Level 12"),
+                "Mob nameplates must show variant name, color-coded rarity tier, and the literal Level label.");
         helper.assertTrue(DungeonMobService.colorForRarityForGameTest("MYTHIC") == ChatFormatting.RED,
                 "Mythic rarity must use the approved red name color.");
         helper.assertTrue(DungeonMobService.levelForDepthForGameTest(1) == 1
@@ -749,9 +749,95 @@ public final class DungeonGameTests {
                         && mob.getAttribute(Attributes.ATTACK_DAMAGE).getBaseValue() > 3.0D,
                 "Higher Depth must scale hostile mob health and attack damage deterministically.");
         helper.assertTrue(mob.getItemBySlot(EquipmentSlot.HEAD) != null
-                        && mob.entityTags().stream().anyMatch(tag -> tag.startsWith("arcanevault_unbound_tier_"))
+                        && mob.entityTags().stream().anyMatch(tag -> tag.startsWith("arcanevault_unbound_level_band_"))
+                        && mob.entityTags().stream().anyMatch(tag -> tag.startsWith("arcanevault_unbound_rarity_"))
                         && mob.entityTags().stream().anyMatch(tag -> tag.startsWith("arcanevault_unbound_level_")),
                 "Tier and Level metadata plus vanilla equipment must be applied to Dungeon mobs.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonRarityWeightsAndTraitCountsFollowApprovedLevelBands(GameTestHelper helper) {
+        helper.assertTrue(java.util.Arrays.equals(DungeonMobService.rarityWeightsForGameTest(1),
+                        new int[]{6_000, 2_400, 1_000, 400, 150, 50})
+                        && java.util.Arrays.equals(DungeonMobService.rarityWeightsForGameTest(10),
+                        new int[]{5_200, 2_500, 1_200, 600, 300, 200})
+                        && java.util.Arrays.equals(DungeonMobService.rarityWeightsForGameTest(20),
+                        new int[]{4_400, 2_500, 1_400, 800, 500, 400})
+                        && java.util.Arrays.equals(DungeonMobService.rarityWeightsForGameTest(30),
+                        new int[]{3_600, 2_400, 1_600, 1_000, 700, 700})
+                        && java.util.Arrays.equals(DungeonMobService.rarityWeightsForGameTest(40),
+                        new int[]{3_000, 2_200, 1_700, 1_200, 900, 1_000})
+                        && java.util.Arrays.equals(DungeonMobService.rarityWeightsForGameTest(50),
+                        new int[]{2_500, 2_000, 1_800, 1_300, 1_100, 1_300}),
+                "All six Level Bands must use their exact approved 10,000-point Rarity distribution.");
+        helper.assertTrue(DungeonMobService.traitCountForGameTest("COMMON", 1, 4_999) == 0
+                        && DungeonMobService.traitCountForGameTest("COMMON", 1, 5_000) == 1
+                        && DungeonMobService.traitCountForGameTest("UNCOMMON", 1, 9_999) == 1
+                        && DungeonMobService.traitCountForGameTest("RARE", 1, 5_999) == 1
+                        && DungeonMobService.traitCountForGameTest("RARE", 1, 6_000) == 2
+                        && DungeonMobService.traitCountForGameTest("EPIC", 1, 4_999) == 2
+                        && DungeonMobService.traitCountForGameTest("EPIC", 1, 5_000) == 3
+                        && DungeonMobService.traitCountForGameTest("LEGENDARY", 1, 4_999) == 3
+                        && DungeonMobService.traitCountForGameTest("LEGENDARY", 1, 5_000) == 4
+                        && DungeonMobService.traitCountForGameTest("MYTHIC", 50, 0) == 4
+                        && DungeonMobService.traitCountForGameTest("MYTHIC", 51, 0) == 5
+                        && DungeonMobService.traitCountForGameTest("MYTHIC", 101, 0) == 6,
+                "Trait count must follow each approved Rarity distribution and Mythic Level formula.");
+        helper.assertTrue(DungeonMobService.levelBandForGameTest(1) == 1
+                        && DungeonMobService.levelBandForGameTest(9) == 1
+                        && DungeonMobService.levelBandForGameTest(10) == 2
+                        && DungeonMobService.levelBandForGameTest(49) == 5
+                        && DungeonMobService.levelBandForGameTest(50) == 6
+                        && DungeonMobService.levelBandForGameTest(Integer.MAX_VALUE) == 6,
+                "Level Bands must transition at the approved boundaries and remain open-ended at 50+.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonMobPowerFormulaMatchesApprovedScalingAndStaysFinite(GameTestHelper helper) {
+        double[] scaled = DungeonMobService.scaledAttributesForGameTest(20.0D, 3.0D, 2.0D,
+                0.0D, 0.0D, 10, "RARE");
+        double r = Math.pow(9.0D, 0.85D);
+        double q = Math.pow(9.0D, 0.70D);
+        helper.assertTrue(Math.abs(scaled[0] - 20.0D * (1.0D + 0.10D * r) * 1.23D) < 0.000001D
+                        && Math.abs(scaled[1] - 3.0D * (1.0D + 0.045D * r) * 1.13D) < 0.000001D
+                        && Math.abs(scaled[2] - (2.0D + 0.45D * q + 2.0D)) < 0.000001D
+                        && Math.abs(scaled[3] - (0.12D * q + 0.5D)) < 0.000001D
+                        && Math.abs(scaled[4] - (0.015D * q + 0.10D)) < 0.000001D,
+                "Level and Rarity must combine with the exact approved Health, Damage, Armor, Toughness, and Knockback formulas.");
+        double[] huge = DungeonMobService.scaledAttributesForGameTest(20.0D, 3.0D, 2.0D,
+                0.0D, 0.0D, Integer.MAX_VALUE, "MYTHIC");
+        helper.assertTrue(java.util.Arrays.stream(huge).allMatch(Double::isFinite)
+                        && huge[0] <= 1_024.0D && huge[1] <= 1_024.0D
+                        && huge[2] <= 1_024.0D && huge[3] <= 1_024.0D
+                        && huge[4] <= 1.0D,
+                "Extremely high Mob Levels must remain finite and inside safe attribute bounds.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonTraitCombinationIdentityUsesEveryAssignedTrait(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
+        Mob zombie = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob spider = EntityTypes.SPIDER.spawn(level, pos.offset(2, 0, 0), net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob caveSpider = EntityTypes.CAVE_SPIDER.spawn(level, pos.offset(4, 0, 0), net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob witherSkeleton = EntityTypes.WITHER_SKELETON.spawn(level, pos.offset(6, 0, 0), net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(zombie != null && spider != null && caveSpider != null && witherSkeleton != null,
+                "All species identity fixtures must spawn.");
+        DungeonMobService.applyTraitForGameTest(zombie, "SWIFT");
+        DungeonMobService.applyTraitForGameTest(zombie, "BRUTAL");
+        DungeonMobService.applyTraitForGameTest(zombie, "VENOMOUS");
+        DungeonMobService.applyTraitForGameTest(spider, "VENOMOUS");
+        DungeonMobService.applyTraitForGameTest(caveSpider, "VENOMOUS");
+        DungeonMobService.applyTraitForGameTest(witherSkeleton, "UNSTOPPABLE");
+        helper.assertTrue(DungeonMobService.variantNameForGameTest(zombie)
+                        .equals("Riftstalker + Oathbreaker + Blightbound")
+                        && DungeonMobService.variantNameForGameTest(spider).equals("Venomspitter")
+                        && DungeonMobService.variantNameForGameTest(caveSpider).equals("Toximancer")
+                        && DungeonMobService.variantNameForGameTest(witherSkeleton).equals("Unbound Executioner"),
+                "Identity must include the complete ordered Trait set and use each species' approved names.");
         helper.succeed();
     }
 
@@ -762,7 +848,7 @@ public final class DungeonGameTests {
         Mob mob = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
         helper.assertTrue(mob != null, "The vanilla test Zombie must spawn.");
         mob.addTag("arcanevault_unbound_dungeon_mob");
-        mob.addTag("arcanevault_unbound_tier_4");
+        mob.addTag("arcanevault_unbound_level_band_4");
         mob.addTag("arcanevault_unbound_level_20");
         List<ItemStack> vanillaDrops = new ArrayList<>(List.of(
                 new ItemStack(Items.ROTTEN_FLESH), new ItemStack(Items.BONE), new ItemStack(Items.ARROW)));
@@ -821,9 +907,6 @@ public final class DungeonGameTests {
                 "Regeneration must periodically restore health even on undead species.");
         helper.assertTrue(unstoppable.getAttribute(Attributes.KNOCKBACK_RESISTANCE).getBaseValue() >= 0.75D,
                 "Unstoppable must increase knockback resistance.");
-        helper.assertTrue(DungeonMobService.eliteChanceForGameTest(1) == 8
-                        && DungeonMobService.eliteChanceForGameTest(49) == 20,
-                "Elite chance must scale gradually with Depth and cap at twenty percent.");
         helper.succeed();
     }
 
