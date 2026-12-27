@@ -44,6 +44,7 @@ public final class ArcaneVault implements ModInitializer {
         OathkeepersHeirloomItem.register();
         OathkeepersSigilItem.register();
         KarshaItem.register();
+        FireballItem.register();
         MagnetismItems.register();
         WellspringVesselService.register();
         GroundItemClumpService.register();

@@ -119,5 +119,9 @@
   "gui.arcanevault.talents.button_missing": "TERKUNCI - SYARAT BELUM TERPENUHI",
   "gui.arcanevault.talents.button_sending": "MEMBUKA...",
   "gui.arcanevault.talents.footer_ready": "Semua syarat terpenuhi. Tekan UNLOCK di bawah.",
-  "gui.arcanevault.talents.riftvault_first_level": "Riftvault I tidak memerlukan level sebelumnya"
+  "gui.arcanevault.talents.riftvault_first_level": "Riftvault I tidak memerlukan level sebelumnya",
+  "item.arcanevault.fireball": "Bola Api",
+  "lore.arcanevault.fireball.1": "Proyektil tidak stabil yang ditemukan di Riftvault.",
+  "lore.arcanevault.fireball.2": "Memberikan kerusakan area saat mengenai sasaran.",
+  "lore.arcanevault.fireball.3": "Hanya blok Bata yang dapat dihancurkan."
 }

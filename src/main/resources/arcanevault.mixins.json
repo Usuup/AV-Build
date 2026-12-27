@@ -20,6 +20,7 @@
     "ItemEntityOathboundMixin",
     "ItemEntityClumpMixin",
     "ItemStackKarshaCodecMixin",
+    "LargeFireballFireballItemMixin",
     "HopperBlockEntityClumpMixin",
     "LivingEntityOathboundDeathMixin",
     "ExperienceOrbLeylineMixin",

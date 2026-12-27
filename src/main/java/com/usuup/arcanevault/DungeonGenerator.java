@@ -402,13 +402,99 @@ public final class DungeonGenerator {
                 placed++;
             }
         }
+        placed += fillGeneralLoot(level, container, emptySlots, effectiveLevel, rarity, score, random);
         if (placed > 0) container.setChanged();
         return placed;
     }
 
     private static double bookAppearanceChance(double score) {
-        return 0.18D + 0.42D * Math.max(0.0D, Math.min(1.0D, score));
+        return 0.05D;
     }
+    private static int fillGeneralLoot(ServerLevel level, Container container, List<Integer> emptySlots,
+                                       int effectiveLevel, DungeonMobService.Rarity rarity, double score,
+                                       RandomSource random) {
+        int desired = 1 + random.nextInt(3);
+        int placed = 0;
+        for (int rollIndex = 0; rollIndex < desired && !emptySlots.isEmpty(); rollIndex++) {
+            ItemStack reward = createGeneralLootReward(level, effectiveLevel, rarity, score, random);
+            if (reward.isEmpty()) continue;
+            int slot = emptySlots.remove(random.nextInt(emptySlots.size()));
+            container.setItem(slot, reward);
+            placed++;
+        }
+        return placed;
+    }
+
+    private static ItemStack createGeneralLootReward(ServerLevel level, int effectiveLevel,
+                                                      DungeonMobService.Rarity rarity, double score,
+                                                      RandomSource random) {
+        int quality = Math.max(0, Math.min(5, (int) Math.floor(score * 5.0D)));
+        int equipmentWeight = 25 + (int) Math.round(score * 15.0D);
+        int roll = random.nextInt(100);
+        if (roll < equipmentWeight) return createEquipmentReward(level, quality, rarity, score, random);
+        if (roll < equipmentWeight + 30) return createFoodReward(score, random);
+        if (roll < equipmentWeight + 35) return FireballItem.createStack();
+        return createMiscReward(score, random);
+    }
+
+    private static ItemStack createEquipmentReward(ServerLevel level, int quality,
+                                                    DungeonMobService.Rarity rarity, double score,
+                                                    RandomSource random) {
+        Item item;
+        int type = random.nextInt(100);
+        if (type < 38) {
+            int slot = random.nextInt(4);
+            item = switch (slot) {
+                case 0 -> new Item[]{Items.LEATHER_HELMET, Items.COPPER_HELMET, Items.CHAINMAIL_HELMET,
+                        Items.IRON_HELMET, Items.DIAMOND_HELMET, Items.NETHERITE_HELMET}[quality];
+                case 1 -> new Item[]{Items.LEATHER_CHESTPLATE, Items.COPPER_CHESTPLATE, Items.CHAINMAIL_CHESTPLATE,
+                        Items.IRON_CHESTPLATE, Items.DIAMOND_CHESTPLATE, Items.NETHERITE_CHESTPLATE}[quality];
+                case 2 -> new Item[]{Items.LEATHER_LEGGINGS, Items.COPPER_LEGGINGS, Items.CHAINMAIL_LEGGINGS,
+                        Items.IRON_LEGGINGS, Items.DIAMOND_LEGGINGS, Items.NETHERITE_LEGGINGS}[quality];
+                default -> new Item[]{Items.LEATHER_BOOTS, Items.COPPER_BOOTS, Items.CHAINMAIL_BOOTS,
+                        Items.IRON_BOOTS, Items.DIAMOND_BOOTS, Items.NETHERITE_BOOTS}[quality];
+            };
+        } else if (type < 72) {
+            int weapon = random.nextInt(100);
+            if (weapon < 12) item = Items.BOW;
+            else if (weapon < 22) item = Items.CROSSBOW;
+            else if (weapon < 60) item = new Item[]{Items.WOODEN_SWORD, Items.STONE_SWORD, Items.COPPER_SWORD,
+                    Items.IRON_SWORD, Items.DIAMOND_SWORD, Items.NETHERITE_SWORD}[quality];
+            else item = new Item[]{Items.WOODEN_AXE, Items.STONE_AXE, Items.COPPER_AXE,
+                    Items.IRON_AXE, Items.DIAMOND_AXE, Items.NETHERITE_AXE}[quality];
+        } else {
+            int tool = random.nextInt(3);
+            int tier = quality == 0 ? 0 : quality <= 2 ? 1 : quality == 3 ? 2 : quality;
+            item = switch (tool) {
+                case 0 -> new Item[]{Items.WOODEN_PICKAXE, Items.STONE_PICKAXE, Items.IRON_PICKAXE,
+                        Items.IRON_PICKAXE, Items.DIAMOND_PICKAXE, Items.NETHERITE_PICKAXE}[tier];
+                case 1 -> new Item[]{Items.WOODEN_SHOVEL, Items.STONE_SHOVEL, Items.IRON_SHOVEL,
+                        Items.IRON_SHOVEL, Items.DIAMOND_SHOVEL, Items.NETHERITE_SHOVEL}[tier];
+                default -> new Item[]{Items.WOODEN_HOE, Items.STONE_HOE, Items.IRON_HOE,
+                        Items.IRON_HOE, Items.DIAMOND_HOE, Items.NETHERITE_HOE}[tier];
+            };
+        }
+        ItemStack stack = new ItemStack(item);
+        DungeonMobService.enchantContainerEquipment(level, stack, quality, rarity, score, random);
+        return stack;
+    }
+
+    private static ItemStack createFoodReward(double score, RandomSource random) {
+        Item[] foods = {Items.BREAD, Items.BAKED_POTATO, Items.COOKED_BEEF, Items.COOKED_PORKCHOP,
+                Items.GOLDEN_CARROT, Items.APPLE, Items.COOKED_CHICKEN, Items.CARROT};
+        Item food = foods[random.nextInt(foods.length)];
+        int maximum = 2 + (int) Math.floor(Math.max(0.0D, Math.min(1.0D, score)) * 5.0D);
+        return new ItemStack(food, 1 + random.nextInt(maximum));
+    }
+
+    private static ItemStack createMiscReward(double score, RandomSource random) {
+        Item[] misc = {Items.PAPER, Items.LEATHER, Items.STICK, Items.STRING, Items.BONE, Items.ROTTEN_FLESH,
+                Items.SPIDER_EYE, Items.ARROW, Items.FEATHER, Items.FLINT, Items.COAL, Items.GUNPOWDER};
+        Item item = misc[random.nextInt(misc.length)];
+        int maximum = 2 + (int) Math.floor(Math.max(0.0D, Math.min(1.0D, score)) * 6.0D);
+        return new ItemStack(item, 1 + random.nextInt(maximum));
+    }
+
 
     private static int bookEnchantmentCount(double score, double roll) {
         double safeScore = Math.max(0.0D, Math.min(1.0D, score));

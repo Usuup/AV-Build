@@ -25,6 +25,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
+import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
@@ -36,6 +37,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
@@ -287,11 +289,11 @@ public final class DungeonGameTests {
                         && karshaOnly.getItems().stream().anyMatch(stack -> stack.is(KarshaItem.INSTANCE)),
                 "Book and Karsha rolls must succeed or fail independently.");
 
-        helper.assertTrue(Math.abs(DungeonGenerator.bookAppearanceChanceForGameTest(1, "COMMON") - 0.18D) < 1.0E-9D
-                        && DungeonGenerator.bookAppearanceChanceForGameTest(100_000, "MYTHIC") == 0.60D
+        helper.assertTrue(DungeonGenerator.bookAppearanceChanceForGameTest(1, "COMMON") == 0.05D
+                        && DungeonGenerator.bookAppearanceChanceForGameTest(100_000, "MYTHIC") == 0.05D
                         && DungeonGenerator.bookEnchantmentCountForGameTest(1, "COMMON", 0.0D) == 1
                         && DungeonGenerator.bookEnchantmentCountForGameTest(1, "MYTHIC", 0.999D) == 4,
-                "Book appearance and multi-enchantment count must follow the approved Loot Score distributions.");
+                "Enchanted Books use one fixed 5% category roll; multi-enchantment quality still follows Loot Score.");
         helper.succeed();
     }
 
@@ -878,6 +880,59 @@ public final class DungeonGameTests {
                 level.registryAccess().createSerializationContext(NbtOps.INSTANCE), saved).getOrThrow();
         helper.assertTrue(restored.getCount() == 192 && restored.getMaxStackSize() == KarshaItem.MAX_STACK_SIZE,
                 "Karsha stack counts above vanilla limits must survive ItemStack serialization.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonContainersGenerateDiverseRewardsAndFireballRespectsSafeImpactRules(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        boolean sawEquipment = false, sawFood = false, sawMisc = false, sawFireball = false;
+        for (int seed = 0; seed < 256; seed++) {
+            net.minecraft.world.SimpleContainer container = new net.minecraft.world.SimpleContainer(27);
+            DungeonGenerator.fillContainerForGameTest(level, container, BlockPos.ZERO,
+                    RandomSource.create(seed * 31L + 7L), 50, "RARE", 1.0D, 1.0D);
+            for (ItemStack stack : container.getItems()) {
+                if (stack.isEmpty()) continue;
+                if (stack.getItem() instanceof FireballItem) sawFireball = true;
+                else if (stack.is(Items.BREAD) || stack.is(Items.BAKED_POTATO) || stack.is(Items.COOKED_BEEF)
+                        || stack.is(Items.COOKED_PORKCHOP) || stack.is(Items.GOLDEN_CARROT)
+                        || stack.is(Items.APPLE) || stack.is(Items.COOKED_CHICKEN) || stack.is(Items.CARROT)) sawFood = true;
+                else if (stack.is(Items.PAPER) || stack.is(Items.LEATHER) || stack.is(Items.STICK)
+                        || stack.is(Items.STRING) || stack.is(Items.BONE) || stack.is(Items.ROTTEN_FLESH)
+                        || stack.is(Items.SPIDER_EYE) || stack.is(Items.ARROW) || stack.is(Items.FEATHER)
+                        || stack.is(Items.FLINT) || stack.is(Items.COAL) || stack.is(Items.GUNPOWDER)) sawMisc = true;
+                else if (stack.is(Items.ENCHANTED_BOOK) || stack.is(KarshaItem.INSTANCE)) continue;
+                else sawEquipment = true;
+            }
+        }
+        helper.assertTrue(sawEquipment && sawFood && sawMisc && sawFireball,
+                "Container loot must include equipment, food, miscellaneous supplies, and the special Fireball.");
+
+        ServerPlayer owner = helper.makeMockServerPlayerInLevel();
+        Zombie ordinary = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.EVENT);
+        Zombie dungeon = EntityTypes.ZOMBIE.create(level, EntitySpawnReason.EVENT);
+        BlockPos center = helper.absolutePos(new BlockPos(6, 1, 6));
+        ordinary.setPos(center.getX() + 0.5D, center.getY(), center.getZ() + 0.5D);
+        dungeon.setPos(center.getX() + 0.8D, center.getY(), center.getZ() + 0.5D);
+        DungeonMobService.markDungeonMobForGameTest(dungeon);
+        level.addFreshEntity(ordinary);
+        level.addFreshEntity(dungeon);
+        level.setBlock(center.offset(1, 0, 0), Blocks.BRICKS.defaultBlockState(), 3);
+        level.setBlock(center.offset(-1, 0, 0), Blocks.STONE.defaultBlockState(), 3);
+
+        LargeFireball projectile = new LargeFireball(level, owner, new Vec3(0.0D, 0.0D, 1.0D), 0);
+        projectile.setItem(FireballItem.createStack());
+        projectile.setPos(center.getX() + 0.5D, center.getY() + 0.5D, center.getZ() + 0.5D);
+        float ordinaryHealth = ordinary.getHealth();
+        float dungeonHealth = dungeon.getHealth();
+        FireballItem.detonateForGameTest(projectile, projectile.position());
+        helper.assertTrue(ordinary.getHealth() < ordinaryHealth,
+                "Fireball must damage ordinary hostile entities in its impact radius.");
+        helper.assertTrue(dungeon.getHealth() == dungeonHealth,
+                "Fireball must never damage managed Dungeon mobs.");
+        helper.assertTrue(level.getBlockState(center.offset(1, 0, 0)).isAir()
+                        && level.getBlockState(center.offset(-1, 0, 0)).is(Blocks.STONE),
+                "Fireball may destroy explicitly whitelisted Brick blocks only; stone and Dungeon structure blocks remain intact.");
         helper.succeed();
     }
 

@@ -168,5 +168,9 @@
   "gui.arcanevault.talents.button_missing": "LOCKED - REQUIRES LISTED CONDITIONS",
   "gui.arcanevault.talents.button_sending": "UNLOCKING...",
   "gui.arcanevault.talents.footer_ready": "All requirements are met. Press UNLOCK below.",
-  "gui.arcanevault.talents.riftvault_first_level": "Riftvault I has no previous-level prerequisite"
+  "gui.arcanevault.talents.riftvault_first_level": "Riftvault I has no previous-level prerequisite",
+  "item.arcanevault.fireball": "Fireball",
+  "lore.arcanevault.fireball.1": "A volatile projectile recovered from the Riftvault.",
+  "lore.arcanevault.fireball.2": "Deals area damage on impact.",
+  "lore.arcanevault.fireball.3": "Only Brick blocks can be destroyed."
 }

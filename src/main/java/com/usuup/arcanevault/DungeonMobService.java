@@ -506,6 +506,8 @@ public final class DungeonMobService {
         // compatible with GameTests and prevent vanilla drops for every managed Dungeon mob.
         return entity instanceof Mob mob && mob.entityTags().contains(APPLIED_TAG);
     }
+    static boolean isDungeonMobForAreaDamage(Entity entity) { return isDungeonMob(entity); }
+
 
     private static void clearVanillaLoot(Entity entity, List<ItemStack> drops) {
         if (isDungeonMob(entity)) drops.clear();
@@ -633,6 +635,12 @@ public final class DungeonMobService {
                 random, stack, enchantmentPower, eligible.stream());
         for (EnchantmentInstance enchantment : selected)
             stack.enchant(enchantment.enchantment(), enchantment.level());
+    }
+    static void enchantContainerEquipment(ServerLevel level, ItemStack stack, int qualityIndex,
+                                           Rarity rarity, double score, RandomSource random) {
+        if (random.nextFloat() >= 0.20F + 0.30F * (float) Math.max(0.0D, Math.min(1.0D, score))) return;
+        int power = 8 + Math.max(0, qualityIndex) * 5 + rarity.ordinal() * 4;
+        enchantEquipment(stack, power, random, eligibleDungeonEnchantments(level));
     }
 
     /** Brutal ranged profiles need projectile damage, not only the unused melee Attack Damage attribute. */
