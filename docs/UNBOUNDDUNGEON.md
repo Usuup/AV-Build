@@ -828,3 +828,10 @@ Before implementation is declared complete, automated and runtime tests must ver
 - The shared path resolves a Mob attacker from the causing entity, direct entity, or projectile owner.
 - It rejects blocked hits and zero-damage events before checking Dungeon ownership and the Venomous Trait.
 - GameTests exercise projectile-owner Poison, blocked/zero-damage suppression, Stray Slowness, Wither Skeleton Wither, and Cave Spider's longer Poison profile.
+
+
+## 18. Implementation notes — A56 Venomous GameTest fixture correction
+
+- The first A55 test victim was a Zombie, which is immune to Poison; the effect-delivery code was being tested against an invalid target.
+- A56 uses a mock ServerPlayer as the shared victim and clears each prior effect between species assertions.
+- This changes only the test fixture and does not alter the production combat behavior.

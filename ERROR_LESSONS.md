@@ -3385,3 +3385,25 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - Test the full event-to-effect path, not only a helper's intermediate owner-resolution result.
+
+
+## AV-085 — Do not test Poison delivery against an undead victim — Kesalahan ke-AV-085 — 27/12/2026
+
+1. **Gejala**
+   - The Venomous GameTest reported that the projectile owner's Poison was not applied.
+
+2. **Akar masalah**
+   - The test victim was a Zombie, which is immune to Poison. The assertion therefore tested vanilla effect immunity instead of the ArcaneVault effect-delivery path.
+
+3. **Perbaikan**
+   - Use a mock ServerPlayer as the victim for Poison, Slowness, and Wither assertions.
+   - Clear the previous effect between species-profile checks.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests and confirm all Venomous assertions pass.
+
+5. **Hasil aktual**
+   - A56 corrects the GameTest fixture only; CI verification is pending.
+
+6. **Pencegahan**
+   - Check vanilla mob effect immunities before choosing a test fixture for custom debuffs.

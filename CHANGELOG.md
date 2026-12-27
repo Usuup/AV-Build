@@ -1,3 +1,9 @@
+## 3.0.0-A56 — Use a valid Venomous effect test victim (27 December 2026)
+
+- Replace the Zombie victim in the Venomous GameTest with a mock ServerPlayer, avoiding vanilla undead Poison immunity.
+- Reuse the player victim while clearing prior effects between Stray, Wither Skeleton, and Cave Spider assertions.
+- No production gameplay changes.
+
 ## 3.0.0-A55 — Verify Venomous projectile damage delivery (27 December 2026)
 
 - Route the production AFTER_DAMAGE callback through a shared Venomous effect-delivery function.
