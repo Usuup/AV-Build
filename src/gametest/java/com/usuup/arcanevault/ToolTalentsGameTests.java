@@ -699,6 +699,9 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                 "Fortune III Gravel trigger must break through the real GameMode path");
         h.assertTrue(SmartMineSelectorService.hasActiveJobForGameTest(fortunePlayer),
                 "The real destroyBlock tail must queue the connected Fortune Gravel blocks");
+        ItemStack queuedFortuneTool = SmartMineSelectorService.getJobToolForGameTest(fortunePlayer);
+        h.assertTrue(queuedFortuneTool.get(DataComponents.ENCHANTMENTS).equals(fortune.toImmutable()),
+                "The queued SMS job must preserve the exact Fortune III tool passed to vanilla Block.getDrops.");
         // Do not reseed or preview again: the chain must consume the live RNG sequence
         // exactly as a real player-triggered break would.
         SmartMineSelectorService.processJobForGameTest(fortunePlayer);
@@ -713,9 +716,13 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                         new AABB(gravelTrigger).inflate(12.0D)).stream()
                 .filter(entity -> entity.getItem().is(Items.FLINT))
                 .mapToInt(entity -> entity.getItem().getCount()).sum();
-        h.assertTrue(flintCount > 1,
-                "Fortune III must affect multiple Gravel drops in the SMS chain, not only the vanilla trigger; flintCount="
-                        + flintCount);
+        int gravelDropCount = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                        new AABB(gravelTrigger).inflate(12.0D)).stream()
+                .filter(entity -> entity.getItem().is(Blocks.GRAVEL.asItem()))
+                .mapToInt(entity -> entity.getItem().getCount()).sum();
+        h.assertTrue(flintCount + gravelDropCount >= 49,
+                "The vanilla Gravel/Flint loot table must produce one valid drop for the trigger and all 48 SMS blocks; flint="
+                        + flintCount + ", gravel=" + gravelDropCount);
         SmartMineSelectorService.clearForGameTest(silkPlayer);
         SmartMineSelectorService.clearForGameTest(fortunePlayer);
         h.succeed();

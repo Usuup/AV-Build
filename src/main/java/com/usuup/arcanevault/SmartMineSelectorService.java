@@ -362,6 +362,10 @@ public final class SmartMineSelectorService {
     public static boolean hasActiveJobForGameTest(ServerPlayer player) {
         return JOBS.containsKey(player.getUUID());
     }
+    public static ItemStack getJobToolForGameTest(ServerPlayer player) {
+        MiningJob job = player == null ? null : JOBS.get(player.getUUID());
+        return job == null ? ItemStack.EMPTY : job.tool.copy();
+    }
 
     public static void processJobForGameTest(ServerPlayer player) {
         processJob(player);
