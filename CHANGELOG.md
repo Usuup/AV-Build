@@ -1,3 +1,9 @@
+## 3.0.0-A48 — Face Shield guard toward incoming target (27 December 2026)
+
+- Make Resilient Shield guard explicitly align mob body, head, and entity yaw toward its nearby target.
+- Extend diagnostics with body/head/entity yaw and include attacker/mob positions when the frontal block assertion fails.
+- Preserve active Shield use and real frontal player-attack damage verification.
+
 ## 3.0.0-A47 — Advance Shield item use directly in GameTest fixture (27 December 2026)
 
 - Remove unsupported GameTest timeout annotation assumptions.

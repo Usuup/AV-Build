@@ -532,7 +532,14 @@ public final class DungeonMobService {
             if (usingShield) mob.stopUsingItem();
             return;
         }
-        mob.lookAt(target, 30.0F, 30.0F);
+        double dx = target.getX() - mob.getX();
+        double dz = target.getZ() - mob.getZ();
+        if (dx * dx + dz * dz > 1.0E-6D) {
+            float yaw = (float) (Math.toDegrees(Math.atan2(dz, dx)) - 90.0D);
+            mob.setYRot(yaw);
+            mob.setYHeadRot(yaw);
+            mob.setYBodyRot(yaw);
+        }
         if (!usingShield) {
             if (mob.isUsingItem()) mob.stopUsingItem();
             mob.startUsingItem(InteractionHand.OFF_HAND);
@@ -777,7 +784,10 @@ public final class DungeonMobService {
                 + ", useItem=" + mob.getUseItem().getItem()
                 + ", ticksUsing=" + mob.getTicksUsingItem()
                 + ", remainingTicks=" + mob.getUseItemRemainingTicks()
-                + ", blockingItem=" + (mob.getItemBlockingWith() != null);
+                + ", blockingItem=" + (mob.getItemBlockingWith() != null)
+                + ", yaw=" + mob.getYRot()
+                + ", headYaw=" + mob.getYHeadRot()
+                + ", bodyYaw=" + mob.getYBodyRot();
     }
     static void equipRoleGearForGameTest(Mob mob, int qualityIndex, String rarity, RandomSource random) {
         equipRoleGear(mob, qualityIndex, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), random);

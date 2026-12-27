@@ -858,7 +858,9 @@ public final class DungeonGameTests {
         float healthBefore = zombie.getHealth();
         zombie.hurt(level.damageSources().playerAttack(attacker), 5.0F);
         helper.assertTrue(zombie.getHealth() == healthBefore,
-                "A frontal melee hit must be blocked by the actively used Shield.");
+                "A frontal melee hit must be blocked by the actively used Shield: "
+                        + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie)
+                        + ", attackerPos=" + attacker.position() + ", mobPos=" + zombie.position());
 
         Mob skeleton = EntityTypes.SKELETON.spawn(level, pos.offset(3, 0, 0),
                 net.minecraft.world.entity.EntitySpawnReason.EVENT);
