@@ -1,3 +1,9 @@
+## 3.0.0-A54 — Remove duplicate projectile resolver declaration (27 December 2026)
+
+- Remove a duplicate private GameTest helper declaration that blocked A53 compilation.
+- Keep the package-visible GameTest bridge delegated to the same resolver used by the production damage-source path.
+- No gameplay behavior changes.
+
 ## 3.0.0-A53 — Species-aware ranged combat and regeneration (27 December 2026)
 
 - Resolve Dungeon Mob attackers through projectile owners so Venomous ranged profiles can apply their species-specific debuffs.

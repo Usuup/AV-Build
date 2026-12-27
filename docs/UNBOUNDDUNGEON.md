@@ -813,3 +813,10 @@ Before implementation is declared complete, automated and runtime tests must ver
 ### 15.4 Validation boundary
 - A53 adds GameTests for Brutal Bow Power V, species-specific regeneration profiles, and projectile-owner attribution.
 - These tests do not replace in-world manual validation of actual Skeleton-family arrow combat or all eight species' AI.
+
+
+## 16. Implementation notes — A54 compile correction
+
+- A53 initially declared the same GameTest resolver twice (once as a private helper beside the production resolver and once as the package-visible GameTest bridge).
+- A54 removes the duplicate private declaration. The GameTest bridge now calls the same shared resolver used by the production damage-source path.
+- No gameplay formula or behavior changes from A53.

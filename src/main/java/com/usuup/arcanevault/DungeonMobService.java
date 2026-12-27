@@ -557,13 +557,6 @@ public final class DungeonMobService {
         bow.enchant(power, Math.max(desiredLevel, existing.getLevel(power)));
     }
 
-    private static Mob resolveDungeonAttackerForGameTest(Entity causing, Entity direct) {
-        if (causing instanceof Mob mob) return mob;
-        if (direct instanceof Mob mob) return mob;
-        if (direct instanceof Projectile projectile && projectile.getOwner() instanceof Mob owner) return owner;
-        return null;
-    }
-
     private static void tickShieldGuard(Mob mob) {
         ItemStack offhand = mob.getItemBySlot(EquipmentSlot.OFFHAND);
         boolean usingShield = mob.isUsingItem() && mob.getUseItem().is(Items.SHIELD);

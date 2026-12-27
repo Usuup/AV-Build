@@ -3340,3 +3340,25 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 7. **Pencegahan**
    - When a mob uses a ranged weapon, verify the actual projectile damage path; do not assume the melee Attack Damage attribute scales ranged attacks.
+
+
+## AV-083 — Keep one shared projectile-owner resolver — Kesalahan ke-AV-083 — 27/12/2026
+
+1. **Gejala**
+   - A53 Build failed because the projectile-owner resolver GameTest bridge was declared twice with the same signature.
+
+2. **Akar masalah**
+   - The shared resolver refactor retained an earlier private test helper as well as the intended package-visible test bridge.
+
+3. **Perbaikan**
+   - Keep one production overload accepting `DamageSource`, one shared entity-pair resolver, and one package-visible GameTest bridge delegating to that resolver.
+
+4. **Verifikasi wajib**
+   - Run both release and test-100 builds, then both GameTest profiles.
+   - Confirm the test bridge calls the same resolver as production.
+
+5. **Hasil aktual**
+   - A54 removes the duplicate declaration. CI verification is pending.
+
+6. **Pencegahan**
+   - Search the entire class for method signatures after adding/refactoring test-only accessors.
