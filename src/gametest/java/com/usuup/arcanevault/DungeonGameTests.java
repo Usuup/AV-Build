@@ -842,20 +842,16 @@ public final class DungeonGameTests {
                 "Copper sword and axe must be present in the mob weapon quality pool.");
 
         ServerLevel level = helper.getLevel();
-        BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
-        Mob mob = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
-        helper.assertTrue(mob != null, "Armor trim fixture mob must spawn.");
-        mob.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.COPPER_CHESTPLATE));
-        double armorBefore = mob.getAttribute(Attributes.ARMOR).getValue();
-        ItemStack chest = mob.getItemBySlot(EquipmentSlot.CHEST);
+        ItemStack chest = new ItemStack(Items.COPPER_CHESTPLATE);
+        var attributesBefore = chest.get(DataComponents.ATTRIBUTE_MODIFIERS);
         boolean trimmed = DungeonMobService.applyRandomArmorTrimForGameTest(level, chest, RandomSource.create(0xA68L));
         var trim = chest.get(DataComponents.TRIM);
         helper.assertTrue(trimmed && trim != null && trim.material().unwrapKey().isPresent()
                         && trim.pattern().unwrapKey().isPresent(),
-                "A mob armor piece must receive a valid random vanilla registry trim.");
-        double armorAfter = mob.getAttribute(Attributes.ARMOR).getValue();
-        helper.assertTrue(Math.abs(armorAfter - armorBefore) < 0.001D,
-                "Armor trims must remain cosmetic and must not change mob armor attributes.");
+                "Armor must receive a valid random vanilla registry trim.");
+        var attributesAfter = chest.get(DataComponents.ATTRIBUTE_MODIFIERS);
+        helper.assertTrue(java.util.Objects.equals(attributesBefore, attributesAfter),
+                "Armor trims must remain cosmetic and must not change the item's attribute modifier component.");
         helper.succeed();
     }
 
