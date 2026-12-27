@@ -221,7 +221,7 @@ public final class DungeonMobService {
             for (int dz = -SPAWN_SEARCH_RADIUS; dz <= SPAWN_SEARCH_RADIUS; dz++) {
             int cx = playerCellX + dx, cz = playerCellZ + dz;
             int localCap = localRoomCap(dx, dz);
-            BlockPos origin = DungeonGenerator.GRID_ORIGIN.offset(cx * DungeonGenerator.CELL_SIZE, 0, cz * DungeonGenerator.CELL_SIZE);
+            BlockPos origin = DungeonGenerator.cellOrigin(DungeonGenerator.GRID_ORIGIN, cx, cz);
             boolean currentRoom = cx == roomCellX && cz == roomCellZ;
             if (!currentRoom && DungeonSavedData.get(level).cellStamp(cx, cz) != DungeonSavedData.get(level).sessionId()) continue;
             BlockPos candidateOrigin = currentRoom ? roomOrigin : origin;

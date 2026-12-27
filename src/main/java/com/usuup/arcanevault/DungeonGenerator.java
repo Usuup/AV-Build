@@ -292,7 +292,7 @@ public final class DungeonGenerator {
         return Rotation.values()[random.nextInt(Rotation.values().length)];
     }
 
-    private static BlockPos cellOrigin(BlockPos centerFloor, int cellX, int cellZ) {
+    static BlockPos cellOrigin(BlockPos centerFloor, int cellX, int cellZ) {
         return centerFloor.offset(cellX * CELL_SIZE - 4, 0, cellZ * CELL_SIZE - 4);
     }
     public static boolean isStaticSpawnRoomPosition(BlockPos pos) {
