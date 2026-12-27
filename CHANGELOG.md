@@ -1,3 +1,8 @@
+## 3.0.0-A45 — Extend Shield guard GameTest timeout for timed blocking (27 December 2026)
+
+- Extend the Resilient Shield GameTest timeout to 60 ticks so its 20-tick item-use observation can complete.
+- Preserve the use-duration diagnostics and real frontal damage-blocking assertion.
+
 ## 3.0.0-A44 — Measure Shield use duration and blocking state (27 December 2026)
 
 - Extend Shield guard diagnostics with elapsed item-use ticks, remaining use ticks, and the actual blocking-item state.

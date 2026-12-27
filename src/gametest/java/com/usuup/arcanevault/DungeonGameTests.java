@@ -816,7 +816,7 @@ public final class DungeonGameTests {
         helper.succeed();
     }
 
-    @GameTest
+    @GameTest(timeoutTicks = 60)
     public void dungeonRoleEquipmentUsesRealShieldBlockingAndPreservesRangedAI(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
