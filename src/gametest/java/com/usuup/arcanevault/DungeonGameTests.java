@@ -749,6 +749,32 @@ public final class DungeonGameTests {
     }
 
     @GameTest
+    public void dungeonMobKillsAwardPersonalDepthPointsByRarityLevelAndTraits(GameTestHelper helper) {
+        helper.assertTrue(DungeonMobService.depthPointsForKillForGameTest(10, "COMMON", 0) == 2
+                        && DungeonMobService.depthPointsForKillForGameTest(20, "RARE", 2) == 7
+                        && DungeonMobService.depthPointsForKillForGameTest(30, "EPIC", 3) == 11
+                        && DungeonMobService.depthPointsForKillForGameTest(50, "MYTHIC", 4) == 21,
+                "Kill rewards must combine rarity base points, one point per ten Mob Levels, and one per Trait.");
+
+        ServerLevel dungeon = helper.getLevel();
+        UUID first = UUID.randomUUID();
+        UUID second = UUID.randomUUID();
+        DungeonSavedData data = DungeonSavedData.get(dungeon);
+        data.beginExploration(first);
+        data.beginExploration(second);
+        data.setDepthProgress(first, 1, 0, 37.0D);
+        var progress = DungeonProgressionService.addKillPointsForGameTest(dungeon, first, 4);
+        helper.assertTrue(progress.level() == 1 && progress.points() == 4
+                        && progress.traveledBlocks() == 37.0D && data.getDepth(second) == 1,
+                "Kill-earned points must remain personal and preserve the independent travel meter.");
+        progress = DungeonProgressionService.addKillPointsForGameTest(dungeon, first, 1);
+        helper.assertTrue(progress.level() == 2 && progress.points() == 0
+                        && progress.traveledBlocks() == 37.0D && data.getDepth(second) == 1,
+                "Five total Depth Points must level up only the credited player without resetting travel progress.");
+        helper.succeed();
+    }
+
+    @GameTest
     public void dungeonDepthMarketplaceHookAndPersonalBossBarRefresh(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ServerLevel dungeon = helper.getLevel();
