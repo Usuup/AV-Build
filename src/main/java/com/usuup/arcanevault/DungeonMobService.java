@@ -86,11 +86,16 @@ public final class DungeonMobService {
 
     /** Called by the room builder after templates are placed. The scheduler enforces global, room, and tick caps. */
     static int spawnRoomMobs(ServerLevel level, BlockPos roomOrigin, int roomSize, RandomSource random) {
-        if (!level.dimension().equals(DungeonDimensions.DUNGEON)
-                || (roomSize != DungeonGenerator.CELL_SIZE && roomSize != DungeonGenerator.LARGE_SIZE)) return 0;
+        if (!level.dimension().equals(DungeonDimensions.DUNGEON)) return 0;
         List<ServerPlayer> players = level.getServer().getPlayerList().getPlayers().stream()
                 .filter(player -> player.isAlive() && player.level() == level).toList();
-        if (players.isEmpty() || spawnedThisTick >= MAX_SPAWNS_PER_TICK) return 0;
+        return spawnRoomMobsWithPlayers(level, roomOrigin, roomSize, random, players);
+    }
+
+    private static int spawnRoomMobsWithPlayers(ServerLevel level, BlockPos roomOrigin, int roomSize,
+                                                RandomSource random, List<ServerPlayer> players) {
+        if ((roomSize != DungeonGenerator.CELL_SIZE && roomSize != DungeonGenerator.LARGE_SIZE)
+                || players.isEmpty() || spawnedThisTick >= MAX_SPAWNS_PER_TICK) return 0;
 
         int desiredMin = roomSize == DungeonGenerator.LARGE_SIZE ? LARGE_ROOM_MIN_MOBS : SMALL_ROOM_MIN_MOBS;
         int desiredMax = roomSize == DungeonGenerator.LARGE_SIZE ? LARGE_ROOM_MAX_MOBS : SMALL_ROOM_MAX_MOBS;
@@ -109,8 +114,10 @@ public final class DungeonMobService {
             BlockPos origin = DungeonGenerator.GRID_ORIGIN.offset(cx * DungeonGenerator.CELL_SIZE, 0, cz * DungeonGenerator.CELL_SIZE);
             boolean currentRoom = cx == roomCellX && cz == roomCellZ;
             if (!currentRoom && DungeonSavedData.get(level).cellStamp(cx, cz) != DungeonSavedData.get(level).sessionId()) continue;
-            if (!level.getChunkSource().hasChunk(Math.floorDiv(origin.getX(), 16), Math.floorDiv(origin.getZ(), 16))) continue;
-            candidates.add(new RoomCandidate(cx, cz, currentRoom ? roomOrigin : origin,
+            BlockPos candidateOrigin = currentRoom ? roomOrigin : origin;
+            if (!level.getChunkSource().hasChunk(Math.floorDiv(candidateOrigin.getX(), 16),
+                    Math.floorDiv(candidateOrigin.getZ(), 16))) continue;
+            candidates.add(new RoomCandidate(cx, cz, candidateOrigin,
                     currentRoom ? roomSize : DungeonGenerator.CELL_SIZE, localCap, Math.abs(dx) + Math.abs(dz)));
         }
         candidates.sort(Comparator.comparingInt(RoomCandidate::distance));
@@ -339,8 +346,9 @@ public final class DungeonMobService {
         return hit.getType() == HitResult.Type.MISS;
     }
 
-    static int spawnRoomMobsForGameTest(ServerLevel level, BlockPos roomOrigin, int roomSize, RandomSource random) {
-        return spawnRoomMobs(level, roomOrigin, roomSize, random);
+    static int spawnRoomMobsForGameTest(ServerLevel level, BlockPos roomOrigin, int roomSize,
+                                        RandomSource random, ServerPlayer testPlayer) {
+        return testPlayer == null ? 0 : spawnRoomMobsWithPlayers(level, roomOrigin, roomSize, random, List.of(testPlayer));
     }
     static boolean isSupportedMobTypeForGameTest(EntityType<?> type) { return ROOM_MOB_TYPES.contains(type); }
     static int roomMobTypeCountForGameTest() { return ROOM_MOB_TYPES.size(); }

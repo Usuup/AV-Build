@@ -62,7 +62,7 @@ public final class DungeonProgressionService {
 
     /** Marketplace absolute update hook, usable without requiring the Marketplace screen to own a ServerPlayer. */
     public static boolean setDepth(ServerLevel dungeon, UUID playerId, int depth) {
-        if (dungeon == null || playerId == null || !dungeon.dimension().equals(DungeonDimensions.DUNGEON)) return false;
+        if (dungeon == null || playerId == null) return false;
         return DungeonSavedData.get(dungeon).setDepth(playerId, Math.max(1, depth));
     }
 

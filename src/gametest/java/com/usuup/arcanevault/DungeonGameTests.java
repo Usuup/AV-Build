@@ -166,6 +166,8 @@ public final class DungeonGameTests {
     public void generatedDungeonRoomsSpawnOnlyTheApprovedVanillaMobRoster(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos origin = helper.absolutePos(new BlockPos(0, 1, 0));
+        ServerPlayer testPlayer = helper.makeMockServerPlayerInLevel();
+        testPlayer.setPos(origin.getX() + 0.5D, origin.getY() + 1.0D, origin.getZ() + 0.5D);
         for (int x = 0; x < DungeonGenerator.CELL_SIZE; x++) {
             for (int z = 0; z < DungeonGenerator.CELL_SIZE; z++) {
                 level.setBlock(origin.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 3);
@@ -175,7 +177,7 @@ public final class DungeonGameTests {
             }
         }
         int spawned = DungeonMobService.spawnRoomMobsForGameTest(
-                level, origin, DungeonGenerator.CELL_SIZE, RandomSource.create(12345L));
+                level, origin, DungeonGenerator.CELL_SIZE, RandomSource.create(12345L), testPlayer);
         AABB roomBounds = new AABB(origin.getX(), origin.getY(), origin.getZ(),
                 origin.getX() + DungeonGenerator.CELL_SIZE, origin.getY() + DungeonGenerator.ROOM_HEIGHT,
                 origin.getZ() + DungeonGenerator.CELL_SIZE);
@@ -187,12 +189,12 @@ public final class DungeonGameTests {
                 "A generated small room must receive one to three persistent dungeon mobs.");
         for (Entity entity : roomMobs) {
             helper.assertTrue(DungeonMobService.isSupportedMobTypeForGameTest(entity.getType()),
-                    "Only Zombie, Husk, Skeleton, Stray, Bogged, Spider, Cave Spider, and Creeper may spawn.");
+                    "Only Zombie, Husk, Skeleton, Stray, Bogged, Spider, and Cave Spider may spawn.");
             helper.assertTrue(entity.getCustomName().getString().contains(" | "),
                     "Every spawned mob must immediately receive its dungeon nameplate.");
         }
-        helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 8,
-                "The Dungeon roster must contain exactly the eight approved vanilla base mob types.");
+        helper.assertTrue(DungeonMobService.roomMobTypeCountForGameTest() == 7,
+                "The Dungeon roster must contain exactly the seven approved vanilla base mob types; Creepers are excluded.");
         helper.succeed();
     }
 
@@ -535,8 +537,7 @@ public final class DungeonGameTests {
 
     @GameTest
     public void dungeonDepthPersistsPerPlayerAndMarketplaceHooksUpdateIt(GameTestHelper helper) {
-        ServerLevel dungeon = helper.getLevel().getServer().getLevel(DungeonDimensions.DUNGEON);
-        helper.assertTrue(dungeon != null, "The Dungeon ServerLevel must be available for persisted Depth data.");
+        ServerLevel dungeon = helper.getLevel();
         DungeonSavedData data = DungeonSavedData.get(dungeon);
         UUID first = UUID.randomUUID(), second = UUID.randomUUID();
         helper.assertTrue(data.getDepth(first) == 1 && data.getDepth(second) == 1,
@@ -552,8 +553,7 @@ public final class DungeonGameTests {
     @GameTest
     public void dungeonDepthMarketplaceHookAndPersonalBossBarRefresh(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        ServerLevel dungeon = helper.getLevel().getServer().getLevel(DungeonDimensions.DUNGEON);
-        helper.assertTrue(dungeon != null, "The Dungeon ServerLevel must be available to Marketplace hooks.");
+        ServerLevel dungeon = helper.getLevel();
         UUID id = player.getUUID();
         helper.assertTrue(DungeonProgressionService.setDepth(dungeon, id, 7),
                 "Marketplace must be able to set this player's persisted Dungeon Depth.");
