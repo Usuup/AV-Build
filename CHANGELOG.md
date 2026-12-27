@@ -4,6 +4,7 @@
 - Carry forward the approved UnboundDungeon behavior already present in the source, including Checking Dungeon, the 24-block safe-spawn distance, shield timing and axe counter, Depth progression, verified clearing, performance work, mob balancing, and Depth-based equipment limits.
 - Fix Minecraft 26.3 compilation by using the `ItemTags.AXES` tag instead of the removed `AxeItem` class reference.
 - Expose the Dungeon equipment damage-scaling hook to the mixin package.
+- Align Dungeon GameTests with the approved 24-block safe-spawn radius, 3/1/0 local room caps, eight-point early Depth curve, and real server-tick shield timing.
 - This version bootstrap does not introduce additional gameplay changes by itself.
 - AV-Build must compile the exact private ArcaneVault source commit and verify the JAR metadata before A77 can be considered built.
 

@@ -201,9 +201,7 @@ public final class DungeonGameTests {
         int roomCellX = Math.floorDiv(origin.getX() - DungeonGenerator.GRID_ORIGIN.getX(), DungeonGenerator.CELL_SIZE);
         int roomCellZ = Math.floorDiv(origin.getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), DungeonGenerator.CELL_SIZE);
         ServerPlayer testPlayer = helper.makeMockServerPlayerInLevel();
-        testPlayer.setPos(DungeonGenerator.GRID_ORIGIN.getX() + (roomCellX + 1) * DungeonGenerator.CELL_SIZE + 8.5D,
-                origin.getY() + 1.0D,
-                DungeonGenerator.GRID_ORIGIN.getZ() + (roomCellZ + 1) * DungeonGenerator.CELL_SIZE + 8.5D);
+        testPlayer.setPos(origin.getX() + 0.5D, origin.getY() + 1.0D, origin.getZ() + 0.5D);
         for (int x = 0; x < DungeonGenerator.CELL_SIZE; x++) {
             for (int z = 0; z < DungeonGenerator.CELL_SIZE; z++) {
                 level.setBlock(origin.offset(x, 0, z), Blocks.STONE.defaultBlockState(), 3);
@@ -580,7 +578,7 @@ public final class DungeonGameTests {
             }
         }
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        player.setPos(center.getX() + 4.5D, center.getY() + 1.0D, center.getZ() + 4.5D);
+        player.setPos(center.getX() + 0.5D, center.getY() + 1.0D, center.getZ() + 0.5D);
         for (BlockPos pos : List.of(center.offset(1, 1, 1), center.offset(2, 1, 2), center.offset(3, 1, 3))) {
             Mob existing = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
             helper.assertTrue(existing != null, "The three center-room cap mobs must spawn for the fixture.");
@@ -594,10 +592,10 @@ public final class DungeonGameTests {
         int centerCount = DungeonMobService.countMobsInRoomForGameTest(level, center, DungeonGenerator.CELL_SIZE);
         int eastCount = DungeonMobService.countMobsInRoomForGameTest(level, east, DungeonGenerator.CELL_SIZE);
         int southCount = DungeonMobService.countMobsInRoomForGameTest(level, south, DungeonGenerator.CELL_SIZE);
-        helper.assertTrue(centerCount == 3 && spawned >= 1 && spawned <= 3,
-                "A full center room must spill spawn attempts instead of exceeding its local cap.");
-        helper.assertTrue(eastCount + southCount == spawned && eastCount <= 2 && southCount <= 2,
-                "Overflow mobs must be placed in valid orthogonal neighboring rooms within their two-mob local caps.");
+        helper.assertTrue(centerCount == 3 && spawned >= 1 && spawned <= 2,
+                "A full center room must spill spawn attempts without exceeding the two available cardinal-room slots.");
+        helper.assertTrue(eastCount + southCount == spawned && eastCount <= 1 && southCount <= 1,
+                "Overflow mobs must respect the one-mob cap in each orthogonal neighboring room.");
         helper.succeed();
     }
 
@@ -773,10 +771,10 @@ public final class DungeonGameTests {
         helper.assertTrue(progress.level() == 1 && progress.points() == 4
                         && progress.traveledBlocks() == 37.0D && data.getDepth(second) == 1,
                 "Kill-earned points must remain personal and preserve the independent travel meter.");
-        progress = DungeonProgressionService.addKillPointsForGameTest(dungeon, first, 1);
+        progress = DungeonProgressionService.addKillPointsForGameTest(dungeon, first, 4);
         helper.assertTrue(progress.level() == 2 && progress.points() == 0
                         && progress.traveledBlocks() == 37.0D && data.getDepth(second) == 1,
-                "Five total Depth Points must level up only the credited player without resetting travel progress.");
+                "Eight total Depth Points must level up only the credited player without resetting travel progress.");
         helper.succeed();
     }
 
@@ -1158,42 +1156,47 @@ public final class DungeonGameTests {
                 "The shield guard AI must begin using the offhand Shield when a target is in guard range: "
                         + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
 
-        for (int tick = 0; tick < 39; tick++) zombie.tick();
-        DungeonMobService.tickShieldGuardForGameTest(zombie);
-        helper.assertTrue(zombie.isBlocking() && zombie.getUseItem().is(Items.SHIELD),
-                "The Shield must become an active block during its two-second guard window: "
-                        + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
-        float healthBefore = zombie.getHealth();
-        attacker.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_AXE));
-        zombie.hurt(level.damageSources().playerAttack(attacker), 5.0F);
-        helper.assertTrue(zombie.getHealth() == healthBefore && !zombie.isUsingItem(),
-                "A frontal axe hit must be blocked and then disable the Shield guard: "
-                        + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie)
-                        + ", attackerPos=" + attacker.position() + ", mobPos=" + zombie.position());
-        DungeonMobService.tickShieldGuardForGameTest(zombie);
-        helper.assertTrue(!zombie.isUsingItem(),
-                "An axe break must prevent the mob from immediately raising its Shield again.");
-        for (int tick = 0; tick < 121; tick++) zombie.tick();
-        DungeonMobService.tickShieldGuardForGameTest(zombie);
-        helper.assertTrue(zombie.isUsingItem() && zombie.getUseItem().is(Items.SHIELD),
-                "The Shield guard may resume after its axe-disable duration expires.");
+        helper.runAfterDelay(39, () -> {
+            DungeonMobService.tickShieldGuardForGameTest(zombie);
+            helper.assertTrue(zombie.isBlocking() && zombie.getUseItem().is(Items.SHIELD),
+                    "The Shield must become an active block during its two-second guard window: "
+                            + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
+            float healthBefore = zombie.getHealth();
+            attacker.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_AXE));
+            zombie.hurt(level.damageSources().playerAttack(attacker), 5.0F);
+            helper.assertTrue(zombie.getHealth() == healthBefore && !zombie.isUsingItem(),
+                    "A frontal axe hit must be blocked and then disable the Shield guard: "
+                            + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie)
+                            + ", attackerPos=" + attacker.position() + ", mobPos=" + zombie.position());
+            DungeonMobService.tickShieldGuardForGameTest(zombie);
+            helper.assertTrue(!zombie.isUsingItem(),
+                    "An axe break must prevent the mob from immediately raising its Shield again.");
 
-        Mob skeleton = EntityTypes.SKELETON.spawn(level, pos.offset(3, 0, 0),
-                net.minecraft.world.entity.EntitySpawnReason.EVENT);
-        helper.assertTrue(skeleton != null, "The ranged Skeleton fixture must spawn.");
-        DungeonMobService.applyTraitForGameTest(skeleton, "BRUTAL");
-        DungeonMobService.equipRoleGearForGameTest(skeleton, 3, "EPIC", level.getRandom());
-        helper.assertTrue(skeleton.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.BOW),
-                "Skeleton-family mobs must keep their vanilla Bow attack path for Brutal ranged profiles.");
+            // Let the actual server tick advance Mob.tickCount through the five-second disable window.
+            helper.runAfterDelay(121, () -> {
+                DungeonMobService.tickShieldGuardForGameTest(zombie);
+                helper.assertTrue(zombie.isUsingItem() && zombie.getUseItem().is(Items.SHIELD),
+                        "The Shield guard may resume after its axe-disable duration expires: "
+                                + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
 
-        Mob spider = EntityTypes.SPIDER.spawn(level, pos.offset(3, 0, 0),
-                net.minecraft.world.entity.EntitySpawnReason.EVENT);
-        helper.assertTrue(spider != null, "The Spider fixture must spawn.");
-        DungeonMobService.applyTraitForGameTest(spider, "RESILIENT");
-        DungeonMobService.equipRoleGearForGameTest(spider, 3, "EPIC", level.getRandom());
-        helper.assertTrue(!spider.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD),
-                "Spider-family profiles must not receive a Shield without an authored blocking profile.");
-        helper.succeed();
+                Mob skeleton = EntityTypes.SKELETON.spawn(level, pos.offset(3, 0, 0),
+                        net.minecraft.world.entity.EntitySpawnReason.EVENT);
+                helper.assertTrue(skeleton != null, "The ranged Skeleton fixture must spawn.");
+                DungeonMobService.applyTraitForGameTest(skeleton, "BRUTAL");
+                DungeonMobService.equipRoleGearForGameTest(skeleton, 3, "EPIC", level.getRandom());
+                helper.assertTrue(skeleton.getItemBySlot(EquipmentSlot.MAINHAND).is(Items.BOW),
+                        "Skeleton-family mobs must keep their vanilla Bow attack path for Brutal ranged profiles.");
+
+                Mob spider = EntityTypes.SPIDER.spawn(level, pos.offset(3, 0, 0),
+                        net.minecraft.world.entity.EntitySpawnReason.EVENT);
+                helper.assertTrue(spider != null, "The Spider fixture must spawn.");
+                DungeonMobService.applyTraitForGameTest(spider, "RESILIENT");
+                DungeonMobService.equipRoleGearForGameTest(spider, 3, "EPIC", level.getRandom());
+                helper.assertTrue(!spider.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD),
+                        "Spider-family profiles must not receive a Shield without an authored blocking profile.");
+                helper.succeed();
+            });
+        });
     }
 
     @GameTest
