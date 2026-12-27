@@ -535,7 +535,9 @@ public final class DungeonGameTests {
 
     @GameTest
     public void dungeonDepthPersistsPerPlayerAndMarketplaceHooksUpdateIt(GameTestHelper helper) {
-        DungeonSavedData data = DungeonSavedData.get(helper.getLevel());
+        ServerLevel dungeon = helper.getLevel().getServer().getLevel(DungeonDimensions.DUNGEON);
+        helper.assertTrue(dungeon != null, "The Dungeon ServerLevel must be available for persisted Depth data.");
+        DungeonSavedData data = DungeonSavedData.get(dungeon);
         UUID first = UUID.randomUUID(), second = UUID.randomUUID();
         helper.assertTrue(data.getDepth(first) == 1 && data.getDepth(second) == 1,
                 "Each player must start with independent Depth 1.");
@@ -550,7 +552,8 @@ public final class DungeonGameTests {
     @GameTest
     public void dungeonDepthMarketplaceHookAndPersonalBossBarRefresh(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        ServerLevel dungeon = helper.getLevel();
+        ServerLevel dungeon = helper.getLevel().getServer().getLevel(DungeonDimensions.DUNGEON);
+        helper.assertTrue(dungeon != null, "The Dungeon ServerLevel must be available to Marketplace hooks.");
         UUID id = player.getUUID();
         helper.assertTrue(DungeonProgressionService.setDepth(dungeon, id, 7),
                 "Marketplace must be able to set this player's persisted Dungeon Depth.");
