@@ -1502,7 +1502,7 @@ public final class DungeonGameTests {
 
             // GameTest fixtures do not advance this mob's entity tick counter reliably;
             // advance it to the exact cooldown boundary before checking the resumed guard.
-            zombie.tickCount = 100;
+            zombie.tickCount = 240;
             zombie.setNoAi(true);
             zombie.setTarget(activeGuardTarget);
             zombie.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
