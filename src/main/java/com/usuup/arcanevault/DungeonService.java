@@ -21,6 +21,7 @@ import java.util.Set;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.List;
 
 /** Operator access to the procedural Dungeon dimension. */
 public final class DungeonService {
@@ -110,7 +111,14 @@ public final class DungeonService {
     }
 
     private static boolean isEntryStateClean(ServerLevel dungeon) {
-        if (DungeonResetService.isResetting(dungeon) || DungeonGenerationQueue.hasActiveBuilder(dungeon)) return false;
+        return isEntryStateClean(dungeon, dungeon == null ? List.of() : dungeon.players());
+    }
+
+    private static boolean isEntryStateClean(ServerLevel dungeon, List<ServerPlayer> players) {
+        if (dungeon == null || DungeonResetService.isResetting(dungeon)
+                || DungeonGenerationQueue.isResetLocked(dungeon)
+                || DungeonGenerationQueue.hasActiveBuilder(dungeon)
+                || DungeonGenerationQueue.hasReadyPendingWork(dungeon, players)) return false;
         if (!DungeonGenerator.ensureStaticSpawnRoom(dungeon)) return false;
         return DungeonMobService.auditInitialSpawnArea(dungeon);
     }
@@ -118,6 +126,16 @@ public final class DungeonService {
     static boolean isEntryStateCleanForGameTest(ServerLevel dungeon) {
         return isEntryStateClean(dungeon);
     }
+
+    static boolean isEntryStateCleanForGameTest(ServerLevel dungeon, List<ServerPlayer> players) {
+        return isEntryStateClean(dungeon, players);
+    }
+
+    static void beginCheckingForGameTest(ServerPlayer player, ServerLevel dungeon, BlockPos spawn) {
+        beginChecking(player, dungeon, spawn);
+    }
+
+    static int entryCheckTicksForGameTest() { return ENTRY_CHECK_TICKS; }
 
     private static void beginChecking(ServerPlayer player, ServerLevel dungeon, BlockPos spawn) {
         if (player == null || dungeon == null || spawn == null) return;

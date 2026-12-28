@@ -48,6 +48,18 @@ public final class DungeonGenerationQueue {
     static void tick(MinecraftServer server) {
         ServerLevel level = server.getLevel(DungeonDimensions.DUNGEON);
         if (level == null) return;
+        List<ServerPlayer> players = server.getPlayerList().getPlayers().stream()
+                .filter(player -> player.isAlive() && player.level().dimension().equals(DungeonDimensions.DUNGEON))
+                .toList();
+        tick(level, players, true);
+    }
+
+    static void tickForGameTest(ServerLevel level, List<ServerPlayer> players) {
+        tick(level, players, false);
+    }
+
+    private static void tick(ServerLevel level, List<ServerPlayer> players, boolean discoverPlayers) {
+        if (level == null || players == null || players.isEmpty()) return;
         QueueState queue = state(level);
         DungeonSavedData saved = DungeonSavedData.get(level);
         long sessionId = saved.sessionId();
@@ -62,13 +74,7 @@ public final class DungeonGenerationQueue {
             queue.lastDiscoveryChunk.clear();
         }
 
-        List<ServerPlayer> players = server.getPlayerList().getPlayers().stream()
-                .filter(player -> player.isAlive() && player.level().dimension().equals(DungeonDimensions.DUNGEON)
-                        && !DungeonService.isChecking(player))
-                .toList();
-        if (players.isEmpty()) return;
-
-        discoverPlayerRadius(level, players, sessionId, queue);
+        if (discoverPlayers) discoverPlayerRadius(level, players, sessionId, queue);
         pruneOutOfRange(queue, players, sessionId);
         if (queue.active != null && queue.active.sessionId() != sessionId) {
             markGroupStale(saved, queue.active);
@@ -264,8 +270,23 @@ public final class DungeonGenerationQueue {
         queue.observedSessionId = saved.sessionId();
         queue.lastDiscoveryChunk.clear();
     }
-    static boolean isResetLockedForGameTest(ServerLevel level) { return state(level).resetLocked; }
-    static boolean hasActiveBuilder(ServerLevel level) { return state(level).active != null; }
+    static boolean isResetLocked(ServerLevel level) { return level != null && state(level).resetLocked; }
+    static boolean isResetLockedForGameTest(ServerLevel level) { return isResetLocked(level); }
+    static boolean hasActiveBuilder(ServerLevel level) { return level != null && state(level).active != null; }
+
+    static boolean hasReadyPendingWork(ServerLevel level, List<ServerPlayer> players) {
+        if (level == null || players == null || players.isEmpty()) return false;
+        long sessionId = DungeonSavedData.get(level).sessionId();
+        for (PendingGroup group : state(level).pending.values()) {
+            if (group.sessionId() == sessionId && withinRadius(group.x(), group.z(), players)
+                    && DungeonGenerator.allChunksLoaded(level, group.x(), group.z())) return true;
+        }
+        return false;
+    }
+
+    static boolean hasReadyPendingWorkForGameTest(ServerLevel level, List<ServerPlayer> players) {
+        return hasReadyPendingWork(level, players);
+    }
 
     private static void markGroupStale(DungeonSavedData saved, GroupWork group) {
         for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++)

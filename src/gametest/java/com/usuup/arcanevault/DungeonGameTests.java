@@ -1122,6 +1122,50 @@ public final class DungeonGameTests {
     }
 
     @GameTest
+    public void dungeonCheckingProcessesLoadedStaleGroupsBeforeEntryCompletes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        helper.assertTrue(DungeonGenerator.ensureStaticSpawnRoom(level),
+                "The permanent spawn core must be ready before Checking starts.");
+        loadGroupChunks(level, 4, 4);
+        DungeonGenerationQueue.clearForGameTest(level);
+
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        DungeonService.beginCheckingForGameTest(player, level, new BlockPos(0, 64, 0));
+        List<ServerPlayer> players = List.of(player);
+        helper.assertTrue(DungeonService.isChecking(player),
+                "The player must remain in Checking while stale loaded rooms are regenerated.");
+        helper.assertTrue(DungeonService.entryCheckTicksForGameTest() == 600,
+                "The minimum Checking duration must remain thirty seconds.");
+
+        helper.assertTrue(DungeonGenerationQueue.enqueueForGameTest(level, 4, 4, false)
+                        && DungeonGenerationQueue.hasReadyPendingWorkForGameTest(level, players),
+                "A stale group whose complete footprint is already loaded must be recognized as ready work.");
+        helper.assertTrue(DungeonGenerationQueue.enqueueForGameTest(level, 20, 20, false)
+                        && !DungeonGenerator.allChunksLoaded(level, 20, 20),
+                "An unloaded stale group must remain queued without force-loading its footprint.");
+        helper.assertTrue(!DungeonService.isEntryStateCleanForGameTest(level, players),
+                "Checking must not release the player while a loaded stale group is waiting to be regenerated.");
+
+        for (int tick = 0; tick < 100; tick++) {
+            DungeonGenerationQueue.tickForGameTest(level, players);
+            if (!DungeonGenerationQueue.hasActiveBuilder(level)
+                    && !DungeonGenerationQueue.hasReadyPendingWorkForGameTest(level, players)) break;
+        }
+        helper.assertTrue(!DungeonGenerationQueue.hasActiveBuilder(level)
+                        && !DungeonGenerationQueue.hasReadyPendingWorkForGameTest(level, players),
+                "The bounded queue must finish loaded stale groups before Checking can complete.");
+        helper.assertTrue(DungeonGenerationQueue.hasPendingForGameTest(level, 20, 20)
+                        && !DungeonGenerator.allChunksLoaded(level, 20, 20),
+                "Unloaded stale groups must remain lazy and must not block Checking.");
+        helper.assertTrue(DungeonService.isEntryStateCleanForGameTest(level, players),
+                "Entry may pass only after reset, loaded generation, spawn entities, and container loot are clean.");
+        helper.assertTrue(DungeonService.isChecking(player),
+                "Finishing room generation must not bypass the fixed 30-second entry timer.");
+        DungeonGenerationQueue.clearForGameTest(level);
+        helper.succeed();
+    }
+
+    @GameTest
     public void dungeonMobSnapshotsAreReusedWithinTheSameServerTick(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         DungeonMobService.clearSnapshotCacheForGameTest(level);
