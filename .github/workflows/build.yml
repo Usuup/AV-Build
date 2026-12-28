@@ -318,7 +318,11 @@ jobs:
             test -s "src/main/resources/data/arcanevault/structure/dungeon/18x9x18/${room}.nbt"
             grep -Fq "new RoomOption(\"${room}\", 0)" "$GENERATOR"
           done
-          test "$(find src/main/resources/data/arcanevault/structure/dungeon -type f -name '*.nbt' | wc -l)" -eq 36
+          test -s "src/main/resources/data/arcanevault/structure/dungeon/9x27x9/vertical_watchtower.nbt"
+          grep -Fq 'new RoomOption("vertical_watchtower", 0)' "$GENERATOR"
+          grep -Fq 'verticalRoomTemplatesAreRegisteredWithZeroWeightForGameTest' "$GENERATOR"
+          grep -Fq 'dungeonVerticalRoomGenerationAndCellResetUseTheFullTwentySevenBlockHeight' "$TESTS"
+          test "$(find src/main/resources/data/arcanevault/structure/dungeon -type f -name '*.nbt' | wc -l)" -eq 37
           grep -Fq 'LARGE_ROOM_CHANCE = 0.08F' "$GENERATOR"
           grep -Fq 'DungeonMobService.spawnRoomMobs' "$GENERATOR"
           grep -Fq 'effectiveLevelForGroup' "$GENERATOR"
