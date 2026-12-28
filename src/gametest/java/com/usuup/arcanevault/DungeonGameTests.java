@@ -1380,7 +1380,6 @@ public final class DungeonGameTests {
         helper.assertTrue(zombie != null && guardTarget != null,
                 "The resilient Zombie and hostile guard target must spawn.");
         guardTarget.setNoAi(true);
-        guardTarget.setInvulnerable(true);
         guardTarget.setPersistenceRequired();
         guardTarget.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
         attacker.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
