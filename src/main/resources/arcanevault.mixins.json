@@ -24,6 +24,7 @@
     "HopperBlockEntityClumpMixin",
     "LivingEntityOathboundDeathMixin",
     "LivingEntityDeathDropCaptureMixin",
+    "LivingEntityTotemProtectionInvoker",
     "ExperienceOrbLeylineMixin",
     "MobExperienceRewardMixin",
     "MobExperienceRewardAccessor",

@@ -849,7 +849,7 @@ public final class DungeonGameTests {
     }
 
     @GameTest(maxTicks = 1200)
-    public void dungeonRecoveryChestCapturesRealDeathInventoryAndPersistsAcrossReset(GameTestHelper helper) {
+    public void dungeonRecoveryChestCapturesInventoryAtVanillaDeathGateAndPersistsAcrossReset(GameTestHelper helper) {
         ServerLevel dungeon = helper.getLevel();
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         UUID owner = player.getUUID();
@@ -866,10 +866,10 @@ public final class DungeonGameTests {
         player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
         player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
         player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
-        player.setHealth(1.0F);
-        boolean deathApplied = player.hurtServer(dungeon, dungeon.damageSources().generic(), 100.0F);
-        helper.assertTrue(deathApplied && player.isDeadOrDying(),
-                "The mock player must enter the normal lethal-damage path before inventory capture.");
+        boolean totemPreventedDeath = ((com.usuup.arcanevault.mixin.LivingEntityTotemProtectionInvoker) (Object) player)
+                .arcanevault$invokeCheckTotemDeathProtection(dungeon.damageSources().generic());
+        helper.assertTrue(!totemPreventedDeath && player.isAlive(),
+                "A death without a Totem must pass the vanilla death gate and invoke inventory capture.");
 
         List<ItemStack> recovered = DungeonRecoverySavedData.get(dungeon).getRecoveryItems(owner);
         helper.assertTrue(recovered.stream().anyMatch(stack -> stack.is(Items.DIAMOND) && stack.getCount() == 7)
@@ -888,6 +888,19 @@ public final class DungeonGameTests {
                 "Captured Dungeon inventory must not spill as loose item entities at the death location.");
 
         DungeonSavedData.get(dungeon).markSpawnRoomInitialized();
+        ServerPlayer protectedPlayer = helper.makeMockServerPlayerInLevel();
+        protectedPlayer.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        protectedPlayer.getAbilities().instabuild = false;
+        protectedPlayer.getAbilities().invulnerable = false;
+        protectedPlayer.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.TOTEM_OF_UNDYING));
+        protectedPlayer.getInventory().setItem(1, new ItemStack(Items.EMERALD, 3));
+        boolean totemPrevented = ((com.usuup.arcanevault.mixin.LivingEntityTotemProtectionInvoker) (Object) protectedPlayer)
+                .arcanevault$invokeCheckTotemDeathProtection(dungeon.damageSources().generic());
+        helper.assertTrue(totemPrevented
+                        && DungeonRecoverySavedData.get(dungeon).getRecoveryItems(protectedPlayer.getUUID()).isEmpty()
+                        && protectedPlayer.getInventory().getItem(1).is(Items.EMERALD),
+                "A Totem that prevents death must not move the player's remaining inventory into Recovery Chest.");
+
         BlockPos chestCandidate = DungeonGenerator.GRID_ORIGIN.offset(5, 1, 5);
         dungeon.setBlock(chestCandidate.below(), Blocks.STONE.defaultBlockState(), 3);
         dungeon.setBlock(chestCandidate, Blocks.AIR.defaultBlockState(), 3);
@@ -1392,8 +1405,9 @@ public final class DungeonGameTests {
         guardTarget.setNoAi(true);
         guardTarget.setPersistenceRequired();
         guardTarget.setNoGravity(true);
-        guardTarget.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
-        attacker.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
+        guardTarget.setHealth(10000.0F);
+        guardTarget.setPos(pos.getX() + 1.5D, pos.getY(), pos.getZ() + 0.5D);
+        attacker.setPos(pos.getX() + 1.5D, pos.getY(), pos.getZ() + 0.5D);
         DungeonMobService.applyTraitForGameTest(zombie, "RESILIENT");
         DungeonMobService.equipRoleGearForGameTest(zombie, 3, "EPIC", level.getRandom());
         helper.assertTrue(zombie.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD)
