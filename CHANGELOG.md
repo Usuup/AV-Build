@@ -3,7 +3,7 @@
 - Correct the personal Dungeon Boss Bar labels to show Depth Points to Next Depth and Exploration Distance with the approved exact wording.
 - Enforce a 24-block mob-free safe zone around every living Dungeon player and the initial spawn; existing mobs are discarded if they enter either protected area, and spawn candidates are rejected there.
 - Add GameTest coverage for clearing existing mobs from the player and initial-spawn safe zones.
-- Make Checking Dungeon a real clean-state gate: after the 30-second minimum, it keeps retrying while reset/generation is active and audits the permanent spawn structure, containers, mobs, and dropped items. Apply the same gate to direct dimension-change and respawn entry paths.
+- Make Checking Dungeon a real clean-state gate: after the 30-second minimum, it keeps retrying while reset/generation is active and audits the permanent spawn structure, containers, mobs, and dropped items. Apply the same gate to command, respawn, and automatically detected dimension-entry paths; untracked arrivals receive a safe Overworld-spawn return location.
 - Add GameTest coverage for dirty spawn cleanup and the generation-idle release condition.
 - Extend the dark-green Dungeon fog to an 80-block end distance (approximately five chunks).
 - Raise Dungeon dimension ambient light from 0.0 to 0.04 while retaining its dark atmosphere.

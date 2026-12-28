@@ -4,7 +4,6 @@ import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
@@ -40,17 +39,6 @@ public final class DungeonService {
         CommandRegistrationCallback.EVENT.register((dispatcher, buildContext, selection) ->
                 registerCommands(dispatcher));
         ServerTickEvents.END_SERVER_TICK.register(DungeonService::tickEntryChecks);
-        ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) -> {
-            if (!destination.dimension().equals(DungeonDimensions.DUNGEON)) return;
-            DungeonSavedData saved = DungeonSavedData.get(destination);
-            if (!saved.hasReturnLocation(player.getUUID())) {
-                BlockPos returnSpawn = origin.getSharedSpawnPos();
-                saved.putReturnLocation(player.getUUID(), new DungeonSavedData.ReturnLocation(
-                        origin.dimension().identifier().toString(), returnSpawn.getX() + 0.5D,
-                        returnSpawn.getY(), returnSpawn.getZ() + 0.5D, player.getYRot(), player.getXRot()));
-            }
-            beginChecking(player, destination, ensureArrivalPlatform(destination));
-        });
     }
 
     static boolean isChecking(ServerPlayer player) {
@@ -58,6 +46,21 @@ public final class DungeonService {
     }
 
     private static void tickEntryChecks(MinecraftServer server) {
+        ServerLevel dungeonLevel = server.getLevel(DungeonDimensions.DUNGEON);
+        if (dungeonLevel != null) {
+            DungeonSavedData saved = DungeonSavedData.get(dungeonLevel);
+            ServerLevel overworld = server.overworld();
+            for (ServerPlayer candidate : dungeonLevel.players()) {
+                UUID candidateId = candidate.getUUID();
+                if (!CHECKING_PLAYERS.containsKey(candidateId) && !saved.hasReturnLocation(candidateId)) {
+                    BlockPos fallback = overworld.getSharedSpawnPos();
+                    saved.putReturnLocation(candidateId, new DungeonSavedData.ReturnLocation(
+                            overworld.dimension().identifier().toString(), fallback.getX() + 0.5D,
+                            fallback.getY(), fallback.getZ() + 0.5D, candidate.getYRot(), candidate.getXRot()));
+                    beginChecking(candidate, dungeonLevel, ensureArrivalPlatform(dungeonLevel));
+                }
+            }
+        }
         for (UUID id : new java.util.ArrayList<>(CHECKING_PLAYERS.keySet())) {
             ServerPlayer player = server.getPlayerList().getPlayer(id);
             if (player == null || !player.isAlive()
