@@ -111,7 +111,7 @@ public final class DungeonGameTests {
                     "Vertical Dungeon room must occupy exactly 9x27x9 blocks: " + name);
         }
         helper.assertTrue(DungeonGenerator.verticalRoomTemplatesAreRegisteredWithZeroWeightForGameTest(),
-                "A83 vertical rooms must remain registered with zero selection weight until the separate spawn-weight task.");
+                "The vertical Watchtower must retain its zero direct weight while belonging to the weighted Arch variant pool.");
         for (String name : DungeonGenerator.largeRoomNamesForGameTest()) {
             StructureTemplate template = manager.get(Identifier.fromNamespaceAndPath(
                     ArcaneVault.MOD_ID, "dungeon/18x9x18/" + name)).orElse(null);
@@ -121,10 +121,11 @@ public final class DungeonGameTests {
                     "Unexpected dimensions for 18x9x18 Dungeon room: " + name);
         }
         helper.assertTrue(DungeonGenerator.smallRoomNamesForGameTest().size()
-                        + DungeonGenerator.largeRoomNamesForGameTest().size() == 36,
-                "All 16 original and 20 added Dungeon NBT templates must remain registered.");
+                        + DungeonGenerator.largeRoomNamesForGameTest().size()
+                        + DungeonGenerator.verticalRoomNamesForGameTest().size() == 37,
+                "All 16 original, 20 additional, and one vertical Dungeon NBT template must remain registered.");
         helper.assertTrue(DungeonGenerator.newRoomTemplatesAreRegisteredWithZeroWeightForGameTest(),
-                "All 20 A82 templates must remain unweighted until the dedicated spawn-weight task.");
+                "All 20 A82 templates must remain registered as zero-weight direct fallbacks and be reachable through category variant pools.");
         helper.succeed();
     }
 
@@ -203,6 +204,47 @@ public final class DungeonGameTests {
                 "Market Room remains in the NBT set but is not selected by the approved distribution.");
         helper.assertTrue(DungeonGenerator.totalRoomChancePercentForGameTest() == 100,
                 "All room selection chances, including Large Rooms, must total exactly 100%.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonNewRoomVariantsAreSelectableWithinApprovedCategoryWeights(GameTestHelper helper) {
+        RandomSource smallRandom = RandomSource.create(0xA84L);
+        for (String category : List.of("arch_room", "house_room", "pillar_room", "tree_room", "well_room")) {
+            List<String> variants = DungeonGenerator.smallRoomVariantsForGameTest(category);
+            Set<String> selected = new java.util.HashSet<>();
+            for (int i = 0; i < 2048; i++) {
+                selected.add(DungeonGenerator.chooseSmallRoomVariantForGameTest(category, smallRandom));
+            }
+            double chanceTotal = variants.stream()
+                    .mapToDouble(DungeonGenerator::smallRoomVariantChancePercentForGameTest).sum();
+            helper.assertTrue(selected.containsAll(variants),
+                    "Every authored small-room variant must be reachable from category " + category
+                            + "; selected=" + selected + ", variants=" + variants);
+            helper.assertTrue(Math.abs(chanceTotal - DungeonGenerator.roomChancePercentForGameTest(category)) < 0.000001D,
+                    "Small-room variants must preserve the approved category chance for " + category);
+        }
+
+        RandomSource largeRandom = RandomSource.create(0xA84BEEFL);
+        for (String category : List.of("execution_room", "meeting_room")) {
+            List<String> variants = DungeonGenerator.largeRoomVariantsForGameTest(category);
+            Set<String> selected = new java.util.HashSet<>();
+            for (int i = 0; i < 2048; i++) {
+                selected.add(DungeonGenerator.chooseLargeRoomVariantForGameTest(category, largeRandom));
+            }
+            double chanceTotal = variants.stream()
+                    .mapToDouble(DungeonGenerator::largeRoomVariantChancePercentForGameTest).sum();
+            helper.assertTrue(selected.containsAll(variants),
+                    "Every authored Large Room variant must be reachable from category " + category
+                            + "; selected=" + selected + ", variants=" + variants);
+            helper.assertTrue(Math.abs(chanceTotal - DungeonGenerator.roomChancePercentForGameTest(category)) < 0.000001D,
+                    "Large-room variants must preserve the approved 4% category chance for " + category);
+        }
+        helper.assertTrue(DungeonGenerator.smallRoomVariantChancePercentForGameTest("vertical_watchtower") > 0.0D
+                        && DungeonGenerator.largeRoomVariantChancePercentForGameTest("grand_hall_room") > 0.0D
+                        && DungeonGenerator.largeRoomVariantChancePercentForGameTest("ritual_chamber_room") > 0.0D
+                        && DungeonGenerator.largeRoomVariantChancePercentForGameTest("market_room") == 0.0D,
+                "Vertical, new Large Room, and excluded Market Room chances must match their category policy.");
         helper.succeed();
     }
 

@@ -259,7 +259,9 @@ public final class DungeonGenerator {
             }
             large = !touchesSpawnCore(anchorX, anchorZ) && random.nextFloat() < LARGE_ROOM_CHANCE;
             if (large) {
-                addPlan(manager, roomId("18x9x18", chooseRoom(LARGE_ROOMS, random)), origin, LARGE_SIZE, true, randomRotation(random));
+                String largeCategory = chooseRoom(LARGE_ROOMS, random);
+                String room = chooseLargeRoomVariant(largeCategory, random);
+                addPlan(manager, roomId("18x9x18", room), origin, LARGE_SIZE, true, randomRotation(random));
             } else {
                 for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) {
                     int x = anchorX + dx, z = anchorZ + dz;
@@ -273,9 +275,8 @@ public final class DungeonGenerator {
                         room = forcedVerticalRoomName;
                         forcedVerticalRoomUsed = true;
                     } else {
-                        List<RoomOption> options = new ArrayList<>(SMALL_ROOMS);
-                        options.addAll(VERTICAL_SMALL_ROOMS);
-                        room = chooseRoom(options, cellRandom);
+                        String category = chooseRoom(SMALL_ROOMS, cellRandom);
+                        room = chooseSmallRoomVariant(category, cellRandom);
                     }
                     String folder = isVerticalSmallRoom(room) ? "9x27x9" : "9x9x9";
                     addPlan(manager, roomId(folder, room), cellOrigin(GRID_ORIGIN, x, z), CELL_SIZE, true,
@@ -456,6 +457,37 @@ public final class DungeonGenerator {
         return options.get(options.size() - 1).path();
     }
 
+    private static List<String> smallRoomVariants(String category) {
+        return switch (category) {
+            case "arch_room" -> List.of("arch_room", "crypt_room", "watch_room", "shrine_room",
+                    "prison_room", "vertical_watchtower");
+            case "house_room" -> List.of("house_room", "greenhouse_room", "workshop_room",
+                    "library_room", "archive_room");
+            case "pillar_room" -> List.of("pillar_room", "forge_room", "armory_room", "redstone_room", "mine_room");
+            case "tree_room" -> List.of("tree_room", "mushroom_room");
+            case "well_room" -> List.of("well_room", "fountain_room", "crystal_room", "alchemy_room");
+            default -> List.of(category);
+        };
+    }
+
+    private static List<String> largeRoomVariants(String category) {
+        return switch (category) {
+            case "execution_room" -> List.of("execution_room", "barracks_room", "ritual_chamber_room");
+            case "meeting_room" -> List.of("meeting_room", "grand_hall_room", "library_hall_room");
+            default -> List.of(category);
+        };
+    }
+
+    private static String chooseSmallRoomVariant(String category, RandomSource random) {
+        List<String> variants = smallRoomVariants(category);
+        return variants.get(random.nextInt(variants.size()));
+    }
+
+    private static String chooseLargeRoomVariant(String category, RandomSource random) {
+        List<String> variants = largeRoomVariants(category);
+        return variants.get(random.nextInt(variants.size()));
+    }
+
     private static Identifier roomId(String size, String room) {
         return Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon/" + size + "/" + room);
     }
@@ -463,9 +495,13 @@ public final class DungeonGenerator {
     static boolean newRoomTemplatesAreRegisteredWithZeroWeightForGameTest() {
         return NEW_SMALL_ROOM_TEMPLATES.size() == 16 && NEW_LARGE_ROOM_TEMPLATES.size() == 4
                 && NEW_SMALL_ROOM_TEMPLATES.stream().allMatch(name -> SMALL_ROOMS.stream()
-                    .anyMatch(room -> room.path().equals(name) && room.weight() == 0))
+                    .anyMatch(room -> room.path().equals(name) && room.weight() == 0)
+                    && List.of("arch_room", "house_room", "pillar_room", "tree_room", "well_room")
+                        .stream().anyMatch(category -> smallRoomVariants(category).contains(name)))
                 && NEW_LARGE_ROOM_TEMPLATES.stream().allMatch(name -> LARGE_ROOMS.stream()
-                    .anyMatch(room -> room.path().equals(name) && room.weight() == 0));
+                    .anyMatch(room -> room.path().equals(name) && room.weight() == 0)
+                    && List.of("execution_room", "meeting_room")
+                        .stream().anyMatch(category -> largeRoomVariants(category).contains(name)));
     }
 
     private static int fillContainer(ServerLevel level, Container container, BlockPos pos, RandomSource random,
@@ -789,10 +825,36 @@ public final class DungeonGenerator {
     static List<String> verticalRoomNamesForGameTest() { return VERTICAL_SMALL_ROOMS.stream().map(RoomOption::path).toList(); }
     static List<String> largeRoomNamesForGameTest() { return LARGE_ROOMS.stream().map(RoomOption::path).toList(); }
     static boolean verticalRoomTemplatesAreRegisteredWithZeroWeightForGameTest() {
-        return VERTICAL_SMALL_ROOMS.size() == 1 && VERTICAL_SMALL_ROOMS.stream().allMatch(room -> room.weight() == 0);
+        return VERTICAL_SMALL_ROOMS.size() == 1 && VERTICAL_SMALL_ROOMS.stream().allMatch(room -> room.weight() == 0
+                && smallRoomVariants("arch_room").contains(room.path()));
     }
     private static boolean isVerticalSmallRoom(String name) {
         return VERTICAL_SMALL_ROOMS.stream().anyMatch(room -> room.path().equals(name));
+    }
+    static List<String> smallRoomVariantsForGameTest(String category) { return smallRoomVariants(category); }
+    static List<String> largeRoomVariantsForGameTest(String category) { return largeRoomVariants(category); }
+    static String chooseSmallRoomVariantForGameTest(String category, RandomSource random) {
+        return chooseSmallRoomVariant(category, random);
+    }
+    static String chooseLargeRoomVariantForGameTest(String category, RandomSource random) {
+        return chooseLargeRoomVariant(category, random);
+    }
+    static double smallRoomVariantChancePercentForGameTest(String roomName) {
+        for (RoomOption category : SMALL_ROOMS) {
+            List<String> variants = smallRoomVariants(category.path());
+            if (category.weight() > 0 && variants.contains(roomName)) return category.weight() / (double) variants.size();
+        }
+        return 0.0D;
+    }
+    static double largeRoomVariantChancePercentForGameTest(String roomName) {
+        int total = LARGE_ROOMS.stream().mapToInt(RoomOption::weight).sum();
+        for (RoomOption category : LARGE_ROOMS) {
+            List<String> variants = largeRoomVariants(category.path());
+            if (category.weight() > 0 && variants.contains(roomName)) {
+                return LARGE_ROOM_CHANCE * 100.0D * category.weight() / total / variants.size();
+            }
+        }
+        return 0.0D;
     }
     static int roomChancePercentForGameTest(String roomName) {
         for (RoomOption option : SMALL_ROOMS) if (option.path().equals(roomName)) return option.weight();

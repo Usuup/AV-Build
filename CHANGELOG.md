@@ -1,3 +1,11 @@
+## 3.0.0-A84 — Weighted room-template variant distribution (28 December 2026)
+
+- Activate all 20 A82 room templates through weighted category variant pools instead of leaving them unreachable at zero direct weight.
+- Preserve the approved category probabilities: Normal 60%; Arch 5%; House 4%; Pillar 4%; Tree 2%; Well 3%; Supply rooms 2% each; Ladder rooms 2% each; Large Room roll 8%, split evenly between Execution and Meeting categories at 4% each.
+- Distribute the 16 new small templates as variants within the existing Arch, House, Pillar, Tree, and Well categories; include the 9×27×9 vertical Watchtower in the Arch variant pool.
+- Distribute the 4 new large templates within the Execution and Meeting categories; retain Market Room at 0% and keep the permanent center/spawn core Normal.
+- Add deterministic GameTests proving every new variant is selectable and each category's summed variant chance remains equal to its approved probability.
+
 ## 3.0.0-A83 — Vertical UnboundDungeon rooms and full-height reset (28 December 2026)
 
 - Add an authored 9×9×27 vertical Watchtower room template with four-level landings, a climbable central scaffold shaft, barred openings, lighting, and intentional loot containers.
