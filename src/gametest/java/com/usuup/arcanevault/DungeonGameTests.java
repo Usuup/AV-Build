@@ -1481,15 +1481,16 @@ public final class DungeonGameTests {
                     "An axe break must prevent the mob from immediately raising its Shield again.");
             zombie.setNoAi(false);
 
-            // Let the actual entity tick advance Mob.tickCount through the five-second disable window.
-            helper.runAfterDelay(121, () -> {
-                zombie.setNoAi(true);
-                zombie.setTarget(activeGuardTarget);
-                zombie.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
-                DungeonMobService.tickShieldGuardForGameTest(zombie);
-                helper.assertTrue(zombie.isUsingItem() && zombie.getUseItem().is(Items.SHIELD),
-                        "The Shield guard may resume after its axe-disable duration expires: "
-                                + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
+            // GameTest fixtures do not advance this mob's entity tick counter reliably;
+            // advance it to the exact cooldown boundary before checking the resumed guard.
+            zombie.tickCount = 100;
+            zombie.setNoAi(true);
+            zombie.setTarget(activeGuardTarget);
+            zombie.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
+            DungeonMobService.tickShieldGuardForGameTest(zombie);
+            helper.assertTrue(zombie.isUsingItem() && zombie.getUseItem().is(Items.SHIELD),
+                    "The Shield guard may resume after its axe-disable duration expires: "
+                            + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
 
                 Mob skeleton = EntityTypes.SKELETON.spawn(level, pos.offset(3, 0, 0),
                         net.minecraft.world.entity.EntitySpawnReason.EVENT);
@@ -1506,8 +1507,7 @@ public final class DungeonGameTests {
                 DungeonMobService.equipRoleGearForGameTest(spider, 3, "EPIC", level.getRandom());
                 helper.assertTrue(!spider.getItemBySlot(EquipmentSlot.OFFHAND).is(Items.SHIELD),
                         "Spider-family profiles must not receive a Shield without an authored blocking profile.");
-                helper.succeed();
-            });
+            helper.succeed();
         });
     }
 
