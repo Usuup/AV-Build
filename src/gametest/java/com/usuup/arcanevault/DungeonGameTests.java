@@ -878,8 +878,12 @@ public final class DungeonGameTests {
                         && recovered.stream().anyMatch(stack -> stack.is(Items.SHIELD)),
                 "A real Dungeon death must preserve main inventory, equipped armor, and offhand contents.");
         boolean inventoryEmpty = true;
-        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+        for (int slot = 0; slot < Math.min(36, player.getInventory().getContainerSize()); slot++) {
             if (!player.getInventory().getItem(slot).isEmpty()) inventoryEmpty = false;
+        }
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+                EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND}) {
+            if (!player.getItemBySlot(slot).isEmpty()) inventoryEmpty = false;
         }
         helper.assertTrue(inventoryEmpty,
                 "Captured items must be removed before vanilla death drops can duplicate them.");
@@ -1397,11 +1401,12 @@ public final class DungeonGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
         ServerPlayer attacker = helper.makeMockServerPlayerInLevel();
-        Mob guardTarget = EntityTypes.IRON_GOLEM.spawn(level, pos.offset(0, 0, 1),
+        Mob guardTarget = EntityTypes.SPIDER.spawn(level, pos.offset(0, 0, 1),
                 net.minecraft.world.entity.EntitySpawnReason.EVENT);
         Mob zombie = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
         helper.assertTrue(zombie != null && guardTarget != null,
-                "The resilient Zombie and durable guard target must be available.");
+                "The resilient Zombie and hostile guard target must be available.");
+        DungeonMobService.unmarkDungeonMobForGameTest(guardTarget);
         guardTarget.setNoAi(true);
         guardTarget.setPersistenceRequired();
         guardTarget.setNoGravity(true);

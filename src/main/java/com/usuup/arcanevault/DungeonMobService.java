@@ -1250,6 +1250,7 @@ public final class DungeonMobService {
     }
     static void clearFriendlyDungeonTargetForGameTest(Mob mob) { clearFriendlyDungeonTarget(mob); }
     static void markDungeonMobForGameTest(Mob mob) { mob.addTag(APPLIED_TAG); }
+    static void unmarkDungeonMobForGameTest(Mob mob) { if (mob != null) mob.removeTag(APPLIED_TAG); }
     static void applyVenomousDamageForGameTest(LivingEntity victim, Entity causing, Entity direct,
                                                 float damageTaken, boolean blocked) {
         applyVenomousDamageEffect(victim, causing, direct, damageTaken, blocked);

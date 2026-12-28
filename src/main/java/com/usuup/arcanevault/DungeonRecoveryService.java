@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.SimpleMenuProvider;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
@@ -47,7 +48,7 @@ public final class DungeonRecoveryService {
         });
     }
 
-    /** Called from Player.dropEquipment after vanilla has committed to the death-drop path. */
+    /** Called after vanilla's Totem check confirms the player will enter the death-drop path. */
     public static boolean captureDeathInventory(ServerPlayer player, ServerLevel level) {
         if (player == null || level == null || player.level() != level
                 || !isRecoveryLevel(level)
@@ -55,18 +56,27 @@ public final class DungeonRecoveryService {
                 || level.getGameRules().get(GameRules.KEEP_INVENTORY)) return false;
 
         Inventory inventory = player.getInventory();
+        int mainInventorySlots = Math.min(36, inventory.getContainerSize());
+        EquipmentSlot[] equipmentSlots = {
+                EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.OFFHAND
+        };
         ArrayList<ItemStack> captured = new ArrayList<>();
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+        for (int slot = 0; slot < mainInventorySlots; slot++) {
             ItemStack stack = inventory.getItem(slot);
+            if (!stack.isEmpty()) captured.add(stack.copy());
+        }
+        for (EquipmentSlot slot : equipmentSlots) {
+            ItemStack stack = player.getItemBySlot(slot);
             if (!stack.isEmpty()) captured.add(stack.copy());
         }
         if (captured.isEmpty()) return false;
 
         DungeonRecoverySavedData saved = DungeonRecoverySavedData.get(level);
         saved.addRecoveryItems(player.getUUID(), captured);
-        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
+        for (int slot = 0; slot < mainInventorySlots; slot++) {
             if (!inventory.getItem(slot).isEmpty()) inventory.setItem(slot, ItemStack.EMPTY);
         }
+        for (EquipmentSlot slot : equipmentSlots) player.setItemSlot(slot, ItemStack.EMPTY);
         inventory.setChanged();
         if (DungeonDimensions.DUNGEON.equals(level.dimension())) {
             level.getServer().execute(() -> ensureRecoveryChest(level));
