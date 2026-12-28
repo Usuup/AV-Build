@@ -310,19 +310,25 @@ jobs:
           grep -Fq 'new RoomOption("execution_room", 1)' "$GENERATOR"
           grep -Fq 'new RoomOption("meeting_room", 1)' "$GENERATOR"
           grep -Fq 'new RoomOption("market_room", 0)' "$GENERATOR"
-          for room in crypt_room forge_room library_room archive_room alchemy_room armory_room greenhouse_room mushroom_room crystal_room fountain_room prison_room watch_room mine_room redstone_room shrine_room workshop_room; do
+          for room in normal_room arch_room house_room pillar_room tree_room well_room supply_room1 supply_room2 supply_room3 ladder_room1 ladder_room2 ladder_room3 ladder_room4; do
             test -s "src/main/resources/data/arcanevault/structure/dungeon/9x9x9/${room}.nbt"
-            grep -Fq "new RoomOption(\"${room}\", 0)" "$GENERATOR"
           done
-          for room in grand_hall_room barracks_room library_hall_room ritual_chamber_room; do
+          for room in execution_room meeting_room market_room; do
             test -s "src/main/resources/data/arcanevault/structure/dungeon/18x9x18/${room}.nbt"
-            grep -Fq "new RoomOption(\"${room}\", 0)" "$GENERATOR"
           done
-          test -s "src/main/resources/data/arcanevault/structure/dungeon/9x27x9/vertical_watchtower.nbt"
-          grep -Fq 'new RoomOption("vertical_watchtower", 0)' "$GENERATOR"
-          grep -Fq 'verticalRoomTemplatesAreRegisteredWithZeroWeightForGameTest' "$GENERATOR"
-          grep -Fq 'dungeonVerticalRoomGenerationAndCellResetUseTheFullTwentySevenBlockHeight' "$TESTS"
-          test "$(find src/main/resources/data/arcanevault/structure/dungeon -type f -name '*.nbt' | wc -l)" -eq 37
+          if grep -Eq 'crypt_room|forge_room|library_room|archive_room|alchemy_room|armory_room|greenhouse_room|mushroom_room|crystal_room|fountain_room|prison_room|watch_room|mine_room|redstone_room|shrine_room|workshop_room|grand_hall_room|barracks_room|library_hall_room|ritual_chamber_room|vertical_watchtower' "$GENERATOR" "$TESTS"; then
+            echo "Removed assistant-created Dungeon templates remain referenced by generator or GameTests." >&2
+            exit 1
+          fi
+          test "$(find src/main/resources/data/arcanevault/structure/dungeon -type f -name '*.nbt' | wc -l)" -eq 16
+          test "$(find src/main/resources/data/arcanevault/structure/dungeon -type f -name '.gitkeep' | wc -l)" -eq 1000
+          for x in 9 18 27 36 45 54 63 72 81 90; do
+            for y in 9 18 27 36 45 54 63 72 81 90; do
+              for z in 9 18 27 36 45 54 63 72 81 90; do
+                test -f "src/main/resources/data/arcanevault/structure/dungeon/${x}x${y}x${z}/.gitkeep"
+              done
+            done
+          done
           grep -Fq 'LARGE_ROOM_CHANCE = 0.08F' "$GENERATOR"
           grep -Fq 'DungeonMobService.spawnRoomMobs' "$GENERATOR"
           grep -Fq 'chooseSmallRoomVariant' "$GENERATOR"
