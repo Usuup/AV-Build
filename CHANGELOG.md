@@ -1,3 +1,10 @@
+## 3.0.0-A79 — Multiplayer progression isolation verification (28 December 2026)
+
+- Add a two-player GameTest that verifies independent personal Dungeon Boss Bar instances.
+- Verify simultaneous players retain separate Depth, Depth Points, and Exploration Distance values.
+- Verify changing one player's progression refreshes only that player's Boss Bar and leaves the other player's persisted progress and displayed text unchanged.
+- No gameplay balance, save format, or single-player behavior is changed; this milestone hardens multiplayer regression coverage for the existing UUID-keyed progression system.
+
 ## 3.0.0-A78 — UnboundDungeon safety and atmosphere pass (28 December 2026)
 
 - Correct the personal Dungeon Boss Bar labels to show Depth Points to Next Depth and Exploration Distance with the approved exact wording.

@@ -848,6 +848,43 @@ public final class DungeonGameTests {
     }
 
     @GameTest
+    public void dungeonDepthAndBossBarsRemainIsolatedBetweenPlayers(GameTestHelper helper) {
+        ServerLevel dungeon = helper.getLevel();
+        ServerPlayer first = helper.makeMockServerPlayerInLevel();
+        ServerPlayer second = helper.makeMockServerPlayerInLevel();
+        UUID firstId = first.getUUID();
+        UUID secondId = second.getUUID();
+        DungeonSavedData saved = DungeonSavedData.get(dungeon);
+        saved.beginExploration(firstId);
+        saved.beginExploration(secondId);
+        saved.setDepthProgress(firstId, 3, 4, 25.0D);
+        saved.setDepthProgress(secondId, 7, 12, 80.0D);
+
+        DungeonProgressionService.refreshBarForGameTest(first);
+        DungeonProgressionService.refreshBarForGameTest(second);
+        String firstInitial = DungeonProgressionService.shownHudForGameTest(firstId);
+        String secondInitial = DungeonProgressionService.shownHudForGameTest(secondId);
+        helper.assertTrue(DungeonProgressionService.hasIndependentBossBarsForGameTest(firstId, secondId),
+                "Each Dungeon player must receive a distinct personal Boss Bar instance.");
+        helper.assertTrue(firstInitial.equals("Depth 3 | Depth Points to Next Depth: 4/18 | Exploration Distance: 25/100 Blocks")
+                        && secondInitial.equals("Depth 7 | Depth Points to Next Depth: 12/57 | Exploration Distance: 80/100 Blocks"),
+                "Each player's Boss Bar must display only that player's Depth, points, and exploration distance.");
+
+        saved.setDepthProgress(firstId, 4, 1, 50.0D);
+        DungeonProgressionService.refreshBarForGameTest(first);
+        helper.assertTrue(DungeonProgressionService.shownHudForGameTest(firstId)
+                        .equals("Depth 4 | Depth Points to Next Depth: 1/26 | Exploration Distance: 50/100 Blocks")
+                        && DungeonProgressionService.shownHudForGameTest(secondId).equals(secondInitial)
+                        && saved.getDepthProgress(secondId).level() == 7
+                        && saved.getDepthProgress(secondId).points() == 12
+                        && saved.getDepthProgress(secondId).traveledBlocks() == 80.0D,
+                "Updating one player's progression must not overwrite or resynchronize another player's personal state.");
+        DungeonProgressionService.onDisconnect(first);
+        DungeonProgressionService.onDisconnect(second);
+        helper.succeed();
+    }
+
+    @GameTest
     public void dungeonEntryAuditWaitsForCleanSpawnAndIdleGeneration(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         loadGroupChunks(level, 0, 0);

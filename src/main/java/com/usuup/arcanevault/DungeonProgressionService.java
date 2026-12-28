@@ -294,6 +294,17 @@ public final class DungeonProgressionService {
         }
     }
     static int shownDepthForGameTest(UUID id) { return LAST_SHOWN.getOrDefault(id, 0); }
+    static boolean hasIndependentBossBarsForGameTest(UUID first, UUID second) {
+        ServerBossEvent firstBar = first == null ? null : BARS.get(first);
+        ServerBossEvent secondBar = second == null ? null : BARS.get(second);
+        return firstBar != null && secondBar != null && firstBar != secondBar;
+    }
+    static void refreshBarForGameTest(ServerPlayer player) {
+        if (player == null || !(player.level() instanceof ServerLevel dungeon)) return;
+        UUID id = player.getUUID();
+        DungeonSavedData saved = DungeonSavedData.get(dungeon);
+        updateBar(player, saved.getDepthProgress(id), saved.getDepthMultiplier(id));
+    }
     static BossEvent.BossBarColor bossBarColorForGameTest() { return BossEvent.BossBarColor.GREEN; }
     static String shownHudForGameTest(UUID id) { return LAST_HUD_TEXT.getOrDefault(id, ""); }
     static int pointsRequiredForDepthForGameTest(int level) { return pointsRequiredForDepth(level); }

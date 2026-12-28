@@ -287,7 +287,7 @@ jobs:
             e7bed13188d9084922da4e058e3828e96266334d) ;;
             ccf15b5e548e3c04e67094d31985f5ae381884ef) ;;
             2ed45e10f8dcb1305ed2ba1d280a068c15e6dd76) ;;
-            ba2a2ff0c0c4aeb4bc9bdb62466f2dd68bc2483c) ;;
+            ba2a2ff0c0c4aeb4bc9bdb62466f2dd68bc2483c|19b0dd9d2b774ed83b713c4fe87bd680c2711d69) ;;
             *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract
@@ -420,6 +420,7 @@ jobs:
           grep -Fq 'dungeonMobDistributionUsesCenterCardinalAndDiagonalCaps' "$TESTS"
           grep -Fq 'dungeonRarityWeightsAndTraitCountsFollowApprovedLevelBands' "$TESTS"
           grep -Fq 'dungeonMobPowerFormulaMatchesApprovedScalingAndStaysFinite' "$TESTS"
+          grep -Fq 'dungeonDepthAndBossBarsRemainIsolatedBetweenPlayers' "$TESTS"
       - name: Verify centralized key mapping categories
         shell: bash
         run: |
