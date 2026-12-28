@@ -1204,7 +1204,7 @@ public final class DungeonMobService {
     static void clearDungeonMobsForGameTest(ServerLevel level) {
         if (level == null) return;
         SNAPSHOT_CACHE.remove(level);
-        for (Mob mob : snapshotDungeonMobs(level)) mob.discard();
+        for (Mob mob : new ArrayList<>(snapshotDungeonMobs(level))) mob.discard();
         SNAPSHOT_CACHE.remove(level);
         spawnedThisTick = 0;
     }
