@@ -145,16 +145,17 @@ public final class DungeonMobService {
             ServerLevel level = server.getLevel(DungeonDimensions.DUNGEON);
             if (level == null) return;
             Set<Mob> nearbyMobs = new HashSet<>();
-            for (ServerPlayer player : level.players()) {
-                if (!player.isAlive()) continue;
+            List<ServerPlayer> activePlayers = level.players().stream().filter(ServerPlayer::isAlive).toList();
+            for (ServerPlayer player : activePlayers) {
                 AABB area = player.getBoundingBox().inflate(64.0D);
                 nearbyMobs.addAll(level.getEntitiesOfClass(Mob.class, area, DungeonMobService::isDungeonMob));
             }
+            AABB initialSpawnSafeArea = new AABB(-24.0D, level.getMinY(), -24.0D,
+                    25.0D, level.getMaxY() + 1.0D, 25.0D);
+            nearbyMobs.addAll(level.getEntitiesOfClass(Mob.class, initialSpawnSafeArea,
+                    DungeonMobService::isDungeonMob));
             for (Mob mob : nearbyMobs) {
-                if (Math.abs(mob.getX()) <= 6.0D && Math.abs(mob.getZ()) <= 6.0D) {
-                    mob.discard();
-                    continue;
-                }
+                if (discardIfInsideProtectedSafeZone(mob, activePlayers)) continue;
                 clearFriendlyDungeonTarget(mob);
                 tickRegeneration(mob);
                 tickShieldGuard(mob);
@@ -274,7 +275,10 @@ public final class DungeonMobService {
             BlockPos feet = new BlockPos(x, y, z);
             if (!isSafeFooting(level, feet)) continue;
             if (DungeonGenerator.isStaticSpawnRoomPosition(feet)) continue; // permanent 3x3 spawn core
-            if (Math.abs(x) <= 6 && Math.abs(z) <= 6) continue; // arrival/barrier perimeter safety radius
+            double spawnDx = feet.getX() + 0.5D - 0.5D;
+            double spawnDz = feet.getZ() + 0.5D - 0.5D;
+            if (spawnDx * spawnDx + spawnDz * spawnDz
+                    < (double) SAFE_PLAYER_DISTANCE * SAFE_PLAYER_DISTANCE) continue;
             boolean tooClose = players.stream().anyMatch(player ->
                     player.distanceToSqr(feet.getX() + 0.5D, feet.getY(), feet.getZ() + 0.5D)
                             < (double) SAFE_PLAYER_DISTANCE * SAFE_PLAYER_DISTANCE);
@@ -911,6 +915,26 @@ public final class DungeonMobService {
             catch (NumberFormatException ignored) { return fallback; }
         }
         return fallback;
+    }
+
+    private static boolean isInsideProtectedSafeZone(Mob mob, List<ServerPlayer> players) {
+        if (mob == null || !mob.isAlive()) return false;
+        double spawnDx = mob.getX() - 0.5D;
+        double spawnDz = mob.getZ() - 0.5D;
+        if (spawnDx * spawnDx + spawnDz * spawnDz
+                < (double) SAFE_PLAYER_DISTANCE * SAFE_PLAYER_DISTANCE) return true;
+        return players.stream().anyMatch(player -> player.distanceToSqr(mob)
+                < (double) SAFE_PLAYER_DISTANCE * SAFE_PLAYER_DISTANCE);
+    }
+
+    private static boolean discardIfInsideProtectedSafeZone(Mob mob, List<ServerPlayer> players) {
+        if (!isInsideProtectedSafeZone(mob, players)) return false;
+        mob.discard();
+        return true;
+    }
+
+    static boolean discardIfInsideProtectedSafeZoneForGameTest(Mob mob, List<ServerPlayer> players) {
+        return discardIfInsideProtectedSafeZone(mob, players);
     }
 
     private static List<Mob> snapshotDungeonMobs(ServerLevel level) {

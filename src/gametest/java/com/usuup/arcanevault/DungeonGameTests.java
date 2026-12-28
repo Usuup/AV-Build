@@ -831,6 +831,23 @@ public final class DungeonGameTests {
     }
 
     @GameTest
+    public void dungeonSafeZoneRemovesExistingMobsAroundPlayersAndInitialSpawn(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos playerMobPos = player.blockPosition().offset(3, 0, 0);
+        Mob playerMob = EntityTypes.ZOMBIE.spawn(level, playerMobPos, EntitySpawnReason.EVENT);
+        Mob spawnMob = EntityTypes.SKELETON.spawn(level, new BlockPos(3, 64, 0), EntitySpawnReason.EVENT);
+        helper.assertTrue(playerMob != null && spawnMob != null, "Safe-zone mob fixtures must spawn.");
+        helper.assertTrue(DungeonMobService.discardIfInsideProtectedSafeZoneForGameTest(playerMob, List.of(player))
+                        && !playerMob.isAlive(),
+                "Existing Dungeon mobs must be removed when they enter the 24-block player safe zone.");
+        helper.assertTrue(DungeonMobService.discardIfInsideProtectedSafeZoneForGameTest(spawnMob, List.of())
+                        && !spawnMob.isAlive(),
+                "The initial Dungeon spawn must permanently reject mobs within the 24-block spawn safe zone.");
+        helper.succeed();
+    }
+
+    @GameTest
     public void dungeonMobsCannotDamageOrTargetOtherDungeonMobs(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
