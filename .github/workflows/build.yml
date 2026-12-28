@@ -407,16 +407,40 @@ jobs:
             echo "Removed Dungeon mob types or the per-tick Creeper cleanup pass remain in the service." >&2
             exit 1
           fi
-          grep -Fq 'BLOCKS_PER_DEPTH_POINT = 100' "$DEPTH"
-          grep -Fq 'DungeonResetHudSyncPayload' "$DEPTH"
+          grep -Fq 'ServerBossEvent' "$DEPTH"
+          grep -Fq 'BossEvent.BossBarColor.GREEN' "$DEPTH"
+          grep -Fq 'RUN_START_TICKS' "$DEPTH"
+          grep -Fq 'formatElapsedTime' "$DEPTH"
           grep -Fq 'syncCheckingHud' "$DEPTH"
           grep -Fq 'syncResetHud' "$DEPTH"
-          if grep -Eq 'ServerBossEvent|BossEvent' "$DEPTH"; then
-            echo "The obsolete Dungeon progression Boss Bar must not remain." >&2
+          grep -Fq 'pointsRequiredForDepth(int level)' "$DEPTH"
+          if grep -Eq 'BLOCKS_PER_DEPTH_POINT|shouldCountMovement|addTravelDistance|Exploration Distance|DungeonResetHudSyncPayload' "$DEPTH"; then
+            echo "Dungeon progression must not use the retired travel-distance HUD or movement counter." >&2
             exit 1
           fi
-          grep -Fq 'pointsRequiredForDepth(int level)' "$DEPTH"
-          grep -Fq 'shouldCountMovement(double horizontalDistance' "$DEPTH"
+          grep -Fq 'SAFE_ZONE_EVALUATED_TAG' "$MOBS"
+          grep -Fq 'evaluateSpawnSafetyOnce' "$MOBS"
+          grep -Fq 'clearContainerContents' "$GENERATOR"
+          grep -Fq 'isInsideCheckingSpawnArea' src/main/java/com/usuup/arcanevault/DungeonService.java
+          grep -Fq 'dungeonCheckingAllowsMovementAcrossThreeByThreeSpawnRoomsAndClampsOnlyOutside' "$TESTS"
+          grep -Fq 'dungeonSafeZoneDoesNotRelocateMobsThatSpawnOutsideRadiusWhenPlayerApproaches' "$TESTS"
+          grep -Fq 'dungeonContainerLootReplacesLegacyNbtLadderAndDoorItems' "$TESTS"
+          grep -Fq 'dungeonDepthAwardsPointsFromKillsAndUsesApprovedCurve' "$TESTS"
+          grep -Fq 'dungeonBossBarUsesDepthAndPointsWithoutDistance' "$TESTS"
+          if grep -Eq 'dungeonDepthAwardsPointsFromTravelAndUsesApprovedCurve|dungeonHudUsesTheApprovedDepthAndExplorationLabels' "$TESTS"; then
+            echo "Retired travel-based progression and top-left Dungeon HUD tests must not remain." >&2
+            exit 1
+          fi
+          LUNGE_HUD="src/main/java/com/usuup/arcanevault/OathstrikeHud.java"
+          CLIENT_INIT="src/main/java/com/usuup/arcanevault/ArcaneVaultClient.java"
+          if grep -Fq 'DungeonResetHudState.isVisible()' "$LUNGE_HUD"; then
+            echo "Lunge HUD must remain independent of Dungeon presentation." >&2
+            exit 1
+          fi
+          if grep -Fq 'DungeonResetHud.register();' "$CLIENT_INIT"; then
+            echo "The retired top-left Dungeon HUD must not be registered alongside the Boss Bar." >&2
+            exit 1
+          fi
           grep -Fq 'SPAWN_CORE_BARRIER_RADIUS = 14' src/main/java/com/usuup/arcanevault/DungeonResetService.java
           grep -Fq 'DARKNESS_DURATION_TICKS = Integer.MAX_VALUE' "$ATMOSPHERE"
           grep -Fq 'usesPeriodicPulseForGameTest() { return false; }' "$ATMOSPHERE"
