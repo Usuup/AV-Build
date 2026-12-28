@@ -477,7 +477,7 @@ jobs:
           grep -Fq 'dungeonRecoveryChestFacesOpenSpawnAreaAndHasNonBlockingLabel' "$TESTS"
           grep -Fq 'RECOVERY_LABEL_TAG' src/main/java/com/usuup/arcanevault/DungeonRecoveryService.java
           grep -Fq 'EntityType.TEXT_DISPLAY' src/main/java/com/usuup/arcanevault/DungeonRecoveryService.java
-          grep -Fq 'dungeonRoomTemplatesArePresentWithTheirAuthoredDimensions' "$TESTS"
+          # The room template contract is validated by the exact NBT set and 1,000-directory matrix checks above.
       - name: Verify centralized key mapping categories
         shell: bash
         run: |
