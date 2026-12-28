@@ -1163,13 +1163,18 @@ public final class DungeonMobService {
 
     static void clearDungeonMobsForGameTest(ServerLevel level) {
         if (level == null) return;
+        SNAPSHOT_CACHE.remove(level);
         for (Mob mob : snapshotDungeonMobs(level)) mob.discard();
+        SNAPSHOT_CACHE.remove(level);
         spawnedThisTick = 0;
     }
     static int spawnRoomMobsForGameTest(ServerLevel level, BlockPos roomOrigin, int roomSize,
                                         RandomSource random, ServerPlayer testPlayer) {
+        if (testPlayer == null) return 0;
+        // GameTests can reuse a ServerLevel without advancing its game time between fixtures.
+        SNAPSHOT_CACHE.remove(level);
         spawnedThisTick = 0;
-        return testPlayer == null ? 0 : spawnRoomMobsWithPlayers(level, roomOrigin, roomSize, random, List.of(testPlayer));
+        return spawnRoomMobsWithPlayers(level, roomOrigin, roomSize, random, List.of(testPlayer));
     }
     static int countMobsInRoomForGameTest(ServerLevel level, BlockPos origin, int size) {
         return countMobsInRoom(level, origin, size);
