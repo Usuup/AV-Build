@@ -63,11 +63,15 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.WeakHashMap;
 import java.util.UUID;
 
 /** Tick-budgeted UnboundDungeon mob population, progression, protection, and material loot. */
 public final class DungeonMobService {
     private static final String APPLIED_TAG = "arcanevault_unbound_dungeon_mob";
+    private record MobSnapshot(long tick, List<Mob> mobs) { }
+    private static final Map<ServerLevel, MobSnapshot> SNAPSHOT_CACHE = new WeakHashMap<>();
+    private static int snapshotRefreshCount;
     private static final String LEVEL_PREFIX = "arcanevault_unbound_level_";
     private static final String LEVEL_BAND_PREFIX = "arcanevault_unbound_level_band_";
     private static final String RARITY_PREFIX = "arcanevault_unbound_rarity_";
@@ -973,11 +977,28 @@ public final class DungeonMobService {
     }
 
     private static List<Mob> snapshotDungeonMobs(ServerLevel level) {
+        long tick = level.getGameTime();
+        MobSnapshot cached = SNAPSHOT_CACHE.get(level);
+        if (cached != null && cached.tick() == tick) return cached.mobs();
         List<Mob> mobs = new ArrayList<>();
         for (Entity entity : level.getAllEntities()) {
             if (entity instanceof Mob mob && mob.isAlive() && mob.entityTags().contains(APPLIED_TAG)) mobs.add(mob);
         }
+        SNAPSHOT_CACHE.put(level, new MobSnapshot(tick, mobs));
+        snapshotRefreshCount++;
         return mobs;
+    }
+
+    static void clearSnapshotCacheForGameTest(ServerLevel level) {
+        SNAPSHOT_CACHE.remove(level);
+    }
+
+    static int snapshotRefreshCountForGameTest() {
+        return snapshotRefreshCount;
+    }
+
+    static List<Mob> snapshotDungeonMobsForGameTest(ServerLevel level) {
+        return snapshotDungeonMobs(level);
     }
 
     private static int countMobsInRoom(List<Mob> mobs, BlockPos origin, int size) {

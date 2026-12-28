@@ -3,6 +3,8 @@
 - Correct the personal Dungeon Boss Bar labels to show Depth Points to Next Depth and Exploration Distance with the approved exact wording.
 - Enforce a 24-block mob-free safe zone around every living Dungeon player and the initial spawn; existing mobs are discarded if they enter either protected area, and spawn candidates are rejected there.
 - Add GameTest coverage for clearing existing mobs from the player and initial-spawn safe zones.
+- Cache the global Dungeon mob snapshot per server tick so multiple room-cap checks reuse one scan without lowering mob caps or population.
+- Add GameTest coverage that the mob snapshot is rebuilt only once per server tick.
 - Make Checking Dungeon a real clean-state gate: after the 30-second minimum, it keeps retrying while reset/generation is active and audits the permanent spawn structure, containers, mobs, and dropped items. Apply the same gate to command, respawn, and automatically detected dimension-entry paths; untracked arrivals receive a safe Overworld-spawn return location.
 - Add GameTest coverage for dirty spawn cleanup and the generation-idle release condition.
 - Persist actual 9/18/27-block room heights per Dungeon cell; generation clears the previous recorded height and reset clears and verifies the entire recorded vertical volume.

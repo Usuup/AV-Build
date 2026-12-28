@@ -870,6 +870,20 @@ public final class DungeonGameTests {
     }
 
     @GameTest
+    public void dungeonMobSnapshotsAreReusedWithinTheSameServerTick(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        DungeonMobService.clearSnapshotCacheForGameTest(level);
+        int before = DungeonMobService.snapshotRefreshCountForGameTest();
+        DungeonMobService.snapshotDungeonMobsForGameTest(level);
+        int afterFirst = DungeonMobService.snapshotRefreshCountForGameTest();
+        DungeonMobService.snapshotDungeonMobsForGameTest(level);
+        int afterSecond = DungeonMobService.snapshotRefreshCountForGameTest();
+        helper.assertTrue(afterFirst == before + 1 && afterSecond == afterFirst,
+                "The global Dungeon mob snapshot must be built at most once per server tick.");
+        helper.succeed();
+    }
+
+    @GameTest
     public void dungeonSafeZoneRemovesExistingMobsAroundPlayersAndInitialSpawn(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
