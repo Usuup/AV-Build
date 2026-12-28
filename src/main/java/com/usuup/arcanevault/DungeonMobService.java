@@ -962,7 +962,7 @@ public final class DungeonMobService {
                 .map(player -> player.getBoundingBox().inflate(64.0D)).toList();
         AABB initialSpawnSafeArea = new AABB(-24.0D, level.getMinY(), -24.0D,
                 25.0D, level.getMaxY() + 1.0D, 25.0D);
-        for (Mob mob : snapshotDungeonMobs(level)) {
+        for (Mob mob : new ArrayList<>(snapshotDungeonMobs(level))) {
             AABB mobBounds = mob.getBoundingBox();
             boolean relevant = initialSpawnSafeArea.intersects(mobBounds);
             for (int i = 0; !relevant && i < playerAreas.size(); i++) {
