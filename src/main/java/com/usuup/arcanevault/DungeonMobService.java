@@ -20,6 +20,9 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.Container;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.EntityType;
@@ -915,6 +918,38 @@ public final class DungeonMobService {
             catch (NumberFormatException ignored) { return fallback; }
         }
         return fallback;
+    }
+
+    static boolean auditInitialSpawnArea(ServerLevel level) {
+        AABB area = new AABB(-24.0D, level.getMinY(), -24.0D,
+                25.0D, level.getMaxY() + 1.0D, 25.0D);
+        for (Mob mob : level.getEntitiesOfClass(Mob.class, area,
+                entity -> isInsideInitialSpawnSafeZone(entity))) mob.discard();
+        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, area,
+                entity -> isInsideInitialSpawnSafeZone(entity))) item.discard();
+
+        for (int x = -13; x <= 13; x++) for (int y = DungeonGenerator.GRID_ORIGIN.getY();
+                y < DungeonGenerator.GRID_ORIGIN.getY() + DungeonGenerator.ROOM_HEIGHT; y++) {
+            for (int z = -13; z <= 13; z++) {
+                BlockEntity blockEntity = level.getBlockEntity(new BlockPos(x, y, z));
+                if (blockEntity instanceof Container container && !container.isEmpty()) container.clearContent();
+            }
+        }
+        boolean mobsRemain = !level.getEntitiesOfClass(Mob.class, area,
+                DungeonMobService::isInsideInitialSpawnSafeZone).isEmpty();
+        boolean itemsRemain = !level.getEntitiesOfClass(ItemEntity.class, area,
+                DungeonMobService::isInsideInitialSpawnSafeZone).isEmpty();
+        return !mobsRemain && !itemsRemain;
+    }
+
+    private static boolean isInsideInitialSpawnSafeZone(Entity entity) {
+        double dx = entity.getX() - 0.5D;
+        double dz = entity.getZ() - 0.5D;
+        return dx * dx + dz * dz < (double) SAFE_PLAYER_DISTANCE * SAFE_PLAYER_DISTANCE;
+    }
+
+    static boolean auditInitialSpawnAreaForGameTest(ServerLevel level) {
+        return auditInitialSpawnArea(level);
     }
 
     private static boolean isInsideProtectedSafeZone(Mob mob, List<ServerPlayer> players) {

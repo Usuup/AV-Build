@@ -265,6 +265,7 @@ public final class DungeonGenerationQueue {
         queue.lastDiscoveryChunk.clear();
     }
     static boolean isResetLockedForGameTest(ServerLevel level) { return state(level).resetLocked; }
+    static boolean hasActiveBuilder(ServerLevel level) { return state(level).active != null; }
 
     private static void markGroupStale(DungeonSavedData saved, GroupWork group) {
         for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++)

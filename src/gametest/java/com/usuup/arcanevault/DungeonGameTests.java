@@ -831,6 +831,28 @@ public final class DungeonGameTests {
     }
 
     @GameTest
+    public void dungeonEntryAuditWaitsForCleanSpawnAndIdleGeneration(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        loadGroupChunks(level, 0, 0);
+        helper.assertTrue(DungeonGenerator.ensureStaticSpawnRoom(level),
+                "The permanent spawn core must exist before the entry audit.");
+        Mob staleMob = EntityTypes.ZOMBIE.spawn(level, new BlockPos(3, 64, 0), EntitySpawnReason.EVENT);
+        ItemEntity staleItem = new ItemEntity(level, 4.5D, 64.25D, 0.5D, new ItemStack(Items.DIAMOND));
+        level.addFreshEntity(staleItem);
+        helper.assertTrue(staleMob != null, "The stale mob fixture must spawn.");
+        helper.assertTrue(DungeonMobService.auditInitialSpawnAreaForGameTest(level)
+                        && !staleMob.isAlive() && !staleItem.isAlive(),
+                "The entry audit must clear existing mobs and dropped items in the initial spawn safe zone.");
+        helper.assertTrue(DungeonService.isEntryStateCleanForGameTest(level),
+                "Checking may pass only after the spawn core and its loot audit are clean.");
+        DungeonGenerationQueue.startForGameTest(level, 0, 0);
+        helper.assertTrue(!DungeonService.isEntryStateCleanForGameTest(level),
+                "Checking must remain active while a Dungeon generation builder is running.");
+        DungeonGenerationQueue.clearForGameTest(level);
+        helper.succeed();
+    }
+
+    @GameTest
     public void dungeonSafeZoneRemovesExistingMobsAroundPlayersAndInitialSpawn(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
