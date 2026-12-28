@@ -86,6 +86,9 @@ public final class DungeonGenerator {
             "library_hall_room",
             "ritual_chamber_room"
     );
+    private static final List<RoomOption> VERTICAL_SMALL_ROOMS = List.of(
+            new RoomOption("vertical_watchtower", 0)
+    );
     private static final List<RoomOption> SMALL_ROOMS = List.of(
             new RoomOption("normal_room", 60), new RoomOption("arch_room", 5),
             new RoomOption("house_room", 4), new RoomOption("ladder_room1", 2),
@@ -135,7 +138,12 @@ public final class DungeonGenerator {
     }
 
     public static GroupBuilder createGroupBuilder(ServerLevel level, int anchorX, int anchorZ, long sessionId) {
-        return new GroupBuilder(level, anchorX, anchorZ, sessionId);
+        return new GroupBuilder(level, anchorX, anchorZ, sessionId, null);
+    }
+
+    static GroupBuilder createGroupBuilderWithVerticalRoomForGameTest(ServerLevel level, int anchorX, int anchorZ,
+                                                                        long sessionId, String roomName) {
+        return new GroupBuilder(level, anchorX, anchorZ, sessionId, roomName);
     }
 
     public static final class GroupBuilder {
@@ -169,13 +177,16 @@ public final class DungeonGenerator {
         private int entityIndex;
         private int blockIndex;
         private final int clearHeight;
+        private final String forcedVerticalRoomName;
+        private boolean forcedVerticalRoomUsed;
         private int generatedHeight = ROOM_HEIGHT;
         private int planIndex;
         private int spawnIndex;
         private int lootIndex;
         private boolean large;
 
-        private GroupBuilder(ServerLevel level, int anchorX, int anchorZ, long sessionId) {
+        private GroupBuilder(ServerLevel level, int anchorX, int anchorZ, long sessionId, String forcedVerticalRoomName) {
+            this.forcedVerticalRoomName = forcedVerticalRoomName;
             this.level = level;
             this.anchorX = anchorX;
             this.anchorZ = anchorZ;
@@ -257,8 +268,17 @@ public final class DungeonGenerator {
                             ^ ((long) z * 0xC2B2AE3D27D4EB4FL));
                     RandomSource cellRandom = RandomSource.create(cellSeed);
                     if (state.isPermanentSpawnCell(x, z)) continue;
-                    String room = chooseRoom(SMALL_ROOMS, cellRandom);
-                    addPlan(manager, roomId("9x9x9", room), cellOrigin(GRID_ORIGIN, x, z), CELL_SIZE, true,
+                    String room;
+                    if (forcedVerticalRoomName != null && !forcedVerticalRoomUsed) {
+                        room = forcedVerticalRoomName;
+                        forcedVerticalRoomUsed = true;
+                    } else {
+                        List<RoomOption> options = new ArrayList<>(SMALL_ROOMS);
+                        options.addAll(VERTICAL_SMALL_ROOMS);
+                        room = chooseRoom(options, cellRandom);
+                    }
+                    String folder = isVerticalSmallRoom(room) ? "9x27x9" : "9x9x9";
+                    addPlan(manager, roomId(folder, room), cellOrigin(GRID_ORIGIN, x, z), CELL_SIZE, true,
                             randomRotation(cellRandom));
                 }
             }
@@ -766,9 +786,17 @@ public final class DungeonGenerator {
                 .anyMatch(target -> enchantments.stream().allMatch(holder -> supportsTarget(holder.value(), target)));
     }
     static List<String> smallRoomNamesForGameTest() { return SMALL_ROOMS.stream().map(RoomOption::path).toList(); }
+    static List<String> verticalRoomNamesForGameTest() { return VERTICAL_SMALL_ROOMS.stream().map(RoomOption::path).toList(); }
     static List<String> largeRoomNamesForGameTest() { return LARGE_ROOMS.stream().map(RoomOption::path).toList(); }
+    static boolean verticalRoomTemplatesAreRegisteredWithZeroWeightForGameTest() {
+        return VERTICAL_SMALL_ROOMS.size() == 1 && VERTICAL_SMALL_ROOMS.stream().allMatch(room -> room.weight() == 0);
+    }
+    private static boolean isVerticalSmallRoom(String name) {
+        return VERTICAL_SMALL_ROOMS.stream().anyMatch(room -> room.path().equals(name));
+    }
     static int roomChancePercentForGameTest(String roomName) {
         for (RoomOption option : SMALL_ROOMS) if (option.path().equals(roomName)) return option.weight();
+        for (RoomOption option : VERTICAL_SMALL_ROOMS) if (option.path().equals(roomName)) return option.weight();
         int largeWeightTotal = LARGE_ROOMS.stream().mapToInt(RoomOption::weight).sum();
         for (RoomOption option : LARGE_ROOMS) if (option.path().equals(roomName)) {
             return largeWeightTotal == 0 ? 0 : Math.round(LARGE_ROOM_CHANCE * 100.0F * option.weight() / largeWeightTotal);
@@ -776,6 +804,8 @@ public final class DungeonGenerator {
         return -1;
     }
     static int totalRoomChancePercentForGameTest() {
-        return SMALL_ROOMS.stream().mapToInt(RoomOption::weight).sum() + Math.round(LARGE_ROOM_CHANCE * 100.0F);
+        return SMALL_ROOMS.stream().mapToInt(RoomOption::weight).sum()
+                + VERTICAL_SMALL_ROOMS.stream().mapToInt(RoomOption::weight).sum()
+                + Math.round(LARGE_ROOM_CHANCE * 100.0F);
     }
 }

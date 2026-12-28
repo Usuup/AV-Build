@@ -1,3 +1,10 @@
+## 3.0.0-A83 — Vertical UnboundDungeon rooms and full-height reset (28 December 2026)
+
+- Add an authored 9×9×27 vertical Watchtower room template with four-level landings, a climbable central scaffold shaft, barred openings, lighting, and intentional loot containers.
+- Register vertical-room selection separately with zero weight so the existing small-room distribution remains unchanged until the dedicated spawn-weight task.
+- Route vertical room identifiers to the 9×27×9 template folder and retain the existing per-cell 9/18/27 height metadata, previous-height clearing, and bounded reset verification.
+- Add GameTest coverage that loads the actual vertical NBT template, forces it through the production group builder, verifies the generated roof at localY=26 and persisted group height, then resets the cell and verifies the full vertical footprint is cleared.
+
 ## 3.0.0-A82 — 20 additional UnboundDungeon room templates (28 December 2026)
 
 - Add 16 new authored 9×9×9 small-room NBT templates and 4 new authored 18×9×18 large-room NBT templates.
