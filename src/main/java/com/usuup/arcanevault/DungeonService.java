@@ -100,7 +100,7 @@ public final class DungeonService {
         }
 
         long remaining = deadline - dungeon.getGameTime();
-        if (remaining >= 0L) {
+        if (remaining > 0L) {
             if (player.tickCount % 20 == 0) {
                 player.sendSystemMessage(Component.literal(
                         "Checking Dungeon... " + (int) Math.ceil(remaining / 20.0D) + "s"), true);

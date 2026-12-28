@@ -3715,17 +3715,19 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 2. **Akar masalah**
    - GameTests execute against a shared ServerLevel. The three mob tests assumed an empty managed-mob registry but did not clear entities tracked by earlier fixtures. Room-cap checks and safe relocation therefore operated on contaminated state rather than the fixture's intended starting state.
    - makeMockServerPlayerInLevel() creates a test player that is not registered in the real PlayerList. The production server-tick disconnect cleanup correctly removes Checking state for UUIDs absent from that list, but it also removed the mock fixture while its test was deliberately advancing the timer.
+   - The first correction exposed a separate inclusive-boundary issue: testing `remaining >= 0` retained Checking at the exact deadline, so release happened one tick late. The correct active-window predicate is `remaining > 0`.
 
 3. **Perbaikan**
    - Clear managed Dungeon mobs at the start of the multiplexing and Safe Zone GameTests, matching the existing isolation pattern used by the approved mob-roster test.
    - Mark players created through beginCheckingForGameTest as test fixtures. The production PlayerList cleanup skips only these explicitly marked mock UUIDs; the test helper removes the marker when the 600-tick Checking state is released.
+   - Keep Checking active only while `deadline - gameTime > 0`; when the remaining value reaches zero, release on that tick.
    - Keep production relocation rules, 24-block protection, room caps, and real-player disconnect cleanup unchanged.
 
 4. **Verifikasi wajib**
    - Run release Build and both release/test-100 GameTest profiles. Confirm the three prepared rooms each receive at most one copy, Safe Zone mobs are relocated without discard, the spawn audit preserves containers, and Checking remains active through tick 599 and releases on tick 600.
 
 5. **Hasil aktual**
-   - Fix prepared in source version 3.0.0-A98. CI verification is pending until the mirrored AV-Build workflows complete.
+   - The first A98 test-100 run confirmed the mock-player and shared-level fixes, but caught the one-tick inclusive-boundary issue. The boundary was corrected in the A98 follow-up commit; final CI verification is pending.
 
 6. **Pencegahan**
    - Every GameTest using shared static registries, tracked entity sets, caches, or world state must explicitly isolate or reset the state it depends on.

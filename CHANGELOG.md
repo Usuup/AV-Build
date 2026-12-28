@@ -1051,4 +1051,5 @@
 - Isolated multiplexing and Safe Zone GameTests from managed mobs left by earlier fixtures, so room-cap and relocation assertions start from a known empty managed-mob registry.
 - Marked mock ServerPlayer fixtures used by Checking GameTests so the production disconnect cleanup does not mistake them for disconnected real players.
 - The 600-tick Checking test now exercises the full timer without its mock player being removed by the real PlayerList lifecycle.
+- Corrected the release boundary: Checking remains active while remaining ticks are positive and releases when the deadline is reached (remaining = 0), exactly on tick 600.
 - No production mob-relocation, room-cap, or player disconnect behavior was weakened; the changes are limited to GameTest fixture isolation.
