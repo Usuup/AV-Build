@@ -476,7 +476,7 @@ jobs:
           grep -Fq 'dungeonRecoveryChestFacesOpenSpawnAreaAndHasNonBlockingLabel' "$TESTS"
           grep -Fq 'RECOVERY_LABEL_TAG' src/main/java/com/usuup/arcanevault/DungeonRecoveryService.java
           grep -Fq 'EntityType.TEXT_DISPLAY' src/main/java/com/usuup/arcanevault/DungeonRecoveryService.java
-          python3 -c 'from pathlib import Path; p=Path("src/gametest/java/com/usuup/arcanevault/DungeonGameTests.java"); source=p.read_text(encoding="utf-8"); print(f"Checking {p.resolve()} ({len(source)} chars)"); assert "dungeonRoomTemplatesArePresentWithTheirAuthoredDimensions" in source'
+          grep -Fq 'dungeonRoomTemplatesArePresentWithTheirAuthoredDimensions' "$TESTS"
       - name: Verify centralized key mapping categories
         shell: bash
         run: |
