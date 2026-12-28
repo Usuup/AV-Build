@@ -1271,7 +1271,9 @@ public final class DungeonMobService {
                 + ", blockingItem=" + (mob.getItemBlockingWith() != null)
                 + ", yaw=" + mob.getYRot()
                 + ", headYaw=" + mob.getYHeadRot()
-                + ", bodyYawAligned=" + mob.getYRot();
+                + ", bodyYawAligned=" + mob.getYRot()
+                + ", tickCount=" + mob.tickCount
+                + ", shieldDisabledUntil=" + SHIELD_DISABLED_UNTIL.get(mob.getUUID());
     }
     static void equipRoleGearForGameTest(Mob mob, int qualityIndex, String rarity, RandomSource random) {
         equipRoleGear(mob, qualityIndex, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), random);
