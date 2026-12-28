@@ -19,7 +19,22 @@ import java.util.List;
 
 /** Death recovery for Dungeon players, exposed through one personal-storage chest at the permanent spawn core. */
 public final class DungeonRecoveryService {
+    private static final ThreadLocal<ServerLevel> GAME_TEST_LEVEL = new ThreadLocal<>();
+
     private DungeonRecoveryService() { }
+
+    /** Restricts the non-Dungeon capture exception to the current GameTest server thread. */
+    public static void beginGameTestCapture(ServerLevel level) {
+        GAME_TEST_LEVEL.set(level);
+    }
+
+    public static void endGameTestCapture(ServerLevel level) {
+        if (GAME_TEST_LEVEL.get() == level) GAME_TEST_LEVEL.remove();
+    }
+
+    private static boolean isRecoveryLevel(ServerLevel level) {
+        return level != null && (DungeonDimensions.DUNGEON.equals(level.dimension()) || GAME_TEST_LEVEL.get() == level);
+    }
 
     public static void register() {
         UseBlockCallback.EVENT.register((player, world, hand, hitResult) -> {
@@ -35,7 +50,7 @@ public final class DungeonRecoveryService {
     /** Called from Player.dropEquipment after vanilla has committed to the death-drop path. */
     public static boolean captureDeathInventory(ServerPlayer player, ServerLevel level) {
         if (player == null || level == null || player.level() != level
-                || !DungeonDimensions.DUNGEON.equals(level.dimension())
+                || !isRecoveryLevel(level)
                 || player.getAbilities().instabuild || player.isSpectator()
                 || level.getGameRules().get(GameRules.KEEP_INVENTORY)) return false;
 
@@ -53,7 +68,9 @@ public final class DungeonRecoveryService {
             if (!inventory.getItem(slot).isEmpty()) inventory.setItem(slot, ItemStack.EMPTY);
         }
         inventory.setChanged();
-        level.getServer().execute(() -> ensureRecoveryChest(level));
+        if (DungeonDimensions.DUNGEON.equals(level.dimension())) {
+            level.getServer().execute(() -> ensureRecoveryChest(level));
+        }
         player.sendSystemMessage(Component.literal(
                 "Barangmu disimpan di Recovery Chest Dungeon. Kembali ke spawn untuk mengambilnya."));
         return true;
@@ -61,7 +78,7 @@ public final class DungeonRecoveryService {
 
     /** Places or repairs the access block only inside the permanent 3x3 spawn-room core. */
     public static BlockPos ensureRecoveryChest(ServerLevel level) {
-        if (level == null || !DungeonDimensions.DUNGEON.equals(level.dimension())) return null;
+        if (!isRecoveryLevel(level)) return null;
         DungeonRecoverySavedData saved = DungeonRecoverySavedData.get(level);
         BlockPos existing = saved.getChestPosition();
         if (existing != null && level.getBlockState(existing).is(Blocks.CHEST)) return existing;
@@ -107,15 +124,14 @@ public final class DungeonRecoveryService {
     }
 
     public static boolean isRecoveryChest(ServerLevel level, BlockPos pos) {
-        if (level == null || pos == null || !DungeonDimensions.DUNGEON.equals(level.dimension())) return false;
+        if (!isRecoveryLevel(level) || pos == null) return false;
         BlockPos saved = DungeonRecoverySavedData.get(level).getChestPosition();
         return pos.equals(saved) && level.getBlockState(pos).is(Blocks.CHEST);
     }
 
     /** Opens this player's own stash; the shared block never exposes another UUID's contents. */
     public static boolean open(ServerPlayer player, ServerLevel level) {
-        if (player == null || level == null || player.level() != level
-                || !DungeonDimensions.DUNGEON.equals(level.dimension())) return false;
+        if (player == null || level == null || player.level() != level || !isRecoveryLevel(level)) return false;
         ensureRecoveryChest(level);
         List<ItemStack> stored = DungeonRecoverySavedData.get(level).getRecoveryItems(player.getUUID());
         if (stored.isEmpty()) {

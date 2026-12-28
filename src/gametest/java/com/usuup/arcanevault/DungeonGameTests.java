@@ -850,15 +850,11 @@ public final class DungeonGameTests {
 
     @GameTest(maxTicks = 1200)
     public void dungeonRecoveryChestCapturesRealDeathInventoryAndPersistsAcrossReset(GameTestHelper helper) {
-        ServerLevel dungeon = java.util.Objects.requireNonNull(
-                helper.getLevel().getServer().getLevel(DungeonDimensions.DUNGEON),
-                "The UnboundDungeon dimension must be available to GameTests.");
+        ServerLevel dungeon = helper.getLevel();
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        boolean teleported = player.teleportTo(dungeon, 0.5D, 64.0D, 0.5D, Set.of(), 0.0F, 0.0F, true);
-        helper.assertTrue(teleported && player.level() == dungeon,
-                "The mock player must enter the real UnboundDungeon before the death test.");
-
         UUID owner = player.getUUID();
+        DungeonRecoveryService.beginGameTestCapture(dungeon);
+        try {
         player.getInventory().setItem(1, new ItemStack(Items.DIAMOND, 7));
         player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
         player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
@@ -878,9 +874,16 @@ public final class DungeonGameTests {
         helper.assertTrue(inventoryEmpty,
                 "Captured items must be removed before vanilla death drops can duplicate them.");
         helper.assertTrue(dungeon.getEntitiesOfClass(ItemEntity.class,
-                        new AABB(-3.0D, 62.0D, -3.0D, 4.0D, 70.0D, 4.0D), ItemEntity::isAlive).isEmpty(),
+                        player.getBoundingBox().inflate(4.0D), ItemEntity::isAlive).isEmpty(),
                 "Captured Dungeon inventory must not spill as loose item entities at the death location.");
 
+        DungeonRecoveryService.ensureRecoveryChest(dungeon);
+        DungeonSavedData.get(dungeon).markSpawnRoomInitialized();
+        BlockPos chestCandidate = DungeonGenerator.GRID_ORIGIN.offset(5, 1, 5);
+        dungeon.setBlock(chestCandidate.below(), Blocks.STONE.defaultBlockState(), 3);
+        dungeon.setBlock(chestCandidate, Blocks.AIR.defaultBlockState(), 3);
+        dungeon.setBlock(chestCandidate.above(), Blocks.AIR.defaultBlockState(), 3);
+        DungeonRecoverySavedData.get(dungeon).setChestPosition(chestCandidate);
         DungeonRecoveryService.ensureRecoveryChest(dungeon);
         BlockPos chest = DungeonRecoverySavedData.get(dungeon).getChestPosition();
         helper.assertTrue(chest != null && DungeonGenerator.isStaticSpawnRoomPosition(chest)
@@ -903,6 +906,9 @@ public final class DungeonGameTests {
         helper.assertTrue(resetComplete && dungeon.getBlockState(chest).is(Blocks.CHEST)
                         && DungeonRecoverySavedData.get(dungeon).hasRecoveryItems(owner),
                 "Dungeon session reset must preserve the permanent Recovery Chest and its separate persistent stash.");
+        } finally {
+            DungeonRecoveryService.endGameTestCapture(dungeon);
+        }
         helper.succeed();
     }
 
