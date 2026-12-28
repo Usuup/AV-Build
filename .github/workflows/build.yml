@@ -444,12 +444,7 @@ jobs:
           grep -Fq 'dungeonDepthAndBossBarsRemainIsolatedBetweenPlayers' "$TESTS"
           grep -Fq 'dungeonRecoveryChestCapturesInventoryAtVanillaDeathGateAndPersistsAcrossReset' "$TESTS"
           grep -Fq 'dungeonRecoveryChestPreservesOverflowAndFullInventoryItems' "$TESTS"
-          if ! grep -Fq 'dungeonRoomTemplatesArePresentWithTheirAuthoredDimensions' "$TESTS"; then
-            echo "Expected Dungeon template GameTest was not found in $TESTS." >&2
-            ls -l "$TESTS" >&2 || true
-            grep -n 'dungeonRoomTemplates' "$TESTS" >&2 || true
-            exit 1
-          fi
+          git show "HEAD:$TESTS" | grep -Fq 'dungeonRoomTemplatesArePresentWithTheirAuthoredDimensions'
       - name: Verify centralized key mapping categories
         shell: bash
         run: |
