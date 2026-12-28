@@ -54,6 +54,7 @@ public final class DungeonSavedData extends SavedData {
             Codec.list(UUID_CODEC).optionalFieldOf("active_players", java.util.List.of())
                     .forGetter(data -> java.util.List.copyOf(data.activePlayers)),
             STAMPS_CODEC.optionalFieldOf("cell_session_stamps", Map.of()).forGetter(data -> Map.copyOf(data.cellSessionStamps)),
+            STAMPS_CODEC.optionalFieldOf("cell_heights", Map.of()).forGetter(data -> Map.copyOf(data.cellHeights)),
             Codec.unboundedMap(Codec.STRING, ReturnLocation.CODEC).optionalFieldOf("return_locations", Map.of())
                     .forGetter(data -> Map.copyOf(data.returnLocations)),
             DEPTH_CODEC.optionalFieldOf("player_depth", Map.of()).forGetter(data -> Map.copyOf(data.playerDepth)),
@@ -61,8 +62,8 @@ public final class DungeonSavedData extends SavedData {
             DOUBLE_DEPTH_CODEC.optionalFieldOf("player_depth_travel", Map.of()).forGetter(data -> Map.copyOf(data.playerDepthTravel)),
             DOUBLE_DEPTH_CODEC.optionalFieldOf("player_depth_multiplier", Map.of()).forGetter(data -> Map.copyOf(data.playerDepthMultiplier)),
             Codec.BOOL.optionalFieldOf("rooms_generated", false).forGetter(data -> false)
-    ).apply(instance, (platform, id, seed, occupied, spawnRoom, spawnCore, players, stamps, locations, depths, points, travel, multipliers, legacyGenerated) ->
-            new DungeonSavedData(platform, id, seed, occupied, spawnRoom, spawnCore, players, stamps, locations,
+    ).apply(instance, (platform, id, seed, occupied, spawnRoom, spawnCore, players, stamps, heights, locations, depths, points, travel, multipliers, legacyGenerated) ->
+            new DungeonSavedData(platform, id, seed, occupied, spawnRoom, spawnCore, players, stamps, heights, locations,
                     depths, points, travel, multipliers, legacyGenerated)));
 
     public static final SavedDataType<DungeonSavedData> TYPE = new SavedDataType<>(
@@ -80,6 +81,7 @@ public final class DungeonSavedData extends SavedData {
     private boolean spawnCoreInitialized;
     private final Set<UUID> activePlayers = new HashSet<>();
     private final Map<Long, Long> cellSessionStamps = new HashMap<>();
+    private final Map<Long, Long> cellHeights = new HashMap<>();
     private final Map<String, ReturnLocation> returnLocations = new HashMap<>();
     private final Map<String, Integer> playerDepth = new HashMap<>();
     private final Map<String, Integer> playerDepthPoints = new HashMap<>();
@@ -89,12 +91,12 @@ public final class DungeonSavedData extends SavedData {
     public record DepthProgress(int level, int points, double traveledBlocks) { }
 
     public DungeonSavedData() {
-        this(false, 0L, ThreadLocalRandom.current().nextLong(), false, false, false, Set.of(), Map.of(), Map.of(),
+        this(false, 0L, ThreadLocalRandom.current().nextLong(), false, false, false, Set.of(), Map.of(), Map.of(), Map.of(),
                 Map.of(), Map.of(), Map.of(), Map.of(), false);
     }
 
     private DungeonSavedData(boolean platform, long id, long seed, boolean occupied, boolean spawnRoom, boolean spawnCore,
-                             java.util.Collection<UUID> players, Map<Long, Long> stamps,
+                             java.util.Collection<UUID> players, Map<Long, Long> stamps, Map<Long, Long> heights,
                              Map<String, ReturnLocation> locations, Map<String, Integer> depths,
                              Map<String, Integer> points, Map<String, Double> travel,
                              Map<String, Double> multipliers, boolean legacyGenerated) {
@@ -106,6 +108,7 @@ public final class DungeonSavedData extends SavedData {
         spawnCoreInitialized = spawnCore;
         if (players != null) activePlayers.addAll(players);
         if (stamps != null) cellSessionStamps.putAll(stamps);
+        if (heights != null) heights.forEach((key, value) -> cellHeights.put(key, Math.max(9L, Math.min(27L, value))));
         if (locations != null) returnLocations.putAll(locations);
         if (depths != null) depths.forEach((key, value) -> playerDepth.put(key, Math.max(1, value)));
         if (points != null) points.forEach((key, value) -> playerDepthPoints.put(key, Math.max(0, value)));
@@ -166,6 +169,23 @@ public final class DungeonSavedData extends SavedData {
 
     public Set<UUID> activePlayers() { return Set.copyOf(activePlayers); }
     public Map<Long, Long> cellSessionStamps() { return Map.copyOf(cellSessionStamps); }
+    public Map<Long, Long> cellHeights() { return Map.copyOf(cellHeights); }
+    public int cellHeight(int cellX, int cellZ) {
+        long height = cellHeights.getOrDefault(packCell(cellX, cellZ), (long) DungeonGenerator.ROOM_HEIGHT);
+        return (int) Math.max(9L, Math.min(27L, height));
+    }
+    public int groupHeight(int anchorX, int anchorZ) {
+        int height = DungeonGenerator.ROOM_HEIGHT;
+        for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++)
+            height = Math.max(height, cellHeight(anchorX + dx, anchorZ + dz));
+        return height;
+    }
+    public void setCellHeight(int cellX, int cellZ, int height) {
+        if (isPermanentSpawnCell(cellX, cellZ)) return;
+        long key = packCell(cellX, cellZ);
+        long safeHeight = Math.max(9L, Math.min(27L, ((Math.max(9, height) + 8) / 9) * 9L));
+        if (!Long.valueOf(safeHeight).equals(cellHeights.put(key, safeHeight))) setDirty();
+    }
     public long cellStamp(int cellX, int cellZ) {
         return isPermanentSpawnCell(cellX, cellZ) ? sessionId
                 : cellSessionStamps.getOrDefault(packCell(cellX, cellZ), Long.MIN_VALUE);
@@ -173,7 +193,10 @@ public final class DungeonSavedData extends SavedData {
     public void removeCellStamps(Set<Long> cells) {
         if (cells == null || cells.isEmpty()) return;
         boolean changed = false;
-        for (long key : cells) changed |= cellSessionStamps.remove(key) != null;
+        for (long key : cells) {
+            changed |= cellSessionStamps.remove(key) != null;
+            changed |= cellHeights.remove(key) != null;
+        }
         if (changed) setDirty();
     }
 
@@ -204,7 +227,11 @@ public final class DungeonSavedData extends SavedData {
     }
 
     public void stampCell(int cellX, int cellZ) {
+        stampCell(cellX, cellZ, cellHeight(cellX, cellZ));
+    }
+    public void stampCell(int cellX, int cellZ, int height) {
         if (isPermanentSpawnCell(cellX, cellZ)) return;
+        setCellHeight(cellX, cellZ, height);
         long key = packCell(cellX, cellZ);
         if (!Long.valueOf(sessionId).equals(cellSessionStamps.put(key, sessionId))) setDirty();
     }

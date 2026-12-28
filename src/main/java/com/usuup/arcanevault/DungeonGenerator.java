@@ -124,6 +124,8 @@ public final class DungeonGenerator {
         private Phase phase = Phase.CLEAR_ENTITIES;
         private int entityIndex;
         private int blockIndex;
+        private final int clearHeight;
+        private int generatedHeight = ROOM_HEIGHT;
         private int planIndex;
         private int spawnIndex;
         private int lootIndex;
@@ -141,7 +143,8 @@ public final class DungeonGenerator {
             this.effectiveLevel = effectiveLevelForGroup(level, origin);
             this.random = RandomSource.create(seed);
             this.mobRandom = RandomSource.create(mix64(seed ^ MOB_SPAWN_SALT));
-            BlockPos max = origin.offset(LARGE_SIZE - 1, ROOM_HEIGHT - 1, LARGE_SIZE - 1);
+            this.clearHeight = DungeonSavedData.get(level).groupHeight(anchorX, anchorZ);
+            BlockPos max = origin.offset(LARGE_SIZE - 1, clearHeight - 1, LARGE_SIZE - 1);
             this.entities = new ArrayList<>(level.getEntities((Entity) null,
                     new AABB(origin.getX(), origin.getY(), origin.getZ(),
                             max.getX() + 1.0D, max.getY() + 1.0D, max.getZ() + 1.0D),
@@ -160,7 +163,8 @@ public final class DungeonGenerator {
                     if (entityIndex >= entities.size()) phase = Phase.CLEAR_BLOCKS;
                 }
                 case CLEAR_BLOCKS -> {
-                    int end = Math.min(LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT, blockIndex + CLEAR_BLOCKS_PER_STEP);
+                    int clearPositions = LARGE_SIZE * LARGE_SIZE * clearHeight;
+                    int end = Math.min(clearPositions, blockIndex + CLEAR_BLOCKS_PER_STEP);
                     while (blockIndex < end) {
                         BlockPos pos = positionAt(origin, blockIndex++);
                         if (DungeonSavedData.get(level).isSpawnRoomInitialized() && isStaticSpawnRoomPosition(pos)) continue;
@@ -168,7 +172,7 @@ public final class DungeonGenerator {
                         if (be instanceof Container container) container.clearContent();
                         if (!level.getBlockState(pos).isAir()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
                     }
-                    if (blockIndex >= LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT) phase = Phase.SELECT;
+                    if (blockIndex >= clearPositions) phase = Phase.SELECT;
                 }
                 case SELECT -> selectTemplates();
                 case PLACE_TEMPLATE -> placeTemplateBlocks();
@@ -177,7 +181,8 @@ public final class DungeonGenerator {
                 case FINALIZE -> {
                     DungeonSavedData state = DungeonSavedData.get(level);
                     // The owning queue validates its sessionId before every step and discards stale builders.
-                    for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) state.stampCell(anchorX + dx, anchorZ + dz);
+                    for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++)
+                        state.stampCell(anchorX + dx, anchorZ + dz, generatedHeight);
                     phase = Phase.DONE;
                     return true;
                 }
@@ -220,6 +225,10 @@ public final class DungeonGenerator {
                 }
             }
             if (plans.size() != expectedPlans) { phase = Phase.ABORTED; return; }
+            generatedHeight = plans.stream().mapToInt(plan -> plan.template.getSize().getY())
+                    .max().orElse(ROOM_HEIGHT);
+            for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++)
+                state.setCellHeight(anchorX + dx, anchorZ + dz, generatedHeight);
             planIndex = 0;
             phase = plans.isEmpty() ? Phase.FINALIZE : Phase.PLACE_TEMPLATE;
         }
@@ -233,7 +242,8 @@ public final class DungeonGenerator {
             }
             StructureTemplate template = optional.get();
             var size = template.getSize();
-            if (size.getX() != expectedWidth || size.getY() != ROOM_HEIGHT || size.getZ() != expectedWidth) {
+            if (size.getX() != expectedWidth || size.getY() < ROOM_HEIGHT || size.getY() > 27
+                    || size.getY() % ROOM_HEIGHT != 0 || size.getZ() != expectedWidth) {
                 ArcaneVault.LOGGER.warn("Ignoring Dungeon room {} with unexpected size {}.", id, size);
                 return;
             }
@@ -265,7 +275,7 @@ public final class DungeonGenerator {
         }
 
         private void populateLoot() {
-            int end = Math.min(LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT, lootIndex + LOOT_POSITIONS_PER_STEP);
+            int end = Math.min(LARGE_SIZE * LARGE_SIZE * generatedHeight, lootIndex + LOOT_POSITIONS_PER_STEP);
             while (lootIndex < end) {
                 BlockPos pos = positionAt(origin, lootIndex++);
                 if (isStaticSpawnRoomPosition(pos)) continue;
@@ -273,7 +283,7 @@ public final class DungeonGenerator {
                 if (be instanceof Container container)
                     fillContainer(level, container, pos, random, eligibleEnchantments, effectiveLevel);
             }
-            if (lootIndex >= LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT) phase = Phase.FINALIZE;
+            if (lootIndex >= LARGE_SIZE * LARGE_SIZE * generatedHeight) phase = Phase.FINALIZE;
         }
     }
 
