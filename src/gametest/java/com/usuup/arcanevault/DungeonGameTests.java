@@ -582,13 +582,23 @@ public final class DungeonGameTests {
         DungeonSavedData saved = DungeonSavedData.get(level);
         BlockPos origin = DungeonGenerator.cellOrigin(DungeonGenerator.GRID_ORIGIN, 4, 4);
         BlockPos upperBlock = origin.offset(4, 20, 4);
+        BlockPos lootPos = origin.offset(5, 1, 5);
+        BlockPos highMobPos = origin.offset(4, 200, 4);
         level.setBlock(upperBlock, Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 3);
+        level.setBlock(lootPos, Blocks.CHEST.defaultBlockState(), 3);
+        Container lootChest = level.getBlockEntity(lootPos) instanceof Container container ? container : null;
+        Mob highMob = EntityTypes.ZOMBIE.spawn(level, highMobPos, EntitySpawnReason.EVENT);
+        helper.assertTrue(lootChest != null && highMob != null,
+                "The reset fixture must include a loot container and a mob above the authored room height.");
+        lootChest.setItem(0, new ItemStack(Items.DIAMOND));
         saved.setCellHeight(4, 4, 27);
         saved.stampCell(4, 4, 27);
         helper.assertTrue(DungeonResetService.clearCellForGameTest(level, 4, 4)
                         && level.getBlockState(upperBlock).isAir()
+                        && level.getBlockState(lootPos).isAir() && lootChest.isEmpty()
+                        && !highMob.isAlive()
                         && saved.cellHeight(4, 4) == DungeonGenerator.ROOM_HEIGHT,
-                "Reset must clear every block through localY=26 and retire the saved vertical height.");
+                "Reset must clear vertical structure, container loot, and every non-player entity in the target chunk column before retiring the cell.");
         helper.succeed();
     }
 
@@ -654,9 +664,21 @@ public final class DungeonGameTests {
 
     @GameTest
     public void dungeonResetDoesNotCountAnUnloadedChunkAsCleared(GameTestHelper helper) {
-        helper.assertTrue(!DungeonResetService.chunkReadyForResetForGameTest(false),
-                "An unloaded reset target must never be counted as processed.");
-        helper.assertTrue(DungeonResetService.chunkReadyForResetForGameTest(true),
+        ServerLevel level = helper.getLevel();
+        int cellX = 1000, cellZ = 1000;
+        int minX = DungeonGenerator.GRID_ORIGIN.getX() + cellX * DungeonGenerator.CELL_SIZE - 4;
+        int minZ = DungeonGenerator.GRID_ORIGIN.getZ() + cellZ * DungeonGenerator.CELL_SIZE - 4;
+        int chunkX = Math.floorDiv(minX, 16), chunkZ = Math.floorDiv(minZ, 16);
+        DungeonSavedData saved = DungeonSavedData.get(level);
+        saved.stampCell(cellX, cellZ, DungeonGenerator.ROOM_HEIGHT);
+        helper.assertTrue(!level.getChunkSource().hasChunk(chunkX, chunkZ),
+                "The counter fixture must begin with an actually unloaded target chunk.");
+        int processedChunks = DungeonResetService.processCellClearForGameTest(level, cellX, cellZ);
+        helper.assertTrue(processedChunks == 0 && saved.cellStamp(cellX, cellZ) == saved.sessionId(),
+                "An unloaded target must not increment the completed-chunk counter or retire its stale cell stamp.");
+        saved.removeCellStamps(Set.of(DungeonSavedData.packCell(cellX, cellZ)));
+        helper.assertTrue(!DungeonResetService.chunkReadyForResetForGameTest(false)
+                        && DungeonResetService.chunkReadyForResetForGameTest(true),
                 "Only a loaded target chunk may enter the clearing and verification pass.");
         helper.assertTrue(DungeonResetService.clearBudgetForGameTest() >= 4096
                         && DungeonResetService.clearBudgetForGameTest() <= 8192,

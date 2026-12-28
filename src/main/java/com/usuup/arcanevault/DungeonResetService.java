@@ -10,7 +10,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -211,13 +210,10 @@ public final class DungeonResetService {
             if (task.verifySliceIndex < task.slices.size()) continue;
 
             discardChunkEntities(level, task.x, task.z, task.maxHeight);
-            AABB chunkArea = chunkArea(task.x, task.z, task.maxHeight);
-            AABB itemArea = fullChunkArea(level, task.x, task.z);
-            boolean remainingItems = !level.getEntities((Entity) null, itemArea,
-                    candidate -> candidate instanceof ItemEntity).isEmpty();
-            boolean remainingEntities = !level.getEntities((Entity) null, chunkArea,
-                    candidate -> !(candidate instanceof Player) && !(candidate instanceof ItemEntity)).isEmpty();
-            if (remainingItems || remainingEntities) {
+            AABB entityArea = fullChunkArea(level, task.x, task.z);
+            boolean remainingEntities = !level.getEntities((Entity) null, entityArea,
+                    candidate -> !(candidate instanceof Player)).isEmpty();
+            if (remainingEntities) {
                 task.verifySliceIndex = 0;
                 task.verifyPositionIndex = 0;
                 task.entitiesCleared = false;
@@ -231,24 +227,17 @@ public final class DungeonResetService {
             reset.chunkIndex++;
         }
     }
-    private static AABB chunkArea(int chunkX, int chunkZ, int height) {
-        return new AABB(chunkX * 16.0D, DungeonGenerator.GRID_ORIGIN.getY(), chunkZ * 16.0D,
-                chunkX * 16.0D + 16.0D, DungeonGenerator.GRID_ORIGIN.getY() + height,
-                chunkZ * 16.0D + 16.0D);
-    }
-
     private static AABB fullChunkArea(ServerLevel level, int chunkX, int chunkZ) {
         return new AABB(chunkX * 16.0D, level.getMinY(), chunkZ * 16.0D,
                 chunkX * 16.0D + 16.0D, level.getMaxY() + 1.0D, chunkZ * 16.0D + 16.0D);
     }
 
     private static void discardChunkEntities(ServerLevel level, int chunkX, int chunkZ, int height) {
-        AABB area = chunkArea(chunkX, chunkZ, height);
-        AABB itemArea = fullChunkArea(level, chunkX, chunkZ);
-        // Remove loose drops throughout the full vertical chunk column, including items below the room.
-        for (Entity entity : level.getEntities((Entity) null, itemArea, candidate -> candidate instanceof ItemEntity)) entity.discard();
+        AABB area = fullChunkArea(level, chunkX, chunkZ);
+        // Reset owns the full chunk column: remove every non-player entity, including mobs and projectiles
+        // above or below the authored room height as well as loose drops.
         for (Entity entity : level.getEntities((Entity) null, area,
-                candidate -> !(candidate instanceof Player) && !(candidate instanceof ItemEntity))) entity.discard();
+                candidate -> !(candidate instanceof Player))) entity.discard();
     }
 
     static void discardChunkEntitiesForGameTest(ServerLevel level, int chunkX, int chunkZ) {
@@ -265,6 +254,21 @@ public final class DungeonResetService {
         boolean complete = reset.chunkIndex >= reset.chunks.size();
         if (complete) DungeonSavedData.get(level).removeCellStamps(cells);
         return complete;
+    }
+
+    static int processCellClearForGameTest(ServerLevel level, int cellX, int cellZ) {
+        Set<Long> cells = Set.of(DungeonSavedData.packCell(cellX, cellZ));
+        ResetState reset = createState(level, cells, null,
+                new DungeonSavedData.ReturnLocation("minecraft:overworld", 0.5D, 64.0D, 0.5D, 0.0F, 0.0F),
+                List.of());
+        processChunkBudget(level, reset);
+        for (ChunkTask task : reset.chunks) {
+            if (task.forceRequested) {
+                level.setChunkForced(task.x, task.z, false);
+                task.forceRequested = false;
+            }
+        }
+        return reset.processedChunks;
     }
 
     private static void applyNausea(ServerPlayer player) {
