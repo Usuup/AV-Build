@@ -822,6 +822,15 @@ public final class DungeonGameTests {
     }
 
     @GameTest
+    public void dungeonBossBarUsesTheApprovedDepthAndExplorationLabels(GameTestHelper helper) {
+        String actual = DungeonProgressionService.formatHudForGameTest(
+                new DungeonSavedData.DepthProgress(4, 9, 65.0D), 1.0D);
+        helper.assertTrue(actual.equals("Depth 4 | Depth Points to Next Depth: 9/17 | Exploration Distance: 65/100 Blocks"),
+                "The Dungeon Boss Bar must expose the exact Depth Points and Exploration Distance labels.");
+        helper.succeed();
+    }
+
+    @GameTest
     public void dungeonMobsCannotDamageOrTargetOtherDungeonMobs(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));

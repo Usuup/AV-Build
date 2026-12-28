@@ -23,10 +23,10 @@ public abstract class DungeonFogMixin {
         if (fog == null) return;
         fog.color.set(0.035F, 0.105F, 0.065F, 1.0F);
         fog.environmentalStart = 5.0F;
-        fog.environmentalEnd = 42.0F;
-        fog.renderDistanceStart = 42.0F;
-        fog.renderDistanceEnd = 58.0F;
-        fog.skyEnd = 42.0F;
-        fog.cloudEnd = 42.0F;
+        fog.environmentalEnd = 80.0F
+        fog.renderDistanceStart = 70.0F
+        fog.renderDistanceEnd = 80.0F
+        fog.skyEnd = 80.0F
+        fog.cloudEnd = 80.0F
     }
 }

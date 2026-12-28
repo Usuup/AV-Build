@@ -243,14 +243,18 @@ public final class DungeonProgressionService {
         int requiredPoints = pointsRequiredForDepth(progress.level());
         int requiredBlocks = (int) Math.ceil(blocksRequiredForPoint(multiplier));
         int traveled = Math.max(0, Math.min(requiredBlocks, (int) Math.floor(progress.traveledBlocks())));
-        return "Depth " + progress.level() + " | " + progress.points() + "/" + requiredPoints
-                + " | " + traveled + "/" + requiredBlocks;
+        return "Depth " + progress.level() + " | Depth Points to Next Depth: " + progress.points() + "/" + requiredPoints
+                + " | Exploration Distance: " + traveled + "/" + requiredBlocks + " Blocks";
+    }
+
+    static String formatHudForGameTest(DungeonSavedData.DepthProgress progress, double multiplier) {
+        return formatHud(progress, multiplier);
     }
 
     private static void updateBar(ServerPlayer player, DungeonSavedData.DepthProgress progress, double multiplier) {
         UUID id = player.getUUID();
         ServerBossEvent bar = BARS.computeIfAbsent(id, ignored -> new ServerBossEvent(
-                id, Component.literal("Depth 1 | 0/5 | 0/100"),
+                id, Component.literal("Depth 1 | Depth Points to Next Depth: 0/5 | Exploration Distance: 0/100 Blocks"),
                 BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.PROGRESS));
         String hud = formatHud(progress, multiplier);
         if (!hud.equals(LAST_HUD_TEXT.get(id))) {

@@ -1,3 +1,11 @@
+## 3.0.0-A78 — UnboundDungeon safety and atmosphere pass (28 December 2026)
+
+- Correct the personal Dungeon Boss Bar labels to show Depth Points to Next Depth and Exploration Distance with the approved exact wording.
+- Extend the dark-green Dungeon fog to an 80-block end distance (approximately five chunks).
+- Raise Dungeon dimension ambient light from 0.0 to 0.04 while retaining its dark atmosphere.
+- Add a GameTest for the exact Boss Bar text contract.
+- This is an incremental A78 implementation commit; remaining A78 Dungeon lifecycle, safe-zone, clearing, performance, recovery, and template work remains in progress.
+
 ## 3.0.0-A77 — UnboundDungeon continuation baseline (27 December 2026)
 
 - Start A77 from the existing A75 development source without removing or rewriting the A73–A75 implementation history.
