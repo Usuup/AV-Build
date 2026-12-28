@@ -444,7 +444,7 @@ jobs:
           grep -Fq 'dungeonDepthAndBossBarsRemainIsolatedBetweenPlayers' "$TESTS"
           grep -Fq 'dungeonRecoveryChestCapturesInventoryAtVanillaDeathGateAndPersistsAcrossReset' "$TESTS"
           grep -Fq 'dungeonRecoveryChestPreservesOverflowAndFullInventoryItems' "$TESTS"
-          git show "HEAD:$TESTS" | grep -Fq 'dungeonRoomTemplatesArePresentWithTheirAuthoredDimensions'
+          python3 -c 'from pathlib import Path; p=Path("src/gametest/java/com/usuup/arcanevault/DungeonGameTests.java"); source=p.read_text(encoding="utf-8"); print(f"Checking {p.resolve()} ({len(source)} chars)"); assert "dungeonRoomTemplatesArePresentWithTheirAuthoredDimensions" in source'
       - name: Verify centralized key mapping categories
         shell: bash
         run: |
