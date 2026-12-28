@@ -881,6 +881,7 @@ public final class DungeonGameTests {
                         new AABB(-3.0D, 62.0D, -3.0D, 4.0D, 70.0D, 4.0D), ItemEntity::isAlive).isEmpty(),
                 "Captured Dungeon inventory must not spill as loose item entities at the death location.");
 
+        DungeonRecoveryService.ensureRecoveryChest(dungeon);
         BlockPos chest = DungeonRecoverySavedData.get(dungeon).getChestPosition();
         helper.assertTrue(chest != null && DungeonGenerator.isStaticSpawnRoomPosition(chest)
                         && dungeon.getBlockState(chest).is(Blocks.CHEST)

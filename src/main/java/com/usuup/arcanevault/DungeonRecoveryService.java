@@ -37,7 +37,7 @@ public final class DungeonRecoveryService {
         if (player == null || level == null || player.level() != level
                 || !DungeonDimensions.DUNGEON.equals(level.dimension())
                 || player.getAbilities().instabuild || player.isSpectator()
-                || level.getGameRules().getBoolean(GameRules.KEEP_INVENTORY)) return false;
+                || level.getGameRules().get(GameRules.KEEP_INVENTORY)) return false;
 
         Inventory inventory = player.getInventory();
         ArrayList<ItemStack> captured = new ArrayList<>();
@@ -53,7 +53,7 @@ public final class DungeonRecoveryService {
             if (!inventory.getItem(slot).isEmpty()) inventory.setItem(slot, ItemStack.EMPTY);
         }
         inventory.setChanged();
-        ensureRecoveryChest(level);
+        level.getServer().execute(() -> ensureRecoveryChest(level));
         player.sendSystemMessage(Component.literal(
                 "Barangmu disimpan di Recovery Chest Dungeon. Kembali ke spawn untuk mengambilnya."));
         return true;
@@ -65,7 +65,8 @@ public final class DungeonRecoveryService {
         DungeonRecoverySavedData saved = DungeonRecoverySavedData.get(level);
         BlockPos existing = saved.getChestPosition();
         if (existing != null && level.getBlockState(existing).is(Blocks.CHEST)) return existing;
-        if (!saved.hasAnyRecoveryItems() || !DungeonGenerator.ensureStaticSpawnRoom(level)) return null;
+        if (!saved.hasAnyRecoveryItems()) return null;
+        if (!DungeonSavedData.get(level).isSpawnRoomInitialized() && !DungeonGenerator.ensureStaticSpawnRoom(level)) return null;
 
         if (existing != null && canPlaceChest(level, existing)) {
             level.setBlock(existing, Blocks.CHEST.defaultBlockState(), 3);
