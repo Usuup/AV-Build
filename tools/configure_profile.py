@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Prepare ArcaneVault loot and runtime resources for a selected build profile."""
+# The build workflow names the assembled JAR with the Axx milestone and selected profile.
 from __future__ import annotations
 import argparse, json
 from pathlib import Path
