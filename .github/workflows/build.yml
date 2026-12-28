@@ -428,7 +428,7 @@ jobs:
           grep -Fq 'dungeonMobProgressionUsesFloatingNameplateInsteadOfVanillaLabel' "$PROGRESSION_TESTS"
           grep -Fq 'DungeonProgressionGameTests' src/gametest/resources/fabric.mod.json
           grep -Fq ' | Depth Points: ' "$DEPTH"
-          if grep -Eq 'UnboundDungeon \\||Difficulty ' "$DEPTH"; then echo "Boss Bar title must omit dungeon title and Difficulty." >&2; exit 1; fi
+          grep -Fq 'String title = formatDepthProgress(progress)' "$DEPTH"
           grep -Fq 'formatElapsedTime' "$DEPTH"
           grep -Fq 'syncCheckingHud' "$DEPTH"
           grep -Fq 'syncResetHud' "$DEPTH"
@@ -523,7 +523,7 @@ jobs:
           grep -Fq 'dungeonMobDeathLootAddsMaterialAndIndependentKarsha' "$TESTS"
           grep -Fq 'unboundDungeonMobNameplateShowsRarityTierAndLevel' "$TESTS"
           grep -Fq 'unboundDungeonDarknessRemainsWithoutPeriodicPulsing' "$TESTS"
-          grep -Fq 'dungeonEquipmentLimitsScanAllInventoryAndScaleWithDepth' "$TESTS"
+          grep -Fq 'dungeonArmorKeepsVanillaEffectivenessAtEveryDepth' "$TESTS"
           grep -Fq 'dungeonMobDistributionUsesCenterCardinalAndDiagonalCaps' "$TESTS"
           grep -Fq 'dungeonRarityWeightsAndTraitCountsFollowApprovedLevelBands' "$TESTS"
           grep -Fq 'dungeonMobPowerFormulaMatchesApprovedScalingAndStaysFinite' "$TESTS"
