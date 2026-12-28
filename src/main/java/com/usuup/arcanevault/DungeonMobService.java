@@ -150,9 +150,7 @@ public final class DungeonMobService {
     public static void register() {
         ServerTickEvents.START_SERVER_TICK.register(server -> spawnedThisTick = 0);
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-            if (entity instanceof Mob mob && level.dimension().equals(DungeonDimensions.DUNGEON)) {
-                trackDungeonMob(mob);
-            }
+            if (entity instanceof Mob mob) trackDungeonMob(mob);
         });
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
             if (entity instanceof Mob mob) untrackDungeonMob(mob);
@@ -1000,8 +998,7 @@ public final class DungeonMobService {
     }
 
     private static void trackDungeonMob(Mob mob) {
-        if (mob != null && mob.level() instanceof ServerLevel level
-                && level.dimension().equals(DungeonDimensions.DUNGEON) && isDungeonMob(mob)) {
+        if (mob != null && mob.level() instanceof ServerLevel level && isDungeonMob(mob)) {
             if (trackedDungeonMobs(level).add(mob)) {
                 MobSnapshot cached = SNAPSHOT_CACHE.get(level);
                 if (cached != null && cached.tick() == level.getGameTime()) cached.mobs().add(mob);
