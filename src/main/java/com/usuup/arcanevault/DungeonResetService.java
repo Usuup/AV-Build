@@ -34,14 +34,15 @@ public final class DungeonResetService {
     private static final int NAUSEA_REFRESH_INTERVAL_TICKS = 100;
     private static final int NAUSEA_DURATION_TICKS = 220;
     private static final Map<ServerLevel, ResetState> ACTIVE = new java.util.WeakHashMap<>();
-    private record CellSlice(int minX, int minZ, int width, int depth) {
-        int size() { return width * depth * DungeonGenerator.ROOM_HEIGHT; }
+    private record CellSlice(int minX, int minZ, int width, int depth, int height) {
+        int size() { return width * depth * height; }
     }
     private static final class ChunkTask {
         final int x, z;
         final List<CellSlice> slices = new ArrayList<>();
         final Set<Long> cellKeys = new HashSet<>();
         int sliceIndex, positionIndex, verifySliceIndex, verifyPositionIndex, totalPositions;
+        int maxHeight = DungeonGenerator.ROOM_HEIGHT;
         boolean entitiesCleared, forceRequested;
         ChunkTask(int x, int z) { this.x = x; this.z = z; }
     }
@@ -95,12 +96,14 @@ public final class DungeonResetService {
         Map<Long, ChunkTask> tasks = new HashMap<>();
         Set<Long> cellsToForget = new HashSet<>();
         int totalBlocks = 0;
+        DungeonSavedData saved = DungeonSavedData.get(level);
         for (long packed : cells) {
             int cellX = DungeonSavedData.unpackCellX(packed), cellZ = DungeonSavedData.unpackCellZ(packed);
             if (DungeonGenerator.isStaticSpawnRoomCell(cellX, cellZ)) {
                 cellsToForget.add(packed);
                 continue; // permanent 3x3 spawn core
             }
+            int cellHeight = saved.cellHeight(cellX, cellZ);
             int minX = DungeonGenerator.GRID_ORIGIN.getX() + cellX * DungeonGenerator.CELL_SIZE - 4;
             int minZ = DungeonGenerator.GRID_ORIGIN.getZ() + cellZ * DungeonGenerator.CELL_SIZE - 4;
             int maxX = minX + DungeonGenerator.CELL_SIZE - 1, maxZ = minZ + DungeonGenerator.CELL_SIZE - 1;
@@ -112,7 +115,9 @@ public final class DungeonResetService {
                     long key = DungeonSavedData.packCell(cx, cz);
                     ChunkTask task = tasks.computeIfAbsent(key, ignored -> new ChunkTask(cx, cz));
                     task.cellKeys.add(packed);
-                    CellSlice slice = new CellSlice(sliceMinX, sliceMinZ, sliceMaxX - sliceMinX + 1, sliceMaxZ - sliceMinZ + 1);
+                    CellSlice slice = new CellSlice(sliceMinX, sliceMinZ, sliceMaxX - sliceMinX + 1,
+                            sliceMaxZ - sliceMinZ + 1, cellHeight);
+                    task.maxHeight = Math.max(task.maxHeight, cellHeight);
                     task.slices.add(slice);
                     task.totalPositions += slice.size();
                     totalBlocks += slice.size();
@@ -151,7 +156,7 @@ public final class DungeonResetService {
                 return;
             }
             if (!task.entitiesCleared) {
-                discardChunkEntities(level, task.x, task.z);
+                discardChunkEntities(level, task.x, task.z, task.maxHeight);
                 task.entitiesCleared = true;
             }
             while (budget > 0 && task.sliceIndex < task.slices.size()) {
@@ -202,7 +207,7 @@ public final class DungeonResetService {
             if (task.verifySliceIndex < task.slices.size()) continue;
 
             discardChunkEntities(level, task.x, task.z);
-            AABB chunkArea = chunkArea(task.x, task.z);
+            AABB chunkArea = chunkArea(task.x, task.z, task.maxHeight);
             AABB itemArea = fullChunkArea(level, task.x, task.z);
             boolean remainingItems = !level.getEntities((Entity) null, itemArea,
                     candidate -> candidate instanceof ItemEntity).isEmpty();
@@ -222,9 +227,9 @@ public final class DungeonResetService {
             reset.chunkIndex++;
         }
     }
-    private static AABB chunkArea(int chunkX, int chunkZ) {
+    private static AABB chunkArea(int chunkX, int chunkZ, int height) {
         return new AABB(chunkX * 16.0D, DungeonGenerator.GRID_ORIGIN.getY(), chunkZ * 16.0D,
-                chunkX * 16.0D + 16.0D, DungeonGenerator.GRID_ORIGIN.getY() + DungeonGenerator.ROOM_HEIGHT,
+                chunkX * 16.0D + 16.0D, DungeonGenerator.GRID_ORIGIN.getY() + height,
                 chunkZ * 16.0D + 16.0D);
     }
 
@@ -233,8 +238,8 @@ public final class DungeonResetService {
                 chunkX * 16.0D + 16.0D, level.getMaxY() + 1.0D, chunkZ * 16.0D + 16.0D);
     }
 
-    private static void discardChunkEntities(ServerLevel level, int chunkX, int chunkZ) {
-        AABB area = chunkArea(chunkX, chunkZ);
+    private static void discardChunkEntities(ServerLevel level, int chunkX, int chunkZ, int height) {
+        AABB area = chunkArea(chunkX, chunkZ, height);
         AABB itemArea = fullChunkArea(level, chunkX, chunkZ);
         // Remove loose drops throughout the full vertical chunk column, including items below the room.
         for (Entity entity : level.getEntities((Entity) null, itemArea, candidate -> candidate instanceof ItemEntity)) entity.discard();
@@ -243,7 +248,19 @@ public final class DungeonResetService {
     }
 
     static void discardChunkEntitiesForGameTest(ServerLevel level, int chunkX, int chunkZ) {
-        discardChunkEntities(level, chunkX, chunkZ);
+        discardChunkEntities(level, chunkX, chunkZ, DungeonGenerator.ROOM_HEIGHT);
+    }
+
+    static boolean clearCellForGameTest(ServerLevel level, int cellX, int cellZ) {
+        Set<Long> cells = Set.of(DungeonSavedData.packCell(cellX, cellZ));
+        ResetState reset = createState(level, cells, null,
+                new DungeonSavedData.ReturnLocation("minecraft:overworld", 0.5D, 64.0D, 0.5D, 0.0F, 0.0F),
+                List.of());
+        for (int attempt = 0; attempt < 64 && reset.chunkIndex < reset.chunks.size(); attempt++)
+            processChunkBudget(level, reset);
+        boolean complete = reset.chunkIndex >= reset.chunks.size();
+        if (complete) DungeonSavedData.get(level).removeCellStamps(cells);
+        return complete;
     }
 
     private static void applyNausea(ServerPlayer player) {

@@ -5,6 +5,8 @@
 - Add GameTest coverage for clearing existing mobs from the player and initial-spawn safe zones.
 - Make Checking Dungeon a real clean-state gate: after the 30-second minimum, it keeps retrying while reset/generation is active and audits the permanent spawn structure, containers, mobs, and dropped items. Apply the same gate to command, respawn, and automatically detected dimension-entry paths; untracked arrivals receive a safe Overworld-spawn return location.
 - Add GameTest coverage for dirty spawn cleanup and the generation-idle release condition.
+- Persist actual 9/18/27-block room heights per Dungeon cell; generation clears the previous recorded height and reset clears and verifies the entire recorded vertical volume.
+- Add a runtime GameTest proving that a 27-high room is fully cleared above localY=8.
 - Extend the dark-green Dungeon fog to an 80-block end distance (approximately five chunks).
 - Raise Dungeon dimension ambient light from 0.0 to 0.04 while retaining its dark atmosphere.
 - Add a GameTest for the exact Boss Bar text contract.

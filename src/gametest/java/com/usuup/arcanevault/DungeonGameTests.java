@@ -521,6 +521,23 @@ public final class DungeonGameTests {
     }
 
     @GameTest
+    public void dungeonResetClearsTheFullTwentySevenBlockVerticalRoomHeight(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        loadGroupChunks(level, 4, 4);
+        DungeonSavedData saved = DungeonSavedData.get(level);
+        BlockPos origin = DungeonGenerator.cellOrigin(DungeonGenerator.GRID_ORIGIN, 4, 4);
+        BlockPos upperBlock = origin.offset(4, 20, 4);
+        level.setBlock(upperBlock, Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 3);
+        saved.setCellHeight(4, 4, 27);
+        saved.stampCell(4, 4, 27);
+        helper.assertTrue(DungeonResetService.clearCellForGameTest(level, 4, 4)
+                        && level.getBlockState(upperBlock).isAir()
+                        && saved.cellHeight(4, 4) == DungeonGenerator.ROOM_HEIGHT,
+                "Reset must clear every block through localY=26 and retire the saved vertical height.");
+        helper.succeed();
+    }
+
+    @GameTest
     public void dungeonResetDeletesDroppedItemsFromClearedChunks(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos dropPos = helper.absolutePos(new BlockPos(4, 64, 4));
