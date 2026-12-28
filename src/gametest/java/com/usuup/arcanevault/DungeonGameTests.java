@@ -877,7 +877,6 @@ public final class DungeonGameTests {
                         player.getBoundingBox().inflate(4.0D), ItemEntity::isAlive).isEmpty(),
                 "Captured Dungeon inventory must not spill as loose item entities at the death location.");
 
-        DungeonRecoveryService.ensureRecoveryChest(dungeon);
         DungeonSavedData.get(dungeon).markSpawnRoomInitialized();
         BlockPos chestCandidate = DungeonGenerator.GRID_ORIGIN.offset(5, 1, 5);
         dungeon.setBlock(chestCandidate.below(), Blocks.STONE.defaultBlockState(), 3);
@@ -1381,6 +1380,8 @@ public final class DungeonGameTests {
         helper.assertTrue(zombie != null && guardTarget != null,
                 "The resilient Zombie and hostile guard target must spawn.");
         guardTarget.setNoAi(true);
+        guardTarget.setInvulnerable(true);
+        guardTarget.setPersistenceRequired();
         guardTarget.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
         attacker.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
         DungeonMobService.applyTraitForGameTest(zombie, "RESILIENT");
