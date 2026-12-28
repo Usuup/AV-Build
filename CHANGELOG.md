@@ -1,3 +1,34 @@
+## 3.0.0-A89 — Original Dungeon room templates and complete dimension scaffold (28 December 2026)
+
+- Remove the 20 assistant-created Dungeon room NBT templates and the assistant-created vertical Watchtower template.
+- Remove their generator option entries, category variant references, vertical-template test fixture, and obsolete test expectations; keep generation limited to the original 16 authored room templates.
+- Add Git-tracked placeholders for all 1,000 ordered X×Y×Z dimension directories from 9 to 90 blocks in steps of 9.
+- Preserve the original 16 authored Dungeon NBT files byte-for-byte, along with the Oathkeeper Arena and Sanctuary structures.
+
+## 3.0.0-A88 — Dark-green Dungeon atmosphere and ambient lighting (28 December 2026)
+
+- Centralize the existing dark-green fog profile so the client mixin and GameTests share the same values.
+- Preserve dark-green fog RGB 0.035 / 0.105 / 0.065, environmental start 5 blocks, and environmental/render/sky/cloud end distance 80 blocks.
+- Reduce Dungeon dimension ambient_light from 0.04 to 0.02 for a darker baseline while preserving normal block-light contrast.
+- Add GameTest coverage for the registered dimension's actual ambient-light value, dark-green fog profile, 80-block fog endpoints, and non-pulsing long-lived Darkness behavior.
+
+## 3.0.0-A87 — Full-column reset verification and truthful progress (28 December 2026)
+
+- Make reset cleanup and final verification cover every non-player entity in the entire target chunk column, including mobs/projectiles above or below the room and dropped items throughout the vertical column.
+- Keep block clearing bounded to the saved room-cell slices and their recorded vertical height, preserving the permanent 3×3 spawn core.
+- Increment the completed-chunk counter only after all target blocks are verified as air and the full chunk column contains no non-player entities.
+- Add tests for a loot-filled chest, a mob above the room, vertical structure removal, and the real processed-chunk counter remaining at zero when the target chunk is unloaded.
+- Preserve the existing 4096 block-position per-tick budget and one-chunk-at-a-time loading behavior.
+
+## 3.0.0-A86 — Checking waits for loaded Dungeon generation to finish (28 December 2026)
+
+- Preserve the fixed 30-second Checking minimum and the 3×3 player lock.
+- Allow the staged generation queue to continue processing already-loaded stale room groups while the player is still Checking; the existing 24-block spawn/player protection remains active during this work.
+- Add a readiness audit for pending groups whose full chunk footprint is loaded and within the active player's 20-chunk discovery radius. Unloaded groups are not force-loaded and remain eligible for lazy regeneration when their chunks load.
+- Do not release a player while reset is active, the queue is reset-locked, a builder is active, or a loaded in-range group is waiting to be rebuilt.
+- Add deterministic GameTest coverage proving Checking players keep the queue moving, loaded stale work blocks release, and the player remains Checking after generation finishes until the 600-tick minimum expires.
+- Select an actually unloaded in-range group from the live GameTest chunk state instead of assuming a hard-coded coordinate is unloaded.
+
 ## 3.0.0-A85 — Permanent UnboundDungeon spawn and looting safe-zone enforcement (28 December 2026)
 
 - Extract the production managed-mob tick path so the same continuous safe-zone enforcement can be exercised directly by GameTests.

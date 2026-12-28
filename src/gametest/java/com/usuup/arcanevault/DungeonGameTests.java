@@ -102,16 +102,6 @@ public final class DungeonGameTests {
                             && template.getSize().getZ() == 9,
                     "Unexpected dimensions for 9x9x9 Dungeon room: " + name);
         }
-        for (String name : DungeonGenerator.verticalRoomNamesForGameTest()) {
-            StructureTemplate template = manager.get(Identifier.fromNamespaceAndPath(
-                    ArcaneVault.MOD_ID, "dungeon/9x27x9/" + name)).orElse(null);
-            helper.assertTrue(template != null, "Missing 9x27x9 vertical Dungeon room template: " + name);
-            helper.assertTrue(template.getSize().getX() == 9 && template.getSize().getY() == 27
-                            && template.getSize().getZ() == 9,
-                    "Vertical Dungeon room must occupy exactly 9x27x9 blocks: " + name);
-        }
-        helper.assertTrue(DungeonGenerator.verticalRoomTemplatesAreRegisteredWithZeroWeightForGameTest(),
-                "The vertical Watchtower must retain its zero direct weight while belonging to the weighted Arch variant pool.");
         for (String name : DungeonGenerator.largeRoomNamesForGameTest()) {
             StructureTemplate template = manager.get(Identifier.fromNamespaceAndPath(
                     ArcaneVault.MOD_ID, "dungeon/18x9x18/" + name)).orElse(null);
@@ -122,10 +112,8 @@ public final class DungeonGameTests {
         }
         helper.assertTrue(DungeonGenerator.smallRoomNamesForGameTest().size()
                         + DungeonGenerator.largeRoomNamesForGameTest().size()
-                        + DungeonGenerator.verticalRoomNamesForGameTest().size() == 37,
-                "All 16 original, 20 additional, and one vertical Dungeon NBT template must remain registered.");
-        helper.assertTrue(DungeonGenerator.newRoomTemplatesAreRegisteredWithZeroWeightForGameTest(),
-                "All 20 A82 templates must remain registered as zero-weight direct fallbacks and be reachable through category variant pools.");
+                        == 16,
+                "Only the 16 original authored Dungeon NBT templates must remain registered.");
         helper.succeed();
     }
 
@@ -240,11 +228,8 @@ public final class DungeonGameTests {
             helper.assertTrue(Math.abs(chanceTotal - DungeonGenerator.roomChancePercentForGameTest(category)) < 0.000001D,
                     "Large-room variants must preserve the approved 4% category chance for " + category);
         }
-        helper.assertTrue(DungeonGenerator.smallRoomVariantChancePercentForGameTest("vertical_watchtower") > 0.0D
-                        && DungeonGenerator.largeRoomVariantChancePercentForGameTest("grand_hall_room") > 0.0D
-                        && DungeonGenerator.largeRoomVariantChancePercentForGameTest("ritual_chamber_room") > 0.0D
-                        && DungeonGenerator.largeRoomVariantChancePercentForGameTest("market_room") == 0.0D,
-                "Vertical, new Large Room, and excluded Market Room chances must match their category policy.");
+        helper.assertTrue(DungeonGenerator.largeRoomVariantChancePercentForGameTest("market_room") == 0.0D,
+                "Market Room must remain authored but excluded from the Large Room selection pool.");
         helper.succeed();
     }
 
@@ -600,28 +585,6 @@ public final class DungeonGameTests {
                         && saved.cellHeight(4, 4) == DungeonGenerator.ROOM_HEIGHT,
                 "Reset must clear vertical structure, container loot, and every non-player entity in the target chunk column before retiring the cell.");
         helper.succeed();
-    }
-
-    @GameTest(maxTicks = 1200)
-    public void dungeonVerticalRoomGenerationAndCellResetUseTheFullTwentySevenBlockHeight(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        loadGroupChunks(level, 4, 4);
-        DungeonSavedData saved = DungeonSavedData.get(level);
-        DungeonGenerator.GroupBuilder builder = DungeonGenerator.createGroupBuilderWithVerticalRoomForGameTest(
-                level, 4, 4, saved.sessionId(), "vertical_watchtower");
-        runBuilder(helper, builder, () -> {
-            BlockPos origin = DungeonGenerator.cellOrigin(DungeonGenerator.GRID_ORIGIN, 4, 4);
-            BlockPos roofCenter = origin.offset(4, 26, 4);
-            helper.assertTrue(saved.cellHeight(4, 4) == 27 && saved.cellHeight(5, 5) == 27,
-                    "A generated 27-block vertical room must persist its full height across the 2x2 generation group.");
-            helper.assertTrue(!level.getBlockState(roofCenter).isAir(),
-                    "The authored vertical room must place its uppermost blocks at localY=26.");
-            helper.assertTrue(DungeonResetService.clearCellForGameTest(level, 4, 4)
-                            && level.getBlockState(roofCenter).isAir()
-                            && saved.cellHeight(4, 4) == DungeonGenerator.ROOM_HEIGHT,
-                    "Reset must clear the generated vertical room through localY=26 and retire its recorded height.");
-            helper.succeed();
-        });
     }
 
     @GameTest
