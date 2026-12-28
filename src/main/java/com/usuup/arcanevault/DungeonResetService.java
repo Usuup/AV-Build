@@ -206,7 +206,7 @@ public final class DungeonResetService {
             }
             if (task.verifySliceIndex < task.slices.size()) continue;
 
-            discardChunkEntities(level, task.x, task.z);
+            discardChunkEntities(level, task.x, task.z, task.maxHeight);
             AABB chunkArea = chunkArea(task.x, task.z, task.maxHeight);
             AABB itemArea = fullChunkArea(level, task.x, task.z);
             boolean remainingItems = !level.getEntities((Entity) null, itemArea,
