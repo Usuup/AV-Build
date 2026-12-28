@@ -296,6 +296,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          trap 'echo "UnboundDungeon contract failed at line ${LINENO}: ${BASH_COMMAND}" >&2' ERR
           GENERATOR="src/main/java/com/usuup/arcanevault/DungeonGenerator.java"
           MOBS="src/main/java/com/usuup/arcanevault/DungeonMobService.java"
           DEPTH="src/main/java/com/usuup/arcanevault/DungeonProgressionService.java"
