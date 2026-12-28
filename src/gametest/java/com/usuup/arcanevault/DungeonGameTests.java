@@ -1202,10 +1202,8 @@ public final class DungeonGameTests {
 
     @GameTest
     public void dungeonFogAndAmbientLightUseTheDarkGreenEightyBlockProfile(GameTestHelper helper) {
-        ServerLevel dungeon = helper.getLevel().getServer().getLevel(DungeonDimensions.DUNGEON);
-        helper.assertTrue(dungeon != null,
-                "The registered Dungeon dimension must be available for atmosphere validation.");
-        float ambientLight = dungeon.dimensionTypeRegistration().value().ambientLight();
+        float ambientLight = DungeonAtmosphereService.dimensionAmbientLightForGameTest(
+                helper.getLevel().getServer());
         helper.assertTrue(Math.abs(ambientLight - DungeonAtmosphereConfig.AMBIENT_LIGHT) < 0.0001F,
                 "Dungeon ambient_light must match the approved 0.02 dark-room setting.");
         helper.assertTrue(DungeonAtmosphereConfig.FOG_COLOR_GREEN > DungeonAtmosphereConfig.FOG_COLOR_RED
