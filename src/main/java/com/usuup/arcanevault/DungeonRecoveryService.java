@@ -188,18 +188,18 @@ public final class DungeonRecoveryService {
     private static void removeRecoveryLabels(ServerLevel level) {
         AABB area = new AABB(-16.0D, level.getMinY(), -16.0D, 17.0D, level.getMaxY() + 1.0D, 17.0D);
         for (Display.TextDisplay label : level.getEntitiesOfClass(Display.TextDisplay.class, area,
-                entity -> entity.getTags().contains(RECOVERY_LABEL_TAG))) label.discard();
+                entity -> entity.entityTags().contains(RECOVERY_LABEL_TAG))) label.discard();
     }
     static Direction facingOpenAreaForGameTest(ServerLevel level, BlockPos pos) {
         return facingOpenArea(level, pos);
     }
     static boolean hasRecoveryLabelForGameTest(ServerLevel level, BlockPos pos) {
         return !level.getEntitiesOfClass(Display.TextDisplay.class, new AABB(-16.0D, level.getMinY(), -16.0D, 17.0D, level.getMaxY() + 1.0D, 17.0D),
-                entity -> entity.getTags().contains(RECOVERY_LABEL_TAG)).isEmpty();
+                entity -> entity.entityTags().contains(RECOVERY_LABEL_TAG)).isEmpty();
     }
     static int recoveryLabelCountForGameTest(ServerLevel level, BlockPos pos) {
         return level.getEntitiesOfClass(Display.TextDisplay.class, new AABB(pos).inflate(3.0D),
-                entity -> entity.getTags().contains(RECOVERY_LABEL_TAG)).size();
+                entity -> entity.entityTags().contains(RECOVERY_LABEL_TAG)).size();
     }
 
     private static BlockPos findChestPosition(ServerLevel level) {
