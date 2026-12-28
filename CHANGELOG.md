@@ -1,3 +1,12 @@
+## 3.0.0-A80 — Dungeon Recovery Chest (28 December 2026)
+
+- Add a persistent Recovery Chest at the permanent Dungeon spawn core.
+- Capture main inventory, armor, main hand, and offhand on actual Dungeon death before vanilla drops are created; leave non-Dungeon deaths and vanilla keep-inventory/Creative/Spectator behavior unchanged.
+- Store contents privately by player UUID and append repeated deaths instead of overwriting earlier recovery items.
+- Add a vanilla six-row chest menu with overflow pages; full player inventories cannot delete items that fail to transfer.
+- Keep the chest block and its separate SavedData across Dungeon session resets; add /arcanevault dungeon recovery as an in-Dungeon fallback.
+- Add GameTests for real death capture, no duplicate loose drops, multiplayer isolation, repeated-death append, overflow, full inventory, and reset persistence.
+
 ## 3.0.0-A79 — Multiplayer progression isolation verification (28 December 2026)
 
 - Add a two-player GameTest that verifies independent personal Dungeon Boss Bar instances.

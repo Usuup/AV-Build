@@ -291,6 +291,18 @@ If other players remain in the Dungeon, do not clear the shared Dungeon session 
 
 The existing permanent 9×9 arrival room remains protected from session reset and room randomization.
 
+### 9.2 Recovery Chest
+
+- Recovery applies only when a player dies inside the UnboundDungeon and vanilla is actually dropping that player's inventory. Deaths outside the Dungeon are unchanged.
+- Capture the player's complete inventory, including main inventory, equipped armor, main hand, and offhand, before vanilla creates death drops. Captured stacks are removed from the death-drop path so the chest cannot duplicate them.
+- Keep vanilla keepInventory, Creative, and Spectator behavior unchanged.
+- A vanilla Recovery Chest access block is placed in the permanent 3×3 spawn-room core after the first recovery stash is created. It is not placed over an authored non-air block and is repaired at the next Dungeon entry if missing.
+- The access block opens a private stash keyed by the player's UUID. Two players using the same physical access block must see different contents.
+- Repeated deaths append to the existing stash; they never overwrite an unrecovered death.
+- The menu uses a vanilla six-row chest. The first 54 stacks are visible; any additional stacks remain in persistent overflow and become visible after the current page is emptied and the chest is reopened. A full player inventory must leave untransferred stacks in the chest.
+- Recovery contents are stored in separate Dungeon SavedData and survive Dungeon session reset. The access block is inside the permanent spawn core, which reset must preserve.
+- /arcanevault dungeon recovery provides a fallback way to open the player's stash while inside the Dungeon.
+
 ## 10. Verification and acceptance criteria
 
 The implementation is not complete until automated tests and appropriate client/multiplayer playtesting verify the following:
@@ -1010,3 +1022,11 @@ Before implementation is declared complete, automated and runtime tests must ver
 - Add a full carried-inventory and equipped-slot audit during the 30-second entry Checking phase and throughout the Dungeon run. Apply Depth-based material/enchantment effectiveness limits without deleting, damaging, or permanently rewriting player items.
 - Keep Darkness active with one long-lived application per entry; disable the periodic system refresh/pulse. Keep green fog unchanged.
 - Verification: both AV-Build Build profiles and both release/test-100 GameTest profiles must pass before treating A75 as stable.
+
+
+## 35. Implementation notes — A80 Recovery Chest
+
+- A80 adds a vanilla six-row chest menu backed by a dedicated DungeonRecoverySavedData store; the physical access block lives only inside the permanent spawn core.
+- Player.dropEquipment(ServerLevel) is intercepted at the committed death-drop stage, after vanilla's totem protection decision. Only survival players dying in the Dungeon are captured; keepInventory, Creative, and Spectator semantics remain vanilla.
+- Recovery storage is keyed by player UUID, appends repeated deaths, and retains overflow beyond the 54 visible slots. A full inventory cannot consume or delete a stack that did not fit.
+- GameTests cover a real Dungeon death, equipment/offhand capture, no loose death drops, personal isolation, overflow, full-inventory transfer, and reset persistence.

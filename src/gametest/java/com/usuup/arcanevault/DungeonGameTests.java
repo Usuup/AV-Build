@@ -13,6 +13,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -844,6 +845,105 @@ public final class DungeonGameTests {
                 new DungeonSavedData.DepthProgress(4, 9, 65.0D), 1.0D);
         helper.assertTrue(actual.equals("Depth 4 | Depth Points to Next Depth: 9/26 | Exploration Distance: 65/100 Blocks"),
                 "The Dungeon Boss Bar must expose the exact Depth Points and Exploration Distance labels.");
+        helper.succeed();
+    }
+
+    @GameTest(maxTicks = 1200)
+    public void dungeonRecoveryChestCapturesRealDeathInventoryAndPersistsAcrossReset(GameTestHelper helper) {
+        ServerLevel dungeon = java.util.Objects.requireNonNull(
+                helper.getLevel().getServer().getLevel(DungeonDimensions.DUNGEON),
+                "The UnboundDungeon dimension must be available to GameTests.");
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        boolean teleported = player.teleportTo(dungeon, 0.5D, 64.0D, 0.5D, Set.of(), 0.0F, 0.0F, true);
+        helper.assertTrue(teleported && player.level() == dungeon,
+                "The mock player must enter the real UnboundDungeon before the death test.");
+
+        UUID owner = player.getUUID();
+        player.getInventory().setItem(1, new ItemStack(Items.DIAMOND, 7));
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
+        player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
+        player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+        player.die(dungeon.damageSources().generic());
+
+        List<ItemStack> recovered = DungeonRecoverySavedData.get(dungeon).getRecoveryItems(owner);
+        helper.assertTrue(recovered.stream().anyMatch(stack -> stack.is(Items.DIAMOND) && stack.getCount() == 7)
+                        && recovered.stream().anyMatch(stack -> stack.is(Items.DIAMOND_SWORD))
+                        && recovered.stream().anyMatch(stack -> stack.is(Items.DIAMOND_HELMET))
+                        && recovered.stream().anyMatch(stack -> stack.is(Items.SHIELD)),
+                "A real Dungeon death must preserve main inventory, equipped armor, and offhand contents.");
+        boolean inventoryEmpty = true;
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
+            if (!player.getInventory().getItem(slot).isEmpty()) inventoryEmpty = false;
+        }
+        helper.assertTrue(inventoryEmpty,
+                "Captured items must be removed before vanilla death drops can duplicate them.");
+        helper.assertTrue(dungeon.getEntitiesOfClass(ItemEntity.class,
+                        new AABB(-3.0D, 62.0D, -3.0D, 4.0D, 70.0D, 4.0D), ItemEntity::isAlive).isEmpty(),
+                "Captured Dungeon inventory must not spill as loose item entities at the death location.");
+
+        BlockPos chest = DungeonRecoverySavedData.get(dungeon).getChestPosition();
+        helper.assertTrue(chest != null && DungeonGenerator.isStaticSpawnRoomPosition(chest)
+                        && dungeon.getBlockState(chest).is(Blocks.CHEST)
+                        && DungeonRecoveryService.isRecoveryChest(dungeon, chest),
+                "The Recovery Chest access block must be placed inside the permanent spawn-room core.");
+        DungeonRecoveryContainer personal = new DungeonRecoveryContainer(dungeon, owner);
+        boolean personalItemsPresent = false;
+        for (int slot = 0; slot < personal.getContainerSize(); slot++) {
+            ItemStack stack = personal.getItem(slot);
+            if (stack.is(Items.DIAMOND) || stack.is(Items.DIAMOND_SWORD)
+                    || stack.is(Items.DIAMOND_HELMET) || stack.is(Items.SHIELD)) personalItemsPresent = true;
+        }
+        helper.assertTrue(personalItemsPresent,
+                "The owner's personal Recovery Chest menu must load the captured inventory.");
+        helper.assertTrue(new DungeonRecoveryContainer(dungeon, UUID.randomUUID()).isEmpty(),
+                "A different player UUID must never see the owner's recovered items.");
+
+        boolean resetComplete = DungeonResetService.clearCellForGameTest(dungeon, 0, 0);
+        helper.assertTrue(resetComplete && dungeon.getBlockState(chest).is(Blocks.CHEST)
+                        && DungeonRecoverySavedData.get(dungeon).hasRecoveryItems(owner),
+                "Dungeon session reset must preserve the permanent Recovery Chest and its separate persistent stash.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonRecoveryChestPreservesOverflowAndFullInventoryItems(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        UUID owner = UUID.randomUUID();
+        DungeonRecoverySavedData saved = DungeonRecoverySavedData.get(level);
+        ArrayList<ItemStack> initialDeath = new ArrayList<>();
+        for (int i = 0; i < 60; i++) initialDeath.add(new ItemStack(Items.DIAMOND, i + 1));
+        saved.addRecoveryItems(owner, initialDeath);
+        saved.addRecoveryItems(owner, List.of(new ItemStack(Items.EMERALD, 2)));
+
+        DungeonRecoveryContainer page = new DungeonRecoveryContainer(level, owner);
+        helper.assertTrue(page.getContainerSize() == 54 && page.overflowStackCount() == 7,
+                "A 54-slot Recovery Chest page must retain every additional stack as persistent overflow.");
+
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        for (int slot = 0; slot < 36; slot++) player.getInventory().setItem(slot, new ItemStack(Items.COBBLESTONE, 64));
+        ChestMenu menu = ChestMenu.sixRows(1, player.getInventory(), page);
+        ItemStack blockedMove = menu.quickMoveStack(player, 0);
+        helper.assertTrue(blockedMove.isEmpty() && !page.getItem(0).isEmpty(),
+                "Shift-clicking into a full player inventory must leave the Recovery Chest stack untouched.");
+
+        player.getInventory().setItem(0, ItemStack.EMPTY);
+        ItemStack successfulMove = menu.quickMoveStack(player, 0);
+        helper.assertTrue(!successfulMove.isEmpty() && page.getItem(0).isEmpty(),
+                "A stack must move normally once the player has an available inventory slot.");
+        for (int slot = 1; slot < page.getContainerSize(); slot++) page.setItem(slot, ItemStack.EMPTY);
+
+        List<ItemStack> remaining = saved.getRecoveryItems(owner);
+        helper.assertTrue(remaining.size() == 7
+                        && remaining.get(0).is(Items.DIAMOND) && remaining.get(0).getCount() == 55
+                        && remaining.stream().anyMatch(stack -> stack.is(Items.EMERALD) && stack.getCount() == 2),
+                "Removing the visible page must retain the hidden overflow and items appended by repeated deaths.");
+        DungeonRecoveryContainer nextPage = new DungeonRecoveryContainer(level, owner);
+        helper.assertTrue(nextPage.overflowStackCount() == 0 && nextPage.getItem(0).getCount() == 55,
+                "Closing and reopening after clearing the visible page must reveal the next stored stacks.");
+        UUID other = UUID.randomUUID();
+        saved.addRecoveryItems(other, List.of(new ItemStack(Items.GOLD_INGOT, 1)));
+        helper.assertTrue(saved.getRecoveryItems(other).size() == 1 && saved.getRecoveryItems(owner).size() == 7,
+                "Recovery Chest contents must remain isolated by player UUID.");
         helper.succeed();
     }
 

@@ -23,6 +23,7 @@
     "LargeFireballFireballItemMixin",
     "HopperBlockEntityClumpMixin",
     "LivingEntityOathboundDeathMixin",
+    "PlayerDropEquipmentMixin",
     "ExperienceOrbLeylineMixin",
     "MobExperienceRewardMixin",
     "MobExperienceRewardAccessor",

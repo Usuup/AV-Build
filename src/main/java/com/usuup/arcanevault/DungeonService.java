@@ -131,6 +131,7 @@ public final class DungeonService {
         }
         player.setDeltaMovement(0.0D, 0.0D, 0.0D);
         DungeonAtmosphereService.onPlayerEnter(player);
+        DungeonRecoveryService.ensureRecoveryChest(dungeon);
         if (firstCheck) player.sendSystemMessage(Component.literal(
                 "Checking Dungeon... 30s. Kamu ditahan di area spawn 3×3 sementara dungeon diperiksa."), true);
     }
@@ -143,7 +144,19 @@ public final class DungeonService {
                                 .executes(context -> visitDungeon(context.getSource())))
                         .then(Commands.literal("leave")
                                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
-                                .executes(context -> leaveDungeon(context.getSource())))));
+                                .executes(context -> leaveDungeon(context.getSource())))
+                        .then(Commands.literal("recovery")
+                                .executes(context -> openRecovery(context.getSource())))));
+    }
+
+    private static int openRecovery(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        if (!(player.level() instanceof ServerLevel dungeon)
+                || !dungeon.dimension().equals(DungeonDimensions.DUNGEON)) {
+            source.sendFailure(Component.literal("Recovery Chest hanya bisa dibuka di UnboundDungeon."));
+            return 0;
+        }
+        return DungeonRecoveryService.open(player, dungeon) ? 1 : 0;
     }
 
     public static void onRespawn(ServerPlayer oldPlayer, ServerPlayer newPlayer) {
