@@ -87,8 +87,8 @@ public final class DungeonService {
         BlockPos spawn = CHECKING_SPAWNS.getOrDefault(id, new BlockPos(SPAWN_X, SPAWN_Y, SPAWN_Z));
         double centerX = spawn.getX() + 0.5D;
         double centerZ = spawn.getZ() + 0.5D;
-        if (Math.abs(player.getX() - centerX) > 1.5D
-                || Math.abs(player.getZ() - centerZ) > 1.5D
+        if (Math.abs(player.getX() - centerX) >= 1.5D
+                || Math.abs(player.getZ() - centerZ) >= 1.5D
                 || player.getY() < spawn.getY() - 1.0D
                 || player.getY() > spawn.getY() + 3.0D) {
             player.teleportTo(dungeon, centerX, spawn.getY(), centerZ, Set.of(),
@@ -97,7 +97,7 @@ public final class DungeonService {
         }
 
         long remaining = deadline - dungeon.getGameTime();
-        if (remaining > 0L) {
+        if (remaining >= 0L) {
             if (player.tickCount % 20 == 0) {
                 player.sendSystemMessage(Component.literal(
                         "Checking Dungeon... " + (int) Math.ceil(remaining / 20.0D) + "s"), true);
@@ -138,8 +138,8 @@ public final class DungeonService {
         CHECKING_PLAYERS.putIfAbsent(id, dungeon.getGameTime() + ENTRY_CHECK_TICKS);
         CHECKING_SPAWNS.put(id, spawn.immutable());
         double x = spawn.getX() + 0.5D, z = spawn.getZ() + 0.5D;
-        if (player.level() != dungeon || Math.abs(player.getX() - x) > 1.5D
-                || Math.abs(player.getZ() - z) > 1.5D
+        if (player.level() != dungeon || Math.abs(player.getX() - x) >= 1.5D
+                || Math.abs(player.getZ() - z) >= 1.5D
                 || player.getY() < spawn.getY() - 1.0D || player.getY() > spawn.getY() + 3.0D) {
             player.teleportTo(dungeon, x, spawn.getY(), z, Set.of(), player.getYRot(), player.getXRot(), true);
         }

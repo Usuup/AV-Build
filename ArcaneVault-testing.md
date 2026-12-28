@@ -674,3 +674,9 @@ Sebelum kandidat dipindahkan ke `ArcaneVault_idea.md`, lakukan langkah berikut:
 - One floating, non-blocking “Recovery Chest” label appears above it; the chest lid clearance remains open.
 - Per-player recovery data is unchanged. Ender Chest integration remains pending the user's own NBT asset.
 - Automated coverage: `dungeonRecoveryChestFacesOpenSpawnAreaAndHasNonBlockingLabel`.
+
+
+### A97 GameTest correction note
+
+- Entry Checking now remains active through the full 600-tick window and clamps only positions on/outside the 3×3 perimeter.
+- Managed mob relocation and multiplexed copies use the room's actual floor level, allowing valid 1-floor rooms to supply safe spawn positions.

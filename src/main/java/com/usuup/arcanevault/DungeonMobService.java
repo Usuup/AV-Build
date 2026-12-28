@@ -316,7 +316,7 @@ public final class DungeonMobService {
         for (int attempt = 0; attempt < 48; attempt++) {
             int x = room.origin().getX() + 1 + random.nextInt(room.size() - 2);
             int z = room.origin().getZ() + 1 + random.nextInt(room.size() - 2);
-            int y = room.origin().getY() + 1 + random.nextInt(DungeonGenerator.ROOM_HEIGHT - 2);
+            int y = room.origin().getY() + 1;
             BlockPos feet = new BlockPos(x, y, z);
             if (!isSafeFooting(level, feet)) continue;
             if (DungeonGenerator.isStaticSpawnRoomPosition(feet)) continue; // permanent 3x3 spawn core

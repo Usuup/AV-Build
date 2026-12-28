@@ -1038,3 +1038,9 @@
 - Existing private per-player recovery storage and chest-position persistence remain unchanged.
 - Ender Chest placement is intentionally pending the user's authored NBT; no AI-generated replacement structure was added.
 - Added GameTest coverage for facing, clearance, label deduplication, and chest identity.
+
+
+### A97 acceptance corrections
+
+- Corrected the Checking boundary so the full 600-tick window elapses before release, and made the 3×3 perimeter strict so positions exactly on the outer boundary are clamped.
+- Corrected safe-room mob placement to use the actual floor level rather than random vertical positions, preserving safe-footing validation for one-floor room templates.
