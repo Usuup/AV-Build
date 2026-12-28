@@ -746,7 +746,7 @@ jobs:
       - name: Upload clearly labeled profile artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AV-${{ matrix.profile }}-ArcaneVault
-          path: build/libs/arcane-vault-*.jar
+          name: AV-${{ matrix.profile }}-ArcaneVault-${{ env.MILESTONE }}
+          path: build/libs/ArcaneVault-*.jar
           if-no-files-found: error
           retention-days: 30
