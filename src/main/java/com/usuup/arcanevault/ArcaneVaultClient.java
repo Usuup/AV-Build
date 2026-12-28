@@ -20,6 +20,7 @@ public final class ArcaneVaultClient implements ClientModInitializer {
         MenuScreens.register(RiftvaultMenu.TYPE, RiftvaultScreen::new);
         GroundItemClumpClientNetworking.register();
         GroundItemClumpRenderer.register();
+        DungeonMobNameplateRenderer.register();
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> { com.usuup.arcanevault.client.TalentInterfaceScreen.clearServerSync(); OathstrikeHudState.clear(); DungeonResetHudState.clear(); OathvolleyHudState.clear(); SamsaraClientState.clear(); OathboundQuestClientState.clear(); OathstrikeQuestClientState.clear(); ToolTalentPreviewClientState.clear(); SmartMineSelectorClientState.clear(); BroadworkClientState.clear(); UtilityTalentProgressClientState.clear(); RiftvaultClientState.clear(); });
         com.usuup.arcanevault.client.TalentClientInput.register();
         LeylineClientNetworking.register();

@@ -21,6 +21,8 @@ public final class DungeonProgressionService {
     private static final Map<UUID, ServerBossEvent> BOSS_BARS = new HashMap<>();
     private static final Map<UUID, ServerLevel> TRACKED_LEVELS = new HashMap<>();
     private static final Map<UUID, Long> RUN_START_TICKS = new HashMap<>();
+    public static final long DIFFICULTY_INTERVAL_TICKS = 12_000L;
+    public static final int LEVELS_PER_DIFFICULTY_STAGE = 2;
 
     private DungeonProgressionService() { }
 
@@ -184,6 +186,26 @@ public final class DungeonProgressionService {
         return Math.max(0L, now - start);
     }
 
+    static long difficultyStageForElapsedTicks(long elapsedTicks) {
+        return Math.max(0L, elapsedTicks) / DIFFICULTY_INTERVAL_TICKS + 1L;
+    }
+
+    static int encounterLevelForElapsedTicks(int depth, long elapsedTicks) {
+        long safeDepth = Math.max(1L, depth);
+        long completedStages = Math.max(0L, elapsedTicks) / DIFFICULTY_INTERVAL_TICKS;
+        long bonus = completedStages > Integer.MAX_VALUE / LEVELS_PER_DIFFICULTY_STAGE
+                ? Integer.MAX_VALUE : completedStages * LEVELS_PER_DIFFICULTY_STAGE;
+        return (int) Math.min(Integer.MAX_VALUE, safeDepth + bonus);
+    }
+
+    public static int getDifficultyStage(ServerPlayer player) {
+        return (int) Math.min(Integer.MAX_VALUE, difficultyStageForElapsedTicks(elapsedTicks(player)));
+    }
+
+    public static int getEncounterLevel(ServerPlayer player) {
+        return encounterLevelForElapsedTicks(getDepth(player), elapsedTicks(player));
+    }
+
     private static String formatElapsedTime(long ticks) {
         long seconds = Math.max(0L, ticks) / 20L;
         long hours = seconds / 3_600L;
@@ -237,6 +259,7 @@ public final class DungeonProgressionService {
         if (player == null || progress == null) return;
         UUID id = player.getUUID();
         String title = "UnboundDungeon | " + formatDepthProgress(progress)
+                + " | Difficulty " + getDifficultyStage(player)
                 + " | Time " + formatElapsedTime(elapsedTicks(player));
         String previous = LAST_HUD_TEXT.get(id);
         LAST_SHOWN.put(id, progress.level());
@@ -325,4 +348,8 @@ public final class DungeonProgressionService {
         return formatDepthProgress(new DungeonSavedData.DepthProgress(level, points, 0.0D));
     }
     static long elapsedTicksForGameTest(ServerPlayer player) { return elapsedTicks(player); }
+    static long difficultyStageForElapsedTicksForGameTest(long elapsedTicks) { return difficultyStageForElapsedTicks(elapsedTicks); }
+    static int encounterLevelForElapsedTicksForGameTest(int depth, long elapsedTicks) {
+        return encounterLevelForElapsedTicks(depth, elapsedTicks);
+    }
 }

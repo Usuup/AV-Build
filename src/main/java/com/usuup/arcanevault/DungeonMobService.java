@@ -273,7 +273,7 @@ public final class DungeonMobService {
         Mob mob = type.spawn(level, safe, EntitySpawnReason.EVENT);
         if (mob == null) return null;
         mob.setPersistenceRequired();
-        applyProgressionAtDepth(mob, averageDepthForRoom(players, candidate, fallback), random);
+        applyProgressionAtDepth(mob, averageEncounterLevelForRoom(players, candidate, fallback), random);
         mob.addTag(APPLIED_TAG);
         trackDungeonMob(mob);
         evaluateSpawnSafetyOnce(mob, players);
@@ -352,7 +352,7 @@ public final class DungeonMobService {
                 && head.getCollisionShape(level, feet.above()).isEmpty();
     }
 
-    private static int averageDepthForRoom(List<ServerPlayer> players, RoomCandidate room, ServerPlayer fallback) {
+    private static int averageEncounterLevelForRoom(List<ServerPlayer> players, RoomCandidate room, ServerPlayer fallback) {
         long total = 0L;
         int count = 0;
         double maxX = room.origin().getX() + room.size();
@@ -362,17 +362,17 @@ public final class DungeonMobService {
             if (player.getX() >= room.origin().getX() && player.getX() < maxX
                     && player.getY() >= room.origin().getY() && player.getY() < maxY
                     && player.getZ() >= room.origin().getZ() && player.getZ() < maxZ) {
-                total += DungeonProgressionService.getDepth(player);
+                total += DungeonProgressionService.getEncounterLevel(player);
                 count++;
             }
         }
-        return count == 0 ? DungeonProgressionService.getDepth(fallback) : (int) (total / count);
+        return count == 0 ? DungeonProgressionService.getEncounterLevel(fallback) : (int) (total / count);
     }
 
     static void applyProgressionAtDepth(Mob mob, int depth, RandomSource random) {
         int level = levelForDepth(depth);
         Rarity rarity = rollRarity(random, level);
-        List<Trait> traits = selectTraits(rarity, level, random);
+        Map<Trait, Integer> traits = selectTraitCounts(rarity, level, random);
 
         ScaledAttributes scaled = scaleAttributes(
                 baseAttribute(mob, Attributes.MAX_HEALTH, 20.0D),
@@ -388,14 +388,15 @@ public final class DungeonMobService {
         setAttribute(mob, Attributes.KNOCKBACK_RESISTANCE, scaled.knockbackResistance());
         mob.setHealth(mob.getMaxHealth());
 
-        for (Trait trait : traits) applyTrait(mob, trait);
+        for (Map.Entry<Trait, Integer> trait : traits.entrySet()) applyTrait(mob, trait.getKey(), trait.getValue());
         equipRoleGear(mob, equipmentQualityIndex(level, rarity), rarity, random);
 
         mob.addTag(LEVEL_PREFIX + level);
         mob.addTag(LEVEL_BAND_PREFIX + levelBand(level));
         mob.addTag(RARITY_PREFIX + rarity.name().toLowerCase(Locale.ROOT));
         mob.setCustomName(formatNameplate(Component.literal(variantName(mob)), rarity, level, mob));
-        mob.setCustomNameVisible(true);
+        // Dungeon labels are rendered by the client-side Named Loot-style renderer after line-of-sight checks.
+        mob.setCustomNameVisible(false);
     }
 
     private static void setAttribute(Mob mob, Holder<net.minecraft.world.entity.ai.attributes.Attribute> attribute, double value) {
@@ -447,23 +448,40 @@ public final class DungeonMobService {
         };
     }
 
-    private static List<Trait> selectTraits(Rarity rarity, int level, RandomSource random) {
+    /** Weighted selection with replacement; high-level counts use O(number of Trait types) apportionment. */
+    private static Map<Trait, Integer> selectTraitCounts(Rarity rarity, int level, RandomSource random) {
         int requested = traitCountForRoll(rarity, level, random.nextInt(RARITY_ROLL_RANGE));
-        List<Trait> available = new ArrayList<>(List.of(Trait.values()));
-        List<Trait> selected = new ArrayList<>();
-        while (selected.size() < requested && !available.isEmpty()) {
-            int totalWeight = available.stream().mapToInt(trait -> traitWeight(trait, level)).sum();
+        Map<Trait, Integer> counts = new HashMap<>();
+        if (requested <= 0) return counts;
+        Trait[] traits = Trait.values();
+        int totalWeight = 0;
+        for (Trait trait : traits) totalWeight += traitWeight(trait, level);
+        if (requested <= 512) {
+            for (int i = 0; i < requested; i++) {
+                int roll = random.nextInt(totalWeight);
+                for (Trait trait : traits) {
+                    int weight = traitWeight(trait, level);
+                    if (roll < weight) { counts.merge(trait, 1, Integer::sum); break; }
+                    roll -= weight;
+                }
+            }
+            return counts;
+        }
+        int allocated = 0;
+        for (Trait trait : traits) {
+            int count = (int) ((long) requested * traitWeight(trait, level) / totalWeight);
+            if (count > 0) counts.put(trait, count);
+            allocated += count;
+        }
+        for (int i = allocated; i < requested; i++) {
             int roll = random.nextInt(totalWeight);
-            Trait chosen = available.get(available.size() - 1);
-            for (Trait trait : available) {
+            for (Trait trait : traits) {
                 int weight = traitWeight(trait, level);
-                if (roll < weight) { chosen = trait; break; }
+                if (roll < weight) { counts.merge(trait, 1, Integer::sum); break; }
                 roll -= weight;
             }
-            selected.add(chosen);
-            available.remove(chosen);
         }
-        return selected;
+        return counts;
     }
 
     private static int traitWeight(Trait trait, int level) {
@@ -475,33 +493,54 @@ public final class DungeonMobService {
         };
     }
 
-    static int levelForDepth(int depth) { return Math.min(50, Math.max(1, depth)); }
+    static int levelForDepth(int depth) { return Math.max(1, depth); }
 
     private static int levelBand(int level) {
         int safeLevel = Math.max(1, level);
-        if (safeLevel <= 9) return 1;
-        if (safeLevel <= 19) return 2;
-        if (safeLevel <= 29) return 3;
-        if (safeLevel <= 39) return 4;
-        if (safeLevel <= 49) return 5;
-        return 6;
+        return safeLevel < 10 ? 1 : (safeLevel - 10) / 10 + 2;
     }
 
-    private static void applyTrait(Mob mob, Trait trait) {
-        switch (trait) {
-            case SWIFT -> multiplyAttribute(mob, Attributes.MOVEMENT_SPEED, swiftMultiplier(mob));
-            case BRUTAL -> {
-                multiplyAttribute(mob, Attributes.ATTACK_DAMAGE, 1.25D);
-                if (!isRangedSpecies(mob)) multiplyAttribute(mob, Attributes.MOVEMENT_SPEED, 0.90D);
+    private static int traitCount(Mob mob, Trait trait) {
+        if (mob == null) return 0;
+        String prefix = TRAIT_PREFIX + trait.name().toLowerCase(Locale.ROOT);
+        int count = 0;
+        for (String tag : mob.entityTags()) {
+            if (tag.equals(prefix)) count = Math.max(count, 1);
+            else if (tag.startsWith(prefix + "_")) {
+                try { count = Math.max(count, Math.max(0, Integer.parseInt(tag.substring(prefix.length() + 1)))); }
+                catch (NumberFormatException ignored) { count = Math.max(count, 1); }
             }
-            case RESILIENT -> addAttribute(mob, Attributes.ARMOR, 4.0D);
+        }
+        return count;
+    }
+
+    private static void storeTraitCount(Mob mob, Trait trait, int count) {
+        String prefix = TRAIT_PREFIX + trait.name().toLowerCase(Locale.ROOT);
+        for (String tag : new ArrayList<>(mob.entityTags()))
+            if (tag.equals(prefix) || tag.startsWith(prefix + "_")) mob.removeTag(tag);
+        if (count > 0) mob.addTag(prefix + "_" + count);
+    }
+
+    private static void applyTrait(Mob mob, Trait trait, int stacks) {
+        if (mob == null || stacks <= 0) return;
+        int totalStacks = (int) Math.min(Integer.MAX_VALUE, (long) traitCount(mob, trait) + stacks);
+        switch (trait) {
+            case SWIFT -> multiplyAttribute(mob, Attributes.MOVEMENT_SPEED,
+                    1.0D + (swiftMultiplier(mob) - 1.0D) * (1.0D + Math.log10(stacks)));
+            case BRUTAL -> {
+                multiplyAttribute(mob, Attributes.ATTACK_DAMAGE, 1.0D + 0.25D * stacks);
+                if (!isRangedSpecies(mob)) multiplyAttribute(mob, Attributes.MOVEMENT_SPEED,
+                        Math.max(0.10D, 0.90D - 0.10D * Math.log10(stacks)));
+            }
+            case RESILIENT -> addAttribute(mob, Attributes.ARMOR, 4.0D * stacks);
             case VENOMOUS, REGENERATION -> { }
             case UNSTOPPABLE -> {
                 AttributeInstance attribute = mob.getAttribute(Attributes.KNOCKBACK_RESISTANCE);
-                if (attribute != null) attribute.setBaseValue(safeAttributeValue(Math.max(attribute.getBaseValue(), 0.75D), 0.0D, 1.0D));
+                if (attribute != null) attribute.setBaseValue(safeAttributeValue(
+                        Math.max(attribute.getBaseValue(), 0.75D + 0.05D * (stacks - 1L)), 0.0D, 1.0D));
             }
         }
-        mob.addTag(TRAIT_PREFIX + trait.name().toLowerCase(Locale.ROOT));
+        storeTraitCount(mob, trait, totalStacks);
     }
 
     private static double swiftMultiplier(Mob mob) {
@@ -520,20 +559,20 @@ public final class DungeonMobService {
         return mob.getType() != EntityTypes.SPIDER && mob.getType() != EntityTypes.CAVE_SPIDER;
     }
 
-    private static boolean hasTrait(Mob mob, Trait trait) {
-        return mob.entityTags().contains(TRAIT_PREFIX + trait.name().toLowerCase(Locale.ROOT));
-    }
+    private static boolean hasTrait(Mob mob, Trait trait) { return traitCount(mob, trait) > 0; }
 
     private static MobEffectInstance venomousEffect(Mob attacker) {
+        int stacks = Math.max(1, traitCount(attacker, Trait.VENOMOUS));
+        int amplifier = Math.min(255, 31 - Integer.numberOfLeadingZeros(stacks));
         if (attacker.getType() == EntityTypes.STRAY)
-            return new MobEffectInstance(MobEffects.SLOWNESS, 100, 1, false, true, true);
+            return new MobEffectInstance(MobEffects.SLOWNESS, 100, Math.min(255, amplifier + 1), false, true, true);
         if (attacker.getType() == EntityTypes.WITHER_SKELETON)
-            return new MobEffectInstance(MobEffects.WITHER, 100, 0, false, true, true);
+            return new MobEffectInstance(MobEffects.WITHER, 100, amplifier, false, true, true);
         if (attacker.getType() == EntityTypes.CAVE_SPIDER)
-            return new MobEffectInstance(MobEffects.POISON, 160, 0, false, true, true);
+            return new MobEffectInstance(MobEffects.POISON, 160, amplifier, false, true, true);
         if (attacker.getType() == EntityTypes.SPIDER)
-            return new MobEffectInstance(MobEffects.POISON, 100, 0, false, true, true);
-        return new MobEffectInstance(MobEffects.POISON, 80, 0, false, true, true);
+            return new MobEffectInstance(MobEffects.POISON, 100, amplifier, false, true, true);
+        return new MobEffectInstance(MobEffects.POISON, 80, amplifier, false, true, true);
     }
 
     private static RegenerationProfile regenerationProfile(Mob mob) {
@@ -552,8 +591,12 @@ public final class DungeonMobService {
     }
 
     private static void applyRegenerationHeal(Mob mob) {
-        if (mob.isAlive() && hasTrait(mob, Trait.REGENERATION))
-            mob.heal(regenerationProfile(mob).healAmount());
+        if (mob.isAlive() && hasTrait(mob, Trait.REGENERATION)) {
+            int stacks = traitCount(mob, Trait.REGENERATION);
+            float healing = (float) Math.min(MAX_ATTRIBUTE_VALUE,
+                    regenerationProfile(mob).healAmount() * (1.0D + Math.log10(Math.max(1, stacks))));
+            mob.heal(healing);
+        }
     }
 
     private static Mob resolveDungeonAttacker(net.minecraft.world.damagesource.DamageSource source) {
@@ -938,7 +981,8 @@ public final class DungeonMobService {
     private static int depthPointsForKill(Mob mob) {
         int level = readTagNumber(mob, LEVEL_PREFIX, 1);
         Rarity rarity = readRarity(mob);
-        int traits = (int) mob.entityTags().stream().filter(tag -> tag.startsWith(TRAIT_PREFIX)).count();
+        long traitTotal = java.util.Arrays.stream(Trait.values()).mapToLong(trait -> traitCount(mob, trait)).sum();
+        int traits = (int) Math.min(Integer.MAX_VALUE, traitTotal);
         return depthPointsForKill(level, rarity, traits);
     }
 
@@ -1264,7 +1308,8 @@ public final class DungeonMobService {
     }
 
     static Rarity rollRarity(RandomSource random, int level) {
-        int[] weights = RARITY_WEIGHTS_BY_LEVEL_BAND[levelBand(level) - 1];
+        int bandIndex = Math.min(RARITY_WEIGHTS_BY_LEVEL_BAND.length - 1, levelBand(level) - 1);
+        int[] weights = RARITY_WEIGHTS_BY_LEVEL_BAND[bandIndex];
         int roll = random.nextInt(RARITY_ROLL_RANGE);
         int cumulative = 0;
         Rarity[] rarities = Rarity.values();
@@ -1278,8 +1323,9 @@ public final class DungeonMobService {
     private static String variantName(Mob mob) {
         List<String> names = new ArrayList<>();
         for (Trait trait : Trait.values()) {
-            if (mob.entityTags().contains(TRAIT_PREFIX + trait.name().toLowerCase(Locale.ROOT)))
-                names.add(variantNameFor(mob.getType(), trait));
+            int stacks = traitCount(mob, trait);
+            if (stacks > 0) names.add(variantNameFor(mob.getType(), trait)
+                    + (stacks > 1 ? " ×" + stacks : ""));
         }
         return names.isEmpty() ? baseSpeciesIdentity(mob.getType()) : String.join(" + ", names);
     }
@@ -1349,8 +1395,10 @@ public final class DungeonMobService {
     private static String traitLabels(Mob mob) {
         if (mob == null) return "";
         return java.util.Arrays.stream(Trait.values())
-                .filter(trait -> mob.entityTags().contains(TRAIT_PREFIX + trait.name().toLowerCase(Locale.ROOT)))
-                .map(trait -> trait.label).collect(java.util.stream.Collectors.joining(", "));
+                .map(trait -> Map.entry(trait, traitCount(mob, trait)))
+                .filter(entry -> entry.getValue() > 0)
+                .map(entry -> entry.getKey().label + (entry.getValue() > 1 ? " ×" + entry.getValue() : ""))
+                .collect(java.util.stream.Collectors.joining(", "));
     }
 
     private static String hoverTooltip(Mob mob) {
@@ -1383,8 +1431,9 @@ public final class DungeonMobService {
     public static boolean canViewerSeeNameplate(Entity viewer, Mob mob) {
         if (viewer == null || mob == null || viewer.level() != mob.level()
                 || viewer.distanceToSqr(mob) > 64.0D * 64.0D) return false;
-        BlockHitResult hit = viewer.level().clip(new ClipContext(viewer.getEyePosition(), mob.getEyePosition(),
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, viewer));
+        Vec3 mobCenter = mob.position().add(0.0D, mob.getBbHeight() * 0.5D, 0.0D);
+        BlockHitResult hit = viewer.level().clip(new ClipContext(viewer.getEyePosition(), mobCenter,
+                ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, viewer));
         return hit.getType() == HitResult.Type.MISS;
     }
 
@@ -1504,8 +1553,21 @@ public final class DungeonMobService {
         return formatNameplate(Component.literal(name), Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), level);
     }
     static void applyTraitForGameTest(Mob mob, String trait) {
-        applyTrait(mob, Trait.valueOf(trait.toUpperCase(Locale.ROOT)));
+        applyTrait(mob, Trait.valueOf(trait.toUpperCase(Locale.ROOT)), 1);
     }
+    static void applyTraitForGameTest(Mob mob, String trait, int stacks) {
+        applyTrait(mob, Trait.valueOf(trait.toUpperCase(Locale.ROOT)), stacks);
+    }
+    static int traitCountForGameTest(Mob mob, String trait) {
+        return traitCount(mob, Trait.valueOf(trait.toUpperCase(Locale.ROOT)));
+    }
+    static Map<String, Integer> selectTraitCountsForGameTest(String rarity, int level, RandomSource random) {
+        Map<String, Integer> result = new HashMap<>();
+        selectTraitCounts(Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), level, random)
+                .forEach((trait, count) -> result.put(trait.name(), count));
+        return result;
+    }
+    static boolean hasVanillaNameplateForGameTest(Mob mob) { return mob != null && mob.isCustomNameVisible(); }
     static void tickRegenerationForGameTest(Mob mob) { applyRegenerationHeal(mob); }
     static int regenerationIntervalForGameTest(Mob mob) { return regenerationProfile(mob).intervalTicks(); }
     static float regenerationHealAmountForGameTest(Mob mob) { return regenerationProfile(mob).healAmount(); }
@@ -1599,7 +1661,7 @@ public final class DungeonMobService {
     }
     static boolean shouldReplaceVanillaLootForGameTest(Mob mob) { return isDungeonMob(mob); }
     static void clearVanillaLootForGameTest(Mob mob, List<ItemStack> drops) { clearVanillaLoot(mob, drops); }
-    static boolean isVenomousForGameTest(Mob mob) { return mob.entityTags().contains(TRAIT_PREFIX + "venomous"); }
+    static boolean isVenomousForGameTest(Mob mob) { return hasTrait(mob, Trait.VENOMOUS); }
     static String traitLabelsForGameTest(Mob mob) { return traitLabels(mob); }
     static ChatFormatting colorForRarityForGameTest(String rarity) {
         return Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)).color;
@@ -1612,7 +1674,10 @@ public final class DungeonMobService {
         return enchantmentPower(quality, Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), brutal);
     }
     static int levelBandForGameTest(int level) { return levelBand(level); }
-    static int[] rarityWeightsForGameTest(int level) { return RARITY_WEIGHTS_BY_LEVEL_BAND[levelBand(level) - 1].clone(); }
+    static int[] rarityWeightsForGameTest(int level) {
+        int index = Math.min(RARITY_WEIGHTS_BY_LEVEL_BAND.length - 1, levelBand(level) - 1);
+        return RARITY_WEIGHTS_BY_LEVEL_BAND[index].clone();
+    }
     static int traitCountForGameTest(String rarity, int level, int roll) {
         return traitCountForRoll(Rarity.valueOf(rarity.toUpperCase(Locale.ROOT)), level, roll);
     }

@@ -297,6 +297,7 @@ jobs:
             98e59ded6143234d3a2bd111741950280dd56808) ;;
             48278d29eaa3ab8d0e8a1f118fdc54826d231728) ;;
             0d17d65befc09bbaa1fb151b6bbb2ef4db725c69 ) ;;
+            414336d189a74d8d99ae03ec0111761e70c06872 ) ;;
           *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract
@@ -311,6 +312,7 @@ jobs:
           EQUIPMENT="src/main/java/com/usuup/arcanevault/DungeonEquipmentService.java"
           EQUIPMENT_MIXIN="src/main/java/com/usuup/arcanevault/mixin/DungeonEquipmentLimitMixin.java"
           TESTS="src/gametest/java/com/usuup/arcanevault/DungeonGameTests.java"
+          PROGRESSION_TESTS="src/gametest/java/com/usuup/arcanevault/DungeonProgressionGameTests.java"
           grep -Fq 'new RoomOption("normal_room", 60)' "$GENERATOR"
           grep -Fq 'new RoomOption("arch_room", 5)' "$GENERATOR"
           grep -Fq 'new RoomOption("house_room", 4)' "$GENERATOR"
@@ -383,7 +385,7 @@ jobs:
           grep -Fq 'for (int dx = -SPAWN_SEARCH_RADIUS; dx <= SPAWN_SEARCH_RADIUS; dx++)' "$MOBS"
           grep -Fq 'if (distance == 1) return dx == 0 || dz == 0 ? 1 : 0;' "$MOBS"
           grep -Fq 'return distance == SPAWN_SEARCH_RADIUS ? 1 : 0;' "$MOBS"
-          grep -Fq 'static int levelForDepth(int depth) { return Math.min(50, Math.max(1, depth)); }' "$MOBS"
+          grep -Fq 'static int levelForDepth(int depth) { return Math.max(1, depth); }' "$MOBS"
           grep -Fq 'return 8 + Math.max(0, qualityIndex) * 3 + rarity.ordinal() * 2 + (brutal ? 3 : 0);' "$MOBS"
           grep -Fq 'LootTableEvents.MODIFY_DROPS' "$MOBS"
           grep -Fq 'MobEffects.POISON' "$MOBS"
@@ -410,6 +412,19 @@ jobs:
           grep -Fq 'ServerBossEvent' "$DEPTH"
           grep -Fq 'BossEvent.BossBarColor.GREEN' "$DEPTH"
           grep -Fq 'RUN_START_TICKS' "$DEPTH"
+          grep -Fq 'DIFFICULTY_INTERVAL_TICKS = 12_000L' "$DEPTH"
+          grep -Fq 'LEVELS_PER_DIFFICULTY_STAGE = 2' "$DEPTH"
+          grep -Fq 'getDifficultyStage(player)' "$DEPTH"
+          grep -Fq 'getEncounterLevel(player)' "$MOBS"
+          grep -Fq 'return safeLevel < 10 ? 1 : (safeLevel - 10) / 10 + 2;' "$MOBS"
+          grep -Fq 'selectTraitCounts(rarity, level, random)' "$MOBS"
+          grep -Fq 'storeTraitCount(mob, trait, totalStacks)' "$MOBS"
+          grep -Fq 'ClipContext.Block.OUTLINE' "$MOBS"
+          grep -Fq 'mob.setCustomNameVisible(false);' "$MOBS"
+          grep -Fq 'dungeonDifficultyAdvancesEveryTenMinutesAndKeepsLevelsUnbounded' "$PROGRESSION_TESTS"
+          grep -Fq 'mythicDungeonTraitsAllowRepeatedInstancesWithoutASelectionCap' "$PROGRESSION_TESTS"
+          grep -Fq 'dungeonMobProgressionUsesFloatingNameplateInsteadOfVanillaLabel' "$PROGRESSION_TESTS"
+          grep -Fq 'DungeonProgressionGameTests' src/gametest/resources/fabric.mod.json
           grep -Fq 'formatElapsedTime' "$DEPTH"
           grep -Fq 'syncCheckingHud' "$DEPTH"
           grep -Fq 'syncResetHud' "$DEPTH"
@@ -433,6 +448,7 @@ jobs:
           fi
           LUNGE_HUD="src/main/java/com/usuup/arcanevault/OathstrikeHud.java"
           CLIENT_INIT="src/main/java/com/usuup/arcanevault/ArcaneVaultClient.java"
+          grep -Fq 'DungeonMobNameplateRenderer.register();' "$CLIENT_INIT"
           if grep -Fq 'DungeonResetHudState.isVisible()' "$LUNGE_HUD"; then
             echo "Lunge HUD must remain independent of Dungeon presentation." >&2
             exit 1

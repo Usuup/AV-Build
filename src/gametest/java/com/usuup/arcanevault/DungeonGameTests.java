@@ -1716,8 +1716,14 @@ public final class DungeonGameTests {
                         && DungeonMobService.levelBandForGameTest(10) == 2
                         && DungeonMobService.levelBandForGameTest(49) == 5
                         && DungeonMobService.levelBandForGameTest(50) == 6
-                        && DungeonMobService.levelBandForGameTest(Integer.MAX_VALUE) == 6,
-                "Level Bands must transition at the approved boundaries and remain open-ended at 50+.");
+                        && DungeonMobService.levelBandForGameTest(60) == 7
+                        && DungeonMobService.levelBandForGameTest(Integer.MAX_VALUE) > 6,
+                "Level Bands must keep their approved boundaries and continue growing without a gameplay cap.");
+        helper.assertTrue(java.util.Arrays.equals(DungeonMobService.rarityWeightsForGameTest(50),
+                        DungeonMobService.rarityWeightsForGameTest(100_000))
+                        && java.util.Arrays.equals(DungeonMobService.rarityWeightsForGameTest(Integer.MAX_VALUE),
+                        DungeonMobService.rarityWeightsForGameTest(50)),
+                "Levels beyond the final rarity band must use the stable endgame rarity distribution.");
         helper.succeed();
     }
 
