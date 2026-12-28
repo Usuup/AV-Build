@@ -1461,7 +1461,7 @@ public final class DungeonGameTests {
                             + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
             float healthBefore = zombie.getHealth();
             attacker.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_AXE));
-            zombie.hurt(level.damageSources().playerAttack(attacker), 5.0F);
+            zombie.hurtServer(level, level.damageSources().playerAttack(attacker), 5.0F);
             helper.assertTrue(zombie.getHealth() == healthBefore && !zombie.isUsingItem(),
                     "A frontal axe hit must be blocked and then disable the Shield guard: "
                             + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie)
