@@ -1,11 +1,9 @@
 package com.usuup.arcanevault;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerBossEvent;
+import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.BossEvent;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -20,10 +18,9 @@ public final class DungeonProgressionService {
     private static final double MIN_MULTIPLIER = 0.1D;
     private static final double MAX_MULTIPLIER = 10.0D;
     private static final double MAX_MOVEMENT_PER_TICK = 16.0D;
-    private static final Map<UUID, ServerBossEvent> BARS = new HashMap<>();
     private static final Map<UUID, Integer> LAST_SHOWN = new HashMap<>();
     private static final Map<UUID, String> LAST_HUD_TEXT = new HashMap<>();
-    private static final Map<UUID, Float> LAST_PROGRESS = new HashMap<>();
+    private static final Set<UUID> HUD_VISIBLE = new HashSet<>();
     private static final Map<UUID, Position> LAST_POSITIONS = new HashMap<>();
     private static final Map<UUID, ServerLevel> TRACKED_LEVELS = new HashMap<>();
 
@@ -37,44 +34,35 @@ public final class DungeonProgressionService {
             for (ServerPlayer player : server.getPlayerList().getPlayers()) {
                 UUID id = player.getUUID();
                 if (!player.isAlive() || !player.level().dimension().equals(DungeonDimensions.DUNGEON)
-                        || DungeonService.isChecking(player)
                         || !(player.level() instanceof ServerLevel dungeon)) {
-                    if (TRACKED_LEVELS.containsKey(id)) endExploration(id);
-                    removeBar(player);
+                    if (TRACKED_LEVELS.containsKey(id)) endExploration(id); else hideHud(player);
                     continue;
                 }
-
                 active.add(id);
+                if (DungeonService.isChecking(player)) {
+                    if (player.tickCount % 10 == 0) syncCheckingHud(player, DungeonService.remainingCheckingTicks(player));
+                    continue;
+                }
                 if (DungeonResetService.isResetting(dungeon)) {
                     TRACKED_LEVELS.put(id, dungeon);
                     LAST_POSITIONS.remove(id);
-                    removeBar(player);
                     continue;
                 }
-
                 Position current = new Position(player.getX(), player.getZ());
                 Position previous = LAST_POSITIONS.get(id);
                 ServerLevel previousLevel = TRACKED_LEVELS.get(id);
-                if (previous == null || previousLevel != dungeon) {
-                    DungeonSavedData.get(dungeon).beginExploration(id);
-                } else {
-                    double dx = current.x() - previous.x();
-                    double dz = current.z() - previous.z();
-                    double traveled = Math.hypot(dx, dz);
-                    double horizontalVelocity = player.getDeltaMovement().horizontalDistance();
-                    if (shouldCountMovement(traveled, horizontalVelocity)) {
+                if (previous == null || previousLevel != dungeon) DungeonSavedData.get(dungeon).beginExploration(id);
+                else {
+                    double traveled = Math.hypot(current.x() - previous.x(), current.z() - previous.z());
+                    if (shouldCountMovement(traveled, player.getDeltaMovement().horizontalDistance()))
                         addTravelDistance(dungeon, id, traveled);
-                    }
                 }
                 TRACKED_LEVELS.put(id, dungeon);
                 LAST_POSITIONS.put(id, current);
-                updateBar(player, DungeonSavedData.get(dungeon).getDepthProgress(id),
+                updateHud(player, DungeonSavedData.get(dungeon).getDepthProgress(id),
                         DungeonSavedData.get(dungeon).getDepthMultiplier(id));
             }
-
-            for (UUID id : new ArrayList<>(TRACKED_LEVELS.keySet())) {
-                if (!active.contains(id)) endExploration(id);
-            }
+            for (UUID id : new ArrayList<>(TRACKED_LEVELS.keySet())) if (!active.contains(id)) endExploration(id);
         });
     }
 
@@ -90,7 +78,7 @@ public final class DungeonProgressionService {
         if (player == null || !(player.level() instanceof ServerLevel dungeon)
                 || !dungeon.dimension().equals(DungeonDimensions.DUNGEON)) return false;
         boolean changed = setDepth(dungeon, player.getUUID(), depth);
-        if (changed) updateBar(player, DungeonSavedData.get(dungeon).getDepthProgress(player.getUUID()),
+        if (changed) updateHud(player, DungeonSavedData.get(dungeon).getDepthProgress(player.getUUID()),
                 DungeonSavedData.get(dungeon).getDepthMultiplier(player.getUUID()));
         return changed;
     }
@@ -118,7 +106,10 @@ public final class DungeonProgressionService {
     public static int addDepth(ServerPlayer player, int amount) {
         if (player == null || !(player.level() instanceof ServerLevel dungeon)
                 || !dungeon.dimension().equals(DungeonDimensions.DUNGEON)) return getDepth(player);
-        return addDepth(dungeon, player.getUUID(), amount);
+        int next = addDepth(dungeon, player.getUUID(), amount);
+        DungeonSavedData saved = DungeonSavedData.get(dungeon);
+        updateHud(player, saved.getDepthProgress(player.getUUID()), saved.getDepthMultiplier(player.getUUID()));
+        return next;
     }
 
     public static boolean awardKillPoints(ServerPlayer player, int points) {
@@ -127,7 +118,7 @@ public final class DungeonProgressionService {
                 || !dungeon.dimension().equals(DungeonDimensions.DUNGEON)
                 || DungeonResetService.isResetting(dungeon)) return false;
         DungeonSavedData.DepthProgress progress = addPoints(dungeon, player.getUUID(), points);
-        updateBar(player, progress, DungeonSavedData.get(dungeon).getDepthMultiplier(player.getUUID()));
+        updateHud(player, progress, DungeonSavedData.get(dungeon).getDepthMultiplier(player.getUUID()));
         return true;
     }
 
@@ -173,29 +164,25 @@ public final class DungeonProgressionService {
         saved.beginExploration(id);
         TRACKED_LEVELS.put(id, dungeon);
         LAST_POSITIONS.put(id, new Position(player.getX(), player.getZ()));
-        updateBar(player, saved.getDepthProgress(id), saved.getDepthMultiplier(id));
+        updateHud(player, saved.getDepthProgress(id), saved.getDepthMultiplier(id));
     }
 
     /** Ends this player's run; only the purchased multiplier survives. */
     public static void endExploration(ServerPlayer player) {
         if (player == null) return;
-        if (player.level() instanceof ServerLevel dungeon && dungeon.dimension().equals(DungeonDimensions.DUNGEON)) {
+        if (player.level() instanceof ServerLevel dungeon && dungeon.dimension().equals(DungeonDimensions.DUNGEON))
             DungeonSavedData.get(dungeon).resetExploration(player.getUUID());
-        }
         endExploration(player.getUUID());
+        hideHud(player);
     }
-
     private static void endExploration(UUID id) {
         ServerLevel dungeon = TRACKED_LEVELS.remove(id);
         if (dungeon != null && dungeon.dimension().equals(DungeonDimensions.DUNGEON)) {
             DungeonSavedData.get(dungeon).resetExploration(id);
+            ServerPlayer player = dungeon.getServer().getPlayerList().getPlayer(id);
+            if (player != null) hideHud(player);
         }
-        LAST_POSITIONS.remove(id);
-        ServerBossEvent bar = BARS.remove(id);
-        LAST_SHOWN.remove(id);
-        LAST_HUD_TEXT.remove(id);
-        LAST_PROGRESS.remove(id);
-        if (bar != null) bar.setVisible(false);
+        LAST_POSITIONS.remove(id); LAST_SHOWN.remove(id); LAST_HUD_TEXT.remove(id);
     }
 
     private static boolean shouldCountMovement(double horizontalDistance, double horizontalVelocity) {
@@ -251,61 +238,68 @@ public final class DungeonProgressionService {
         return formatHud(progress, multiplier);
     }
 
-    private static void updateBar(ServerPlayer player, DungeonSavedData.DepthProgress progress, double multiplier) {
+    private static void updateHud(ServerPlayer player, DungeonSavedData.DepthProgress progress, double multiplier) {
         UUID id = player.getUUID();
-        ServerBossEvent bar = BARS.computeIfAbsent(id, ignored -> new ServerBossEvent(
-                id, Component.literal("Depth 1 | Depth Points to Next Depth: 0/5 | Exploration Distance: 0/100 Blocks"),
-                BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.PROGRESS));
         String hud = formatHud(progress, multiplier);
-        if (!hud.equals(LAST_HUD_TEXT.get(id))) {
-            bar.setName(Component.literal(hud));
-            LAST_HUD_TEXT.put(id, hud);
-            LAST_SHOWN.put(id, progress.level());
-        }
-        if (player.tickCount % 10 == 0 || !LAST_PROGRESS.containsKey(id)) {
-            float progressValue = (float) Math.max(0.0D,
-                    Math.min(1.0D, progress.traveledBlocks() / blocksRequiredForPoint(multiplier)));
-            if (!Float.valueOf(progressValue).equals(LAST_PROGRESS.get(id))) {
-                bar.setProgress(progressValue);
-                LAST_PROGRESS.put(id, progressValue);
-            }
-        }
-        bar.addPlayer(player);
-        bar.setVisible(true);
+        String previous = LAST_HUD_TEXT.put(id, hud);
+        LAST_SHOWN.put(id, progress.level());
+        if (player.tickCount % 10 == 0 || !hud.equals(previous))
+            syncHud(player, progress, multiplier, false, 0, false, 0, 0);
     }
-
-    private static void removeBar(ServerPlayer player) {
-        ServerBossEvent bar = BARS.get(player.getUUID());
-        if (bar != null) bar.removePlayer(player);
+    private static void syncHud(ServerPlayer player, DungeonSavedData.DepthProgress progress, double multiplier,
+                                boolean checking, int checkingTicks, boolean resetting, int processed, int total) {
+        if (player == null || progress == null) return;
+        int requiredPoints = pointsRequiredForDepth(progress.level());
+        int requiredBlocks = (int) Math.ceil(blocksRequiredForPoint(multiplier));
+        int explored = Math.max(0, Math.min(requiredBlocks, (int) Math.floor(progress.traveledBlocks())));
+        HUD_VISIBLE.add(player.getUUID());
+        ServerPlayNetworking.send(player, new DungeonResetHudSyncPayload(true, progress.level(), progress.points(),
+                requiredPoints, explored, requiredBlocks, checking, Math.max(0, checkingTicks),
+                resetting, Math.max(0, processed), Math.max(0, total)));
+    }
+    public static void syncCheckingHud(ServerPlayer player, int remainingTicks) {
+        if (player == null || !(player.level() instanceof ServerLevel dungeon)) return;
+        DungeonSavedData saved = DungeonSavedData.get(dungeon);
+        syncHud(player, saved.getDepthProgress(player.getUUID()), saved.getDepthMultiplier(player.getUUID()),
+                true, remainingTicks, false, 0, 0);
+    }
+    public static void syncResetHud(ServerPlayer player, int processed, int total) {
+        if (player == null || !(player.level() instanceof ServerLevel dungeon)) return;
+        DungeonSavedData saved = DungeonSavedData.get(dungeon);
+        syncHud(player, saved.getDepthProgress(player.getUUID()), saved.getDepthMultiplier(player.getUUID()),
+                false, 0, true, processed, total);
+    }
+    public static void hideHud(ServerPlayer player) {
+        if (player != null && HUD_VISIBLE.remove(player.getUUID()))
+            ServerPlayNetworking.send(player, new DungeonResetHudSyncPayload(false, 1, 0, 1, 0, 100, false, 0, false, 0, 0));
     }
 
     public static void onDisconnect(ServerPlayer player) { endExploration(player); }
 
     static void clearForGameTest() {
-        BARS.clear(); LAST_SHOWN.clear(); LAST_HUD_TEXT.clear(); LAST_PROGRESS.clear();
+        HUD_VISIBLE.clear(); LAST_SHOWN.clear(); LAST_HUD_TEXT.clear();
         LAST_POSITIONS.clear(); TRACKED_LEVELS.clear();
     }
     static int depthForGameTest(ServerPlayer player) { return getDepth(player); }
-    static void updateBarForGameTest(ServerPlayer player, int depth) {
+    static void updateHudForGameTest(ServerPlayer player, int depth) {
         if (player.level() instanceof ServerLevel dungeon) {
             DungeonSavedData.get(dungeon).setDepth(player.getUUID(), depth);
-            updateBar(player, DungeonSavedData.get(dungeon).getDepthProgress(player.getUUID()),
+            updateHud(player, DungeonSavedData.get(dungeon).getDepthProgress(player.getUUID()),
                     DungeonSavedData.get(dungeon).getDepthMultiplier(player.getUUID()));
         }
     }
     static int shownDepthForGameTest(UUID id) { return LAST_SHOWN.getOrDefault(id, 0); }
-    static boolean hasIndependentBossBarsForGameTest(UUID first, UUID second) {
-        ServerBossEvent firstBar = first == null ? null : BARS.get(first);
-        ServerBossEvent secondBar = second == null ? null : BARS.get(second);
-        return firstBar != null && secondBar != null && firstBar != secondBar;
+    static boolean hasIndependentHudForGameTest(UUID first, UUID second) {
+        return first != null && second != null && LAST_HUD_TEXT.containsKey(first)
+                && LAST_HUD_TEXT.containsKey(second) && !LAST_HUD_TEXT.get(first).equals(LAST_HUD_TEXT.get(second));
     }
-    static void refreshBarForGameTest(ServerPlayer player) {
+    static boolean hasBossBarForGameTest(UUID id) { return false; }
+    static void refreshHudForGameTest(ServerPlayer player) {
         if (player == null || !(player.level() instanceof ServerLevel dungeon)) return;
         UUID id = player.getUUID();
         DungeonSavedData saved = DungeonSavedData.get(dungeon);
-        updateBar(player, saved.getDepthProgress(id), saved.getDepthMultiplier(id));
+        updateHud(player, saved.getDepthProgress(id), saved.getDepthMultiplier(id));
     }
-    static BossEvent.BossBarColor bossBarColorForGameTest() { return BossEvent.BossBarColor.GREEN; }
     static String shownHudForGameTest(UUID id) { return LAST_HUD_TEXT.getOrDefault(id, ""); }
     static int pointsRequiredForDepthForGameTest(int level) { return pointsRequiredForDepth(level); }
     static double blocksRequiredForPointForGameTest(double multiplier) { return blocksRequiredForPoint(multiplier); }

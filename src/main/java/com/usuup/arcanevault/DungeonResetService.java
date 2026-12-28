@@ -28,7 +28,8 @@ import java.util.Map;
 import java.util.Set;
 /** Last-player exit flow: safe spawn, visible reset, then return to the saved dimension. */
 public final class DungeonResetService {
-    private static final int BLOCK_POSITIONS_PER_TICK = 4096;
+    private static final int BLOCK_POSITIONS_PER_TICK = 8192;
+    private static final int ENTITY_DISCARDS_PER_TICK = 128;
     private static final int HUD_SYNC_INTERVAL_TICKS = 10;
     private static final int SPAWN_CORE_BARRIER_RADIUS = 14;
     private static final int NAUSEA_REFRESH_INTERVAL_TICKS = 100;
@@ -42,8 +43,7 @@ public final class DungeonResetService {
         final List<CellSlice> slices = new ArrayList<>();
         final Set<Long> cellKeys = new HashSet<>();
         int sliceIndex, positionIndex, verifySliceIndex, verifyPositionIndex, totalPositions;
-        int maxHeight = DungeonGenerator.ROOM_HEIGHT;
-        boolean entitiesCleared, forceRequested;
+        boolean entitiesCleared;
         ChunkTask(int x, int z) { this.x = x; this.z = z; }
     }
     private static final class ResetState {
@@ -52,14 +52,16 @@ public final class DungeonResetService {
         final DungeonSavedData.ReturnLocation destination;
         final List<BlockPos> barrierPositions;
         final Set<BlockPos> barrierPositionSet;
-        final Set<Long> cellsToForget;
+        final Map<Long, Integer> remainingChunkTasks;
+        final Set<Long> cellsCleared = new HashSet<>();
         ServerPlayer player;
-        int chunkIndex, processedChunks, processedBlocks, elapsedTicks;
+        int chunkIndex, processedChunks, processedBlocks, elapsedTicks, deferredChunks;
         ResetState(List<ChunkTask> chunks, int totalBlocks, ServerPlayer player,
-                   DungeonSavedData.ReturnLocation destination, List<BlockPos> barrierPositions, Set<Long> cellsToForget) {
+                   DungeonSavedData.ReturnLocation destination, List<BlockPos> barrierPositions,
+                   Map<Long, Integer> remainingChunkTasks) {
             this.chunks = chunks; this.totalBlocks = totalBlocks; this.player = player;
             this.destination = destination; this.barrierPositions = List.copyOf(barrierPositions);
-            this.cellsToForget = new HashSet<>(cellsToForget);
+            this.remainingChunkTasks = new HashMap<>(remainingChunkTasks);
             this.barrierPositionSet = new HashSet<>(barrierPositions);
         }
     }
@@ -94,15 +96,11 @@ public final class DungeonResetService {
                                           DungeonSavedData.ReturnLocation destination,
                                           List<BlockPos> barrierPositions) {
         Map<Long, ChunkTask> tasks = new HashMap<>();
-        Set<Long> cellsToForget = new HashSet<>();
         int totalBlocks = 0;
         DungeonSavedData saved = DungeonSavedData.get(level);
         for (long packed : cells) {
             int cellX = DungeonSavedData.unpackCellX(packed), cellZ = DungeonSavedData.unpackCellZ(packed);
-            if (DungeonGenerator.isStaticSpawnRoomCell(cellX, cellZ)) {
-                cellsToForget.add(packed);
-                continue; // permanent 3x3 spawn core
-            }
+            if (DungeonGenerator.isStaticSpawnRoomCell(cellX, cellZ)) continue; // permanent 3x3 spawn core
             int cellHeight = saved.cellHeight(cellX, cellZ);
             int minX = DungeonGenerator.GRID_ORIGIN.getX() + cellX * DungeonGenerator.CELL_SIZE - 4;
             int minZ = DungeonGenerator.GRID_ORIGIN.getZ() + cellZ * DungeonGenerator.CELL_SIZE - 4;
@@ -117,17 +115,19 @@ public final class DungeonResetService {
                     task.cellKeys.add(packed);
                     CellSlice slice = new CellSlice(sliceMinX, sliceMinZ, sliceMaxX - sliceMinX + 1,
                             sliceMaxZ - sliceMinZ + 1, cellHeight);
-                    task.maxHeight = Math.max(task.maxHeight, cellHeight);
                     task.slices.add(slice);
                     task.totalPositions += slice.size();
                     totalBlocks += slice.size();
                 }
             }
-            cellsToForget.add(packed);
         }
         List<ChunkTask> ordered = new ArrayList<>(tasks.values());
         ordered.sort(Comparator.comparingLong(task -> (long) task.x * task.x + (long) task.z * task.z));
-        return new ResetState(ordered, totalBlocks, player, destination, barrierPositions, cellsToForget);
+        Map<Long, Integer> remainingChunkTasks = new HashMap<>();
+        for (ChunkTask task : ordered) {
+            for (long cellKey : task.cellKeys) remainingChunkTasks.merge(cellKey, 1, Integer::sum);
+        }
+        return new ResetState(ordered, totalBlocks, player, destination, barrierPositions, remainingChunkTasks);
     }
     private static void tick(MinecraftServer server) {
         for (Map.Entry<ServerLevel, ResetState> entry : new ArrayList<>(ACTIVE.entrySet())) {
@@ -143,23 +143,23 @@ public final class DungeonResetService {
         }
     }
     private static void processChunkBudget(ServerLevel level, ResetState reset) {
-        int budget = BLOCK_POSITIONS_PER_TICK;
-        while (budget > 0 && reset.chunkIndex < reset.chunks.size()) {
+        int blockBudget = BLOCK_POSITIONS_PER_TICK;
+        int entityBudget = ENTITY_DISCARDS_PER_TICK;
+        while (blockBudget > 0 && reset.chunkIndex < reset.chunks.size()) {
             ChunkTask task = reset.chunks.get(reset.chunkIndex);
             if (!chunkReadyForResetForGameTest(level.getChunkSource().hasChunk(task.x, task.z))) {
-                // Load one reset chunk at a time so stale cells are never skipped and the
-                // reset does not force-load the entire dungeon in a single burst.
-                if (!task.forceRequested) {
-                    level.setChunkForced(task.x, task.z, true);
-                    task.forceRequested = true;
-                }
-                return;
+                // Unloaded chunks remain stale and are rebuilt lazily on a future natural chunk load.
+                // Reset never force-loads chunks or holds the player for distant unloaded regions.
+                reset.deferredChunks++;
+                reset.chunkIndex++;
+                continue;
             }
             if (!task.entitiesCleared) {
-                discardChunkEntities(level, task.x, task.z, task.maxHeight);
+                entityBudget -= discardChunkEntities(level, task.x, task.z, entityBudget);
+                if (hasNonPlayerEntities(level, task.x, task.z)) return;
                 task.entitiesCleared = true;
             }
-            while (budget > 0 && task.sliceIndex < task.slices.size()) {
+            while (blockBudget > 0 && task.sliceIndex < task.slices.size()) {
                 CellSlice slice = task.slices.get(task.sliceIndex);
                 int sliceSize = slice.size();
                 if (task.positionIndex >= sliceSize) { task.sliceIndex++; task.positionIndex = 0; continue; }
@@ -169,7 +169,7 @@ public final class DungeonResetService {
                 int y = DungeonGenerator.GRID_ORIGIN.getY() + task.positionIndex / plane;
                 task.positionIndex++;
                 BlockPos pos = new BlockPos(x, y, z);
-                if (reset.barrierPositionSet.contains(pos)) { budget--; continue; }
+                if (reset.barrierPositionSet.contains(pos)) { blockBudget--; continue; }
                 BlockState blockState = level.getBlockState(pos);
                 if (blockState.hasBlockEntity()) {
                     BlockEntity blockEntity = level.getBlockEntity(pos);
@@ -177,13 +177,11 @@ public final class DungeonResetService {
                 }
                 if (!blockState.isAir()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
                 reset.processedBlocks++;
-                budget--;
+                blockBudget--;
             }
             if (task.sliceIndex < task.slices.size()) continue;
 
-            // Verify the entire target slice after clearing. If anything remains, clear it
-            // and restart verification instead of incrementing the completed-chunk counter.
-            while (budget > 0 && task.verifySliceIndex < task.slices.size()) {
+            while (blockBudget > 0 && task.verifySliceIndex < task.slices.size()) {
                 CellSlice slice = task.slices.get(task.verifySliceIndex);
                 int sliceSize = slice.size();
                 if (task.verifyPositionIndex >= sliceSize) {
@@ -197,7 +195,7 @@ public final class DungeonResetService {
                 int y = DungeonGenerator.GRID_ORIGIN.getY() + task.verifyPositionIndex / plane;
                 task.verifyPositionIndex++;
                 BlockPos pos = new BlockPos(x, y, z);
-                if (reset.barrierPositionSet.contains(pos)) { budget--; continue; }
+                if (reset.barrierPositionSet.contains(pos)) { blockBudget--; continue; }
                 if (!level.getBlockState(pos).isAir()) {
                     BlockEntity blockEntity = level.getBlockEntity(pos);
                     if (blockEntity instanceof Container container) container.clearContent();
@@ -205,24 +203,27 @@ public final class DungeonResetService {
                     task.verifySliceIndex = 0;
                     task.verifyPositionIndex = 0;
                 }
-                budget--;
+                blockBudget--;
             }
             if (task.verifySliceIndex < task.slices.size()) continue;
 
-            discardChunkEntities(level, task.x, task.z, task.maxHeight);
-            AABB entityArea = fullChunkArea(level, task.x, task.z);
-            boolean remainingEntities = !level.getEntities((Entity) null, entityArea,
-                    candidate -> !(candidate instanceof Player)).isEmpty();
-            if (remainingEntities) {
+            entityBudget -= discardChunkEntities(level, task.x, task.z, entityBudget);
+            if (hasNonPlayerEntities(level, task.x, task.z)) {
                 task.verifySliceIndex = 0;
                 task.verifyPositionIndex = 0;
                 task.entitiesCleared = false;
                 return;
             }
+
             reset.processedChunks++;
-            if (task.forceRequested) {
-                level.setChunkForced(task.x, task.z, false);
-                task.forceRequested = false;
+            for (long cellKey : task.cellKeys) {
+                int remaining = reset.remainingChunkTasks.getOrDefault(cellKey, 1) - 1;
+                if (remaining <= 0) {
+                    reset.remainingChunkTasks.remove(cellKey);
+                    reset.cellsCleared.add(cellKey);
+                } else {
+                    reset.remainingChunkTasks.put(cellKey, remaining);
+                }
             }
             reset.chunkIndex++;
         }
@@ -232,16 +233,30 @@ public final class DungeonResetService {
                 chunkX * 16.0D + 16.0D, level.getMaxY() + 1.0D, chunkZ * 16.0D + 16.0D);
     }
 
-    private static void discardChunkEntities(ServerLevel level, int chunkX, int chunkZ, int height) {
+    private static int discardChunkEntities(ServerLevel level, int chunkX, int chunkZ, int budget) {
+        if (budget <= 0) return 0;
         AABB area = fullChunkArea(level, chunkX, chunkZ);
-        // Reset owns the full chunk column: remove every non-player entity, including mobs and projectiles
-        // above or below the authored room height as well as loose drops.
-        for (Entity entity : level.getEntities((Entity) null, area,
-                candidate -> !(candidate instanceof Player))) entity.discard();
+        List<Entity> entities = level.getEntities((Entity) null, area,
+                candidate -> !(candidate instanceof Player));
+        int removed = 0;
+        for (Entity entity : entities) {
+            if (removed >= budget) break;
+            entity.discard();
+            removed++;
+        }
+        return removed;
+    }
+
+    private static boolean hasNonPlayerEntities(ServerLevel level, int chunkX, int chunkZ) {
+        return !level.getEntities((Entity) null, fullChunkArea(level, chunkX, chunkZ),
+                candidate -> !(candidate instanceof Player)).isEmpty();
     }
 
     static void discardChunkEntitiesForGameTest(ServerLevel level, int chunkX, int chunkZ) {
-        discardChunkEntities(level, chunkX, chunkZ, DungeonGenerator.ROOM_HEIGHT);
+        while (hasNonPlayerEntities(level, chunkX, chunkZ)) {
+            int removed = discardChunkEntities(level, chunkX, chunkZ, Integer.MAX_VALUE);
+            if (removed <= 0) break;
+        }
     }
 
     static boolean clearCellForGameTest(ServerLevel level, int cellX, int cellZ) {
@@ -252,7 +267,7 @@ public final class DungeonResetService {
         for (int attempt = 0; attempt < 64 && reset.chunkIndex < reset.chunks.size(); attempt++)
             processChunkBudget(level, reset);
         boolean complete = reset.chunkIndex >= reset.chunks.size();
-        if (complete) DungeonSavedData.get(level).removeCellStamps(cells);
+        if (complete) DungeonSavedData.get(level).removeCellStamps(reset.cellsCleared);
         return complete;
     }
 
@@ -262,12 +277,6 @@ public final class DungeonResetService {
                 new DungeonSavedData.ReturnLocation("minecraft:overworld", 0.5D, 64.0D, 0.5D, 0.0F, 0.0F),
                 List.of());
         processChunkBudget(level, reset);
-        for (ChunkTask task : reset.chunks) {
-            if (task.forceRequested) {
-                level.setChunkForced(task.x, task.z, false);
-                task.forceRequested = false;
-            }
-        }
         return reset.processedChunks;
     }
 
@@ -275,7 +284,8 @@ public final class DungeonResetService {
         player.addEffect(new MobEffectInstance(MobEffects.NAUSEA, NAUSEA_DURATION_TICKS, 0, false, false, true));
     }
     private static void syncHud(ServerPlayer player, ResetState reset, boolean visible) {
-        ServerPlayNetworking.send(player, new DungeonResetHudSyncPayload(visible, reset.processedChunks, reset.chunks.size()));
+        if (visible) DungeonProgressionService.syncResetHud(player, reset.processedChunks, reset.chunks.size());
+        else DungeonProgressionService.hideHud(player);
     }
     private static void finish(ServerLevel level, ResetState reset) {
         ServerPlayer player = reset.player;
@@ -299,13 +309,6 @@ public final class DungeonResetService {
             }
         }
 
-        // Release any chunk tickets left by an interrupted/aborted reset.
-        for (ChunkTask task : reset.chunks) {
-            if (task.forceRequested) {
-                level.setChunkForced(task.x, task.z, false);
-                task.forceRequested = false;
-            }
-        }
 
         // Barrier removal happens only after the player has safely returned (or has disconnected).
         removeBarrierBoundary(level, reset.barrierPositions);
@@ -314,7 +317,7 @@ public final class DungeonResetService {
         // Retire only cells whose complete chunk footprint was actually cleared. Unloaded
         // cells keep their stale stamps and will be regenerated lazily on a future chunk load.
         DungeonSavedData saved = DungeonSavedData.get(level);
-        saved.removeCellStamps(reset.cellsToForget);
+        saved.removeCellStamps(reset.cellsCleared);
         boolean occupied = level.getServer().getPlayerList().getPlayers().stream()
                 .anyMatch(candidate -> candidate.isAlive() && candidate.level().dimension().equals(DungeonDimensions.DUNGEON));
         saved.setSessionOccupied(occupied);
@@ -359,6 +362,7 @@ public final class DungeonResetService {
     static int barrierRadiusForGameTest() { return SPAWN_CORE_BARRIER_RADIUS; }
     static boolean chunkReadyForResetForGameTest(boolean loaded) { return loaded; }
     static int clearBudgetForGameTest() { return BLOCK_POSITIONS_PER_TICK; }
+    static int entityDiscardBudgetForGameTest() { return ENTITY_DISCARDS_PER_TICK; }
     static boolean isResetting(ServerLevel level) { return ACTIVE.containsKey(level); }
     static boolean isResettingForGameTest(ServerLevel level) { return isResetting(level); }
 }

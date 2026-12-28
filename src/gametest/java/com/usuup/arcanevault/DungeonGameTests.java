@@ -634,18 +634,22 @@ public final class DungeonGameTests {
         int chunkX = Math.floorDiv(minX, 16), chunkZ = Math.floorDiv(minZ, 16);
         DungeonSavedData saved = DungeonSavedData.get(level);
         saved.stampCell(cellX, cellZ, DungeonGenerator.ROOM_HEIGHT);
+        long previousSession = saved.sessionId();
+        saved.advanceSession();
+        long currentSession = saved.sessionId();
         helper.assertTrue(!level.getChunkSource().hasChunk(chunkX, chunkZ),
                 "The counter fixture must begin with an actually unloaded target chunk.");
         int processedChunks = DungeonResetService.processCellClearForGameTest(level, cellX, cellZ);
-        helper.assertTrue(processedChunks == 0 && saved.cellStamp(cellX, cellZ) == saved.sessionId(),
-                "An unloaded target must not increment the completed-chunk counter or retire its stale cell stamp.");
-        saved.removeCellStamps(Set.of(DungeonSavedData.packCell(cellX, cellZ)));
+        helper.assertTrue(processedChunks == 0 && saved.cellStamp(cellX, cellZ) == previousSession
+                        && saved.cellStamp(cellX, cellZ) != currentSession
+                        && !level.getChunkSource().hasChunk(chunkX, chunkZ),
+                "An unloaded target must remain stale and unforced; it is rebuilt lazily when naturally loaded.");
         helper.assertTrue(!DungeonResetService.chunkReadyForResetForGameTest(false)
                         && DungeonResetService.chunkReadyForResetForGameTest(true),
                 "Only a loaded target chunk may enter the clearing and verification pass.");
-        helper.assertTrue(DungeonResetService.clearBudgetForGameTest() >= 4096
-                        && DungeonResetService.clearBudgetForGameTest() <= 8192,
-                "The reset block-position budget must stay bounded to reduce FPS spikes during clearing.");
+        helper.assertTrue(DungeonResetService.clearBudgetForGameTest() == 8192
+                        && DungeonResetService.entityDiscardBudgetForGameTest() == 128,
+                "Block and entity cleanup budgets must remain bounded per tick.");
         helper.succeed();
     }
 
@@ -694,6 +698,45 @@ public final class DungeonGameTests {
                 "A full center room must spill spawn attempts into the two loaded radius-four safe-ring rooms.");
         helper.assertTrue(eastCount + southCount == spawned && eastCount <= 1 && southCount <= 1,
                 "Overflow mobs must respect the one-mob cap in each radius-four outer-ring room.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonMobMultiplexingCreatesIndependentCopiesWithinAllCaps(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        prepareRelocationRoom(level, -4, 0);
+        prepareRelocationRoom(level, 0, 4);
+        prepareRelocationRoom(level, 4, 0);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(0.5D, 64.0D, 0.5D);
+
+        int spawned = DungeonMobService.spawnMobWithCopiesForGameTest(
+                level, RandomSource.create(77123L), player, EntityTypes.ZOMBIE, 2);
+        List<Mob> copies = DungeonMobService.snapshotDungeonMobsForGameTest(level);
+        helper.assertTrue(spawned == 3 && copies.size() == 3,
+                "A base Dungeon mob may create exactly two additional copies when all three eligible rooms have capacity.");
+        helper.assertTrue(copies.stream().allMatch(mob -> mob.isAlive()
+                        && DungeonMobService.isManagedDungeonMob(mob)
+                        && DungeonMobService.mobLevelForGameTest(mob) > 0
+                        && !DungeonMobService.mobRarityForGameTest(mob).isBlank()),
+                "Every copy must be a separately tagged, progressed Dungeon mob with its own Level and Rarity.");
+        helper.assertTrue(copies.stream().map(Mob::getUUID).distinct().count() == 3
+                        && copies.stream().allMatch(mob -> !DungeonMobService.hasClaimedDepthRewardForGameTest(mob)),
+                "Each copy must have a unique entity identity and an independent, initially unclaimed reward.");
+        helper.assertTrue(DungeonMobService.countMobsInRoomForGameTest(level,
+                        DungeonGenerator.cellOrigin(DungeonGenerator.GRID_ORIGIN, -4, 0), DungeonGenerator.CELL_SIZE) <= 1
+                        && DungeonMobService.countMobsInRoomForGameTest(level,
+                        DungeonGenerator.cellOrigin(DungeonGenerator.GRID_ORIGIN, 0, 4), DungeonGenerator.CELL_SIZE) <= 1
+                        && DungeonMobService.countMobsInRoomForGameTest(level,
+                        DungeonGenerator.cellOrigin(DungeonGenerator.GRID_ORIGIN, 4, 0), DungeonGenerator.CELL_SIZE) <= 1
+                        && spawned <= DungeonMobService.MAX_SPAWNS_PER_TICK
+                        && copies.size() <= DungeonMobService.dynamicMobCapForGameTest(1, 1),
+                "Multiplexed mobs must respect per-room, per-tick, and global Dungeon caps.");
+
+        helper.assertTrue(DungeonMobService.claimDepthRewardForGameTest(copies.get(0))
+                        && !DungeonMobService.claimDepthRewardForGameTest(copies.get(0))
+                        && !DungeonMobService.hasClaimedDepthRewardForGameTest(copies.get(1)),
+                "Claiming one mob's kill reward must never claim or duplicate another copy's reward.");
         helper.succeed();
     }
 
@@ -883,7 +926,7 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void dungeonDepthMarketplaceHookAndPersonalBossBarRefresh(GameTestHelper helper) {
+    public void dungeonDepthMarketplaceHookAndPersonalHudRefresh(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ServerLevel dungeon = helper.getLevel();
         UUID id = player.getUUID();
@@ -892,20 +935,77 @@ public final class DungeonGameTests {
         helper.assertTrue(DungeonProgressionService.getDepth(dungeon, id) == 7
                         && DungeonProgressionService.addDepth(dungeon, id, 3) == 10,
                 "Marketplace read and additive update hooks must use the same per-player value.");
-        DungeonProgressionService.updateBarForGameTest(player, 10);
+        DungeonProgressionService.updateHudForGameTest(player, 10);
         helper.assertTrue(DungeonProgressionService.shownDepthForGameTest(id) == 10
-                        && DungeonProgressionService.bossBarColorForGameTest() == net.minecraft.world.BossEvent.BossBarColor.GREEN,
-                "The personal Boss Bar must refresh Depth and use the same green family as the Dungeon fog.");
+                        && !DungeonProgressionService.hasBossBarForGameTest(id)
+                        && DungeonProgressionService.shownHudForGameTest(id).startsWith("Depth 10 |"),
+                "The dedicated Dungeon HUD must refresh the player's Depth without creating a progression Boss Bar.");
         DungeonProgressionService.onDisconnect(player);
         helper.succeed();
     }
 
     @GameTest
-    public void dungeonBossBarUsesTheApprovedDepthAndExplorationLabels(GameTestHelper helper) {
+    public void dungeonDepthAdminCommandHasPermissionAndBoundedPlayerArguments(GameTestHelper helper) {
+        com.mojang.brigadier.CommandDispatcher<net.minecraft.commands.CommandSourceStack> dispatcher =
+                new com.mojang.brigadier.CommandDispatcher<>();
+        DungeonService.registerCommandsForGameTest(dispatcher);
+        var root = dispatcher.getRoot().getChild("arcanevault");
+        var dungeon = root == null ? null : root.getChild("dungeon");
+        var depth = dungeon == null ? null : dungeon.getChild("depth");
+        var add = depth == null ? null : depth.getChild("add");
+        helper.assertTrue(add != null && add.getChild("player") != null
+                        && add.getChild("player").getChild("amount") != null,
+                "The admin command must expose /arcanevault dungeon depth add <player> <amount>.");
+        helper.assertTrue(DungeonService.depthCommandMaximumForGameTest() == 1_000_000,
+                "The additive testing command must bound input to a safe positive integer.");
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        UUID id = player.getUUID();
+        DungeonSavedData saved = DungeonSavedData.get(helper.getLevel());
+        saved.setDepth(id, 3);
+        int next = DungeonProgressionService.addDepth(helper.getLevel(), id, 4);
+        helper.assertTrue(next == 7 && DungeonProgressionService.getDepth(helper.getLevel(), id) == 7,
+                "The command's additive update path must use the same persisted per-player Depth progression.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonHudUsesTheApprovedDepthAndExplorationLabels(GameTestHelper helper) {
         String actual = DungeonProgressionService.formatHudForGameTest(
                 new DungeonSavedData.DepthProgress(4, 9, 65.0D), 1.0D);
         helper.assertTrue(actual.equals("Depth 4 | Depth Points to Next Depth: 9/26 | Exploration Distance: 65/100 Blocks"),
-                "The Dungeon Boss Bar must expose the exact Depth Points and Exploration Distance labels.");
+                "The dedicated Dungeon HUD must expose the exact Depth Points and Exploration Distance labels.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonRecoveryChestFacesOpenSpawnAreaAndHasNonBlockingLabel(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        DungeonRecoveryService.beginGameTestCapture(level);
+        try {
+            helper.assertTrue(DungeonGenerator.ensureStaticSpawnRoom(level),
+                    "The permanent spawn-room core must exist before placing recovery access.");
+            UUID owner = UUID.randomUUID();
+            DungeonRecoverySavedData.get(level).addRecoveryItems(owner, List.of(new ItemStack(Items.DIAMOND)));
+            BlockPos chest = DungeonRecoveryService.ensureRecoveryChest(level);
+            helper.assertTrue(chest != null && level.getBlockState(chest).is(Blocks.CHEST),
+                    "Recovery access must be placed as a chest inside the permanent spawn core.");
+            net.minecraft.core.Direction facing = level.getBlockState(chest).getValue(
+                    net.minecraft.world.level.block.ChestBlock.FACING);
+            BlockPos standing = chest.relative(facing);
+            helper.assertTrue(facing == DungeonRecoveryService.facingOpenAreaForGameTest(level, chest)
+                            && level.getBlockState(standing).isAir()
+                            && level.getBlockState(standing.above()).isAir()
+                            && level.getBlockState(standing.below()).isSolidRender(),
+                    "The chest front must face a clear player-access side with floor and two-block headroom.");
+            helper.assertTrue(level.getBlockState(chest.above()).isAir()
+                            && DungeonRecoveryService.hasRecoveryLabelForGameTest(level, chest)
+                            && DungeonRecoveryService.recoveryLabelCountForGameTest(level, chest) == 1,
+                    "A single floating Recovery Chest label must appear above the chest without occupying its lid space.");
+            helper.assertTrue(DungeonRecoveryService.isRecoveryChest(level, chest),
+                    "The oriented and labelled access block must remain the registered personal Recovery Chest.");
+        } finally {
+            DungeonRecoveryService.endGameTestCapture(level);
+        }
         helper.succeed();
     }
 
@@ -1048,7 +1148,7 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void dungeonDepthAndBossBarsRemainIsolatedBetweenPlayers(GameTestHelper helper) {
+    public void dungeonDepthAndHudRemainIsolatedBetweenPlayers(GameTestHelper helper) {
         ServerLevel dungeon = helper.getLevel();
         ServerPlayer first = helper.makeMockServerPlayerInLevel();
         ServerPlayer second = helper.makeMockServerPlayerInLevel();
@@ -1060,106 +1160,88 @@ public final class DungeonGameTests {
         saved.setDepthProgress(firstId, 3, 4, 25.0D);
         saved.setDepthProgress(secondId, 7, 12, 80.0D);
 
-        DungeonProgressionService.refreshBarForGameTest(first);
-        DungeonProgressionService.refreshBarForGameTest(second);
+        DungeonProgressionService.refreshHudForGameTest(first);
+        DungeonProgressionService.refreshHudForGameTest(second);
         String firstInitial = DungeonProgressionService.shownHudForGameTest(firstId);
         String secondInitial = DungeonProgressionService.shownHudForGameTest(secondId);
-        helper.assertTrue(DungeonProgressionService.hasIndependentBossBarsForGameTest(firstId, secondId),
-                "Each Dungeon player must receive a distinct personal Boss Bar instance.");
+        helper.assertTrue(DungeonProgressionService.hasIndependentHudForGameTest(firstId, secondId),
+                "Each Dungeon player must receive an independent personal HUD state.");
         helper.assertTrue(firstInitial.equals("Depth 3 | Depth Points to Next Depth: 4/18 | Exploration Distance: 25/100 Blocks")
                         && secondInitial.equals("Depth 7 | Depth Points to Next Depth: 12/57 | Exploration Distance: 80/100 Blocks"),
-                "Each player's Boss Bar must display only that player's Depth, points, and exploration distance.");
+                "Each player's HUD must display only that player's Depth, points, and exploration distance.");
 
         saved.setDepthProgress(firstId, 4, 1, 50.0D);
-        DungeonProgressionService.refreshBarForGameTest(first);
+        DungeonProgressionService.refreshHudForGameTest(first);
         helper.assertTrue(DungeonProgressionService.shownHudForGameTest(firstId)
                         .equals("Depth 4 | Depth Points to Next Depth: 1/26 | Exploration Distance: 50/100 Blocks")
                         && DungeonProgressionService.shownHudForGameTest(secondId).equals(secondInitial)
                         && saved.getDepthProgress(secondId).level() == 7
                         && saved.getDepthProgress(secondId).points() == 12
                         && saved.getDepthProgress(secondId).traveledBlocks() == 80.0D,
-                "Updating one player's progression must not overwrite or resynchronize another player's personal state.");
+                "Updating one player's progression must not overwrite another player's personal HUD state.");
         DungeonProgressionService.onDisconnect(first);
         DungeonProgressionService.onDisconnect(second);
         helper.succeed();
     }
 
-    @GameTest
-    public void dungeonEntryAuditWaitsForCleanSpawnAndIdleGeneration(GameTestHelper helper) {
+    @GameTest(maxTicks = 1200)
+    public void dungeonCheckingReleasesAtExactly600TicksWithoutWaitingForBackgroundWork(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        loadGroupChunks(level, 0, 0);
-        helper.assertTrue(DungeonGenerator.ensureStaticSpawnRoom(level),
-                "The permanent spawn core must exist before the entry audit.");
-        Mob staleMob = EntityTypes.ZOMBIE.spawn(level, new BlockPos(3, 64, 0), EntitySpawnReason.EVENT);
-        ItemEntity staleItem = new ItemEntity(level, 4.5D, 64.25D, 0.5D, new ItemStack(Items.DIAMOND));
-        level.addFreshEntity(staleItem);
-        helper.assertTrue(staleMob != null, "The stale mob fixture must spawn.");
-        helper.assertTrue(DungeonMobService.auditInitialSpawnAreaForGameTest(level)
-                        && !staleMob.isAlive() && !staleItem.isAlive(),
-                "The entry audit must clear existing mobs and dropped items in the initial spawn safe zone.");
-        helper.assertTrue(DungeonService.isEntryStateCleanForGameTest(level),
-                "Checking may pass only after the spawn core and its loot audit are clean.");
-        DungeonGenerationQueue.startForGameTest(level, 0, 0);
-        helper.assertTrue(!DungeonService.isEntryStateCleanForGameTest(level),
-                "Checking must remain active while a Dungeon generation builder is running.");
+        BlockPos spawn = new BlockPos(0, 64, 0);
+        BlockPos chestPos = new BlockPos(2, 64, 2);
+        level.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), 3);
+        net.minecraft.world.Container chest = (net.minecraft.world.Container) level.getBlockEntity(chestPos);
+        chest.setItem(0, new ItemStack(Items.DIAMOND));
+
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
         DungeonGenerationQueue.clearForGameTest(level);
-        helper.succeed();
+        DungeonGenerationQueue.startForGameTest(level, 4, 4);
+        DungeonService.beginCheckingForGameTest(player, level, spawn);
+        long start = level.getGameTime();
+        helper.assertTrue(DungeonService.entryCheckTicksForGameTest() == 600
+                        && DungeonService.checkingDeadlineForGameTest(player) == start + 600L,
+                "Checking must use one exact 600-tick deadline.");
+
+        helper.runAfterDelay(599, () -> {
+            DungeonService.tickCheckingPlayerForGameTest(player, level);
+            helper.assertTrue(DungeonService.isChecking(player),
+                    "The player must remain in Checking until the full 600 ticks have elapsed.");
+            helper.assertTrue(chest.getItem(0).is(Items.DIAMOND),
+                    "Checking must not clear or replace existing spawn-room container contents.");
+            helper.assertTrue(DungeonGenerationQueue.isActiveForGameTest(level),
+                    "A running background room builder must not extend or block the timer.");
+
+            helper.runAfterDelay(1, () -> {
+                DungeonService.tickCheckingPlayerForGameTest(player, level);
+                helper.assertTrue(!DungeonService.isChecking(player),
+                        "The player must be released on the exact 600th tick even while background work remains.");
+                helper.assertTrue(chest.getItem(0).is(Items.DIAMOND),
+                        "Releasing Checking must preserve existing room loot and containers.");
+                helper.assertTrue(DungeonGenerationQueue.isActiveForGameTest(level),
+                        "Background generation must remain active after the player is released.");
+                DungeonGenerationQueue.clearForGameTest(level);
+                helper.succeed();
+            });
+        });
     }
 
     @GameTest
-    public void dungeonCheckingProcessesLoadedStaleGroupsBeforeEntryCompletes(GameTestHelper helper) {
+    public void dungeonCheckingAllowsMovementInsideThreeByThreeAreaAndClampsOnlyOutside(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        helper.assertTrue(DungeonGenerator.ensureStaticSpawnRoom(level),
-                "The permanent spawn core must be ready before Checking starts.");
-        loadGroupChunks(level, 4, 4);
-        DungeonGenerationQueue.clearForGameTest(level);
-
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         DungeonService.beginCheckingForGameTest(player, level, new BlockPos(0, 64, 0));
-        List<ServerPlayer> players = List.of(player);
-        helper.assertTrue(DungeonService.isChecking(player),
-                "The player must remain in Checking while stale loaded rooms are regenerated.");
-        helper.assertTrue(DungeonService.entryCheckTicksForGameTest() == 600,
-                "The minimum Checking duration must remain thirty seconds.");
 
-        helper.assertTrue(DungeonGenerationQueue.enqueueForGameTest(level, 4, 4, false)
-                        && DungeonGenerationQueue.hasReadyPendingWorkForGameTest(level, players),
-                "A stale group whose complete footprint is already loaded must be recognized as ready work.");
-        int playerChunkX = Math.floorDiv(player.blockPosition().getX(), 16);
-        int playerChunkZ = Math.floorDiv(player.blockPosition().getZ(), 16);
-        int unloadedAnchor = -1;
-        for (int anchor = 6; anchor < 36; anchor += 2) {
-            if (DungeonGenerationQueue.groupWithinPlayerRadiusForGameTest(
-                    anchor, anchor, playerChunkX, playerChunkZ)
-                    && !DungeonGenerator.allChunksLoaded(level, anchor, anchor)) {
-                unloadedAnchor = anchor;
-                break;
-            }
-        }
-        helper.assertTrue(unloadedAnchor >= 0,
-                "The fixture must locate an unloaded room group inside the player's 20-chunk radius.");
-        helper.assertTrue(DungeonGenerationQueue.enqueueForGameTest(level, unloadedAnchor, unloadedAnchor, false)
-                        && !DungeonGenerator.allChunksLoaded(level, unloadedAnchor, unloadedAnchor),
-                "An unloaded in-range stale group must remain queued without force-loading its footprint.");
-        helper.assertTrue(!DungeonService.isEntryStateCleanForGameTest(level, players),
-                "Checking must not release the player while a loaded stale group is waiting to be regenerated.");
+        player.setPos(1.4D, 64.0D, 1.4D);
+        DungeonService.tickCheckingPlayerForGameTest(player, level);
+        helper.assertTrue(Math.abs(player.getX() - 1.4D) < 0.001D
+                        && Math.abs(player.getZ() - 1.4D) < 0.001D,
+                "The player may move freely throughout the protected 3×3 arrival area.");
 
-        for (int tick = 0; tick < 100; tick++) {
-            DungeonGenerationQueue.tickForGameTest(level, players);
-            if (!DungeonGenerationQueue.hasActiveBuilder(level)
-                    && !DungeonGenerationQueue.hasReadyPendingWorkForGameTest(level, players)) break;
-        }
-        helper.assertTrue(!DungeonGenerationQueue.hasActiveBuilder(level)
-                        && !DungeonGenerationQueue.hasReadyPendingWorkForGameTest(level, players),
-                "The bounded queue must finish loaded stale groups before Checking can complete.");
-        helper.assertTrue(DungeonGenerationQueue.hasPendingForGameTest(level, unloadedAnchor, unloadedAnchor)
-                        && !DungeonGenerator.allChunksLoaded(level, unloadedAnchor, unloadedAnchor),
-                "Unloaded in-range stale groups must remain lazy and must not block Checking.");
-        helper.assertTrue(DungeonService.isEntryStateCleanForGameTest(level, players),
-                "Entry may pass only after reset, loaded generation, spawn entities, and container loot are clean.");
-        helper.assertTrue(DungeonService.isChecking(player),
-                "Finishing room generation must not bypass the fixed 30-second entry timer.");
-        DungeonGenerationQueue.clearForGameTest(level);
+        player.setPos(2.0D, 64.0D, 0.5D);
+        DungeonService.tickCheckingPlayerForGameTest(player, level);
+        helper.assertTrue(Math.abs(player.getX() - 0.5D) < 0.001D
+                        && Math.abs(player.getZ() - 0.5D) < 0.001D,
+                "Only movement outside the protected 3×3 area is clamped back to the spawn center.");
         helper.succeed();
     }
 
@@ -1218,50 +1300,81 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void dungeonSafeZoneRemovesExistingMobsAroundPlayersAndInitialSpawn(GameTestHelper helper) {
+    public void dungeonSafeZoneRelocatesManagedMobsWithoutDiscardingThem(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
+        prepareRelocationRoom(level, 4, 0);
+        prepareRelocationRoom(level, 0, 4);
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        BlockPos playerMobPos = player.blockPosition().offset(3, 0, 0);
-        Mob playerMob = EntityTypes.ZOMBIE.spawn(level, playerMobPos, EntitySpawnReason.EVENT);
-        Mob spawnMob = EntityTypes.SKELETON.spawn(level, new BlockPos(3, 64, 0), EntitySpawnReason.EVENT);
-        helper.assertTrue(playerMob != null && spawnMob != null, "Safe-zone mob fixtures must spawn.");
-        helper.assertTrue(DungeonMobService.discardIfInsideProtectedSafeZoneForGameTest(playerMob, List.of(player))
-                        && !playerMob.isAlive(),
-                "Existing Dungeon mobs must be removed when they enter the 24-block player safe zone.");
-        helper.assertTrue(DungeonMobService.discardIfInsideProtectedSafeZoneForGameTest(spawnMob, List.of())
-                        && !spawnMob.isAlive(),
-                "The initial Dungeon spawn must permanently reject mobs within the 24-block spawn safe zone.");
+        player.setPos(0.5D, 64.0D, 0.5D);
+
+        Mob nearPlayer = EntityTypes.ZOMBIE.spawn(level, new BlockPos(3, 64, 0), EntitySpawnReason.EVENT);
+        Mob nearSpawn = EntityTypes.SKELETON.spawn(level, new BlockPos(3, 64, 3), EntitySpawnReason.EVENT);
+        helper.assertTrue(nearPlayer != null && nearSpawn != null, "Safe-zone mob fixtures must spawn.");
+        DungeonMobService.markDungeonMobForGameTest(nearPlayer);
+        DungeonMobService.markDungeonMobForGameTest(nearSpawn);
+
+        helper.assertTrue(DungeonMobService.relocateIfInsideProtectedSafeZoneForGameTest(nearPlayer, List.of(player))
+                        && DungeonMobService.relocateIfInsideProtectedSafeZoneForGameTest(nearSpawn, List.of(player)),
+                "Managed mobs inside player/spawn protection must be relocated into valid loaded rooms.");
+        helper.assertTrue(nearPlayer.isAlive() && nearSpawn.isAlive()
+                        && DungeonMobService.isManagedDungeonMob(nearPlayer)
+                        && DungeonMobService.isManagedDungeonMob(nearSpawn)
+                        && DungeonMobService.trackedDungeonMobCountForGameTest(level) >= 2,
+                "Relocation must preserve both mob entities and their managed-Dungeon tracking identity.");
+        helper.assertTrue(nearPlayer.distanceToSqr(player) >= 24.0D * 24.0D
+                        && nearSpawn.distanceToSqr(player) >= 24.0D * 24.0D
+                        && nearPlayer.distanceToSqr(0.5D, 64.0D, 0.5D) >= 24.0D * 24.0D
+                        && nearSpawn.distanceToSqr(0.5D, 64.0D, 0.5D) >= 24.0D * 24.0D,
+                "Relocated mobs must remain outside both the player and permanent-spawn 24-block safe zones.");
         helper.succeed();
     }
 
     @GameTest
-    public void dungeonSafeZoneContinuouslyRemovesMobsAfterTheEntryAudit(GameTestHelper helper) {
+    public void dungeonSafeZoneAuditPreservesContainersAndRelocatesTaggedMobs(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        level.getChunk(0, 0);
-        helper.assertTrue(DungeonMobService.auditInitialSpawnAreaForGameTest(level),
-                "The initial Checking audit must leave the permanent spawn safe zone clean.");
+        prepareRelocationRoom(level, 4, 0);
+        BlockPos chestPos = new BlockPos(2, 64, 2);
+        level.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), 3);
+        net.minecraft.world.Container chest = (net.minecraft.world.Container) level.getBlockEntity(chestPos);
+        chest.setItem(0, new ItemStack(Items.DIAMOND));
 
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        BlockPos playerBase = helper.absolutePos(new BlockPos(4, 1, 4));
-        player.setPos(playerBase.getX() + 0.5D, playerBase.getY() + 1.0D, playerBase.getZ() + 0.5D);
-        BlockPos nearPlayerPos = player.blockPosition().offset(8, 0, 0);
-        BlockPos outsideSafeZonePos = player.blockPosition().offset(40, 0, 0);
-        level.getChunk(Math.floorDiv(nearPlayerPos.getX(), 16), Math.floorDiv(nearPlayerPos.getZ(), 16));
-        level.getChunk(Math.floorDiv(outsideSafeZonePos.getX(), 16), Math.floorDiv(outsideSafeZonePos.getZ(), 16));
+        Mob spawnMob = EntityTypes.ZOMBIE.spawn(level, new BlockPos(10, 64, 0), EntitySpawnReason.EVENT);
+        helper.assertTrue(spawnMob != null, "Initial spawn-zone fixture must spawn.");
+        DungeonMobService.markDungeonMobForGameTest(spawnMob);
+        helper.assertTrue(DungeonMobService.auditInitialSpawnAreaForGameTest(level)
+                        && spawnMob.isAlive() && DungeonMobService.isManagedDungeonMob(spawnMob),
+                "The spawn audit must relocate managed mobs rather than discarding them.");
+        helper.assertTrue(chest.getItem(0).is(Items.DIAMOND),
+                "Safe Spawn validation must never clear authored room containers or loot.");
+        helper.succeed();
+    }
 
-        Mob nearPlayer = EntityTypes.ZOMBIE.spawn(level, nearPlayerPos, EntitySpawnReason.EVENT);
-        Mob nearSpawn = EntityTypes.SKELETON.spawn(level, new BlockPos(10, 64, 0), EntitySpawnReason.EVENT);
-        Mob outsideSafeZone = EntityTypes.ZOMBIE.spawn(level, outsideSafeZonePos, EntitySpawnReason.EVENT);
-        helper.assertTrue(nearPlayer != null && nearSpawn != null && outsideSafeZone != null,
-                "Post-checking safe-zone fixtures must spawn.");
-        DungeonMobService.markDungeonMobForGameTest(nearPlayer);
-        DungeonMobService.markDungeonMobForGameTest(nearSpawn);
-        DungeonMobService.markDungeonMobForGameTest(outsideSafeZone);
-        DungeonMobService.clearSnapshotCacheForGameTest(level);
+    @GameTest
+    public void dungeonMobDistanceCleanupKeepsMobsNearAnyActivePlayerAndRemovesBeyond100(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer first = helper.makeMockServerPlayerInLevel();
+        ServerPlayer second = helper.makeMockServerPlayerInLevel();
+        first.setPos(0.5D, 64.0D, 0.5D);
+        second.setPos(200.5D, 64.0D, 150.5D);
+        Mob mob = EntityTypes.ZOMBIE.spawn(level, new BlockPos(150, 64, 150), EntitySpawnReason.EVENT);
+        helper.assertTrue(mob != null, "Distance-cleanup mob fixture must spawn.");
+        DungeonMobService.markDungeonMobForGameTest(mob);
 
-        DungeonMobService.tickTrackedDungeonMobsForGameTest(level, List.of(player));
-        helper.assertTrue(!nearPlayer.isAlive() && !nearSpawn.isAlive() && outsideSafeZone.isAlive(),
-                "Permanent safe-zone enforcement must continuously remove mobs near a player and the spawn while leaving outer Dungeon rooms active.");
+        helper.assertTrue(!DungeonMobService.isFartherThan100BlocksFromEveryPlayerForGameTest(
+                        mob, List.of(first, second)),
+                "A managed mob must remain while it is within 100 blocks of at least one active player.");
+        DungeonMobService.tickTrackedDungeonMobsForGameTest(level, List.of(first, second));
+        helper.assertTrue(mob.isAlive() && DungeonMobService.isManagedDungeonMob(mob),
+                "Distance cleanup must use the nearest active player, not only the first player.");
+
+        second.setPos(251.0D, 64.0D, 150.5D);
+        helper.assertTrue(DungeonMobService.isFartherThan100BlocksFromEveryPlayerForGameTest(
+                        mob, List.of(first, second)),
+                "A mob strictly farther than 100 blocks from every active player must qualify for cleanup.");
+        DungeonMobService.tickTrackedDungeonMobsForGameTest(level, List.of(first, second));
+        helper.assertTrue(!mob.isAlive()
+                        && !DungeonMobService.snapshotDungeonMobsForGameTest(level).contains(mob),
+                "A managed mob beyond 100 blocks from every active player must be discarded and untracked.");
         helper.succeed();
     }
 
@@ -2076,6 +2189,24 @@ public final class DungeonGameTests {
         DungeonMobService.spawnEffectForGameTest(level, mob);
         DungeonMobService.deathEffectForGameTest(level, mob);
         helper.succeed();
+    }
+
+    private static void prepareRelocationRoom(ServerLevel level, int cellX, int cellZ) {
+        int anchorX = Math.floorDiv(cellX, 2) * 2;
+        int anchorZ = Math.floorDiv(cellZ, 2) * 2;
+        loadGroupChunks(level, anchorX, anchorZ);
+        DungeonSavedData.get(level).stampCell(cellX, cellZ, DungeonGenerator.ROOM_HEIGHT);
+        BlockPos origin = DungeonGenerator.GRID_ORIGIN.offset(
+                cellX * DungeonGenerator.CELL_SIZE - 4, 0,
+                cellZ * DungeonGenerator.CELL_SIZE - 4);
+        for (int dx = 0; dx < DungeonGenerator.CELL_SIZE; dx++) {
+            for (int dz = 0; dz < DungeonGenerator.CELL_SIZE; dz++) {
+                level.setBlock(origin.offset(dx, 0, dz), Blocks.STONE.defaultBlockState(), 3);
+                for (int y = 1; y <= DungeonGenerator.ROOM_HEIGHT; y++) {
+                    level.setBlock(origin.offset(dx, y, dz), Blocks.AIR.defaultBlockState(), 3);
+                }
+            }
+        }
     }
 
     private static void loadGroupChunks(ServerLevel level, int anchorX, int anchorZ) {

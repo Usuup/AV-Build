@@ -142,6 +142,7 @@ public final class DungeonMobService {
     }
 
     private record RoomCandidate(int cellX, int cellZ, BlockPos origin, int size, int localCap, int distance) { }
+    private record SpawnResult(int spawned, int globalCount) { }
     private record RegenerationProfile(int intervalTicks, float healAmount) { }
     private record ScaledAttributes(double health, double damage, double armor, double toughness, double knockbackResistance) { }
 
@@ -185,8 +186,7 @@ public final class DungeonMobService {
                     && level.dimension().equals(DungeonDimensions.DUNGEON)
                     && mob.entityTags().contains(APPLIED_TAG)) {
                 ServerPlayer killer = resolvePlayerKiller(source);
-                if (killer != null && killer.level() == level && !mob.entityTags().contains(DEPTH_REWARD_TAG)) {
-                    mob.addTag(DEPTH_REWARD_TAG);
+                if (killer != null && killer.level() == level && claimDepthReward(mob)) {
                     DungeonProgressionService.awardKillPoints(killer, depthPointsForKill(mob));
                 }
                 DungeonEffects.death(level, mob);
@@ -248,30 +248,67 @@ public final class DungeonMobService {
         if (globalCount >= cap || availableTypes.isEmpty()) return 0;
 
         int spawned = 0;
-        for (int i = 0; i < desired && spawned < MAX_SPAWNS_PER_TICK - spawnedThisTick; i++) {
+        for (int i = 0; i < desired && spawnedThisTick < MAX_SPAWNS_PER_TICK; i++) {
             if (globalCount >= cap) break;
-            boolean placed = false;
-            for (RoomCandidate candidate : candidates) {
-                if (countMobsInRoom(existingMobs, candidate.origin(), candidate.size()) >= candidate.localCap()) continue;
-                BlockPos safe = findSafeLocation(level, candidate, players, random);
-                if (safe == null) continue;
-                EntityType<? extends Mob> type = availableTypes.get(random.nextInt(availableTypes.size()));
-                Mob mob = type.spawn(level, safe, EntitySpawnReason.EVENT);
-                if (mob == null) continue;
-                mob.setPersistenceRequired();
-                applyProgressionAtDepth(mob, averageDepthForRoom(players, candidate, nearest), random);
-                mob.addTag(APPLIED_TAG);
-                trackDungeonMob(mob);
-                DungeonEffects.spawn(level, mob);
-                globalCount++;
-                spawned++;
-                spawnedThisTick++;
-                placed = true;
-                break;
-            }
-            if (!placed) break;
+            EntityType<? extends Mob> type = availableTypes.get(random.nextInt(availableTypes.size()));
+            SpawnResult result = spawnMobWithCopies(level, type, candidates, players, nearest, random,
+                    random.nextInt(3), existingMobs, globalCount, cap);
+            if (result.spawned() <= 0) break;
+            globalCount = result.globalCount();
+            spawned += result.spawned();
         }
         return spawned;
+    }
+
+    private static Mob spawnManagedMob(ServerLevel level, EntityType<? extends Mob> type,
+                                       RoomCandidate candidate, List<ServerPlayer> players,
+                                       ServerPlayer fallback, RandomSource random) {
+        if (candidate.localCap() <= 0) return null;
+        BlockPos safe = findSafeLocation(level, candidate, players, random);
+        if (safe == null) return null;
+        Mob mob = type.spawn(level, safe, EntitySpawnReason.EVENT);
+        if (mob == null) return null;
+        mob.setPersistenceRequired();
+        applyProgressionAtDepth(mob, averageDepthForRoom(players, candidate, fallback), random);
+        mob.addTag(APPLIED_TAG);
+        trackDungeonMob(mob);
+        DungeonEffects.spawn(level, mob);
+        return mob;
+    }
+
+    /** Spawns one base mob plus 0–2 independently progressed copies under the same caps. */
+    private static SpawnResult spawnMobWithCopies(ServerLevel level, EntityType<? extends Mob> type,
+                                                   List<RoomCandidate> candidates, List<ServerPlayer> players,
+                                                   ServerPlayer fallback, RandomSource random, int extraCopies,
+                                                   List<Mob> existingMobs, int globalCount, int globalCap) {
+        int spawned = 0;
+        Mob base = null;
+        for (RoomCandidate candidate : candidates) {
+            if (candidate.localCap() <= 0
+                    || countMobsInRoom(existingMobs, candidate.origin(), candidate.size()) >= candidate.localCap()) continue;
+            base = spawnManagedMob(level, type, candidate, players, fallback, random);
+            if (base != null) break;
+        }
+        if (base == null) return new SpawnResult(0, globalCount);
+        spawned++;
+        globalCount++;
+        spawnedThisTick++;
+
+        for (int copy = 0; copy < Math.max(0, Math.min(2, extraCopies)); copy++) {
+            if (globalCount >= globalCap || spawnedThisTick >= MAX_SPAWNS_PER_TICK) break;
+            Mob duplicate = null;
+            for (RoomCandidate candidate : candidates) {
+                if (candidate.localCap() <= 0
+                        || countMobsInRoom(existingMobs, candidate.origin(), candidate.size()) >= candidate.localCap()) continue;
+                duplicate = spawnManagedMob(level, type, candidate, players, fallback, random);
+                if (duplicate != null) break;
+            }
+            if (duplicate == null) break;
+            spawned++;
+            globalCount++;
+            spawnedThisTick++;
+        }
+        return new SpawnResult(spawned, globalCount);
     }
 
     private static BlockPos findSafeLocation(ServerLevel level, RoomCandidate room,
@@ -887,6 +924,12 @@ public final class DungeonMobService {
         return null;
     }
 
+    private static boolean claimDepthReward(Mob mob) {
+        if (mob == null || mob.entityTags().contains(DEPTH_REWARD_TAG)) return false;
+        mob.addTag(DEPTH_REWARD_TAG);
+        return true;
+    }
+
     private static int depthPointsForKill(Mob mob) {
         int level = readTagNumber(mob, LEVEL_PREFIX, 1);
         Rarity rarity = readRarity(mob);
@@ -926,25 +969,14 @@ public final class DungeonMobService {
     }
 
     static boolean auditInitialSpawnArea(ServerLevel level) {
-        AABB area = new AABB(-24.0D, level.getMinY(), -24.0D,
-                25.0D, level.getMaxY() + 1.0D, 25.0D);
-        for (Mob mob : level.getEntitiesOfClass(Mob.class, area,
-                entity -> isInsideInitialSpawnSafeZone(entity))) mob.discard();
-        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, area,
-                entity -> isInsideInitialSpawnSafeZone(entity))) item.discard();
-
-        for (int x = -13; x <= 13; x++) for (int y = DungeonGenerator.GRID_ORIGIN.getY();
-                y < DungeonGenerator.GRID_ORIGIN.getY() + DungeonGenerator.ROOM_HEIGHT; y++) {
-            for (int z = -13; z <= 13; z++) {
-                BlockEntity blockEntity = level.getBlockEntity(new BlockPos(x, y, z));
-                if (blockEntity instanceof Container container && !container.isEmpty()) container.clearContent();
+        if (level == null) return false;
+        List<ServerPlayer> players = level.players().stream().filter(ServerPlayer::isAlive).toList();
+        for (Mob mob : new ArrayList<>(snapshotDungeonMobs(level))) {
+            if (isInsideInitialSpawnSafeZone(mob)) {
+                relocateOutsideProtectedSafeZone(mob, players);
             }
         }
-        boolean mobsRemain = !level.getEntitiesOfClass(Mob.class, area,
-                DungeonMobService::isInsideInitialSpawnSafeZone).isEmpty();
-        boolean itemsRemain = !level.getEntitiesOfClass(ItemEntity.class, area,
-                DungeonMobService::isInsideInitialSpawnSafeZone).isEmpty();
-        return !mobsRemain && !itemsRemain;
+        return snapshotDungeonMobs(level).stream().noneMatch(DungeonMobService::isInsideInitialSpawnSafeZone);
     }
 
     private static boolean isInsideInitialSpawnSafeZone(Entity entity) {
@@ -963,13 +995,27 @@ public final class DungeonMobService {
         AABB initialSpawnSafeArea = new AABB(-24.0D, level.getMinY(), -24.0D,
                 25.0D, level.getMaxY() + 1.0D, 25.0D);
         for (Mob mob : new ArrayList<>(snapshotDungeonMobs(level))) {
+            if (mob == null || mob.isRemoved() || !mob.isAlive()) {
+                untrackDungeonMob(mob);
+                continue;
+            }
+            if (isFartherThan100BlocksFromEveryPlayer(mob, activePlayers)) {
+                mob.discard();
+                untrackDungeonMob(mob);
+                continue;
+            }
+            if (isInsideProtectedSafeZone(mob, activePlayers)) {
+                relocateOutsideProtectedSafeZone(mob, activePlayers);
+                clearFriendlyDungeonTarget(mob);
+                continue;
+            }
+
             AABB mobBounds = mob.getBoundingBox();
             boolean relevant = initialSpawnSafeArea.intersects(mobBounds);
             for (int i = 0; !relevant && i < playerAreas.size(); i++) {
                 relevant = playerAreas.get(i).intersects(mobBounds);
             }
             if (!relevant) continue;
-            if (discardIfInsideProtectedSafeZone(mob, activePlayers)) continue;
             clearFriendlyDungeonTarget(mob);
             tickRegeneration(mob);
             tickShieldGuard(mob);
@@ -978,6 +1024,21 @@ public final class DungeonMobService {
 
     static void tickTrackedDungeonMobsForGameTest(ServerLevel level, List<ServerPlayer> activePlayers) {
         tickTrackedDungeonMobs(level, activePlayers);
+    }
+
+    private static boolean isFartherThan100BlocksFromEveryPlayer(Mob mob, List<ServerPlayer> players) {
+        if (mob == null) return true;
+        if (players == null || players.isEmpty()) return true;
+        double maximumDistanceSquared = 100.0D * 100.0D;
+        for (ServerPlayer player : players) {
+            if (player != null && player.isAlive() && player.level() == mob.level()
+                    && mob.distanceToSqr(player) <= maximumDistanceSquared) return false;
+        }
+        return true;
+    }
+
+    static boolean isFartherThan100BlocksFromEveryPlayerForGameTest(Mob mob, List<ServerPlayer> players) {
+        return isFartherThan100BlocksFromEveryPlayer(mob, players);
     }
 
     private static boolean isInsideProtectedSafeZone(Mob mob, List<ServerPlayer> players) {
@@ -990,15 +1051,62 @@ public final class DungeonMobService {
                 < (double) SAFE_PLAYER_DISTANCE * SAFE_PLAYER_DISTANCE);
     }
 
-    private static boolean discardIfInsideProtectedSafeZone(Mob mob, List<ServerPlayer> players) {
-        if (!isInsideProtectedSafeZone(mob, players)) return false;
-        mob.discard();
-        untrackDungeonMob(mob);
-        return true;
+    /**
+     * Moves a managed Dungeon mob out of the 24-block spawn/player safety radius.
+     * The entity and its managed identity are retained; if no loaded safe room exists,
+     * it stays tracked and the next server tick retries rather than deleting it.
+     */
+    private static boolean relocateOutsideProtectedSafeZone(Mob mob, List<ServerPlayer> players) {
+        if (mob == null || !mob.isAlive() || !(mob.level() instanceof ServerLevel level)
+                || !isInsideProtectedSafeZone(mob, players)) return false;
+
+        ServerPlayer nearest = players.stream().filter(player -> player.isAlive() && player.level() == level)
+                .min(Comparator.comparingDouble(player -> player.distanceToSqr(mob))).orElse(null);
+        int anchorCellX = nearest == null ? 0 : Math.floorDiv(
+                nearest.blockPosition().getX() - DungeonGenerator.GRID_ORIGIN.getX() + DungeonGenerator.CELL_SIZE / 2,
+                DungeonGenerator.CELL_SIZE);
+        int anchorCellZ = nearest == null ? 0 : Math.floorDiv(
+                nearest.blockPosition().getZ() - DungeonGenerator.GRID_ORIGIN.getZ() + DungeonGenerator.CELL_SIZE / 2,
+                DungeonGenerator.CELL_SIZE);
+
+        List<Mob> existing = new ArrayList<>(snapshotDungeonMobs(level));
+        existing.remove(mob);
+        DungeonSavedData saved = DungeonSavedData.get(level);
+        List<RoomCandidate> candidates = new ArrayList<>();
+        for (int dx = -SPAWN_SEARCH_RADIUS; dx <= SPAWN_SEARCH_RADIUS; dx++) {
+            for (int dz = -SPAWN_SEARCH_RADIUS; dz <= SPAWN_SEARCH_RADIUS; dz++) {
+                int localCap = localRoomCap(dx, dz);
+                if (localCap <= 0) continue;
+                int cellX = anchorCellX + dx;
+                int cellZ = anchorCellZ + dz;
+                BlockPos origin = DungeonGenerator.cellOrigin(DungeonGenerator.GRID_ORIGIN, cellX, cellZ);
+                if (DungeonGenerator.isStaticSpawnRoomPosition(origin)
+                        || saved.cellStamp(cellX, cellZ) != saved.sessionId()) continue;
+                int groupX = Math.floorDiv(cellX, 2) * 2;
+                int groupZ = Math.floorDiv(cellZ, 2) * 2;
+                if (!DungeonGenerator.allChunksLoaded(level, groupX, groupZ)) continue;
+                if (countMobsInRoom(existing, origin, DungeonGenerator.CELL_SIZE) >= localCap) continue;
+                candidates.add(new RoomCandidate(cellX, cellZ, origin, DungeonGenerator.CELL_SIZE,
+                        localCap, Math.abs(dx) + Math.abs(dz)));
+            }
+        }
+        candidates.sort(Comparator.comparingInt(RoomCandidate::distance));
+        for (RoomCandidate candidate : candidates) {
+            BlockPos safe = findSafeLocation(level, candidate, nearest == null ? List.of() : List.of(nearest),
+                    mob.getRandom());
+            if (safe == null) continue;
+            mob.setPos(safe.getX() + 0.5D, safe.getY(), safe.getZ() + 0.5D);
+            mob.setDeltaMovement(Vec3.ZERO);
+            mob.addTag(APPLIED_TAG);
+            mob.setPersistenceRequired();
+            trackDungeonMob(mob);
+            return true;
+        }
+        return false;
     }
 
-    static boolean discardIfInsideProtectedSafeZoneForGameTest(Mob mob, List<ServerPlayer> players) {
-        return discardIfInsideProtectedSafeZone(mob, players);
+    static boolean relocateIfInsideProtectedSafeZoneForGameTest(Mob mob, List<ServerPlayer> players) {
+        return relocateOutsideProtectedSafeZone(mob, players);
     }
 
     private static Set<Mob> trackedDungeonMobs(ServerLevel level) {
@@ -1216,6 +1324,46 @@ public final class DungeonMobService {
         SNAPSHOT_CACHE.remove(level);
         spawnedThisTick = 0;
     }
+    static int spawnMobWithCopiesForGameTest(ServerLevel level, RandomSource random,
+                                               ServerPlayer player, EntityType<? extends Mob> type,
+                                               int extraCopies) {
+        if (level == null || player == null || type == null) return 0;
+        SNAPSHOT_CACHE.remove(level);
+        spawnedThisTick = 0;
+        int centerOffset = DungeonGenerator.CELL_SIZE / 2;
+        int anchorX = Math.floorDiv(player.blockPosition().getX() - DungeonGenerator.GRID_ORIGIN.getX() + centerOffset,
+                DungeonGenerator.CELL_SIZE);
+        int anchorZ = Math.floorDiv(player.blockPosition().getZ() - DungeonGenerator.GRID_ORIGIN.getZ() + centerOffset,
+                DungeonGenerator.CELL_SIZE);
+        DungeonSavedData saved = DungeonSavedData.get(level);
+        List<RoomCandidate> candidates = new ArrayList<>();
+        for (int dx = -SPAWN_SEARCH_RADIUS; dx <= SPAWN_SEARCH_RADIUS; dx++) {
+            for (int dz = -SPAWN_SEARCH_RADIUS; dz <= SPAWN_SEARCH_RADIUS; dz++) {
+                int localCap = localRoomCap(dx, dz);
+                if (localCap <= 0) continue;
+                int cellX = anchorX + dx, cellZ = anchorZ + dz;
+                if (saved.cellStamp(cellX, cellZ) != saved.sessionId()) continue;
+                int groupX = Math.floorDiv(cellX, 2) * 2, groupZ = Math.floorDiv(cellZ, 2) * 2;
+                if (!DungeonGenerator.allChunksLoaded(level, groupX, groupZ)) continue;
+                BlockPos origin = DungeonGenerator.cellOrigin(DungeonGenerator.GRID_ORIGIN, cellX, cellZ);
+                candidates.add(new RoomCandidate(cellX, cellZ, origin, DungeonGenerator.CELL_SIZE,
+                        localCap, Math.abs(dx) + Math.abs(dz)));
+            }
+        }
+        candidates.sort(Comparator.comparingInt(RoomCandidate::distance));
+        List<Mob> existing = snapshotDungeonMobs(level);
+        int cap = dynamicMobCap(1, DungeonProgressionService.getDepth(player));
+        return spawnMobWithCopies(level, type, candidates, List.of(player), player, random,
+                extraCopies, existing, existing.size(), cap).spawned();
+    }
+
+    static int mobLevelForGameTest(Mob mob) { return readTagNumber(mob, LEVEL_PREFIX, 0); }
+    static String mobRarityForGameTest(Mob mob) { return readRarity(mob).name(); }
+    static boolean claimDepthRewardForGameTest(Mob mob) { return claimDepthReward(mob); }
+    static boolean hasClaimedDepthRewardForGameTest(Mob mob) {
+        return mob != null && mob.entityTags().contains(DEPTH_REWARD_TAG);
+    }
+
     static int spawnRoomMobsForGameTest(ServerLevel level, BlockPos roomOrigin, int roomSize,
                                         RandomSource random, ServerPlayer testPlayer) {
         if (testPlayer == null) return 0;

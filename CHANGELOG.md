@@ -969,3 +969,72 @@
 - Kept Photosynthesis effects unchanged: 5% maximum durability repair for the main-hand item and worn armor every 30 seconds in direct sunlight; one heart of healing every 30 seconds without a helmet; and a persistent global +40% CropBlock growth bonus after unlock.
 
 ## [3.0.0-A21] — Photosynthesis Passive Talent
+
+
+## 3.0.0-A90 — UnboundDungeon fixed Checking release
+
+- Checking uses an exact 600-tick (30-second) deadline and releases unconditionally on tick 600.
+- The player can move freely inside the protected 3×3 arrival area; only leaving that area is clamped.
+- Room generation and validation continue in the background after release and cannot re-lock the player.
+- Removed destructive entry-time spawn/container cleanup so existing room structures, loot, and live Dungeon state are not reset on entry.
+- Added GameTests for the exact timer boundary, background-builder independence, spawn loot preservation, and movement bounds.
+
+
+## 3.0.0-A91 — UnboundDungeon Safe Spawn mob relocation
+
+- Managed Dungeon mobs that enter the permanent spawn or player 24-block safety radius are relocated into eligible, loaded rooms instead of being deleted.
+- Relocation retains the original entity, managed-Dungeon tag, persistence, and tracking registry entry.
+- The spawn audit no longer deletes dropped items or clears room containers/loot.
+- Added GameTests for relocation, tracking identity, and container preservation.
+
+
+## 3.0.0-A92 — UnboundDungeon 100-block mob cleanup
+
+- Managed hostile Dungeon mobs are removed only when they are strictly more than 100 blocks from every living active player in the same Dungeon instance.
+- Distance checks run before the local AI-maintenance radius and use the nearest player across the entire active-player list.
+- Removed mobs are also removed from the managed tracking registry; no unrelated vanilla entities are scanned.
+- Added GameTest coverage for nearest-player retention and beyond-100-block cleanup.
+
+
+## 3.0.0-A93 — UnboundDungeon mob multiplexing
+
+- Each generated base mob independently rolls 0–2 additional copies of the same species.
+- Each copy independently rolls Level, rarity, traits, scaled attributes, and role equipment through the normal progression path.
+- Copies consume the same global dynamic cap, local room caps, and per-tick spawn budget; they are tracked as independent entities.
+- Kill reward claims are idempotent per entity, preventing one copy from claiming another copy's reward.
+- Added deterministic GameTest coverage for two extra copies, independent metadata, caps, and reward isolation.
+
+
+## 3.0.0-A94 — UnboundDungeon faster bounded exit cleanup
+
+- Increased the bounded block cleanup budget to 8,192 positions per tick and added a 128-entity per-tick discard budget.
+- Removed forced chunk loading. Only naturally loaded chunks are processed; unloaded room cells retain stale session stamps and are lazily rebuilt when their chunks load naturally.
+- Loaded chunks still receive complete container/block cleanup, a full positional verification pass, full-column non-player entity cleanup, and final entity verification.
+- Cell stamps are retired only when every chunk task covering the cell has completed. The permanent spawn core and safe return boundary remain preserved.
+- Added GameTest coverage for unloaded-chunk deferral, stale-stamp preservation, and bounded block/entity work.
+
+
+## 3.0.0-A95 — UnboundDungeon unified minimalist HUD
+
+- Removed the Dungeon progression Boss Bar completely.
+- Added one compact top-left HUD for Checking, Exploring, and Cleanup states.
+- Preserved Depth, Depth Points to Next Depth, and Exploration Distance; added current Dungeon status and cleanup chunk progress.
+- HUD values are synchronized per player and remain isolated in multiplayer; leaving/disconnecting hides or clears the state.
+- Added GameTest coverage for labels, no Boss Bar, and per-player progression isolation.
+
+
+## 3.0.0-A96 — UnboundDungeon administrative Depth command
+
+- Added `/arcanevault dungeon depth add <player> <amount>` for operator/testing use.
+- The command requires Game Master permission, accepts a bounded positive amount (1–1,000,000), and only targets a living player currently in UnboundDungeon.
+- It uses the same server-side per-player Depth update path and refreshes only the target player's HUD; it does not directly modify the shared Mob Cap.
+- Added GameTest coverage for command registration, arguments, bounds, and persisted Depth changes.
+
+
+## 3.0.0-A97 — UnboundDungeon Recovery Chest presentation
+
+- Recovery Chest now faces the open spawn access area and verifies standing/head clearance in front.
+- Added one non-blocking floating “Recovery Chest” label above the chest; it does not occupy the lid-clearance block.
+- Existing private per-player recovery storage and chest-position persistence remain unchanged.
+- Ender Chest placement is intentionally pending the user's authored NBT; no AI-generated replacement structure was added.
+- Added GameTest coverage for facing, clearance, label deduplication, and chest identity.

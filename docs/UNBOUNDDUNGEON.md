@@ -1040,3 +1040,214 @@ Before implementation is declared complete, automated and runtime tests must ver
 - All 16 original templates remain byte-for-byte unchanged. The new templates are registered in the weighted pools at weight zero so the existing room distribution remains unchanged in A82. The dedicated spawn-weight task will assign their approved selection weights.
 - The existing GameTest `dungeonRoomTemplatesArePresentWithTheirAuthoredDimensions` now checks all 36 resources load with exact footprints; it also verifies the 20 new pool entries remain at zero weight.
 - A82 does not change the 9×9 grid, 18×18 group footprint, 8% Large Room chance, room population limits, spawn caps, or mob roster. The later vertical-room task remains responsible for 27-block room support.
+
+## 38. Implementation notes — A86 Checking and loaded-room generation audit
+
+- Checking remains a 600-tick minimum and continues to hold the player in the 3×3 spawn area.
+- The generation queue now includes players who are still Checking. This lets stale room groups in already-loaded chunks be cleared and rebuilt before entry is released.
+- The 24-block safe-zone rule remains active while generation runs, so mobs cannot enter the initial spawn area or approach the checking player.
+- The final readiness check blocks on an active reset, reset lock, active builder, or any pending group that is both in the player's 20-chunk radius and has its complete footprint already loaded.
+- Unloaded groups are deliberately not force-loaded and do not hold entry indefinitely; their stale stamps trigger normal lazy rebuild when the relevant chunks load.
+- Room generation remains staged and tick-budgeted. Checking only waits for work that can make progress without forcing chunks.
+
+## 39. Implementation notes — A87 reset clearing verification
+
+- The reset counter is a completed-target-chunk counter, not a work-started counter.
+- A target chunk is counted only after every saved room slice in that chunk has been cleared and incrementally verified as air, then all non-player entities in the full vertical chunk column are absent.
+- Entity cleanup includes mobs, dropped items, projectiles, XP entities, and other non-player entities above or below the authored room height.
+- Container contents are cleared before their block entities are removed; the permanent spawn core is still excluded from room-block clearing.
+- Unloaded target chunks are requested one at a time and never increment progress or retire their cell stamps until the chunk is loaded and its verification pass completes.
+- The 4096-position per-tick budget remains unchanged to avoid reset-time frame spikes.
+
+## 40. Implementation notes — A88 Dungeon fog and ambient light
+
+- Dungeon fog remains dark green (RGB 0.035, 0.105, 0.065) and is exclusive to arcanevault:dungeon.
+- Environmental fog begins at 5 blocks; environmental, render-distance, sky, and cloud fog end at 80 blocks.
+- Dimension ambient_light is set to 0.02 to deepen the base darkness without replacing normal block-light contrast.
+- Darkness continues to be applied once on entry with a long-lived duration; no periodic pulse or reapplication is introduced.
+- GameTests inspect the actual registered Dungeon DimensionType ambient light and the shared fog constants so the dimension resource and client rendering profile remain aligned.
+
+
+## 41. Next update backlog — UnboundDungeon (approved tasks, not yet implemented)
+
+**Baseline:** A88 on `develop/3.0.0`. This section records the user's approved next-update requests. It is a task list, not evidence that any item below has already been implemented. Keep the work on `develop/3.0.0`; do not modify `stable/2.9.0`.
+
+### 41.1 Entry Checking — fixed 30-second release (implemented A90)
+
+- Keep the entry Checking countdown at exactly 600 ticks (30 seconds).
+- The player may move freely inside the protected 3×3 arrival area during the countdown.
+- At the end of 30 seconds, remove the temporary barrier and release the player unconditionally. Do not extend the timer because a room check, generation job, or background validation is still running.
+- Continue eligible validation and room-generation work in the background after release. Never re-lock the player.
+- The previous Dungeon session is already cleared during the last-player leave/exit lifecycle. Do not run a second destructive reset at entry, and do not clear or replace rooms that have already been spawned. Background work must not erase existing room structures, containers/loot, explored areas, or live Dungeon mobs.
+
+
+- **Implementation status (A90):** release occurs on the exact 600th tick without waiting for room readiness; player movement is bounded to the 3×3 arrival footprint; background generation continues; the entry path no longer performs a destructive spawn-area/container audit.
+
+### 41.2 Restore the user's Dungeon room NBT set
+
+- Use the user's original/authored 16 Dungeon room NBT templates as the only room-template set for the next update. Preserve these files byte-for-byte:
+  - Small rooms: `normal_room.nbt`, `arch_room.nbt`, `house_room.nbt`, `pillar_room.nbt`, `tree_room.nbt`, `well_room.nbt`, `supply_room1.nbt`, `supply_room2.nbt`, `supply_room3.nbt`, `ladder_room1.nbt`, `ladder_room2.nbt`, `ladder_room3.nbt`, and `ladder_room4.nbt`.
+  - Large rooms: `execution_room.nbt`, `meeting_room.nbt`, and `market_room.nbt`.
+- Remove the 20 assistant-created room templates introduced in A82: `crypt_room`, `forge_room`, `library_room`, `archive_room`, `alchemy_room`, `armory_room`, `greenhouse_room`, `mushroom_room`, `crystal_room`, `fountain_room`, `prison_room`, `watch_room`, `mine_room`, `redstone_room`, `shrine_room`, `workshop_room`, `grand_hall_room`, `barracks_room`, `library_hall_room`, and `ritual_chamber_room`.
+- Also remove the assistant-created `vertical_watchtower.nbt` room template and its registration/reference.
+- Remove every associated pool entry, registry/resource reference, generated-template fixture, and test expectation for removed templates. Rebuild the room pools and tests around the user's original 16 templates only.
+- Do not touch `oathkeeper_arena.nbt`, `sanctuary.nbt`, or the Soul Lantern layout. In particular, `oathkeeper_arena.nbt` is unrelated to Dungeon room templates and must remain unchanged.
+
+### 41.3 Safe Spawn mob handling (implemented A91)
+
+- Every mob created by the Dungeon spawn system must receive the managed-Dungeon tracking tag, regardless of its final position.
+- If a newly spawned Dungeon mob appears inside the protected Safe Spawn area, teleport it to a valid spawn position outside that area and retain its tracking tag.
+- Mobs already spawned outside the Safe Spawn boundary must also be tagged/tracked as Dungeon mobs; tagging must not depend on whether teleportation was needed.
+- Do not discard a Dungeon mob merely because a player approaches or enters the Safe Spawn area. Safe Spawn protection is position-based mob relocation, not proximity-based mob deletion.
+- Preserve normal room boundaries, safe footing, collision checks, loaded-chunk rules, and player separation when choosing the relocation destination.
+
+- **Implementation status (A91):** managed mobs inside the spawn/player safety radius are relocated into valid loaded rooms; their tracking tag and entity identity are retained. The safety audit no longer deletes items or clears containers.
+
+### 41.4 Dungeon mob distance cleanup (implemented A92)
+
+- Remove managed hostile Dungeon mobs when they are more than 100 blocks from every living, active player in the same Dungeon instance.
+- In multiplayer, measure against all active Dungeon players: a mob remains while at least one active player is within 100 blocks.
+- Apply this only to managed Dungeon mobs. Do not change vanilla despawn behavior for unrelated entities or mobs outside the Dungeon.
+
+- **Implementation status (A92):** managed hostile Dungeon mobs are removed only when they are strictly more than 100 blocks from every living active player in the same Dungeon instance; the nearest player is evaluated across the full active-player list.
+
+### 41.5 Mob multiplexing (implemented A93)
+
+- When a Dungeon mob is generated, independently roll 0–2 additional copies of that mob.
+- Each copy must receive independently generated combat stats/loadout data rather than being a byte-for-byte stat clone. Keep the same valid species/managed-Dungeon identity and generate its own Level, Tier/Rarity, Traits, attributes, and equipment using the approved Dungeon scaling rules.
+- Count every copy against the shared Dungeon Mob Cap, local room population cap, and per-tick spawn budget. If capacity or valid safe positions are unavailable, create fewer copies or skip them; never exceed a cap.
+- Copies must not recursively create further copies. A copy's death/reward must follow the normal managed-mob rules and must not duplicate a single mob's reward claim.
+
+- **Implementation status (A93):** every base spawn independently rolls zero to two additional same-species copies. Each copy receives its own progression/equipment generation and reward-claim tag; all copies consume the same global, local-room, and per-tick budgets.
+
+### 41.6 Faster exit cleanup (implemented A94)
+
+- Reduce the time players wait for Dungeon exit/session cleanup by optimizing the existing staged cleanup path.
+- Retain bounded per-tick work, loaded-chunk-only processing, complete entity/container cleanup, and final verification. Do not obtain a faster exit by skipping cleanup checks, force-loading large areas, or returning the player before the safe transition is complete.
+- Preserve the permanent arrival room and the existing leave/return safety boundary.
+
+- **Implementation status (A94):** cleanup uses an 8,192-block-position and 128-entity per-tick budget, processes naturally loaded chunks only, defers unloaded cells without force-loading, verifies cleared blocks/entities, and preserves stale stamps for lazy regeneration.
+
+### 41.7 Boss Bar and Dungeon HUD (implemented A95)
+
+**Final user-approved layout decision (supersedes any earlier Boss Bar/HUD layout suggestion):**
+
+- Use a **Minimalist** visual design for the UnboundDungeon HUD.
+- Remove the UnboundDungeon progression Boss Bar entirely. Do not retain a compact/secondary Dungeon Boss Bar.
+- Move **all information previously shown by the Dungeon Boss Bar**, together with the relevant Dungeon status/progression information, into one dedicated HUD.
+- Anchor the HUD at the **top-left** of the screen.
+- Keep the layout compact and minimalist: clear labels, readable values, restrained visual decoration, and no unnecessary duplicate information.
+- Keep each player's personal Depth and progression authoritative and independent in multiplayer. The HUD must display the viewing player's own values, not another player's or a shared substitute.
+- This is an approved next-update design task only; it does not claim that the HUD or Boss Bar removal has already been implemented.
+
+- **Implementation status (A95):** the progression Boss Bar has been removed. One minimalist top-left HUD displays each player's own Depth, Depth Points, Exploration Distance, and Checking/Cleanup/Exploring status.
+
+### 41.8 Quick Dungeon Depth command (implemented A96)
+
+- Add an administrative/testing command that can quickly increase a player's personal Dungeon Depth for progression and balance testing.
+- The command must use the same server-side Depth/progression update path as normal progression, validate permission, and refresh the affected player's displayed progress.
+- Keep the command scoped to the Dungeon system; do not change another player's Depth or the shared Mob Cap directly.
+
+- **Implementation status (A96):** operators can add a bounded positive amount to a selected online player's personal Depth with `/arcanevault dungeon depth add <player> <amount>`. The target must be alive and currently inside UnboundDungeon; the normal server-side progression path refreshes that player's HUD.
+
+### 41.9 Recovery Chest placement and label (partially implemented A97)
+
+- Reposition/orient the Recovery Chest in the permanent spawn area so its usable front faces the open player-access area, **not a wall**.
+- Keep the chest reachable and directly interactable: leave enough clear standing/interacting space in front of it, and do not obstruct its lid or access with nearby blocks, barriers, or decorative elements.
+- Add a clearly readable in-world label reading exactly **"Recovery Chest"** directly above the chest. The label must be visible from the approach side and must not block chest interaction.
+- Keep the existing private-per-player recovery storage, access behavior, and persistence unchanged. This is a presentation/placement improvement, not a replacement of the Recovery Chest system.
+- Apply the placement and label safely without overwriting authored spawn-room NBT blocks or disturbing the protected permanent spawn core.
+- Add an **Ender Chest** in the same permanent spawn-area utility section, using a separate authored NBT supplied by the user. Place/orient it so its usable front faces a different direction from the Recovery Chest, with clear access and no obstruction. Do not invent or generate a substitute Ender Chest NBT; wait for the user-authored template and preserve it byte-for-byte.
+
+- **Implementation status (A97, partial):** the Recovery Chest faces a clear side toward the open spawn area, has standing/head clearance, and displays one non-blocking floating label above it. Ender Chest NBT remains pending until the user supplies their authored structure; no substitute NBT is generated.
+
+### 41.10 Complete room-dimension directory matrix
+
+- Prepare the complete room-size directory matrix for all ordered dimension combinations where width (X), height (Y), and depth (Z) are independently selected from **9, 18, 27, 36, 45, 54, 63, 72, 81, or 90 blocks**.
+- Use the existing dimension naming convention `<X>x<Y>x<Z>` under `src/main/resources/data/arcanevault/structure/dungeon/`.
+- This produces **1,000 distinct dimension directories** (10 choices for each of the three axes). Do not collapse the matrix to cubic dimensions or omit permutations such as `9x18x27` versus `27x18x9`.
+- Keep the existing 16 authored room NBT templates in their verified matching dimensions. The directory matrix is a capacity/layout scaffold; do not resize, duplicate, synthesize, or move authored NBT files merely to populate every size.
+- New size directories may contain a harmless placeholder (for example `.gitkeep`) so Git tracks them. Do not add fake/empty `.nbt` files or register a size as a usable room template until a valid authored structure exists.
+- Validate that the generated directory set contains exactly 1,000 unique names, every axis is a multiple of 9 in the inclusive range 9–90, and all ordered combinations are present exactly once.
+
+### Acceptance and verification
+
+- Add/update GameTests for the exact 600-tick unconditional release, continued background work without re-locking, and protection of already-generated room contents.
+- Verify the original 16 NBT resources remain byte-for-byte unchanged and no removed assistant-created template is registered, loaded, or referenced.
+- Test Safe Spawn relocation/tagging for both inside-zone and already-outside-zone spawns, including the case where a player approaches the zone.
+- Test the 100-block multiplayer rule against nearest/all active players.
+- Test 0–2 independent mob copies while asserting global/local/per-tick caps and single reward credit.
+- Measure exit cleanup duration before and after optimization while retaining all cleanup invariants.
+- Verify concise Boss Bar/HUD layout at supported GUI scales and verify the Depth command's permission and personal progression behavior.
+- Verify the Recovery Chest faces the open access area, remains unobstructed/interactable, and displays the exact `Recovery Chest` label above it without replacing authored spawn-room blocks.
+- Verify the user-authored Ender Chest NBT is preserved byte-for-byte, placed in the same utility area, faces a different direction from the Recovery Chest, and remains unobstructed/interactable.
+- Verify the room-dimension scaffold contains exactly 1,000 ordered X×Y×Z combinations from 9 to 90 in steps of 9, without placeholder NBT templates or changes to authored room files.
+- Run the repository's required AV-Build release and test-100 Build/GameTest workflows. Report automated results separately from manual in-game visual and multiplayer verification.
+
+
+## 42. Implementation notes — A90 fixed Checking release
+
+- Checking now has a single 600-tick deadline. Room readiness, active builders, pending generation, and background validation cannot extend the countdown.
+- During the countdown, the player may move anywhere inside the protected 3×3 arrival footprint; only movement outside that footprint is returned to the center.
+- The 600th tick releases the player unconditionally, starts personal exploration/equipment reporting, and queues normal room work. The generation queue continues independently and never re-locks the player.
+- Removed the entry-time spawn audit from the release path. Checking no longer discards mobs/items or clears existing containers/loot, and it does not perform a second destructive reset.
+- GameTests cover the exact 599/600-tick boundary, active background builder independence, spawn-container preservation, and movement inside/outside the 3×3 area.
+
+
+## 43. Implementation notes — A91 Safe Spawn mob relocation
+
+- Managed mobs inside the permanent spawn radius or a living Dungeon player's 24-block safety radius are moved to a valid loaded room position. Relocation respects the existing radius-four eligible-room pattern, current session stamps, local room capacity, safe footing, collision space, and player separation.
+- The managed-Dungeon tag, persistence, and tracking registry remain attached to the original entity. If no eligible loaded destination exists, the mob is retained and the next server tick retries; it is never discarded solely because a player approaches.
+- The initial spawn audit no longer discards mobs or dropped items and no longer clears containers/loot. It only relocates managed mobs and reports whether the spawn-safe radius is clear.
+- GameTests cover player/spawn-zone relocation, preserved tracking identity, and container/loot preservation.
+
+
+## 44. Implementation notes — A92 100-block Dungeon mob cleanup
+
+- Every tracked managed Dungeon mob is checked against all living active players in the same Dungeon instance before the 64-block AI-maintenance relevance filter.
+- A mob remains if any active player is at most 100 blocks away. It is discarded and removed from the tracking registry only when it is strictly more than 100 blocks from every active player; an empty active-player list is treated as no remaining audience and permits cleanup.
+- The distance comparison uses squared distance and does not require loading additional chunks or scanning unrelated vanilla entities.
+- GameTest covers nearest-player selection, the 100-block boundary, discard, and untracking.
+
+
+## 45. Implementation notes — A93 Dungeon mob multiplexing
+
+- Each base mob spawn independently rolls 0–2 additional copies of the same species. Every copy runs the normal progression generation path separately, producing its own Level, rarity/tier, traits, attributes, and equipment.
+- Copies use the same eligible loaded-room candidate list and are placed only where the existing per-room cap has capacity. Each copy consumes one slot from the existing per-tick spawn budget and global dynamic mob cap.
+- Every copy receives its own managed-Dungeon tag and unique entity UUID. The depth reward claim is entity-local and idempotent, so claiming one copy's reward cannot claim another copy's reward.
+- GameTest forces a two-copy case to verify three unique managed entities, independent progression metadata, room/tick/global caps, and per-entity reward isolation.
+
+
+## 46. Implementation notes — A94 bounded loaded-chunk exit cleanup
+
+- Raised the bounded block-position budget to 8,192 per tick and added a separate 128-entity discard budget per tick. Entity removal is incremental; the chunk cannot advance until the full column contains no non-player entities.
+- Removed chunk forcing. Reset processes only chunks already naturally loaded; unloaded chunk tasks are deferred, their cells retain stale session stamps, and they are cleared/rebuilt lazily on a future natural chunk load.
+- For every loaded task, cleanup clears container contents, clears blocks, re-scans every target position, removes all non-player entities in the full chunk column, and performs a final entity-presence check before counting the chunk complete.
+- A cell stamp is removed only after every chunk task covering that cell has completed. Partially/unloaded cells remain stale and cannot be mistaken for current-session rooms.
+- The permanent 3×3 arrival core and barrier/return transition remain protected. The player is returned only after all loaded cleanup tasks finish their final verification.
+
+
+## 47. Implementation notes — A95 unified minimalist Dungeon HUD
+
+- Removed the progression Boss Bar entirely; no secondary Dungeon Boss Bar remains.
+- One server-authoritative per-player HUD payload drives a compact top-left client HUD for Checking countdown, Exploring progression, and exit Cleanup progress.
+- The HUD preserves Depth, Depth Points to Next Depth, and Exploration Distance while adding Dungeon status. Values remain UUID-backed and isolated in multiplayer.
+- Leaving the Dungeon hides the HUD; disconnect clears its client state. Checking and reset update the same HUD rather than a separate overlay.
+- GameTests verify labels, no Boss Bar creation, and independent player HUD values.
+
+
+## 48. Implementation notes — A96 administrative Depth command
+
+- Added `/arcanevault dungeon depth add <player> <amount>`, restricted to Game Master/operator permission level.
+- The amount is bounded to 1–1,000,000. The target must be alive and currently in UnboundDungeon; off-Dungeon targets are rejected.
+- The command calls the existing per-player additive Depth progression method, which persists the value and refreshes only the target player's HUD. It does not alter another player's data or the shared Mob Cap.
+- GameTest validates the command tree, argument path, maximum input, and persisted additive progression.
+
+
+## 49. Implementation notes — A97 Recovery Chest presentation
+
+- Recovery Chest placement calculates a cardinal facing toward the center/open player-access area, checks front standing/head space, and applies the same facing on initial placement and repair.
+- A single tagged vanilla Text Display entity shows “Recovery Chest” above the block. It is non-blocking, centered, invulnerable, and deduplicated when the chest is re-ensured.
+- The label does not occupy the block above the chest, so lid clearance remains open. Existing per-player recovery storage and saved chest position are unchanged.
+- Ender Chest integration is deliberately not generated or substituted; its authored NBT is still awaited from the user.
+- GameTest verifies facing, front/head clearance, single label presence, and retained recovery-chest identity.
