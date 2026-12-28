@@ -1427,7 +1427,6 @@ public final class DungeonGameTests {
                         && !zombie.getItemBySlot(EquipmentSlot.LEGS).isEmpty()
                         && !zombie.getItemBySlot(EquipmentSlot.FEET).isEmpty(),
                 "Resilient profiles must equip full armor and a real offhand Shield.");
-        zombie.setNoAi(true);
         zombie.setTarget(guardTarget);
         zombie.lookAt(guardTarget, 30.0F, 30.0F);
         helper.assertTrue(zombie.getTarget() == guardTarget && guardTarget.isAlive()
@@ -1451,6 +1450,7 @@ public final class DungeonGameTests {
             activeGuardTarget.setHealth(10000.0F);
             activeGuardTarget.setPos(pos.getX() + 1.5D, pos.getY(), pos.getZ() + 0.5D);
             zombie.setTarget(activeGuardTarget);
+            zombie.setNoAi(true);
             DungeonMobService.tickShieldGuardForGameTest(zombie);
             helper.assertTrue(zombie.isBlocking() && zombie.getUseItem().is(Items.SHIELD),
                     "The Shield must become an active block during its two-second guard window: "
