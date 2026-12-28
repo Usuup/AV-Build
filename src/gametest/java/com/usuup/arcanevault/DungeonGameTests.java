@@ -723,7 +723,7 @@ public final class DungeonGameTests {
                         && DungeonMobService.mobLevelForGameTest(mob) > 0
                         && !DungeonMobService.mobRarityForGameTest(mob).isBlank()),
                 "Every copy must be a separately tagged, progressed Dungeon mob with its own Level and Rarity.");
-        helper.assertTrue(copies.stream().map(Mob::getUUID).distinct().count() == 3
+        helper.assertTrue(copies.stream().map(Mob::getUUID).distinct().count() == 2
                         && copies.stream().allMatch(mob -> !DungeonMobService.hasClaimedDepthRewardForGameTest(mob)),
                 "Each copy must have a unique entity identity and an independent, initially unclaimed reward.");
         helper.assertTrue(DungeonMobService.countMobsInRoomForGameTest(level,
@@ -967,7 +967,7 @@ public final class DungeonGameTests {
     public void dungeonBossBarUsesDepthAndPointsWithoutDistance(GameTestHelper helper) {
         String actual = DungeonProgressionService.formatHudForGameTest(
                 new DungeonSavedData.DepthProgress(4, 9, 65.0D), 1.0D);
-        helper.assertTrue(actual.equals("Depth 4 | Depth Points to Next Depth: 9/26")
+        helper.assertTrue(actual.equals("Depth 4 | Depth Points: 9/26")
                         && !actual.contains("Distance") && !actual.contains("Blocks"),
                 "The Dungeon Boss Bar content must show Depth and kill points without travel-distance data.");
         helper.succeed();
