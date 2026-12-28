@@ -1,12 +1,13 @@
 package com.usuup.arcanevault;
 
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.level.dimension.DimensionType;
+import com.google.gson.JsonParser;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 
@@ -59,11 +60,16 @@ public final class DungeonAtmosphereService {
         player.addEffect(new MobEffectInstance(MobEffects.DARKNESS, DARKNESS_DURATION_TICKS, 0, false, false, true));
     }
 
-    static float dimensionAmbientLightForGameTest(MinecraftServer server) {
-        ResourceKey<DimensionType> key = ResourceKey.create(Registries.DIMENSION_TYPE,
-                Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon"));
-        return server.registryAccess().lookupOrThrow(Registries.DIMENSION_TYPE).get(key)
-                .map(holder -> holder.value().ambientLight()).orElse(Float.NaN);
+    static float dimensionAmbientLightForGameTest() {
+        try (InputStream stream = DungeonAtmosphereConfig.class.getResourceAsStream(
+                "/data/arcanevault/dimension_type/dungeon.json")) {
+            if (stream == null) return Float.NaN;
+            try (InputStreamReader reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+                return JsonParser.parseReader(reader).getAsJsonObject().get("ambient_light").getAsFloat();
+            }
+        } catch (IOException exception) {
+            throw new IllegalStateException("Unable to read the packaged Dungeon dimension type resource for GameTest.", exception);
+        }
     }
 
     static boolean usesPeriodicPulseForGameTest() { return false; }

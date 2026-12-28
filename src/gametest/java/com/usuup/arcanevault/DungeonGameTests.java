@@ -1202,8 +1202,7 @@ public final class DungeonGameTests {
 
     @GameTest
     public void dungeonFogAndAmbientLightUseTheDarkGreenEightyBlockProfile(GameTestHelper helper) {
-        float ambientLight = DungeonAtmosphereService.dimensionAmbientLightForGameTest(
-                helper.getLevel().getServer());
+        float ambientLight = DungeonAtmosphereService.dimensionAmbientLightForGameTest();
         helper.assertTrue(Float.isFinite(ambientLight)
                         && Math.abs(ambientLight - DungeonAtmosphereConfig.AMBIENT_LIGHT) < 0.0001F,
                 "Dungeon ambient_light registry value=" + ambientLight + ", expected="
