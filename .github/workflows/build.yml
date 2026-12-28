@@ -479,7 +479,7 @@ jobs:
           grep -Fq 'karshaDropChance(' "$MOBS"
           grep -Fq 'scaledDungeonExperience(' "$MOBS"
           grep -Fq 'dungeonResetBarrierEnclosesTheFullThreeByThreeSpawnCore' "$TESTS"
-          grep -Fq 'dungeonDepthAwardsPointsFromTravelAndUsesApprovedCurve' "$TESTS"
+          grep -Fq 'dungeonDepthAwardsPointsFromKillsAndUsesApprovedCurve' "$TESTS"
           grep -Fq 'dungeonDepthResetsOnExitAndKeepsMarketplaceMultiplier' "$TESTS"
           grep -Fq 'dungeonMobDeathLootAddsMaterialAndIndependentKarsha' "$TESTS"
           grep -Fq 'unboundDungeonMobNameplateShowsRarityTierAndLevel' "$TESTS"
@@ -504,7 +504,7 @@ jobs:
           if grep -Fq 'setChunkForced' "$RESET"; then echo "Dungeon reset must not force-load distant chunks." >&2; exit 1; fi
           grep -Fq 'dungeonResetDoesNotCountAnUnloadedChunkAsCleared' "$TESTS"
           grep -Fq 'dungeonDepthMarketplaceHookAndPersonalHudRefresh' "$TESTS"
-          grep -Fq 'dungeonHudUsesTheApprovedDepthAndExplorationLabels' "$TESTS"
+          grep -Fq 'dungeonBossBarUsesDepthAndPointsWithoutDistance' "$TESTS"
           grep -Fq 'dungeonDepthAdminCommandHasPermissionAndBoundedPlayerArguments' "$TESTS"
           grep -Fq 'MAX_DEPTH_ADD_AMOUNT = 1_000_000' src/main/java/com/usuup/arcanevault/DungeonService.java
           grep -Fq 'dungeonRecoveryChestFacesOpenSpawnAreaAndHasNonBlockingLabel' "$TESTS"
