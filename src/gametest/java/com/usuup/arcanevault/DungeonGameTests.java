@@ -762,7 +762,7 @@ public final class DungeonGameTests {
                         && DungeonProgressionService.pointsRequiredForDepthForGameTest(10) == 102,
                 "Depth Point requirements must follow the newly approved increasing curve.");
         helper.assertTrue(DungeonProgressionService.formatHudForGameTest(4, 9, 65.0D, 1.0D)
-                        .equals("Depth 4 | 9/26 | 65/100"),
+                        .equals("Depth 4 | Depth Points to Next Depth: 9/26 | Exploration Distance: 65/100 Blocks"),
                 "The HUD must display Depth, points-to-next-level, and blocks-to-next-point.");
         helper.assertTrue(data.setDepthMultiplier(id, 2.0D)
                         && DungeonProgressionService.blocksRequiredForPointForGameTest(2.0D) == 50.0D,
@@ -825,7 +825,7 @@ public final class DungeonGameTests {
     public void dungeonBossBarUsesTheApprovedDepthAndExplorationLabels(GameTestHelper helper) {
         String actual = DungeonProgressionService.formatHudForGameTest(
                 new DungeonSavedData.DepthProgress(4, 9, 65.0D), 1.0D);
-        helper.assertTrue(actual.equals("Depth 4 | Depth Points to Next Depth: 9/17 | Exploration Distance: 65/100 Blocks"),
+        helper.assertTrue(actual.equals("Depth 4 | Depth Points to Next Depth: 9/26 | Exploration Distance: 65/100 Blocks"),
                 "The Dungeon Boss Bar must expose the exact Depth Points and Exploration Distance labels.");
         helper.succeed();
     }
