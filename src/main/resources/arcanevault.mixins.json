@@ -56,7 +56,8 @@
     "PlayerRendererOathstrikeParryMixin",
     "MinecraftOathstrikeLungeMixin",
     "AnvilScreenMixin",
-    "DungeonFogMixin"
+    "DungeonFogMixin",
+    "DungeonMobNameplateVisibilityMixin"
   ],
   "injectors": {
     "defaultRequire": 1

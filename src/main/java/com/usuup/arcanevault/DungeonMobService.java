@@ -101,7 +101,7 @@ public final class DungeonMobService {
     public static final int GLOBAL_MOB_CAP = 30;
     public static final int MAX_GLOBAL_MOB_CAP = 100;
     public static final int MOB_CAP_PER_DEPTH = 2;
-    public static final int MAX_SPAWNS_PER_TICK = 4;
+    public static final int MAX_SPAWNS_PER_TICK = 2;
     public static final int SAFE_PLAYER_DISTANCE = 24;
     private static final int SPAWN_SEARCH_RADIUS = 4;
     private static final Map<UUID, Integer> SHIELD_DISABLED_UNTIL = new HashMap<>();
@@ -209,10 +209,16 @@ public final class DungeonMobService {
         return spawnRoomMobsWithPlayers(level, roomOrigin, roomSize, random, players);
     }
 
+    static boolean maySpawnRoomMobs(List<ServerPlayer> players) {
+        return players != null && !players.isEmpty() && players.stream().noneMatch(DungeonService::isChecking);
+    }
+
+    static boolean maySpawnRoomMobsForGameTest(List<ServerPlayer> players) { return maySpawnRoomMobs(players); }
+
     private static int spawnRoomMobsWithPlayers(ServerLevel level, BlockPos roomOrigin, int roomSize,
                                                 RandomSource random, List<ServerPlayer> players) {
         if ((roomSize != DungeonGenerator.CELL_SIZE && roomSize != DungeonGenerator.LARGE_SIZE)
-                || players.isEmpty() || spawnedThisTick >= MAX_SPAWNS_PER_TICK) return 0;
+                || !maySpawnRoomMobs(players) || spawnedThisTick >= MAX_SPAWNS_PER_TICK) return 0;
 
         int desiredMin = roomSize == DungeonGenerator.LARGE_SIZE ? LARGE_ROOM_MIN_MOBS : SMALL_ROOM_MIN_MOBS;
         int desiredMax = roomSize == DungeonGenerator.LARGE_SIZE ? LARGE_ROOM_MAX_MOBS : SMALL_ROOM_MAX_MOBS;
@@ -1059,6 +1065,12 @@ public final class DungeonMobService {
                 continue;
             }
             if (isFartherThan100BlocksFromEveryPlayer(mob, activePlayers)) {
+                mob.discard();
+                untrackDungeonMob(mob);
+                continue;
+            }
+            // Permanent spawn protection is enforced continuously, not only at spawn/load time.
+            if (isInsideInitialSpawnSafeZone(mob)) {
                 mob.discard();
                 untrackDungeonMob(mob);
                 continue;

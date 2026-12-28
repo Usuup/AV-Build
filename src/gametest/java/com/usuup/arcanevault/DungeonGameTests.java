@@ -1162,8 +1162,8 @@ public final class DungeonGameTests {
         String secondInitial = DungeonProgressionService.shownHudForGameTest(secondId);
         helper.assertTrue(DungeonProgressionService.hasIndependentHudForGameTest(firstId, secondId),
                 "Each Dungeon player must receive an independent personal HUD state.");
-        helper.assertTrue(firstInitial.startsWith("UnboundDungeon | Depth 3 | Depth Points to Next Depth: 4/18 | Difficulty 1 | Time ")
-                        && secondInitial.startsWith("UnboundDungeon | Depth 7 | Depth Points to Next Depth: 12/57 | Difficulty 1 | Time ")
+        helper.assertTrue(firstInitial.startsWith("Depth 3 | Depth Points: 4/18 | Time ")
+                        && secondInitial.startsWith("Depth 7 | Depth Points: 12/57 | Time ")
                         && DungeonProgressionService.hasBossBarForGameTest(firstId)
                         && DungeonProgressionService.hasBossBarForGameTest(secondId),
                 "Each player must receive an independent Dungeon Boss Bar with no distance counter.");
@@ -1171,7 +1171,7 @@ public final class DungeonGameTests {
         saved.setDepthProgress(firstId, 4, 1, 0.0D);
         DungeonProgressionService.refreshHudForGameTest(first);
         helper.assertTrue(DungeonProgressionService.shownHudForGameTest(firstId)
-                        .startsWith("UnboundDungeon | Depth 4 | Depth Points to Next Depth: 1/26 | Difficulty 1 | Time ")
+                        .startsWith("Depth 4 | Depth Points: 1/26 | Time ")
                         && DungeonProgressionService.shownHudForGameTest(secondId).equals(secondInitial)
                         && saved.getDepthProgress(secondId).level() == 7
                         && saved.getDepthProgress(secondId).points() == 12
@@ -1294,6 +1294,37 @@ public final class DungeonGameTests {
         DungeonMobService.clearSnapshotCacheForGameTest(level);
         helper.assertTrue(!DungeonMobService.snapshotDungeonMobsForGameTest(level).contains(managed),
                 "Unmarked mobs must leave the tracked snapshot without scanning every loaded entity.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonRoomMobsWaitUntilCheckingCompletes(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        DungeonService.setCheckingForGameTest(player, level);
+        helper.assertTrue(!DungeonMobService.maySpawnRoomMobsForGameTest(List.of(player)),
+                "Room mob spawning must remain paused while any Dungeon player is still Checking.");
+        DungeonService.clearCheckingForGameTest(player);
+        helper.assertTrue(DungeonMobService.maySpawnRoomMobsForGameTest(List.of(player)),
+                "Room mob spawning may resume after Checking has completed.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonMobsCannotEnterPermanentSpawnSafeArea(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        DungeonMobService.clearDungeonMobsForGameTest(level);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(50.5D, 64.0D, 0.5D);
+        Mob mob = EntityTypes.ZOMBIE.spawn(level, new BlockPos(30, 64, 0), EntitySpawnReason.EVENT);
+        helper.assertTrue(mob != null, "The managed Dungeon mob fixture must spawn outside the protected spawn area.");
+        DungeonMobService.markDungeonMobForGameTest(mob);
+        helper.assertTrue(DungeonMobService.evaluateSpawnSafetyOnceForGameTest(mob, List.of()),
+                "The mob must be evaluated as initially outside the permanent spawn safe area.");
+        mob.setPos(10.5D, 64.0D, 0.5D);
+        DungeonMobService.tickTrackedDungeonMobsForGameTest(level, List.of(player));
+        helper.assertTrue(mob.isRemoved(),
+                "A managed Dungeon mob that enters the permanent 24-block spawn safe area must be removed.");
         helper.succeed();
     }
 
@@ -2284,25 +2315,14 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void dungeonEquipmentLimitsScanAllInventoryAndScaleWithDepth(GameTestHelper helper) {
+    public void dungeonArmorKeepsVanillaEffectivenessAtEveryDepth(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        player.getInventory().setItem(0, new ItemStack(Items.NETHERITE_SWORD));
-        player.getInventory().setItem(1, new ItemStack(Items.DIAMOND_CHESTPLATE));
-        int[] audit = DungeonEquipmentService.auditForGameTest(player, 1);
-        helper.assertTrue(audit[0] >= 2 && audit[1] >= 2,
-                "The equipment audit must inspect stored inventory stacks, not only equipped slots.");
-        helper.assertTrue(DungeonEquipmentService.allowedMaterialTierForGameTest(1) == 3
-                        && DungeonEquipmentService.allowedMaterialTierForGameTest(5) == 4
-                        && DungeonEquipmentService.allowedMaterialTierForGameTest(10) == 5
-                        && DungeonEquipmentService.maxCombatEnchantmentLevelForGameTest(1) == 2
-                        && DungeonEquipmentService.maxCombatEnchantmentLevelForGameTest(5) == 3
-                        && DungeonEquipmentService.maxCombatEnchantmentLevelForGameTest(10) == 4
-                        && DungeonEquipmentService.maxCombatEnchantmentLevelForGameTest(20) == 5,
-                "Material and combat-enchantment limits must increase with the player's personal Depth.");
-        helper.assertTrue(DungeonEquipmentService.materialTierForPathForGameTest("netherite_sword") == 5
-                        && DungeonEquipmentService.materialTierForPathForGameTest("iron_helmet") == 3
-                        && DungeonEquipmentService.materialTierForPathForGameTest("diamond_chestplate") == 4,
-                "Vanilla gear materials must map to the expected progression tiers.");
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.NETHERITE_HELMET));
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.NETHERITE_BOOTS));
+        helper.assertTrue(DungeonEquipmentService.incomingDamageMultiplierForGameTest(player) == 1.0D,
+                "Netherite armor must not receive a Dungeon incoming-damage penalty.");
         helper.succeed();
     }
 

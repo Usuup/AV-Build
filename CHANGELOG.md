@@ -1,3 +1,14 @@
+## 3.0.0-A101 — Dungeon HUD, safe zones, armor, and performance fixes (29 December 2026)
+
+- Shorten the Dungeon Boss Bar to Depth, Depth Points, and elapsed Time; remove the dungeon title and Difficulty label.
+- Suppress vanilla targeted name rendering for managed Dungeon mobs so the custom Named Loot-style floating label appears only once.
+- Pause room mob spawning while any player is still in Checking Dungeon.
+- Continuously enforce the permanent 24-block spawn safe radius so managed Dungeon mobs cannot enter it after spawning.
+- Remove incoming armor effectiveness penalties and the Equipment Check restriction message; retain separate offensive weapon scaling.
+- Cache nameplate entity queries and line-of-sight checks every four client ticks, render at most the 12 nearest labels within 48 blocks, and reduce the per-tick mob spawn budget from four to two.
+- Add GameTests for Checking spawn gating, permanent spawn safe-zone enforcement, and vanilla armor effectiveness.
+- Safe Room protection remains pending because no Safe Room bounds are registered in the current source.
+
 ## 3.0.0-A89 — Original Dungeon room templates and complete dimension scaffold (28 December 2026)
 
 - Remove the 20 assistant-created Dungeon room NBT templates and the assistant-created vertical Watchtower template.
@@ -1055,6 +1066,15 @@
 - No production mob-relocation, room-cap, or player disconnect behavior was weakened; the changes are limited to GameTest fixture isolation.
 
 
+## [3.0.0-A100] — UnboundDungeon endless time scaling, stacked Traits, and visible mob labels
+
+- Dungeon difficulty advances one stage every 10 minutes. Each completed stage adds 2 levels to newly spawned mobs on top of the player's current Depth; the per-player Boss Bar now displays the current stage.
+- Removed the level-50 gameplay cap. Level bands continue indefinitely, while the final rarity-weight row and bounded Minecraft attribute values remain safe at extreme levels.
+- Mythic Trait rolls continue growing by one additional Trait instance every 50 mob levels. Trait selection now uses replacement, so the same Trait may appear repeatedly and each stack contributes to its effect, kill reward, variant name, and tooltip.
+- Replaced vanilla always-visible mob names with a client-side floating nameplate renderer modeled on the Ground Item Clumps / Named Loot label: 64-block range, full-bright text, translucent background, and OUTLINE raycast wall occlusion.
+- Added GameTests for ten-minute stage boundaries, uncapped level conversion, duplicate Trait distribution, and nameplate metadata; live client rendering remains a separate manual verification.
+
+
 ## [3.0.0-A99] — UnboundDungeon HUD and spawn/loot corrections
 
 - Restored the Dungeon progression display as a per-player vanilla Boss Bar. It shows Depth, kill-earned Depth Points, and elapsed run time; the obsolete Exploration Distance / block counter is removed.
@@ -1062,4 +1082,4 @@
 - Expanded Checking Dungeon movement bounds from a tiny center radius to the full 3×3 authored spawn-room footprint.
 - Added a persistent one-time safe-zone evaluation tag. Mobs that spawn outside protected radii are marked immediately and are not teleported when players later approach; mobs that spawn inside still retry relocation until a valid safe room is found.
 - Container population now clears inherited NBT inventory before filling the approved runtime loot pool; stray Ladder and Spruce Door item entities are also cleaned from generated room footprints.
-- Time-based difficulty escalation is not hard-coded in this patch; its interval awaits the user's explicit progression rate.
+- Time-based difficulty escalation is implemented in A100 at one stage per 10 minutes, adding two levels to newly spawned mobs per completed stage.

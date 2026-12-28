@@ -1,34 +1,45 @@
 package com.usuup.arcanevault;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.UUID;
 
-/** Named Loot-style floating labels for Dungeon mobs, gated by a direct block-outline raycast. */
+/** Cached Named Loot-style Dungeon labels; entity queries and occlusion raycasts run off the render frame. */
 public final class DungeonMobNameplateRenderer {
+    private static final int REFRESH_INTERVAL_TICKS = 4;
+    private static final int MAX_VISIBLE_NAMEPLATES = 12;
+    private static final double MAX_NAMEPLATE_RANGE = 48.0D;
+    private static ClientLevel cachedLevel;
+    private static UUID cachedPlayer;
+    private static int ticksUntilRefresh;
+    private static List<Mob> visibleTargets = List.of();
+
     private DungeonMobNameplateRenderer() { }
 
     public static void register() {
+        ClientTickEvents.END_CLIENT_TICK.register(DungeonMobNameplateRenderer::refreshTargets);
         LevelRenderEvents.COLLECT_SUBMITS.register(context -> {
             Minecraft minecraft = Minecraft.getInstance();
-            if (minecraft.level == null || minecraft.player == null) return;
+            if (minecraft.level == null || minecraft.player == null || visibleTargets.isEmpty()) return;
             var camera = context.levelState().cameraRenderState;
             if (camera == null || !camera.initialized) return;
-
-            List<Mob> targets = minecraft.level.getEntitiesOfClass(
-                    Mob.class, minecraft.player.getBoundingBox().inflate(64.0D),
-                    DungeonMobNameplateRenderer::hasDungeonNameplate);
             Vec3 cameraPos = camera.pos;
             float partialTick = camera.cameraEntityPartialTicks;
-            for (Mob target : targets) {
-                if (!DungeonMobService.canViewerSeeNameplate(minecraft.player, target)) continue;
+            for (Mob target : visibleTargets) {
+                if (target == null || target.isRemoved() || !target.isAlive()
+                        || target.level() != minecraft.level) continue;
                 var label = target.getCustomName();
                 if (label == null) continue;
                 Vec3 entityPos = target.getPosition(partialTick);
@@ -50,8 +61,42 @@ public final class DungeonMobNameplateRenderer {
         });
     }
 
-    private static boolean hasDungeonNameplate(Mob mob) {
-        if (mob == null || mob.isRemoved() || !mob.isAlive() || mob.getCustomName() == null) return false;
+    private static void refreshTargets(Minecraft minecraft) {
+        if (minecraft.level == null || minecraft.player == null
+                || !minecraft.level.dimension().equals(DungeonDimensions.DUNGEON)) {
+            clearTargets();
+            return;
+        }
+        UUID playerId = minecraft.player.getUUID();
+        if (cachedLevel != minecraft.level || !playerId.equals(cachedPlayer)) {
+            cachedLevel = minecraft.level;
+            cachedPlayer = playerId;
+            ticksUntilRefresh = 0;
+        }
+        if (++ticksUntilRefresh < REFRESH_INTERVAL_TICKS) return;
+        ticksUntilRefresh = 0;
+        List<Mob> candidates = minecraft.level.getEntitiesOfClass(
+                Mob.class, minecraft.player.getBoundingBox().inflate(MAX_NAMEPLATE_RANGE),
+                DungeonMobNameplateRenderer::hasDungeonNameplate);
+        candidates.sort(Comparator.comparingDouble(minecraft.player::distanceToSqr));
+        List<Mob> visible = new ArrayList<>(Math.min(MAX_VISIBLE_NAMEPLATES, candidates.size()));
+        for (Mob target : candidates) {
+            if (visible.size() >= MAX_VISIBLE_NAMEPLATES) break;
+            if (DungeonMobService.canViewerSeeNameplate(minecraft.player, target)) visible.add(target);
+        }
+        visibleTargets = List.copyOf(visible);
+    }
+
+    private static void clearTargets() {
+        cachedLevel = null;
+        cachedPlayer = null;
+        ticksUntilRefresh = 0;
+        visibleTargets = List.of();
+    }
+
+    public static boolean hasDungeonNameplate(Mob mob) {
+        if (mob == null || mob.isRemoved() || !mob.isAlive() || mob.getCustomName() == null
+                || !mob.level().dimension().equals(DungeonDimensions.DUNGEON)) return false;
         String label = mob.getCustomName().getString();
         return label.contains(" | Common | Level ") || label.contains(" | Uncommon | Level ")
                 || label.contains(" | Rare | Level ") || label.contains(" | Epic | Level ")

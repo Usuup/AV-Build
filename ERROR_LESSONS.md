@@ -3769,3 +3769,30 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Evaluate spawn-time safety once and persist the result on the entity instead of re-running relocation against changing player positions.
    - Treat structure NBT container contents as inherited data that must be explicitly replaced when the runtime loot generator owns the inventory.
    - Derive player movement bounds from the actual authored spawn footprint, not an unrelated small radius.
+
+
+## AV-100 — Regression expectations must follow unbounded Dungeon progression
+
+1. **Kesalahan yang terdeteksi**
+   - Setelah level mob dibuat tanpa batas gameplay dan label Difficulty ditambahkan ke Boss Bar, dua GameTest lama masih mengunci perilaku A99: level 100 dianggap level 50 dan judul Boss Bar harus langsung diikuti teks Time.
+2. **Penyebab**
+   - Pengujian regresi masih merepresentasikan kontrak progression lama, bukan aturan A100 yang baru disetujui.
+3. **Perbaikan**
+   - Ubah ekspektasi level 100 menjadi 100, pastikan Level Band terus bertambah setelah band terakhir, dan gunakan distribusi rarity endgame terakhir untuk level yang lebih tinggi.
+   - Sertakan label Difficulty pada ekspektasi Boss Bar tanpa mengembalikan counter jarak.
+4. **Pencegahan**
+   - Setiap perubahan batas progression atau format Boss Bar harus memperbarui seluruh assertion lama dan menambah pengujian batas baru. Jangan melemahkan pemeriksaan statis; sesuaikan kontraknya dengan perilaku yang benar-benar disetujui.
+
+
+## AV-101 — Dungeon presentation, checking spawn gate, safe spawn, armor, and render performance
+
+1. **Masalah yang ditemukan dari pengujian pemain**
+   - Boss Bar terlalu panjang; label vanilla muncul bersamaan dengan floating label khusus saat mob ditarget; spawn mob terjadi ketika Checking; mob bisa berjalan masuk ke radius aman spawn; armor Netherite terkena penalti; renderer melakukan query dan raycast setiap frame.
+2. **Penyebab**
+   - Format Boss Bar A100 masih memuat nama dungeon dan Difficulty. Visibility mixin tidak lagi terdaftar pada konfigurasi client. Spawn service tidak memeriksa status Checking. Safe radius permanen hanya diperiksa saat spawn/load. `incomingDamageMultiplier` memberi penalti sampai 45%. Renderer melakukan world query dan raycast dalam render callback.
+3. **Perbaikan A101**
+   - Ringkas Boss Bar ke Depth / Depth Points / Time. Kembalikan visibility mixin dan sembunyikan vanilla targeted label untuk mob Dungeon terkelola. Pause mob spawn saat ada pemain Checking. Tegakkan radius spawn 24 blok secara terus-menerus. Hapus penalti incoming armor dan pesan Equipment Check. Cache label tiap 4 client ticks, maksimal 12 label pada jarak 48 blok, dan turunkan spawn budget ke 2 per tick.
+4. **Batas**
+   - Safe Room belum memiliki region/koordinat terdaftar pada source A100; jangan mengarang batasnya. FPS masih perlu diverifikasi langsung di client karena GameTests server tidak mengukur frame time.
+5. **Pencegahan**
+   - Uji HUD dan crosshair fallback secara visual. Semua spawn harus menghormati Checking dan protected region. Hindari query/raycast per render frame. Setiap perubahan armor harus diuji dengan gear endgame.

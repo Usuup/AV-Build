@@ -692,3 +692,22 @@ Sebelum kandidat dipindahkan ke `ArcaneVault_idea.md`, lakukan langkah berikut:
 - Automated coverage: dungeonBossBarUsesDepthAndPointsWithoutDistance, dungeonDepthAwardsPointsFromKillsAndUsesApprovedCurve, dungeonCheckingAllowsMovementAcrossThreeByThreeSpawnRoomsAndClampsOnlyOutside, dungeonSafeZoneDoesNotRelocateMobsThatSpawnOutsideRadiusWhenPlayerApproaches, and dungeonContainerLootReplacesLegacyNbtLadderAndDoorItems.
 - The exact time interval for escalating Dungeon difficulty is intentionally not guessed; it remains pending user approval.
 - Manual client Boss Bar/Lunge coexistence and live mob behavior remain separate from automated GameTest results.
+
+
+## 72. ArcaneVault 3.0.0-A100 — UnboundDungeon endless time scaling, Traits, and nameplates
+
+- Difficulty Stage 1 covers the first ten minutes. Every completed ten-minute interval advances the stage and adds +2 to the encounter level used for newly spawned mobs, on top of the nearby player's Depth. The bonus resets with the player's Dungeon run; the Boss Bar shows the current stage.
+- Mob level has no gameplay cap. Rarity probability uses the last approved endgame weight row after its final band; Minecraft attributes remain clamped to safe numeric values.
+- Mythic mobs gain one additional Trait instance per 50 levels. Trait rolls use replacement, duplicates are stored as stack counts, and stack counts affect the relevant trait effect, variant name, tooltip, and Depth reward.
+- Dungeon mob labels use a custom client renderer: 64-block maximum range, OUTLINE/NONE line-of-sight raycast, full-bright billboard text, and translucent dark background. Vanilla name rendering is disabled to prevent duplicate labels.
+- Automated coverage: ten-minute stage boundaries, unbounded depth-to-mob-level conversion, repeated Mythic Trait allocation, and nameplate metadata. Manual client rendering and wall-shape checks remain separate.
+
+
+## 3.0.0-A101
+- Boss Bar shortened to Depth / Depth Points / Time.
+- Vanilla targeted nameplate disabled for managed Dungeon mobs; custom labels are cached and limited to 12 nearest mobs within 48 blocks, refreshed every four client ticks.
+- Room mob spawning is paused while any player remains in Checking Dungeon.
+- Managed mobs entering the permanent 24-block spawn safe radius are removed.
+- Incoming armor damage penalty and Equipment Check restriction message removed; offensive weapon scaling remains unchanged.
+- Mob spawn budget reduced to two per tick.
+- Safe Room bounds are not present in the current source and remain pending an authored region.

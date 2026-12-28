@@ -300,6 +300,7 @@ jobs:
             414336d189a74d8d99ae03ec0111761e70c06872 ) ;;
             8fe86a1a044d6c6cdf0fe5609d5166032910c192 ) ;;
             8c77fba43817f5d6962cda75afb7ae1d6650a584 ) ;;
+            671fb2bab112763ba99aeec315c90d7edcd13ac8 ) ;;
           *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract
@@ -416,7 +417,6 @@ jobs:
           grep -Fq 'RUN_START_TICKS' "$DEPTH"
           grep -Fq 'DIFFICULTY_INTERVAL_TICKS = 12_000L' "$DEPTH"
           grep -Fq 'LEVELS_PER_DIFFICULTY_STAGE = 2' "$DEPTH"
-          grep -Fq 'getDifficultyStage(player)' "$DEPTH"
           grep -Fq 'getEncounterLevel(player)' "$MOBS"
           grep -Fq 'return safeLevel < 10 ? 1 : (safeLevel - 10) / 10 + 2;' "$MOBS"
           grep -Fq 'selectTraitCounts(rarity, level, random)' "$MOBS"
@@ -427,6 +427,8 @@ jobs:
           grep -Fq 'mythicDungeonTraitsAllowRepeatedInstancesWithoutASelectionCap' "$PROGRESSION_TESTS"
           grep -Fq 'dungeonMobProgressionUsesFloatingNameplateInsteadOfVanillaLabel' "$PROGRESSION_TESTS"
           grep -Fq 'DungeonProgressionGameTests' src/gametest/resources/fabric.mod.json
+          grep -Fq ' | Depth Points: ' "$DEPTH"
+          if grep -Eq 'UnboundDungeon \\||Difficulty ' "$DEPTH"; then echo "Boss Bar title must omit dungeon title and Difficulty." >&2; exit 1; fi
           grep -Fq 'formatElapsedTime' "$DEPTH"
           grep -Fq 'syncCheckingHud' "$DEPTH"
           grep -Fq 'syncResetHud' "$DEPTH"
@@ -435,6 +437,11 @@ jobs:
             echo "Dungeon progression must not use the retired travel-distance HUD or movement counter." >&2
             exit 1
           fi
+          grep -Fq 'MAX_SPAWNS_PER_TICK = 2' "$MOBS"
+          grep -Fq 'maySpawnRoomMobs(players)' "$MOBS"
+          grep -Fq 'isInsideInitialSpawnSafeZone(mob)' "$MOBS"
+          grep -Fq 'dungeonRoomMobsWaitUntilCheckingCompletes' "$TESTS"
+          grep -Fq 'dungeonMobsCannotEnterPermanentSpawnSafeArea' "$TESTS"
           grep -Fq 'SAFE_ZONE_EVALUATED_TAG' "$MOBS"
           grep -Fq 'evaluateSpawnSafetyOnce' "$MOBS"
           grep -Fq 'clearContainerContents' "$GENERATOR"
@@ -451,6 +458,12 @@ jobs:
           LUNGE_HUD="src/main/java/com/usuup/arcanevault/OathstrikeHud.java"
           CLIENT_INIT="src/main/java/com/usuup/arcanevault/ArcaneVaultClient.java"
           grep -Fq 'DungeonMobNameplateRenderer.register();' "$CLIENT_INIT"
+          grep -Fq 'ClientTickEvents.END_CLIENT_TICK' src/main/java/com/usuup/arcanevault/DungeonMobNameplateRenderer.java
+          grep -Fq 'REFRESH_INTERVAL_TICKS = 4' src/main/java/com/usuup/arcanevault/DungeonMobNameplateRenderer.java
+          grep -Fq 'MAX_VISIBLE_NAMEPLATES = 12' src/main/java/com/usuup/arcanevault/DungeonMobNameplateRenderer.java
+          grep -Fq 'MAX_NAMEPLATE_RANGE = 48.0D' src/main/java/com/usuup/arcanevault/DungeonMobNameplateRenderer.java
+          grep -Fq '"DungeonMobNameplateVisibilityMixin"' src/main/resources/arcanevault.mixins.json
+          grep -Fq 'cir.setReturnValue(false)' src/main/java/com/usuup/arcanevault/mixin/DungeonMobNameplateVisibilityMixin.java
           if grep -Fq 'DungeonResetHudState.isVisible()' "$LUNGE_HUD"; then
             echo "Lunge HUD must remain independent of Dungeon presentation." >&2
             exit 1
@@ -468,6 +481,14 @@ jobs:
           grep -Fq 'maxCombatEnchantmentLevel(int depth)' "$EQUIPMENT"
           grep -Fq 'public static float scaleDamage(' "$EQUIPMENT"
           grep -Fq 'DungeonEquipmentService.scaleDamage' "$EQUIPMENT_MIXIN"
+          grep -Fq 'return 1.0D;' "$EQUIPMENT"
+          grep -Fq 'dungeonArmorKeepsVanillaEffectivenessAtEveryDepth' "$TESTS"
+          if grep -Fq 'DungeonEquipmentService.sendCheckResult(player)' src/main/java/com/usuup/arcanevault/DungeonService.java; then
+            echo "The retired armor effectiveness restriction message must not be sent." >&2; exit 1
+          fi
+          if grep -Fq 'DungeonEquipmentService.register();' src/main/java/com/usuup/arcanevault/ArcaneVault.java; then
+            echo "The obsolete per-tick equipment audit must not be registered." >&2; exit 1
+          fi
           grep -Fq 'dungeonRoomChanceWeightsMatchApprovedFallbackDistribution' "$TESTS"
           grep -Fq 'generatedDungeonRoomsSpawnOnlyTheApprovedVanillaMobRoster' "$TESTS"
           grep -Fq 'dungeonCreepersAreNotInTheSpawnRosterOrCleanupPass' "$TESTS"
@@ -761,7 +782,7 @@ jobs:
           for class in ArcaneVault ArcaneVaultBuildProfile QuarryEnchantment ElytraEnchantments PreservationEnchantment LeylineEnchantment LeylineSavedData LeylineXpAccounting AlveusRepairService AlveusUnlockPayload PenchantProgressIntegration LeylineClientInput LeylineNetworking LeylineReleasePayload LeylineItemFlexData LeylineItemFlexCommands WellspringVesselItem WellspringVesselService WellspringUnlockPayload OathstrikeClientInput OathstrikeEnchantment OathstrikeLungePayload OathstrikeNetworking OathstrikeParryPayload OathstrikeSavedData OathstrikeQuestSavedData OathstrikeQuestSyncPayload OathstrikeQuestClientState OathstrikeProgressionService OathstrikeUnlockPayload OathstrikeService OathstrikeSounds OathstrikeTooltipLines OathboundSavedData OathboundService OathboundQuestService OathboundQuestNetworking OathboundQuestSyncPayload OathboundRemnantSavedData OathboundRemnantService OathvolleyEnchantment OathvolleyService OathvolleyActivationPayload OathvolleyClientInput OathvolleyClientNetworking OathvolleyHud OathvolleyHudState OathvolleyHudSyncPayload OathstrikeClientNetworking OathstrikeHud OathstrikeHudState OathstrikeHudSyncPayload SamsaraClientState SamsaraStatusSyncPayload DamagedHeirloomItem VoidArenaDimensions VoidArenaSavedData VoidArenaService DungeonDimensions DungeonSavedData DungeonService DungeonResetHud DungeonResetHudState DungeonResetHudSyncPayload DungeonGenerator DungeonBlockProtectionService DungeonMobGriefingService DungeonMobService DungeonProgressionService DungeonEffects DungeonGenerationQueue DungeonEquipmentService DungeonRecoverySavedData DungeonRecoveryService DungeonRecoveryContainer OathkeeperStage3SavedData OathkeeperStage3Service OathkeeperFinalForgingService OathkeepersHeirloomItem OathkeepersSigilItem SanctuarySavedData SanctuaryService ArcaneVaultClient ArcaneVaultKeyCategories ArcaneVaultEnchantmentLevels GlowcapEnchantment EcholocatorEnchantment BastionEnchantment GlowcapService GlowcapTogglePayload GlowcapStatePayload GlowcapClientInput GlowcapClientNetworking GlowcapClientState EcholocatorService EcholocatorSyncPayload EcholocatorClientNetworking EcholocatorClientState EcholocatorHud MagnetismItems MagnetismService MagnetismUnlockPayload MagnetismLoot ToolTalentsService BlockBreakingToolDurability PlayerPlacedTreeData LegacyUltraVeinChopData ToolTalentPreviewPayload ToolTalentPreviewClientState ToolTalentPreviewClientNetworking ToolTalentPreviewRenderer PlayerPlacedBlockData SmartMineSelectorService SmartMineSelectorTogglePayload SmartMineSelectorStatePayload SmartMineSelectorClientState SmartMineSelectorClientNetworking SmartMineSelectorClientInput BroadworkArea BroadworkOrientationMode BroadworkVisibility BroadworkService BroadworkTogglePayload BroadworkModeCyclePayload BroadworkStatePayload BroadworkClientState BroadworkClientNetworking BroadworkClientInput BroadworkMiningScaling UtilityTalentProgressionService UtilityTalentProgressPayload UtilityTalentProgressClientState UtilityTalentProgressClientNetworking TalentNodeTooltipFormatter TalentNodeInfoPanelLayout TalentNodeInfoPanelState RiftvaultPlayerData RiftvaultUnlockPayload RiftvaultService RiftvaultContainer RiftvaultMenu RiftvaultOpenPayload RiftvaultMenuDataPayload RiftvaultClientState RiftvaultClientNetworking RiftvaultClientInput RiftvaultScreen PhotosynthesisService PhotosynthesisUnlockPayload PhotosynthesisWorldData GroundItemClumpLabelFormatter GroundItemClumpTotalPayload GroundItemClumpClientCache GroundItemClumpClientNetworking GroundItemClumpRaycast GroundItemClumpRenderer ItemEntityClumpAccess GroundItemClumpService; do
             if ! jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/$class.class"; then echo "Missing required main class: $class" >&2; exit 1; fi
           done
-          for class in ScreenAccessor TalentTreeNodeOrderMixin TalentTreeVisibilityMixin LivingEntityOathstrikeMixin MinecraftOathstrikeLungeMixin PlayerOathstrikeAttackMixin PlayerRendererOathstrikeParryMixin AnvilBlockMixin AnvilMenuAccessor AnvilMenuMixin AnvilScreenMixin AbstractArrowAccessor AbstractContainerMenuAccessor ItemCombinerMenuAccessor ItemEntityOathboundMixin LivingEntityOathboundDeathMixin LivingEntityDeathDropCaptureMixin LivingEntityTotemProtectionInvoker MobGoalSelectorAccessor RaidOathboundMixin SlotAccessor SmithingMenuMixin ZombieVillagerOathboundMixin LivingEntityBastionMixin DungeonEquipmentLimitMixin ItemEntityMagnetismMixin ExperienceOrbMagnetismMixin BlockItemTreeProtectionMixin GameRulesMobGriefingMixin ServerLevelEntityTickContextMixin ServerPlayerGameModeDestroyBlockMixin BlockStateBroadworkMiningMixin ServerLevelBroadworkCrackSyncMixin ItemEntityClumpMixin HopperBlockEntityClumpMixin SanctuarySpawnExclusionZoneMixin CropBlockPhotosynthesisMixin; do
+          for class in ScreenAccessor TalentTreeNodeOrderMixin TalentTreeVisibilityMixin LivingEntityOathstrikeMixin MinecraftOathstrikeLungeMixin PlayerOathstrikeAttackMixin PlayerRendererOathstrikeParryMixin AnvilBlockMixin AnvilMenuAccessor AnvilMenuMixin AnvilScreenMixin AbstractArrowAccessor AbstractContainerMenuAccessor ItemCombinerMenuAccessor ItemEntityOathboundMixin LivingEntityOathboundDeathMixin LivingEntityDeathDropCaptureMixin LivingEntityTotemProtectionInvoker MobGoalSelectorAccessor RaidOathboundMixin SlotAccessor SmithingMenuMixin ZombieVillagerOathboundMixin LivingEntityBastionMixin DungeonEquipmentLimitMixin DungeonMobNameplateVisibilityMixin ItemEntityMagnetismMixin ExperienceOrbMagnetismMixin BlockItemTreeProtectionMixin GameRulesMobGriefingMixin ServerLevelEntityTickContextMixin ServerPlayerGameModeDestroyBlockMixin BlockStateBroadworkMiningMixin ServerLevelBroadworkCrackSyncMixin ItemEntityClumpMixin HopperBlockEntityClumpMixin SanctuarySpawnExclusionZoneMixin CropBlockPhotosynthesisMixin; do
             if ! jar tf "$JAR" | grep -Fxq "com/usuup/arcanevault/mixin/$class.class"; then echo "Missing required mixin class: $class" >&2; exit 1; fi
           done
           for class in AdvancementZoomState TalentInterfaceScreen TalentClientInput TalentUnlockClientActions; do

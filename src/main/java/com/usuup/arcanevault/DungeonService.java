@@ -50,6 +50,19 @@ public final class DungeonService {
         return player != null && CHECKING_PLAYERS.containsKey(player.getUUID());
     }
 
+    static void setCheckingForGameTest(ServerPlayer player, ServerLevel dungeon) {
+        if (player == null || dungeon == null) return;
+        CHECKING_PLAYERS.put(player.getUUID(), dungeon.getGameTime() + ENTRY_CHECK_TICKS);
+        GAME_TEST_CHECKING_PLAYERS.add(player.getUUID());
+    }
+
+    static void clearCheckingForGameTest(ServerPlayer player) {
+        if (player == null) return;
+        CHECKING_PLAYERS.remove(player.getUUID());
+        CHECKING_SPAWNS.remove(player.getUUID());
+        GAME_TEST_CHECKING_PLAYERS.remove(player.getUUID());
+    }
+
     private static void tickEntryChecks(MinecraftServer server) {
         ServerLevel dungeonLevel = server.getLevel(DungeonDimensions.DUNGEON);
         if (dungeonLevel != null) {
@@ -109,7 +122,6 @@ public final class DungeonService {
         CHECKING_PLAYERS.remove(id);
         CHECKING_SPAWNS.remove(id);
         DungeonProgressionService.beginExploration(dungeon, player);
-        DungeonEquipmentService.sendCheckResult(player);
         DungeonGenerationQueue.enqueueSpawnGroup(dungeon);
         player.sendSystemMessage(Component.literal("Dungeon siap. Selamat menjelajah."), true);
     }

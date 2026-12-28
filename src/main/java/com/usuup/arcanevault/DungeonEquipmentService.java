@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-/** Full-inventory equipment audit and Depth-based effectiveness limits for UnboundDungeon. */
+/** Depth-based offensive weapon scaling; player armor always uses vanilla damage mitigation. */
 public final class DungeonEquipmentService {
     private static final Set<String> OFFENSIVE_ENCHANTMENTS = Set.of(
             "sharpness", "smite", "bane_of_arthropods", "power", "punch", "flame",
@@ -152,21 +152,9 @@ public final class DungeonEquipmentService {
         return Math.max(0.50D, Math.min(1.0D, multiplier));
     }
 
+    /** Armor material and defensive enchantments always retain their vanilla effectiveness in the Dungeon. */
     private static double incomingDamageMultiplier(ServerPlayer player) {
-        int depth = DungeonProgressionService.getDepth(player);
-        int allowedTier = allowedMaterialTier(depth);
-        int maxEnchant = maxCombatEnchantmentLevel(depth);
-        int excessMaterial = 0;
-        int excessEnchantments = 0;
-        for (EquipmentSlot slot : ARMOR_SLOTS) {
-            ItemStack armor = player.getItemBySlot(slot);
-            if (armor == null || armor.isEmpty()) continue;
-            int tier = materialTier(BuiltInRegistries.ITEM.getKey(armor.getItem()).getPath());
-            if (tier > allowedTier) excessMaterial += tier - allowedTier;
-            excessEnchantments += combatEnchantmentExcess(armor, maxEnchant, DEFENSIVE_ENCHANTMENTS);
-        }
-        double penalty = Math.min(0.45D, excessMaterial * 0.025D + excessEnchantments * 0.02D);
-        return 1.0D + penalty;
+        return 1.0D;
     }
 
     private static int combatEnchantmentExcess(ItemStack stack, int allowedLevel, Set<String> relevant) {

@@ -228,14 +228,14 @@ public final class DungeonProgressionService {
 
     private static String formatDepthProgress(DungeonSavedData.DepthProgress progress) {
         int required = pointsRequiredForDepth(progress.level());
-        return "Depth " + progress.level() + " | Depth Points to Next Depth: " + progress.points() + "/" + required;
+        return "Depth " + progress.level() + " | Depth Points: " + progress.points() + "/" + required;
     }
 
     private static ServerBossEvent getOrCreateBossBar(ServerPlayer player) {
         UUID id = player.getUUID();
         ServerBossEvent bossBar = BOSS_BARS.get(id);
         if (bossBar == null) {
-            bossBar = new ServerBossEvent(UUID.randomUUID(), Component.literal("UnboundDungeon"),
+            bossBar = new ServerBossEvent(UUID.randomUUID(), Component.literal("Depth"),
                     BossEvent.BossBarColor.GREEN, BossEvent.BossBarOverlay.PROGRESS);
             bossBar.setCreateWorldFog(false);
             bossBar.setDarkenScreen(false);
@@ -258,8 +258,7 @@ public final class DungeonProgressionService {
     private static void updateHud(ServerPlayer player, DungeonSavedData.DepthProgress progress) {
         if (player == null || progress == null) return;
         UUID id = player.getUUID();
-        String title = "UnboundDungeon | " + formatDepthProgress(progress)
-                + " | Difficulty " + getDifficultyStage(player)
+        String title = formatDepthProgress(progress)
                 + " | Time " + formatElapsedTime(elapsedTicks(player));
         String previous = LAST_HUD_TEXT.get(id);
         LAST_SHOWN.put(id, progress.level());
@@ -274,7 +273,7 @@ public final class DungeonProgressionService {
         DungeonSavedData.DepthProgress progress = DungeonSavedData.get(dungeon).getDepthProgress(player.getUUID());
         long seconds = (Math.max(0, remainingTicks) + 19L) / 20L;
         LAST_SHOWN.put(player.getUUID(), progress.level());
-        showBossBar(player, "UnboundDungeon | Checking Dungeon | " + seconds + "s", remainingTicks / 600.0F);
+        showBossBar(player, "Checking Dungeon | " + seconds + "s", remainingTicks / 600.0F);
     }
 
     public static void syncResetHud(ServerPlayer player, int processed, int total) {
@@ -282,7 +281,7 @@ public final class DungeonProgressionService {
         int safeProcessed = Math.max(0, processed);
         int safeTotal = Math.max(0, total);
         LAST_SHOWN.put(player.getUUID(), DungeonSavedData.get(dungeon).getDepth(player.getUUID()));
-        showBossBar(player, "UnboundDungeon | Resetting | " + safeProcessed + "/" + safeTotal,
+        showBossBar(player, "Resetting | " + safeProcessed + "/" + safeTotal,
                 safeTotal == 0 ? 0.0F : safeProcessed / (float) safeTotal);
     }
 
