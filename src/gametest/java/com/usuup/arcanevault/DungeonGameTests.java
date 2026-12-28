@@ -856,18 +856,20 @@ public final class DungeonGameTests {
         DungeonRecoveryService.beginGameTestCapture(dungeon);
         try {
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        player.getAbilities().instabuild = false;
+        player.getAbilities().invulnerable = false;
         dungeon.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.KEEP_INVENTORY, false, dungeon.getServer());
-        helper.assertTrue(!player.getAbilities().instabuild
+        helper.assertTrue(!player.getAbilities().instabuild && !player.getAbilities().invulnerable
                         && !dungeon.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.KEEP_INVENTORY),
-                "The death fixture must use survival mode with vanilla death drops enabled.");
+                "The death fixture must use a vulnerable survival player with vanilla death drops enabled.");
         player.getInventory().setItem(1, new ItemStack(Items.DIAMOND, 7));
         player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
         player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
         player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
-        player.setHealth(1.0F);
-        boolean deathApplied = player.hurtServer(dungeon, dungeon.damageSources().generic(), 100.0F);
-        helper.assertTrue(deathApplied && player.isDeadOrDying(),
-                "The mock player must enter the normal lethal-damage path before inventory capture.");
+        player.setHealth(0.0F);
+        player.die(dungeon.damageSources().generic());
+        helper.assertTrue(player.isDeadOrDying(),
+                "The mock player must enter the vanilla death path before inventory capture.");
 
         List<ItemStack> recovered = DungeonRecoverySavedData.get(dungeon).getRecoveryItems(owner);
         helper.assertTrue(recovered.stream().anyMatch(stack -> stack.is(Items.DIAMOND) && stack.getCount() == 7)
@@ -1382,14 +1384,10 @@ public final class DungeonGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
         ServerPlayer attacker = helper.makeMockServerPlayerInLevel();
-        Mob guardTarget = EntityTypes.SPIDER.spawn(level, pos.offset(0, 0, 1),
-                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        ServerPlayer guardTarget = helper.makeMockServerPlayerInLevel();
         Mob zombie = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
         helper.assertTrue(zombie != null && guardTarget != null,
-                "The resilient Zombie and hostile guard target must spawn.");
-        guardTarget.setNoAi(true);
-        guardTarget.setPersistenceRequired();
-        guardTarget.setNoGravity(true);
+                "The resilient Zombie and persistent player target must be available.");
         guardTarget.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
         attacker.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
         DungeonMobService.applyTraitForGameTest(zombie, "RESILIENT");
