@@ -1140,9 +1140,22 @@ public final class DungeonGameTests {
         helper.assertTrue(DungeonGenerationQueue.enqueueForGameTest(level, 4, 4, false)
                         && DungeonGenerationQueue.hasReadyPendingWorkForGameTest(level, players),
                 "A stale group whose complete footprint is already loaded must be recognized as ready work.");
-        helper.assertTrue(DungeonGenerationQueue.enqueueForGameTest(level, 20, 20, false)
-                        && !DungeonGenerator.allChunksLoaded(level, 20, 20),
-                "An unloaded stale group must remain queued without force-loading its footprint.");
+        int playerChunkX = Math.floorDiv(player.blockPosition().getX(), 16);
+        int playerChunkZ = Math.floorDiv(player.blockPosition().getZ(), 16);
+        int unloadedAnchor = -1;
+        for (int anchor = 6; anchor < 36; anchor += 2) {
+            if (DungeonGenerationQueue.groupWithinPlayerRadiusForGameTest(
+                    anchor, anchor, playerChunkX, playerChunkZ)
+                    && !DungeonGenerator.allChunksLoaded(level, anchor, anchor)) {
+                unloadedAnchor = anchor;
+                break;
+            }
+        }
+        helper.assertTrue(unloadedAnchor >= 0,
+                "The fixture must locate an unloaded room group inside the player's 20-chunk radius.");
+        helper.assertTrue(DungeonGenerationQueue.enqueueForGameTest(level, unloadedAnchor, unloadedAnchor, false)
+                        && !DungeonGenerator.allChunksLoaded(level, unloadedAnchor, unloadedAnchor),
+                "An unloaded in-range stale group must remain queued without force-loading its footprint.");
         helper.assertTrue(!DungeonService.isEntryStateCleanForGameTest(level, players),
                 "Checking must not release the player while a loaded stale group is waiting to be regenerated.");
 
@@ -1154,9 +1167,9 @@ public final class DungeonGameTests {
         helper.assertTrue(!DungeonGenerationQueue.hasActiveBuilder(level)
                         && !DungeonGenerationQueue.hasReadyPendingWorkForGameTest(level, players),
                 "The bounded queue must finish loaded stale groups before Checking can complete.");
-        helper.assertTrue(DungeonGenerationQueue.hasPendingForGameTest(level, 20, 20)
-                        && !DungeonGenerator.allChunksLoaded(level, 20, 20),
-                "Unloaded stale groups must remain lazy and must not block Checking.");
+        helper.assertTrue(DungeonGenerationQueue.hasPendingForGameTest(level, unloadedAnchor, unloadedAnchor)
+                        && !DungeonGenerator.allChunksLoaded(level, unloadedAnchor, unloadedAnchor),
+                "Unloaded in-range stale groups must remain lazy and must not block Checking.");
         helper.assertTrue(DungeonService.isEntryStateCleanForGameTest(level, players),
                 "Entry may pass only after reset, loaded generation, spawn entities, and container loot are clean.");
         helper.assertTrue(DungeonService.isChecking(player),
