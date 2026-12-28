@@ -555,7 +555,7 @@ public final class DungeonGameTests {
         helper.assertTrue(DungeonMobService.levelForDepthForGameTest(1) == 1
                         && DungeonMobService.levelForDepthForGameTest(11) == 11
                         && DungeonMobService.levelForDepthForGameTest(50) == 50
-                        && DungeonMobService.levelForDepthForGameTest(100) == 50,
+                        && DungeonMobService.levelForDepthForGameTest(100) == 100,
                 "Mob Level must follow the player's session Depth, not distance from the Dungeon origin.");
         helper.succeed();
     }
@@ -1162,8 +1162,8 @@ public final class DungeonGameTests {
         String secondInitial = DungeonProgressionService.shownHudForGameTest(secondId);
         helper.assertTrue(DungeonProgressionService.hasIndependentHudForGameTest(firstId, secondId),
                 "Each Dungeon player must receive an independent personal HUD state.");
-        helper.assertTrue(firstInitial.startsWith("UnboundDungeon | Depth 3 | Depth Points to Next Depth: 4/18 | Time ")
-                        && secondInitial.startsWith("UnboundDungeon | Depth 7 | Depth Points to Next Depth: 12/57 | Time ")
+        helper.assertTrue(firstInitial.startsWith("UnboundDungeon | Depth 3 | Depth Points to Next Depth: 4/18 | Difficulty 1 | Time ")
+                        && secondInitial.startsWith("UnboundDungeon | Depth 7 | Depth Points to Next Depth: 12/57 | Difficulty 1 | Time ")
                         && DungeonProgressionService.hasBossBarForGameTest(firstId)
                         && DungeonProgressionService.hasBossBarForGameTest(secondId),
                 "Each player must receive an independent Dungeon Boss Bar with no distance counter.");
@@ -1171,7 +1171,7 @@ public final class DungeonGameTests {
         saved.setDepthProgress(firstId, 4, 1, 0.0D);
         DungeonProgressionService.refreshHudForGameTest(first);
         helper.assertTrue(DungeonProgressionService.shownHudForGameTest(firstId)
-                        .startsWith("UnboundDungeon | Depth 4 | Depth Points to Next Depth: 1/26 | Time ")
+                        .startsWith("UnboundDungeon | Depth 4 | Depth Points to Next Depth: 1/26 | Difficulty 1 | Time ")
                         && DungeonProgressionService.shownHudForGameTest(secondId).equals(secondInitial)
                         && saved.getDepthProgress(secondId).level() == 7
                         && saved.getDepthProgress(secondId).points() == 12
