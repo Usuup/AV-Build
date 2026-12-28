@@ -1,6 +1,6 @@
 package com.usuup.arcanevault.mixin;
 
-import com.usuup.arcanevault.DungeonMobService;
+import com.usuup.arcanevault.DungeonMobNameplateRenderer;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.world.entity.Mob;
 import org.spongepowered.asm.mixin.Mixin;
@@ -14,6 +14,6 @@ public abstract class DungeonMobNameplateVisibilityMixin {
     @Inject(method = "shouldShowName", at = @At("HEAD"), cancellable = true)
     private void arcanevault$hideDungeonNameplateBehindBlocks(
             Mob mob, double distanceToCameraSq, CallbackInfoReturnable<Boolean> cir) {
-        if (DungeonMobService.isManagedDungeonMob(mob)) cir.setReturnValue(false);
+        if (DungeonMobNameplateRenderer.hasDungeonNameplate(mob)) cir.setReturnValue(false);
     }
 }
