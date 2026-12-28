@@ -855,11 +855,19 @@ public final class DungeonGameTests {
         UUID owner = player.getUUID();
         DungeonRecoveryService.beginGameTestCapture(dungeon);
         try {
+        player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        dungeon.getGameRules().set(net.minecraft.world.level.gamerules.GameRules.KEEP_INVENTORY, false, dungeon.getServer());
+        helper.assertTrue(!player.getAbilities().instabuild
+                        && !dungeon.getGameRules().get(net.minecraft.world.level.gamerules.GameRules.KEEP_INVENTORY),
+                "The death fixture must use survival mode with vanilla death drops enabled.");
         player.getInventory().setItem(1, new ItemStack(Items.DIAMOND, 7));
         player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
         player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
         player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
-        player.die(dungeon.damageSources().generic());
+        player.setHealth(1.0F);
+        boolean deathApplied = player.hurtServer(dungeon, dungeon.damageSources().generic(), 100.0F);
+        helper.assertTrue(deathApplied && player.isDeadOrDying(),
+                "The mock player must enter the normal lethal-damage path before inventory capture.");
 
         List<ItemStack> recovered = DungeonRecoverySavedData.get(dungeon).getRecoveryItems(owner);
         helper.assertTrue(recovered.stream().anyMatch(stack -> stack.is(Items.DIAMOND) && stack.getCount() == 7)
@@ -1381,6 +1389,7 @@ public final class DungeonGameTests {
                 "The resilient Zombie and hostile guard target must spawn.");
         guardTarget.setNoAi(true);
         guardTarget.setPersistenceRequired();
+        guardTarget.setNoGravity(true);
         guardTarget.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
         attacker.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
         DungeonMobService.applyTraitForGameTest(zombie, "RESILIENT");
