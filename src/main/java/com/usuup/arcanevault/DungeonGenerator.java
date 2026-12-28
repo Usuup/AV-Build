@@ -257,7 +257,8 @@ public final class DungeonGenerator {
                 phase = Phase.ABORTED;
                 return;
             }
-            large = !touchesSpawnCore(anchorX, anchorZ) && random.nextFloat() < LARGE_ROOM_CHANCE;
+            large = forcedVerticalRoomName == null && !touchesSpawnCore(anchorX, anchorZ)
+                    && random.nextFloat() < LARGE_ROOM_CHANCE;
             if (large) {
                 String largeCategory = chooseRoom(LARGE_ROOMS, random);
                 String room = chooseLargeRoomVariant(largeCategory, random);
