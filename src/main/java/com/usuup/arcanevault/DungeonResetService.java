@@ -17,6 +17,7 @@ import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.Container;
 import net.minecraft.world.phys.AABB;
 import java.util.ArrayList;
@@ -170,9 +171,12 @@ public final class DungeonResetService {
                 task.positionIndex++;
                 BlockPos pos = new BlockPos(x, y, z);
                 if (reset.barrierPositionSet.contains(pos)) { budget--; continue; }
-                BlockEntity blockEntity = level.getBlockEntity(pos);
-                if (blockEntity instanceof Container container) container.clearContent();
-                if (!level.getBlockState(pos).isAir()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+                BlockState blockState = level.getBlockState(pos);
+                if (blockState.hasBlockEntity()) {
+                    BlockEntity blockEntity = level.getBlockEntity(pos);
+                    if (blockEntity instanceof Container container) container.clearContent();
+                }
+                if (!blockState.isAir()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
                 reset.processedBlocks++;
                 budget--;
             }

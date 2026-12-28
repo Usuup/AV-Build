@@ -1,6 +1,8 @@
 package com.usuup.arcanevault;
 
 import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.loot.v3.LootTableEvents;
 import net.minecraft.ChatFormatting;
@@ -63,14 +65,15 @@ import java.util.HashSet;
 import java.util.Set;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.WeakHashMap;
+import java.util.IdentityHashMap;
 import java.util.UUID;
 
 /** Tick-budgeted UnboundDungeon mob population, progression, protection, and material loot. */
 public final class DungeonMobService {
     private static final String APPLIED_TAG = "arcanevault_unbound_dungeon_mob";
     private record MobSnapshot(long tick, List<Mob> mobs) { }
-    private static final Map<ServerLevel, MobSnapshot> SNAPSHOT_CACHE = new WeakHashMap<>();
+    private static final Map<ServerLevel, MobSnapshot> SNAPSHOT_CACHE = new IdentityHashMap<>();
+    private static final Map<ServerLevel, Set<Mob>> TRACKED_DUNGEON_MOBS = new IdentityHashMap<>();
     private static int snapshotRefreshCount;
     private static final String LEVEL_PREFIX = "arcanevault_unbound_level_";
     private static final String LEVEL_BAND_PREFIX = "arcanevault_unbound_level_band_";
@@ -146,22 +149,36 @@ public final class DungeonMobService {
 
     public static void register() {
         ServerTickEvents.START_SERVER_TICK.register(server -> spawnedThisTick = 0);
+        ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
+            if (entity instanceof Mob mob && level.dimension().equals(DungeonDimensions.DUNGEON)) {
+                trackDungeonMob(mob);
+            }
+        });
+        ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
+            if (entity instanceof Mob mob) untrackDungeonMob(mob);
+        });
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            TRACKED_DUNGEON_MOBS.clear();
+            SNAPSHOT_CACHE.clear();
+            SHIELD_DISABLED_UNTIL.clear();
+        });
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) ->
                 !shouldBlockDungeonFriendlyFire(entity, source));
         ServerTickEvents.END_SERVER_TICK.register(server -> {
             ServerLevel level = server.getLevel(DungeonDimensions.DUNGEON);
             if (level == null) return;
-            Set<Mob> nearbyMobs = new HashSet<>();
             List<ServerPlayer> activePlayers = level.players().stream().filter(ServerPlayer::isAlive).toList();
-            for (ServerPlayer player : activePlayers) {
-                AABB area = player.getBoundingBox().inflate(64.0D);
-                nearbyMobs.addAll(level.getEntitiesOfClass(Mob.class, area, DungeonMobService::isDungeonMob));
-            }
+            List<AABB> playerAreas = activePlayers.stream()
+                    .map(player -> player.getBoundingBox().inflate(64.0D)).toList();
             AABB initialSpawnSafeArea = new AABB(-24.0D, level.getMinY(), -24.0D,
                     25.0D, level.getMaxY() + 1.0D, 25.0D);
-            nearbyMobs.addAll(level.getEntitiesOfClass(Mob.class, initialSpawnSafeArea,
-                    DungeonMobService::isDungeonMob));
-            for (Mob mob : nearbyMobs) {
+            for (Mob mob : snapshotDungeonMobs(level)) {
+                AABB mobBounds = mob.getBoundingBox();
+                boolean relevant = initialSpawnSafeArea.intersects(mobBounds);
+                for (int i = 0; !relevant && i < playerAreas.size(); i++) {
+                    relevant = playerAreas.get(i).intersects(mobBounds);
+                }
+                if (!relevant) continue;
                 if (discardIfInsideProtectedSafeZone(mob, activePlayers)) continue;
                 clearFriendlyDungeonTarget(mob);
                 tickRegeneration(mob);
@@ -192,6 +209,7 @@ public final class DungeonMobService {
                 DungeonEffects.death(level, mob);
                 dropUpgradeMaterial(level, mob);
                 dropKarsha(level, mob);
+                untrackDungeonMob(mob);
             }
         });
     }
@@ -260,8 +278,8 @@ public final class DungeonMobService {
                 mob.setPersistenceRequired();
                 applyProgressionAtDepth(mob, averageDepthForRoom(players, candidate, nearest), random);
                 mob.addTag(APPLIED_TAG);
+                trackDungeonMob(mob);
                 DungeonEffects.spawn(level, mob);
-                existingMobs.add(mob);
                 globalCount++;
                 spawned++;
                 spawnedThisTick++;
@@ -969,6 +987,7 @@ public final class DungeonMobService {
     private static boolean discardIfInsideProtectedSafeZone(Mob mob, List<ServerPlayer> players) {
         if (!isInsideProtectedSafeZone(mob, players)) return false;
         mob.discard();
+        untrackDungeonMob(mob);
         return true;
     }
 
@@ -976,14 +995,38 @@ public final class DungeonMobService {
         return discardIfInsideProtectedSafeZone(mob, players);
     }
 
+    private static Set<Mob> trackedDungeonMobs(ServerLevel level) {
+        return TRACKED_DUNGEON_MOBS.computeIfAbsent(level, ignored -> new HashSet<>());
+    }
+
+    private static void trackDungeonMob(Mob mob) {
+        if (mob != null && mob.level() instanceof ServerLevel level
+                && level.dimension().equals(DungeonDimensions.DUNGEON) && isDungeonMob(mob)) {
+            if (trackedDungeonMobs(level).add(mob)) {
+                MobSnapshot cached = SNAPSHOT_CACHE.get(level);
+                if (cached != null && cached.tick() == level.getGameTime()) cached.mobs().add(mob);
+            }
+        }
+    }
+
+    private static void untrackDungeonMob(Mob mob) {
+        if (mob != null && mob.level() instanceof ServerLevel level) {
+            Set<Mob> tracked = TRACKED_DUNGEON_MOBS.get(level);
+            if (tracked != null && tracked.remove(mob)) {
+                MobSnapshot cached = SNAPSHOT_CACHE.get(level);
+                if (cached != null && cached.tick() == level.getGameTime()) cached.mobs().remove(mob);
+            }
+        }
+    }
+
     private static List<Mob> snapshotDungeonMobs(ServerLevel level) {
         long tick = level.getGameTime();
         MobSnapshot cached = SNAPSHOT_CACHE.get(level);
         if (cached != null && cached.tick() == tick) return cached.mobs();
-        List<Mob> mobs = new ArrayList<>();
-        for (Entity entity : level.getAllEntities()) {
-            if (entity instanceof Mob mob && mob.isAlive() && mob.entityTags().contains(APPLIED_TAG)) mobs.add(mob);
-        }
+        Set<Mob> tracked = trackedDungeonMobs(level);
+        tracked.removeIf(mob -> mob.isRemoved() || !mob.isAlive() || mob.level() != level
+                || !mob.entityTags().contains(APPLIED_TAG));
+        List<Mob> mobs = new ArrayList<>(tracked);
         SNAPSHOT_CACHE.put(level, new MobSnapshot(tick, mobs));
         snapshotRefreshCount++;
         return mobs;
@@ -1249,8 +1292,13 @@ public final class DungeonMobService {
         return shouldBlockDungeonFriendlyFire(victim, resolveDungeonAttacker(causing, direct));
     }
     static void clearFriendlyDungeonTargetForGameTest(Mob mob) { clearFriendlyDungeonTarget(mob); }
-    static void markDungeonMobForGameTest(Mob mob) { mob.addTag(APPLIED_TAG); }
-    static void unmarkDungeonMobForGameTest(Mob mob) { if (mob != null) mob.removeTag(APPLIED_TAG); }
+    static void markDungeonMobForGameTest(Mob mob) {
+        if (mob != null) { mob.addTag(APPLIED_TAG); trackDungeonMob(mob); }
+    }
+    static void unmarkDungeonMobForGameTest(Mob mob) {
+        if (mob != null) { mob.removeTag(APPLIED_TAG); untrackDungeonMob(mob); }
+    }
+    static int trackedDungeonMobCountForGameTest(ServerLevel level) { return trackedDungeonMobs(level).size(); }
     static void applyVenomousDamageForGameTest(LivingEntity victim, Entity causing, Entity direct,
                                                 float damageTaken, boolean blocked) {
         applyVenomousDamageEffect(victim, causing, direct, damageTaken, blocked);

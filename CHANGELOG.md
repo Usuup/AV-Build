@@ -1,3 +1,11 @@
+## 3.0.0-A81 — UnboundDungeon mob and reset performance pass (28 December 2026)
+
+- Replace per-player 64-block mob queries and whole-level `getAllEntities()` snapshots with a server-side registry of loaded, tagged Dungeon mobs maintained by Fabric entity load/unload events.
+- Reuse the tracked mob snapshot within each server tick and keep it coherent when Dungeon mobs are spawned, removed, or unmarked.
+- Keep the existing 64-block player activity envelope, 24-block protected safe zones, spawn caps, mob population, and the bounded 4,096-position reset budget unchanged.
+- Reduce reset block-entity lookups by checking each block state's block-entity capability before retrieving its block entity; retain container clearing and full verification behavior.
+- Add GameTest coverage for tracked-only snapshots and same-tick snapshot reuse.
+
 ## 3.0.0-A80 — Dungeon Recovery Chest (28 December 2026)
 
 - Add a persistent Recovery Chest at the permanent Dungeon spawn core.

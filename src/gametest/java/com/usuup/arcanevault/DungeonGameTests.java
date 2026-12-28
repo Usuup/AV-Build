@@ -619,7 +619,7 @@ public final class DungeonGameTests {
         for (BlockPos pos : List.of(center.offset(1, 1, 1), center.offset(2, 1, 2), center.offset(3, 1, 3))) {
             Mob existing = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
             helper.assertTrue(existing != null, "The three center-room cap mobs must spawn for the fixture.");
-            existing.addTag("arcanevault_unbound_dungeon_mob");
+            DungeonMobService.markDungeonMobForGameTest(existing);
         }
         DungeonSavedData state = DungeonSavedData.get(level);
         state.stampCell(cellX + 4, cellZ);
@@ -1051,11 +1051,28 @@ public final class DungeonGameTests {
         DungeonMobService.clearSnapshotCacheForGameTest(level);
         int before = DungeonMobService.snapshotRefreshCountForGameTest();
         DungeonMobService.snapshotDungeonMobsForGameTest(level);
+        int trackedBefore = DungeonMobService.trackedDungeonMobCountForGameTest(level);
         int afterFirst = DungeonMobService.snapshotRefreshCountForGameTest();
         DungeonMobService.snapshotDungeonMobsForGameTest(level);
         int afterSecond = DungeonMobService.snapshotRefreshCountForGameTest();
         helper.assertTrue(afterFirst == before + 1 && afterSecond == afterFirst,
-                "The global Dungeon mob snapshot must be built at most once per server tick.");
+                "The tracked Dungeon mob snapshot must be built at most once per server tick.");
+
+        Mob managed = EntityTypes.ZOMBIE.spawn(level, helper.absolutePos(new BlockPos(4, 2, 4)),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        Mob unmanaged = EntityTypes.SKELETON.spawn(level, helper.absolutePos(new BlockPos(6, 2, 4)),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
+        helper.assertTrue(managed != null && unmanaged != null, "Snapshot registry fixtures must spawn.");
+        DungeonMobService.markDungeonMobForGameTest(managed);
+        DungeonMobService.clearSnapshotCacheForGameTest(level);
+        List<Mob> trackedSnapshot = DungeonMobService.snapshotDungeonMobsForGameTest(level);
+        helper.assertTrue(trackedSnapshot.contains(managed) && !trackedSnapshot.contains(unmanaged)
+                        && DungeonMobService.trackedDungeonMobCountForGameTest(level) == trackedBefore + 1,
+                "Snapshots must use the managed-mob registry and exclude unrelated vanilla entities.");
+        DungeonMobService.unmarkDungeonMobForGameTest(managed);
+        DungeonMobService.clearSnapshotCacheForGameTest(level);
+        helper.assertTrue(!DungeonMobService.snapshotDungeonMobsForGameTest(level).contains(managed),
+                "Unmarked mobs must leave the tracked snapshot without scanning every loaded entity.");
         helper.succeed();
     }
 
