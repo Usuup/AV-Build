@@ -680,3 +680,15 @@ Sebelum kandidat dipindahkan ke `ArcaneVault_idea.md`, lakukan langkah berikut:
 
 - Entry Checking now remains active through the full 600-tick window and clamps only positions on/outside the 3×3 perimeter.
 - Managed mob relocation and multiplexed copies use the room's actual floor level, allowing valid 1-floor rooms to supply safe spawn positions.
+
+
+## 71. ArcaneVault 3.0.0-A99 — UnboundDungeon Boss Bar, safe-spawn evaluation, and NBT loot cleanup
+
+- The Dungeon Boss Bar is server-owned and per player. It displays Depth, kill-earned Depth Points, and elapsed run time; it no longer shows Exploration Distance or block counts.
+- The Lunge HUD remains independently visible; the legacy top-left Dungeon HUD is no longer registered.
+- Checking permits movement throughout the complete 3×3 grid of authored 9×9 spawn rooms (27×27 horizontal footprint), not merely the center 3×3 blocks.
+- Managed mobs receive a persistent safe-zone evaluation tag at first spawn/load. A mob initially outside all protected radii is never teleported merely because a player later approaches. Mobs initially inside the radius keep retrying relocation until a valid safe room is found.
+- Runtime container loot replaces inherited structure-NBT inventory before approved rewards are populated. Ladder and Spruce Door item remnants are excluded from generated-room cleanup.
+- Automated coverage: dungeonBossBarUsesDepthAndPointsWithoutDistance, dungeonDepthAwardsPointsFromKillsAndUsesApprovedCurve, dungeonCheckingAllowsMovementAcrossThreeByThreeSpawnRoomsAndClampsOnlyOutside, dungeonSafeZoneDoesNotRelocateMobsThatSpawnOutsideRadiusWhenPlayerApproaches, and dungeonContainerLootReplacesLegacyNbtLadderAndDoorItems.
+- The exact time interval for escalating Dungeon difficulty is intentionally not guessed; it remains pending user approval.
+- Manual client Boss Bar/Lunge coexistence and live mob behavior remain separate from automated GameTest results.

@@ -1053,3 +1053,13 @@
 - The 600-tick Checking test now exercises the full timer without its mock player being removed by the real PlayerList lifecycle.
 - Corrected the release boundary: Checking remains active while remaining ticks are positive and releases when the deadline is reached (remaining = 0), exactly on tick 600.
 - No production mob-relocation, room-cap, or player disconnect behavior was weakened; the changes are limited to GameTest fixture isolation.
+
+
+## [3.0.0-A99] — UnboundDungeon HUD and spawn/loot corrections
+
+- Restored the Dungeon progression display as a per-player vanilla Boss Bar. It shows Depth, kill-earned Depth Points, and elapsed run time; the obsolete Exploration Distance / block counter is removed.
+- Kept the Lunge HUD independent from Dungeon presentation and removed the old competing top-left Dungeon overlay registration.
+- Expanded Checking Dungeon movement bounds from a tiny center radius to the full 3×3 authored spawn-room footprint.
+- Added a persistent one-time safe-zone evaluation tag. Mobs that spawn outside protected radii are marked immediately and are not teleported when players later approach; mobs that spawn inside still retry relocation until a valid safe room is found.
+- Container population now clears inherited NBT inventory before filling the approved runtime loot pool; stray Ladder and Spruce Door item entities are also cleaned from generated room footprints.
+- Time-based difficulty escalation is not hard-coded in this patch; its interval awaits the user's explicit progression rate.

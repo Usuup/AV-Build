@@ -27,7 +27,6 @@ public final class ArcaneVaultClient implements ClientModInitializer {
         OathstrikeClientInput.register();
         OathstrikeClientNetworking.register();
         DungeonResetClientNetworking.register();
-        DungeonResetHud.register();
         GlowcapClientNetworking.register();
         GlowcapClientInput.register();
         EcholocatorClientNetworking.register();

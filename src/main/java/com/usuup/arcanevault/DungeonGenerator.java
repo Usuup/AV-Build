@@ -377,7 +377,8 @@ public final class DungeonGenerator {
         AABB area = new AABB(origin.getX(), origin.getY(), origin.getZ(),
                 origin.getX() + width, origin.getY() + height, origin.getZ() + depth);
         for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, area,
-                entity -> entity.getItem().is(Items.SOUL_LANTERN) || entity.getItem().is(Items.SPRUCE_DOOR))) {
+                entity -> entity.getItem().is(Items.SOUL_LANTERN) || entity.getItem().is(Items.SPRUCE_DOOR)
+                        || entity.getItem().is(Items.LADDER))) {
             item.discard();
         }
     }
@@ -431,8 +432,14 @@ public final class DungeonGenerator {
         return Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon/" + size + "/" + room);
     }
 
+    private static void clearContainerContents(Container container) {
+        for (int slot = 0; slot < container.getContainerSize(); slot++) container.setItem(slot, ItemStack.EMPTY);
+        container.setChanged();
+    }
+
     private static int fillContainer(ServerLevel level, Container container, BlockPos pos, RandomSource random,
                                       List<Holder.Reference<Enchantment>> eligible, int effectiveLevel) {
+        clearContainerContents(container);
         boolean hasEmptySlot = false;
         for (int slot = 0; slot < container.getContainerSize(); slot++) {
             if (container.getItem(slot).isEmpty()) {
@@ -723,6 +730,7 @@ public final class DungeonGenerator {
 
     static int fillContainerForGameTest(ServerLevel level, Container container, BlockPos pos, RandomSource random,
                                         int effectiveLevel, String rarity, double bookRoll, double karshaRoll) {
+        clearContainerContents(container);
         return fillContainerWithRolls(level, container, pos, random, eligibleEnchantments(level), effectiveLevel,
                 DungeonMobService.Rarity.valueOf(rarity.toUpperCase(java.util.Locale.ROOT)), bookRoll, karshaRoll);
     }

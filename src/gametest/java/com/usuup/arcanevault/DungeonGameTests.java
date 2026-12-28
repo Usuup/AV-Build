@@ -843,11 +843,11 @@ public final class DungeonGameTests {
         UUID first = UUID.randomUUID(), second = UUID.randomUUID();
         data.beginExploration(first);
         data.beginExploration(second);
-        data.setDepthProgress(first, 4, 9, 65.0D);
+        data.setDepthProgress(first, 4, 9, 0.0D);
         data.setDepthMultiplier(first, 2.0D);
         helper.assertTrue(data.getDepthProgress(first).level() == 4
                         && data.getDepthProgress(first).points() == 9
-                        && data.getDepthProgress(first).traveledBlocks() == 65.0D
+                        && data.getDepthProgress(first).traveledBlocks() == 0.0D
                         && data.getDepth(second) == 1,
                 "Each player's exploration progress must be independent.");
         data.resetExploration(first);
@@ -861,20 +861,17 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void dungeonDepthAwardsPointsFromTravelAndUsesApprovedCurve(GameTestHelper helper) {
+    public void dungeonDepthAwardsPointsFromKillsAndUsesApprovedCurve(GameTestHelper helper) {
         ServerLevel dungeon = helper.getLevel();
         UUID id = UUID.randomUUID();
         DungeonSavedData data = DungeonSavedData.get(dungeon);
         data.beginExploration(id);
-        var progress = DungeonProgressionService.addTravelDistanceForGameTest(dungeon, id, 99.0D);
-        helper.assertTrue(progress.level() == 1 && progress.points() == 0 && progress.traveledBlocks() == 99.0D,
-                "Ninety-nine traveled blocks must not award a point early.");
-        progress = DungeonProgressionService.addTravelDistanceForGameTest(dungeon, id, 1.0D);
-        helper.assertTrue(progress.level() == 1 && progress.points() == 1 && progress.traveledBlocks() == 0.0D,
-                "Each one hundred traveled blocks must award one Depth Point and reset the travel meter.");
-        progress = DungeonProgressionService.addTravelDistanceForGameTest(dungeon, id, 700.0D);
+        var progress = DungeonProgressionService.addKillPointsForGameTest(dungeon, id, 7);
+        helper.assertTrue(progress.level() == 1 && progress.points() == 7 && progress.traveledBlocks() == 0.0D,
+                "Depth progression must use kill points only; movement distance is no longer accumulated.");
+        progress = DungeonProgressionService.addKillPointsForGameTest(dungeon, id, 1);
         helper.assertTrue(progress.level() == 2 && progress.points() == 0,
-                "Eight points must advance Depth 1 to Depth 2.");
+                "Eight kill-earned points must advance Depth 1 to Depth 2.");
         helper.assertTrue(DungeonProgressionService.pointsRequiredForDepthForGameTest(1) == 8
                         && DungeonProgressionService.pointsRequiredForDepthForGameTest(2) == 12
                         && DungeonProgressionService.pointsRequiredForDepthForGameTest(3) == 18
@@ -885,20 +882,13 @@ public final class DungeonGameTests {
                         && DungeonProgressionService.pointsRequiredForDepthForGameTest(8) == 71
                         && DungeonProgressionService.pointsRequiredForDepthForGameTest(9) == 86
                         && DungeonProgressionService.pointsRequiredForDepthForGameTest(10) == 102,
-                "Depth Point requirements must follow the newly approved increasing curve.");
-        helper.assertTrue(DungeonProgressionService.formatHudForGameTest(4, 9, 65.0D, 1.0D)
-                        .equals("Depth 4 | Depth Points to Next Depth: 9/26 | Exploration Distance: 65/100 Blocks"),
-                "The HUD must display Depth, points-to-next-level, and blocks-to-next-point.");
-        helper.assertTrue(data.setDepthMultiplier(id, 2.0D)
-                        && DungeonProgressionService.blocksRequiredForPointForGameTest(2.0D) == 50.0D,
-                "A future Marketplace multiplier must change the block rate without changing the session reset.");
-        progress = DungeonProgressionService.addTravelDistanceForGameTest(dungeon, id, 50.0D);
-        helper.assertTrue(progress.points() == 1 && progress.traveledBlocks() == 0.0D,
-                "A 2x Depth Multiplier must award one point per fifty traveled blocks.");
-        helper.assertTrue(!DungeonProgressionService.shouldCountMovementForGameTest(100.0D, 0.0D)
-                        && !DungeonProgressionService.shouldCountMovementForGameTest(5.0D, 0.0D)
-                        && DungeonProgressionService.shouldCountMovementForGameTest(0.4D, 0.2D),
-                "Teleport-sized position jumps must not count as exploration distance.");
+                "Depth Point requirements must follow the approved increasing curve.");
+        String label = DungeonProgressionService.formatHudForGameTest(4, 9, 65.0D, 1.0D);
+        helper.assertTrue(label.equals("Depth 4 | Depth Points to Next Depth: 9/26")
+                        && !label.contains("Distance") && !label.contains("Blocks"),
+                "Dungeon progression presentation must omit all travel-distance and block counters.");
+        helper.assertTrue(data.setDepthMultiplier(id, 2.0D) && data.getDepthMultiplier(id) == 2.0D,
+                "The existing Marketplace multiplier value remains persisted without restoring block-distance progression.");
         helper.succeed();
     }
 
@@ -916,15 +906,15 @@ public final class DungeonGameTests {
         DungeonSavedData data = DungeonSavedData.get(dungeon);
         data.beginExploration(first);
         data.beginExploration(second);
-        data.setDepthProgress(first, 1, 0, 37.0D);
+        data.setDepthProgress(first, 1, 0, 0.0D);
         var progress = DungeonProgressionService.addKillPointsForGameTest(dungeon, first, 4);
         helper.assertTrue(progress.level() == 1 && progress.points() == 4
-                        && progress.traveledBlocks() == 37.0D && data.getDepth(second) == 1,
-                "Kill-earned points must remain personal and preserve the independent travel meter.");
+                        && progress.traveledBlocks() == 0.0D && data.getDepth(second) == 1,
+                "Kill-earned points must remain personal without restoring movement-distance progression.");
         progress = DungeonProgressionService.addKillPointsForGameTest(dungeon, first, 4);
         helper.assertTrue(progress.level() == 2 && progress.points() == 0
-                        && progress.traveledBlocks() == 37.0D && data.getDepth(second) == 1,
-                "Eight total Depth Points must level up only the credited player without resetting travel progress.");
+                        && progress.traveledBlocks() == 0.0D && data.getDepth(second) == 1,
+                "Eight total Depth Points must level up only the credited player.");
         helper.succeed();
     }
 
@@ -940,10 +930,12 @@ public final class DungeonGameTests {
                 "Marketplace read and additive update hooks must use the same per-player value.");
         DungeonProgressionService.updateHudForGameTest(player, 10);
         helper.assertTrue(DungeonProgressionService.shownDepthForGameTest(id) == 10
-                        && !DungeonProgressionService.hasBossBarForGameTest(id)
-                        && DungeonProgressionService.shownHudForGameTest(id).startsWith("Depth 10 |"),
-                "The dedicated Dungeon HUD must refresh the player's Depth without creating a progression Boss Bar.");
+                        && DungeonProgressionService.hasBossBarForGameTest(id)
+                        && DungeonProgressionService.shownHudForGameTest(id).startsWith("UnboundDungeon | Depth 10 |"),
+                "The Dungeon Boss Bar must refresh this player's Depth independently.");
         DungeonProgressionService.onDisconnect(player);
+        helper.assertTrue(!DungeonProgressionService.hasBossBarForGameTest(id),
+                "The Dungeon Boss Bar must be removed when the player exits or disconnects.");
         helper.succeed();
     }
 
@@ -972,11 +964,12 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void dungeonHudUsesTheApprovedDepthAndExplorationLabels(GameTestHelper helper) {
+    public void dungeonBossBarUsesDepthAndPointsWithoutDistance(GameTestHelper helper) {
         String actual = DungeonProgressionService.formatHudForGameTest(
                 new DungeonSavedData.DepthProgress(4, 9, 65.0D), 1.0D);
-        helper.assertTrue(actual.equals("Depth 4 | Depth Points to Next Depth: 9/26 | Exploration Distance: 65/100 Blocks"),
-                "The dedicated Dungeon HUD must expose the exact Depth Points and Exploration Distance labels.");
+        helper.assertTrue(actual.equals("Depth 4 | Depth Points to Next Depth: 9/26")
+                        && !actual.contains("Distance") && !actual.contains("Blocks"),
+                "The Dungeon Boss Bar content must show Depth and kill points without travel-distance data.");
         helper.succeed();
     }
 
@@ -1160,8 +1153,8 @@ public final class DungeonGameTests {
         DungeonSavedData saved = DungeonSavedData.get(dungeon);
         saved.beginExploration(firstId);
         saved.beginExploration(secondId);
-        saved.setDepthProgress(firstId, 3, 4, 25.0D);
-        saved.setDepthProgress(secondId, 7, 12, 80.0D);
+        saved.setDepthProgress(firstId, 3, 4, 0.0D);
+        saved.setDepthProgress(secondId, 7, 12, 0.0D);
 
         DungeonProgressionService.refreshHudForGameTest(first);
         DungeonProgressionService.refreshHudForGameTest(second);
@@ -1169,18 +1162,20 @@ public final class DungeonGameTests {
         String secondInitial = DungeonProgressionService.shownHudForGameTest(secondId);
         helper.assertTrue(DungeonProgressionService.hasIndependentHudForGameTest(firstId, secondId),
                 "Each Dungeon player must receive an independent personal HUD state.");
-        helper.assertTrue(firstInitial.equals("Depth 3 | Depth Points to Next Depth: 4/18 | Exploration Distance: 25/100 Blocks")
-                        && secondInitial.equals("Depth 7 | Depth Points to Next Depth: 12/57 | Exploration Distance: 80/100 Blocks"),
-                "Each player's HUD must display only that player's Depth, points, and exploration distance.");
+        helper.assertTrue(firstInitial.startsWith("UnboundDungeon | Depth 3 | Depth Points to Next Depth: 4/18 | Time ")
+                        && secondInitial.startsWith("UnboundDungeon | Depth 7 | Depth Points to Next Depth: 12/57 | Time ")
+                        && DungeonProgressionService.hasBossBarForGameTest(firstId)
+                        && DungeonProgressionService.hasBossBarForGameTest(secondId),
+                "Each player must receive an independent Dungeon Boss Bar with no distance counter.");
 
-        saved.setDepthProgress(firstId, 4, 1, 50.0D);
+        saved.setDepthProgress(firstId, 4, 1, 0.0D);
         DungeonProgressionService.refreshHudForGameTest(first);
         helper.assertTrue(DungeonProgressionService.shownHudForGameTest(firstId)
-                        .equals("Depth 4 | Depth Points to Next Depth: 1/26 | Exploration Distance: 50/100 Blocks")
+                        .startsWith("UnboundDungeon | Depth 4 | Depth Points to Next Depth: 1/26 | Time ")
                         && DungeonProgressionService.shownHudForGameTest(secondId).equals(secondInitial)
                         && saved.getDepthProgress(secondId).level() == 7
                         && saved.getDepthProgress(secondId).points() == 12
-                        && saved.getDepthProgress(secondId).traveledBlocks() == 80.0D,
+                        && saved.getDepthProgress(secondId).traveledBlocks() == 0.0D,
                 "Updating one player's progression must not overwrite another player's personal HUD state.");
         DungeonProgressionService.onDisconnect(first);
         DungeonProgressionService.onDisconnect(second);
@@ -1231,22 +1226,20 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void dungeonCheckingAllowsMovementInsideThreeByThreeAreaAndClampsOnlyOutside(GameTestHelper helper) {
+    public void dungeonCheckingAllowsMovementAcrossThreeByThreeSpawnRoomsAndClampsOnlyOutside(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         DungeonService.beginCheckingForGameTest(player, level, new BlockPos(0, 64, 0));
-
-        player.setPos(1.4D, 64.0D, 1.4D);
+        player.setPos(12.5D, 64.0D, 12.5D);
         DungeonService.tickCheckingPlayerForGameTest(player, level);
-        helper.assertTrue(Math.abs(player.getX() - 1.4D) < 0.001D
-                        && Math.abs(player.getZ() - 1.4D) < 0.001D,
-                "The player may move freely throughout the protected 3×3 arrival area.");
-
-        player.setPos(2.0D, 64.0D, 0.5D);
+        helper.assertTrue(Math.abs(player.getX() - 12.5D) < 0.001D
+                        && Math.abs(player.getZ() - 12.5D) < 0.001D,
+                "The player may move throughout the complete 3x3 grid of authored spawn rooms.");
+        player.setPos(14.5D, 64.0D, 0.5D);
         DungeonService.tickCheckingPlayerForGameTest(player, level);
         helper.assertTrue(Math.abs(player.getX() - 0.5D) < 0.001D
                         && Math.abs(player.getZ() - 0.5D) < 0.001D,
-                "Only movement outside the protected 3×3 area is clamped back to the spawn center.");
+                "Only movement outside the 3x3 spawn-room footprint is clamped back to the arrival point.");
         helper.succeed();
     }
 
@@ -1334,6 +1327,27 @@ public final class DungeonGameTests {
                         && nearPlayer.distanceToSqr(0.5D, 64.0D, 0.5D) >= 24.0D * 24.0D
                         && nearSpawn.distanceToSqr(0.5D, 64.0D, 0.5D) >= 24.0D * 24.0D,
                 "Relocated mobs must remain outside both the player and permanent-spawn 24-block safe zones.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonSafeZoneDoesNotRelocateMobsThatSpawnOutsideRadiusWhenPlayerApproaches(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        DungeonMobService.clearDungeonMobsForGameTest(level);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(0.5D, 64.0D, 0.5D);
+        Mob mob = EntityTypes.ZOMBIE.spawn(level, new BlockPos(30, 64, 0), EntitySpawnReason.EVENT);
+        helper.assertTrue(mob != null, "The outside-safe-zone mob fixture must spawn.");
+        DungeonMobService.markDungeonMobForGameTest(mob);
+        helper.assertTrue(DungeonMobService.evaluateSpawnSafetyOnceForGameTest(mob, List.of(player))
+                        && DungeonMobService.hasSpawnSafetyEvaluationTagForGameTest(mob),
+                "A mob that spawns outside every protected radius must be permanently marked as evaluated.");
+        double spawnX = mob.getX(), spawnZ = mob.getZ();
+        player.setPos(15.5D, 64.0D, 0.5D);
+        DungeonMobService.tickTrackedDungeonMobsForGameTest(level, List.of(player));
+        helper.assertTrue(Math.abs(mob.getX() - spawnX) < 0.001D
+                        && Math.abs(mob.getZ() - spawnZ) < 0.001D,
+                "Approaching a previously evaluated mob must never trigger repeated safe-zone teleportation.");
         helper.succeed();
     }
 
@@ -1468,6 +1482,21 @@ public final class DungeonGameTests {
                 level.registryAccess().createSerializationContext(NbtOps.INSTANCE), saved).getOrThrow();
         helper.assertTrue(restored.getCount() == 192 && restored.getMaxStackSize() == KarshaItem.MAX_STACK_SIZE,
                 "Karsha stack counts above vanilla limits must survive ItemStack serialization.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonContainerLootReplacesLegacyNbtLadderAndDoorItems(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        net.minecraft.world.SimpleContainer container = new net.minecraft.world.SimpleContainer(27);
+        container.setItem(0, new ItemStack(Items.LADDER, 16));
+        container.setItem(1, new ItemStack(Items.SPRUCE_DOOR, 4));
+        int placed = DungeonGenerator.fillContainerForGameTest(level, container, BlockPos.ZERO,
+                RandomSource.create(991L), 50, "RARE", 1.0D, 1.0D);
+        boolean hasLegacyItems = container.getItems().stream().anyMatch(stack ->
+                stack.is(Items.LADDER) || stack.is(Items.SPRUCE_DOOR));
+        helper.assertTrue(placed > 0 && !hasLegacyItems,
+                "Container population must clear obsolete NBT inventory entries before adding the approved loot pool.");
         helper.succeed();
     }
 

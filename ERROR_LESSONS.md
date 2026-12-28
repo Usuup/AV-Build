@@ -3732,3 +3732,40 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 6. **Pencegahan**
    - Every GameTest using shared static registries, tracked entity sets, caches, or world state must explicitly isolate or reset the state it depends on.
    - Do not use real disconnect cleanup to manage mock test players; explicitly identify test fixtures and clean up their marker after the test-only lifecycle.
+
+
+## AV-098 — Separate Dungeon Boss Bar from Lunge HUD and make spawn/loot checks one-time — Kesalahan ke-AV-098 — 28/12/2026
+
+1. **Gejala**
+   - The Dungeon presentation suppressed the Lunge HUD while visible.
+   - Managed mobs were repeatedly teleported when a player approached, even when those mobs had spawned outside the safe radius.
+   - Generated containers retained obsolete Ladder/Door entries from structure NBT alongside newly generated loot.
+   - Checking Dungeon clamped movement to a small center radius instead of the complete 3×3 authored spawn-room grid.
+
+2. **Akar masalah**
+   - OathstrikeHud explicitly returned while DungeonResetHudState was visible; the two unrelated HUD systems were coupled.
+   - The safe-zone tick recalculated player proximity every tick and relocated any managed mob currently inside the radius without recording where it spawned.
+   - Container filling only occupied empty slots, so authored NBT inventory entries were treated as approved loot.
+   - Checking used a fixed 1.5-block horizontal radius even though the permanent spawn area is a 3×3 grid of authored rooms.
+
+3. **Perbaikan**
+   - Move Dungeon progression presentation to a per-player vanilla Boss Bar and remove the legacy competing top-left overlay registration. Lunge HUD visibility is independent.
+   - Evaluate safe-zone membership on first managed spawn/load. Persist an entity tag for mobs that spawned outside the protected area; only mobs initially inside retry relocation until a safe destination is available.
+   - Clear each generated container's inherited NBT inventory before filling the approved loot pool; remove stray Ladder/Spruce Door item entities from generated room footprints.
+   - Use the authored 3×3 spawn-room footprint as the Checking movement boundary.
+
+4. **Verifikasi wajib**
+   - Release and test-100 Build + GameTests must pass.
+   - Verify Boss Bar and Lunge HUD coexist in a live client; verify Boss Bar is removed on Dungeon exit.
+   - Verify a mob spawned outside the safe radius remains at its spawn position when a player approaches, while an inside-radius mob relocates safely.
+   - Verify generated containers contain only the approved runtime loot and no inherited Ladder/Door entries.
+   - Verify the player can traverse the 3×3 spawn-room footprint during Checking but is clamped outside it.
+
+5. **Hasil aktual**
+   - Source A99 adds deterministic GameTests for the 3×3 room boundary, one-time safe-zone evaluation, Boss Bar state, and NBT container replacement. CI and live-client verification are pending.
+
+6. **Pencegahan**
+   - Keep independent HUD features decoupled; never hide one HUD merely because another is active.
+   - Evaluate spawn-time safety once and persist the result on the entity instead of re-running relocation against changing player positions.
+   - Treat structure NBT container contents as inherited data that must be explicitly replaced when the runtime loot generator owns the inventory.
+   - Derive player movement bounds from the actual authored spawn footprint, not an unrelated small radius.

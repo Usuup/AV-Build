@@ -90,10 +90,7 @@ public final class DungeonService {
         BlockPos spawn = CHECKING_SPAWNS.getOrDefault(id, new BlockPos(SPAWN_X, SPAWN_Y, SPAWN_Z));
         double centerX = spawn.getX() + 0.5D;
         double centerZ = spawn.getZ() + 0.5D;
-        if (Math.abs(player.getX() - centerX) >= 1.5D
-                || Math.abs(player.getZ() - centerZ) >= 1.5D
-                || player.getY() < spawn.getY() - 1.0D
-                || player.getY() > spawn.getY() + 3.0D) {
+        if (!isInsideCheckingSpawnArea(player)) {
             player.teleportTo(dungeon, centerX, spawn.getY(), centerZ, Set.of(),
                     player.getYRot(), player.getXRot(), true);
             player.setDeltaMovement(0.0D, 0.0D, 0.0D);
@@ -115,6 +112,11 @@ public final class DungeonService {
         DungeonEquipmentService.sendCheckResult(player);
         DungeonGenerationQueue.enqueueSpawnGroup(dungeon);
         player.sendSystemMessage(Component.literal("Dungeon siap. Selamat menjelajah."), true);
+    }
+
+    /** Checking permits the full 3x3 authored spawn-room footprint, not only the center blocks. */
+    private static boolean isInsideCheckingSpawnArea(ServerPlayer player) {
+        return player != null && DungeonGenerator.isStaticSpawnRoomPosition(player.blockPosition());
     }
 
     static void beginCheckingForGameTest(ServerPlayer player, ServerLevel dungeon, BlockPos spawn) {
@@ -147,9 +149,7 @@ public final class DungeonService {
         CHECKING_PLAYERS.putIfAbsent(id, dungeon.getGameTime() + ENTRY_CHECK_TICKS);
         CHECKING_SPAWNS.put(id, spawn.immutable());
         double x = spawn.getX() + 0.5D, z = spawn.getZ() + 0.5D;
-        if (player.level() != dungeon || Math.abs(player.getX() - x) >= 1.5D
-                || Math.abs(player.getZ() - z) >= 1.5D
-                || player.getY() < spawn.getY() - 1.0D || player.getY() > spawn.getY() + 3.0D) {
+        if (player.level() != dungeon || !isInsideCheckingSpawnArea(player)) {
             player.teleportTo(dungeon, x, spawn.getY(), z, Set.of(), player.getYRot(), player.getXRot(), true);
         }
         player.setDeltaMovement(0.0D, 0.0D, 0.0D);
@@ -157,7 +157,7 @@ public final class DungeonService {
         DungeonRecoveryService.ensureRecoveryChest(dungeon);
         DungeonProgressionService.syncCheckingHud(player, ENTRY_CHECK_TICKS);
         if (firstCheck) player.sendSystemMessage(Component.literal(
-                "Checking Dungeon... 30s. Kamu ditahan di area spawn 3×3 sementara dungeon diperiksa."), true);
+                "Checking Dungeon... 30s. Kamu bebas bergerak di seluruh area 3×3 ruang spawn sementara dungeon diperiksa."), true);
     }
 
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {

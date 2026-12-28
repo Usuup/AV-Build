@@ -71,6 +71,7 @@ import java.util.UUID;
 /** Tick-budgeted UnboundDungeon mob population, progression, protection, and material loot. */
 public final class DungeonMobService {
     private static final String APPLIED_TAG = "arcanevault_unbound_dungeon_mob";
+    private static final String SAFE_ZONE_EVALUATED_TAG = "arcanevault_unbound_safe_zone_evaluated";
     private record MobSnapshot(long tick, List<Mob> mobs) { }
     private static final Map<ServerLevel, MobSnapshot> SNAPSHOT_CACHE = new IdentityHashMap<>();
     private static final Map<ServerLevel, Set<Mob>> TRACKED_DUNGEON_MOBS = new IdentityHashMap<>();
@@ -151,7 +152,10 @@ public final class DungeonMobService {
     public static void register() {
         ServerTickEvents.START_SERVER_TICK.register(server -> spawnedThisTick = 0);
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-            if (entity instanceof Mob mob) trackDungeonMob(mob);
+            if (entity instanceof Mob mob) {
+                trackDungeonMob(mob);
+                if (isDungeonMob(mob)) evaluateSpawnSafetyOnce(mob, level.players());
+            }
         });
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
             if (entity instanceof Mob mob) untrackDungeonMob(mob);
@@ -272,6 +276,7 @@ public final class DungeonMobService {
         applyProgressionAtDepth(mob, averageDepthForRoom(players, candidate, fallback), random);
         mob.addTag(APPLIED_TAG);
         trackDungeonMob(mob);
+        evaluateSpawnSafetyOnce(mob, players);
         DungeonEffects.spawn(level, mob);
         return mob;
     }
@@ -968,14 +973,24 @@ public final class DungeonMobService {
         return fallback;
     }
 
+    private static boolean evaluateSpawnSafetyOnce(Mob mob, List<ServerPlayer> players) {
+        if (mob == null || !mob.isAlive() || !(mob.level() instanceof ServerLevel)) return false;
+        if (mob.entityTags().contains(SAFE_ZONE_EVALUATED_TAG)) return true;
+        List<ServerPlayer> activePlayers = players == null ? List.of() : players.stream()
+                .filter(player -> player != null && player.isAlive() && player.level() == mob.level()).toList();
+        if (!isInsideProtectedSafeZone(mob, activePlayers)) {
+            mob.addTag(SAFE_ZONE_EVALUATED_TAG);
+            return true;
+        }
+        if (!relocateOutsideProtectedSafeZone(mob, activePlayers)) return false;
+        mob.addTag(SAFE_ZONE_EVALUATED_TAG);
+        return true;
+    }
+
     static boolean auditInitialSpawnArea(ServerLevel level) {
         if (level == null) return false;
         List<ServerPlayer> players = level.players().stream().filter(ServerPlayer::isAlive).toList();
-        for (Mob mob : new ArrayList<>(snapshotDungeonMobs(level))) {
-            if (isInsideInitialSpawnSafeZone(mob)) {
-                relocateOutsideProtectedSafeZone(mob, players);
-            }
-        }
+        for (Mob mob : new ArrayList<>(snapshotDungeonMobs(level))) evaluateSpawnSafetyOnce(mob, players);
         return snapshotDungeonMobs(level).stream().noneMatch(DungeonMobService::isInsideInitialSpawnSafeZone);
     }
 
@@ -1004,10 +1019,13 @@ public final class DungeonMobService {
                 untrackDungeonMob(mob);
                 continue;
             }
-            if (isInsideProtectedSafeZone(mob, activePlayers)) {
-                relocateOutsideProtectedSafeZone(mob, activePlayers);
-                clearFriendlyDungeonTarget(mob);
-                continue;
+            if (!mob.entityTags().contains(SAFE_ZONE_EVALUATED_TAG)) {
+                boolean insideSafeZoneAtEvaluation = isInsideProtectedSafeZone(mob, activePlayers);
+                evaluateSpawnSafetyOnce(mob, activePlayers);
+                if (insideSafeZoneAtEvaluation || !mob.entityTags().contains(SAFE_ZONE_EVALUATED_TAG)) {
+                    clearFriendlyDungeonTarget(mob);
+                    continue;
+                }
             }
 
             AABB mobBounds = mob.getBoundingBox();
@@ -1107,6 +1125,14 @@ public final class DungeonMobService {
 
     static boolean relocateIfInsideProtectedSafeZoneForGameTest(Mob mob, List<ServerPlayer> players) {
         return relocateOutsideProtectedSafeZone(mob, players);
+    }
+
+    static boolean evaluateSpawnSafetyOnceForGameTest(Mob mob, List<ServerPlayer> players) {
+        return evaluateSpawnSafetyOnce(mob, players);
+    }
+
+    static boolean hasSpawnSafetyEvaluationTagForGameTest(Mob mob) {
+        return mob != null && mob.entityTags().contains(SAFE_ZONE_EVALUATED_TAG);
     }
 
     static String relocationDebugForGameTest(ServerLevel level, Mob mob, List<ServerPlayer> players) {
@@ -1494,7 +1520,11 @@ public final class DungeonMobService {
         if (mob != null) { mob.addTag(APPLIED_TAG); trackDungeonMob(mob); }
     }
     static void unmarkDungeonMobForGameTest(Mob mob) {
-        if (mob != null) { mob.removeTag(APPLIED_TAG); untrackDungeonMob(mob); }
+        if (mob != null) {
+            mob.removeTag(APPLIED_TAG);
+            mob.removeTag(SAFE_ZONE_EVALUATED_TAG);
+            untrackDungeonMob(mob);
+        }
     }
     static int trackedDungeonMobCountForGameTest(ServerLevel level) { return trackedDungeonMobs(level).size(); }
     static void applyVenomousDamageForGameTest(LivingEntity victim, Entity causing, Entity direct,
