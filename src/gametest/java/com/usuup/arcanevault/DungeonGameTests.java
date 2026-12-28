@@ -1479,9 +1479,13 @@ public final class DungeonGameTests {
             DungeonMobService.tickShieldGuardForGameTest(zombie);
             helper.assertTrue(!zombie.isUsingItem(),
                     "An axe break must prevent the mob from immediately raising its Shield again.");
+            zombie.setNoAi(false);
 
-            // Let the actual server tick advance Mob.tickCount through the five-second disable window.
+            // Let the actual entity tick advance Mob.tickCount through the five-second disable window.
             helper.runAfterDelay(121, () -> {
+                zombie.setNoAi(true);
+                zombie.setTarget(activeGuardTarget);
+                zombie.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
                 DungeonMobService.tickShieldGuardForGameTest(zombie);
                 helper.assertTrue(zombie.isUsingItem() && zombie.getUseItem().is(Items.SHIELD),
                         "The Shield guard may resume after its axe-disable duration expires: "
