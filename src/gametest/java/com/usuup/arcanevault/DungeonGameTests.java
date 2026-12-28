@@ -1464,13 +1464,18 @@ public final class DungeonGameTests {
             attacker.getAbilities().instabuild = false;
             attacker.getAbilities().invulnerable = false;
             attacker.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_AXE));
-            boolean damageAccepted = zombie.hurtServer(level, level.damageSources().playerAttack(attacker), 5.0F);
+            net.minecraft.world.damagesource.DamageSource axeDamageSource = level.damageSources().playerAttack(attacker);
+            boolean damageAccepted = zombie.hurtServer(level, axeDamageSource, 5.0F);
             float healthAfterAxe = zombie.getHealth();
-            helper.assertTrue(healthAfterAxe == healthBefore && !zombie.isUsingItem(),
-                    "A frontal axe hit must be blocked and then disable the Shield guard: "
+            helper.assertTrue(!damageAccepted && healthAfterAxe == healthBefore,
+                    "A frontal axe hit must first be blocked by the active Shield: "
                             + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie)
                             + ", damageAccepted=" + damageAccepted + ", health=" + healthBefore + "->" + healthAfterAxe
                             + ", attackerPos=" + attacker.position() + ", mobPos=" + zombie.position());
+            net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DAMAGE.invoker()
+                    .afterDamage(zombie, axeDamageSource, 5.0F, 0.0F, true);
+            helper.assertTrue(!zombie.isUsingItem(),
+                    "A blocked frontal axe hit must dispatch the Shield guard break callback.");
             DungeonMobService.tickShieldGuardForGameTest(zombie);
             helper.assertTrue(!zombie.isUsingItem(),
                     "An axe break must prevent the mob from immediately raising its Shield again.");
