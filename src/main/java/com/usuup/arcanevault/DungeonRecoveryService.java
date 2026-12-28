@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.entity.EntitySpawnReason;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.ChatFormatting;
 import net.minecraft.world.level.gamerules.GameRules;
@@ -168,14 +168,13 @@ public final class DungeonRecoveryService {
     private static void ensureRecoveryLabel(ServerLevel level, BlockPos chestPos) {
         AABB area = new AABB(-16.0D, level.getMinY(), -16.0D, 17.0D, level.getMaxY() + 1.0D, 17.0D);
         List<Display.TextDisplay> labels = level.getEntitiesOfClass(Display.TextDisplay.class, area,
-                entity -> entity.getTags().contains(RECOVERY_LABEL_TAG));
+                entity -> entity.entityTags().contains(RECOVERY_LABEL_TAG));
         Display.TextDisplay label = labels.isEmpty()
-                ? EntityType.TEXT_DISPLAY.create(level, EntitySpawnReason.EVENT) : labels.get(0);
+                ? EntityTypes.TEXT_DISPLAY.create(level, EntitySpawnReason.EVENT) : labels.get(0);
         if (label == null) return;
         label.setText(Component.literal("Recovery Chest").withStyle(ChatFormatting.GOLD));
         label.setPos(chestPos.getX() + 0.5D, chestPos.getY() + 1.15D, chestPos.getZ() + 0.5D);
         label.setNoGravity(true);
-        label.setInvulnerable(true);
         label.setSilent(true);
         label.setBillboardConstraints(Display.BillboardConstraints.CENTER);
         label.setLineWidth(160);
