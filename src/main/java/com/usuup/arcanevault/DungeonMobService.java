@@ -166,22 +166,7 @@ public final class DungeonMobService {
             ServerLevel level = server.getLevel(DungeonDimensions.DUNGEON);
             if (level == null) return;
             List<ServerPlayer> activePlayers = level.players().stream().filter(ServerPlayer::isAlive).toList();
-            List<AABB> playerAreas = activePlayers.stream()
-                    .map(player -> player.getBoundingBox().inflate(64.0D)).toList();
-            AABB initialSpawnSafeArea = new AABB(-24.0D, level.getMinY(), -24.0D,
-                    25.0D, level.getMaxY() + 1.0D, 25.0D);
-            for (Mob mob : snapshotDungeonMobs(level)) {
-                AABB mobBounds = mob.getBoundingBox();
-                boolean relevant = initialSpawnSafeArea.intersects(mobBounds);
-                for (int i = 0; !relevant && i < playerAreas.size(); i++) {
-                    relevant = playerAreas.get(i).intersects(mobBounds);
-                }
-                if (!relevant) continue;
-                if (discardIfInsideProtectedSafeZone(mob, activePlayers)) continue;
-                clearFriendlyDungeonTarget(mob);
-                tickRegeneration(mob);
-                tickShieldGuard(mob);
-            }
+            tickTrackedDungeonMobs(level, activePlayers);
         });
         LootTableEvents.MODIFY_DROPS.register((holder, context, drops) -> {
             Entity target = context.getOptional(LootContextParams.THIS_ENTITY);
@@ -970,6 +955,29 @@ public final class DungeonMobService {
 
     static boolean auditInitialSpawnAreaForGameTest(ServerLevel level) {
         return auditInitialSpawnArea(level);
+    }
+
+    private static void tickTrackedDungeonMobs(ServerLevel level, List<ServerPlayer> activePlayers) {
+        List<AABB> playerAreas = activePlayers.stream()
+                .map(player -> player.getBoundingBox().inflate(64.0D)).toList();
+        AABB initialSpawnSafeArea = new AABB(-24.0D, level.getMinY(), -24.0D,
+                25.0D, level.getMaxY() + 1.0D, 25.0D);
+        for (Mob mob : snapshotDungeonMobs(level)) {
+            AABB mobBounds = mob.getBoundingBox();
+            boolean relevant = initialSpawnSafeArea.intersects(mobBounds);
+            for (int i = 0; !relevant && i < playerAreas.size(); i++) {
+                relevant = playerAreas.get(i).intersects(mobBounds);
+            }
+            if (!relevant) continue;
+            if (discardIfInsideProtectedSafeZone(mob, activePlayers)) continue;
+            clearFriendlyDungeonTarget(mob);
+            tickRegeneration(mob);
+            tickShieldGuard(mob);
+        }
+    }
+
+    static void tickTrackedDungeonMobsForGameTest(ServerLevel level, List<ServerPlayer> activePlayers) {
+        tickTrackedDungeonMobs(level, activePlayers);
     }
 
     private static boolean isInsideProtectedSafeZone(Mob mob, List<ServerPlayer> players) {

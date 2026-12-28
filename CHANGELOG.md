@@ -1,3 +1,11 @@
+## 3.0.0-A85 — Permanent UnboundDungeon spawn and looting safe-zone enforcement (28 December 2026)
+
+- Extract the production managed-mob tick path so the same continuous safe-zone enforcement can be exercised directly by GameTests.
+- Keep the 24-block exclusion around the permanent spawn center and every active Dungeon player; newly spawned mobs remain rejected by the existing spawn-location validator.
+- Continuously discard tracked Dungeon mobs that enter either protected radius after the initial Checking audit, while mobs outside the 24-block radius continue normal room behavior.
+- Add a runtime GameTest that runs the initial spawn audit, then introduces mobs near the player and permanent spawn after checking, and verifies both are removed while an outer-room mob survives.
+- Preserve the existing 30-second Checking flow, 3×3 lock, mob roster, spawn distribution, and all other room generation behavior.
+
 ## 3.0.0-A84 — Weighted room-template variant distribution (28 December 2026)
 
 - Activate all 20 A82 room templates through weighted category variant pools instead of leaving them unreachable at zero direct weight.

@@ -1170,6 +1170,37 @@ public final class DungeonGameTests {
     }
 
     @GameTest
+    public void dungeonSafeZoneContinuouslyRemovesMobsAfterTheEntryAudit(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        level.getChunk(0, 0);
+        helper.assertTrue(DungeonMobService.auditInitialSpawnAreaForGameTest(level),
+                "The initial Checking audit must leave the permanent spawn safe zone clean.");
+
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos playerBase = helper.absolutePos(new BlockPos(4, 1, 4));
+        player.setPos(playerBase.getX() + 0.5D, playerBase.getY() + 1.0D, playerBase.getZ() + 0.5D);
+        BlockPos nearPlayerPos = player.blockPosition().offset(8, 0, 0);
+        BlockPos outsideSafeZonePos = player.blockPosition().offset(40, 0, 0);
+        level.getChunk(Math.floorDiv(nearPlayerPos.getX(), 16), Math.floorDiv(nearPlayerPos.getZ(), 16));
+        level.getChunk(Math.floorDiv(outsideSafeZonePos.getX(), 16), Math.floorDiv(outsideSafeZonePos.getZ(), 16));
+
+        Mob nearPlayer = EntityTypes.ZOMBIE.spawn(level, nearPlayerPos, EntitySpawnReason.EVENT);
+        Mob nearSpawn = EntityTypes.SKELETON.spawn(level, new BlockPos(10, 64, 0), EntitySpawnReason.EVENT);
+        Mob outsideSafeZone = EntityTypes.ZOMBIE.spawn(level, outsideSafeZonePos, EntitySpawnReason.EVENT);
+        helper.assertTrue(nearPlayer != null && nearSpawn != null && outsideSafeZone != null,
+                "Post-checking safe-zone fixtures must spawn.");
+        DungeonMobService.markDungeonMobForGameTest(nearPlayer);
+        DungeonMobService.markDungeonMobForGameTest(nearSpawn);
+        DungeonMobService.markDungeonMobForGameTest(outsideSafeZone);
+        DungeonMobService.clearSnapshotCacheForGameTest(level);
+
+        DungeonMobService.tickTrackedDungeonMobsForGameTest(level, List.of(player));
+        helper.assertTrue(!nearPlayer.isAlive() && !nearSpawn.isAlive() && outsideSafeZone.isAlive(),
+                "Permanent safe-zone enforcement must continuously remove mobs near a player and the spawn while leaving outer Dungeon rooms active.");
+        helper.succeed();
+    }
+
+    @GameTest
     public void dungeonMobsCannotDamageOrTargetOtherDungeonMobs(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
