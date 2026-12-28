@@ -1038,5 +1038,5 @@ Before implementation is declared complete, automated and runtime tests must ver
 - All 20 templates use authored three-wide, three-high cardinal openings. Large rooms provide two aligned openings per side to connect to the surrounding 9×9 grid.
 - Each template includes its own room shell, floor/ceiling palette, themed interior features, and intentionally placed chest/barrel loot containers. The generator continues to populate those containers through its existing loot pass.
 - All 16 original templates remain byte-for-byte unchanged. The new templates are registered in the weighted pools at weight zero so the existing room distribution remains unchanged in A82. The dedicated spawn-weight task will assign their approved selection weights.
-- New GameTest `dungeonTwentyNewRoomTemplatesLoadWithCorrectFootprints` checks all 20 resources load with the exact expected footprints and are present in their pools with zero weight.
+- The existing GameTest `dungeonRoomTemplatesArePresentWithTheirAuthoredDimensions` now checks all 36 resources load with exact footprints; it also verifies the 20 new pool entries remain at zero weight.
 - A82 does not change the 9×9 grid, 18×18 group footprint, 8% Large Room chance, room population limits, spawn caps, or mob roster. The later vertical-room task remains responsible for 27-block room support.

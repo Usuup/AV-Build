@@ -111,8 +111,10 @@ public final class DungeonGameTests {
                     "Unexpected dimensions for 18x9x18 Dungeon room: " + name);
         }
         helper.assertTrue(DungeonGenerator.smallRoomNamesForGameTest().size()
-                        + DungeonGenerator.largeRoomNamesForGameTest().size() == 16,
-                "All 16 authored Dungeon NBT templates must remain registered.");
+                        + DungeonGenerator.largeRoomNamesForGameTest().size() == 36,
+                "All 16 original and 20 added Dungeon NBT templates must remain registered.");
+        helper.assertTrue(DungeonGenerator.newRoomTemplatesAreRegisteredWithZeroWeightForGameTest(),
+                "All 20 A82 templates must remain unweighted until the dedicated spawn-weight task.");
         helper.succeed();
     }
 
@@ -1042,16 +1044,6 @@ public final class DungeonGameTests {
         helper.assertTrue(!DungeonService.isEntryStateCleanForGameTest(level),
                 "Checking must remain active while a Dungeon generation builder is running.");
         DungeonGenerationQueue.clearForGameTest(level);
-        helper.succeed();
-    }
-
-    @GameTest
-    public void dungeonTwentyNewRoomTemplatesLoadWithCorrectFootprints(GameTestHelper helper) {
-        List<String> problems = DungeonGenerator.newRoomTemplateProblemsForGameTest(helper.getLevel());
-        helper.assertTrue(problems.isEmpty()
-                        && DungeonGenerator.newRoomTemplatesAreRegisteredWithZeroWeightForGameTest(),
-                "All 20 added room templates must load at their authored 9x9x9 / 18x9x18 sizes and remain unweighted until the dedicated spawn-weight task: "
-                        + problems);
         helper.succeed();
     }
 

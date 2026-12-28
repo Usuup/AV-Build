@@ -4,7 +4,7 @@
 - Preserve all 16 original room-template NBT files byte-for-byte.
 - Give every new template authored cardinal door openings, room shell/floor/ceiling, themed interior details, and intentional loot containers.
 - Register all 20 new templates in the generator with zero selection weight; existing room probabilities and the 8% Large Room roll remain unchanged until the separate spawn-weight task.
-- Add GameTest coverage for template loading, exact footprints, and zero-weight registration.
+- Extend the existing all-room GameTest to validate all 36 template footprints and the zero-weight registration of the 20 new entries.
 
 ## 3.0.0-A81 — UnboundDungeon mob and reset performance pass (28 December 2026)
 

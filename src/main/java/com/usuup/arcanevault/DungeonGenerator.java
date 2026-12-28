@@ -440,24 +440,6 @@ public final class DungeonGenerator {
         return Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon/" + size + "/" + room);
     }
 
-    static List<String> newRoomTemplateProblemsForGameTest(ServerLevel level) {
-        StructureTemplateManager manager = level.getServer().getStructureTemplateManager();
-        List<String> problems = new ArrayList<>();
-        for (String name : NEW_SMALL_ROOM_TEMPLATES) {
-            StructureTemplate template = manager.get(roomId("9x9x9", name)).orElse(null);
-            if (template == null) problems.add(name + " missing");
-            else if (template.getSize().getX() != CELL_SIZE || template.getSize().getY() != ROOM_HEIGHT
-                    || template.getSize().getZ() != CELL_SIZE) problems.add(name + " has size " + template.getSize());
-        }
-        for (String name : NEW_LARGE_ROOM_TEMPLATES) {
-            StructureTemplate template = manager.get(roomId("18x9x18", name)).orElse(null);
-            if (template == null) problems.add(name + " missing");
-            else if (template.getSize().getX() != LARGE_SIZE || template.getSize().getY() != ROOM_HEIGHT
-                    || template.getSize().getZ() != LARGE_SIZE) problems.add(name + " has size " + template.getSize());
-        }
-        return List.copyOf(problems);
-    }
-
     static boolean newRoomTemplatesAreRegisteredWithZeroWeightForGameTest() {
         return NEW_SMALL_ROOM_TEMPLATES.size() == 16 && NEW_LARGE_ROOM_TEMPLATES.size() == 4
                 && NEW_SMALL_ROOM_TEMPLATES.stream().allMatch(name -> SMALL_ROOMS.stream()
