@@ -1,5 +1,6 @@
 package com.usuup.arcanevault.mixin;
 
+import com.usuup.arcanevault.DungeonAtmosphereConfig;
 import com.usuup.arcanevault.DungeonDimensions;
 import net.minecraft.client.Camera;
 import net.minecraft.client.DeltaTracker;
@@ -21,12 +22,13 @@ public abstract class DungeonFogMixin {
         if (level == null || !level.dimension().equals(DungeonDimensions.DUNGEON)) return;
         FogData fog = cir.getReturnValue();
         if (fog == null) return;
-        fog.color.set(0.035F, 0.105F, 0.065F, 1.0F);
-        fog.environmentalStart = 5.0F;
-        fog.environmentalEnd = 80.0F;
-        fog.renderDistanceStart = 70.0F;
-        fog.renderDistanceEnd = 80.0F;
-        fog.skyEnd = 80.0F;
-        fog.cloudEnd = 80.0F;
+        fog.color.set(DungeonAtmosphereConfig.FOG_COLOR_RED, DungeonAtmosphereConfig.FOG_COLOR_GREEN,
+                DungeonAtmosphereConfig.FOG_COLOR_BLUE, 1.0F);
+        fog.environmentalStart = DungeonAtmosphereConfig.ENVIRONMENTAL_FOG_START;
+        fog.environmentalEnd = DungeonAtmosphereConfig.ENVIRONMENTAL_FOG_END;
+        fog.renderDistanceStart = DungeonAtmosphereConfig.RENDER_DISTANCE_START;
+        fog.renderDistanceEnd = DungeonAtmosphereConfig.RENDER_DISTANCE_END;
+        fog.skyEnd = DungeonAtmosphereConfig.SKY_END;
+        fog.cloudEnd = DungeonAtmosphereConfig.CLOUD_END;
     }
 }

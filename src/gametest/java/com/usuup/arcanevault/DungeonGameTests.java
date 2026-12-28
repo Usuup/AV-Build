@@ -1201,6 +1201,30 @@ public final class DungeonGameTests {
     }
 
     @GameTest
+    public void dungeonFogAndAmbientLightUseTheDarkGreenEightyBlockProfile(GameTestHelper helper) {
+        ServerLevel dungeon = helper.getLevel().getServer().getLevel(DungeonDimensions.DUNGEON);
+        helper.assertTrue(dungeon != null,
+                "The registered Dungeon dimension must be available for atmosphere validation.");
+        float ambientLight = dungeon.dimensionTypeRegistration().value().ambientLight();
+        helper.assertTrue(Math.abs(ambientLight - DungeonAtmosphereConfig.AMBIENT_LIGHT) < 0.0001F,
+                "Dungeon ambient_light must match the approved 0.02 dark-room setting.");
+        helper.assertTrue(DungeonAtmosphereConfig.FOG_COLOR_GREEN > DungeonAtmosphereConfig.FOG_COLOR_RED
+                        && DungeonAtmosphereConfig.FOG_COLOR_GREEN > DungeonAtmosphereConfig.FOG_COLOR_BLUE
+                        && DungeonAtmosphereConfig.FOG_COLOR_RED < 0.1F
+                        && DungeonAtmosphereConfig.FOG_COLOR_GREEN < 0.15F,
+                "The Dungeon fog must remain a dark green rather than neutral gray or bright green.");
+        helper.assertTrue(DungeonAtmosphereConfig.ENVIRONMENTAL_FOG_END == 80.0F
+                        && DungeonAtmosphereConfig.RENDER_DISTANCE_END == 80.0F
+                        && DungeonAtmosphereConfig.SKY_END == 80.0F
+                        && DungeonAtmosphereConfig.CLOUD_END == 80.0F,
+                "Environmental, terrain, sky, and cloud fog must all end at approximately 80 blocks.");
+        helper.assertTrue(!DungeonAtmosphereService.usesPeriodicPulseForGameTest()
+                        && DungeonAtmosphereService.darknessDurationForGameTest() == Integer.MAX_VALUE,
+                "The atmosphere update must preserve the one-time long-lived Darkness application without periodic pulses.");
+        helper.succeed();
+    }
+
+    @GameTest
     public void dungeonMobSnapshotsAreReusedWithinTheSameServerTick(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         DungeonMobService.clearSnapshotCacheForGameTest(level);
