@@ -73,7 +73,7 @@ public final class DungeonRecoveryService {
 
         DungeonRecoverySavedData saved = DungeonRecoverySavedData.get(level);
         saved.addRecoveryItems(player.getUUID(), captured);
-        for (int slot = 0; slot < mainInventorySlots; slot++) {
+        for (int slot = 0; slot < inventory.getContainerSize(); slot++) {
             if (!inventory.getItem(slot).isEmpty()) inventory.setItem(slot, ItemStack.EMPTY);
         }
         for (EquipmentSlot slot : equipmentSlots) player.setItemSlot(slot, ItemStack.EMPTY);

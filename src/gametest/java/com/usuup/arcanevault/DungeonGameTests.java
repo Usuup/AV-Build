@@ -853,6 +853,8 @@ public final class DungeonGameTests {
         ServerLevel dungeon = helper.getLevel();
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         UUID owner = player.getUUID();
+        BlockPos playerDeathPos = helper.absolutePos(new BlockPos(1, 2, 1));
+        player.setPos(playerDeathPos.getX() + 0.5D, playerDeathPos.getY(), playerDeathPos.getZ() + 0.5D);
         DungeonRecoveryService.beginGameTestCapture(dungeon);
         try {
         player.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
@@ -878,7 +880,7 @@ public final class DungeonGameTests {
                         && recovered.stream().anyMatch(stack -> stack.is(Items.SHIELD)),
                 "A real Dungeon death must preserve main inventory, equipped armor, and offhand contents.");
         boolean inventoryEmpty = true;
-        for (int slot = 0; slot < Math.min(36, player.getInventory().getContainerSize()); slot++) {
+        for (int slot = 0; slot < player.getInventory().getContainerSize(); slot++) {
             if (!player.getInventory().getItem(slot).isEmpty()) inventoryEmpty = false;
         }
         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST,
@@ -887,9 +889,13 @@ public final class DungeonGameTests {
         }
         helper.assertTrue(inventoryEmpty,
                 "Captured items must be removed before vanilla death drops can duplicate them.");
-        helper.assertTrue(dungeon.getEntitiesOfClass(ItemEntity.class,
-                        player.getBoundingBox().inflate(4.0D), ItemEntity::isAlive).isEmpty(),
-                "Captured Dungeon inventory must not spill as loose item entities at the death location.");
+        AABB deathArea = player.getBoundingBox().inflate(4.0D);
+        int itemEntitiesBeforeVanillaDrop = dungeon.getEntitiesOfClass(ItemEntity.class, deathArea, ItemEntity::isAlive).size();
+        ((com.usuup.arcanevault.mixin.LivingEntityTotemProtectionInvoker) (Object) player)
+                .arcanevault$invokeDropAllDeathLoot(dungeon, dungeon.damageSources().generic());
+        int itemEntitiesAfterVanillaDrop = dungeon.getEntitiesOfClass(ItemEntity.class, deathArea, ItemEntity::isAlive).size();
+        helper.assertTrue(itemEntitiesAfterVanillaDrop == itemEntitiesBeforeVanillaDrop,
+                "Vanilla's real death-drop routine must not create loose items after Recovery Chest capture.");
 
         DungeonSavedData.get(dungeon).markSpawnRoomInitialized();
         ServerPlayer protectedPlayer = helper.makeMockServerPlayerInLevel();
@@ -1435,6 +1441,16 @@ public final class DungeonGameTests {
                         + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
 
         helper.runAfterDelay(39, () -> {
+            Mob activeGuardTarget = EntityTypes.SPIDER.spawn(level, pos.offset(0, 0, 1),
+                    net.minecraft.world.entity.EntitySpawnReason.EVENT);
+            helper.assertTrue(activeGuardTarget != null, "The active guard target must be present at the blocking check.");
+            DungeonMobService.unmarkDungeonMobForGameTest(activeGuardTarget);
+            activeGuardTarget.setNoAi(true);
+            activeGuardTarget.setPersistenceRequired();
+            activeGuardTarget.setNoGravity(true);
+            activeGuardTarget.setHealth(10000.0F);
+            activeGuardTarget.setPos(pos.getX() + 1.5D, pos.getY(), pos.getZ() + 0.5D);
+            zombie.setTarget(activeGuardTarget);
             DungeonMobService.tickShieldGuardForGameTest(zombie);
             helper.assertTrue(zombie.isBlocking() && zombie.getUseItem().is(Items.SHIELD),
                     "The Shield must become an active block during its two-second guard window: "
