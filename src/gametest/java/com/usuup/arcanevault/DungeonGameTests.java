@@ -714,8 +714,8 @@ public final class DungeonGameTests {
         int spawned = DungeonMobService.spawnMobWithCopiesForGameTest(
                 level, RandomSource.create(77123L), player, EntityTypes.ZOMBIE, 2);
         List<Mob> copies = DungeonMobService.snapshotDungeonMobsForGameTest(level);
-        helper.assertTrue(spawned == 3 && copies.size() == 3,
-                "A base Dungeon mob may create exactly two additional copies when all three eligible rooms have capacity. spawned="
+        helper.assertTrue(spawned == 2 && copies.size() == 2,
+                "The per-tick spawn budget must cap a base Dungeon mob at two copies in this tick. spawned="
                         + spawned + ", tracked=" + copies.size() + ", rooms="
                         + DungeonMobService.relocationDebugForGameTest(level, copies.isEmpty() ? null : copies.get(0), List.of(player)));
         helper.assertTrue(copies.stream().allMatch(mob -> mob.isAlive()
@@ -884,7 +884,7 @@ public final class DungeonGameTests {
                         && DungeonProgressionService.pointsRequiredForDepthForGameTest(10) == 102,
                 "Depth Point requirements must follow the approved increasing curve.");
         String label = DungeonProgressionService.formatHudForGameTest(4, 9, 65.0D, 1.0D);
-        helper.assertTrue(label.equals("Depth 4 | Depth Points to Next Depth: 9/26")
+        helper.assertTrue(label.equals("Depth 4 | Depth Points: 9/26")
                         && !label.contains("Distance") && !label.contains("Blocks"),
                 "Dungeon progression presentation must omit all travel-distance and block counters.");
         helper.assertTrue(data.setDepthMultiplier(id, 2.0D) && data.getDepthMultiplier(id) == 2.0D,
@@ -931,7 +931,7 @@ public final class DungeonGameTests {
         DungeonProgressionService.updateHudForGameTest(player, 10);
         helper.assertTrue(DungeonProgressionService.shownDepthForGameTest(id) == 10
                         && DungeonProgressionService.hasBossBarForGameTest(id)
-                        && DungeonProgressionService.shownHudForGameTest(id).startsWith("UnboundDungeon | Depth 10 |"),
+                        && DungeonProgressionService.shownHudForGameTest(id).startsWith("Depth 10 |"),
                 "The Dungeon Boss Bar must refresh this player's Depth independently.");
         DungeonProgressionService.onDisconnect(player);
         helper.assertTrue(!DungeonProgressionService.hasBossBarForGameTest(id),

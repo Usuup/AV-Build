@@ -3796,3 +3796,8 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Safe Room belum memiliki region/koordinat terdaftar pada source A100; jangan mengarang batasnya. FPS masih perlu diverifikasi langsung di client karena GameTests server tidak mengukur frame time.
 5. **Pencegahan**
    - Uji HUD dan crosshair fallback secara visual. Semua spawn harus menghormati Checking dan protected region. Hindari query/raycast per render frame. Setiap perubahan armor harus diuji dengan gear endgame.
+
+
+### A101 test follow-up — reduced mob spawn budget and concise Boss Bar
+- The approved A101 per-tick spawn budget is two mobs; update the multiplexing GameTest to assert the new cap rather than the previous three-room same-tick maximum.
+- The Boss Bar now uses the concise `Depth Points:` label and omits the `UnboundDungeon` prefix; keep all format assertions aligned with the user-visible title.
