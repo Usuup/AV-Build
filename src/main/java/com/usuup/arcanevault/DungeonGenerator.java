@@ -62,6 +62,30 @@ public final class DungeonGenerator {
 
     private record RoomOption(String path, int weight) { }
     private enum BookTarget { ARMOR, WEAPON, RANGED }
+    private static final List<String> NEW_SMALL_ROOM_TEMPLATES = List.of(
+            "crypt_room",
+            "forge_room",
+            "library_room",
+            "archive_room",
+            "alchemy_room",
+            "armory_room",
+            "greenhouse_room",
+            "mushroom_room",
+            "crystal_room",
+            "fountain_room",
+            "prison_room",
+            "watch_room",
+            "mine_room",
+            "redstone_room",
+            "shrine_room",
+            "workshop_room"
+    );
+    private static final List<String> NEW_LARGE_ROOM_TEMPLATES = List.of(
+            "grand_hall_room",
+            "barracks_room",
+            "library_hall_room",
+            "ritual_chamber_room"
+    );
     private static final List<RoomOption> SMALL_ROOMS = List.of(
             new RoomOption("normal_room", 60), new RoomOption("arch_room", 5),
             new RoomOption("house_room", 4), new RoomOption("ladder_room1", 2),
@@ -69,11 +93,31 @@ public final class DungeonGenerator {
             new RoomOption("ladder_room4", 2), new RoomOption("pillar_room", 4),
             new RoomOption("supply_room1", 2), new RoomOption("supply_room2", 2),
             new RoomOption("supply_room3", 2), new RoomOption("tree_room", 2),
-            new RoomOption("well_room", 3)
+            new RoomOption("well_room", 3),
+            new RoomOption("crypt_room", 0),
+            new RoomOption("forge_room", 0),
+            new RoomOption("library_room", 0),
+            new RoomOption("archive_room", 0),
+            new RoomOption("alchemy_room", 0),
+            new RoomOption("armory_room", 0),
+            new RoomOption("greenhouse_room", 0),
+            new RoomOption("mushroom_room", 0),
+            new RoomOption("crystal_room", 0),
+            new RoomOption("fountain_room", 0),
+            new RoomOption("prison_room", 0),
+            new RoomOption("watch_room", 0),
+            new RoomOption("mine_room", 0),
+            new RoomOption("redstone_room", 0),
+            new RoomOption("shrine_room", 0),
+            new RoomOption("workshop_room", 0)
     );
     private static final List<RoomOption> LARGE_ROOMS = List.of(
             new RoomOption("execution_room", 1), new RoomOption("market_room", 0),
-            new RoomOption("meeting_room", 1)
+            new RoomOption("meeting_room", 1),
+            new RoomOption("grand_hall_room", 0),
+            new RoomOption("barracks_room", 0),
+            new RoomOption("library_hall_room", 0),
+            new RoomOption("ritual_chamber_room", 0)
     );
 
     private DungeonGenerator() { }
@@ -394,6 +438,32 @@ public final class DungeonGenerator {
 
     private static Identifier roomId(String size, String room) {
         return Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon/" + size + "/" + room);
+    }
+
+    static List<String> newRoomTemplateProblemsForGameTest(ServerLevel level) {
+        StructureTemplateManager manager = level.getServer().getStructureTemplateManager();
+        List<String> problems = new ArrayList<>();
+        for (String name : NEW_SMALL_ROOM_TEMPLATES) {
+            StructureTemplate template = manager.get(roomId("9x9x9", name)).orElse(null);
+            if (template == null) problems.add(name + " missing");
+            else if (template.getSize().getX() != CELL_SIZE || template.getSize().getY() != ROOM_HEIGHT
+                    || template.getSize().getZ() != CELL_SIZE) problems.add(name + " has size " + template.getSize());
+        }
+        for (String name : NEW_LARGE_ROOM_TEMPLATES) {
+            StructureTemplate template = manager.get(roomId("18x9x18", name)).orElse(null);
+            if (template == null) problems.add(name + " missing");
+            else if (template.getSize().getX() != LARGE_SIZE || template.getSize().getY() != ROOM_HEIGHT
+                    || template.getSize().getZ() != LARGE_SIZE) problems.add(name + " has size " + template.getSize());
+        }
+        return List.copyOf(problems);
+    }
+
+    static boolean newRoomTemplatesAreRegisteredWithZeroWeightForGameTest() {
+        return NEW_SMALL_ROOM_TEMPLATES.size() == 16 && NEW_LARGE_ROOM_TEMPLATES.size() == 4
+                && NEW_SMALL_ROOM_TEMPLATES.stream().allMatch(name -> SMALL_ROOMS.stream()
+                    .anyMatch(room -> room.path().equals(name) && room.weight() == 0))
+                && NEW_LARGE_ROOM_TEMPLATES.stream().allMatch(name -> LARGE_ROOMS.stream()
+                    .anyMatch(room -> room.path().equals(name) && room.weight() == 0));
     }
 
     private static int fillContainer(ServerLevel level, Container container, BlockPos pos, RandomSource random,

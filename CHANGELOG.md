@@ -1,3 +1,11 @@
+## 3.0.0-A82 — 20 additional UnboundDungeon room templates (28 December 2026)
+
+- Add 16 new authored 9×9×9 small-room NBT templates and 4 new authored 18×9×18 large-room NBT templates.
+- Preserve all 16 original room-template NBT files byte-for-byte.
+- Give every new template authored cardinal door openings, room shell/floor/ceiling, themed interior details, and intentional loot containers.
+- Register all 20 new templates in the generator with zero selection weight; existing room probabilities and the 8% Large Room roll remain unchanged until the separate spawn-weight task.
+- Add GameTest coverage for template loading, exact footprints, and zero-weight registration.
+
 ## 3.0.0-A81 — UnboundDungeon mob and reset performance pass (28 December 2026)
 
 - Replace per-player 64-block mob queries and whole-level `getAllEntities()` snapshots with a server-side registry of loaded, tagged Dungeon mobs maintained by Fabric entity load/unload events.

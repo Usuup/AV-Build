@@ -1046,6 +1046,16 @@ public final class DungeonGameTests {
     }
 
     @GameTest
+    public void dungeonTwentyNewRoomTemplatesLoadWithCorrectFootprints(GameTestHelper helper) {
+        List<String> problems = DungeonGenerator.newRoomTemplateProblemsForGameTest(helper.getLevel());
+        helper.assertTrue(problems.isEmpty()
+                        && DungeonGenerator.newRoomTemplatesAreRegisteredWithZeroWeightForGameTest(),
+                "All 20 added room templates must load at their authored 9x9x9 / 18x9x18 sizes and remain unweighted until the dedicated spawn-weight task: "
+                        + problems);
+        helper.succeed();
+    }
+
+    @GameTest
     public void dungeonMobSnapshotsAreReusedWithinTheSameServerTick(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         DungeonMobService.clearSnapshotCacheForGameTest(level);

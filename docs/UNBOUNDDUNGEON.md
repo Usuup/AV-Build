@@ -1030,3 +1030,13 @@ Before implementation is declared complete, automated and runtime tests must ver
 - Player.dropEquipment(ServerLevel) is intercepted at the committed death-drop stage, after vanilla's totem protection decision. Only survival players dying in the Dungeon are captured; keepInventory, Creative, and Spectator semantics remain vanilla.
 - Recovery storage is keyed by player UUID, appends repeated deaths, and retains overflow beyond the 54 visible slots. A full inventory cannot consume or delete a stack that did not fit.
 - GameTests cover a real Dungeon death, equipment/offhand capture, no loose death drops, personal isolation, overflow, full-inventory transfer, and reset persistence.
+
+## 36. Implementation notes — A82: 20 additional room templates
+
+- Added 16 new 9×9×9 small-room templates: Crypt, Forge, Library, Archive, Alchemy, Armory, Greenhouse, Mushroom, Crystal, Fountain, Prison, Watch, Mine, Redstone, Shrine, and Workshop.
+- Added 4 new 18×9×18 large-room templates: Grand Hall, Barracks, Library Hall, and Ritual Chamber.
+- All 20 templates use authored three-wide, three-high cardinal openings. Large rooms provide two aligned openings per side to connect to the surrounding 9×9 grid.
+- Each template includes its own room shell, floor/ceiling palette, themed interior features, and intentionally placed chest/barrel loot containers. The generator continues to populate those containers through its existing loot pass.
+- All 16 original templates remain byte-for-byte unchanged. The new templates are registered in the weighted pools at weight zero so the existing room distribution remains unchanged in A82. The dedicated spawn-weight task will assign their approved selection weights.
+- New GameTest `dungeonTwentyNewRoomTemplatesLoadWithCorrectFootprints` checks all 20 resources load with the exact expected footprints and are present in their pools with zero weight.
+- A82 does not change the 9×9 grid, 18×18 group footprint, 8% Large Room chance, room population limits, spawn caps, or mob roster. The later vertical-room task remains responsible for 27-block room support.
