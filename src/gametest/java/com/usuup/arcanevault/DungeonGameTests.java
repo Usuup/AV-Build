@@ -866,7 +866,6 @@ public final class DungeonGameTests {
         player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
         player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
         player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
-        player.setHealth(0.0F);
         player.die(dungeon.damageSources().generic());
         helper.assertTrue(player.isDeadOrDying(),
                 "The mock player must enter the vanilla death path before inventory capture.");
@@ -1384,10 +1383,13 @@ public final class DungeonGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
         ServerPlayer attacker = helper.makeMockServerPlayerInLevel();
-        ServerPlayer guardTarget = helper.makeMockServerPlayerInLevel();
+        var guardTarget = EntityTypes.ARMOR_STAND.spawn(level, pos.offset(0, 0, 1),
+                net.minecraft.world.entity.EntitySpawnReason.EVENT);
         Mob zombie = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
         helper.assertTrue(zombie != null && guardTarget != null,
-                "The resilient Zombie and persistent player target must be available.");
+                "The resilient Zombie and persistent guard target must be available.");
+        guardTarget.setNoGravity(true);
+        guardTarget.setMarker(true);
         guardTarget.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
         attacker.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
         DungeonMobService.applyTraitForGameTest(zombie, "RESILIENT");
