@@ -53,7 +53,7 @@ public final class DungeonService {
             for (ServerPlayer candidate : dungeonLevel.players()) {
                 UUID candidateId = candidate.getUUID();
                 if (!CHECKING_PLAYERS.containsKey(candidateId) && !saved.hasReturnLocation(candidateId)) {
-                    BlockPos fallback = overworld.getSharedSpawnPos();
+                    BlockPos fallback = overworld.getRespawnData().pos();
                     saved.putReturnLocation(candidateId, new DungeonSavedData.ReturnLocation(
                             overworld.dimension().identifier().toString(), fallback.getX() + 0.5D,
                             fallback.getY(), fallback.getZ() + 0.5D, candidate.getYRot(), candidate.getXRot()));
