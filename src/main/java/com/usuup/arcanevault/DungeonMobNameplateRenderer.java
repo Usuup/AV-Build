@@ -18,6 +18,7 @@ import java.util.UUID;
 
 /** Cached Named Loot-style Dungeon labels; entity queries and occlusion raycasts run off the render frame. */
 public final class DungeonMobNameplateRenderer {
+    // A101: keep entity queries and visibility raycasts bounded to client ticks, not render frames.
     private static final int REFRESH_INTERVAL_TICKS = 4;
     private static final int MAX_VISIBLE_NAMEPLATES = 12;
     private static final double MAX_NAMEPLATE_RANGE = 48.0D;
