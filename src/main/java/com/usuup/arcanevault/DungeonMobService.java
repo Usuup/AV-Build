@@ -1109,6 +1109,51 @@ public final class DungeonMobService {
         return relocateOutsideProtectedSafeZone(mob, players);
     }
 
+    static String relocationDebugForGameTest(ServerLevel level, Mob mob, List<ServerPlayer> players) {
+        if (level == null || mob == null) return "missing level/mob";
+        List<ServerPlayer> active = players == null ? List.of() : players;
+        ServerPlayer nearest = active.stream().filter(player -> player.isAlive() && player.level() == level)
+                .min(Comparator.comparingDouble(player -> player.distanceToSqr(mob))).orElse(null);
+        int anchorX = nearest == null ? 0 : Math.floorDiv(
+                nearest.blockPosition().getX() - DungeonGenerator.GRID_ORIGIN.getX() + DungeonGenerator.CELL_SIZE / 2,
+                DungeonGenerator.CELL_SIZE);
+        int anchorZ = nearest == null ? 0 : Math.floorDiv(
+                nearest.blockPosition().getZ() - DungeonGenerator.GRID_ORIGIN.getZ() + DungeonGenerator.CELL_SIZE / 2,
+                DungeonGenerator.CELL_SIZE);
+        DungeonSavedData saved = DungeonSavedData.get(level);
+        StringBuilder result = new StringBuilder("inside=").append(isInsideProtectedSafeZone(mob, active))
+                .append(", anchor=").append(anchorX).append(',').append(anchorZ)
+                .append(", session=").append(saved.sessionId());
+        List<Mob> existing = new ArrayList<>(snapshotDungeonMobs(level));
+        existing.remove(mob);
+        for (int dx = -SPAWN_SEARCH_RADIUS; dx <= SPAWN_SEARCH_RADIUS; dx++) {
+            for (int dz = -SPAWN_SEARCH_RADIUS; dz <= SPAWN_SEARCH_RADIUS; dz++) {
+                int cap = localRoomCap(dx, dz);
+                if (cap <= 0) continue;
+                int cellX = anchorX + dx, cellZ = anchorZ + dz;
+                BlockPos origin = DungeonGenerator.cellOrigin(DungeonGenerator.GRID_ORIGIN, cellX, cellZ);
+                BlockPos feet = origin.offset(1, 1, 1);
+                boolean stamped = saved.cellStamp(cellX, cellZ) == saved.sessionId();
+                boolean loaded = DungeonGenerator.allChunksLoaded(level,
+                        Math.floorDiv(cellX, 2) * 2, Math.floorDiv(cellZ, 2) * 2);
+                boolean outsideSpawn = feet.distToCenterSqr(0.5D,
+                        DungeonGenerator.GRID_ORIGIN.getY() + 1.0D, 0.5D)
+                        >= (double) SAFE_PLAYER_DISTANCE * SAFE_PLAYER_DISTANCE;
+                boolean outsidePlayer = active.stream().noneMatch(player ->
+                        player.distanceToSqr(feet.getX() + 0.5D, feet.getY(), feet.getZ() + 0.5D)
+                                < (double) SAFE_PLAYER_DISTANCE * SAFE_PLAYER_DISTANCE);
+                result.append(" [").append(cellX).append(',').append(cellZ)
+                        .append(" stamp=").append(stamped).append(" loaded=").append(loaded)
+                        .append(" static=").append(DungeonGenerator.isStaticSpawnRoomPosition(origin))
+                        .append(" footing=").append(isSafeFooting(level, feet))
+                        .append(" spawnSafe=").append(outsideSpawn).append(" playerSafe=").append(outsidePlayer)
+                        .append(" count=").append(countMobsInRoom(existing, origin, DungeonGenerator.CELL_SIZE))
+                        .append('/').append(cap).append(']');
+            }
+        }
+        return result.toString();
+    }
+
     private static Set<Mob> trackedDungeonMobs(ServerLevel level) {
         return TRACKED_DUNGEON_MOBS.computeIfAbsent(level, ignored -> new HashSet<>());
     }

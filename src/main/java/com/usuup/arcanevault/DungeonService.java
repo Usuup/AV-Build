@@ -127,6 +127,10 @@ public final class DungeonService {
     static long checkingDeadlineForGameTest(ServerPlayer player) {
         return player == null ? -1L : CHECKING_PLAYERS.getOrDefault(player.getUUID(), -1L);
     }
+    static long rawCheckingRemainingTicksForGameTest(ServerPlayer player, ServerLevel level) {
+        Long deadline = player == null ? null : CHECKING_PLAYERS.get(player.getUUID());
+        return deadline == null || level == null ? Long.MIN_VALUE : deadline - level.getGameTime();
+    }
     static void tickCheckingPlayerForGameTest(ServerPlayer player, ServerLevel dungeon) {
         tickCheckingPlayer(player, dungeon);
     }

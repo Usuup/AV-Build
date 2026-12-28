@@ -714,7 +714,9 @@ public final class DungeonGameTests {
                 level, RandomSource.create(77123L), player, EntityTypes.ZOMBIE, 2);
         List<Mob> copies = DungeonMobService.snapshotDungeonMobsForGameTest(level);
         helper.assertTrue(spawned == 3 && copies.size() == 3,
-                "A base Dungeon mob may create exactly two additional copies when all three eligible rooms have capacity.");
+                "A base Dungeon mob may create exactly two additional copies when all three eligible rooms have capacity. spawned="
+                        + spawned + ", tracked=" + copies.size() + ", rooms="
+                        + DungeonMobService.relocationDebugForGameTest(level, copies.isEmpty() ? null : copies.get(0), List.of(player)));
         helper.assertTrue(copies.stream().allMatch(mob -> mob.isAlive()
                         && DungeonMobService.isManagedDungeonMob(mob)
                         && DungeonMobService.mobLevelForGameTest(mob) > 0
@@ -1205,7 +1207,9 @@ public final class DungeonGameTests {
         helper.runAfterDelay(599, () -> {
             DungeonService.tickCheckingPlayerForGameTest(player, level);
             helper.assertTrue(DungeonService.isChecking(player),
-                    "The player must remain in Checking until the full 600 ticks have elapsed.");
+                    "The player must remain in Checking until the full 600 ticks have elapsed. now="
+                            + level.getGameTime() + ", deadline=" + DungeonService.checkingDeadlineForGameTest(player)
+                            + ", remaining=" + DungeonService.rawCheckingRemainingTicksForGameTest(player, level));
             helper.assertTrue(chest.getItem(0).is(Items.DIAMOND),
                     "Checking must not clear or replace existing spawn-room container contents.");
             helper.assertTrue(DungeonGenerationQueue.isActiveForGameTest(level),
@@ -1315,7 +1319,9 @@ public final class DungeonGameTests {
 
         helper.assertTrue(DungeonMobService.relocateIfInsideProtectedSafeZoneForGameTest(nearPlayer, List.of(player))
                         && DungeonMobService.relocateIfInsideProtectedSafeZoneForGameTest(nearSpawn, List.of(player)),
-                "Managed mobs inside player/spawn protection must be relocated into valid loaded rooms.");
+                "Managed mobs inside player/spawn protection must be relocated into valid loaded rooms. nearPlayer="
+                        + DungeonMobService.relocationDebugForGameTest(level, nearPlayer, List.of(player))
+                        + "; nearSpawn=" + DungeonMobService.relocationDebugForGameTest(level, nearSpawn, List.of(player)));
         helper.assertTrue(nearPlayer.isAlive() && nearSpawn.isAlive()
                         && DungeonMobService.isManagedDungeonMob(nearPlayer)
                         && DungeonMobService.isManagedDungeonMob(nearSpawn)
@@ -1343,7 +1349,8 @@ public final class DungeonGameTests {
         DungeonMobService.markDungeonMobForGameTest(spawnMob);
         helper.assertTrue(DungeonMobService.auditInitialSpawnAreaForGameTest(level)
                         && spawnMob.isAlive() && DungeonMobService.isManagedDungeonMob(spawnMob),
-                "The spawn audit must relocate managed mobs rather than discarding them.");
+                "The spawn audit must relocate managed mobs rather than discarding them. "
+                        + DungeonMobService.relocationDebugForGameTest(level, spawnMob, List.of()));
         helper.assertTrue(chest.getItem(0).is(Items.DIAMOND),
                 "Safe Spawn validation must never clear authored room containers or loot.");
         helper.succeed();
