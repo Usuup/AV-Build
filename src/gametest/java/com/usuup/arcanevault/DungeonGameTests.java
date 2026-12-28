@@ -1460,11 +1460,16 @@ public final class DungeonGameTests {
                     "The Shield must become an active block during its two-second guard window: "
                             + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));
             float healthBefore = zombie.getHealth();
+            attacker.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            attacker.getAbilities().instabuild = false;
+            attacker.getAbilities().invulnerable = false;
             attacker.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_AXE));
-            zombie.hurtServer(level, level.damageSources().playerAttack(attacker), 5.0F);
-            helper.assertTrue(zombie.getHealth() == healthBefore && !zombie.isUsingItem(),
+            boolean damageAccepted = zombie.hurtServer(level, level.damageSources().playerAttack(attacker), 5.0F);
+            float healthAfterAxe = zombie.getHealth();
+            helper.assertTrue(healthAfterAxe == healthBefore && !zombie.isUsingItem(),
                     "A frontal axe hit must be blocked and then disable the Shield guard: "
                             + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie)
+                            + ", damageAccepted=" + damageAccepted + ", health=" + healthBefore + "->" + healthAfterAxe
                             + ", attackerPos=" + attacker.position() + ", mobPos=" + zombie.position());
             DungeonMobService.tickShieldGuardForGameTest(zombie);
             helper.assertTrue(!zombie.isUsingItem(),
