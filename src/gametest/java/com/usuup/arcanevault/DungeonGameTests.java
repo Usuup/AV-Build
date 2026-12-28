@@ -866,9 +866,10 @@ public final class DungeonGameTests {
         player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.DIAMOND_SWORD));
         player.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET));
         player.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
-        player.die(dungeon.damageSources().generic());
-        helper.assertTrue(player.isDeadOrDying(),
-                "The mock player must enter the vanilla death path before inventory capture.");
+        player.setHealth(1.0F);
+        boolean deathApplied = player.hurtServer(dungeon, dungeon.damageSources().generic(), 100.0F);
+        helper.assertTrue(deathApplied && player.isDeadOrDying(),
+                "The mock player must enter the normal lethal-damage path before inventory capture.");
 
         List<ItemStack> recovered = DungeonRecoverySavedData.get(dungeon).getRecoveryItems(owner);
         helper.assertTrue(recovered.stream().anyMatch(stack -> stack.is(Items.DIAMOND) && stack.getCount() == 7)
@@ -1383,11 +1384,13 @@ public final class DungeonGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos pos = helper.absolutePos(new BlockPos(4, 2, 4));
         ServerPlayer attacker = helper.makeMockServerPlayerInLevel();
-        var guardTarget = EntityTypes.ARMOR_STAND.spawn(level, pos.offset(0, 0, 1),
+        Mob guardTarget = EntityTypes.IRON_GOLEM.spawn(level, pos.offset(0, 0, 1),
                 net.minecraft.world.entity.EntitySpawnReason.EVENT);
         Mob zombie = EntityTypes.ZOMBIE.spawn(level, pos, net.minecraft.world.entity.EntitySpawnReason.EVENT);
         helper.assertTrue(zombie != null && guardTarget != null,
-                "The resilient Zombie and persistent guard target must be available.");
+                "The resilient Zombie and durable guard target must be available.");
+        guardTarget.setNoAi(true);
+        guardTarget.setPersistenceRequired();
         guardTarget.setNoGravity(true);
         guardTarget.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
         attacker.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
