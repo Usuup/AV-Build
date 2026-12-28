@@ -3608,3 +3608,125 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 
 6. **Pencegahan**
    - For behavior delegated to vanilla AI, test the actual vanilla action callback separately from scheduler timing when the latter is nondeterministic in GameTest.
+
+
+## AV-095 — Force the vertical-room GameTest fixture before the Large Room roll — Kesalahan ke-AV-095 — 28/12/2026
+
+1. **Gejala**
+   - A84's release GameTest failed because the dedicated 27-block vertical-room fixture did not always produce a vertical room; the normal 8% Large Room roll could replace the expected four-cell small-room group.
+
+2. **Akar masalah**
+   - The test-only forced room name was applied only after the probabilistic Large Room selection. The fixture therefore still depended on production randomness before reaching its forced selection branch.
+
+3. **Perbaikan**
+   - When forcedVerticalRoomName is supplied by the dedicated GameTest builder, bypass the Large Room roll and force the small-room branch. Normal production builders retain the approved 8% Large Room probability unchanged.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 builds and GameTests. Confirm the 27-block vertical-room reset test and the weighted room-variant tests pass in both profiles.
+
+5. **Hasil aktual**
+   - Fixed in source commit eaf0e98c8ba203c27c2a33a0d243bf9353331569; AV-Build Build #1688 and GameTest #1534 passed in both profiles.
+
+6. **Pencegahan**
+   - A deterministic test fixture must bypass earlier random branches that can replace its requested scenario; do not assume a later forced-choice branch guarantees the final fixture if a prior probabilistic selection can short-circuit it.
+
+
+## AV-096 — Iterate a stable mob snapshot while enforcing the Dungeon safe zone — Kesalahan ke-AV-096 — 28/12/2026
+
+1. **Gejala**
+   - A85 GameTest failed with ConcurrentModificationException when the permanent/player safe-zone tick discarded a tracked mob.
+
+2. **Akar masalah**
+   - The mob loop iterated the same mutable list held by the per-tick snapshot cache. The entity-unload callback removed the discarded mob from that cached list during iteration.
+
+3. **Perbaikan**
+   - Iterate a defensive ArrayList copy of the cached mob snapshot. Keep the tracked set and cache lifecycle unchanged.
+
+4. **Verifikasi wajib**
+   - Run both release and test-100 GameTests. The continuous safe-zone test must remove both protected mobs and leave the outer-room mob alive without collection mutation errors.
+
+5. **Hasil aktual**
+   - Resolved in source commit dff189ff127a958a542f3c350a38a747dcb36588; AV-Build Build #1690 and GameTest #1536 passed, with 340/340 tests in both profiles.
+
+6. **Pencegahan**
+   - Any gameplay loop that may discard/untrack entities must iterate a stable copy when lifecycle callbacks can mutate the backing collection.
+
+## Rangkuman & Hubungan Antar-Kesalahan — ArcaneVault 3.0.0 Dungeon A85
+
+- **AV-095 ↔ AV-027:** deterministic fixtures must bypass earlier random branches without changing production weights.
+- **AV-096 ↔ AV-065:** cleanup paths must use stable snapshots when entity discard callbacks can mutate tracked registries.
+- **General lesson:** keep deterministic test setup separate from production randomness, and never mutate a cached collection while iterating it.
+
+
+## AV-097 — Detect unloaded GameTest chunks from live state — Kesalahan ke-AV-097 — 28/12/2026
+
+1. **Gejala**
+   - A86's release and test-100 GameTests both failed because the fixture expected the group at cell 20,20 to be unloaded, but the test server had already loaded its complete chunk footprint.
+
+2. **Akar masalah**
+   - The test assumed chunk availability from a hard-coded coordinate. GameTest's loaded region can differ between environments and profiles, so the same coordinates are not a reliable unloaded-chunk fixture.
+
+3. **Perbaikan**
+   - Search the player's in-range room anchors and select one whose complete footprint is actually unloaded according to DungeonGenerator.allChunksLoaded. Keep that group pending and assert it is not force-loaded or treated as ready work.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests. Confirm the loaded stale group is rebuilt, the selected unloaded group remains queued, and Checking can complete without force-loading it.
+
+5. **Hasil aktual**
+   - Fixed in source commit 663ae48011e30346cf272c21133a03baf4e9d775; AV-Build Build #1692 and GameTest #1538 passed, with 341/341 tests in both profiles.
+
+6. **Pencegahan**
+   - Never infer loaded/unloaded state from coordinates. Query the current chunk source and choose a fixture from the live state under test.
+
+## Rangkuman & Hubungan Antar-Kesalahan — ArcaneVault 3.0.0 Dungeon A86
+
+- **AV-097 ↔ AV-026 / AV-091:** target-version and environment-specific behavior must be verified from the actual runtime, not inferred from assumed coordinates or package layouts.
+- **AV-097 ↔ AV-028:** a test fixture must prove that its intended precondition is true before asserting behavior that depends on it.
+- **General lesson:** use the runtime chunk source to select unloaded fixtures; never hard-code a coordinate and assume it is outside the loaded area.
+
+
+## AV-098 — Validate dimension type resources without requiring a loaded dimension — Kesalahan ke-AV-098 — 28/12/2026
+
+1. **Gejala**
+   - A88's atmosphere GameTest failed in both profiles because the GameTest server did not instantiate the custom Dungeon ServerLevel, even though the dimension type resource was present.
+
+2. **Akar masalah**
+   - The test assumed that a registered dimension always has a loaded ServerLevel in the GameTest world. Resource registration and dimension-level instantiation are separate lifecycle steps.
+
+3. **Perbaikan**
+   - Read the packaged data/arcanevault/dimension_type/dungeon.json resource from the classpath and validate its ambient_light value directly. Keep fog values in the shared atmosphere config.
+
+4. **Verifikasi wajib**
+   - Run release and test-100 GameTests. Confirm both profiles read ambient_light=0.02 from the actual datapack resource and validate the 80-block dark-green fog profile.
+
+5. **Hasil aktual**
+   - Test now reads the registered dimension type resource without requiring the Dungeon world to be loaded; AV-Build re-verification is pending.
+
+6. **Pencegahan**
+   - When testing data-driven dimension configuration, validate the resource/registry directly instead of assuming the target dimension has been instantiated in the test world.
+
+
+## AV-099 — GameTest shared-level fixture contamination and mock-player lifecycle — 28/12/2026
+
+1. **Gejala**
+   - A97 GameTest run failed in multiplexing and both Safe Zone relocation tests: rooms that the fixture had prepared were already at their local mob caps, and the tracked snapshot contained entities from earlier test fixtures.
+   - The exact-600-tick Checking test found its deadline missing before its final assertion.
+
+2. **Akar masalah**
+   - GameTests execute against a shared ServerLevel. The three mob tests assumed an empty managed-mob registry but did not clear entities tracked by earlier fixtures. Room-cap checks and safe relocation therefore operated on contaminated state rather than the fixture's intended starting state.
+   - makeMockServerPlayerInLevel() creates a test player that is not registered in the real PlayerList. The production server-tick disconnect cleanup correctly removes Checking state for UUIDs absent from that list, but it also removed the mock fixture while its test was deliberately advancing the timer.
+
+3. **Perbaikan**
+   - Clear managed Dungeon mobs at the start of the multiplexing and Safe Zone GameTests, matching the existing isolation pattern used by the approved mob-roster test.
+   - Mark players created through beginCheckingForGameTest as test fixtures. The production PlayerList cleanup skips only these explicitly marked mock UUIDs; the test helper removes the marker when the 600-tick Checking state is released.
+   - Keep production relocation rules, 24-block protection, room caps, and real-player disconnect cleanup unchanged.
+
+4. **Verifikasi wajib**
+   - Run release Build and both release/test-100 GameTest profiles. Confirm the three prepared rooms each receive at most one copy, Safe Zone mobs are relocated without discard, the spawn audit preserves containers, and Checking remains active through tick 599 and releases on tick 600.
+
+5. **Hasil aktual**
+   - Fix prepared in source version 3.0.0-A98. CI verification is pending until the mirrored AV-Build workflows complete.
+
+6. **Pencegahan**
+   - Every GameTest using shared static registries, tracked entity sets, caches, or world state must explicitly isolate or reset the state it depends on.
+   - Do not use real disconnect cleanup to manage mock test players; explicitly identify test fixtures and clean up their marker after the test-only lifecycle.

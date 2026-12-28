@@ -35,6 +35,8 @@ public final class DungeonService {
     private static final int MAX_DEPTH_ADD_AMOUNT = 1_000_000;
     private static final Map<UUID, Long> CHECKING_PLAYERS = new HashMap<>();
     private static final Map<UUID, BlockPos> CHECKING_SPAWNS = new HashMap<>();
+    // GameTest mock players are intentionally absent from the real PlayerList.
+    private static final Set<UUID> GAME_TEST_CHECKING_PLAYERS = new java.util.HashSet<>();
 
     private DungeonService() { }
 
@@ -65,6 +67,7 @@ public final class DungeonService {
             }
         }
         for (UUID id : new java.util.ArrayList<>(CHECKING_PLAYERS.keySet())) {
+            if (GAME_TEST_CHECKING_PLAYERS.contains(id)) continue;
             ServerPlayer player = server.getPlayerList().getPlayer(id);
             if (player == null || !player.isAlive()
                     || !player.level().dimension().equals(DungeonDimensions.DUNGEON)
@@ -115,6 +118,7 @@ public final class DungeonService {
     }
 
     static void beginCheckingForGameTest(ServerPlayer player, ServerLevel dungeon, BlockPos spawn) {
+        if (player != null) GAME_TEST_CHECKING_PLAYERS.add(player.getUUID());
         beginChecking(player, dungeon, spawn);
     }
 
@@ -133,6 +137,7 @@ public final class DungeonService {
     }
     static void tickCheckingPlayerForGameTest(ServerPlayer player, ServerLevel dungeon) {
         tickCheckingPlayer(player, dungeon);
+        if (player != null && !isChecking(player)) GAME_TEST_CHECKING_PLAYERS.remove(player.getUUID());
     }
 
     private static void beginChecking(ServerPlayer player, ServerLevel dungeon, BlockPos spawn) {

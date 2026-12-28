@@ -1044,3 +1044,11 @@
 
 - Corrected the Checking boundary so the full 600-tick window elapses before release, and made the 3×3 perimeter strict so positions exactly on the outer boundary are clamped.
 - Corrected safe-room mob placement to use the actual floor level rather than random vertical positions, preserving safe-footing validation for one-floor room templates.
+
+
+## 3.0.0-A98 — UnboundDungeon GameTest isolation and Checking timer verification
+
+- Isolated multiplexing and Safe Zone GameTests from managed mobs left by earlier fixtures, so room-cap and relocation assertions start from a known empty managed-mob registry.
+- Marked mock ServerPlayer fixtures used by Checking GameTests so the production disconnect cleanup does not mistake them for disconnected real players.
+- The 600-tick Checking test now exercises the full timer without its mock player being removed by the real PlayerList lifecycle.
+- No production mob-relocation, room-cap, or player disconnect behavior was weakened; the changes are limited to GameTest fixture isolation.

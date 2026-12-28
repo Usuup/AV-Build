@@ -704,6 +704,7 @@ public final class DungeonGameTests {
     @GameTest
     public void dungeonMobMultiplexingCreatesIndependentCopiesWithinAllCaps(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
+        DungeonMobService.clearDungeonMobsForGameTest(level);
         prepareRelocationRoom(level, -4, 0);
         prepareRelocationRoom(level, 0, 4);
         prepareRelocationRoom(level, 4, 0);
@@ -1306,6 +1307,7 @@ public final class DungeonGameTests {
     @GameTest
     public void dungeonSafeZoneRelocatesManagedMobsWithoutDiscardingThem(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
+        DungeonMobService.clearDungeonMobsForGameTest(level);
         prepareRelocationRoom(level, 4, 0);
         prepareRelocationRoom(level, 0, 4);
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
@@ -1338,6 +1340,7 @@ public final class DungeonGameTests {
     @GameTest
     public void dungeonSafeZoneAuditPreservesContainersAndRelocatesTaggedMobs(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
+        DungeonMobService.clearDungeonMobsForGameTest(level);
         prepareRelocationRoom(level, 4, 0);
         BlockPos chestPos = new BlockPos(2, 64, 2);
         level.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), 3);
