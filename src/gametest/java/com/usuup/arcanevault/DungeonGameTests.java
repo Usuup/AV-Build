@@ -1389,7 +1389,6 @@ public final class DungeonGameTests {
         helper.assertTrue(zombie != null && guardTarget != null,
                 "The resilient Zombie and persistent guard target must be available.");
         guardTarget.setNoGravity(true);
-        guardTarget.setMarker(true);
         guardTarget.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
         attacker.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 1.5D);
         DungeonMobService.applyTraitForGameTest(zombie, "RESILIENT");
