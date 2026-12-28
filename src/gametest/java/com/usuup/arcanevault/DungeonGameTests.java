@@ -1452,6 +1452,10 @@ public final class DungeonGameTests {
             zombie.setTarget(activeGuardTarget);
             zombie.setNoAi(true);
             DungeonMobService.tickShieldGuardForGameTest(zombie);
+            for (int i = 0; i < 6; i++) {
+                ((com.usuup.arcanevault.mixin.LivingEntityTotemProtectionInvoker) (Object) zombie)
+                        .arcanevault$invokeUpdatingUsingItem();
+            }
             helper.assertTrue(zombie.isBlocking() && zombie.getUseItem().is(Items.SHIELD),
                     "The Shield must become an active block during its two-second guard window: "
                             + DungeonMobService.shieldGuardDiagnosticForGameTest(zombie));

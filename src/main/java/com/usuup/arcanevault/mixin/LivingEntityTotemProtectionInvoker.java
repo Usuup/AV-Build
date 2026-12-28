@@ -14,4 +14,7 @@ public interface LivingEntityTotemProtectionInvoker {
 
     @Invoker("dropAllDeathLoot")
     void arcanevault$invokeDropAllDeathLoot(ServerLevel level, DamageSource source);
+
+    @Invoker("updatingUsingItem")
+    void arcanevault$invokeUpdatingUsingItem();
 }
