@@ -325,8 +325,8 @@ public final class DungeonGenerator {
                 .get(roomId("27x9x27", "27x9x27_building_spawn")).orElse(null);
         if (template == null || template.getSize().getX() != 27 || template.getSize().getY() != 9
                 || template.getSize().getZ() != 27 || !allTemplateChunksLoaded(level, spawnOrigin, 27, 27)) return false;
-        template.placeInWorld(level, spawnOrigin, spawnOrigin,
-                new StructurePlaceSettings().setIgnoreEntities(true), level.getRandom(), 2);
+        if (!template.placeInWorld(level, spawnOrigin, spawnOrigin,
+                new StructurePlaceSettings().setIgnoreEntities(true), level.getRandom(), 2)) return false;
         saved.markSpawnRoomInitialized();
         sanitizeRoomFootprint(level, spawnOrigin, 27, ROOM_HEIGHT, 27);
         return true;

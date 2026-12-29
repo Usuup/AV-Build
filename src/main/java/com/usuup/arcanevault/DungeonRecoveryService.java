@@ -119,7 +119,7 @@ public final class DungeonRecoveryService {
 
         if (existing != null && canPlaceChest(level, existing)) {
             level.setBlock(existing, chestStateFacingOpenArea(level, existing), 3);
-            if (level.getBlockState(existing).is(Blocks.CHEST)) {
+            if (level.getBlockState(existing).is(recoveryChestBlock())) {
                 saved.setChestPosition(existing);
                 orientChestTowardOpenArea(level, existing);
                 ensureRecoveryLabel(level, existing);

@@ -135,12 +135,16 @@ public final class DungeonGameTests {
                     "Unexpected dimensions for 18x9x18 Dungeon room: " + name);
         }
         helper.assertTrue(DungeonGenerator.smallRoomNamesForGameTest().size()
-                        + DungeonGenerator.largeRoomNamesForGameTest().size() == 16,
+                        + DungeonGenerator.largeRoomNamesForGameTest().size() == 15,
                 "Every category variant must map to one owner-authored room NBT.");
         StructureTemplate spawn = manager.get(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,
                 "dungeon/27x9x27/27x9x27_building_spawn")).orElse(null);
         helper.assertTrue(spawn != null && spawn.getSize().equals(new Vec3i(27, 9, 27)),
                 "The spawn template must be the owner's 27x9x27 building_spawn.");
+        StructureTemplate pilar = manager.get(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,
+                "dungeon/27x9x27/27x9x27_building_pilar1")).orElse(null);
+        helper.assertTrue(pilar != null && pilar.getSize().equals(new Vec3i(27, 9, 27)),
+                "The additional 27x9x27 building_pilar1 template must remain intact.");
         StructureTemplate safeArea = manager.get(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,
                 "dungeon/27x9x27/27x9x27_building_safearea")).orElse(null);
         helper.assertTrue(safeArea != null && safeArea.getSize().equals(new Vec3i(27, 9, 27)),
