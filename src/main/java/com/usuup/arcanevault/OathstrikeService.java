@@ -67,7 +67,7 @@ public final class OathstrikeService {
  private static final Map<UUID,LungeDashState> LUNGE_DASHES=new HashMap<>();
  private static final Map<UUID,Boolean> LUNGE_HUD_VISIBLE=new HashMap<>();
  public static final int STRIKE_CRITICAL_EXTRA_DURABILITY=5;
- public static final int LUNGE_XP_COST=15;
+ public static final int LUNGE_XP_COST=0;
  private static final int LUNGE_MAX_CHARGES=3,LUNGE_USE_DELAY_TICKS=10,LUNGE_RECHARGE_TICKS=30;
  private static final int WHIRLWIND_SWEEP_THRESHOLD=2,WHIRLWIND_ANIMATION_TICKS=8,WHIRLWIND_ANIMATION_POINTS=24;
  private static final float SAMSARA_EXPLOSION_DAMAGE=15.0F;
@@ -213,7 +213,7 @@ public final class OathstrikeService {
  public static float getLungeSuccessPitch(int streak){return 0.8F+Math.min(Math.max(0,streak),100)*0.01F;}
  public static int getLungeStreak(int current,boolean success){return success?Math.max(0,current)+1:0;}
  public static int getLungeXpCost(){return LUNGE_XP_COST;}
- public static int getLungeXpCostForBalance(int balance){return Math.max(0,Math.min(LUNGE_XP_COST,balance));}
+ public static int getLungeXpCostForBalance(int balance){return 0;}
  public static int getLungeRechargeTicksForXp(int xp){return LUNGE_RECHARGE_TICKS;}
  public static float getLungeBonusDamageForXp(int xp){return 0.0F;}
  public static float getLungeArmorPiercingBonusDamage(int xp){return 0.0F;}
@@ -363,11 +363,9 @@ public final class OathstrikeService {
     else targetDashDirection=targetDashDirection.normalize();
    }
   }
-  LeylineSavedData leyline=LeylineSavedData.get(p.level().getServer());
-  int availableXp=(int)Math.max(0L,leyline.getBalance(id).bank());
-  int xpSpent=getLungeXpCostForBalance(availableXp);
-  if(xpSpent>0&&!leyline.spend(id,xpSpent))return;
-  charges.consume(now,xpSpent);saveLungeChargeState(p,charges);applyLungeBuff(p,xpSpent);
+  // Lunge is always free. Leyline XP is reserved exclusively for an actual Whirlwind activation.
+  int xpSpent=0;
+  charges.consume(now,0);saveLungeChargeState(p,charges);applyLungeBuff(p,0);
   OathstrikeProgressionService.beginLunge(p,now);
   
   OathstrikeSavedData data=OathstrikeSavedData.get(p.level().getServer());OathstrikeSavedData.PlayerProgress progress=data.get(id);int streak=getLungeStreak(progress.lungeStreak,true);progress.lungeStreak=streak;progress.bestLungeStreak=Math.max(progress.bestLungeStreak,streak);data.markDirty();

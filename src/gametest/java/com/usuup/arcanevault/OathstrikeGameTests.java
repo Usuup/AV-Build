@@ -194,22 +194,23 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.succeed();
  }
  @GameTest public void lungeLeylineSpendDoesNotChangeDamageOrRecharge(GameTestHelper h){
-   h.assertTrue(OathstrikeService.getLungeXpCostForBalance(0)==0
-           &&OathstrikeService.getLungeXpCostForBalance(4)==4
-           &&OathstrikeService.getLungeXpCostForBalance(40)==15,
-           "Lunge consumes between zero and fifteen available Leyline XP based on the bank balance.");
+   h.assertTrue(OathstrikeService.getLungeXpCost()==0
+           &&OathstrikeService.getLungeXpCostForBalance(0)==0
+           &&OathstrikeService.getLungeXpCostForBalance(4)==0
+           &&OathstrikeService.getLungeXpCostForBalance(40)==0,
+           "Lunge must never consume Leyline XP, regardless of the bank balance.");
    for(int xp:new int[]{0,1,5,6,7,15}){
     h.assertTrue(OathstrikeService.getLungeRechargeTicksForXp(xp)==30,"Recharge remains thirty ticks regardless of XP: "+xp);
     h.assertTrue(OathstrikeService.getLungeBonusDamageForXp(xp)==0.0F
             &&OathstrikeService.getLungeArmorPiercingBonusDamage(xp)==0.0F,"XP adds no Lunge damage: "+xp);
    }
    OathstrikeService.LungeChargeState state=new OathstrikeService.LungeChargeState();
-   state.consume(100,5);
+   state.consume(100,0);
    h.assertTrue(state.refillTicks(100)==30,"Five XP does not shorten recharge.");
    state.update(129);h.assertTrue(state.charges()==2,"No charge returns before thirty ticks.");
    state.update(130);h.assertTrue(state.charges()==3,"Charge returns at thirty ticks.");
    OathstrikeService.LungeChargeState maxState=new OathstrikeService.LungeChargeState();
-   maxState.consume(200,15);
+   maxState.consume(200,0);
    h.assertTrue(maxState.refillTicks(200)==30,"Fifteen XP also retains the thirty-tick refill.");
    maxState.update(230);h.assertTrue(maxState.charges()==3,"Maximum XP does not alter the refill boundary.");
    ServerPlayer player=h.makeMockServerPlayerInLevel();
@@ -217,9 +218,9 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
    var speed=player.getEffect(MobEffects.SPEED);
    var absorption=player.getEffect(MobEffects.ABSORPTION);
    h.assertTrue(speed!=null&&speed.getAmplifier()==1&&speed.getDuration()==20,
-           "Spending Leyline XP grants Speed II for exactly twenty ticks.");
+           "Lunge grants Speed II for exactly twenty ticks without charging Leyline XP.");
    h.assertTrue(absorption!=null&&absorption.getAmplifier()==0&&absorption.getDuration()==20,
-           "Spending Leyline XP grants Absorption I for exactly twenty ticks.");
+           "Lunge grants Absorption I for exactly twenty ticks without charging Leyline XP.");
    ServerPlayer bankedPlayer=h.makeMockServerPlayerInLevel();
    ItemStack lungeSword=new ItemStack(Items.NETHERITE_SWORD);
    Holder<Enchantment> oathstrike=bankedPlayer.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
@@ -232,13 +233,13 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
    h.assertTrue(bank.getBalance(bankedPlayer.getUUID()).bank()==5,
            "Seventy-five player XP must create five Leyline bank XP.");
    OathstrikeService.requestLunge(bankedPlayer);
-   h.assertTrue(bank.getBalance(bankedPlayer.getUUID()).bank()==0
+   h.assertTrue(bank.getBalance(bankedPlayer.getUUID()).bank()==5
            &&OathstrikeService.getLungeChargeCount(bankedPlayer)==2,
-           "A real Lunge spends the available five XP and consumes one charge.");
+           "A real Lunge preserves all five banked Leyline XP and consumes one charge.");
    h.assertTrue(bankedPlayer.hasEffect(MobEffects.SPEED)
            &&bankedPlayer.getEffect(MobEffects.SPEED).getAmplifier()==1
            &&bankedPlayer.hasEffect(MobEffects.ABSORPTION),
-           "A real five-XP Lunge applies Speed II and Absorption I.");
+           "A real Lunge applies Speed II and Absorption I without spending XP.");
    ServerPlayer freePlayer=h.makeMockServerPlayerInLevel();
    freePlayer.setItemInHand(InteractionHand.MAIN_HAND,lungeSword.copy());
    OathstrikeService.requestLunge(freePlayer);
@@ -847,6 +848,23 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(!attacker.hasEffect(MobEffects.SLOWNESS),"Counter buff does not apply Slowness");
   h.succeed();
  }
+ @GameTest public void whirlwindRejectsInsufficientLeylineXpWithoutPartialDebit(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();
+  Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
+  ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+  ench.set(oath,4);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());
+  player.setItemInHand(InteractionHand.MAIN_HAND,sword);
+  LeylineSavedData bank=LeylineSavedData.get(player.level().getServer());
+  bank.recordExperience(player.getUUID(),105,1000);
+  h.assertTrue(bank.getBalance(player.getUUID()).bank()==7,"Fixture must hold seven Leyline XP, one below Whirlwind cost.");
+  int activations=OathstrikeService.triggerPlayerLungeWhirlwindsForGameTest(player);
+  h.assertTrue(activations==0&&bank.getBalance(player.getUUID()).bank()==7
+          &&OathstrikeService.getWhirlwindStackForGameTest(player)==0,
+          "Whirlwind must not activate or partially debit the bank when eight XP are unavailable.");
+  h.succeed();
+ }
+
  @GameTest public void playerLungeTriggersWhirlwindAndRepeatingSwirlWithoutStackReset(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();
   Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);

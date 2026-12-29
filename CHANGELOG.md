@@ -1,3 +1,19 @@
+# Changelog
+
+## Next Update 3.1.0-A1 — Partial source implementation (29 December 2026)
+
+- Lunge no longer consumes Leyline XP; the Whirlwind activation path remains the only place that charges its 8-XP cost.
+- Whirlwind refuses activation when the bank has fewer than 8 XP and leaves the balance unchanged.
+- Dungeon Darkness now lasts 10 seconds and refreshes every 5 seconds while the player remains inside.
+- Updated Oathstrike and Dungeon GameTests to cover the revised XP and Darkness behavior.
+- NBT templates were not created, changed, or integrated. Safe Area structures and NBT-dependent placement remain pending owner upload.
+- This is a partial development checkpoint, not a release.
+
+## Next Update 3.1.0-A1 — Planning baseline only (29 December 2026)
+
+- Record the next Enchantment Upgrade prototype, Lunge/Whirlwind Leyline XP correction, and UnboundDungeon minor expansion in [docs/NEXT_UPDATE_3.1.0-A1_PLAN.md](docs/NEXT_UPDATE_3.1.0-A1_PLAN.md).
+- This is documentation only: no gameplay implementation, version bump, NBT modification, AV-Build sync, or JAR build is included.
+
 ## 3.0.0-A101 — Dungeon HUD, safe zones, armor, and performance fixes (29 December 2026)
 
 - Shorten the Dungeon Boss Bar to Depth, Depth Points, and elapsed Time; remove the dungeon title and Difficulty label.

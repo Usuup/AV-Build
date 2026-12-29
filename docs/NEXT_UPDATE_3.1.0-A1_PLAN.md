@@ -1,0 +1,214 @@
+# Next Update 3.1.0-A1 — Enchantment Upgrade & UnboundDungeon Expansion
+
+**Status:** Partial implementation in progress. Lunge/Whirlwind Leyline accounting and Darkness refresh are implemented in source with regression coverage; Safe Area/NBT-dependent work and remaining systems are pending. No NBT was created or modified.
+**Target source branch:** `develop/3.0.0`
+**Stable branch:** `stable/2.9.0` must remain untouched.
+**Design date:** 29 December 2026
+**Assets already present:** `NextUpdate3.1.0-A1/` (owner-authored PNG assets). New/revised Dungeon NBT templates are pending owner upload.
+
+This document records the owner's approved direction and explicitly separates decisions from values that still require asset/source inspection.
+
+---
+
+## 1. Oathstrike Lunge + Whirlwind — Leyline XP correction
+
+- Lunge itself consumes **0 Leyline XP**. Lunge must remain usable even when the Leyline XP Bank is empty.
+- Leyline XP is checked only when the Whirlwind activation condition is reached.
+- If the bank has enough XP for Whirlwind, consume the Whirlwind cost and activate it.
+- If the bank is insufficient, Whirlwind does not activate and **no Leyline XP is consumed**.
+- Failed Whirlwind activation must not partially debit the bank.
+- Preserve the existing Lunge charges, movement, HUD, sweep-credit condition, and other Oathstrike behavior unless a separate approved change requires otherwise.
+- Audit all activation paths so no earlier Lunge stage debits Leyline XP.
+
+**Implementation status (source partial):** `requestLunge` now spends 0 Leyline XP and remains usable with an empty bank. The 8-XP debit remains exclusively inside actual Whirlwind activation; insufficient balance rejects the activation without a partial debit. GameTests cover free Lunge and the seven-XP rejection boundary.
+
+## 2. UnboundDungeon — atmosphere
+
+### 2.1 Darkness pulse
+
+- Apply Darkness for **10 seconds**.
+- Refresh/reapply it every **5 seconds** while the player is inside the Dungeon.
+- Do not use an extremely long duration such as 100,000 minutes.
+- Stop refreshing when the player leaves/disconnects. Do not erase unrelated effects owned by other systems; the ten-second Dungeon pulse expires naturally rather than forcibly removing a potentially shared Darkness effect.
+
+**Implementation status (source partial):** Darkness lasts 200 ticks (10 seconds) and refreshes every 100 ticks (5 seconds) while alive inside the Dungeon. Leaving/disconnecting clears the refresh schedule; the active pulse expires naturally so another system's concurrent Darkness is not removed.
+
+## 3. UnboundDungeon — Safe Area network
+
+There are two distinct permanent Safe Area types:
+
+1. **Spawn Safe Area:** the existing permanent safe area at the Dungeon's spawn/arrival region.
+2. **Regular Safe Area:** additional permanent safe areas distributed in a matrix/grid as the player explores farther from the world spawn.
+
+### 3.1 Placement spacing and matrix
+
+- Replace the previously discussed 1,000-block spacing with a proposed **500-block X/Z grid spacing**. This is the initial balance target, not a claim that the code already supports it.
+- Use the world-spawn position captured for the world as the grid origin. Generate regular Safe Areas at grid intersections, excluding the origin occupied by Spawn Safe Area.
+- Grid spacing is measured independently on X and Z; diagonal intersections are naturally farther away.
+- A regular Safe Area is generated **once**, saved persistently, and never regenerated or removed by Dungeon session reset.
+- Generation must be deterministic/idempotent: revisiting a grid cell must find the same Safe Area, not create a duplicate.
+- Use staged, loaded-chunk-safe generation. Do not force-load distant chunks just to place a Safe Area.
+- If the world spawn is changed, do not silently relocate or duplicate already-created Safe Areas; migration/re-anchoring requires an explicit policy.
+
+### 3.2 Distance-based Depth progression
+
+The owner has re-approved distance from spawn as a Depth progression source. This supersedes the older revision note that removed block-distance exploration progression.
+
+- Measure horizontal X/Z distance from the recorded world-spawn origin.
+- Award **1 Depth Point per 100 blocks of new maximum radial distance reached**. Only a new personal distance record can award points; walking back and forth, revisiting a route, or repeatedly entering/leaving must not farm points.
+- Distance points feed the existing personal Depth Points curve; they do not directly set Mob Level.
+- Preserve kill-based Depth Points. Preserve the separate time-based Dungeon difficulty rule: every completed 10-minute stage adds +2 Mob Levels for newly spawned mobs.
+- Audit the current Depth curve and Depth Multiplier before implementation. Keep distance contribution bounded to the existing point economy; do not multiply it twice or add a second distance bonus.
+- The 500-block Safe Area grid and 100-block distance milestones are deliberately related: reaching each new grid band also advances distance progression, but Safe Area creation itself grants no extra points.
+- Verify that a player cannot gain distance points by changing dimensions, exploiting spawn changes, teleport loops, or coordinate overflow.
+
+### 3.3 Safe Area structure and player permissions
+
+- A central **Obsidian** feature is the exit/return route.
+- Using the central Obsidian route returns the player to the exact pre-Dungeon return location recorded for that player. It must **not** send the player to the world's main spawn.
+- The player remains in the same Safe Area where they used the exit route; the Safe Area itself is not reset or replaced.
+- Birch Trapdoors are part of the authored Safe Area layout and must always remain **closed**. Prevent interaction/state changes from leaving them open.
+- Players may place and break blocks inside the regular Safe Area. This permission is intentionally different from the protected Dungeon rooms. Scope it strictly to the Safe Area bounds and normal player permissions; do not allow edits outside the region.
+- Preserve player-built blocks across Dungeon resets and server restarts.
+
+### 3.4 Campfire recovery
+
+- Add a designated campfire rest area.
+- A player close to the campfire receives a recovery pulse every **10 seconds**:
+  - **+2 HP** (one heart),
+  - **+2 hunger points** (one drumstick),
+  - **+2 saturation**.
+- Proposed proximity: within **6 blocks** of the campfire. Multiple campfires must not stack or multiply the same player's pulse.
+- Apply recovery per player, server-authoritatively, and only while the player is in the Safe Area and within range.
+- Clamp health, food, and saturation to their normal maximums. Saturation must respect valid food-level constraints.
+- The pulse must not trigger repeatedly from chunk reloads, reconnects, or multiple campfire blocks during the same 10-second interval.
+
+### 3.5 Copper storage chests — outbound item delivery
+
+The Safe Area contains two deposit/storage chest variants:
+
+- **Orange:** regular Copper Chest.
+- **Green:** Oxidized Copper Chest.
+
+Both variants accept items the player wants to send out when their inventory is full.
+
+- On Dungeon entry, persist the player's original dimension and exact return position.
+- Items deposited into either Safe Area chest are queued for delivery to that player's recorded pre-Dungeon location, not the world's spawn.
+- Delivery must be persistent and idempotent. No item may be duplicated, voided, or dropped at an unsafe/unloaded location if the destination is unavailable.
+- Deposited items are removed from the Safe Area chest only after the delivery transaction has been safely committed.
+- If the player does not have enough Leyline XP, reject the deposit transaction without removing or losing any item.
+- Both chest colors use the same economy unless later balancing shows a reason to distinguish them.
+
+#### Proposed Leyline XP delivery cost (initial balance proposal)
+
+Use an item-value budget so the cost accounts for both quantity and rarity:
+
+| Value class | Value points per item | Examples (to be confirmed against the final item catalogue) |
+|---|---:|---|
+| Common | 1 | Basic blocks, ordinary food, common materials |
+| Refined | 4 | Copper/Iron/Gold ingots and common processed materials |
+| Rare | 16 | Diamond, Emerald, Enchanted Books, Dungeon upgrade materials |
+| Very Rare | 64 | Netherite and unique/high-tier Dungeon rewards |
+
+- Sum value points across the deposited item count.
+- Cost = **ceil(total value points / 16)** Leyline XP.
+- Minimum cost for any non-empty delivery is **1 Leyline XP**.
+- Example: 64 Common items cost 4 XP; 16 Refined items cost 4 XP; 1 Rare item costs 1 XP; 1 Very Rare item costs 4 XP.
+- The item-value registry must be explicit and server-side. Unknown/unregistered items must not default to free delivery; classify them safely or reject until assigned a value.
+- This is a proposed starting economy for playtesting. Revisit only after observing actual item throughput and Leyline XP availability.
+
+**Open technical detail:** the precise delivery receiver at the original location (e.g. a persistent linked parcel/container or another safe retrieval mechanism) must be chosen during source audit. Do not assume a chest exists at the recorded coordinates, and never spawn a pile of items in an unloaded or obstructed position.
+
+## 4. UnboundDungeon — mob nameplate and health/armor display
+
+- Remove the remaining duplicate mob nameplate.
+- Keep the custom Dungeon information label as the primary floating label.
+- Vanilla mob name text should appear only when the player's crosshair is targeting that mob; it must not render as a second always-visible label.
+- Add a compact health/armor row directly beneath the mob information:
+  - Minecraft heart icon + current HP,
+  - Minecraft armor icon + armor points.
+- Values must reflect the mob's current server-authoritative health and armor state; do not show stale cached values.
+- Preserve line-of-sight/occlusion behavior: custom floating labels must not show through walls.
+- Keep rendering bounded and avoid per-frame expensive entity scans; reuse the existing nameplate performance budget.
+
+## 5. UnboundDungeon — room expansion and loot
+
+- Integrate the owner's new and revised room templates only after they are uploaded.
+- Do not fabricate replacement NBTs, overwrite owner-authored NBTs, or alter existing authored templates without explicit approval.
+- Inspect each new NBT's dimensions, palette, block entities, inventories, entities, origin, and rotation behavior before adding it to the generation pool.
+- Preserve safe-area and spawn-room protection when expanding room generation.
+- Change Dungeon loot toward **Enchantment Upgrade materials**. The final material catalogue and drop weights depend on the owner-authored assets and the upgrade-system balance pass.
+- Do not continue treating ordinary Dungeon drops as the final loot economy once the upgrade-material pool is approved.
+
+## 6. Enchantment Upgrade System — reusable prototype
+
+The first implementation must be a reusable framework, not a one-off recipe for one enchantment.
+
+### 6.1 Upgrade transaction inputs
+
+For one selected enchantment on an eligible item:
+
+1. The equipment/item being upgraded, with the target enchantment already present.
+2. The base material associated with that equipment (or a deliberate substitute for items without a conventional material, e.g. Shears and Fishing Rod).
+3. The generic Upgrade Item from the new asset set.
+4. An enchantment-related material selected for that enchantment.
+5. Player XP cost for the requested level.
+
+- Upgrade one enchantment level per transaction.
+- Do not accidentally upgrade every enchantment on the item.
+- Validate item compatibility, current enchantment level, next level, all materials, XP, and server-side transaction state before consuming anything.
+- If any validation fails, consume nothing.
+- Preserve unrelated enchantments, item components, durability, custom data, and item identity.
+- Material and XP costs are configured per enchantment and per target level, not hardcoded into the core transaction.
+
+### 6.2 Reusable architecture
+
+- **Upgrade Core:** validates and commits one atomic upgrade transaction.
+- **Recipe/Cost Registry:** maps enchantment + current/target level + equipment family to material requirements and XP costs.
+- **Equipment Material Resolver:** maps weapons/tools/armor and non-standard items (e.g. Shears/Fishing Rod) to the correct base material or approved substitute.
+- **Upgrade UI:** uses the owner's tile PNG assets and reads requirements from the registry; the GUI must not own the authoritative transaction logic.
+- New enchantments should be supported by registering their costs/materials, without implementing a new upgrade engine.
+- Build a small prototype first (Bastion may be used as a test enchantment if suitable after audit). Its specific material recipe and XP numbers remain subject to a separate balance decision.
+
+### 6.3 Asset inventory
+
+Owner-authored assets currently present under `NextUpdate3.1.0-A1/` include:
+
+- `azure_crystal.png`
+- `azure_crystal_ore.png`
+- `azure_ingot.png`
+- `crimson_crystal.png`
+- `crimson_crystal_ore.png`
+- `crimson_ingot.png`
+- `deepslate_azure_crystal_ore.png`
+- `deepslate_crimson_crystal_ore.png`
+- `karsha_coin.png`
+- `tile000.png` through `tile006.png`
+
+Asset names are recorded from the branch tree. Inspect actual PNG dimensions, transparency, tile layout, and intended role before writing resource definitions or GUI code. Do not infer final item IDs or recipes from filenames alone.
+
+## 7. Implementation order and dependencies
+
+1. Re-read the current source and project lessons; verify the active `develop/3.0.0` head and A102 baseline.
+2. Fix Lunge/Whirlwind Leyline XP transaction semantics.
+3. Implement Darkness 10s duration / 5s refresh and add regression tests.
+4. Audit Depth curve, multiplier, spawn-origin tracking, and existing time/kill scaling; then implement one-time max-distance milestones and 500-block Safe Area grid.
+5. Implement persistent Safe Area records, central Obsidian return route, closed Birch Trapdoors, scoped block editing, and campfire recovery.
+6. Design and test atomic Copper Chest deposit/delivery with the proposed value-point Leyline cost. Confirm the exact retrieval mechanism at the original location before coding the delivery path.
+7. Fix duplicate nameplates and add bounded HP/armor display.
+8. Inspect and integrate owner-uploaded NBT rooms.
+9. Prototype Upgrade Core/Registry/Material Resolver/UI from the PNG assets.
+10. Rebalance Dungeon loot around approved upgrade materials.
+11. Run regression audit, GameTests, release/test-100 Build and GameTests through AV-Build; inspect JAR provenance. Manual client checks remain separate.
+
+## 8. Explicit pending inputs / stop points
+
+- New/revised Dungeon NBT files have **not yet been uploaded**. Do not implement their generation weights/placement before inspecting them.
+- The precise upgrade material per enchantment, per-level material quantities, and XP costs are **not finalized**. The framework should support data-driven values; do not invent final recipes.
+- The exact outbound delivery receiver at the player's pre-Dungeon location must be selected after inspecting existing storage/recovery architecture.
+- Verify actual copper chest registry/block states and available texture/item assets for orange/green variants against Minecraft 26.3 before implementation.
+- The 500-block grid, 6-block campfire range, and value-point Leyline pricing are proposed defaults to validate in GameTests and gameplay balance; they are not claims of existing implementation.
+
+---
+
+**Repository/CI rule:** `Usuup/ArcaneVault` remains source of truth. Never create workflows in ArcaneVault; build/test workflows remain in `Usuup/AV-Build`. After each source implementation commit, sync only the approved files to AV-Build, update `UPSTREAM_SOURCE_COMMIT` and the GameTest provenance allowlist, then wait for release and test-100 Build/GameTests before reporting JARs. Never modify `stable/2.9.0`.

@@ -537,11 +537,15 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void unboundDungeonDarknessRemainsWithoutPeriodicPulsing(GameTestHelper helper) {
-        helper.assertTrue(DungeonAtmosphereService.darknessDurationForGameTest() == Integer.MAX_VALUE,
-                "Dungeon Darkness must use a long-lived effect so periodic refresh is unnecessary.");
-        helper.assertTrue(!DungeonAtmosphereService.usesPeriodicPulseForGameTest(),
-                "Darkness remains active without a timed refresh/pulse loop.");
+    public void unboundDungeonDarknessRefreshesEveryFiveSeconds(GameTestHelper helper) {
+        helper.assertTrue(DungeonAtmosphereService.darknessDurationForGameTest() == 200,
+                "Dungeon Darkness must last ten seconds per application.");
+        helper.assertTrue(DungeonAtmosphereService.darknessRefreshIntervalForGameTest() == 100
+                        && DungeonAtmosphereService.usesPeriodicPulseForGameTest(),
+                "Dungeon Darkness must refresh every five seconds while the player remains inside.");
+        helper.assertTrue(!DungeonAtmosphereService.shouldRefreshDarknessForGameTest(99, 100)
+                        && DungeonAtmosphereService.shouldRefreshDarknessForGameTest(100, 100),
+                "The refresh boundary must occur exactly at five seconds.");
         helper.succeed();
     }
 
@@ -1260,9 +1264,10 @@ public final class DungeonGameTests {
                         && DungeonAtmosphereConfig.SKY_END == 80.0F
                         && DungeonAtmosphereConfig.CLOUD_END == 80.0F,
                 "Environmental, terrain, sky, and cloud fog must all end at approximately 80 blocks.");
-        helper.assertTrue(!DungeonAtmosphereService.usesPeriodicPulseForGameTest()
-                        && DungeonAtmosphereService.darknessDurationForGameTest() == Integer.MAX_VALUE,
-                "The atmosphere update must preserve the one-time long-lived Darkness application without periodic pulses.");
+        helper.assertTrue(DungeonAtmosphereService.usesPeriodicPulseForGameTest()
+                        && DungeonAtmosphereService.darknessDurationForGameTest() == 200
+                        && DungeonAtmosphereService.darknessRefreshIntervalForGameTest() == 100,
+                "The atmosphere update must preserve ten-second Darkness with five-second refresh.");
         helper.succeed();
     }
 

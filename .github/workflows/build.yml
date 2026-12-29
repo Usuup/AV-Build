@@ -306,6 +306,7 @@ jobs:
             2d7601847e0a8f33d936cee946dcee335e5c7a1c ) ;;
             732a33f5ba601920fb2a1c0f53d51d659f688272 ) ;;
             175d082ec14d2112ea498f54c906bf9ee07942c8 ) ;;
+            5abc90fbea28480aa44ea5a86d04667c4f40c0d9 ) ;;
           *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract
@@ -488,8 +489,11 @@ jobs:
             exit 1
           fi
           grep -Fq 'SPAWN_CORE_BARRIER_RADIUS = 14' src/main/java/com/usuup/arcanevault/DungeonResetService.java
-          grep -Fq 'DARKNESS_DURATION_TICKS = Integer.MAX_VALUE' "$ATMOSPHERE"
-          grep -Fq 'usesPeriodicPulseForGameTest() { return false; }' "$ATMOSPHERE"
+          grep -Fq 'DARKNESS_DURATION_TICKS = 200' "$ATMOSPHERE"
+          grep -Fq 'DARKNESS_REFRESH_INTERVAL_TICKS = 100' "$ATMOSPHERE"
+          grep -Fq 'usesPeriodicPulseForGameTest() { return true; }' "$ATMOSPHERE"
+          grep -Fq 'getLungeXpCostForBalance(int balance){return 0;}' src/main/java/com/usuup/arcanevault/OathstrikeService.java
+          grep -Fq 'LUNGE_XP_COST=0' src/main/java/com/usuup/arcanevault/OathstrikeService.java
           grep -Fq 'player.getInventory().getContainerSize()' "$EQUIPMENT"
           grep -Fq 'for (EquipmentSlot slot : ALL_EQUIPMENT_SLOTS)' "$EQUIPMENT"
           grep -Fq 'allowedMaterialTier(int depth)' "$EQUIPMENT"
@@ -537,7 +541,9 @@ jobs:
           grep -Fq 'dungeonDepthResetsOnExitAndKeepsMarketplaceMultiplier' "$TESTS"
           grep -Fq 'dungeonMobDeathLootAddsMaterialAndIndependentKarsha' "$TESTS"
           grep -Fq 'unboundDungeonMobNameplateShowsRarityTierAndLevel' "$TESTS"
-          grep -Fq 'unboundDungeonDarknessRemainsWithoutPeriodicPulsing' "$TESTS"
+          grep -Fq 'unboundDungeonDarknessRefreshesEveryFiveSeconds' "$TESTS"
+          grep -Fq 'whirlwindRejectsInsufficientLeylineXpWithoutPartialDebit' src/gametest/java/com/usuup/arcanevault/OathstrikeGameTests.java
+          grep -Fq 'lungeLeylineSpendDoesNotChangeDamageOrRecharge' src/gametest/java/com/usuup/arcanevault/OathstrikeGameTests.java
           grep -Fq 'dungeonArmorKeepsVanillaEffectivenessAtEveryDepth' "$TESTS"
           grep -Fq 'dungeonMobDistributionUsesCenterCardinalAndDiagonalCaps' "$TESTS"
           grep -Fq 'dungeonRarityWeightsAndTraitCountsFollowApprovedLevelBands' "$TESTS"
