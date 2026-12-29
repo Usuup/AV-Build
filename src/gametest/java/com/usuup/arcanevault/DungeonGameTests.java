@@ -939,7 +939,6 @@ public final class DungeonGameTests {
     public void enchantmentUpgradeTransactionIsAtomicAndPreservesEquipmentComponents(GameTestHelper helper) {
         ResourceKey<Enchantment> protection = ResourceKey.create(Registries.ENCHANTMENT,
                 Identifier.fromNamespaceAndPath("minecraft", "protection"));
-        EnchantmentUpgradeService.clearRecipesForGameTest();
         EnchantmentUpgradeService.registerRecipe(new EnchantmentUpgradeService.UpgradeRecipe(
                 protection, 1, 2, Ingredient.of(Items.DIAMOND), Ingredient.of(Items.AMETHYST_SHARD), 3));
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
@@ -972,11 +971,10 @@ public final class DungeonGameTests {
                 "A successful transaction consumes exactly one of each material and the configured XP levels.");
 
         helper.assertTrue(EnchantmentUpgradeService.resolveEquipmentMaterial(new ItemStack(Items.SHEARS))
-                        .test(new ItemStack(Items.IRON_INGOT))
+                        .map(material -> material.test(new ItemStack(Items.IRON_INGOT))).orElse(false)
                         && EnchantmentUpgradeService.resolveEquipmentMaterial(new ItemStack(Items.FISHING_ROD))
-                        .test(new ItemStack(Items.STRING))
-                        && !EnchantmentUpgradeService.resolveEquipmentMaterial(new ItemStack(Items.ELYTRA))
-                        .test(new ItemStack(Items.DIAMOND)),
+                        .map(material -> material.test(new ItemStack(Items.STRING))).orElse(false)
+                        && EnchantmentUpgradeService.resolveEquipmentMaterial(new ItemStack(Items.ELYTRA)).isEmpty(),
                 "Shears and Fishing Rod use explicit substitutes; unknown equipment fails closed.");
         helper.succeed();
     }
@@ -985,7 +983,6 @@ public final class DungeonGameTests {
     public void enchantmentUpgradeInsufficientXpDoesNotConsumeAnyInput(GameTestHelper helper) {
         ResourceKey<Enchantment> protection = ResourceKey.create(Registries.ENCHANTMENT,
                 Identifier.fromNamespaceAndPath("minecraft", "protection"));
-        EnchantmentUpgradeService.clearRecipesForGameTest();
         EnchantmentUpgradeService.registerRecipe(new EnchantmentUpgradeService.UpgradeRecipe(
                 protection, 1, 2, Ingredient.of(Items.DIAMOND), Ingredient.of(Items.AMETHYST_SHARD), 3));
         ServerPlayer player = helper.makeMockServerPlayerInLevel();

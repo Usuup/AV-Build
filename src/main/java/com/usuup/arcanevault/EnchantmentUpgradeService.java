@@ -6,6 +6,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -16,6 +17,7 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Server-authoritative core for the Enchantment Upgrade prototype.
@@ -38,7 +40,6 @@ public final class EnchantmentUpgradeService {
     private record RecipeKey(ResourceKey<Enchantment> enchantment, int fromLevel) { }
     private record UpgradeContext(UpgradeRecipe recipe, ItemStack target) { }
 
-    private static final Ingredient NO_MATERIAL = Ingredient.of(Items.AIR);
     private static final Map<RecipeKey, UpgradeRecipe> RECIPES = new HashMap<>();
     private static final Map<Item, Ingredient> EQUIPMENT_MATERIAL_OVERRIDES = new IdentityHashMap<>();
 
@@ -60,22 +61,22 @@ public final class EnchantmentUpgradeService {
         EQUIPMENT_MATERIAL_OVERRIDES.put(equipment, material);
     }
 
-    /** Returns an empty Ingredient for unknown equipment; unknown items must never become free. */
-    public static Ingredient resolveEquipmentMaterial(ItemStack equipment) {
-        if (equipment == null || equipment.isEmpty()) return NO_MATERIAL;
+    /** Returns an empty Optional for unknown equipment; unknown items must never become free. */
+    public static Optional<Ingredient> resolveEquipmentMaterial(ItemStack equipment) {
+        if (equipment == null || equipment.isEmpty()) return Optional.empty();
         Ingredient override = EQUIPMENT_MATERIAL_OVERRIDES.get(equipment.getItem());
-        if (override != null) return override;
+        if (override != null) return Optional.of(override);
         String path = BuiltInRegistries.ITEM.getKey(equipment.getItem()).getPath();
-        if (path.startsWith("leather_")) return Ingredient.of(Items.LEATHER);
-        if (path.startsWith("chainmail_") || path.startsWith("iron_")) return Ingredient.of(Items.IRON_INGOT);
-        if (path.startsWith("golden_")) return Ingredient.of(Items.GOLD_INGOT);
-        if (path.startsWith("diamond_")) return Ingredient.of(Items.DIAMOND);
-        if (path.startsWith("netherite_")) return Ingredient.of(Items.NETHERITE_INGOT);
-        if (path.startsWith("wooden_")) return Ingredient.of(Items.OAK_PLANKS);
-        if (path.startsWith("stone_")) return Ingredient.of(Items.COBBLESTONE);
-        if (path.equals("turtle_helmet")) return Ingredient.of(Items.TURTLE_SCUTE);
-        if (path.equals("bow") || path.equals("crossbow")) return Ingredient.of(Items.STRING);
-        return NO_MATERIAL;
+        if (path.startsWith("leather_")) return Optional.of(Ingredient.of(Items.LEATHER));
+        if (path.startsWith("chainmail_") || path.startsWith("iron_")) return Optional.of(Ingredient.of(Items.IRON_INGOT));
+        if (path.startsWith("golden_")) return Optional.of(Ingredient.of(Items.GOLD_INGOT));
+        if (path.startsWith("diamond_")) return Optional.of(Ingredient.of(Items.DIAMOND));
+        if (path.startsWith("netherite_")) return Optional.of(Ingredient.of(Items.NETHERITE_INGOT));
+        if (path.startsWith("wooden_")) return Optional.of(Ingredient.of(ItemTags.PLANKS));
+        if (path.startsWith("stone_")) return Optional.of(Ingredient.of(Items.COBBLESTONE));
+        if (path.equals("turtle_helmet")) return Optional.of(Ingredient.of(Items.TURTLE_SCUTE));
+        if (path.equals("bow") || path.equals("crossbow")) return Optional.of(Ingredient.of(Items.STRING));
+        return Optional.empty();
     }
 
     public static boolean canUpgrade(ServerPlayer player, Container input, ResourceKey<Enchantment> selectedEnchantment) {
@@ -124,12 +125,12 @@ public final class EnchantmentUpgradeService {
         int currentLevel = ArcaneVaultEnchantmentLevels.getLevel(target, selectedEnchantment);
         UpgradeRecipe recipe = RECIPES.get(new RecipeKey(selectedEnchantment, currentLevel));
         if (recipe == null || recipe.toLevel() != currentLevel + 1) return null;
-        if (!recipe.upgradeItem().test(upgradeItem)
-                || !resolveEquipmentMaterial(target).test(equipmentMaterial)
+        Optional<Ingredient> requiredEquipmentMaterial = resolveEquipmentMaterial(target);
+        if (requiredEquipmentMaterial.isEmpty()
+                || !recipe.upgradeItem().test(upgradeItem)
+                || !requiredEquipmentMaterial.get().test(equipmentMaterial)
                 || !recipe.enchantmentMaterial().test(enchantmentMaterial)) return null;
         if (!player.getAbilities().instabuild && player.experienceLevel < recipe.experienceLevelCost()) return null;
         return new UpgradeContext(recipe, target);
     }
-
-    static void clearRecipesForGameTest() { RECIPES.clear(); }
 }
