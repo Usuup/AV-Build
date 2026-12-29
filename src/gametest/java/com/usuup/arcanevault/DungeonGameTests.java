@@ -2,6 +2,7 @@ package com.usuup.arcanevault;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
@@ -928,6 +929,68 @@ public final class DungeonGameTests {
         helper.assertTrue(data.getDepthMultiplier(id) == 10.0D
                         && DungeonProgressionService.DISTANCE_PROGRESS_BLOCK_INTERVAL == 100,
                 "Distance rewards stay fixed at one point per 100 blocks and do not double-apply the Marketplace multiplier.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonSafeAreaGridAndProtectionArePersistentAndScoped(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = DungeonSafeAreaService.gridOriginForGameTest(1, 0);
+        helper.assertTrue(DungeonSafeAreaService.gridSpacingForGameTest() == 500
+                        && origin.equals(DungeonGenerator.GRID_ORIGIN.offset(500, 0, 0)),
+                "Regular Safe Areas must use a 500-block grid anchored at Dungeon spawn.");
+        BlockPos exit = origin.offset(4, 1, 4);
+        level.setBlock(exit, Blocks.CRYING_OBSIDIAN.defaultBlockState(), 3);
+        DungeonSafeAreaService.recordAreaForGameTest(level, 1, 0, origin,
+                new Vec3i(18, 9, 18), List.of(), List.of(), List.of(exit));
+        helper.assertTrue(DungeonSafeAreaService.isInsideSafeArea(level, exit)
+                        && DungeonSafeAreaService.isExitBlock(level, exit)
+                        && !DungeonSafeAreaService.isInsideSafeArea(level, origin.offset(20, 1, 4)),
+                "Safe Area bounds and its authored Crying Obsidian exit must be tracked precisely.");
+        helper.assertTrue(!DungeonBlockProtectionService.shouldBlockPlayerMutationForGameTest(true, true)
+                        && DungeonBlockProtectionService.shouldBlockPlayerMutationForGameTest(true, false),
+                "Players may place/break blocks only inside a recorded Safe Area.");
+        int cellX = Math.floorDiv(origin.getX() - DungeonGenerator.GRID_ORIGIN.getX() + 4, DungeonGenerator.CELL_SIZE);
+        int cellZ = Math.floorDiv(origin.getZ() - DungeonGenerator.GRID_ORIGIN.getZ() + 4, DungeonGenerator.CELL_SIZE);
+        helper.assertTrue(DungeonSafeAreaService.isGridCellProtected(level, cellX, cellZ)
+                        && DungeonSafeAreaService.intersectsGroup(level, cellX, cellZ),
+                "The room generator must treat Safe Area cells and overlapping large-room groups as permanent.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonSafeAreaTrapdoorsStayClosedAndCampfireRecoveryDoesNotStack(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos origin = DungeonSafeAreaService.gridOriginForGameTest(1, 0);
+        BlockPos trapdoor = origin.offset(2, 1, 2);
+        BlockPos campfireA = origin.offset(4, 1, 4);
+        BlockPos campfireB = origin.offset(5, 1, 4);
+        DungeonSafeAreaService.recordAreaForGameTest(level, 2, 0, origin,
+                new Vec3i(18, 9, 18), List.of(trapdoor), List.of(campfireA, campfireB), List.of());
+        level.setBlock(trapdoor, Blocks.BIRCH_TRAPDOOR.defaultBlockState()
+                .setValue(net.minecraft.world.level.block.TrapDoorBlock.OPEN, true), 3);
+        DungeonSafeAreaService.enforceTrapdoorsForGameTest(level);
+        helper.assertTrue(!level.getBlockState(trapdoor).getValue(net.minecraft.world.level.block.TrapDoorBlock.OPEN),
+                "Recorded Birch Trapdoors must be forced closed.");
+
+        level.setBlock(campfireA, Blocks.CAMPFIRE.defaultBlockState(), 3);
+        level.setBlock(campfireB, Blocks.CAMPFIRE.defaultBlockState(), 3);
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setPos(campfireA.getX() + 0.5D, campfireA.getY() + 1.0D, campfireA.getZ() + 0.5D);
+        player.setHealth(10.0F);
+        player.getFoodData().setFoodLevel(10);
+        player.getFoodData().setSaturation(5.0F);
+        DungeonSafeAreaService.tickCampfireRecoveryForGameTest(player, 0L);
+        DungeonSafeAreaService.tickCampfireRecoveryForGameTest(player, 199L);
+        helper.assertTrue(player.getHealth() == 10.0F && player.getFoodData().getFoodLevel() == 10,
+                "Campfire recovery must wait for the full ten-second interval.");
+        DungeonSafeAreaService.tickCampfireRecoveryForGameTest(player, 200L);
+        helper.assertTrue(player.getHealth() == 12.0F && player.getFoodData().getFoodLevel() == 12
+                        && player.getFoodData().getSaturationLevel() == 7.0F,
+                "One campfire pulse restores two HP, two hunger and two saturation.");
+        DungeonSafeAreaService.tickCampfireRecoveryForGameTest(player, 200L);
+        helper.assertTrue(player.getHealth() == 12.0F && player.getFoodData().getFoodLevel() == 12,
+                "Multiple nearby campfires must not stack recovery pulses.");
         helper.succeed();
     }
 

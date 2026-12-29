@@ -280,6 +280,36 @@ public final class DungeonService {
         return 1;
     }
 
+    /** Returns a player through the Crying Obsidian route without moving them to Dungeon spawn during reset. */
+    public static boolean leaveDungeonFromSafeArea(ServerPlayer player) {
+        if (player == null || !(player.level() instanceof ServerLevel dungeon)
+                || !dungeon.dimension().equals(DungeonDimensions.DUNGEON)
+                || isChecking(player) || DungeonResetService.isResetting(dungeon)
+                || !DungeonSafeAreaService.isInsideSafeArea(dungeon, player.blockPosition())) return false;
+        DungeonSavedData savedData = DungeonSavedData.get(dungeon);
+        DungeonSavedData.ReturnLocation destination = savedData.getReturnLocation(player.getUUID());
+        if (destination == null) return false;
+        final ResourceKey<Level> destinationKey;
+        try {
+            destinationKey = ResourceKey.create(Registries.DIMENSION, Identifier.parse(destination.dimension()));
+        } catch (IllegalArgumentException exception) {
+            return false;
+        }
+        ServerLevel destinationLevel = dungeon.getServer().getLevel(destinationKey);
+        if (destinationLevel == null) return false;
+        long dungeonPlayers = dungeon.getServer().getPlayerList().getPlayers().stream()
+                .filter(candidate -> candidate.isAlive() && candidate.level().dimension().equals(DungeonDimensions.DUNGEON))
+                .count();
+        if (dungeonPlayers <= 1L) return DungeonResetService.beginLastPlayerExit(dungeon, player, destination, true);
+        boolean teleported = player.teleportTo(destinationLevel, destination.x(), destination.y(), destination.z(),
+                Set.of(), destination.yaw(), destination.pitch(), true);
+        if (!teleported) return false;
+        savedData.removeReturnLocation(player.getUUID());
+        DungeonProgressionService.endExploration(player);
+        player.displayClientMessage(Component.literal("Returned to your saved location."), true);
+        return true;
+    }
+
     private static int leaveDungeon(CommandSourceStack source) throws CommandSyntaxException {
         ServerPlayer player = source.getPlayerOrException();
         if (!player.level().dimension().equals(DungeonDimensions.DUNGEON)) {

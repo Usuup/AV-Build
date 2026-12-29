@@ -85,6 +85,7 @@ public final class ArcaneVault implements ModInitializer {
         DungeonRecoveryService.register();
         DungeonResetService.register();
         DungeonBlockProtectionService.register();
+        DungeonSafeAreaService.register();
         DungeonMobService.register();
         DungeonSessionService.register();
         SanctuaryService.register();
@@ -130,6 +131,7 @@ public final class ArcaneVault implements ModInitializer {
             OathstrikeService.onDisconnect(handler.getPlayer());
             DungeonResetService.onDisconnect(handler.getPlayer());
             DungeonAtmosphereService.onDisconnect(handler.getPlayer());
+            DungeonSafeAreaService.onDisconnect(handler.getPlayer());
             DungeonProgressionService.onDisconnect(handler.getPlayer());
             OathstrikeProgressionService.onDisconnect(handler.getPlayer());
             OathkeeperStage3Service.onDisconnect(handler.getPlayer());

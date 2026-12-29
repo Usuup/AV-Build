@@ -1134,6 +1134,8 @@ public final class DungeonMobService {
 
     private static boolean isInsideProtectedSafeZone(Mob mob, List<ServerPlayer> players) {
         if (mob == null || !mob.isAlive()) return false;
+        if (mob.level() instanceof ServerLevel level
+                && DungeonSafeAreaService.isInsideSafeArea(level, mob.blockPosition())) return true;
         double spawnDx = mob.getX() - 0.5D;
         double spawnDz = mob.getZ() - 0.5D;
         if (spawnDx * spawnDx + spawnDz * spawnDz
@@ -1172,6 +1174,7 @@ public final class DungeonMobService {
                 int cellZ = anchorCellZ + dz;
                 BlockPos origin = DungeonGenerator.cellOrigin(DungeonGenerator.GRID_ORIGIN, cellX, cellZ);
                 if (DungeonGenerator.isStaticSpawnRoomPosition(origin)
+                        || DungeonSafeAreaService.isGridCellProtected(level, cellX, cellZ)
                         || saved.cellStamp(cellX, cellZ) != saved.sessionId()) continue;
                 int groupX = Math.floorDiv(cellX, 2) * 2;
                 int groupZ = Math.floorDiv(cellZ, 2) * 2;

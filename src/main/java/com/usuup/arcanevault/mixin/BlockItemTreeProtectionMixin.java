@@ -7,6 +7,7 @@ import com.usuup.arcanevault.SmartMineSelectorService;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
@@ -21,8 +22,9 @@ public abstract class BlockItemTreeProtectionMixin {
     private void arcanevault$denyPlacementInUnboundDungeon(BlockPlaceContext context,
             CallbackInfoReturnable<InteractionResult> cir) {
         Player player = context.getPlayer();
-        if (player != null && DungeonBlockProtectionService.shouldBlockPlayerMutation(
-                context.getLevel().dimension())) {
+        BlockPos placementPos = context.getClickedPos().relative(context.getClickedFace());
+        if (player != null && context.getLevel() instanceof ServerLevel serverLevel
+                && DungeonBlockProtectionService.shouldBlockPlayerMutation(serverLevel, placementPos)) {
             cir.setReturnValue(InteractionResult.FAIL);
         }
     }
@@ -35,8 +37,10 @@ public abstract class BlockItemTreeProtectionMixin {
         Level level = context.getLevel();
         Player player = context.getPlayer();
         if (!(level instanceof ServerLevel serverLevel) || player == null) return;
-        var pos = context.getClickedPos();
+        var pos = context.getClickedPos().relative(context.getClickedFace());
+        if (serverLevel.getBlockState(pos).isAir()) pos = context.getClickedPos();
         var state = serverLevel.getBlockState(pos);
+        DungeonSafeAreaService.onPlayerBlockPlaced(serverLevel, pos, state);
         SmartMineSelectorService.recordPlacedBlock(serverLevel, pos, state);
         if (state.is(net.minecraft.tags.BlockTags.LOGS)
                 || state.is(net.minecraft.tags.BlockTags.LEAVES)

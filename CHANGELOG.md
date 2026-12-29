@@ -7,6 +7,7 @@
 - Dungeon Darkness now lasts 10 seconds and refreshes every 5 seconds while the player remains inside.
 - Depth progression now awards 1 point per new 100-block radial distance milestone from Dungeon spawn, while preserving kill points and preventing backtracking duplicates.
 - Dungeon mob nameplates now show live HP/armor beneath the custom label; vanilla mob-name text appears only when targeted.
+- Added NBT-ready persistent Safe Area network code: 500-block grid, scoped block editing, Crying Obsidian return route, permanently closed Birch Trapdoors, campfire recovery, and reset/generation protection. Structure generation remains inactive until the owner uploads `safe_area.nbt`.
 - Updated Oathstrike, ArcaneVault, and Dungeon GameTests to cover the revised XP, Darkness, distance progression, and nameplate behavior, including the previously stale legacy assertion.
 - NBT templates were not created, changed, or integrated. Safe Area structures and NBT-dependent placement remain pending owner upload.
 - This is a partial development checkpoint, not a release.

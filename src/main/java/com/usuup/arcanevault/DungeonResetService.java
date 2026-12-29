@@ -71,15 +71,26 @@ public final class DungeonResetService {
         ServerTickEvents.END_SERVER_TICK.register(DungeonResetService::tick);
     }
     static boolean beginLastPlayerExit(ServerLevel level, ServerPlayer player, DungeonSavedData.ReturnLocation destination) {
-        if (ACTIVE.containsKey(level) || player == null || destination == null || !DungeonGenerator.ensureStaticSpawnRoom(level)) return false;
-        BlockPos spawn = new BlockPos(0, 64, 0);
-        if (!level.getBlockState(spawn.below()).isSolidRender() || !level.getBlockState(spawn).isAir()
-                || !level.getBlockState(spawn.above()).isAir()) return false;
+        return beginLastPlayerExit(level, player, destination, false);
+    }
+
+    static boolean beginLastPlayerExit(ServerLevel level, ServerPlayer player,
+                                       DungeonSavedData.ReturnLocation destination, boolean keepPlayerInSafeArea) {
+        if (level == null || ACTIVE.containsKey(level) || player == null || destination == null) return false;
+        if (keepPlayerInSafeArea) {
+            if (!DungeonSafeAreaService.isInsideSafeArea(level, player.blockPosition())) return false;
+        } else {
+            if (!DungeonGenerator.ensureStaticSpawnRoom(level)) return false;
+            BlockPos spawn = new BlockPos(0, 64, 0);
+            if (!level.getBlockState(spawn.below()).isSolidRender() || !level.getBlockState(spawn).isAir()
+                    || !level.getBlockState(spawn.above()).isAir()) return false;
+        }
         DungeonSavedData saved = DungeonSavedData.get(level);
         saved.setSessionOccupied(true);
         saved.advanceSession();
-        List<BlockPos> barrierPositions = placeBarrierBoundary(level);
-        if (!player.teleportTo(level, 0.5D, 64.0D, 0.5D, Set.of(), player.getYRot(), player.getXRot(), true)) {
+        List<BlockPos> barrierPositions = keepPlayerInSafeArea ? List.of() : placeBarrierBoundary(level);
+        if (!keepPlayerInSafeArea
+                && !player.teleportTo(level, 0.5D, 64.0D, 0.5D, Set.of(), player.getYRot(), player.getXRot(), true)) {
             removeBarrierBoundary(level, barrierPositions);
             return false;
         }
@@ -169,7 +180,7 @@ public final class DungeonResetService {
                 int y = DungeonGenerator.GRID_ORIGIN.getY() + task.positionIndex / plane;
                 task.positionIndex++;
                 BlockPos pos = new BlockPos(x, y, z);
-                if (reset.barrierPositionSet.contains(pos)) { blockBudget--; continue; }
+                if (reset.barrierPositionSet.contains(pos) || DungeonSafeAreaService.isInsideSafeArea(level, pos)) { blockBudget--; continue; }
                 BlockState blockState = level.getBlockState(pos);
                 if (blockState.hasBlockEntity()) {
                     BlockEntity blockEntity = level.getBlockEntity(pos);
@@ -195,7 +206,7 @@ public final class DungeonResetService {
                 int y = DungeonGenerator.GRID_ORIGIN.getY() + task.verifyPositionIndex / plane;
                 task.verifyPositionIndex++;
                 BlockPos pos = new BlockPos(x, y, z);
-                if (reset.barrierPositionSet.contains(pos)) { blockBudget--; continue; }
+                if (reset.barrierPositionSet.contains(pos) || DungeonSafeAreaService.isInsideSafeArea(level, pos)) { blockBudget--; continue; }
                 if (!level.getBlockState(pos).isAir()) {
                     BlockEntity blockEntity = level.getBlockEntity(pos);
                     if (blockEntity instanceof Container container) container.clearContent();
@@ -237,7 +248,8 @@ public final class DungeonResetService {
         if (budget <= 0) return 0;
         AABB area = fullChunkArea(level, chunkX, chunkZ);
         List<Entity> entities = level.getEntities((Entity) null, area,
-                candidate -> !(candidate instanceof Player));
+                candidate -> !(candidate instanceof Player)
+                        && !DungeonSafeAreaService.isInsideSafeArea(level, candidate.blockPosition()));
         int removed = 0;
         for (Entity entity : entities) {
             if (removed >= budget) break;
@@ -249,7 +261,8 @@ public final class DungeonResetService {
 
     private static boolean hasNonPlayerEntities(ServerLevel level, int chunkX, int chunkZ) {
         return !level.getEntities((Entity) null, fullChunkArea(level, chunkX, chunkZ),
-                candidate -> !(candidate instanceof Player)).isEmpty();
+                candidate -> !(candidate instanceof Player)
+                        && !DungeonSafeAreaService.isInsideSafeArea(level, candidate.blockPosition())).isEmpty();
     }
 
     static void discardChunkEntitiesForGameTest(ServerLevel level, int chunkX, int chunkZ) {

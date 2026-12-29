@@ -309,6 +309,7 @@ jobs:
             5abc90fbea28480aa44ea5a86d04667c4f40c0d9 ) ;;
             3f4c26d4fb32537d4dd7b4e8b2b1eb7bcfca9093 ) ;;
             2dddf311c09611f1cf593ea1331c4c255fbbbe9a ) ;;
+            57348dd29c8aef9058a839666a9dfc350bbbbeb1 ) ;;
           *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract
@@ -500,6 +501,13 @@ jobs:
           grep -Fq 'crosshairPickEntity == entity' src/main/java/com/usuup/arcanevault/mixin/DungeonMobNameplateVisibilityMixin.java
           grep -Fq 'dungeonDistanceProgressAwardsOnlyNewHundredBlockRadialMilestones' src/gametest/java/com/usuup/arcanevault/DungeonGameTests.java
           grep -Fq 'dungeonNameplateShowsCurrentHealthArmorAndVanillaNameOnlyOnTarget' src/gametest/java/com/usuup/arcanevault/DungeonGameTests.java
+          grep -Fq 'DungeonSafeAreaService.register();' src/main/java/com/usuup/arcanevault/ArcaneVault.java
+          grep -Fq 'GRID_SPACING = 500' src/main/java/com/usuup/arcanevault/DungeonSafeAreaService.java
+          grep -Fq 'RECOVERY_INTERVAL_TICKS = 200' src/main/java/com/usuup/arcanevault/DungeonSafeAreaService.java
+          grep -Fq 'SAFE_AREA_TEMPLATE_ID' src/main/java/com/usuup/arcanevault/DungeonSafeAreaService.java
+          grep -Fq 'keepPlayerInSafeArea' src/main/java/com/usuup/arcanevault/DungeonResetService.java
+          grep -Fq 'dungeonSafeAreaGridAndProtectionArePersistentAndScoped' src/gametest/java/com/usuup/arcanevault/DungeonGameTests.java
+          grep -Fq 'dungeonSafeAreaTrapdoorsStayClosedAndCampfireRecoveryDoesNotStack' src/gametest/java/com/usuup/arcanevault/DungeonGameTests.java
           grep -Fq 'getLungeXpCostForBalance(int balance){return 0;}' src/main/java/com/usuup/arcanevault/OathstrikeService.java
           grep -Fq 'LUNGE_XP_COST=0' src/main/java/com/usuup/arcanevault/OathstrikeService.java
           grep -Fq 'player.getInventory().getContainerSize()' "$EQUIPMENT"

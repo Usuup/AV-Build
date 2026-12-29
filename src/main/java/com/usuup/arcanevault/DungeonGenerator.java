@@ -148,7 +148,8 @@ public final class DungeonGenerator {
             this.entities = new ArrayList<>(level.getEntities((Entity) null,
                     new AABB(origin.getX(), origin.getY(), origin.getZ(),
                             max.getX() + 1.0D, max.getY() + 1.0D, max.getZ() + 1.0D),
-                    entity -> !(entity instanceof Player)));
+                    entity -> !(entity instanceof Player)
+                            && !DungeonSafeAreaService.isInsideSafeArea(level, entity.blockPosition())));
             this.eligibleEnchantments = eligibleEnchantments(level);
         }
 
@@ -167,7 +168,8 @@ public final class DungeonGenerator {
                     int end = Math.min(clearPositions, blockIndex + CLEAR_BLOCKS_PER_STEP);
                     while (blockIndex < end) {
                         BlockPos pos = positionAt(origin, blockIndex++);
-                        if (DungeonSavedData.get(level).isSpawnRoomInitialized() && isStaticSpawnRoomPosition(pos)) continue;
+                        if ((DungeonSavedData.get(level).isSpawnRoomInitialized() && isStaticSpawnRoomPosition(pos))
+                                || DungeonSafeAreaService.isInsideSafeArea(level, pos)) continue;
                         BlockEntity be = level.getBlockEntity(pos);
                         if (be instanceof Container container) container.clearContent();
                         if (!level.getBlockState(pos).isAir()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
@@ -203,6 +205,7 @@ public final class DungeonGenerator {
                 return;
             }
             large = !touchesSpawnCore(anchorX, anchorZ)
+                    && !DungeonSafeAreaService.intersectsGroup(level, anchorX, anchorZ)
                     && random.nextFloat() < LARGE_ROOM_CHANCE;
             if (large) {
                 String largeCategory = chooseRoom(LARGE_ROOMS, random);
@@ -215,7 +218,7 @@ public final class DungeonGenerator {
                             ^ ((long) x * 0x9E3779B97F4A7C15L)
                             ^ ((long) z * 0xC2B2AE3D27D4EB4FL));
                     RandomSource cellRandom = RandomSource.create(cellSeed);
-                    if (state.isPermanentSpawnCell(x, z)) continue;
+                    if (state.isPermanentSpawnCell(x, z) || DungeonSafeAreaService.isGridCellProtected(level, x, z)) continue;
                     String room;
                     String category = chooseRoom(SMALL_ROOMS, cellRandom);
                     room = chooseSmallRoomVariant(category, cellRandom);
@@ -227,7 +230,8 @@ public final class DungeonGenerator {
             int expectedPlans = large ? 1 : 0;
             if (!large) {
                 for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) {
-                    if (!state.isPermanentSpawnCell(anchorX + dx, anchorZ + dz)) expectedPlans++;
+                    if (!state.isPermanentSpawnCell(anchorX + dx, anchorZ + dz)
+                            && !DungeonSafeAreaService.isGridCellProtected(level, anchorX + dx, anchorZ + dz)) expectedPlans++;
                 }
             }
             if (plans.size() != expectedPlans) { phase = Phase.ABORTED; return; }

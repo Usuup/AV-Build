@@ -1,6 +1,6 @@
 # Next Update 3.1.0-A1 — Enchantment Upgrade & UnboundDungeon Expansion
 
-**Status:** Partial implementation in progress. Lunge/Whirlwind Leyline accounting and Darkness refresh are implemented in source with regression coverage; Safe Area/NBT-dependent work and remaining systems are pending. No NBT was created or modified.
+**Status:** Partial implementation in progress. Lunge/Whirlwind Leyline accounting, Darkness refresh, radial Depth progression, mob nameplate updates, and NBT-ready Safe Area code are implemented with regression coverage. The owner-authored Safe Area NBT and chest delivery transaction remain pending. No NBT was created or modified.
 **Target source branch:** `develop/3.0.0`
 **Stable branch:** `stable/2.9.0` must remain untouched.
 **Design date:** 29 December 2026
@@ -43,19 +43,23 @@ There are two distinct permanent Safe Area types:
 ### 3.1 Placement spacing and matrix
 
 - Replace the previously discussed 1,000-block spacing with a proposed **500-block X/Z grid spacing**. This is the initial balance target, not a claim that the code already supports it.
-- Use the world-spawn position captured for the world as the grid origin. Generate regular Safe Areas at grid intersections, excluding the origin occupied by Spawn Safe Area.
+- Use the fixed Dungeon-world spawn origin (`DungeonGenerator.GRID_ORIGIN`) as the grid origin. Generate regular Safe Areas at grid intersections, excluding the origin occupied by Spawn Safe Area.
 - Grid spacing is measured independently on X and Z; diagonal intersections are naturally farther away.
 - A regular Safe Area is generated **once**, saved persistently, and never regenerated or removed by Dungeon session reset.
 - Generation must be deterministic/idempotent: revisiting a grid cell must find the same Safe Area, not create a duplicate.
 - Use staged, loaded-chunk-safe generation. Do not force-load distant chunks just to place a Safe Area.
+
+**Implementation status:** Code is prepared to load `arcanevault:dungeon/safe_area` from `data/arcanevault/structure/dungeon/safe_area.nbt`. It skips generation while the owner NBT is absent, checks that all affected chunks are already loaded, and records each generated area persistently. No Safe Area NBT was created or modified.
 - If the world spawn is changed, do not silently relocate or duplicate already-created Safe Areas; migration/re-anchoring requires an explicit policy.
 
 ### 3.2 Distance-based Depth progression
 
 The owner has re-approved distance from spawn as a Depth progression source. This supersedes the older revision note that removed block-distance exploration progression.
 
-- Measure horizontal X/Z distance from the recorded world-spawn origin.
+- Measure horizontal X/Z distance from the fixed Dungeon-world spawn origin (`DungeonGenerator.GRID_ORIGIN`).
 - Award **1 Depth Point per 100 blocks of new maximum radial distance reached**. Only a new personal distance record can award points; walking back and forth, revisiting a route, or repeatedly entering/leaving must not farm points.
+
+**Implementation status:** Implemented as a session-scoped 100-block radial milestone from Dungeon spawn. Backtracking cannot award duplicates; kill points remain intact and the Marketplace multiplier is not applied a second time.
 - Distance points feed the existing personal Depth Points curve; they do not directly set Mob Level.
 - Preserve kill-based Depth Points. Preserve the separate time-based Dungeon difficulty rule: every completed 10-minute stage adds +2 Mob Levels for newly spawned mobs.
 - Audit the current Depth curve and Depth Multiplier before implementation. Keep distance contribution bounded to the existing point economy; do not multiply it twice or add a second distance bonus.
@@ -69,6 +73,8 @@ The owner has re-approved distance from spawn as a Depth progression source. Thi
 - The player remains in the same Safe Area where they used the exit route; the Safe Area itself is not reset or replaced.
 - Birch Trapdoors are part of the authored Safe Area layout and must always remain **closed**. Prevent interaction/state changes from leaving them open.
 - Players may place and break blocks inside the regular Safe Area. This permission is intentionally different from the protected Dungeon rooms. Scope it strictly to the Safe Area bounds and normal player permissions; do not allow edits outside the region.
+
+**Implementation status:** Block break/place protection now allows edits only inside a recorded regular Safe Area. The reset and room-generation systems skip recorded Safe Area bounds; Crying Obsidian exits return to the player's saved pre-Dungeon location without moving them to Dungeon spawn during the last-player reset. Birch Trapdoors are forced closed, campfires provide one non-stacking pulse of +2 HP/+2 hunger/+2 saturation every 10 seconds, and mobs are purged from recorded Safe Areas.
 - Preserve player-built blocks across Dungeon resets and server restarts.
 
 ### 3.4 Campfire recovery
@@ -130,6 +136,8 @@ Use an item-value budget so the cost accounts for both quantity and rarity:
 - Values must reflect the mob's current server-authoritative health and armor state; do not show stale cached values.
 - Preserve line-of-sight/occlusion behavior: custom floating labels must not show through walls.
 - Keep rendering bounded and avoid per-frame expensive entity scans; reuse the existing nameplate performance budget.
+
+**Implementation status:** Implemented live HP/armor display beneath the custom nameplate; vanilla name text is shown only for the crosshair-targeted mob. Existing occlusion and render-count limits are preserved.
 
 ## 5. UnboundDungeon — room expansion and loot
 
