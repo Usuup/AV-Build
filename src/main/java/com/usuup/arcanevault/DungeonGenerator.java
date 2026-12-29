@@ -216,7 +216,7 @@ public final class DungeonGenerator {
                     String room;
                     String category = chooseRoom(SMALL_ROOMS, cellRandom);
                     room = chooseSmallRoomVariant(category, cellRandom);
-                    String folder = "9x9x9";
+                    String folder = room.startsWith("9x27x9_") ? "9x27x9" : "9x9x9";
                     addPlan(manager, roomId(folder, room), cellOrigin(GRID_ORIGIN, x, z), CELL_SIZE, true,
                             randomRotation(cellRandom));
                 }
@@ -397,7 +397,7 @@ public final class DungeonGenerator {
             case "land" -> List.of("9x9x9_land_deepslate1", "9x9x9_land_deepslate2", "9x9x9_land_deepslate3");
             case "building" -> List.of("9x9x9_building_arch1", "9x9x9_building_house1",
                     "9x9x9_building_pillar1", "9x9x9_building_supply1", "9x9x9_building_supply2",
-                    "9x9x9_building_supply3", "9x9x9_building_tower1", "9x9x9_building_well");
+                    "9x9x9_building_supply3", "9x27x9_building_tower1", "9x9x9_building_well");
             case "decoration" -> List.of("9x9x9_decoration_tree");
             default -> List.of();
         };

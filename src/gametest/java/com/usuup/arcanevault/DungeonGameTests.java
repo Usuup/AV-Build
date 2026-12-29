@@ -120,8 +120,9 @@ public final class DungeonGameTests {
     public void dungeonRoomTemplatesArePresentWithTheirAuthoredDimensions(GameTestHelper helper) {
         StructureTemplateManager manager = helper.getLevel().getServer().getStructureTemplateManager();
         for (String name : DungeonGenerator.smallRoomNamesForGameTest()) {
+            String folder = name.startsWith("9x27x9_") ? "9x27x9" : "9x9x9";
             StructureTemplate template = manager.get(Identifier.fromNamespaceAndPath(
-                    ArcaneVault.MOD_ID, "dungeon/9x9x9/" + name)).orElse(null);
+                    ArcaneVault.MOD_ID, "dungeon/" + folder + "/" + name)).orElse(null);
             helper.assertTrue(template != null, "Missing 9x9x9 Dungeon room template: " + name);
             Vec3i size = template.getSize();
             ArcaneVault.LOGGER.info("Dungeon NBT audit: {} size={}", name, size);
@@ -469,6 +470,7 @@ public final class DungeonGameTests {
         helper.assertTrue(state.sessionId() == previous && state.isSessionOccupied(),
                 "A transient empty player count must wait for the death/respawn grace period.");
         DungeonSessionService.reconcileOccupancyForGameTest(level, 0, now + 1 + DungeonSessionService.emptySessionGraceTicksForGameTest());
+        DungeonResetService.tickForGameTest(level.getServer());
         long resetSession = state.sessionId();
         helper.assertTrue(resetSession == previous + 1 && !state.isSessionOccupied(),
                 "Occupied -> empty must advance the session exactly once and clear occupancy.");
@@ -1305,7 +1307,7 @@ public final class DungeonGameTests {
                 "A different player UUID must never see the owner's recovered items.");
 
         boolean resetComplete = DungeonResetService.clearCellForGameTest(dungeon, 0, 0);
-        helper.assertTrue(resetComplete && dungeon.getBlockState(chest).is(Blocks.CHEST)
+        helper.assertTrue(resetComplete && DungeonRecoveryService.isRecoveryChest(dungeon, chest)
                         && DungeonRecoverySavedData.get(dungeon).hasRecoveryItems(owner),
                 "Dungeon session reset must preserve the permanent Recovery Chest and its separate persistent stash.");
         } finally {
