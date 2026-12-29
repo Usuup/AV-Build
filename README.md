@@ -26,7 +26,7 @@ Oathstrike is acquired through the dedicated Oathbound forging progression, not 
 |---|---|---|
 | I | Parry | Timed defensive counter. |
 | II | Strike | Critical sword technique with 90% Strike Critical chance and its approved extra durability cost. |
-| III | Lunge | Consumes 0–15 available Leyline XP but keeps a fixed 30-tick charge refill; Lunge is movement-only, deals no dash damage, and grants Speed II + Absorption I for 20 ticks. Up to three charges; targeted gap-close only when the target surface gap is over 3.0 and at most 7.0 blocks, stopping at a 3.0-block surface gap. |
+| III | Lunge | Consumes 0 Leyline XP and keeps a fixed 30-tick charge refill; Lunge is movement-only, deals no dash damage, and grants Speed II + Absorption I for 20 ticks. Up to three charges; targeted gap-close only when the target surface gap is over 3.0 and at most 7.0 blocks, stopping at a 3.0-block surface gap. |
 | IV | Whirlwind | After two successful Sweeping Attack credits, the next successful Targeted Lunge triggers Whirlwind; target identities need not match. Whirlwind counts as one sweep credit toward the next activation, while Lunge itself is not a sweep. Costs 8 Leyline XP and has no timer-based cooldown. Inherits 75% of Sharpness/Smite/Bane damage bonus, Fire Aspect duration, and Knockback strength. Critical effects are excluded. |
 | V | Samsara | Karma-based emergency recovery with its approved cooldown and effects. |
 

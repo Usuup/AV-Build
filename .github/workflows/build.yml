@@ -307,6 +307,7 @@ jobs:
             732a33f5ba601920fb2a1c0f53d51d659f688272 ) ;;
             175d082ec14d2112ea498f54c906bf9ee07942c8 ) ;;
             5abc90fbea28480aa44ea5a86d04667c4f40c0d9 ) ;;
+            3f4c26d4fb32537d4dd7b4e8b2b1eb7bcfca9093 ) ;;
           *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract
@@ -544,6 +545,7 @@ jobs:
           grep -Fq 'unboundDungeonDarknessRefreshesEveryFiveSeconds' "$TESTS"
           grep -Fq 'whirlwindRejectsInsufficientLeylineXpWithoutPartialDebit' src/gametest/java/com/usuup/arcanevault/OathstrikeGameTests.java
           grep -Fq 'lungeLeylineSpendDoesNotChangeDamageOrRecharge' src/gametest/java/com/usuup/arcanevault/OathstrikeGameTests.java
+          grep -Fq 'oathstrikeLungeNeverSpendsLeylineXpAndKeepsFixedRechargeAndTwentyTickBuff' src/gametest/java/com/usuup/arcanevault/ArcaneVaultGameTests.java
           grep -Fq 'dungeonArmorKeepsVanillaEffectivenessAtEveryDepth' "$TESTS"
           grep -Fq 'dungeonMobDistributionUsesCenterCardinalAndDiagonalCaps' "$TESTS"
           grep -Fq 'dungeonRarityWeightsAndTraitCountsFollowApprovedLevelBands' "$TESTS"

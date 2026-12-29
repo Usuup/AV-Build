@@ -5,7 +5,7 @@
 - Lunge no longer consumes Leyline XP; the Whirlwind activation path remains the only place that charges its 8-XP cost.
 - Whirlwind refuses activation when the bank has fewer than 8 XP and leaves the balance unchanged.
 - Dungeon Darkness now lasts 10 seconds and refreshes every 5 seconds while the player remains inside.
-- Updated Oathstrike and Dungeon GameTests to cover the revised XP and Darkness behavior.
+- Updated Oathstrike, ArcaneVault, and Dungeon GameTests to cover the revised XP and Darkness behavior, including the previously stale legacy assertion.
 - NBT templates were not created, changed, or integrated. Safe Area structures and NBT-dependent placement remain pending owner upload.
 - This is a partial development checkpoint, not a release.
 
