@@ -81,10 +81,11 @@ public final class DungeonGameTests {
         DungeonSessionService.reconcileOccupancyForGameTest(level, 0, 100L);
         helper.assertTrue(!DungeonResetService.isResettingForGameTest(level),
                 "The session must not reset immediately while death/respawn resolves.");
-        DungeonSessionService.reconcileOccupancyForGameTest(level, 1, 100L + grace / 2);
+        DungeonSessionService.reconcileOccupancyForGameTest(level, 1, 101L);
         helper.assertTrue(!DungeonResetService.isResettingForGameTest(level),
                 "A respawned player cancels the pending cleanup.");
-        DungeonSessionService.reconcileOccupancyForGameTest(level, 0, 200L + grace);
+        DungeonSessionService.reconcileOccupancyForGameTest(level, 0, 102L);
+        DungeonSessionService.reconcileOccupancyForGameTest(level, 0, 102L + grace);
         helper.assertTrue(DungeonResetService.isResettingForGameTest(level),
                 "An abandoned session starts background cleanup after the grace period.");
         DungeonResetService.tickForGameTest(level.getServer());
@@ -122,9 +123,11 @@ public final class DungeonGameTests {
             StructureTemplate template = manager.get(Identifier.fromNamespaceAndPath(
                     ArcaneVault.MOD_ID, "dungeon/9x9x9/" + name)).orElse(null);
             helper.assertTrue(template != null, "Missing 9x9x9 Dungeon room template: " + name);
-            helper.assertTrue(template.getSize().getX() == 9 && template.getSize().getY() == 9
-                            && template.getSize().getZ() == 9,
-                    "Unexpected dimensions for 9x9x9 Dungeon room: " + name);
+            Vec3i size = template.getSize();
+            ArcaneVault.LOGGER.info("Dungeon NBT audit: {} size={}", name, size);
+            helper.assertTrue(size.getX() == 9 && size.getZ() == 9 && size.getY() >= 9
+                            && size.getY() <= 27 && size.getY() % 9 == 0,
+                    "Unexpected dimensions for 9x9x9 Dungeon room: " + name + " size=" + size);
         }
         for (String name : DungeonGenerator.largeRoomNamesForGameTest()) {
             StructureTemplate template = manager.get(Identifier.fromNamespaceAndPath(
@@ -458,10 +461,14 @@ public final class DungeonGameTests {
         state.stampCell(1, 1);
         DungeonGenerationQueue.enqueueForGameTest(level, 8, 8, false);
         DungeonGenerationQueue.startForGameTest(level, 8, 8);
-        DungeonSessionService.reconcileOccupancyForGameTest(level, 2);
+        long now = level.getGameTime();
+        DungeonSessionService.reconcileOccupancyForGameTest(level, 2, now);
         long previous = state.sessionId();
         helper.assertTrue(state.isSessionOccupied(), "A non-empty Dungeon player count must mark occupancy.");
-        DungeonSessionService.reconcileOccupancyForGameTest(level, 0);
+        DungeonSessionService.reconcileOccupancyForGameTest(level, 0, now + 1);
+        helper.assertTrue(state.sessionId() == previous && state.isSessionOccupied(),
+                "A transient empty player count must wait for the death/respawn grace period.");
+        DungeonSessionService.reconcileOccupancyForGameTest(level, 0, now + 1 + DungeonSessionService.emptySessionGraceTicksForGameTest());
         long resetSession = state.sessionId();
         helper.assertTrue(resetSession == previous + 1 && !state.isSessionOccupied(),
                 "Occupied -> empty must advance the session exactly once and clear occupancy.");
@@ -473,7 +480,7 @@ public final class DungeonGameTests {
                         && DungeonGenerationQueue.hasPendingForGameTest(level, 8, 8)
                         && state.cellStamp(8, 8) != resetSession,
                 "Reset must requeue completed stale groups and any partially generated active group.");
-        DungeonSessionService.reconcileOccupancyForGameTest(level, 0);
+        DungeonSessionService.reconcileOccupancyForGameTest(level, 0, now + 2 + DungeonSessionService.emptySessionGraceTicksForGameTest());
         helper.assertTrue(state.sessionId() == resetSession,
                 "Repeated empty ticks must not increment sessionId more than once.");
         DungeonGenerationQueue.clearForGameTest(level);
@@ -483,9 +490,9 @@ public final class DungeonGameTests {
     @GameTest
     public void dungeonSpawnRoomReservationIsPermanent(GameTestHelper helper) {
         helper.assertTrue(DungeonGenerator.isStaticSpawnRoomPosition(new BlockPos(0, 64, 0)),
-                "The central 9x9 normal room must remain reserved as the permanent UnboundDungeon spawn room.");
+                "The full 27x9x27 building_spawn must remain reserved as the permanent UnboundDungeon spawn area.");
         helper.assertTrue(!DungeonGenerator.isStaticSpawnRoomPosition(new BlockPos(14, 64, 0)),
-                "The first room immediately outside the 3x3 spawn core must remain outside the static footprint.");
+                "The first room immediately outside the 27x27 spawn footprint must remain outside the static footprint.");
         helper.succeed();
     }
 

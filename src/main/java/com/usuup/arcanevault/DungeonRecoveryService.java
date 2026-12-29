@@ -116,6 +116,13 @@ public final class DungeonRecoveryService {
             return null;
         }
         if (!DungeonSavedData.get(level).isSpawnRoomInitialized() && !DungeonGenerator.ensureStaticSpawnRoom(level)) return null;
+        BlockPos authoredChest = findAuthoredRecoveryChest(level);
+        if (authoredChest != null) {
+            saved.setChestPosition(authoredChest);
+            orientChestTowardOpenArea(level, authoredChest);
+            ensureRecoveryLabel(level, authoredChest);
+            return authoredChest;
+        }
 
         if (existing != null && canPlaceChest(level, existing)) {
             level.setBlock(existing, chestStateFacingOpenArea(level, existing), 3);
@@ -197,6 +204,7 @@ public final class DungeonRecoveryService {
         for (Display.TextDisplay label : level.getEntitiesOfClass(Display.TextDisplay.class, area,
                 entity -> entity.entityTags().contains(RECOVERY_LABEL_TAG))) label.discard();
     }
+    static boolean recoveryChestBlockRegisteredForGameTest() { return recoveryChestBlock() != Blocks.AIR; }
     static Direction facingOpenAreaForGameTest(ServerLevel level, BlockPos pos) {
         return facingOpenArea(level, pos);
     }
@@ -207,6 +215,14 @@ public final class DungeonRecoveryService {
     static int recoveryLabelCountForGameTest(ServerLevel level, BlockPos pos) {
         return level.getEntitiesOfClass(Display.TextDisplay.class, new AABB(pos).inflate(3.0D),
                 entity -> entity.entityTags().contains(RECOVERY_LABEL_TAG)).size();
+    }
+
+    private static BlockPos findAuthoredRecoveryChest(ServerLevel level) {
+        for (int x = -13; x <= 13; x++) for (int y = 63; y < 72; y++) for (int z = -13; z <= 13; z++) {
+            BlockPos pos = new BlockPos(x, y, z);
+            if (level.getBlockState(pos).is(recoveryChestBlock())) return pos;
+        }
+        return null;
     }
 
     private static BlockPos findChestPosition(ServerLevel level) {
