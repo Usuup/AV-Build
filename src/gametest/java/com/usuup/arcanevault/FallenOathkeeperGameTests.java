@@ -1028,6 +1028,8 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
 
     @GameTest
     public void fallenOathkeeperTransitionsToSamsaraAndUsesSoulHarvestEconomy(GameTestHelper helper) {
+        // Keep the global summon cap deterministic across isolated GameTest fixtures.
+        OathkeeperStage3Service.resetSummonsForGameTest(helper.getLevel());
         ServerPlayer target = helper.makeMockServerPlayerInLevel();
         Skeleton boss = OathkeeperStage3Service.spawnBossForGameTest(helper.getLevel(), target);
         helper.assertTrue(boss != null && boss.isAlive(), "Boss must spawn for Samsara regression coverage.");
