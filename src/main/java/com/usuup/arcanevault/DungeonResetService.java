@@ -70,6 +70,17 @@ public final class DungeonResetService {
         PayloadTypeRegistry.clientboundPlay().register(DungeonResetHudSyncPayload.TYPE, DungeonResetHudSyncPayload.CODEC);
         ServerTickEvents.END_SERVER_TICK.register(DungeonResetService::tick);
     }
+    static boolean beginOrphanedSessionCleanup(ServerLevel level) {
+        if (level == null || ACTIVE.containsKey(level)) return false;
+        DungeonSavedData saved = DungeonSavedData.get(level);
+        Set<Long> cells = new HashSet<>(DungeonGenerationQueue.cancelForResetAndGetCells(level));
+        cells.addAll(saved.cellSessionStamps().keySet());
+        saved.setSessionOccupied(false);
+        saved.advanceSession();
+        ACTIVE.put(level, createState(level, cells, null, null, List.of()));
+        return true;
+    }
+
     static boolean beginLastPlayerExit(ServerLevel level, ServerPlayer player, DungeonSavedData.ReturnLocation destination) {
         return beginLastPlayerExit(level, player, destination, false);
     }
@@ -332,7 +343,7 @@ public final class DungeonResetService {
         DungeonSavedData saved = DungeonSavedData.get(level);
         saved.removeCellStamps(reset.cellsCleared);
         boolean occupied = level.getServer().getPlayerList().getPlayers().stream()
-                .anyMatch(candidate -> candidate.isAlive() && candidate.level().dimension().equals(DungeonDimensions.DUNGEON));
+                .anyMatch(candidate -> candidate.level().dimension().equals(DungeonDimensions.DUNGEON));
         saved.setSessionOccupied(occupied);
         DungeonGenerationQueue.finishResetAfterClear(level, saved);
     }
@@ -377,5 +388,6 @@ public final class DungeonResetService {
     static int clearBudgetForGameTest() { return BLOCK_POSITIONS_PER_TICK; }
     static int entityDiscardBudgetForGameTest() { return ENTITY_DISCARDS_PER_TICK; }
     static boolean isResetting(ServerLevel level) { return ACTIVE.containsKey(level); }
+    static void tickForGameTest(MinecraftServer server) { tick(server); }
     static boolean isResettingForGameTest(ServerLevel level) { return isResetting(level); }
 }

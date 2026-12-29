@@ -225,3 +225,17 @@ Asset names are recorded from the branch tree. Inspect actual PNG dimensions, tr
 ---
 
 **Repository/CI rule:** `Usuup/ArcaneVault` remains source of truth. Never create workflows in ArcaneVault; build/test workflows remain in `Usuup/AV-Build`. After each source implementation commit, sync only the approved files to AV-Build, update `UPSTREAM_SOURCE_COMMIT` and the GameTest provenance allowlist, then wait for release and test-100 Build/GameTests before reporting JARs. Never modify `stable/2.9.0`.
+
+
+### Owner NBT refresh — 29/12/2026
+
+- New 9×9×9 pool: land/deepslate variants, building variants, and tree decoration; filenames use the dimension prefix.
+- New 18×9×18 pool: area meeting and building execution/market variants.
+- Permanent spawn is now the owner-authored 27×9×27 building_spawn NBT.
+- Regular Safe Area is the owner-authored 27×9×27 building_safearea NBT on the existing 500-block X/Z grid.
+- The 90×45×90 land_forest NBT is present but held out of the 9×9/18×18 picker. It needs a dedicated multi-cell reservation, mob/loot, and reset footprint design.
+- Legacy ladder/normal room names are removed from the room selection pool. Categories are land, building, decoration, and large-group area/building.
+- Death/respawn receives a 10-second grace period; abandoned sessions use the bounded reset and verification path.
+- Bow and crossbow spread is increased to reduce excessive ranged accuracy.
+- Safe Area chest scanning accepts waxed orange Copper Chest only; Recovery Chest access uses waxed oxidized green Copper Chest.
+- Binary NBT palette, block-entity, and origin verification remains a release QA item; CI GameTests validate dimensions and native placement.

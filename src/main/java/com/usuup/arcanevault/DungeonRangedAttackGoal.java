@@ -107,7 +107,8 @@ public final class DungeonRangedAttackGoal extends Goal {
             Vec3 direction = target.getEyePosition().subtract(shooter.getEyePosition());
             double horizontal = direction.horizontalDistance();
             arrow.setPos(shooter.getX(), shooter.getEyeY() - 0.1D, shooter.getZ());
-            arrow.shoot(direction.x, direction.y + horizontal * 0.2D, direction.z, 1.6F, 4.0F);
+            // Reduce long-range hits like a laser while preserving a useful ranged threat.
+            arrow.shoot(direction.x, direction.y + horizontal * 0.2D, direction.z, 1.6F, 8.0F);
             return level.addFreshEntity(arrow);
         }
         if (weapon.is(Items.CROSSBOW)) {
@@ -116,7 +117,7 @@ public final class DungeonRangedAttackGoal extends Goal {
                         ChargedProjectiles.ofNonEmpty(List.of(new ItemStack(Items.ARROW))));
             }
             ((CrossbowItem) weapon.getItem()).performShooting(level, shooter, InteractionHand.MAIN_HAND,
-                    weapon, 3.15F, 1.0F, target);
+                    weapon, 3.15F, 3.0F, target);
             return true;
         }
         return false;

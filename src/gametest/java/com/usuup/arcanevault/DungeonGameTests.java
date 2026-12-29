@@ -74,6 +74,26 @@ public final class DungeonGameTests {
     }
 
     @GameTest
+    public void dungeonDeathWaitsForRespawnGraceBeforeStartingOrphanCleanup(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        DungeonSavedData.get(level).setSessionOccupied(true);
+        long grace = DungeonSessionService.emptySessionGraceTicksForGameTest();
+        DungeonSessionService.reconcileOccupancyForGameTest(level, 0, 100L);
+        helper.assertTrue(!DungeonResetService.isResettingForGameTest(level),
+                "The session must not reset immediately while death/respawn resolves.");
+        DungeonSessionService.reconcileOccupancyForGameTest(level, 1, 100L + grace / 2);
+        helper.assertTrue(!DungeonResetService.isResettingForGameTest(level),
+                "A respawned player cancels the pending cleanup.");
+        DungeonSessionService.reconcileOccupancyForGameTest(level, 0, 200L + grace);
+        helper.assertTrue(DungeonResetService.isResettingForGameTest(level),
+                "An abandoned session starts background cleanup after the grace period.");
+        DungeonResetService.tickForGameTest(level.getServer());
+        helper.assertTrue(!DungeonResetService.isResettingForGameTest(level),
+                "An empty orphan cleanup must finish and release its reset state.");
+        helper.succeed();
+    }
+
+    @GameTest
     public void dungeonArrivalPlatformProvidesSafeTwoBlockHeadroom(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos feet = helper.absolutePos(new BlockPos(300, 64, 300));
@@ -115,9 +135,20 @@ public final class DungeonGameTests {
                     "Unexpected dimensions for 18x9x18 Dungeon room: " + name);
         }
         helper.assertTrue(DungeonGenerator.smallRoomNamesForGameTest().size()
-                        + DungeonGenerator.largeRoomNamesForGameTest().size()
-                        == 16,
-                "Only the 16 original authored Dungeon NBT templates must remain registered.");
+                        + DungeonGenerator.largeRoomNamesForGameTest().size() == 16,
+                "Every category variant must map to one owner-authored room NBT.");
+        StructureTemplate spawn = manager.get(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,
+                "dungeon/27x9x27/27x9x27_building_spawn")).orElse(null);
+        helper.assertTrue(spawn != null && spawn.getSize().equals(new Vec3i(27, 9, 27)),
+                "The spawn template must be the owner's 27x9x27 building_spawn.");
+        StructureTemplate safeArea = manager.get(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,
+                "dungeon/27x9x27/27x9x27_building_safearea")).orElse(null);
+        helper.assertTrue(safeArea != null && safeArea.getSize().equals(new Vec3i(27, 9, 27)),
+                "The Safe Area template must be the owner's 27x9x27 building_safearea.");
+        StructureTemplate forest = manager.get(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,
+                "dungeon/90x45x90/90x45x90_land_forest")).orElse(null);
+        helper.assertTrue(forest != null && forest.getSize().equals(new Vec3i(90, 45, 90)),
+                "The large land_forest NBT must retain its 90x45x90 dimensions.");
         helper.succeed();
     }
 
@@ -132,77 +163,54 @@ public final class DungeonGameTests {
         runBuilder(helper, builder, () -> {
             helper.assertTrue(state.isSpawnRoomInitialized(),
                     "The first arrival-group build must initialize the permanent 3x3 spawn core.");
-            helper.assertTrue(level.getBlockState(DungeonGenerator.GRID_ORIGIN).isSolidRender(),
-                    "The generated arrival area must provide a solid floor.");
-            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+            helper.assertTrue(DungeonGenerator.isStaticSpawnRoomPosition(DungeonGenerator.GRID_ORIGIN),
+                    "The 27x9x27 owner-authored spawn footprint must cover the Dungeon origin.");
+            for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
                 helper.assertTrue(state.cellStamp(dx, dz) == state.sessionId(),
                         "All nine permanent spawn-core cells must be current for every session.");
-                BlockPos roomCenter = DungeonGenerator.GRID_ORIGIN.offset(dx * 9, 0, dz * 9);
-                helper.assertTrue(level.getBlockState(roomCenter).isSolidRender(),
-                        "Each Normal Room in the 3x3 spawn core must retain its center floor.");
-            }
             helper.succeed();
         });
     }
 
 
     @GameTest
-    public void dungeonPermanentSpawnCoreContainsNineNormalRooms(GameTestHelper helper) {
+    public void dungeonPermanentSpawnCoreUsesOwnerAuthoredBuildingSpawn(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         loadGroupChunks(level, -2, -2);
         loadGroupChunks(level, -2, 0);
         loadGroupChunks(level, 0, -2);
         loadGroupChunks(level, 0, 0);
         helper.assertTrue(DungeonGenerator.ensureStaticSpawnRoom(level),
-                "The permanent 3x3 Normal Room spawn core must be placeable.");
-        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
-            BlockPos roomOrigin = DungeonGenerator.GRID_ORIGIN.offset(x * 9 - 4, 0, z * 9 - 4);
-            BlockPos roomCenter = DungeonGenerator.GRID_ORIGIN.offset(x * 9, 0, z * 9);
-            helper.assertTrue(level.getBlockState(roomCenter).isSolidRender()
-                            && DungeonGenerator.isStaticSpawnRoomPosition(roomOrigin),
-                    "Every cell in the 3x3 spawn core must contain a protected Normal Room.");
-        }
+                "The 27x9x27 owner-authored building_spawn must be placeable.");
+        helper.assertTrue(DungeonGenerator.isStaticSpawnRoomPosition(new BlockPos(-13, 63, -13))
+                        && DungeonGenerator.isStaticSpawnRoomPosition(new BlockPos(13, 71, 13)),
+                "The permanent spawn protection must cover the full 27x9x27 footprint.");
         helper.assertTrue(!DungeonGenerator.isStaticSpawnRoomPosition(new BlockPos(14, 64, 0)),
-                "Rooms immediately outside the 3x3 core must remain eligible for normal generation and reset.");
+                "Blocks immediately outside building_spawn must remain eligible for room generation and reset.");
         helper.succeed();
     }
 
     @GameTest
-    public void dungeonRoomChanceWeightsMatchApprovedFallbackDistribution(GameTestHelper helper) {
-        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("normal_room") == 60,
-                "Normal Room must have a 60% chance.");
-        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("arch_room") == 5,
-                "Arch Room must have a 5% chance.");
-        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("house_room") == 4,
-                "House Room must have a 4% chance.");
-        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("pillar_room") == 4,
-                "Pillar Room must have a 4% chance.");
-        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("tree_room") == 2,
-                "Tree Room must have a 2% chance.");
-        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("well_room") == 3,
-                "Well Room must have a 3% chance.");
-        for (int i = 1; i <= 3; i++) {
-            helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("supply_room" + i) == 2,
-                    "Each Supply Room must have a 2% chance.");
-        }
-        for (int i = 1; i <= 4; i++) {
-            helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("ladder_room" + i) == 2,
-                    "Each Ladder Room must have a 2% chance.");
-        }
-        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("execution_room") == 4
-                        && DungeonGenerator.roomChancePercentForGameTest("meeting_room") == 4,
-                "Execution and Meeting Large Rooms must each have a 4% chance.");
-        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("market_room") == 0,
-                "Market Room remains in the NBT set but is not selected by the approved distribution.");
+    public void dungeonRoomChanceWeightsUseFlexibleCategories(GameTestHelper helper) {
+        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("land") == 35
+                        && DungeonGenerator.roomChancePercentForGameTest("building") == 55
+                        && DungeonGenerator.roomChancePercentForGameTest("decoration") == 2,
+                "Small room categories must be land/building/decoration.");
+        helper.assertTrue(DungeonGenerator.largeRoomChancePercentForGameTest("area") == 4
+                        && DungeonGenerator.largeRoomChancePercentForGameTest("building") == 4,
+                "Large groups must use area/building categories and retain an 8% combined chance.");
+        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("ladder_room1") == -1
+                        && DungeonGenerator.roomChancePercentForGameTest("normal_room") == -1,
+                "Removed legacy room names must not remain selectable categories.");
         helper.assertTrue(DungeonGenerator.totalRoomChancePercentForGameTest() == 100,
-                "All room selection chances, including Large Rooms, must total exactly 100%.");
+                "Small categories plus the large-group chance must total 100%.");
         helper.succeed();
     }
 
     @GameTest
     public void dungeonNewRoomVariantsAreSelectableWithinApprovedCategoryWeights(GameTestHelper helper) {
         RandomSource smallRandom = RandomSource.create(0xA84L);
-        for (String category : List.of("arch_room", "house_room", "pillar_room", "tree_room", "well_room")) {
+        for (String category : List.of("land", "building", "decoration")) {
             List<String> variants = DungeonGenerator.smallRoomVariantsForGameTest(category);
             Set<String> selected = new java.util.HashSet<>();
             for (int i = 0; i < 2048; i++) {
@@ -218,7 +226,7 @@ public final class DungeonGameTests {
         }
 
         RandomSource largeRandom = RandomSource.create(0xA84BEEFL);
-        for (String category : List.of("execution_room", "meeting_room")) {
+        for (String category : List.of("area", "building")) {
             List<String> variants = DungeonGenerator.largeRoomVariantsForGameTest(category);
             Set<String> selected = new java.util.HashSet<>();
             for (int i = 0; i < 2048; i++) {
@@ -229,11 +237,11 @@ public final class DungeonGameTests {
             helper.assertTrue(selected.containsAll(variants),
                     "Every authored Large Room variant must be reachable from category " + category
                             + "; selected=" + selected + ", variants=" + variants);
-            helper.assertTrue(Math.abs(chanceTotal - DungeonGenerator.roomChancePercentForGameTest(category)) < 0.000001D,
-                    "Large-room variants must preserve the approved 4% category chance for " + category);
+            helper.assertTrue(Math.abs(chanceTotal - DungeonGenerator.largeRoomChancePercentForGameTest(category)) < 0.000001D,
+                    "Large-room variants must preserve the category chance for " + category);
         }
-        helper.assertTrue(DungeonGenerator.largeRoomVariantChancePercentForGameTest("market_room") == 0.0D,
-                "Market Room must remain authored but excluded from the Large Room selection pool.");
+        helper.assertTrue(DungeonGenerator.largeRoomVariantsForGameTest("building").contains("18x9x18_building_market"),
+                "Market must remain available as a building-category variant.");
         helper.succeed();
     }
 
@@ -478,29 +486,28 @@ public final class DungeonGameTests {
     }
 
     @GameTest
-    public void unboundDungeonStaticRoomPlacementPreservesAuthoredNbt(GameTestHelper helper) {
+    public void unboundDungeonSpawnPlacementPreservesAuthoredNbt(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos actualOrigin = helper.absolutePos(new BlockPos(300, 64, 300));
-        BlockPos referenceOrigin = actualOrigin.offset(16, 0, 0);
-        level.getChunk(Math.floorDiv(actualOrigin.getX(), 16), Math.floorDiv(actualOrigin.getZ(), 16));
-        level.getChunk(Math.floorDiv(referenceOrigin.getX(), 16), Math.floorDiv(referenceOrigin.getZ(), 16));
-
-        helper.assertTrue(DungeonGenerator.placeStaticSpawnRoomAtForGameTest(level, actualOrigin),
-                "The authored normal-room NBT must be available for placement.");
+        BlockPos referenceOrigin = actualOrigin.offset(32, 0, 0);
+        for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) {
+            level.getChunk(Math.floorDiv(actualOrigin.getX() + x * 9, 16), Math.floorDiv(actualOrigin.getZ() + z * 9, 16));
+            level.getChunk(Math.floorDiv(referenceOrigin.getX() + x * 9, 16), Math.floorDiv(referenceOrigin.getZ() + z * 9, 16));
+        }
         StructureTemplate template = level.getServer().getStructureTemplateManager().get(
-                Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon/9x9x9/normal_room")).orElse(null);
-        helper.assertTrue(template != null, "The reference normal-room NBT must be present.");
+                Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon/27x9x27/27x9x27_building_spawn")).orElse(null);
+        helper.assertTrue(template != null && template.getSize().equals(new Vec3i(27, 9, 27)),
+                "The authored building_spawn NBT must be present at 27x9x27.");
+        helper.assertTrue(DungeonGenerator.placeStaticSpawnRoomAtForGameTest(level, actualOrigin),
+                "The authored spawn template must be placeable without palette rewriting.");
         template.placeInWorld(level, referenceOrigin, referenceOrigin,
                 new StructurePlaceSettings().setIgnoreEntities(true), level.getRandom(), 2);
-
-        for (int x = 0; x < DungeonGenerator.CELL_SIZE; x++)
-            for (int y = 0; y < DungeonGenerator.ROOM_HEIGHT; y++)
-                for (int z = 0; z < DungeonGenerator.CELL_SIZE; z++) {
-                    BlockPos offset = new BlockPos(x, y, z);
-                    helper.assertTrue(level.getBlockState(actualOrigin.offset(offset))
-                                    .equals(level.getBlockState(referenceOrigin.offset(offset))),
-                            "Spawn-room placement must match the authored NBT palette at " + offset + ".");
-                }
+        for (int x = 0; x < 27; x++) for (int y = 0; y < 9; y++) for (int z = 0; z < 27; z++) {
+            BlockPos offset = new BlockPos(x, y, z);
+            helper.assertTrue(level.getBlockState(actualOrigin.offset(offset)).equals(
+                            level.getBlockState(referenceOrigin.offset(offset))),
+                    "Spawn placement must preserve the authored NBT palette at " + offset + ".");
+        }
         helper.succeed();
     }
 
@@ -1178,7 +1185,7 @@ public final class DungeonGameTests {
             UUID owner = UUID.randomUUID();
             DungeonRecoverySavedData.get(level).addRecoveryItems(owner, List.of(new ItemStack(Items.DIAMOND)));
             BlockPos chest = DungeonRecoveryService.ensureRecoveryChest(level);
-            helper.assertTrue(chest != null && level.getBlockState(chest).is(Blocks.CHEST),
+            helper.assertTrue(chest != null && DungeonRecoveryService.isRecoveryChest(level, chest),
                     "Recovery access must be placed as a chest inside the permanent spawn core.");
             net.minecraft.core.Direction facing = level.getBlockState(chest).getValue(
                     net.minecraft.world.level.block.ChestBlock.FACING);
@@ -1271,7 +1278,7 @@ public final class DungeonGameTests {
         DungeonRecoveryService.ensureRecoveryChest(dungeon);
         BlockPos chest = DungeonRecoverySavedData.get(dungeon).getChestPosition();
         helper.assertTrue(chest != null && DungeonGenerator.isStaticSpawnRoomPosition(chest)
-                        && dungeon.getBlockState(chest).is(Blocks.CHEST)
+                        && DungeonRecoveryService.isRecoveryChest(dungeon, chest)
                         && DungeonRecoveryService.isRecoveryChest(dungeon, chest),
                 "The Recovery Chest access block must be placed inside the permanent spawn-room core.");
         DungeonRecoveryContainer personal = new DungeonRecoveryContainer(dungeon, owner);

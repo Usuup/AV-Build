@@ -3,6 +3,8 @@ package com.usuup.arcanevault;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.Identifier;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -13,6 +15,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.state.BlockState;
@@ -30,8 +33,11 @@ import java.util.List;
 public final class DungeonRecoveryService {
     private static final ThreadLocal<ServerLevel> GAME_TEST_LEVEL = new ThreadLocal<>();
     private static final String RECOVERY_LABEL_TAG = "arcanevault_recovery_chest_label";
+    private static final Identifier RECOVERY_CHEST_ID = Identifier.fromNamespaceAndPath("minecraft", "waxed_oxidized_copper_chest");
 
     private DungeonRecoveryService() { }
+
+    private static Block recoveryChestBlock() { return BuiltInRegistries.BLOCK.getValue(RECOVERY_CHEST_ID); }
 
     /** Restricts the non-Dungeon capture exception to the current GameTest server thread. */
     public static void beginGameTestCapture(ServerLevel level) {
@@ -97,10 +103,10 @@ public final class DungeonRecoveryService {
 
     /** Places or repairs the access block only inside the permanent 3x3 spawn-room core. */
     public static BlockPos ensureRecoveryChest(ServerLevel level) {
-        if (!isRecoveryLevel(level)) return null;
+        if (!isRecoveryLevel(level) || recoveryChestBlock() == Blocks.AIR) return null;
         DungeonRecoverySavedData saved = DungeonRecoverySavedData.get(level);
         BlockPos existing = saved.getChestPosition();
-        if (existing != null && level.getBlockState(existing).is(Blocks.CHEST)) {
+        if (existing != null && level.getBlockState(existing).is(recoveryChestBlock())) {
             orientChestTowardOpenArea(level, existing);
             ensureRecoveryLabel(level, existing);
             return existing;
@@ -124,7 +130,7 @@ public final class DungeonRecoveryService {
         BlockPos candidate = findChestPosition(level);
         if (candidate == null) return null;
         level.setBlock(candidate, chestStateFacingOpenArea(level, candidate), 3);
-        if (!level.getBlockState(candidate).is(Blocks.CHEST)) return null;
+        if (!level.getBlockState(candidate).is(recoveryChestBlock())) return null;
         saved.setChestPosition(candidate);
         orientChestTowardOpenArea(level, candidate);
         ensureRecoveryLabel(level, candidate);
@@ -156,11 +162,12 @@ public final class DungeonRecoveryService {
         return preferred;
     }
     private static BlockState chestStateFacingOpenArea(ServerLevel level, BlockPos pos) {
-        return Blocks.CHEST.defaultBlockState().setValue(ChestBlock.FACING, facingOpenArea(level, pos));
+        BlockState state = recoveryChestBlock().defaultBlockState();
+        return state.hasProperty(ChestBlock.FACING) ? state.setValue(ChestBlock.FACING, facingOpenArea(level, pos)) : state;
     }
     private static void orientChestTowardOpenArea(ServerLevel level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
-        if (!state.is(Blocks.CHEST) || !state.hasProperty(ChestBlock.FACING)) return;
+        if (!state.is(recoveryChestBlock()) || !state.hasProperty(ChestBlock.FACING)) return;
         Direction facing = facingOpenArea(level, pos);
         if (state.getValue(ChestBlock.FACING) != facing)
             level.setBlock(pos, state.setValue(ChestBlock.FACING, facing), 3);
@@ -227,7 +234,7 @@ public final class DungeonRecoveryService {
     public static boolean isRecoveryChest(ServerLevel level, BlockPos pos) {
         if (!isRecoveryLevel(level) || pos == null) return false;
         BlockPos saved = DungeonRecoverySavedData.get(level).getChestPosition();
-        return pos.equals(saved) && level.getBlockState(pos).is(Blocks.CHEST);
+        return pos.equals(saved) && level.getBlockState(pos).is(recoveryChestBlock());
     }
 
     /** Opens this player's own stash; the shared block never exposes another UUID's contents. */

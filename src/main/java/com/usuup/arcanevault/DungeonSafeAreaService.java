@@ -32,7 +32,7 @@ public final class DungeonSafeAreaService {
     public static final int CAMPFIRE_RANGE = 6;
     public static final int RECOVERY_INTERVAL_TICKS = 200;
     public static final Identifier SAFE_AREA_TEMPLATE_ID =
-            Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon/safe_area");
+            Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon/27x9x27/27x9x27_building_safearea");
     private static final Map<UUID, Long> NEXT_RECOVERY_TICK = new HashMap<>();
 
     private DungeonSafeAreaService() { }
@@ -91,8 +91,7 @@ public final class DungeonSafeAreaService {
         if (optional.isEmpty()) return; // Owner-authored NBT has not been uploaded yet.
         StructureTemplate template = optional.get();
         Vec3i size = template.getSize();
-        if (size.getX() <= 0 || size.getY() <= 0 || size.getZ() <= 0
-                || size.getX() > GRID_SPACING || size.getZ() > GRID_SPACING) {
+        if (size.getX() != 27 || size.getY() != 9 || size.getZ() != 27) {
             ArcaneVault.LOGGER.warn("Skipping invalid UnboundDungeon Safe Area template size: {}", size);
             return;
         }
@@ -153,8 +152,7 @@ public final class DungeonSafeAreaService {
             if (state.is(Blocks.CAMPFIRE) || state.is(Blocks.SOUL_CAMPFIRE)) campfires.add(pos.asLong());
             if (state.is(Blocks.CRYING_OBSIDIAN)) exits.add(pos.asLong());
             String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
-            if (path.equals("copper_chest")) copperChests.add(pos.asLong());
-            if (path.equals("oxidized_copper_chest")) oxidizedCopperChests.add(pos.asLong());
+            if (path.equals("waxed_copper_chest")) copperChests.add(pos.asLong());
         }
     }
 
@@ -199,8 +197,7 @@ public final class DungeonSafeAreaService {
         }
         if (state.is(Blocks.CAMPFIRE) || state.is(Blocks.SOUL_CAMPFIRE)) saved.addCampfire(pos);
         String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
-        if (path.equals("copper_chest")) saved.addCopperChest(pos, false);
-        if (path.equals("oxidized_copper_chest")) saved.addCopperChest(pos, true);
+        if (path.equals("waxed_copper_chest")) saved.addCopperChest(pos, false);
     }
 
     public static boolean isInsideSafeArea(Level level, BlockPos pos) {

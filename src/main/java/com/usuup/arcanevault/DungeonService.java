@@ -298,7 +298,7 @@ public final class DungeonService {
         ServerLevel destinationLevel = dungeon.getServer().getLevel(destinationKey);
         if (destinationLevel == null) return false;
         long dungeonPlayers = dungeon.getServer().getPlayerList().getPlayers().stream()
-                .filter(candidate -> candidate.isAlive() && candidate.level().dimension().equals(DungeonDimensions.DUNGEON))
+                .filter(candidate -> candidate.level().dimension().equals(DungeonDimensions.DUNGEON))
                 .count();
         if (dungeonPlayers <= 1L) return DungeonResetService.beginLastPlayerExit(dungeon, player, destination, true);
         boolean teleported = player.teleportTo(destinationLevel, destination.x(), destination.y(), destination.z(),
@@ -344,7 +344,7 @@ public final class DungeonService {
             return 0;
         }
         long dungeonPlayers = source.getServer().getPlayerList().getPlayers().stream()
-                .filter(candidate -> candidate.isAlive() && candidate.level().dimension().equals(DungeonDimensions.DUNGEON))
+                .filter(candidate -> candidate.level().dimension().equals(DungeonDimensions.DUNGEON))
                 .count();
         if (dungeonPlayers <= 1L) {
             if (!DungeonResetService.beginLastPlayerExit(dungeon, player, destination)) {
