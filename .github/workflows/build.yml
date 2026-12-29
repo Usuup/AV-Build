@@ -550,7 +550,7 @@ jobs:
           if grep -Fq 'DungeonEquipmentService.register();' src/main/java/com/usuup/arcanevault/ArcaneVault.java; then
             echo "The obsolete per-tick equipment audit must not be registered." >&2; exit 1
           fi
-          grep -Fq 'dungeonRoomChanceWeightsMatchApprovedFallbackDistribution' "$TESTS"
+          grep -Fq 'dungeonRoomChanceWeightsUseFlexibleCategories' "$TESTS"
           grep -Fq 'generatedDungeonRoomsSpawnOnlyTheApprovedVanillaMobRoster' "$TESTS"
           grep -Fq 'dungeonCreepersAreNotInTheSpawnRosterOrCleanupPass' "$TESTS"
           grep -Fq 'dungeonMobCapIncreasesWithHighestActiveDepth' "$TESTS"
