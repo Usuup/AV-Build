@@ -346,6 +346,7 @@ public final class DungeonResetService {
                 .anyMatch(candidate -> candidate.level().dimension().equals(DungeonDimensions.DUNGEON));
         saved.setSessionOccupied(occupied);
         DungeonGenerationQueue.finishResetAfterClear(level, saved);
+        if (!occupied) DungeonGenerationQueue.resetForSession(level, saved);
     }
     static void onDisconnect(ServerPlayer player) {
         if (player == null) return;
