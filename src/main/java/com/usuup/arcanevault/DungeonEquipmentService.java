@@ -28,9 +28,6 @@ public final class DungeonEquipmentService {
             "sharpness", "smite", "bane_of_arthropods", "power", "punch", "flame",
             "fire_aspect", "knockback", "sweeping_edge", "impaling", "density",
             "breach", "wind_burst", "piercing", "quick_charge", "multishot");
-    private static final Set<String> DEFENSIVE_ENCHANTMENTS = Set.of(
-            "protection", "fire_protection", "blast_protection", "projectile_protection",
-            "thorns", "feather_falling");
     private static final EquipmentSlot[] ARMOR_SLOTS = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET
     };
@@ -80,15 +77,14 @@ public final class DungeonEquipmentService {
             int tier = materialTier(path);
             if (tier >= 0) {
                 highestTier = Math.max(highestTier, tier);
-                if (isTieredGear(path) && tier > allowedTier) overTier++;
+                if (isTieredWeapon(path) && tier > allowedTier) overTier++;
             }
             ItemEnchantments enchantments = EnchantmentHelper.getEnchantmentsForCrafting(stack);
             for (Holder<Enchantment> holder : enchantments.keySet()) {
                 String enchantmentPath = holder.unwrapKey().map(key -> key.identifier().getPath()).orElse("");
                 int level = enchantments.getLevel(holder);
                 highestEnchant = Math.max(highestEnchant, level);
-                if ((OFFENSIVE_ENCHANTMENTS.contains(enchantmentPath)
-                        || DEFENSIVE_ENCHANTMENTS.contains(enchantmentPath)) && level > maxEnchant) {
+                if (OFFENSIVE_ENCHANTMENTS.contains(enchantmentPath) && level > maxEnchant) {
                     overEnchant += level - maxEnchant;
                 }
             }
@@ -105,13 +101,12 @@ public final class DungeonEquipmentService {
         int enchantLimit = maxCombatEnchantmentLevel(depth);
         if (audit.overTierItems() == 0 && audit.overLevelEnchantments() == 0) {
             player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                    "Equipment Check selesai: inventory sesuai batas Depth " + depth + " (" +
-                            materialLimit + ", enchantment combat maksimal " + enchantLimit + ")."));
+                    "Equipment Check selesai: armor dan enchantment defensif tetap menggunakan efektivitas vanilla."));
         } else {
             player.sendSystemMessage(net.minecraft.network.chat.Component.literal(
-                    "Equipment Check selesai: " + audit.overTierItems() + " item gear dan " +
-                            audit.overLevelEnchantments() + " level enchantment combat melewati batas. " +
-                            "Efektivitas gear di atas batas dibatasi selama berada di Dungeon."));
+                    "Equipment Check selesai: " + audit.overTierItems() + " senjata dan " +
+                            audit.overLevelEnchantments() + " level enchantment ofensif melewati batas Depth " + depth +
+                            ". Scaling hanya berlaku pada damage senjata; armor tidak dibatasi."));
         }
     }
 
@@ -202,10 +197,8 @@ public final class DungeonEquipmentService {
         return -1;
     }
 
-    private static boolean isTieredGear(String path) {
-        return path.endsWith("_helmet") || path.endsWith("_chestplate")
-                || path.endsWith("_leggings") || path.endsWith("_boots")
-                || path.endsWith("_sword") || path.endsWith("_axe");
+    private static boolean isTieredWeapon(String path) {
+        return path.endsWith("_sword") || path.endsWith("_axe");
     }
 
     static int allowedMaterialTier(int depth) {

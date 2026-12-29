@@ -884,7 +884,7 @@ public final class DungeonGameTests {
                         && DungeonProgressionService.pointsRequiredForDepthForGameTest(10) == 102,
                 "Depth Point requirements must follow the approved increasing curve.");
         String label = DungeonProgressionService.formatHudForGameTest(4, 9, 65.0D, 1.0D);
-        helper.assertTrue(label.equals("Depth 4 | Depth Points: 9/26")
+        helper.assertTrue(label.equals("Depth 4 | Depth Points 9/26")
                         && !label.contains("Distance") && !label.contains("Blocks"),
                 "Dungeon progression presentation must omit all travel-distance and block counters.");
         helper.assertTrue(data.setDepthMultiplier(id, 2.0D) && data.getDepthMultiplier(id) == 2.0D,
@@ -967,7 +967,7 @@ public final class DungeonGameTests {
     public void dungeonBossBarUsesDepthAndPointsWithoutDistance(GameTestHelper helper) {
         String actual = DungeonProgressionService.formatHudForGameTest(
                 new DungeonSavedData.DepthProgress(4, 9, 65.0D), 1.0D);
-        helper.assertTrue(actual.equals("Depth 4 | Depth Points: 9/26")
+        helper.assertTrue(actual.equals("Depth 4 | Depth Points 9/26")
                         && !actual.contains("Distance") && !actual.contains("Blocks"),
                 "The Dungeon Boss Bar content must show Depth and kill points without travel-distance data.");
         helper.succeed();
@@ -1162,8 +1162,8 @@ public final class DungeonGameTests {
         String secondInitial = DungeonProgressionService.shownHudForGameTest(secondId);
         helper.assertTrue(DungeonProgressionService.hasIndependentHudForGameTest(firstId, secondId),
                 "Each Dungeon player must receive an independent personal HUD state.");
-        helper.assertTrue(firstInitial.startsWith("Depth 3 | Depth Points: 4/18 | Time ")
-                        && secondInitial.startsWith("Depth 7 | Depth Points: 12/57 | Time ")
+        helper.assertTrue(firstInitial.startsWith("Depth 3 | Depth Points 4/18 | Time ")
+                        && secondInitial.startsWith("Depth 7 | Depth Points 12/57 | Time ")
                         && DungeonProgressionService.hasBossBarForGameTest(firstId)
                         && DungeonProgressionService.hasBossBarForGameTest(secondId),
                 "Each player must receive an independent Dungeon Boss Bar with no distance counter.");
@@ -1171,7 +1171,7 @@ public final class DungeonGameTests {
         saved.setDepthProgress(firstId, 4, 1, 0.0D);
         DungeonProgressionService.refreshHudForGameTest(first);
         helper.assertTrue(DungeonProgressionService.shownHudForGameTest(firstId)
-                        .startsWith("Depth 4 | Depth Points: 1/26 | Time ")
+                        .startsWith("Depth 4 | Depth Points 1/26 | Time ")
                         && DungeonProgressionService.shownHudForGameTest(secondId).equals(secondInitial)
                         && saved.getDepthProgress(secondId).level() == 7
                         && saved.getDepthProgress(secondId).points() == 12
@@ -1322,9 +1322,14 @@ public final class DungeonGameTests {
         helper.assertTrue(DungeonMobService.evaluateSpawnSafetyOnceForGameTest(mob, List.of()),
                 "The mob must be evaluated as initially outside the permanent spawn safe area.");
         mob.setPos(10.5D, 64.0D, 0.5D);
+        Mob unmanaged = EntityTypes.SKELETON.spawn(level, new BlockPos(30, 64, 2), EntitySpawnReason.EVENT);
+        helper.assertTrue(unmanaged != null, "The unmanaged vanilla mob fixture must spawn outside the safe area.");
+        unmanaged.setPos(10.5D, 64.0D, 2.5D);
         DungeonMobService.tickTrackedDungeonMobsForGameTest(level, List.of(player));
         helper.assertTrue(mob.isRemoved(),
                 "A managed Dungeon mob that enters the permanent 24-block spawn safe area must be removed.");
+        helper.assertTrue(unmanaged.isRemoved(),
+                "An unmanaged vanilla mob must also be removed from the permanent Spawn Safe Room.");
         helper.succeed();
     }
 
@@ -2321,8 +2326,10 @@ public final class DungeonGameTests {
         player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.NETHERITE_CHESTPLATE));
         player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.NETHERITE_LEGGINGS));
         player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.NETHERITE_BOOTS));
-        helper.assertTrue(DungeonEquipmentService.incomingDamageMultiplierForGameTest(player) == 1.0D,
-                "Netherite armor must not receive a Dungeon incoming-damage penalty.");
+        int[] audit = DungeonEquipmentService.auditForGameTest(player, 1);
+        helper.assertTrue(DungeonEquipmentService.incomingDamageMultiplierForGameTest(player) == 1.0D
+                        && audit[1] == 0 && audit[2] == 0,
+                "Netherite armor must not be counted as over-limit gear or defensive enchantment.");
         helper.succeed();
     }
 

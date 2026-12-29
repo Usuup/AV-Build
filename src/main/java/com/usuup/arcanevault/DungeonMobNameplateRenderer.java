@@ -54,9 +54,9 @@ public final class DungeonMobNameplateRenderer {
                 float halfWidth = minecraft.font.width(label.getVisualOrderText()) * 0.5F;
                 var collector = context.submitNodeCollector();
                 collector.submitTextBackground(poseStack, -halfWidth - 1.0F, -1.0F, halfWidth + 1.0F, 8.0F,
-                        0x50000000, Font.DisplayMode.SEE_THROUGH, LightCoordsUtil.FULL_BRIGHT);
+                        0x50000000, Font.DisplayMode.NORMAL, LightCoordsUtil.FULL_BRIGHT);
                 collector.submitText(poseStack, -halfWidth, 0.0F, label.getVisualOrderText(), false,
-                        Font.DisplayMode.SEE_THROUGH, LightCoordsUtil.FULL_BRIGHT, 0xFFFFFFFF, 0, 0);
+                        Font.DisplayMode.NORMAL, LightCoordsUtil.FULL_BRIGHT, 0xFFFFFFFF, 0, 0);
                 poseStack.popPose();
             }
         });

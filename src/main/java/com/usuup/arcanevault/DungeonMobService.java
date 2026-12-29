@@ -152,10 +152,15 @@ public final class DungeonMobService {
     public static void register() {
         ServerTickEvents.START_SERVER_TICK.register(server -> spawnedThisTick = 0);
         ServerEntityEvents.ENTITY_LOAD.register((entity, level) -> {
-            if (entity instanceof Mob mob) {
-                trackDungeonMob(mob);
-                if (isDungeonMob(mob)) evaluateSpawnSafetyOnce(mob, level.players());
+            if (!(entity instanceof Mob mob)) return;
+            if (level.dimension().equals(DungeonDimensions.DUNGEON)
+                    && isInsideInitialSpawnSafeZone(mob)) {
+                mob.discard();
+                untrackDungeonMob(mob);
+                return;
             }
+            trackDungeonMob(mob);
+            if (isDungeonMob(mob)) evaluateSpawnSafetyOnce(mob, level.players());
         });
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
             if (entity instanceof Mob mob) untrackDungeonMob(mob);
@@ -273,7 +278,7 @@ public final class DungeonMobService {
     private static Mob spawnManagedMob(ServerLevel level, EntityType<? extends Mob> type,
                                        RoomCandidate candidate, List<ServerPlayer> players,
                                        ServerPlayer fallback, RandomSource random) {
-        if (candidate.localCap() <= 0) return null;
+        if (candidate.localCap() <= 0 || !maySpawnRoomMobs(players)) return null;
         BlockPos safe = findSafeLocation(level, candidate, players, random);
         if (safe == null) return null;
         Mob mob = type.spawn(level, safe, EntitySpawnReason.EVENT);
@@ -1050,11 +1055,23 @@ public final class DungeonMobService {
         return dx * dx + dz * dz < (double) SAFE_PLAYER_DISTANCE * SAFE_PLAYER_DISTANCE;
     }
 
+    /** Protect every Mob in Spawn Safe Room, including unmanaged vanilla entities. */
+    private static void purgeMobsFromInitialSpawnSafeZone(ServerLevel level) {
+        AABB bounds = new AABB(-SAFE_PLAYER_DISTANCE, level.getMinY(), -SAFE_PLAYER_DISTANCE,
+                SAFE_PLAYER_DISTANCE + 1.0D, level.getMaxY() + 1.0D, SAFE_PLAYER_DISTANCE + 1.0D);
+        for (Mob mob : level.getEntitiesOfClass(Mob.class, bounds,
+                DungeonMobService::isInsideInitialSpawnSafeZone)) {
+            mob.discard();
+            untrackDungeonMob(mob);
+        }
+    }
+
     static boolean auditInitialSpawnAreaForGameTest(ServerLevel level) {
         return auditInitialSpawnArea(level);
     }
 
     private static void tickTrackedDungeonMobs(ServerLevel level, List<ServerPlayer> activePlayers) {
+        purgeMobsFromInitialSpawnSafeZone(level);
         List<AABB> playerAreas = activePlayers.stream()
                 .map(player -> player.getBoundingBox().inflate(64.0D)).toList();
         AABB initialSpawnSafeArea = new AABB(-24.0D, level.getMinY(), -24.0D,

@@ -305,6 +305,7 @@ jobs:
             365396479d8b984b772138a3d0fa520dac18cbb0 ) ;;
             2d7601847e0a8f33d936cee946dcee335e5c7a1c ) ;;
             732a33f5ba601920fb2a1c0f53d51d659f688272 ) ;;
+            175d082ec14d2112ea498f54c906bf9ee07942c8 ) ;;
           *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract
@@ -431,7 +432,7 @@ jobs:
           grep -Fq 'mythicDungeonTraitsAllowRepeatedInstancesWithoutASelectionCap' "$PROGRESSION_TESTS"
           grep -Fq 'dungeonMobProgressionUsesFloatingNameplateInsteadOfVanillaLabel' "$PROGRESSION_TESTS"
           grep -Fq 'DungeonProgressionGameTests' src/gametest/resources/fabric.mod.json
-          grep -Fq ' | Depth Points: ' "$DEPTH"
+          grep -Fq ' | Depth Points ' "$DEPTH"
           grep -Fq 'String title = formatDepthProgress(progress)' "$DEPTH"
           grep -Fq 'formatElapsedTime' "$DEPTH"
           grep -Fq 'syncCheckingHud' "$DEPTH"
@@ -468,6 +469,16 @@ jobs:
           grep -Fq 'MAX_NAMEPLATE_RANGE = 48.0D' src/main/java/com/usuup/arcanevault/DungeonMobNameplateRenderer.java
           grep -Fq '"DungeonMobNameplateVisibilityMixin"' src/main/resources/arcanevault.mixins.json
           grep -Fq 'hasDungeonNameplate(mob)' src/main/java/com/usuup/arcanevault/mixin/DungeonMobNameplateVisibilityMixin.java
+
+          grep -Fq 'Font.DisplayMode.NORMAL' src/main/java/com/usuup/arcanevault/DungeonMobNameplateRenderer.java
+          grep -Fq '@Mixin(EntityRenderer.class)' src/main/java/com/usuup/arcanevault/mixin/DungeonMobNameplateVisibilityMixin.java
+          grep -Fq 'purgeMobsFromInitialSpawnSafeZone(level)' "$MOBS"
+          grep -Fq 'level.getEntitiesOfClass(Mob.class, bounds' "$MOBS"
+          grep -Fq 'if (candidate.localCap() <= 0 || !maySpawnRoomMobs(players))' "$MOBS"
+          grep -Fq 'An unmanaged vanilla mob must also be removed' "$TESTS"
+          if grep -Fq 'Efektivitas gear di atas batas dibatasi' "$EQUIPMENT"; then
+            echo "The obsolete armor restriction warning must not remain." >&2; exit 1
+          fi
           if grep -Fq 'DungeonResetHudState.isVisible()' "$LUNGE_HUD"; then
             echo "Lunge HUD must remain independent of Dungeon presentation." >&2
             exit 1

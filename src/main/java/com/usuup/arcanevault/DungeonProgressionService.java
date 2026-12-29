@@ -228,7 +228,7 @@ public final class DungeonProgressionService {
 
     private static String formatDepthProgress(DungeonSavedData.DepthProgress progress) {
         int required = pointsRequiredForDepth(progress.level());
-        return "Depth " + progress.level() + " | Depth Points: " + progress.points() + "/" + required;
+        return "Depth " + progress.level() + " | Depth Points " + progress.points() + "/" + required;
     }
 
     private static ServerBossEvent getOrCreateBossBar(ServerPlayer player) {

@@ -711,3 +711,11 @@ Sebelum kandidat dipindahkan ke `ArcaneVault_idea.md`, lakukan langkah berikut:
 - Incoming armor damage penalty and Equipment Check restriction message removed; offensive weapon scaling remains unchanged.
 - Mob spawn budget reduced to two per tick.
 - Safe Room bounds are not present in the current source and remain pending an authored region.
+
+
+## 3.0.0-A102 — UnboundDungeon corrections
+- Boss Bar label is exactly `Depth`, `Depth Points`, and `Time`; no Dungeon name or Difficulty label.
+- Custom mob labels use depth-tested text and the vanilla targeted label is suppressed at EntityRenderer level.
+- Spawn Safe Room purge covers managed and unmanaged mobs across the full permanent 24-block radius.
+- Room mob spawn has a final Checking-state guard.
+- Equipment Check reports weapon/offensive scaling only; armor and defensive enchantments remain vanilla.

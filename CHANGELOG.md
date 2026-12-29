@@ -1083,3 +1083,11 @@
 - Added a persistent one-time safe-zone evaluation tag. Mobs that spawn outside protected radii are marked immediately and are not teleported when players later approach; mobs that spawn inside still retry relocation until a valid safe room is found.
 - Container population now clears inherited NBT inventory before filling the approved runtime loot pool; stray Ladder and Spruce Door item entities are also cleaned from generated room footprints.
 - Time-based difficulty escalation is implemented in A100 at one stage per 10 minutes, adding two levels to newly spawned mobs per completed stage.
+
+## 3.0.0-A102 — UnboundDungeon presentation and Spawn Safe Room corrections
+- Use the concise Boss Bar label `Depth Points` without the colon, Dungeon prefix, or Difficulty label.
+- Render custom Dungeon mob labels with depth testing so walls occlude them; suppress vanilla targeted labels at the base EntityRenderer to prevent crosshair duplicates.
+- Enforce the permanent 24-block Spawn Safe Room against every Mob in the Dungeon, including unmanaged vanilla mobs, both on entity load and during the server tick.
+- Add a final Checking gate at the managed mob spawn entry point.
+- Limit Equipment Check reporting to weapon tiers and offensive enchantments. Armor and defensive enchantments remain fully vanilla and are never described as restricted.
+- Add GameTest coverage proving unmanaged mobs are removed from Spawn Safe Room and Netherite armor is excluded from the equipment restriction audit.

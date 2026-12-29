@@ -3801,3 +3801,21 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
 ### A101 test follow-up — reduced mob spawn budget and concise Boss Bar
 - The approved A101 per-tick spawn budget is two mobs; update the multiplexing GameTest to assert the new cap rather than the previous three-room same-tick maximum.
 - The Boss Bar now uses the concise `Depth Points:` label and omits the `UnboundDungeon` prefix; keep all format assertions aligned with the user-visible title.
+
+
+## AV-102 — A101 client label, universal Spawn Safe Room, and equipment audit gaps
+
+1. **Masalah yang terkonfirmasi dari source A101**
+   - Custom nameplate used `Font.DisplayMode.SEE_THROUGH`, so the label ignored wall depth even though a periodic raycast existed.
+   - The vanilla targeted-name mixin targeted `MobRenderer`, not the base `EntityRenderer` method that owns the fallback decision.
+   - Permanent Spawn Safe Room cleanup iterated only the managed-mob snapshot, so vanilla/unmanaged mobs could enter the protected region.
+   - Equipment Check still counted defensive enchantments and emitted the retired message that gear effectiveness was reduced, despite incoming armor damage already being vanilla.
+2. **Perbaikan A102**
+   - Use `Font.DisplayMode.NORMAL` and suppress managed Dungeon labels at `EntityRenderer.shouldShowName`.
+   - Purge every Mob inside the permanent Spawn Safe Room on entity load and every server tick, regardless of managed tags.
+   - Add a final Checking guard inside the managed mob spawn method.
+   - Restrict equipment audit/reporting to weapon tiers and offensive enchantments; explicitly preserve vanilla armor/defensive behavior.
+3. **Pencegahan**
+   - GameTest must include an unmanaged vanilla Mob inside Spawn Safe Room.
+   - Static build checks must assert the base renderer mixin and depth-tested text mode.
+   - Do not treat server GameTests as visual client verification; verify nameplate occlusion and single-label behavior in a live client.
