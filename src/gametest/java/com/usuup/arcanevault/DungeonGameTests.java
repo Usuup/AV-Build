@@ -942,6 +942,7 @@ public final class DungeonGameTests {
         EnchantmentUpgradeService.registerRecipe(new EnchantmentUpgradeService.UpgradeRecipe(
                 protection, 1, 2, Ingredient.of(Items.DIAMOND), Ingredient.of(Items.AMETHYST_SHARD), 3));
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.getAbilities().instabuild = false;
         player.experienceLevel = 10;
 
         ItemStack target = new ItemStack(Items.IRON_HELMET);
@@ -986,6 +987,7 @@ public final class DungeonGameTests {
         EnchantmentUpgradeService.registerRecipe(new EnchantmentUpgradeService.UpgradeRecipe(
                 protection, 1, 2, Ingredient.of(Items.DIAMOND), Ingredient.of(Items.AMETHYST_SHARD), 3));
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.getAbilities().instabuild = false;
         player.experienceLevel = 2;
         ItemStack target = new ItemStack(Items.IRON_HELMET);
         Holder<Enchantment> holder = helper.getLevel().registryAccess()

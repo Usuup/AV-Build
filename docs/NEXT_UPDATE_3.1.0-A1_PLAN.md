@@ -176,9 +176,11 @@ For one selected enchantment on an eligible item:
 - **Upgrade Core:** validates and commits one atomic upgrade transaction.
 - **Recipe/Cost Registry:** maps enchantment + current/target level + equipment family to material requirements and XP costs.
 - **Equipment Material Resolver:** maps weapons/tools/armor and non-standard items (e.g. Shears/Fishing Rod) to the correct base material or approved substitute.
-- **Upgrade UI:** uses the owner's tile PNG assets and reads requirements from the registry; the GUI must not own the authoritative transaction logic.
+- **Upgrade UI:** not implemented yet. It must use the owner's tile PNG assets and read requirements from the registry; the GUI must not own the authoritative transaction logic.
 - New enchantments should be supported by registering their costs/materials, without implementing a new upgrade engine.
-- Build a small prototype first (Bastion may be used as a test enchantment if suitable after audit). Its specific material recipe and XP numbers remain subject to a separate balance decision.
+
+**Implementation status:** `EnchantmentUpgradeService` now provides a server-authoritative transaction core, recipe registration API, and equipment-material resolver. It validates all four input slots and XP before mutation, upgrades exactly one level, preserves unrelated enchantments/components/durability/custom data, consumes one of each material, and rejects unsupported equipment with an empty Optional. Standard material families and explicit Shears/Fishing Rod substitutes are supported. The prototype currently expresses XP cost in **levels**. The registry has no default recipes yet; no material costs were invented.
+- The transaction prototype is covered by GameTests for successful one-level upgrade, preserved item components, material consumption, and insufficient-XP atomic rejection. Bastion may be used as the first real recipe after its material mapping is approved; its specific recipe and XP numbers remain subject to a separate balance decision.
 
 ### 6.3 Asset inventory
 
@@ -207,14 +209,15 @@ Asset names are recorded from the branch tree. Inspect actual PNG dimensions, tr
 6. Design and test atomic Copper Chest deposit/delivery with the proposed value-point Leyline cost. Confirm the exact retrieval mechanism at the original location before coding the delivery path.
 7. Fix duplicate nameplates and add bounded HP/armor display.
 8. Inspect and integrate owner-uploaded NBT rooms.
-9. Prototype Upgrade Core/Registry/Material Resolver/UI from the PNG assets.
+9. **Core implemented:** Upgrade Core/Recipe Registry/Equipment Material Resolver are prepared and GameTest-covered. The custom UI and real recipe catalogue remain pending asset/layout audit and material-cost approval.
 10. Rebalance Dungeon loot around approved upgrade materials.
 11. Run regression audit, GameTests, release/test-100 Build and GameTests through AV-Build; inspect JAR provenance. Manual client checks remain separate.
 
 ## 8. Explicit pending inputs / stop points
 
 - New/revised Dungeon NBT files have **not yet been uploaded**. Do not implement their generation weights/placement before inspecting them.
-- The precise upgrade material per enchantment, per-level material quantities, and XP costs are **not finalized**. The framework should support data-driven values; do not invent final recipes.
+- The precise upgrade material per enchantment, per-level material quantities, and XP costs are **not finalized**. The framework supports recipe registration; do not invent default recipes. The prototype currently interprets XP cost as levels rather than raw XP points; confirm this unit before registering real recipes.
+- The custom Enchantment Upgrade GUI and the final role/layout of `tile000.png` through `tile006.png` are not implemented/confirmed.
 - The exact outbound delivery receiver at the player's pre-Dungeon location must be selected after inspecting existing storage/recovery architecture.
 - Copper Chest block IDs are detected as `copper_chest` (orange) and `oxidized_copper_chest` (green); the custom delivery transaction still needs implementation.
 - The 500-block grid and 6-block campfire range are implemented and covered by GameTests. The value-point Leyline pricing is the approved initial balance proposal and still needs playtesting.
