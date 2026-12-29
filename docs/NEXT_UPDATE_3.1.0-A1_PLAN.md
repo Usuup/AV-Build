@@ -204,14 +204,14 @@ Asset names are recorded from the branch tree. Inspect actual PNG dimensions, tr
 1. Re-read the current source and project lessons; verify the active `develop/3.0.0` head and A102 baseline.
 2. Fix Lunge/Whirlwind Leyline XP transaction semantics.
 3. Implement Darkness 10s duration / 5s refresh and add regression tests.
-4. Audit Depth curve, multiplier, spawn-origin tracking, and existing time/kill scaling; then implement one-time max-distance milestones and 500-block Safe Area grid.
-5. Implement persistent Safe Area records, central Obsidian return route, closed Birch Trapdoors, scoped block editing, and campfire recovery.
+4. **Done:** Audited Depth curve, multiplier, and spawn-origin tracking; implemented one-time max-radial-distance Depth milestones and the 500-block Safe Area grid while preserving kill/time scaling.
+5. **Code ready; NBT pending:** Persistent Safe Area records, central **Crying Obsidian** return route, closed Birch Trapdoors, scoped block editing, campfire recovery, mob exclusion, and generator/reset protection.
 6. Design and test atomic Copper Chest deposit/delivery with the proposed value-point Leyline cost. Confirm the exact retrieval mechanism at the original location before coding the delivery path.
-7. Fix duplicate nameplates and add bounded HP/armor display.
+7. **Done:** Removed duplicate vanilla nameplates and added bounded live HP/armor display.
 8. Inspect and integrate owner-uploaded NBT rooms.
 9. **Core implemented:** Upgrade Core/Recipe Registry/Equipment Material Resolver are prepared and GameTest-covered. The custom UI and real recipe catalogue remain pending asset/layout audit and material-cost approval.
 10. Rebalance Dungeon loot around approved upgrade materials.
-11. Run regression audit, GameTests, release/test-100 Build and GameTests through AV-Build; inspect JAR provenance. Manual client checks remain separate.
+11. **Current partial snapshot verified:** release/test-100 Build and GameTests passed through AV-Build on source `d078dbc011ec4e1453f8f101252e47b0bb157957`. Repeat the full CI/provenance audit after NBT integration, recipe/UI completion, and loot rebalance. Manual client checks remain separate.
 
 ## 8. Explicit pending inputs / stop points
 
