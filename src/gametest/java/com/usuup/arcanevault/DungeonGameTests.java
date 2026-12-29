@@ -940,7 +940,7 @@ public final class DungeonGameTests {
         ResourceKey<Enchantment> protection = ResourceKey.create(Registries.ENCHANTMENT,
                 Identifier.fromNamespaceAndPath("minecraft", "protection"));
         EnchantmentUpgradeService.registerRecipe(new EnchantmentUpgradeService.UpgradeRecipe(
-                protection, 1, 2, Ingredient.of(Items.DIAMOND), Ingredient.of(Items.AMETHYST_SHARD), 3));
+                protection, 1, 2, Ingredient.of(Items.IRON_HELMET), Ingredient.of(Items.DIAMOND), Ingredient.of(Items.AMETHYST_SHARD), 3));
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.getAbilities().instabuild = false;
         player.experienceLevel = 10;
@@ -985,7 +985,7 @@ public final class DungeonGameTests {
         ResourceKey<Enchantment> protection = ResourceKey.create(Registries.ENCHANTMENT,
                 Identifier.fromNamespaceAndPath("minecraft", "protection"));
         EnchantmentUpgradeService.registerRecipe(new EnchantmentUpgradeService.UpgradeRecipe(
-                protection, 1, 2, Ingredient.of(Items.DIAMOND), Ingredient.of(Items.AMETHYST_SHARD), 3));
+                protection, 1, 2, Ingredient.of(Items.IRON_HELMET), Ingredient.of(Items.DIAMOND), Ingredient.of(Items.AMETHYST_SHARD), 3));
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         player.getAbilities().instabuild = false;
         player.experienceLevel = 2;

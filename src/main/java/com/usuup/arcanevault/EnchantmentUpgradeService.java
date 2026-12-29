@@ -13,9 +13,11 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -27,11 +29,11 @@ import java.util.Optional;
  */
 public final class EnchantmentUpgradeService {
     public record UpgradeRecipe(ResourceKey<Enchantment> enchantment, int fromLevel, int toLevel,
-                                Ingredient upgradeItem, Ingredient enchantmentMaterial,
-                                int experienceLevelCost) {
+                                Ingredient equipmentFamily, Ingredient upgradeItem,
+                                Ingredient enchantmentMaterial, int experienceLevelCost) {
         public UpgradeRecipe {
             if (enchantment == null || fromLevel < 1 || toLevel != fromLevel + 1
-                    || upgradeItem == null || enchantmentMaterial == null || experienceLevelCost < 1)
+                    || equipmentFamily == null || upgradeItem == null || enchantmentMaterial == null || experienceLevelCost < 1)
                 throw new IllegalArgumentException("Invalid Enchantment Upgrade recipe.");
         }
     }
@@ -39,7 +41,7 @@ public final class EnchantmentUpgradeService {
     private record RecipeKey(ResourceKey<Enchantment> enchantment, int fromLevel) { }
     private record UpgradeContext(UpgradeRecipe recipe, ItemStack target) { }
 
-    private static final Map<RecipeKey, UpgradeRecipe> RECIPES = new HashMap<>();
+    private static final Map<RecipeKey, List<UpgradeRecipe>> RECIPES = new HashMap<>();
     private static final Map<Item, Ingredient> EQUIPMENT_MATERIAL_OVERRIDES = new IdentityHashMap<>();
 
     static {
@@ -52,7 +54,21 @@ public final class EnchantmentUpgradeService {
 
     public static void registerRecipe(UpgradeRecipe recipe) {
         if (recipe == null) throw new IllegalArgumentException("Recipe cannot be null.");
-        RECIPES.put(new RecipeKey(recipe.enchantment(), recipe.fromLevel()), recipe);
+        RECIPES.computeIfAbsent(new RecipeKey(recipe.enchantment(), recipe.fromLevel()), ignored -> new ArrayList<>())
+                .add(recipe);
+    }
+
+    /** Recipes are registered per enchantment level and equipment family; the UI can read this list for previews. */
+    public static List<UpgradeRecipe> getRecipes(ResourceKey<Enchantment> enchantment, int fromLevel) {
+        return List.copyOf(RECIPES.getOrDefault(new RecipeKey(enchantment, fromLevel), List.of()));
+    }
+
+    public static Optional<UpgradeRecipe> getRecipe(ResourceKey<Enchantment> enchantment, int fromLevel,
+                                                     ItemStack targetEquipment) {
+        if (targetEquipment == null || targetEquipment.isEmpty()) return Optional.empty();
+        return getRecipes(enchantment, fromLevel).stream()
+                .filter(recipe -> recipe.equipmentFamily().test(targetEquipment))
+                .findFirst();
     }
 
     public static void registerEquipmentMaterial(Item equipment, Ingredient material) {
@@ -125,7 +141,7 @@ public final class EnchantmentUpgradeService {
                 || equipmentMaterial.isEmpty() || enchantmentMaterial.isEmpty()) return null;
 
         int currentLevel = ArcaneVaultEnchantmentLevels.getLevel(target, selectedEnchantment);
-        UpgradeRecipe recipe = RECIPES.get(new RecipeKey(selectedEnchantment, currentLevel));
+        UpgradeRecipe recipe = getRecipe(selectedEnchantment, currentLevel, target).orElse(null);
         if (recipe == null || recipe.toLevel() != currentLevel + 1) return null;
         Optional<Ingredient> requiredEquipmentMaterial = resolveEquipmentMaterial(target);
         if (requiredEquipmentMaterial.isEmpty()
