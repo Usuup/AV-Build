@@ -48,6 +48,10 @@ public final class DungeonSessionService {
         DungeonResetService.beginOrphanedSessionCleanup(level);
     }
 
+    static void reconcileOccupancyForGameTest(ServerLevel level, int dungeonPlayers) {
+        reconcileOccupancy(level, dungeonPlayers);
+    }
+
     static void reconcileOccupancyForGameTest(ServerLevel level, int dungeonPlayers, long now) {
         reconcileOccupancy(level, dungeonPlayers, now);
     }
