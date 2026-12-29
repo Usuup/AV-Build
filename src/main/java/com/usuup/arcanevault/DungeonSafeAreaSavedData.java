@@ -113,6 +113,12 @@ public final class DungeonSafeAreaSavedData extends SavedData {
     public AreaRecord getArea(int gridX, int gridZ) { return areas.get(key(gridX, gridZ)); }
     public List<AreaRecord> getAreas() { return List.copyOf(areas.values()); }
 
+    void replaceAreaForGameTest(int gridX, int gridZ, AreaRecord record) {
+        if (record == null) return;
+        areas.put(key(gridX, gridZ), record);
+        setDirty();
+    }
+
     public boolean addArea(int gridX, int gridZ, AreaRecord record) {
         if (record == null || hasArea(gridX, gridZ)) return false;
         areas.put(key(gridX, gridZ), record);

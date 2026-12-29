@@ -306,7 +306,7 @@ public final class DungeonService {
         if (!teleported) return false;
         savedData.removeReturnLocation(player.getUUID());
         DungeonProgressionService.endExploration(player);
-        player.displayClientMessage(Component.literal("Returned to your saved location."), true);
+        player.sendSystemMessage(Component.literal("Returned to your saved location."), true);
         return true;
     }
 

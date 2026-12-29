@@ -1,6 +1,7 @@
 package com.usuup.arcanevault.mixin;
 
 import com.usuup.arcanevault.DungeonBlockProtectionService;
+import com.usuup.arcanevault.DungeonSafeAreaService;
 
 import com.usuup.arcanevault.PlayerPlacedTreeData;
 import com.usuup.arcanevault.SmartMineSelectorService;

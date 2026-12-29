@@ -165,7 +165,7 @@ public final class DungeonSafeAreaService {
         int minZ = Math.floorDiv(origin.getZ() - DungeonGenerator.GRID_ORIGIN.getZ() + 4, DungeonGenerator.CELL_SIZE);
         int maxZ = Math.floorDiv(origin.getZ() + size.getZ() - 1 - DungeonGenerator.GRID_ORIGIN.getZ() + 4, DungeonGenerator.CELL_SIZE);
         for (int x = minX; x <= maxX; x++) for (int z = minZ; z <= maxZ; z++)
-            saved.stampCell(x, z, saved.sessionId());
+            saved.stampCell(x, z);
     }
 
     private static void closeBirchTrapdoor(ServerLevel level, BlockPos pos, BlockState state) {
@@ -205,7 +205,10 @@ public final class DungeonSafeAreaService {
 
     public static boolean isInsideSafeArea(Level level, BlockPos pos) {
         if (!(level instanceof ServerLevel serverLevel) || pos == null) return false;
-        return DungeonSafeAreaSavedData.get(serverLevel).getAreas().stream().anyMatch(area -> area.contains(pos));
+        int gridX = Math.floorDiv(pos.getX() - DungeonGenerator.GRID_ORIGIN.getX(), GRID_SPACING);
+        int gridZ = Math.floorDiv(pos.getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), GRID_SPACING);
+        DungeonSafeAreaSavedData.AreaRecord area = DungeonSafeAreaSavedData.get(serverLevel).getArea(gridX, gridZ);
+        return area != null && area.contains(pos);
     }
 
     public static boolean isInsideSafeArea(ServerLevel level, BlockPos pos) {
@@ -214,8 +217,10 @@ public final class DungeonSafeAreaService {
 
     public static boolean isExitBlock(ServerLevel level, BlockPos pos) {
         if (level == null || pos == null || !level.getBlockState(pos).is(Blocks.CRYING_OBSIDIAN)) return false;
-        return DungeonSafeAreaSavedData.get(level).getAreas().stream()
-                .anyMatch(area -> area.contains(pos) && area.hasExit(pos));
+        int gridX = Math.floorDiv(pos.getX() - DungeonGenerator.GRID_ORIGIN.getX(), GRID_SPACING);
+        int gridZ = Math.floorDiv(pos.getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), GRID_SPACING);
+        DungeonSafeAreaSavedData.AreaRecord area = DungeonSafeAreaSavedData.get(level).getArea(gridX, gridZ);
+        return area != null && area.contains(pos) && area.hasExit(pos);
     }
 
     public static boolean isGridCellProtected(ServerLevel level, int cellX, int cellZ) {
@@ -275,7 +280,9 @@ public final class DungeonSafeAreaService {
         List<Long> traps = trapdoors == null ? List.of() : trapdoors.stream().map(BlockPos::asLong).toList();
         List<Long> fires = campfires == null ? List.of() : campfires.stream().map(BlockPos::asLong).toList();
         List<Long> exitBlocks = exits == null ? List.of() : exits.stream().map(BlockPos::asLong).toList();
-        DungeonSafeAreaSavedData.get(level).addArea(gridX, gridZ,
+        int actualGridX = Math.floorDiv(origin.getX() - DungeonGenerator.GRID_ORIGIN.getX(), GRID_SPACING);
+        int actualGridZ = Math.floorDiv(origin.getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), GRID_SPACING);
+        DungeonSafeAreaSavedData.get(level).replaceAreaForGameTest(actualGridX, actualGridZ,
                 new DungeonSafeAreaSavedData.AreaRecord(origin.getX(), origin.getY(), origin.getZ(),
                         size.getX(), size.getY(), size.getZ(), traps, fires, exitBlocks, List.of(), List.of()));
     }
