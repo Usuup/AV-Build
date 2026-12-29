@@ -470,7 +470,10 @@ public final class DungeonGameTests {
         helper.assertTrue(state.sessionId() == previous && state.isSessionOccupied(),
                 "A transient empty player count must wait for the death/respawn grace period.");
         DungeonSessionService.reconcileOccupancyForGameTest(level, 0, now + 1 + DungeonSessionService.emptySessionGraceTicksForGameTest());
-        DungeonResetService.tickForGameTest(level.getServer());
+        for (int tick = 0; tick < 20 && DungeonResetService.isResettingForGameTest(level); tick++)
+            DungeonResetService.tickForGameTest(level.getServer());
+        helper.assertTrue(!DungeonResetService.isResettingForGameTest(level),
+                "The asynchronous cleanup must finish before stale groups are requeued.");
         long resetSession = state.sessionId();
         helper.assertTrue(resetSession == previous + 1 && !state.isSessionOccupied(),
                 "Occupied -> empty must advance the session exactly once and clear occupancy.");
