@@ -366,7 +366,7 @@ jobs:
             echo "Removed assistant-created Dungeon templates remain referenced by generator or GameTests." >&2
             exit 1
           fi
-          test "$(find src/main/resources/data/arcanevault/structure/dungeon -type f -name '*.nbt' | wc -l)" -eq 16
+          test "$(find src/main/resources/data/arcanevault/structure/dungeon -type f -name '*.nbt' | wc -l)" -eq 19
           test "$(find src/main/resources/data/arcanevault/structure/dungeon -type f -name '.gitkeep' | wc -l)" -eq 1000
           for x in 9 18 27 36 45 54 63 72 81 90; do
             for y in 9 18 27 36 45 54 63 72 81 90; do
