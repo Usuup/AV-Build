@@ -38,6 +38,7 @@ public final class EnchantmentUpgradeService {
     private record RecipeKey(ResourceKey<Enchantment> enchantment, int fromLevel) { }
     private record UpgradeContext(UpgradeRecipe recipe, ItemStack target) { }
 
+    private static final Ingredient NO_MATERIAL = Ingredient.of(Items.AIR);
     private static final Map<RecipeKey, UpgradeRecipe> RECIPES = new HashMap<>();
     private static final Map<Item, Ingredient> EQUIPMENT_MATERIAL_OVERRIDES = new IdentityHashMap<>();
 
@@ -61,7 +62,7 @@ public final class EnchantmentUpgradeService {
 
     /** Returns an empty Ingredient for unknown equipment; unknown items must never become free. */
     public static Ingredient resolveEquipmentMaterial(ItemStack equipment) {
-        if (equipment == null || equipment.isEmpty()) return Ingredient.EMPTY;
+        if (equipment == null || equipment.isEmpty()) return NO_MATERIAL;
         Ingredient override = EQUIPMENT_MATERIAL_OVERRIDES.get(equipment.getItem());
         if (override != null) return override;
         String path = BuiltInRegistries.ITEM.getKey(equipment.getItem()).getPath();
@@ -74,7 +75,7 @@ public final class EnchantmentUpgradeService {
         if (path.startsWith("stone_")) return Ingredient.of(Items.COBBLESTONE);
         if (path.equals("turtle_helmet")) return Ingredient.of(Items.TURTLE_SCUTE);
         if (path.equals("bow") || path.equals("crossbow")) return Ingredient.of(Items.STRING);
-        return Ingredient.EMPTY;
+        return NO_MATERIAL;
     }
 
     public static boolean canUpgrade(ServerPlayer player, Container input, ResourceKey<Enchantment> selectedEnchantment) {
