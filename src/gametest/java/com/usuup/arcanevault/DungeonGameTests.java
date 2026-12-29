@@ -3,6 +3,7 @@ package com.usuup.arcanevault;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Vec3i;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
@@ -31,6 +32,8 @@ import net.minecraft.world.entity.projectile.hurtingprojectile.LargeFireball;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
+import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.NbtOps;
 import net.minecraft.world.level.block.Blocks;
@@ -929,6 +932,81 @@ public final class DungeonGameTests {
         helper.assertTrue(data.getDepthMultiplier(id) == 10.0D
                         && DungeonProgressionService.DISTANCE_PROGRESS_BLOCK_INTERVAL == 100,
                 "Distance rewards stay fixed at one point per 100 blocks and do not double-apply the Marketplace multiplier.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void enchantmentUpgradeTransactionIsAtomicAndPreservesEquipmentComponents(GameTestHelper helper) {
+        ResourceKey<Enchantment> protection = ResourceKey.create(Registries.ENCHANTMENT,
+                Identifier.fromNamespaceAndPath("minecraft", "protection"));
+        EnchantmentUpgradeService.clearRecipesForGameTest();
+        EnchantmentUpgradeService.registerRecipe(new EnchantmentUpgradeService.UpgradeRecipe(
+                protection, 1, 2, Ingredient.of(Items.DIAMOND), Ingredient.of(Items.AMETHYST_SHARD), 3));
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.experienceLevel = 10;
+
+        ItemStack target = new ItemStack(Items.IRON_HELMET);
+        target.set(DataComponents.CUSTOM_NAME, net.minecraft.network.chat.Component.literal("Upgrade Test Helm"));
+        target.set(DataComponents.DAMAGE, 7);
+        Holder<Enchantment> holder = helper.getLevel().registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(protection);
+        ItemEnchantments.Mutable enchants = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        enchants.set(holder, 1);
+        target.set(DataComponents.ENCHANTMENTS, enchants.toImmutable());
+
+        SimpleContainer input = new SimpleContainer(4);
+        input.setItem(0, target);
+        input.setItem(1, new ItemStack(Items.DIAMOND));
+        input.setItem(2, new ItemStack(Items.IRON_INGOT));
+        input.setItem(3, new ItemStack(Items.AMETHYST_SHARD));
+        boolean upgraded = EnchantmentUpgradeService.tryUpgrade(player, input, protection);
+        ItemStack result = input.getItem(0);
+        helper.assertTrue(upgraded && ArcaneVaultEnchantmentLevels.getLevel(result, protection) == 2,
+                "A valid transaction upgrades exactly one level of the selected enchantment.");
+        helper.assertTrue(result.get(DataComponents.CUSTOM_NAME) != null
+                        && result.get(DataComponents.CUSTOM_NAME).getString().equals("Upgrade Test Helm")
+                        && result.getOrDefault(DataComponents.DAMAGE, 0) == 7,
+                "The transaction must preserve unrelated custom name and durability components.");
+        helper.assertTrue(input.getItem(1).isEmpty() && input.getItem(2).isEmpty() && input.getItem(3).isEmpty()
+                        && player.experienceLevel == 7,
+                "A successful transaction consumes exactly one of each material and the configured XP levels.");
+
+        helper.assertTrue(EnchantmentUpgradeService.resolveEquipmentMaterial(new ItemStack(Items.SHEARS))
+                        .test(new ItemStack(Items.IRON_INGOT))
+                        && EnchantmentUpgradeService.resolveEquipmentMaterial(new ItemStack(Items.FISHING_ROD))
+                        .test(new ItemStack(Items.STRING))
+                        && !EnchantmentUpgradeService.resolveEquipmentMaterial(new ItemStack(Items.ELYTRA))
+                        .test(new ItemStack(Items.DIAMOND)),
+                "Shears and Fishing Rod use explicit substitutes; unknown equipment fails closed.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void enchantmentUpgradeInsufficientXpDoesNotConsumeAnyInput(GameTestHelper helper) {
+        ResourceKey<Enchantment> protection = ResourceKey.create(Registries.ENCHANTMENT,
+                Identifier.fromNamespaceAndPath("minecraft", "protection"));
+        EnchantmentUpgradeService.clearRecipesForGameTest();
+        EnchantmentUpgradeService.registerRecipe(new EnchantmentUpgradeService.UpgradeRecipe(
+                protection, 1, 2, Ingredient.of(Items.DIAMOND), Ingredient.of(Items.AMETHYST_SHARD), 3));
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.experienceLevel = 2;
+        ItemStack target = new ItemStack(Items.IRON_HELMET);
+        Holder<Enchantment> holder = helper.getLevel().registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(protection);
+        ItemEnchantments.Mutable enchants = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        enchants.set(holder, 1);
+        target.set(DataComponents.ENCHANTMENTS, enchants.toImmutable());
+        SimpleContainer input = new SimpleContainer(4);
+        input.setItem(0, target);
+        input.setItem(1, new ItemStack(Items.DIAMOND));
+        input.setItem(2, new ItemStack(Items.IRON_INGOT));
+        input.setItem(3, new ItemStack(Items.AMETHYST_SHARD));
+
+        boolean upgraded = EnchantmentUpgradeService.tryUpgrade(player, input, protection);
+        helper.assertTrue(!upgraded && ArcaneVaultEnchantmentLevels.getLevel(input.getItem(0), protection) == 1
+                        && input.getItem(1).getCount() == 1 && input.getItem(2).getCount() == 1
+                        && input.getItem(3).getCount() == 1 && player.experienceLevel == 2,
+                "Insufficient XP must reject the transaction without changing the equipment, materials or XP.");
         helper.succeed();
     }
 

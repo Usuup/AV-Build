@@ -9,6 +9,7 @@
 - Dungeon mob nameplates now show live HP/armor beneath the custom label; vanilla mob-name text appears only when targeted.
 - Added NBT-ready persistent Safe Area network code: 500-block grid, scoped block editing, Crying Obsidian return route, permanently closed Birch Trapdoors, campfire recovery, mob exclusion, and reset/generation protection. Structure generation remains inactive until the owner uploads `safe_area.nbt`.
 - Safe Area Campfire recovery now checks that the recorded campfire block still exists before granting a pulse.
+- Added the Enchantment Upgrade server transaction core and equipment-material resolver. It validates all inputs/XP before commit, upgrades one level, preserves other item components, and rejects unknown equipment; recipe registration and custom UI remain pending.
 - Updated Oathstrike, ArcaneVault, and Dungeon GameTests to cover the revised XP, Darkness, distance progression, and nameplate behavior, including the previously stale legacy assertion.
 - NBT templates were not created, changed, or integrated. Safe Area structures and NBT-dependent placement remain pending owner upload.
 - This is a partial development checkpoint, not a release.
