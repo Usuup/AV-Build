@@ -6,7 +6,6 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -72,7 +71,10 @@ public final class EnchantmentUpgradeService {
         if (path.startsWith("golden_")) return Optional.of(Ingredient.of(Items.GOLD_INGOT));
         if (path.startsWith("diamond_")) return Optional.of(Ingredient.of(Items.DIAMOND));
         if (path.startsWith("netherite_")) return Optional.of(Ingredient.of(Items.NETHERITE_INGOT));
-        if (path.startsWith("wooden_")) return Optional.of(Ingredient.of(ItemTags.PLANKS));
+        if (path.startsWith("wooden_")) return Optional.of(Ingredient.of(Items.OAK_PLANKS, Items.SPRUCE_PLANKS,
+                Items.BIRCH_PLANKS, Items.JUNGLE_PLANKS, Items.ACACIA_PLANKS, Items.DARK_OAK_PLANKS,
+                Items.MANGROVE_PLANKS, Items.CHERRY_PLANKS, Items.BAMBOO_PLANKS,
+                Items.CRIMSON_PLANKS, Items.WARPED_PLANKS));
         if (path.startsWith("stone_")) return Optional.of(Ingredient.of(Items.COBBLESTONE));
         if (path.equals("turtle_helmet")) return Optional.of(Ingredient.of(Items.TURTLE_SCUTE));
         if (path.equals("bow") || path.equals("crossbow")) return Optional.of(Ingredient.of(Items.STRING));
