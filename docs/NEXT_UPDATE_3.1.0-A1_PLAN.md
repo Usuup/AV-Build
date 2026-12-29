@@ -42,14 +42,14 @@ There are two distinct permanent Safe Area types:
 
 ### 3.1 Placement spacing and matrix
 
-- Use **500-block X/Z grid spacing** for regular Safe Areas. The code is ready; actual structures remain inactive until the owner uploads the NBT.
+- Use **500-block X/Z grid spacing** for regular Safe Areas. This is the distance between Safe Area locations, not the structure dimensions. The first owner-authored Safe Area template is planned at **9×9×9 blocks**. The code is ready; actual structures remain inactive until the owner uploads the NBT.
 - Use the fixed Dungeon-world spawn origin (`DungeonGenerator.GRID_ORIGIN`) as the grid origin. Generate regular Safe Areas at grid intersections, excluding the origin occupied by Spawn Safe Area.
 - Grid spacing is measured independently on X and Z; diagonal intersections are naturally farther away.
 - A regular Safe Area is generated **once**, saved persistently, and never regenerated or removed by Dungeon session reset.
 - Generation must be deterministic/idempotent: revisiting a grid cell must find the same Safe Area, not create a duplicate.
 - Generate only when a player approaches within 128 blocks of an intersection and all template chunks are already loaded. Do not force-load distant chunks just to place a Safe Area.
 
-**Implementation status:** Code is prepared to load `arcanevault:dungeon/safe_area` from `data/arcanevault/structure/dungeon/safe_area.nbt`. It skips generation while the owner NBT is absent, checks that all affected chunks are already loaded, and records each generated area persistently. No Safe Area NBT was created or modified.
+**Implementation status:** Code is prepared to load `arcanevault:dungeon/safe_area` from `data/arcanevault/structure/dungeon/safe_area.nbt`. The first owner-authored template is expected to be **9×9×9 blocks**; it has not been uploaded yet. Generation is skipped while the owner NBT is absent, affected chunks must already be loaded, and each generated area is recorded persistently. No Safe Area NBT was created or modified.
 - If the world spawn is changed, do not silently relocate or duplicate already-created Safe Areas; migration/re-anchoring requires an explicit policy.
 
 ### 3.2 Distance-based Depth progression
@@ -215,7 +215,7 @@ Asset names are recorded from the branch tree. Inspect actual PNG dimensions, tr
 
 ## 8. Explicit pending inputs / stop points
 
-- New/revised Dungeon NBT files have **not yet been uploaded**. Do not implement their generation weights/placement before inspecting them.
+- The first Safe Area NBT is planned at **9×9×9 blocks** and has **not yet been uploaded**. Other new/revised Dungeon NBT files are also pending. Do not fabricate templates or implement their room-generation weights/placement before inspecting the owner-uploaded files.
 - The precise upgrade material per enchantment, per-level material quantities, and XP costs are **not finalized**. The framework supports recipe registration; do not invent default recipes. The prototype currently interprets XP cost as levels rather than raw XP points; confirm this unit before registering real recipes.
 - The custom Enchantment Upgrade GUI and the final role/layout of `tile000.png` through `tile006.png` are not implemented/confirmed.
 - The exact outbound delivery receiver at the player's pre-Dungeon location must be selected after inspecting existing storage/recovery architecture.
