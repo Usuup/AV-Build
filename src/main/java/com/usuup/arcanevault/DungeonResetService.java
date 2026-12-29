@@ -341,12 +341,13 @@ public final class DungeonResetService {
         // Retire only cells whose complete chunk footprint was actually cleared. Unloaded
         // cells keep their stale stamps and will be regenerated lazily on a future chunk load.
         DungeonSavedData saved = DungeonSavedData.get(level);
-        saved.removeCellStamps(reset.cellsCleared);
         boolean occupied = level.getServer().getPlayerList().getPlayers().stream()
                 .anyMatch(candidate -> candidate.level().dimension().equals(DungeonDimensions.DUNGEON));
         saved.setSessionOccupied(occupied);
         DungeonGenerationQueue.finishResetAfterClear(level, saved);
+        // Requeue stale stamped cells before retiring the stamps cleared by this reset.
         if (!occupied) DungeonGenerationQueue.resetForSession(level, saved);
+        saved.removeCellStamps(reset.cellsCleared);
     }
     static void onDisconnect(ServerPlayer player) {
         if (player == null) return;
