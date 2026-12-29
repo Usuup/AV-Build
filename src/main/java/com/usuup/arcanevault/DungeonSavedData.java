@@ -113,7 +113,7 @@ public final class DungeonSavedData extends SavedData {
         if (depths != null) depths.forEach((key, value) -> playerDepth.put(key, Math.max(1, value)));
         if (points != null) points.forEach((key, value) -> playerDepthPoints.put(key, Math.max(0, value)));
         if (travel != null) travel.forEach((key, value) -> {
-            if (value != null && Double.isFinite(value)) playerDepthTravel.put(key, Math.max(0.0D, Math.min(999.999999D, value)));
+            if (value != null && Double.isFinite(value)) playerDepthTravel.put(key, Math.max(0.0D, value));
         });
         if (multipliers != null) multipliers.forEach((key, value) -> {
             if (value != null && Double.isFinite(value)) playerDepthMultiplier.put(key, Math.max(0.1D, Math.min(10.0D, value)));
@@ -269,7 +269,7 @@ public final class DungeonSavedData extends SavedData {
         String key = playerId.toString();
         int safeLevel = Math.max(1, level);
         int safePoints = Math.max(0, points);
-        double safeTravel = Double.isFinite(traveledBlocks) ? Math.max(0.0D, Math.min(999.999999D, traveledBlocks)) : 0.0D;
+        double safeTravel = Double.isFinite(traveledBlocks) ? Math.max(0.0D, traveledBlocks) : 0.0D;
         boolean changed = playerDepth.getOrDefault(key, 1) != safeLevel
                 || playerDepthPoints.getOrDefault(key, 0) != safePoints
                 || Double.compare(playerDepthTravel.getOrDefault(key, 0.0D), safeTravel) != 0;

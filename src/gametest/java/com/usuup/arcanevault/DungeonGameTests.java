@@ -872,7 +872,7 @@ public final class DungeonGameTests {
         data.beginExploration(id);
         var progress = DungeonProgressionService.addKillPointsForGameTest(dungeon, id, 7);
         helper.assertTrue(progress.level() == 1 && progress.points() == 7 && progress.traveledBlocks() == 0.0D,
-                "Depth progression must use kill points only; movement distance is no longer accumulated.");
+                "Kill-earned Depth Points remain independent when no distance milestone has been reached.");
         progress = DungeonProgressionService.addKillPointsForGameTest(dungeon, id, 1);
         helper.assertTrue(progress.level() == 2 && progress.points() == 0,
                 "Eight kill-earned points must advance Depth 1 to Depth 2.");
@@ -897,6 +897,57 @@ public final class DungeonGameTests {
     }
 
     @GameTest
+    public void dungeonDistanceProgressAwardsOnlyNewHundredBlockRadialMilestones(GameTestHelper helper) {
+        ServerLevel dungeon = helper.getLevel();
+        UUID id = UUID.randomUUID();
+        DungeonSavedData data = DungeonSavedData.get(dungeon);
+        data.beginExploration(id);
+        data.setDepthMultiplier(id, 10.0D);
+
+        var progress = DungeonProgressionService.awardDistanceProgressForGameTest(dungeon, id, 99.9D);
+        helper.assertTrue(progress.points() == 0 && progress.traveledBlocks() == 0.0D,
+                "No distance point is awarded before the first 100-block milestone.");
+        progress = DungeonProgressionService.awardDistanceProgressForGameTest(dungeon, id, 100.0D);
+        helper.assertTrue(progress.points() == 1 && progress.traveledBlocks() == 100.0D,
+                "The first new 100-block radial milestone awards one Depth Point.");
+        progress = DungeonProgressionService.awardDistanceProgressForGameTest(dungeon, id, 299.9D);
+        helper.assertTrue(progress.points() == 2 && progress.traveledBlocks() == 200.0D,
+                "Crossing two additional 100-block boundaries awards only the newly reached milestone.");
+        progress = DungeonProgressionService.awardDistanceProgressForGameTest(dungeon, id, 150.0D);
+        helper.assertTrue(progress.points() == 2 && progress.traveledBlocks() == 200.0D,
+                "Backtracking cannot reduce the saved personal distance record or award duplicate points.");
+        progress = DungeonProgressionService.awardDistanceProgressForGameTest(dungeon, id, 300.0D);
+        helper.assertTrue(progress.points() == 3 && progress.traveledBlocks() == 300.0D,
+                "A new maximum radial distance awards exactly one additional point.");
+        progress = DungeonProgressionService.addKillPointsForGameTest(dungeon, id, 4);
+        helper.assertTrue(progress.points() == 7 && progress.traveledBlocks() == 300.0D,
+                "Kill-earned points stack with distance points without resetting the distance record.");
+        progress = DungeonProgressionService.awardDistanceProgressForGameTest(dungeon, id, 1_500.0D);
+        helper.assertTrue(progress.traveledBlocks() == 1_500.0D,
+                "Distance records beyond 1,000 blocks must persist without the old storage cap.");
+        helper.assertTrue(data.getDepthMultiplier(id) == 10.0D
+                        && DungeonProgressionService.DISTANCE_PROGRESS_BLOCK_INTERVAL == 100,
+                "Distance rewards stay fixed at one point per 100 blocks and do not double-apply the Marketplace multiplier.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonNameplateShowsCurrentHealthArmorAndVanillaNameOnlyOnTarget(GameTestHelper helper) {
+        Mob mob = EntityTypes.HUSK.create(helper.getLevel(), EntitySpawnReason.EVENT);
+        helper.assertTrue(mob != null, "The Dungeon nameplate fixture must be created.");
+        if (mob == null) return;
+        mob.getAttribute(Attributes.ARMOR).setBaseValue(6.0D);
+        mob.setHealth(13.5F);
+        String stats = DungeonMobService.formatNameplateStatsForGameTest(mob);
+        helper.assertTrue(stats.contains("♥ 13.5") && stats.contains("⛨ 6"),
+                "The secondary nameplate row must display current HP and armor points.");
+        helper.assertTrue(!DungeonMobService.shouldShowVanillaNameplateForDungeonMob(mob, false)
+                        && DungeonMobService.shouldShowVanillaNameplateForDungeonMob(mob, true),
+                "Vanilla mob-name text must remain hidden unless this mob is the crosshair target.");
+        helper.succeed();
+    }
+
+    @GameTest
     public void dungeonMobKillsAwardPersonalDepthPointsByRarityLevelAndTraits(GameTestHelper helper) {
         helper.assertTrue(DungeonMobService.depthPointsForKillForGameTest(10, "COMMON", 0) == 2
                         && DungeonMobService.depthPointsForKillForGameTest(20, "RARE", 2) == 7
@@ -910,15 +961,15 @@ public final class DungeonGameTests {
         DungeonSavedData data = DungeonSavedData.get(dungeon);
         data.beginExploration(first);
         data.beginExploration(second);
-        data.setDepthProgress(first, 1, 0, 0.0D);
+        data.setDepthProgress(first, 1, 0, 200.0D);
         var progress = DungeonProgressionService.addKillPointsForGameTest(dungeon, first, 4);
         helper.assertTrue(progress.level() == 1 && progress.points() == 4
-                        && progress.traveledBlocks() == 0.0D && data.getDepth(second) == 1,
-                "Kill-earned points must remain personal without restoring movement-distance progression.");
+                        && progress.traveledBlocks() == 200.0D && data.getDepth(second) == 1,
+                "Kill-earned points must remain personal and preserve the player's distance milestone.");
         progress = DungeonProgressionService.addKillPointsForGameTest(dungeon, first, 4);
         helper.assertTrue(progress.level() == 2 && progress.points() == 0
-                        && progress.traveledBlocks() == 0.0D && data.getDepth(second) == 1,
-                "Eight total Depth Points must level up only the credited player.");
+                        && progress.traveledBlocks() == 200.0D && data.getDepth(second) == 1,
+                "Eight total Depth Points must level up only the credited player without resetting distance.");
         helper.succeed();
     }
 

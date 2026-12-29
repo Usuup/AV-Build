@@ -308,6 +308,7 @@ jobs:
             175d082ec14d2112ea498f54c906bf9ee07942c8 ) ;;
             5abc90fbea28480aa44ea5a86d04667c4f40c0d9 ) ;;
             3f4c26d4fb32537d4dd7b4e8b2b1eb7bcfca9093 ) ;;
+            2dddf311c09611f1cf593ea1331c4c255fbbbe9a ) ;;
           *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract
@@ -493,6 +494,12 @@ jobs:
           grep -Fq 'DARKNESS_DURATION_TICKS = 200' "$ATMOSPHERE"
           grep -Fq 'DARKNESS_REFRESH_INTERVAL_TICKS = 100' "$ATMOSPHERE"
           grep -Fq 'usesPeriodicPulseForGameTest() { return true; }' "$ATMOSPHERE"
+          grep -Fq 'DISTANCE_PROGRESS_BLOCK_INTERVAL = 100' src/main/java/com/usuup/arcanevault/DungeonProgressionService.java
+          grep -Fq 'awardDistanceProgressForGameTest' src/main/java/com/usuup/arcanevault/DungeonProgressionService.java
+          grep -Fq 'formatNameplateStats' src/main/java/com/usuup/arcanevault/DungeonMobNameplateRenderer.java
+          grep -Fq 'crosshairPickEntity == entity' src/main/java/com/usuup/arcanevault/mixin/DungeonMobNameplateVisibilityMixin.java
+          grep -Fq 'dungeonDistanceProgressAwardsOnlyNewHundredBlockRadialMilestones' src/gametest/java/com/usuup/arcanevault/DungeonGameTests.java
+          grep -Fq 'dungeonNameplateShowsCurrentHealthArmorAndVanillaNameOnlyOnTarget' src/gametest/java/com/usuup/arcanevault/DungeonGameTests.java
           grep -Fq 'getLungeXpCostForBalance(int balance){return 0;}' src/main/java/com/usuup/arcanevault/OathstrikeService.java
           grep -Fq 'LUNGE_XP_COST=0' src/main/java/com/usuup/arcanevault/OathstrikeService.java
           grep -Fq 'player.getInventory().getContainerSize()' "$EQUIPMENT"

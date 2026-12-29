@@ -1456,6 +1456,23 @@ public final class DungeonMobService {
     /** True only for mobs owned by the UnboundDungeon encounter system. */
     public static boolean isManagedDungeonMob(Entity entity) { return isDungeonMob(entity); }
 
+    /** Current health and armor row rendered beneath the managed Dungeon nameplate. */
+    public static Component formatNameplateStats(Mob mob) {
+        if (mob == null) return Component.empty();
+        String health = String.format(Locale.ROOT, "%.1f", mob.getHealth());
+        return Component.literal("♥ " + health).withStyle(ChatFormatting.RED)
+                .append(Component.literal("  ⛨ " + mob.getArmorValue()).withStyle(ChatFormatting.GRAY));
+    }
+
+    static String formatNameplateStatsForGameTest(Mob mob) {
+        return formatNameplateStats(mob).getString();
+    }
+
+    /** Vanilla's own name text is allowed only for the mob currently targeted by the crosshair. */
+    public static boolean shouldShowVanillaNameplateForDungeonMob(Mob mob, boolean crosshairTargeted) {
+        return mob != null && crosshairTargeted;
+    }
+
     /** Shared server/client nameplate occlusion check; vanilla renderer still owns normal label distance rules. */
     public static boolean canViewerSeeNameplate(Entity viewer, Mob mob) {
         if (viewer == null || mob == null || viewer.level() != mob.level()

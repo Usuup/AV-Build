@@ -5,7 +5,9 @@
 - Lunge no longer consumes Leyline XP; the Whirlwind activation path remains the only place that charges its 8-XP cost.
 - Whirlwind refuses activation when the bank has fewer than 8 XP and leaves the balance unchanged.
 - Dungeon Darkness now lasts 10 seconds and refreshes every 5 seconds while the player remains inside.
-- Updated Oathstrike, ArcaneVault, and Dungeon GameTests to cover the revised XP and Darkness behavior, including the previously stale legacy assertion.
+- Depth progression now awards 1 point per new 100-block radial distance milestone from Dungeon spawn, while preserving kill points and preventing backtracking duplicates.
+- Dungeon mob nameplates now show live HP/armor beneath the custom label; vanilla mob-name text appears only when targeted.
+- Updated Oathstrike, ArcaneVault, and Dungeon GameTests to cover the revised XP, Darkness, distance progression, and nameplate behavior, including the previously stale legacy assertion.
 - NBT templates were not created, changed, or integrated. Safe Area structures and NBT-dependent placement remain pending owner upload.
 - This is a partial development checkpoint, not a release.
 

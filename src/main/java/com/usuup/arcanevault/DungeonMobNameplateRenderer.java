@@ -57,6 +57,14 @@ public final class DungeonMobNameplateRenderer {
                         0x50000000, Font.DisplayMode.NORMAL, LightCoordsUtil.FULL_BRIGHT);
                 collector.submitText(poseStack, -halfWidth, 0.0F, label.getVisualOrderText(), false,
                         Font.DisplayMode.NORMAL, LightCoordsUtil.FULL_BRIGHT, 0xFFFFFFFF, 0, 0);
+
+                var stats = DungeonMobService.formatNameplateStats(target);
+                float statsHalfWidth = minecraft.font.width(stats.getVisualOrderText()) * 0.5F;
+                collector.submitTextBackground(poseStack, -statsHalfWidth - 1.0F, 9.0F,
+                        statsHalfWidth + 1.0F, 18.0F, 0x50000000,
+                        Font.DisplayMode.NORMAL, LightCoordsUtil.FULL_BRIGHT);
+                collector.submitText(poseStack, -statsHalfWidth, 10.0F, stats.getVisualOrderText(), false,
+                        Font.DisplayMode.NORMAL, LightCoordsUtil.FULL_BRIGHT, 0xFFFFFFFF, 0, 0);
                 poseStack.popPose();
             }
         });

@@ -23,6 +23,7 @@ public final class DungeonProgressionService {
     private static final Map<UUID, Long> RUN_START_TICKS = new HashMap<>();
     public static final long DIFFICULTY_INTERVAL_TICKS = 12_000L;
     public static final int LEVELS_PER_DIFFICULTY_STAGE = 2;
+    public static final int DISTANCE_PROGRESS_BLOCK_INTERVAL = 100;
 
     private DungeonProgressionService() { }
 
@@ -48,10 +49,12 @@ public final class DungeonProgressionService {
                     TRACKED_LEVELS.put(id, dungeon);
                     continue;
                 }
-                if (TRACKED_LEVELS.get(id) != dungeon || !RUN_START_TICKS.containsKey(id))
+                if (TRACKED_LEVELS.get(id) != dungeon || !RUN_START_TICKS.containsKey(id)) {
                     beginExploration(dungeon, player);
-                else if (player.tickCount % 20 == 0)
-                    updateHud(player, DungeonSavedData.get(dungeon).getDepthProgress(id));
+                } else {
+                    DungeonSavedData.DepthProgress progress = awardDistanceProgress(dungeon, player);
+                    if (player.tickCount % 20 == 0) updateHud(player, progress);
+                }
             }
             for (UUID id : new ArrayList<>(TRACKED_LEVELS.keySet()))
                 if (!active.contains(id)) endExploration(id);
@@ -116,6 +119,15 @@ public final class DungeonProgressionService {
         if (dungeon == null || playerId == null || amount <= 0)
             return dungeon == null ? new DungeonSavedData.DepthProgress(1, 0, 0.0D)
                     : DungeonSavedData.get(dungeon).getDepthProgress(playerId);
+        DungeonSavedData.DepthProgress current = DungeonSavedData.get(dungeon).getDepthProgress(playerId);
+        return addPoints(dungeon, playerId, amount, current.traveledBlocks());
+    }
+
+    private static DungeonSavedData.DepthProgress addPoints(ServerLevel dungeon, UUID playerId,
+                                                              int amount, double maxDistanceMilestone) {
+        if (dungeon == null || playerId == null || amount <= 0)
+            return dungeon == null ? new DungeonSavedData.DepthProgress(1, 0, 0.0D)
+                    : DungeonSavedData.get(dungeon).getDepthProgress(playerId);
         DungeonSavedData saved = DungeonSavedData.get(dungeon);
         DungeonSavedData.DepthProgress current = saved.getDepthProgress(playerId);
         long points = (long) current.points() + amount;
@@ -124,8 +136,39 @@ public final class DungeonProgressionService {
             points -= pointsRequiredForDepth(level);
             level++;
         }
-        saved.setDepthProgress(playerId, level, (int) Math.min(Integer.MAX_VALUE, points), 0.0D);
+        saved.setDepthProgress(playerId, level, (int) Math.min(Integer.MAX_VALUE, points),
+                Math.max(current.traveledBlocks(), maxDistanceMilestone));
         return saved.getDepthProgress(playerId);
+    }
+
+    /** Awards one point for each newly reached 100-block radial milestone from the Dungeon spawn. */
+    private static DungeonSavedData.DepthProgress awardDistanceProgress(ServerLevel dungeon, ServerPlayer player) {
+        if (dungeon == null || player == null || player.level() != dungeon)
+            return new DungeonSavedData.DepthProgress(1, 0, 0.0D);
+        double originX = DungeonGenerator.GRID_ORIGIN.getX() + 0.5D;
+        double originZ = DungeonGenerator.GRID_ORIGIN.getZ() + 0.5D;
+        double radialDistance = Math.hypot(player.getX() - originX, player.getZ() - originZ);
+        return awardDistanceProgress(dungeon, player.getUUID(), radialDistance);
+    }
+
+    private static DungeonSavedData.DepthProgress awardDistanceProgress(ServerLevel dungeon, UUID playerId,
+                                                                          double radialDistance) {
+        if (dungeon == null || playerId == null || !Double.isFinite(radialDistance) || radialDistance < 0.0D)
+            return dungeon == null ? new DungeonSavedData.DepthProgress(1, 0, 0.0D)
+                    : DungeonSavedData.get(dungeon).getDepthProgress(playerId);
+        DungeonSavedData.DepthProgress current = DungeonSavedData.get(dungeon).getDepthProgress(playerId);
+        long reachedMilestone = (long) Math.floor(radialDistance / DISTANCE_PROGRESS_BLOCK_INTERVAL);
+        long previousMilestone = (long) Math.floor(current.traveledBlocks() / DISTANCE_PROGRESS_BLOCK_INTERVAL);
+        if (reachedMilestone <= previousMilestone) return current;
+        long newlyReached = reachedMilestone - previousMilestone;
+        int points = (int) Math.min(Integer.MAX_VALUE, newlyReached);
+        double maxDistanceMilestone = reachedMilestone * (double) DISTANCE_PROGRESS_BLOCK_INTERVAL;
+        return addPoints(dungeon, playerId, points, maxDistanceMilestone);
+    }
+
+    static DungeonSavedData.DepthProgress awardDistanceProgressForGameTest(ServerLevel dungeon, UUID playerId,
+                                                                             double radialDistance) {
+        return awardDistanceProgress(dungeon, playerId, radialDistance);
     }
 
     public static double getDepthMultiplier(ServerLevel dungeon, UUID playerId) {
