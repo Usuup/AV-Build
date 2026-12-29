@@ -42,12 +42,12 @@ There are two distinct permanent Safe Area types:
 
 ### 3.1 Placement spacing and matrix
 
-- Replace the previously discussed 1,000-block spacing with a proposed **500-block X/Z grid spacing**. This is the initial balance target, not a claim that the code already supports it.
+- Use **500-block X/Z grid spacing** for regular Safe Areas. The code is ready; actual structures remain inactive until the owner uploads the NBT.
 - Use the fixed Dungeon-world spawn origin (`DungeonGenerator.GRID_ORIGIN`) as the grid origin. Generate regular Safe Areas at grid intersections, excluding the origin occupied by Spawn Safe Area.
 - Grid spacing is measured independently on X and Z; diagonal intersections are naturally farther away.
 - A regular Safe Area is generated **once**, saved persistently, and never regenerated or removed by Dungeon session reset.
 - Generation must be deterministic/idempotent: revisiting a grid cell must find the same Safe Area, not create a duplicate.
-- Use staged, loaded-chunk-safe generation. Do not force-load distant chunks just to place a Safe Area.
+- Generate only when a player approaches within 128 blocks of an intersection and all template chunks are already loaded. Do not force-load distant chunks just to place a Safe Area.
 
 **Implementation status:** Code is prepared to load `arcanevault:dungeon/safe_area` from `data/arcanevault/structure/dungeon/safe_area.nbt`. It skips generation while the owner NBT is absent, checks that all affected chunks are already loaded, and records each generated area persistently. No Safe Area NBT was created or modified.
 - If the world spawn is changed, do not silently relocate or duplicate already-created Safe Areas; migration/re-anchoring requires an explicit policy.
@@ -84,7 +84,7 @@ The owner has re-approved distance from spawn as a Depth progression source. Thi
   - **+2 HP** (one heart),
   - **+2 hunger points** (one drumstick),
   - **+2 saturation**.
-- Proposed proximity: within **6 blocks** of the campfire. Multiple campfires must not stack or multiply the same player's pulse.
+- Proximity: within **6 blocks** of a live campfire block inside the Safe Area. Multiple campfires must not stack or multiply the same player's pulse.
 - Apply recovery per player, server-authoritatively, and only while the player is in the Safe Area and within range.
 - Clamp health, food, and saturation to their normal maximums. Saturation must respect valid food-level constraints.
 - The pulse must not trigger repeatedly from chunk reloads, reconnects, or multiple campfire blocks during the same 10-second interval.
@@ -95,6 +95,8 @@ The Safe Area contains two deposit/storage chest variants:
 
 - **Orange:** regular Copper Chest.
 - **Green:** Oxidized Copper Chest.
+
+**Implementation status:** The Safe Area scanner records both vanilla Copper Chest variants from the NBT and tracks chests placed by players. The custom deposit/delivery transaction and Leyline XP debit are not implemented yet; the exact safe retrieval path at the original location remains to be finalized.
 
 Both variants accept items the player wants to send out when their inventory is full.
 
@@ -214,8 +216,8 @@ Asset names are recorded from the branch tree. Inspect actual PNG dimensions, tr
 - New/revised Dungeon NBT files have **not yet been uploaded**. Do not implement their generation weights/placement before inspecting them.
 - The precise upgrade material per enchantment, per-level material quantities, and XP costs are **not finalized**. The framework should support data-driven values; do not invent final recipes.
 - The exact outbound delivery receiver at the player's pre-Dungeon location must be selected after inspecting existing storage/recovery architecture.
-- Verify actual copper chest registry/block states and available texture/item assets for orange/green variants against Minecraft 26.3 before implementation.
-- The 500-block grid, 6-block campfire range, and value-point Leyline pricing are proposed defaults to validate in GameTests and gameplay balance; they are not claims of existing implementation.
+- Copper Chest block IDs are detected as `copper_chest` (orange) and `oxidized_copper_chest` (green); the custom delivery transaction still needs implementation.
+- The 500-block grid and 6-block campfire range are implemented and covered by GameTests. The value-point Leyline pricing is the approved initial balance proposal and still needs playtesting.
 
 ---
 

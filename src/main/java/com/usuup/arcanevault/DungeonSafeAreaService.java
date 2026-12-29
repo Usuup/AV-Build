@@ -243,7 +243,10 @@ public final class DungeonSafeAreaService {
         for (DungeonSafeAreaSavedData.AreaRecord area : DungeonSafeAreaSavedData.get(level).getAreas()) {
             for (long packed : area.campfires()) {
                 BlockPos pos = BlockPos.of(packed);
-                if (level.hasChunkAt(pos) && player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D)
+                if (!level.hasChunkAt(pos)) continue;
+                BlockState state = level.getBlockState(pos);
+                if (!(state.is(Blocks.CAMPFIRE) || state.is(Blocks.SOUL_CAMPFIRE))) continue;
+                if (player.distanceToSqr(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D)
                         <= (double) CAMPFIRE_RANGE * CAMPFIRE_RANGE) return true;
             }
         }
