@@ -1044,6 +1044,13 @@ public final class FallenOathkeeperGameTests implements CustomTestMethodInvoker 
         helper.assertTrue(Math.abs(boss.getMaxHealth() - 300.0F) < 0.001F && Math.abs(boss.getHealth() - 300.0F) < 0.001F,
                 "Phase 2 must receive its own 300 HP pool.");
         OathkeeperStage3Service.triggerSamsaraForGameTest(boss);
+        // The retinue economy assertion needs a deterministic 2-block-high spawn platform.
+        BlockPos summonFloor = BlockPos.containing(boss.getX(), boss.getY() - 1.0D, boss.getZ());
+        for (int dx = -5; dx <= 5; dx++) for (int dz = -5; dz <= 5; dz++) {
+            helper.getLevel().setBlock(summonFloor.offset(dx, 0, dz), Blocks.STONE.defaultBlockState(), 3);
+            helper.getLevel().setBlock(summonFloor.offset(dx, 1, dz), Blocks.AIR.defaultBlockState(), 3);
+            helper.getLevel().setBlock(summonFloor.offset(dx, 2, dz), Blocks.AIR.defaultBlockState(), 3);
+        }
         helper.assertTrue(OathkeeperStage3Service.countEGappleForGameTest(target) == 60,
                 "Phase 3 Samsara Awakening must grant the third and final 20 E'Gapple supply.");
         helper.assertTrue(OathkeeperStage3Service.isPhaseThreeForGameTest(boss)
