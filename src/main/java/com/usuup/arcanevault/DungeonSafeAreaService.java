@@ -317,9 +317,7 @@ public final class DungeonSafeAreaService {
         List<Long> traps = trapdoors == null ? List.of() : trapdoors.stream().map(BlockPos::asLong).toList();
         List<Long> fires = campfires == null ? List.of() : campfires.stream().map(BlockPos::asLong).toList();
         List<Long> exitBlocks = exits == null ? List.of() : exits.stream().map(BlockPos::asLong).toList();
-        int actualGridX = Math.floorDiv(origin.getX() - DungeonGenerator.GRID_ORIGIN.getX(), GRID_SPACING);
-        int actualGridZ = Math.floorDiv(origin.getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), GRID_SPACING);
-        DungeonSafeAreaSavedData.get(level).replaceAreaForGameTest(actualGridX, actualGridZ,
+        DungeonSafeAreaSavedData.get(level).replaceAreaForGameTest(gridX, gridZ,
                 new DungeonSafeAreaSavedData.AreaRecord(origin.getX(), origin.getY(), origin.getZ(),
                         size.getX(), size.getY(), size.getZ(), traps, fires, exitBlocks, List.of(), List.of()));
     }
