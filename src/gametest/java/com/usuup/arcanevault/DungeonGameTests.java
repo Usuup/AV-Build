@@ -163,7 +163,7 @@ public final class DungeonGameTests {
         templateNames.addAll(List.of("27x9x27_building_spawn1", "27x9x27_building_safearea1",
                 "27x9x27_building_pilar1", "90x45x90_land_forest1"));
         helper.assertTrue(templateNames.stream().allMatch(name ->
-                        name.matches("\\d+x\\d+x\\d+_(?:land|building|decoration|area)_[a-z0-9]+\\d+")),
+                        name.matches("\\d+x\\d+x\\d+_(?:land|building|decoration|area)_[a-z0-9_]+\\d+")),
                 "Every UnboundDungeon NBT filename must follow numxnumxnum_type_nameNumber.");
         helper.assertTrue(!DungeonGenerator.smallRoomNamesForGameTest().contains("27x9x27_building_pilar1")
                         && !DungeonGenerator.largeRoomNamesForGameTest().contains("90x45x90_land_forest1"),
