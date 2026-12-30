@@ -139,7 +139,7 @@ public final class DungeonGameTests {
                     "Unexpected dimensions for 18x9x18 Dungeon room: " + name);
         }
         helper.assertTrue(DungeonGenerator.smallRoomNamesForGameTest().size()
-                        + DungeonGenerator.largeRoomNamesForGameTest().size() == 15,
+                        + DungeonGenerator.largeRoomNamesForGameTest().size() == 32,
                 "Every category variant must map to one owner-authored room NBT.");
         StructureTemplate spawn = manager.get(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,
                 "dungeon/27x9x27/27x9x27_building_spawn1")).orElse(null);
@@ -163,11 +163,69 @@ public final class DungeonGameTests {
         templateNames.addAll(List.of("27x9x27_building_spawn1", "27x9x27_building_safearea1",
                 "27x9x27_building_pilar1", "90x45x90_land_forest1"));
         helper.assertTrue(templateNames.stream().allMatch(name ->
-                        name.matches("\\d+x\\d+x\\d+_(?:land|building|tree|area)_[a-z0-9]+\\d+")),
+                        name.matches("\\d+x\\d+x\\d+_(?:land|building|decoration|area)_[a-z0-9]+\\d+")),
                 "Every UnboundDungeon NBT filename must follow numxnumxnum_type_nameNumber.");
         helper.assertTrue(!DungeonGenerator.smallRoomNamesForGameTest().contains("27x9x27_building_pilar1")
                         && !DungeonGenerator.largeRoomNamesForGameTest().contains("90x45x90_land_forest1"),
-                "The Stranger's pilar and forest assets must remain outside the regular room pool.");
+                "The reserved pilar and forest assets must remain outside the regular room pool; only the forest NBT is reserved for The Stranger encounter.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonSpawnRulesLoadPerTemplateAndRestrictCrowdedBuildings(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        DungeonSpawnRuleManager.SpawnRule grass = DungeonSpawnRuleManager.get(level, "9x9x9_land_grass1");
+        DungeonSpawnRuleManager.SpawnRule market = DungeonSpawnRuleManager.get(level, "18x9x18_building_market1");
+        helper.assertTrue(DungeonSpawnRuleManager.ruleCountForGameTest(level) >= 32,
+                "Every regular generator NBT must have its own JSON spawn rule.");
+        helper.assertTrue(grass != null && grass.category().equals("land")
+                        && grass.allowsSpace(new Vec3i(9, 9, 9)) && grass.allowsDepth(1),
+                "Land spawn rules must define category, depth and exact footprint.");
+        helper.assertTrue(market != null && market.category().equals("building")
+                        && market.nearbyRestriction() != null
+                        && market.nearbyRestriction().category().equals("building")
+                        && market.nearbyRestriction().distance() == 1 && !market.groupSpawn(),
+                "Large loot buildings must avoid another building within one NBT cell.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonEveryJsonSpawnRuleResolvesToItsTemplate(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        StructureTemplateManager manager = level.getServer().getStructureTemplateManager();
+        List<String> configuredTemplates = DungeonSpawnRuleManager.templateNamesForGameTest(level);
+        helper.assertTrue(configuredTemplates.size() >= 32,
+                "The JSON rule registry must include all regular room templates.");
+        for (String name : configuredTemplates) {
+            String folder = name.startsWith("18x9x18_") ? "18x9x18"
+                    : name.startsWith("9x27x9_") ? "9x27x9" : "9x9x9";
+            StructureTemplate template = manager.get(Identifier.fromNamespaceAndPath(
+                    ArcaneVault.MOD_ID, "dungeon/" + folder + "/" + name)).orElse(null);
+            DungeonSpawnRuleManager.SpawnRule rule = DungeonSpawnRuleManager.get(level, name);
+            helper.assertTrue(template != null && rule != null && rule.allowsSpace(template.getSize()),
+                    "Every JSON spawn rule must resolve to an NBT with matching dimensions: " + name);
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonLandMaterialTransitionsBlendAcrossAdjacentCells(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos landA = DungeonGenerator.cellOrigin(DungeonGenerator.GRID_ORIGIN, 0, 0);
+        BlockPos landB = DungeonGenerator.cellOrigin(DungeonGenerator.GRID_ORIGIN, 1, 0);
+        for (int i = 0; i < DungeonGenerator.CELL_SIZE; i++) {
+            level.setBlock(landA.offset(DungeonGenerator.CELL_SIZE - 1, 0, i),
+                    Blocks.DEEPSLATE_BRICKS.defaultBlockState(), 3);
+            level.setBlock(landB.offset(0, 0, i), Blocks.DIRT.defaultBlockState(), 3);
+        }
+        DungeonGenerator.blendLandBoundaryForGameTest(level, 0, 0, 1, 0, "deepslate", "dirt");
+        int transitionBlocks = 0;
+        for (int i = 0; i < DungeonGenerator.CELL_SIZE; i++) {
+            if (level.getBlockState(landA.offset(DungeonGenerator.CELL_SIZE - 1, 0, i)).is(Blocks.GRAVEL)) transitionBlocks++;
+            if (level.getBlockState(landB.offset(0, 0, i)).is(Blocks.GRAVEL)) transitionBlocks++;
+        }
+        helper.assertTrue(transitionBlocks > 0,
+                "Different land materials must receive deterministic gravel transition patches at their shared edge.");
         helper.succeed();
     }
 
@@ -215,9 +273,9 @@ public final class DungeonGameTests {
 
     @GameTest
     public void dungeonRoomChanceWeightsUseFlexibleCategories(GameTestHelper helper) {
-        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("land") == 38
-                        && DungeonGenerator.roomChancePercentForGameTest("building") == 55
-                        && DungeonGenerator.roomChancePercentForGameTest("tree") == 5,
+        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("land") == 49
+                        && DungeonGenerator.roomChancePercentForGameTest("building") == 29
+                        && DungeonGenerator.roomChancePercentForGameTest("decoration") == 20,
                 "Open small-room generation must increase land/tree while keeping building common.");
         helper.assertTrue(DungeonGenerator.largeRoomChancePercentForGameTest("area") == 1
                         && DungeonGenerator.largeRoomChancePercentForGameTest("building") == 1,
@@ -233,7 +291,7 @@ public final class DungeonGameTests {
     @GameTest
     public void dungeonNewRoomVariantsAreSelectableWithinApprovedCategoryWeights(GameTestHelper helper) {
         RandomSource smallRandom = RandomSource.create(0xA84L);
-        for (String category : List.of("land", "building", "tree")) {
+        for (String category : List.of("land", "building", "decoration")) {
             List<String> variants = DungeonGenerator.smallRoomVariantsForGameTest(category);
             Set<String> selected = new java.util.HashSet<>();
             for (int i = 0; i < 2048; i++) {

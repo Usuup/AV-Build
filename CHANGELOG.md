@@ -1,5 +1,21 @@
 # Changelog
 
+## 3.1.0-A3 — Land variety, data-driven spawn rules and Safe Area interaction polish
+
+- Added 17 new 9×9×9 land NBTs, bringing the regular land pool to 20 templates: four each for deepslate, grass, dirt, coarse dirt and rooted dirt.
+- Kept land as the most common connector between NBTs; small-room category weights are now 50/30/20 (land/building/decoration), with the separate Large Room roll remaining 2%.
+- Added sparse land dressing: some fields remain open, while others use short/tall grass, flowers, exposed roots, stones, low wall details and soul lanterns.
+- Added deterministic edge blending between adjacent land materials so a deepslate-to-dirt or grass-to-rooted-dirt boundary receives a natural transition band.
+- Moved the existing tree template into the decoration category and renamed it to 9x9x9_decoration_tree1.nbt.
+- Added per-template JSON spawn rules for all 32 regular generator NBTs, including depth, terrain, footprint, nearby restrictions, group spawn, cooldown and special-condition fields. Runtime candidates are discovered from the JSON, so new templates can join an existing category without Java changes.
+- Prevented selected loot buildings from spawning within one NBT cell of another building; blocked slots fall back to land or decoration.
+- Changed Crying Obsidian return interaction to require a chat confirmation command within 15 seconds; right-click no longer exits immediately.
+- Added visible Campfire recovery feedback with actionbar text and particles. The existing 10-second pulse still restores up to 2 HP, 2 hunger and 2 saturation within 6 blocks inside Safe Area.
+- Waxed Copper Chest item delivery is still not implemented. The current update only preserves deposit/recovery chest recognition and tracking; transfer ownership, fee timing and item valuation remain to be finalized.
+- Preserved the reserved 90×45×90 forest NBT for the future The Stranger boss encounter; The Stranger is a boss system, not an NBT category. The special template is not part of the regular room pool.
+
+# Changelog
+
 ## 3.1.0-A1 — UnboundDungeon NBT refresh and lifecycle fixes
 
 - Replaced the permanent spawn core with the owner-authored 27×9×27 building_spawn template.

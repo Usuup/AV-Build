@@ -336,6 +336,7 @@ jobs:
             9cb836c2dee502c61b6f76b887034adf201d17d2) ;;
             8e134c0829c12ca2a62a79f6b0506247a4a6ca6d) ;;
             c8c2ee5825b53d2033635fda4957ccf3fcb6061c) ;;
+            cbfd961812242fdfc2d6399a4316fda2e1bedc76) ;;
           *) echo "Unexpected upstream source commit: $UPSTREAM" >&2; exit 1 ;;
           esac
       - name: Verify UnboundDungeon room and mob generation contract
@@ -351,22 +352,50 @@ jobs:
           EQUIPMENT_MIXIN="src/main/java/com/usuup/arcanevault/mixin/DungeonEquipmentLimitMixin.java"
           TESTS="src/gametest/java/com/usuup/arcanevault/DungeonGameTests.java"
           PROGRESSION_TESTS="src/gametest/java/com/usuup/arcanevault/DungeonProgressionGameTests.java"
-          grep -Fq 'new RoomOption("land", 40)' "$GENERATOR"
-          grep -Fq 'new RoomOption("building", 58)' "$GENERATOR"
-          grep -Fq 'new RoomOption("tree", 5)' "$GENERATOR"
+          grep -Fq 'new RoomOption("land", 50)' "$GENERATOR"
+          grep -Fq 'new RoomOption("building", 30)' "$GENERATOR"
+          grep -Fq 'new RoomOption("decoration", 20)' "$GENERATOR"
+          if grep -Fq 'new RoomOption("tree"' "$GENERATOR"; then
+            echo "Tree must remain part of decoration, not a fifth category." >&2
+            exit 1
+          fi
+          grep -Fq 'DungeonSpawnRuleManager.templatesForCategory' "$GENERATOR"
+          grep -Fq 'blendLandTransitions' "$GENERATOR"
+          grep -Fq 'DungeonStructureSavedData' "$GENERATOR"
           grep -Fq 'new RoomOption("area", 1)' "$GENERATOR"
           grep -Fq 'largeRoomChancePercentForGameTest' "$GENERATOR"
-          for room in 9x9x9_building_arch1 9x9x9_building_house1 9x9x9_building_pillar1 9x9x9_building_supply1 9x9x9_building_supply2 9x9x9_building_supply3 9x9x9_building_well1 9x9x9_tree_tree1 9x9x9_land_deepslate1 9x9x9_land_deepslate2 9x9x9_land_deepslate3; do
-            test -s "src/main/resources/data/arcanevault/structure/dungeon/9x9x9/${room}.nbt"
-          done
-          for room in 18x9x18_area_meeting1 18x9x18_building_execution1 18x9x18_building_market1; do
-            test -s "src/main/resources/data/arcanevault/structure/dungeon/18x9x18/${room}.nbt"
-          done
+          grep -Fq 'dungeon_spawn_rules.json' src/main/java/com/usuup/arcanevault/DungeonSpawnRuleManager.java
+          grep -Fq 'requestReturnConfirmation' src/main/java/com/usuup/arcanevault/DungeonSafeAreaService.java
+          grep -Fq 'Commands.literal("confirm")' src/main/java/com/usuup/arcanevault/DungeonService.java
+          grep -Fq 'RETURN_CONFIRMATION_TICKS = 15 * 20' src/main/java/com/usuup/arcanevault/DungeonService.java
+          grep -Fq 'Campfire recovery:' src/main/java/com/usuup/arcanevault/DungeonSafeAreaService.java
+          grep -Fq 'ParticleTypes.HAPPY_VILLAGER' src/main/java/com/usuup/arcanevault/DungeonSafeAreaService.java
+          test -s src/main/resources/data/arcanevault/dungeon_spawn_rules.json
+          test -s src/main/java/com/usuup/arcanevault/DungeonSpawnRuleManager.java
+          test -s src/main/java/com/usuup/arcanevault/DungeonStructureSavedData.java
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          rules_path = Path("src/main/resources/data/arcanevault/dungeon_spawn_rules.json")
+          rules = json.loads(rules_path.read_text(encoding="utf-8"))
+          assert len(rules) >= 32, f"Expected at least 32 per-template spawn rules, got {len(rules)}"
+          root = Path("src/main/resources/data/arcanevault/structure/dungeon")
+          for name, rule in rules.items():
+              x, y, z = rule["space_requirement"]
+              nbt = root / f"{x}x{y}x{z}" / f"{name}.nbt"
+              assert nbt.is_file() and nbt.stat().st_size > 0, f"Missing NBT for JSON rule: {nbt}"
+          categories = {rule["category"] for rule in rules.values()}
+          assert {"land", "building", "decoration", "area"} <= categories
+          assert len([name for name, rule in rules.items() if rule["category"] == "land"]) >= 20
+          print(f"Validated {len(rules)} JSON-driven dungeon templates.")
+          PY
+          test -s src/main/resources/data/arcanevault/structure/dungeon/9x9x9/9x9x9_decoration_tree1.nbt
+          test ! -e src/main/resources/data/arcanevault/structure/dungeon/9x9x9/9x9x9_tree_tree1.nbt
           for room in 27x9x27_building_pilar1 27x9x27_building_safearea1 27x9x27_building_spawn1; do
             test -s "src/main/resources/data/arcanevault/structure/dungeon/27x9x27/${room}.nbt"
           done
-          test -s "src/main/resources/data/arcanevault/structure/dungeon/9x27x9/9x27x9_building_tower1.nbt"
-          test -s "src/main/resources/data/arcanevault/structure/dungeon/90x45x90/90x45x90_land_forest1.nbt"
+          test -s src/main/resources/data/arcanevault/structure/dungeon/9x27x9/9x27x9_building_tower1.nbt
+          test -s src/main/resources/data/arcanevault/structure/dungeon/90x45x90/90x45x90_land_forest1.nbt
           grep -Fq '27x9x27_building_spawn1' "$GENERATOR"
           grep -Fq '27x9x27_building_safearea1' src/main/java/com/usuup/arcanevault/DungeonSafeAreaService.java
           grep -Fq 'EMPTY_SESSION_GRACE_TICKS = 200L' src/main/java/com/usuup/arcanevault/DungeonSessionService.java
@@ -374,12 +403,12 @@ jobs:
           grep -Fq '3.15F, 3.0F, target' src/main/java/com/usuup/arcanevault/DungeonRangedAttackGoal.java
           grep -Fq 'dungeonRoomChanceWeightsUseFlexibleCategories' "$TESTS"
           grep -Fq 'dungeonDeathWaitsForRespawnGraceBeforeStartingOrphanCleanup' "$TESTS"
-          test "$(find src/main/resources/data/arcanevault/structure/dungeon -type f -name '*.nbt' | wc -l)" -eq 19
+          test "$(find src/main/resources/data/arcanevault/structure/dungeon -type f -name '*.nbt' | wc -l)" -eq 36
           if grep -Eq 'crypt_room|forge_room|library_room|archive_room|alchemy_room|armory_room|greenhouse_room|mushroom_room|crystal_room|fountain_room|prison_room|watch_room|mine_room|redstone_room|shrine_room|workshop_room|grand_hall_room|barracks_room|library_hall_room|ritual_chamber_room|vertical_watchtower' "$GENERATOR" "$TESTS"; then
             echo "Removed assistant-created Dungeon templates remain referenced by generator or GameTests." >&2
             exit 1
           fi
-          test "$(find src/main/resources/data/arcanevault/structure/dungeon -type f -name '*.nbt' | wc -l)" -eq 19
+          test "$(find src/main/resources/data/arcanevault/structure/dungeon -type f -name '*.nbt' | wc -l)" -eq 36
           test "$(find src/main/resources/data/arcanevault/structure/dungeon -type f -name '.gitkeep' | wc -l)" -eq 1000
           for x in 9 18 27 36 45 54 63 72 81 90; do
             for y in 9 18 27 36 45 54 63 72 81 90; do
@@ -395,6 +424,9 @@ jobs:
           grep -Fq 'smallRoomVariantChancePercentForGameTest' "$GENERATOR"
           grep -Fq 'largeRoomVariantChancePercentForGameTest' "$GENERATOR"
           grep -Fq 'dungeonNewRoomVariantsAreSelectableWithinApprovedCategoryWeights' "$TESTS"
+          grep -Fq 'dungeonSpawnRulesLoadPerTemplateAndRestrictCrowdedBuildings' "$TESTS"
+          grep -Fq 'dungeonEveryJsonSpawnRuleResolvesToItsTemplate' "$TESTS"
+          grep -Fq 'dungeonLandMaterialTransitionsBlendAcrossAdjacentCells' "$TESTS"
           grep -Fq 'effectiveLevelForGroup' "$GENERATOR"
           grep -Fq 'DungeonMobService.rollRarity(random, effectiveLevel)' "$GENERATOR"
           grep -Fq 'bookAppearanceChance' "$GENERATOR"

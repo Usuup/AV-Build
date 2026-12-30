@@ -130,6 +130,7 @@ public final class ArcaneVault implements ModInitializer {
             AlveusRepairService.release(handler.getPlayer());
             OathstrikeService.onDisconnect(handler.getPlayer());
             DungeonResetService.onDisconnect(handler.getPlayer());
+            DungeonService.onDisconnect(handler.getPlayer());
             DungeonAtmosphereService.onDisconnect(handler.getPlayer());
             DungeonSafeAreaService.onDisconnect(handler.getPlayer());
             DungeonProgressionService.onDisconnect(handler.getPlayer());

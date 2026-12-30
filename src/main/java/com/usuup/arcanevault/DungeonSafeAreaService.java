@@ -3,6 +3,8 @@ package com.usuup.arcanevault;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.Component;
 import net.minecraft.core.Vec3i;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -71,7 +73,7 @@ public final class DungeonSafeAreaService {
                 return InteractionResult.SUCCESS;
             }
             if (isExitBlock(level, pos)) {
-                return DungeonService.leaveDungeonFromSafeArea(serverPlayer)
+                return DungeonService.requestReturnConfirmation(serverPlayer, pos)
                         ? InteractionResult.SUCCESS : InteractionResult.FAIL;
             }
             return InteractionResult.PASS;
@@ -299,11 +301,24 @@ public final class DungeonSafeAreaService {
             return;
         }
         if (now < next) return;
-        player.heal(2.0F);
+        float oldHealth = player.getHealth();
         var food = player.getFoodData();
-        int foodLevel = Math.min(20, food.getFoodLevel() + 2);
+        int oldFood = food.getFoodLevel();
+        float oldSaturation = food.getSaturationLevel();
+        player.heal(2.0F);
+        int foodLevel = Math.min(20, oldFood + 2);
         food.setFoodLevel(foodLevel);
-        food.setSaturation(Math.min((float) foodLevel, food.getSaturationLevel() + 2.0F));
+        food.setSaturation(Math.min((float) foodLevel, oldSaturation + 2.0F));
+        float healthGained = player.getHealth() - oldHealth;
+        int foodGained = food.getFoodLevel() - oldFood;
+        float saturationGained = food.getSaturationLevel() - oldSaturation;
+        String feedback = healthGained > 0.0F || foodGained > 0 || saturationGained > 0.0F
+                ? "Campfire recovery: +" + (int) healthGained + " HP, +" + foodGained
+                        + " hunger, +" + (int) saturationGained + " saturation."
+                : "Campfire warmth pulses around you. Your health and hunger are already full.";
+        player.sendSystemMessage(Component.literal(feedback), true);
+        level.sendParticles(ParticleTypes.HAPPY_VILLAGER, player.getX(), player.getY() + 0.8D, player.getZ(),
+                4, 0.25D, 0.35D, 0.25D, 0.0D);
         NEXT_RECOVERY_TICK.put(id, now + RECOVERY_INTERVAL_TICKS);
     }
 

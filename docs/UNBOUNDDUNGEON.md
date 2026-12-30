@@ -4,7 +4,7 @@
 **Project:** ArcaneVault 3.0.0  
 **Target branch:** `develop/3.0.0`  
 **Stable branch:** `stable/2.9.0` must remain untouched.  
-**Scope:** This document is the canonical specification for UnboundDungeon. Section 51 records the current 3.1.0-A2 implementation decisions and supersedes older conflicting room-pool, Darkness, and NBT naming notes.
+**Scope:** This document is the canonical specification for UnboundDungeon. Section 52 records the current 3.1.0-A3 implementation decisions and supersedes older conflicting room-pool, Darkness, and NBT naming notes.
 
 ## 1. Existing room generation — preserve
 
@@ -1291,3 +1291,71 @@ This section is authoritative for A2 and supersedes the older room-weight table 
 - The custom Dungeon nameplate is the only nameplate for managed Dungeon mobs. Suppress the vanilla entity-name label even while the crosshair targets the mob; do not change vanilla name labels in the Overworld.
 - Raise the custom nameplate slightly so the HP/armor row clears the mob's head.
 - Keep Darkness: 10-second duration, refreshed every 5 seconds while inside the Dungeon. Never switch this behavior to Blindness.
+
+
+## 52. 3.1.0-A3 — Land system, spawn rules and Safe Area interaction
+
+### 52.1 Active categories and selection weights
+
+The regular generator uses four categories:
+
+- `land`: open terrain that connects neighboring NBTs; highest frequency.
+- `building`: structures where loot containers can appear.
+- `decoration`: trees and environmental details; the former tree category is folded into this category.
+- `area`: larger area-style structures selected through the separate Large Room roll.
+
+Small-room category weights are 50/30/20 for land/building/decoration. The Large Room roll remains 2%; its selected templates continue to use the area/building categories.
+
+### 52.2 Land template set
+
+The regular land pool contains 20 NBTs, all 9×9×9:
+
+| Material theme | Templates |
+|---|---:|
+| Deepslate | 4 |
+| Grass | 4 |
+| Dirt | 4 |
+| Coarse dirt | 4 |
+| Rooted dirt | 4 |
+| **Total** | **20** |
+
+The original three deepslate templates remain unchanged; the fourth deepslate design and four designs for each other material are new. Land is not required to be empty: some variants are deliberately sparse, while others contain short/tall grass, flowers, roots, stone details, small wall segments or deepslate brick wall posts topped with soul lanterns. Every variant keeps its center floor clear of decoration so its material identity remains detectable.
+
+### 52.3 Material transitions
+
+When two adjacent generated cells are both `land` and use different material themes, the generator blends their shared edge with deterministic transition patches. Deepslate-to-soil transitions use gravel as an intermediate, while soil-family transitions use coarse/rooted dirt where appropriate. Only matching floor blocks in the two edge rows are eligible; decorative blocks and non-land structures are left untouched. The deterministic pattern prevents the edge from flickering or changing after reload.
+
+### 52.4 Per-template JSON spawn rules
+
+`data/arcanevault/dungeon_spawn_rules.json` contains an independent rule object for each of the 32 regular generator templates. A new NBT can join an existing category by adding its NBT file and one rule object here. Runtime candidates are discovered from the JSON by category and X/Z footprint, so adding a template to an existing category does not require a Java change. Adding a brand-new category or a new selection policy still requires Java code.
+
+Supported rule fields:
+
+- `weight`: relative selection weight within its category.
+- `min_depth` / `max_depth`: depth window; max depth 0 means unlimited.
+- `terrain_requirement`: open footprint, adjacent land, or a specific neighboring land material.
+- `space_requirement`: exact X/Y/Z template dimensions.
+- `nearby_restriction`: category and NBT-cell distance that must remain clear.
+- `group_spawn`: whether the same template may appear adjacent to itself.
+- `cooldown_ticks`: minimum in-game tick interval before the same template is eligible again.
+- `special_conditions`: named conditional checks. Currently supported values are `requires_land_neighbor` and `requires_no_adjacent_building`; unknown values reject the candidate.
+
+Selected loot buildings (arch, house, supply variants, tower, execution and market) reject another building within one NBT cell. If a selected building has no valid candidate, the cell falls back to land or decoration. Small pillar and well structures are not given this restriction.
+
+The regular rule file currently covers 20 land templates, 8 small building templates, 1 decoration template and 3 large templates. The JSON-driven candidate list also means future templates can be added to one of these existing categories without editing the Java picker. Spawn, Safe Area and reserved special encounter NBTs remain outside this regular pool.
+
+### 52.5 Crying Obsidian return confirmation
+
+Right-clicking the exit Crying Obsidian now creates a 15-second pending confirmation. The player must type `/arcanevault dungeon confirm` to return, or `/arcanevault dungeon cancel` to cancel. Confirmation is rejected if the request expired, the player left the Safe Area, the exit block changed, the player moved too far away, or a Dungeon check/reset is in progress.
+
+### 52.6 Campfire recovery feedback
+
+Campfires in Safe Area continue to pulse every 10 seconds within 6 blocks, restoring up to 2 HP, 2 hunger and 2 saturation. Each pulse now shows an actionbar message and particles, including a clear message when the player's health and hunger are already full. The recovery is a direct restore, not a potion status effect.
+
+### 52.7 Waxed Copper Chest delivery status
+
+Waxed Copper Chest positions are recognized and tracked, but the item-delivery transaction is **not implemented** in A3. The orange waxed Copper Chest remains the planned deposit point and the green waxed oxidized Copper Chest remains the Recovery Chest. Before delivery can be implemented safely, the design still needs to settle per-player ownership in multiplayer, when Leyline XP is charged, and the exact stack/container valuation rules. No items are silently moved or consumed by the current tracking code.
+
+### 52.8 The Stranger
+
+The Stranger is a future boss encounter, not a structure category. The `90x45x90_land_forest1.nbt` remains reserved for that encounter and is not in the regular generator pool. The `27x9x27_building_pilar1.nbt` is also preserved outside the regular pool until its intended role is finalized. Neither special NBT is altered by A3.

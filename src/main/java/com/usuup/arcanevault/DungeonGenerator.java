@@ -29,7 +29,9 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemp
 import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /** Deterministic unbounded 9-block Dungeon grid. All world mutation is tick-budgeted by GroupBuilder. */
@@ -65,7 +67,7 @@ public final class DungeonGenerator {
     private enum BookTarget { ARMOR, WEAPON, RANGED }
     // Weights are normalized across the 98% small-room share; the remaining 2% selects a Large Room group.
     private static final List<RoomOption> SMALL_ROOMS = List.of(
-            new RoomOption("land", 40), new RoomOption("building", 58), new RoomOption("tree", 5)
+            new RoomOption("land", 50), new RoomOption("building", 30), new RoomOption("decoration", 20)
     );
     private static final List<RoomOption> LARGE_ROOMS = List.of(
             new RoomOption("area", 1), new RoomOption("building", 1)
@@ -90,19 +92,35 @@ public final class DungeonGenerator {
     }
 
     public static final class GroupBuilder {
-        private enum Phase { CLEAR_ENTITIES, CLEAR_BLOCKS, SELECT, PLACE_TEMPLATE, SPAWN_MOBS, LOOT, FINALIZE, DONE, ABORTED }
+        private enum Phase { CLEAR_ENTITIES, CLEAR_BLOCKS, SELECT, PLACE_TEMPLATE, BLEND_LAND_TRANSITIONS, SPAWN_MOBS, LOOT, FINALIZE, DONE, ABORTED }
         private static final class TemplatePlan {
             final StructureTemplate template;
             final BlockPos origin;
             final boolean spawnMobs;
             final Rotation rotation;
-            TemplatePlan(StructureTemplate template, BlockPos origin, boolean spawnMobs, Rotation rotation) {
+            final String category;
+            final String templateName;
+            final int cellX;
+            final int cellZ;
+            final int cellsWide;
+            final int cellsDeep;
+
+            TemplatePlan(StructureTemplate template, BlockPos origin, boolean spawnMobs, Rotation rotation,
+                         String category, String templateName, int cellX, int cellZ, int cellsWide, int cellsDeep) {
                 this.template = template;
                 this.origin = origin;
                 this.spawnMobs = spawnMobs;
                 this.rotation = rotation;
+                this.category = category;
+                this.templateName = templateName;
+                this.cellX = cellX;
+                this.cellZ = cellZ;
+                this.cellsWide = cellsWide;
+                this.cellsDeep = cellsDeep;
             }
         }
+
+        private record RoomCandidate(String name, int weight) { }
 
         private final ServerLevel level;
         private final int anchorX;
@@ -173,6 +191,7 @@ public final class DungeonGenerator {
                 }
                 case SELECT -> selectTemplates();
                 case PLACE_TEMPLATE -> placeTemplateBlocks();
+                case BLEND_LAND_TRANSITIONS -> blendLandTransitions();
                 case SPAWN_MOBS -> populateRoomMobs();
                 case LOOT -> populateLoot();
                 case FINALIZE -> {
@@ -180,6 +199,14 @@ public final class DungeonGenerator {
                     // The owning queue validates its sessionId before every step and discards stale builders.
                     for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++)
                         state.stampCell(anchorX + dx, anchorZ + dz, generatedHeight);
+                    DungeonStructureSavedData structureData = DungeonStructureSavedData.get(level);
+                    for (TemplatePlan plan : plans) {
+                        for (int dx = 0; dx < plan.cellsWide; dx++) for (int dz = 0; dz < plan.cellsDeep; dz++) {
+                            structureData.setCellTemplate(level, plan.cellX + dx, plan.cellZ + dz,
+                                    plan.category, plan.templateName);
+                        }
+                        structureData.markTemplateUsed(level, plan.templateName);
+                    }
                     phase = Phase.DONE;
                     return true;
                 }
@@ -199,14 +226,22 @@ public final class DungeonGenerator {
                 phase = Phase.ABORTED;
                 return;
             }
+
             large = !touchesSpawnCore(anchorX, anchorZ)
                     && !DungeonSafeAreaService.intersectsGroup(level, anchorX, anchorZ)
                     && random.nextFloat() < LARGE_ROOM_CHANCE;
             if (large) {
                 String largeCategory = chooseRoom(LARGE_ROOMS, random);
-                String room = chooseLargeRoomVariant(largeCategory, random);
-                addPlan(manager, roomId("18x9x18", room), origin, LARGE_SIZE, true, randomRotation(random));
-            } else {
+                String room = chooseConfiguredRoomVariant(manager, largeCategory, random, anchorX, anchorZ, 2, 2);
+                if (room == null) {
+                    large = false;
+                } else {
+                    addPlan(manager, roomId("18x9x18", room), origin, LARGE_SIZE, true, randomRotation(random),
+                            largeCategory, room, anchorX, anchorZ, 2, 2);
+                }
+            }
+
+            if (!large) {
                 for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) {
                     int x = anchorX + dx, z = anchorZ + dz;
                     long cellSeed = mix64(DungeonSavedData.get(level).sessionSeed() ^ GRID_SALT
@@ -214,14 +249,31 @@ public final class DungeonGenerator {
                             ^ ((long) z * 0xC2B2AE3D27D4EB4FL));
                     RandomSource cellRandom = RandomSource.create(cellSeed);
                     if (state.isPermanentSpawnCell(x, z) || DungeonSafeAreaService.isGridCellProtected(level, x, z)) continue;
-                    String room;
+
                     String category = chooseRoom(SMALL_ROOMS, cellRandom);
-                    room = chooseSmallRoomVariant(category, cellRandom);
+                    String room = chooseConfiguredRoomVariant(manager, category, cellRandom, x, z, 1, 1);
+                    if (room == null) {
+                        // A restricted building slot becomes open land or decoration instead of another building.
+                        category = chooseRoom(List.of(new RoomOption("land", 50), new RoomOption("decoration", 20)),
+                                cellRandom);
+                        room = chooseConfiguredRoomVariant(manager, category, cellRandom, x, z, 1, 1);
+                    }
+                    if (room == null) {
+                        category = "land";
+                        room = chooseConfiguredRoomVariant(manager, category, cellRandom, x, z, 1, 1);
+                    }
+                    if (room == null) {
+                        ArcaneVault.LOGGER.warn("No valid UnboundDungeon template is available for cell ({}, {}).", x, z);
+                        phase = Phase.ABORTED;
+                        return;
+                    }
+
                     String folder = room.startsWith("9x27x9_") ? "9x27x9" : "9x9x9";
                     addPlan(manager, roomId(folder, room), cellOrigin(GRID_ORIGIN, x, z), CELL_SIZE, true,
-                            randomRotation(cellRandom));
+                            randomRotation(cellRandom), category, room, x, z, 1, 1);
                 }
             }
+
             int expectedPlans = large ? 1 : 0;
             if (!large) {
                 for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) {
@@ -238,8 +290,81 @@ public final class DungeonGenerator {
             phase = plans.isEmpty() ? Phase.FINALIZE : Phase.PLACE_TEMPLATE;
         }
 
+        private String chooseConfiguredRoomVariant(StructureTemplateManager manager, String category,
+                                                   RandomSource source, int cellX, int cellZ,
+                                                   int cellsWide, int cellsDeep) {
+            List<String> variants = DungeonSpawnRuleManager.templatesForCategory(level, category,
+                    cellsWide * CELL_SIZE, cellsDeep * CELL_SIZE);
+            List<RoomCandidate> candidates = new ArrayList<>();
+            DungeonStructureSavedData structureData = DungeonStructureSavedData.get(level);
+            for (String name : variants) {
+                DungeonSpawnRuleManager.SpawnRule rule = DungeonSpawnRuleManager.get(level, name);
+                if (rule == null || !rule.category().equals(category) || !rule.allowsDepth(effectiveLevel)) continue;
+                if (!DungeonSpawnRuleManager.terrainSatisfied(level, cellX, cellZ, rule.terrainRequirement())) continue;
+                if (!DungeonSpawnRuleManager.specialConditionsSatisfied(level, cellX, cellZ, rule.specialConditions())) continue;
+                if (!structureData.canUseTemplate(level, name, rule.cooldownTicks())) continue;
+
+                String folder = name.startsWith("18x9x18_") ? "18x9x18"
+                        : name.startsWith("9x27x9_") ? "9x27x9" : "9x9x9";
+                StructureTemplate template = manager.get(roomId(folder, name)).orElse(null);
+                if (template == null || !rule.allowsSpace(template.getSize())) continue;
+
+                DungeonSpawnRuleManager.NearbyRestriction restriction = rule.nearbyRestriction();
+                if (restriction != null && hasNearbyCategory(restriction.category(), restriction.distance(),
+                        cellX, cellZ, cellsWide, cellsDeep)) continue;
+                if (!rule.groupSpawn() && hasNearbyTemplate(name, 1, cellX, cellZ, cellsWide, cellsDeep)) continue;
+                candidates.add(new RoomCandidate(name, rule.weight()));
+            }
+            if (candidates.isEmpty()) return null;
+            int totalWeight = candidates.stream().mapToInt(RoomCandidate::weight).sum();
+            int roll = source.nextInt(totalWeight);
+            for (RoomCandidate candidate : candidates) {
+                if (roll < candidate.weight()) return candidate.name();
+                roll -= candidate.weight();
+            }
+            return candidates.get(candidates.size() - 1).name();
+        }
+
+        private boolean hasNearbyCategory(String category, int distance, int cellX, int cellZ,
+                                          int cellsWide, int cellsDeep) {
+            for (int x = cellX - distance; x <= cellX + cellsWide - 1 + distance; x++) {
+                for (int z = cellZ - distance; z <= cellZ + cellsDeep - 1 + distance; z++) {
+                    if (x >= cellX && x < cellX + cellsWide && z >= cellZ && z < cellZ + cellsDeep) continue;
+                    TemplatePlan planned = plannedCell(x, z);
+                    if (planned != null && planned.category.equals(category)) return true;
+                    DungeonStructureSavedData.CellTemplate existing =
+                            DungeonStructureSavedData.get(level).getCellTemplate(level, x, z);
+                    if (existing != null && existing.category().equals(category)) return true;
+                }
+            }
+            return false;
+        }
+
+        private boolean hasNearbyTemplate(String templateName, int distance, int cellX, int cellZ,
+                                          int cellsWide, int cellsDeep) {
+            for (int x = cellX - distance; x <= cellX + cellsWide - 1 + distance; x++) {
+                for (int z = cellZ - distance; z <= cellZ + cellsDeep - 1 + distance; z++) {
+                    if (x >= cellX && x < cellX + cellsWide && z >= cellZ && z < cellZ + cellsDeep) continue;
+                    TemplatePlan planned = plannedCell(x, z);
+                    if (planned != null && planned.templateName.equals(templateName)) return true;
+                    DungeonStructureSavedData.CellTemplate existing =
+                            DungeonStructureSavedData.get(level).getCellTemplate(level, x, z);
+                    if (existing != null && existing.templateId().equals(templateName)) return true;
+                }
+            }
+            return false;
+        }
+
+        private TemplatePlan plannedCell(int cellX, int cellZ) {
+            for (TemplatePlan plan : plans) {
+                if (cellX >= plan.cellX && cellX < plan.cellX + plan.cellsWide
+                        && cellZ >= plan.cellZ && cellZ < plan.cellZ + plan.cellsDeep) return plan;
+            }
+            return null;
+        }
         private void addPlan(StructureTemplateManager manager, Identifier id, BlockPos at, int expectedWidth,
-                             boolean spawnMobs, Rotation rotation) {
+                             boolean spawnMobs, Rotation rotation, String category, String templateName,
+                             int cellX, int cellZ, int cellsWide, int cellsDeep) {
             Optional<StructureTemplate> optional = manager.get(id);
             if (optional.isEmpty()) {
                 ArcaneVault.LOGGER.warn("Dungeon room template {} is missing.", id);
@@ -252,7 +377,8 @@ public final class DungeonGenerator {
                 ArcaneVault.LOGGER.warn("Ignoring Dungeon room {} with unexpected size {}.", id, size);
                 return;
             }
-            plans.add(new TemplatePlan(template, at, spawnMobs, rotation));
+            plans.add(new TemplatePlan(template, at, spawnMobs, rotation, category, templateName,
+                    cellX, cellZ, cellsWide, cellsDeep));
         }
 
         private void placeTemplateBlocks() {
@@ -267,7 +393,44 @@ public final class DungeonGenerator {
             plan.template.placeInWorld(level, placementOrigin, plan.origin, settings, random, 2);
             sanitizeRoomFootprint(level, plan.origin, size.getX(), size.getY(), size.getZ());
             planIndex++;
-            if (planIndex >= plans.size()) phase = Phase.SPAWN_MOBS;
+            if (planIndex >= plans.size()) phase = Phase.BLEND_LAND_TRANSITIONS;
+        }
+
+        private void blendLandTransitions() {
+            Map<Long, TemplatePlan> currentCells = new HashMap<>();
+            for (TemplatePlan plan : plans) {
+                for (int dx = 0; dx < plan.cellsWide; dx++) for (int dz = 0; dz < plan.cellsDeep; dz++) {
+                    currentCells.put(DungeonSavedData.packCell(plan.cellX + dx, plan.cellZ + dz), plan);
+                }
+            }
+
+            for (TemplatePlan plan : plans) {
+                if (!plan.category.equals("land")) continue;
+                String material = landMaterialFromTemplate(plan.templateName);
+                if (material == null) continue;
+                for (int dx = 0; dx < plan.cellsWide; dx++) for (int dz = 0; dz < plan.cellsDeep; dz++) {
+                    int cellX = plan.cellX + dx, cellZ = plan.cellZ + dz;
+                    for (int[] offset : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                        int neighborX = cellX + offset[0], neighborZ = cellZ + offset[1];
+                        TemplatePlan neighborPlan = currentCells.get(DungeonSavedData.packCell(neighborX, neighborZ));
+                        String neighborMaterial = null;
+                        if (neighborPlan != null) {
+                            if (!neighborPlan.category.equals("land")) continue;
+                            if (cellX > neighborX || (cellX == neighborX && cellZ > neighborZ)) continue;
+                            neighborMaterial = landMaterialFromTemplate(neighborPlan.templateName);
+                        } else {
+                            DungeonStructureSavedData.CellTemplate existing =
+                                    DungeonStructureSavedData.get(level).getCellTemplate(level, neighborX, neighborZ);
+                            if (existing == null || !existing.category().equals("land")) continue;
+                            neighborMaterial = landMaterialFromTemplate(existing.templateId());
+                        }
+                        if (neighborMaterial != null && !neighborMaterial.equals(material)) {
+                            blendLandBoundary(level, cellX, cellZ, neighborX, neighborZ, material, neighborMaterial);
+                        }
+                    }
+                }
+            }
+            phase = Phase.SPAWN_MOBS;
         }
 
         private void populateRoomMobs() {
@@ -409,13 +572,99 @@ public final class DungeonGenerator {
 
     private static List<String> smallRoomVariants(String category) {
         return switch (category) {
-            case "land" -> List.of("9x9x9_land_deepslate1", "9x9x9_land_deepslate2", "9x9x9_land_deepslate3");
+            case "land" -> List.of(
+                    "9x9x9_land_deepslate1", "9x9x9_land_deepslate2", "9x9x9_land_deepslate3", "9x9x9_land_deepslate4",
+                    "9x9x9_land_grass1", "9x9x9_land_grass2", "9x9x9_land_grass3", "9x9x9_land_grass4",
+                    "9x9x9_land_dirt1", "9x9x9_land_dirt2", "9x9x9_land_dirt3", "9x9x9_land_dirt4",
+                    "9x9x9_land_coarse_dirt1", "9x9x9_land_coarse_dirt2", "9x9x9_land_coarse_dirt3", "9x9x9_land_coarse_dirt4",
+                    "9x9x9_land_rooted_dirt1", "9x9x9_land_rooted_dirt2", "9x9x9_land_rooted_dirt3", "9x9x9_land_rooted_dirt4");
             case "building" -> List.of("9x9x9_building_arch1", "9x9x9_building_house1",
                     "9x9x9_building_pillar1", "9x9x9_building_supply1", "9x9x9_building_supply2",
                     "9x9x9_building_supply3", "9x27x9_building_tower1", "9x9x9_building_well1");
-            case "tree" -> List.of("9x9x9_tree_tree1");
+            case "decoration" -> List.of("9x9x9_decoration_tree1");
             default -> List.of();
         };
+    }
+
+    private static String landMaterialFromTemplate(String templateName) {
+        if (templateName == null) return null;
+        for (String material : List.of("deepslate", "grass", "dirt", "coarse_dirt", "rooted_dirt")) {
+            if (templateName.contains("_land_" + material)) return material;
+        }
+        return null;
+    }
+
+    private static net.minecraft.world.level.block.Block landMaterialBlock(String material) {
+        return switch (material) {
+            case "deepslate" -> Blocks.DEEPSLATE;
+            case "grass" -> Blocks.GRASS_BLOCK;
+            case "dirt" -> Blocks.DIRT;
+            case "coarse_dirt" -> Blocks.COARSE_DIRT;
+            case "rooted_dirt" -> Blocks.ROOTED_DIRT;
+            default -> Blocks.AIR;
+        };
+    }
+
+    private static boolean matchesLandMaterial(net.minecraft.world.level.block.state.BlockState state, String material) {
+        return switch (material) {
+            case "deepslate" -> state.is(Blocks.DEEPSLATE) || state.is(Blocks.COBBLED_DEEPSLATE)
+                    || state.is(Blocks.DEEPSLATE_BRICKS) || state.is(Blocks.CRACKED_DEEPSLATE_BRICKS);
+            case "grass" -> state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.DIRT);
+            case "dirt" -> state.is(Blocks.DIRT) || state.is(Blocks.COARSE_DIRT) || state.is(Blocks.GRAVEL)
+                    || state.is(Blocks.ROOTED_DIRT);
+            case "coarse_dirt" -> state.is(Blocks.COARSE_DIRT) || state.is(Blocks.GRAVEL);
+            case "rooted_dirt" -> state.is(Blocks.ROOTED_DIRT) || state.is(Blocks.DIRT) || state.is(Blocks.MOSS_BLOCK);
+            default -> false;
+        };
+    }
+
+    private static net.minecraft.world.level.block.Block transitionBlock(String materialA, String materialB) {
+        if (materialA.equals("deepslate") || materialB.equals("deepslate")) return Blocks.GRAVEL;
+        if (materialA.equals("rooted_dirt") || materialB.equals("rooted_dirt")) return Blocks.ROOTED_DIRT;
+        return Blocks.COARSE_DIRT;
+    }
+
+    private static void blendLandBoundary(ServerLevel level, int cellAX, int cellAZ, int cellBX, int cellBZ,
+                                          String materialA, String materialB) {
+        int dx = cellBX - cellAX, dz = cellBZ - cellAZ;
+        if (Math.abs(dx) + Math.abs(dz) != 1 || materialA.equals(materialB)) return;
+        if (dx < 0 || dz < 0) {
+            int swapX = cellAX, swapZ = cellAZ;
+            cellAX = cellBX; cellAZ = cellBZ;
+            cellBX = swapX; cellBZ = swapZ;
+            String swapMaterial = materialA;
+            materialA = materialB;
+            materialB = swapMaterial;
+            dx = cellBX - cellAX;
+            dz = cellBZ - cellAZ;
+        }
+        BlockPos originA = cellOrigin(GRID_ORIGIN, cellAX, cellAZ);
+        BlockPos originB = cellOrigin(GRID_ORIGIN, cellBX, cellBZ);
+        net.minecraft.world.level.block.Block baseA = landMaterialBlock(materialA);
+        net.minecraft.world.level.block.Block baseB = landMaterialBlock(materialB);
+        net.minecraft.world.level.block.Block bridge = transitionBlock(materialA, materialB);
+        for (int i = 0; i < CELL_SIZE; i++) {
+            BlockPos posA = dx == 1 ? originA.offset(CELL_SIZE - 1, 0, i) : originA.offset(i, 0, CELL_SIZE - 1);
+            BlockPos posB = dx == 1 ? originB.offset(0, 0, i) : originB.offset(i, 0, 0);
+            long seed = mix64(((long) posA.getX() << 32) ^ (posA.getZ() & 0xffffffffL) ^ (long) i * 0x9E3779B97F4A7C15L);
+            long rollA = Math.floorMod(seed, 8L);
+            long rollB = Math.floorMod(mix64(seed ^ 0x6A09E667F3BCC909L), 8L);
+            var stateA = level.getBlockState(posA);
+            if (matchesLandMaterial(stateA, materialA)) {
+                if (rollA <= 1L) level.setBlock(posA, bridge.defaultBlockState(), 2);
+                else if (rollA == 2L) level.setBlock(posA, baseB.defaultBlockState(), 2);
+            }
+            var stateB = level.getBlockState(posB);
+            if (matchesLandMaterial(stateB, materialB)) {
+                if (rollB <= 1L) level.setBlock(posB, bridge.defaultBlockState(), 2);
+                else if (rollB == 2L) level.setBlock(posB, baseA.defaultBlockState(), 2);
+            }
+        }
+    }
+
+    static void blendLandBoundaryForGameTest(ServerLevel level, int cellAX, int cellAZ, int cellBX, int cellBZ,
+                                             String materialA, String materialB) {
+        blendLandBoundary(level, cellAX, cellAZ, cellBX, cellBZ, materialA, materialB);
     }
 
     private static List<String> largeRoomVariants(String category) {

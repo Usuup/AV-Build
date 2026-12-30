@@ -32,9 +32,12 @@ public final class DungeonService {
     private static final int PLATFORM_RADIUS = 2;
     private static final int SPAWN_SEARCH_RADIUS = 4;
     private static final int ENTRY_CHECK_TICKS = 30 * 20;
+    private static final int RETURN_CONFIRMATION_TICKS = 15 * 20;
     private static final int MAX_DEPTH_ADD_AMOUNT = 1_000_000;
     private static final Map<UUID, Long> CHECKING_PLAYERS = new HashMap<>();
     private static final Map<UUID, BlockPos> CHECKING_SPAWNS = new HashMap<>();
+    private record PendingReturn(BlockPos exit, long expiresAt) { }
+    private static final Map<UUID, PendingReturn> PENDING_RETURNS = new HashMap<>();
     // GameTest mock players are intentionally absent from the real PlayerList.
     private static final Set<UUID> GAME_TEST_CHECKING_PLAYERS = new java.util.HashSet<>();
 
@@ -64,6 +67,7 @@ public final class DungeonService {
     }
 
     private static void tickEntryChecks(MinecraftServer server) {
+        expirePendingReturns(server);
         ServerLevel dungeonLevel = server.getLevel(DungeonDimensions.DUNGEON);
         if (dungeonLevel != null) {
             DungeonSavedData saved = DungeonSavedData.get(dungeonLevel);
@@ -175,6 +179,8 @@ public final class DungeonService {
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("arcanevault")
                 .then(Commands.literal("dungeon")
+                        .then(Commands.literal("confirm").executes(context -> confirmReturn(context.getSource())))
+                        .then(Commands.literal("cancel").executes(context -> cancelReturn(context.getSource())))
                         .then(Commands.literal("visit")
                                 .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
                                 .executes(context -> visitDungeon(context.getSource())))
@@ -191,6 +197,81 @@ public final class DungeonService {
                                                                 IntegerArgumentType.getInteger(context, "amount")))))))
                         .then(Commands.literal("recovery")
                                 .executes(context -> openRecovery(context.getSource())))));
+    }
+
+    public static boolean requestReturnConfirmation(ServerPlayer player, BlockPos exit) {
+        if (player == null || exit == null || !(player.level() instanceof ServerLevel dungeon)
+                || !dungeon.dimension().equals(DungeonDimensions.DUNGEON)
+                || isChecking(player) || DungeonResetService.isResetting(dungeon)
+                || !DungeonSafeAreaService.isInsideSafeArea(dungeon, player.blockPosition())
+                || !DungeonSafeAreaService.isExitBlock(dungeon, exit)) {
+            if (player != null) player.sendSystemMessage(Component.literal("Tidak bisa kembali sekarang. Pastikan kamu berada di Safe Area dan Dungeon tidak sedang diperiksa atau di-reset."));
+            return false;
+        }
+        long expiresAt = dungeon.getGameTime() + RETURN_CONFIRMATION_TICKS;
+        PENDING_RETURNS.put(player.getUUID(), new PendingReturn(exit.immutable(), expiresAt));
+        player.sendSystemMessage(Component.literal(
+                "Konfirmasi kembali ke lokasi sebelum masuk Dungeon: ketik /arcanevault dungeon confirm dalam 15 detik. Ketik /arcanevault dungeon cancel untuk membatalkan."));
+        return true;
+    }
+
+    private static void expirePendingReturns(MinecraftServer server) {
+        ServerLevel dungeon = server.getLevel(DungeonDimensions.DUNGEON);
+        if (dungeon == null) {
+            PENDING_RETURNS.clear();
+            return;
+        }
+        long now = dungeon.getGameTime();
+        PENDING_RETURNS.entrySet().removeIf(entry -> {
+            ServerPlayer player = server.getPlayerList().getPlayer(entry.getKey());
+            return player == null || !player.level().dimension().equals(DungeonDimensions.DUNGEON)
+                    || now > entry.getValue().expiresAt();
+        });
+    }
+
+    private static int confirmReturn(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        PendingReturn pending = PENDING_RETURNS.get(player.getUUID());
+        if (pending == null) {
+            source.sendFailure(Component.literal("Tidak ada permintaan kembali yang menunggu konfirmasi."));
+            return 0;
+        }
+        if (!(player.level() instanceof ServerLevel dungeon)
+                || !dungeon.dimension().equals(DungeonDimensions.DUNGEON)
+                || dungeon.getGameTime() > pending.expiresAt()
+                || !DungeonSafeAreaService.isInsideSafeArea(dungeon, player.blockPosition())
+                || !DungeonSafeAreaService.isExitBlock(dungeon, pending.exit())
+                || player.distanceToSqr(pending.exit().getX() + 0.5D, pending.exit().getY() + 0.5D,
+                        pending.exit().getZ() + 0.5D) > 64.0D) {
+            PENDING_RETURNS.remove(player.getUUID());
+            source.sendFailure(Component.literal("Konfirmasi kedaluwarsa atau kamu sudah terlalu jauh dari blok keluar. Klik kanan Crying Obsidian lagi."));
+            return 0;
+        }
+        if (!leaveDungeonFromSafeArea(player)) {
+            PENDING_RETURNS.remove(player.getUUID());
+            source.sendFailure(Component.literal("Belum bisa kembali. Lokasi tujuan atau proses reset Dungeon tidak siap."));
+            return 0;
+        }
+        PENDING_RETURNS.remove(player.getUUID());
+        return 1;
+    }
+
+    private static int cancelReturn(CommandSourceStack source) throws CommandSyntaxException {
+        ServerPlayer player = source.getPlayerOrException();
+        if (PENDING_RETURNS.remove(player.getUUID()) == null) {
+            source.sendFailure(Component.literal("Tidak ada permintaan kembali yang perlu dibatalkan."));
+            return 0;
+        }
+        source.sendSuccess(() -> Component.literal("Permintaan kembali dibatalkan."), false);
+        return 1;
+    }
+
+    static boolean hasPendingReturnForGameTest(ServerPlayer player) {
+        return player != null && PENDING_RETURNS.containsKey(player.getUUID());
+    }
+
+    public static void onDisconnect(ServerPlayer player) {
+        if (player != null) PENDING_RETURNS.remove(player.getUUID());
     }
 
     private static int addPlayerDepth(CommandSourceStack source, ServerPlayer target, int amount) {
