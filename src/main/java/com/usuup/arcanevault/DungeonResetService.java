@@ -26,6 +26,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 /** Last-player exit flow: safe spawn, visible reset, then return to the saved dimension. */
 public final class DungeonResetService {
     private static final int BLOCK_POSITIONS_PER_TICK = 8192;
@@ -53,16 +54,18 @@ public final class DungeonResetService {
         final List<BlockPos> barrierPositions;
         final Set<BlockPos> barrierPositionSet;
         final Map<Long, Integer> remainingChunkTasks;
+        final Set<UUID> preservedSafeAreaEntities;
         final Set<Long> cellsCleared = new HashSet<>();
         ServerPlayer player;
         int chunkIndex, processedChunks, processedBlocks, elapsedTicks, deferredChunks;
         ResetState(List<ChunkTask> chunks, int totalBlocks, ServerPlayer player,
                    DungeonSavedData.ReturnLocation destination, List<BlockPos> barrierPositions,
-                   Map<Long, Integer> remainingChunkTasks) {
+                   Map<Long, Integer> remainingChunkTasks, Set<UUID> preservedSafeAreaEntities) {
             this.chunks = chunks; this.totalBlocks = totalBlocks; this.player = player;
             this.destination = destination; this.barrierPositions = List.copyOf(barrierPositions);
             this.remainingChunkTasks = new HashMap<>(remainingChunkTasks);
             this.barrierPositionSet = new HashSet<>(barrierPositions);
+            this.preservedSafeAreaEntities = Set.copyOf(preservedSafeAreaEntities);
         }
     }
     private DungeonResetService() { }
@@ -149,7 +152,19 @@ public final class DungeonResetService {
         for (ChunkTask task : ordered) {
             for (long cellKey : task.cellKeys) remainingChunkTasks.merge(cellKey, 1, Integer::sum);
         }
-        return new ResetState(ordered, totalBlocks, player, destination, barrierPositions, remainingChunkTasks);
+
+        // Preserve only entities that were already inside a protected Safe Area when reset began.
+        // A dropped item that later falls into that area must still be removed with the old session.
+        Set<UUID> preservedSafeAreaEntities = new HashSet<>();
+        for (ChunkTask task : ordered) {
+            for (Entity entity : level.getEntities((Entity) null, fullChunkArea(level, task.x, task.z),
+                    candidate -> !(candidate instanceof Player)
+                            && DungeonSafeAreaService.isInsideSafeArea(level, candidate.blockPosition()))) {
+                preservedSafeAreaEntities.add(entity.getUUID());
+            }
+        }
+        return new ResetState(ordered, totalBlocks, player, destination, barrierPositions,
+                remainingChunkTasks, preservedSafeAreaEntities);
     }
     private static void tick(MinecraftServer server) {
         for (Map.Entry<ServerLevel, ResetState> entry : new ArrayList<>(ACTIVE.entrySet())) {
@@ -177,8 +192,8 @@ public final class DungeonResetService {
                 continue;
             }
             if (!task.entitiesCleared) {
-                entityBudget -= discardChunkEntities(level, task.x, task.z, entityBudget);
-                if (hasNonPlayerEntities(level, task.x, task.z)) return;
+                entityBudget -= discardChunkEntities(level, reset, task.x, task.z, entityBudget);
+                if (hasNonPlayerEntities(level, reset, task.x, task.z)) return;
                 task.entitiesCleared = true;
             }
             while (blockBudget > 0 && task.sliceIndex < task.slices.size()) {
@@ -229,8 +244,8 @@ public final class DungeonResetService {
             }
             if (task.verifySliceIndex < task.slices.size()) continue;
 
-            entityBudget -= discardChunkEntities(level, task.x, task.z, entityBudget);
-            if (hasNonPlayerEntities(level, task.x, task.z)) {
+            entityBudget -= discardChunkEntities(level, reset, task.x, task.z, entityBudget);
+            if (hasNonPlayerEntities(level, reset, task.x, task.z)) {
                 task.verifySliceIndex = 0;
                 task.verifyPositionIndex = 0;
                 task.entitiesCleared = false;
@@ -255,12 +270,12 @@ public final class DungeonResetService {
                 chunkX * 16.0D + 16.0D, level.getMaxY() + 1.0D, chunkZ * 16.0D + 16.0D);
     }
 
-    private static int discardChunkEntities(ServerLevel level, int chunkX, int chunkZ, int budget) {
+    private static int discardChunkEntities(ServerLevel level, ResetState reset, int chunkX, int chunkZ, int budget) {
         if (budget <= 0) return 0;
         AABB area = fullChunkArea(level, chunkX, chunkZ);
         List<Entity> entities = level.getEntities((Entity) null, area,
                 candidate -> !(candidate instanceof Player)
-                        && !DungeonSafeAreaService.isInsideSafeArea(level, candidate.blockPosition()));
+                        && !reset.preservedSafeAreaEntities.contains(candidate.getUUID()));
         int removed = 0;
         for (Entity entity : entities) {
             if (removed >= budget) break;
@@ -270,24 +285,48 @@ public final class DungeonResetService {
         return removed;
     }
 
-    private static boolean hasNonPlayerEntities(ServerLevel level, int chunkX, int chunkZ) {
+    private static boolean hasNonPlayerEntities(ServerLevel level, ResetState reset, int chunkX, int chunkZ) {
         return !level.getEntities((Entity) null, fullChunkArea(level, chunkX, chunkZ),
                 candidate -> !(candidate instanceof Player)
-                        && !DungeonSafeAreaService.isInsideSafeArea(level, candidate.blockPosition())).isEmpty();
+                        && !reset.preservedSafeAreaEntities.contains(candidate.getUUID())).isEmpty();
     }
 
     static void discardChunkEntitiesForGameTest(ServerLevel level, int chunkX, int chunkZ) {
-        while (hasNonPlayerEntities(level, chunkX, chunkZ)) {
-            int removed = discardChunkEntities(level, chunkX, chunkZ, Integer.MAX_VALUE);
+        AABB area = fullChunkArea(level, chunkX, chunkZ);
+        Set<UUID> preserved = new HashSet<>();
+        for (Entity entity : level.getEntities((Entity) null, area,
+                candidate -> !(candidate instanceof Player)
+                        && DungeonSafeAreaService.isInsideSafeArea(level, candidate.blockPosition()))) {
+            preserved.add(entity.getUUID());
+        }
+        while (!level.getEntities((Entity) null, area,
+                candidate -> !(candidate instanceof Player) && !preserved.contains(candidate.getUUID())).isEmpty()) {
+            int removed = discardChunkEntitiesForGameTestStep(level, area, preserved);
             if (removed <= 0) break;
         }
     }
 
+    private static int discardChunkEntitiesForGameTestStep(ServerLevel level, AABB area, Set<UUID> preserved) {
+        List<Entity> entities = level.getEntities((Entity) null, area,
+                candidate -> !(candidate instanceof Player) && !preserved.contains(candidate.getUUID()));
+        int removed = 0;
+        for (Entity entity : entities) {
+            entity.discard();
+            removed++;
+        }
+        return removed;
+    }
+
     static boolean clearCellForGameTest(ServerLevel level, int cellX, int cellZ) {
+        return clearCellForGameTest(level, cellX, cellZ, null);
+    }
+
+    static boolean clearCellForGameTest(ServerLevel level, int cellX, int cellZ, Runnable afterSnapshot) {
         Set<Long> cells = Set.of(DungeonSavedData.packCell(cellX, cellZ));
         ResetState reset = createState(level, cells, null,
                 new DungeonSavedData.ReturnLocation("minecraft:overworld", 0.5D, 64.0D, 0.5D, 0.0F, 0.0F),
                 List.of());
+        if (afterSnapshot != null) afterSnapshot.run();
         for (int attempt = 0; attempt < 64 && reset.chunkIndex < reset.chunks.size(); attempt++)
             processChunkBudget(level, reset);
         boolean complete = reset.chunkIndex >= reset.chunks.size();
