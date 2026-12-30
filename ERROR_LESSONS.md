@@ -675,7 +675,7 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
 | AV-057 | Minecraft 26.3 Registry holder enumeration and local variable collision in Dungeon loot generation | Cause confirmed; API and naming fixes committed; CI re-verification pending | Use the exact target Registry API (listElements()), and avoid shadowing the ServerLevel parameter with an enchantment-level local. |
 | AV-058 | Dungeon NBT templates existed in the private source branch but were absent from the AV-Build mirror | Cause confirmed; all 16 binary templates are being synchronized; CI re-verification pending | When adding resources to a source feature, mirror binary assets as well as Java/JSON files, then require every runtime template in the artifact validator. |
 | AV-065 | Runtime Dungeon wall sealing altered authored NBT and registry-wide template scans plus one-step-per-tick scheduling slowed generation; reset item drops needed explicit removal | Fix implemented in 3.0.0-A27; CI re-verification pending | Never synthesize structure blocks over authored NBT; use native palette placement, amortize bounded phases per tick, and explicitly clear dropped ItemEntity instances during reset. |
-| AV-066 | Reset and generation cleanup could miss ItemEntity drops created after the initial sweep or moved into a protected Safe Area | Source fix and regression GameTests added in 3.1.0-A4; CI pending | Snapshot pre-existing protected entity UUIDs, then remove newly created drops independently after block clearing. |
+| AV-066 | Reset and generation cleanup could miss ItemEntity drops created after the initial sweep or moved into a protected Safe Area | Resolved; Build #1769 and GameTest #1615 (365/365 in Release and Test-100) passed; client verification pending | Snapshot pre-existing protected entity UUIDs, then remove newly created drops independently after block clearing. |
 
 - **Pelajaran umum:** klasifikasikan kegagalan berdasarkan tahap pertama yang gagal. Error Java compiler, resource validation, artifact verification, dan perilaku runtime adalah kategori berbeda.
 - **Pencegahan lintas insiden:** baca pesan error lengkap dan file/baris penyebab sebelum memperbaiki. Setelah perubahan source, sinkronkan pointer source dan seluruh SHA guard Build/GameTest secara atomik.
@@ -2668,7 +2668,9 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Clearing continues to use non-dropping block-state replacement and bounded entity cleanup.
 
 5. **Hasil aktual**
-   - Source changes and regression GameTests are committed in the 3.1.0-A4 candidate. Build, GameTest CI, JAR inspection and in-client verification are pending.
+   - Build #1769 passed for Release and Test-100; GameTest #1615 passed 365/365 required tests in both profiles.
+   - Both JARs were inspected: all 32 NBT entries referenced by dungeon_spawn_rules.json are present, including the 20 regular land templates and reserved forest template.
+   - Automated verification is complete. In-client loading-time measurement and visual confirmation that no dropped items remain are still pending.
 
 6. **Jika hasil tidak sesuai**
    - Compare the surviving ItemEntity UUID against the Safe Area snapshot and inspect the exact chunk task that contains it.
