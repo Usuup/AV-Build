@@ -244,11 +244,15 @@ public final class DungeonGenerationQueue {
 
     static int enqueueSafeAreaSurroundings(ServerLevel level, int gridX, int gridZ) {
         if (level == null) return 0;
-        BlockPos areaOrigin = DungeonSafeAreaService.gridOrigin(gridX, gridZ);
+        DungeonSafeAreaSavedData.AreaRecord area = DungeonSafeAreaSavedData.get(level).getArea(gridX, gridZ);
+        BlockPos areaOrigin = area == null ? DungeonSafeAreaService.gridOrigin(gridX, gridZ)
+                : new BlockPos(area.originX(), area.originY(), area.originZ());
+        int sizeX = area == null ? 27 : area.sizeX();
+        int sizeZ = area == null ? 27 : area.sizeZ();
         int minCellX = Math.floorDiv(areaOrigin.getX() - GRID_ORIGIN.getX() + 4, DungeonGenerator.CELL_SIZE);
         int minCellZ = Math.floorDiv(areaOrigin.getZ() - GRID_ORIGIN.getZ() + 4, DungeonGenerator.CELL_SIZE);
-        int maxCellX = Math.floorDiv(areaOrigin.getX() + 26 - GRID_ORIGIN.getX() + 4, DungeonGenerator.CELL_SIZE);
-        int maxCellZ = Math.floorDiv(areaOrigin.getZ() + 26 - GRID_ORIGIN.getZ() + 4, DungeonGenerator.CELL_SIZE);
+        int maxCellX = Math.floorDiv(areaOrigin.getX() + sizeX - 1 - GRID_ORIGIN.getX() + 4, DungeonGenerator.CELL_SIZE);
+        int maxCellZ = Math.floorDiv(areaOrigin.getZ() + sizeZ - 1 - GRID_ORIGIN.getZ() + 4, DungeonGenerator.CELL_SIZE);
         int firstGroupX = Math.floorDiv(minCellX - 1, 2) * 2;
         int lastGroupX = Math.floorDiv(maxCellX + 1, 2) * 2;
         int firstGroupZ = Math.floorDiv(minCellZ - 1, 2) * 2;

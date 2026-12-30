@@ -1282,7 +1282,7 @@ This section is authoritative for A2 and supersedes the older room-weight table 
 ### 51.3 Spawn migration and Safe Area grid
 
 - The permanent Spawn uses the owner-authored 27x9x27_building_spawn1.nbt template. Persist a template version so A1 worlds that already set spawn_core_initialized receive the new Spawn exactly once.
-- A regular Safe Area is exactly 27×9×27: three 9×9×9 cells along X, one cell high, and three cells along Z. Its origin must align to the 9-block grid and remain on the Dungeon room floor Y.
+- A regular Safe Area is exactly 27×9×27: three 9×9×9 cells along X, one cell high, and three cells along Z. Keep logical anchors exactly 500 blocks apart; snap each new footprint origin to the nearest 9-block cell boundary at the Dungeon room floor Y. Existing A1 Safe Area records retain their persisted origin.
 - When a Safe Area is first created or revisited, prioritize its eight surrounding 2×2 room groups. Generate the adjacent 9×9 cells so the Safe Area does not sit beside an empty void ring.
 - Safe Area records and player-built content remain persistent; Dungeon reset must skip the Safe Area footprint.
 

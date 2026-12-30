@@ -82,8 +82,20 @@ public final class DungeonSafeAreaService {
         if (player != null) NEXT_RECOVERY_TICK.remove(player.getUUID());
     }
 
-    public static BlockPos gridOrigin(int gridX, int gridZ) {
+    private static BlockPos gridAnchor(int gridX, int gridZ) {
         return DungeonGenerator.GRID_ORIGIN.offset(gridX * GRID_SPACING, 0, gridZ * GRID_SPACING);
+    }
+
+    private static int alignedAreaStart(int anchorCoordinate) {
+        int centeredStart = anchorCoordinate - 13;
+        return Math.round((centeredStart + 4) / (float) DungeonGenerator.CELL_SIZE)
+                * DungeonGenerator.CELL_SIZE - 4;
+    }
+
+    /** The 500-block anchor remains fixed; the 27x27 footprint snaps to the nearest 9-block cell boundary. */
+    public static BlockPos gridOrigin(int gridX, int gridZ) {
+        BlockPos anchor = gridAnchor(gridX, gridZ);
+        return new BlockPos(alignedAreaStart(anchor.getX()), anchor.getY(), alignedAreaStart(anchor.getZ()));
     }
 
     private static void tryGenerateNearby(ServerLevel level, ServerPlayer player) {
@@ -101,11 +113,13 @@ public final class DungeonSafeAreaService {
         for (int gridX = baseGridX - 1; gridX <= baseGridX + 1; gridX++) {
             for (int gridZ = baseGridZ - 1; gridZ <= baseGridZ + 1; gridZ++) {
                 if (gridX == 0 && gridZ == 0) continue;
-                BlockPos origin = gridOrigin(gridX, gridZ);
+                DungeonSafeAreaSavedData.AreaRecord existing = saved.getArea(gridX, gridZ);
+                BlockPos origin = existing == null ? gridOrigin(gridX, gridZ)
+                        : new BlockPos(existing.originX(), existing.originY(), existing.originZ());
                 double dx = player.getX() - (origin.getX() + size.getX() * 0.5D);
                 double dz = player.getZ() - (origin.getZ() + size.getZ() * 0.5D);
                 if (dx * dx + dz * dz > (double) GENERATION_RADIUS * GENERATION_RADIUS) continue;
-                if (saved.hasArea(gridX, gridZ)) {
+                if (existing != null) {
                     // Existing Safe Areas survive resets; make sure their adjacent 9x9 cells are rebuilt too.
                     DungeonGenerationQueue.enqueueSafeAreaSurroundings(level, gridX, gridZ);
                     continue;
@@ -225,8 +239,8 @@ public final class DungeonSafeAreaService {
 
     public static boolean isInsideSafeArea(Level level, BlockPos pos) {
         if (!(level instanceof ServerLevel serverLevel) || pos == null) return false;
-        int gridX = Math.floorDiv(pos.getX() - DungeonGenerator.GRID_ORIGIN.getX(), GRID_SPACING);
-        int gridZ = Math.floorDiv(pos.getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), GRID_SPACING);
+        int gridX = Math.round((pos.getX() - DungeonGenerator.GRID_ORIGIN.getX()) / (float) GRID_SPACING);
+        int gridZ = Math.round((pos.getZ() - DungeonGenerator.GRID_ORIGIN.getZ()) / (float) GRID_SPACING);
         DungeonSafeAreaSavedData.AreaRecord area = DungeonSafeAreaSavedData.get(serverLevel).getArea(gridX, gridZ);
         return area != null && area.contains(pos);
     }
@@ -237,8 +251,8 @@ public final class DungeonSafeAreaService {
 
     public static boolean isExitBlock(ServerLevel level, BlockPos pos) {
         if (level == null || pos == null || !level.getBlockState(pos).is(Blocks.CRYING_OBSIDIAN)) return false;
-        int gridX = Math.floorDiv(pos.getX() - DungeonGenerator.GRID_ORIGIN.getX(), GRID_SPACING);
-        int gridZ = Math.floorDiv(pos.getZ() - DungeonGenerator.GRID_ORIGIN.getZ(), GRID_SPACING);
+        int gridX = Math.round((pos.getX() - DungeonGenerator.GRID_ORIGIN.getX()) / (float) GRID_SPACING);
+        int gridZ = Math.round((pos.getZ() - DungeonGenerator.GRID_ORIGIN.getZ()) / (float) GRID_SPACING);
         DungeonSafeAreaSavedData.AreaRecord area = DungeonSafeAreaSavedData.get(level).getArea(gridX, gridZ);
         return area != null && area.contains(pos) && area.hasExit(pos);
     }
@@ -310,5 +324,6 @@ public final class DungeonSafeAreaService {
                         size.getX(), size.getY(), size.getZ(), traps, fires, exitBlocks, List.of(), List.of()));
     }
     static BlockPos gridOriginForGameTest(int gridX, int gridZ) { return gridOrigin(gridX, gridZ); }
+    static BlockPos gridAnchorForGameTest(int gridX, int gridZ) { return gridAnchor(gridX, gridZ); }
     static int gridSpacingForGameTest() { return GRID_SPACING; }
 }

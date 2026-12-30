@@ -1052,8 +1052,9 @@ public final class DungeonGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos origin = DungeonSafeAreaService.gridOriginForGameTest(1, 0);
         helper.assertTrue(DungeonSafeAreaService.gridSpacingForGameTest() == 500
-                        && origin.equals(DungeonGenerator.GRID_ORIGIN.offset(500, 0, 0)),
-                "Regular Safe Areas must use a 500-block grid anchored at Dungeon spawn.");
+                        && DungeonSafeAreaService.gridAnchorForGameTest(1, 0)
+                        .equals(DungeonGenerator.GRID_ORIGIN.offset(500, 0, 0)),
+                "Regular Safe Areas must keep 500-block logical anchors from Dungeon spawn.");
         BlockPos exit = origin.offset(4, 1, 4);
         level.setBlock(exit, Blocks.CRYING_OBSIDIAN.defaultBlockState(), 3);
         DungeonSafeAreaService.recordAreaForGameTest(level, 1, 0, origin,

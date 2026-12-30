@@ -26,7 +26,7 @@
    - Do not mark the migration complete if the template or required chunks are unavailable.
 
 4. **Safe Area grid and surrounding generation**
-   - Validate the regular Safe Area as 27×9×27, aligned to the 9-block grid at the room floor Y; it occupies 3×1×3 cells.
+   - Validate the regular Safe Area as 27×9×27, aligned to the 9-block grid at the room floor Y; keep logical anchors exactly 500 blocks apart and snap new footprints to cell boundaries. Existing saved A1 origins are preserved.
    - Prioritize the eight surrounding 2×2 room groups when an existing/new Safe Area is near the player. The Safe Area cells themselves remain protected.
    - Preserve Safe Area records and player builds across Dungeon resets. Correctly track both waxed Copper Chest variants.
 

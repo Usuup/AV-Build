@@ -19,3 +19,5 @@
 - Queued the eight adjacent 2×2 room groups around each 27×9×27 Safe Area so its 3×3 grid footprint no longer sits beside an ungenerated void ring; Safe Areas remain persistent through resets.
 - Corrected waxed oxidized Copper Chest tracking, suppressed the vanilla crosshair duplicate for Dungeon mobs, and raised the custom HP/armor nameplate.
 - Kept the approved Darkness pulse (10 seconds, refreshed every 5 seconds); no Blindness effect is used.
+
+- Corrected Safe Area placement to keep exact 500-block logical anchors while snapping each 27×9×27 footprint to the nearest 9-block cell boundary; existing A1 area records keep their saved origin.
