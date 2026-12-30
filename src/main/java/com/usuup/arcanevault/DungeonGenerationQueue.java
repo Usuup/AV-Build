@@ -10,7 +10,6 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -20,8 +19,8 @@ import java.util.Set;
 
 /** Deduplicated, player-radius-limited and tick-budgeted Dungeon generation queue. */
 public final class DungeonGenerationQueue {
-    public static final int PLAYER_RADIUS_CHUNKS = 20;
-    private static final int BUILDER_STEPS_PER_TICK = 1;
+    public static final int PLAYER_RADIUS_CHUNKS = 6;
+    private static final int BUILDER_STEPS_PER_TICK = 2;
     private static final BlockPos GRID_ORIGIN = DungeonGenerator.GRID_ORIGIN;
     private static final class QueueState {
         final Map<Long, PendingGroup> pending = new HashMap<>();
@@ -94,25 +93,28 @@ public final class DungeonGenerationQueue {
             return;
         }
 
-        List<PendingGroup> candidates = new ArrayList<>(queue.pending.values());
-        candidates.sort(Comparator
-                .comparing(PendingGroup::priority).reversed()
-                .thenComparingLong(group -> nearestDistanceSquared(group.x(), group.z(), players)));
-        for (PendingGroup group : candidates) {
-            if (group.sessionId() != sessionId) {
-                queue.pending.remove(DungeonSavedData.packCell(group.x(), group.z()));
-                continue;
-            }
-            if (!withinRadius(group.x(), group.z(), players)) {
-                queue.pending.remove(DungeonSavedData.packCell(group.x(), group.z()));
+        PendingGroup best = null;
+        long bestDistance = Long.MAX_VALUE;
+        Iterator<Map.Entry<Long, PendingGroup>> iterator = queue.pending.entrySet().iterator();
+        while (iterator.hasNext()) {
+            PendingGroup group = iterator.next().getValue();
+            if (group.sessionId() != sessionId || !withinRadius(group.x(), group.z(), players)) {
+                iterator.remove();
                 continue;
             }
             if (!DungeonGenerator.allChunksLoaded(level, group.x(), group.z())) continue;
-            queue.pending.remove(DungeonSavedData.packCell(group.x(), group.z()));
-            queue.active = new GroupWork(group.x(), group.z(), sessionId,
-                    DungeonGenerator.createGroupBuilder(level, group.x(), group.z(), sessionId));
+            long distance = nearestDistanceSquared(group.x(), group.z(), players);
+            if (best == null || (group.priority() && !best.priority())
+                    || (group.priority() == best.priority() && distance < bestDistance)) {
+                best = group;
+                bestDistance = distance;
+            }
+        }
+        if (best != null) {
+            queue.pending.remove(DungeonSavedData.packCell(best.x(), best.z()));
+            queue.active = new GroupWork(best.x(), best.z(), sessionId,
+                    DungeonGenerator.createGroupBuilder(level, best.x(), best.z(), sessionId));
             advanceActiveBuilder(saved, queue);
-            return;
         }
     }
 
@@ -354,4 +356,5 @@ public final class DungeonGenerationQueue {
         return state(level).lastDiscoveryChunk.containsKey(playerId);
     }
     static String activePhaseForGameTest(ServerLevel level) { QueueState queue = state(level); return queue.active == null ? "" : queue.active.builder().phaseName(); }
+    static int builderStepsPerTickForGameTest() { return BUILDER_STEPS_PER_TICK; }
 }

@@ -547,6 +547,7 @@ public final class DungeonGameTests {
                 "Packed group keys must deduplicate repeated discoveries while allowing priority promotion.");
 
         helper.assertTrue(DungeonGenerationQueue.PLAYER_RADIUS_CHUNKS == 6
+                        && DungeonGenerationQueue.builderStepsPerTickForGameTest() == 2
                         && DungeonGenerationQueue.groupWithinPlayerRadiusForGameTest(10, 0, 0, 0),
                 "Pre-generation must remain bounded to the configured six-chunk radius.");
         helper.assertTrue(!DungeonGenerationQueue.groupWithinPlayerRadiusForGameTest(12, 0, 0, 0),

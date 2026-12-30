@@ -30,9 +30,12 @@ import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 /** Deterministic unbounded 9-block Dungeon grid. All world mutation is tick-budgeted by GroupBuilder. */
 public final class DungeonGenerator {
@@ -92,7 +95,7 @@ public final class DungeonGenerator {
     }
 
     public static final class GroupBuilder {
-        private enum Phase { CLEAR_ENTITIES, CLEAR_BLOCKS, SELECT, PLACE_TEMPLATE, BLEND_LAND_TRANSITIONS, SPAWN_MOBS, LOOT, FINALIZE, DONE, ABORTED }
+        private enum Phase { CLEAR_ENTITIES, CLEAR_BLOCKS, CLEAR_DROPPED_ENTITIES, SELECT, PLACE_TEMPLATE, BLEND_LAND_TRANSITIONS, SPAWN_MOBS, LOOT, FINALIZE, DONE, ABORTED }
         private static final class TemplatePlan {
             final StructureTemplate template;
             final BlockPos origin;
@@ -132,6 +135,8 @@ public final class DungeonGenerator {
         private final RandomSource random;
         private final RandomSource mobRandom;
         private final List<Entity> entities;
+        private final AABB dropEntityArea;
+        private final Set<UUID> preservedSafeAreaEntities = new HashSet<>();
         private final List<TemplatePlan> plans = new ArrayList<>();
         private final List<Holder.Reference<Enchantment>> eligibleEnchantments;
         private Phase phase = Phase.CLEAR_ENTITIES;
@@ -158,11 +163,18 @@ public final class DungeonGenerator {
             this.mobRandom = RandomSource.create(mix64(seed ^ MOB_SPAWN_SALT));
             this.clearHeight = DungeonSavedData.get(level).groupHeight(anchorX, anchorZ);
             BlockPos max = origin.offset(LARGE_SIZE - 1, clearHeight - 1, LARGE_SIZE - 1);
+            this.dropEntityArea = new AABB(origin.getX(), level.getMinY(), origin.getZ(),
+                    max.getX() + 1.0D, level.getMaxY() + 1.0D, max.getZ() + 1.0D);
+            for (Entity entity : level.getEntities((Entity) null, dropEntityArea,
+                    candidate -> !(candidate instanceof Player)
+                            && DungeonSafeAreaService.isInsideSafeArea(level, candidate.blockPosition()))) {
+                preservedSafeAreaEntities.add(entity.getUUID());
+            }
             this.entities = new ArrayList<>(level.getEntities((Entity) null,
                     new AABB(origin.getX(), origin.getY(), origin.getZ(),
                             max.getX() + 1.0D, max.getY() + 1.0D, max.getZ() + 1.0D),
                     entity -> !(entity instanceof Player)
-                            && !DungeonSafeAreaService.isInsideSafeArea(level, entity.blockPosition())));
+                            && !preservedSafeAreaEntities.contains(entity.getUUID())));
             this.eligibleEnchantments = eligibleEnchantments(level);
         }
 
@@ -187,8 +199,9 @@ public final class DungeonGenerator {
                         if (be instanceof Container container) container.clearContent();
                         if (!level.getBlockState(pos).isAir()) level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
                     }
-                    if (blockIndex >= clearPositions) phase = Phase.SELECT;
+                    if (blockIndex >= clearPositions) phase = Phase.CLEAR_DROPPED_ENTITIES;
                 }
+                case CLEAR_DROPPED_ENTITIES -> clearDroppedEntities();
                 case SELECT -> selectTemplates();
                 case PLACE_TEMPLATE -> placeTemplateBlocks();
                 case BLEND_LAND_TRANSITIONS -> blendLandTransitions();
@@ -213,6 +226,14 @@ public final class DungeonGenerator {
                 default -> { }
             }
             return phase == Phase.DONE;
+        }
+
+        private void clearDroppedEntities() {
+            List<ItemEntity> drops = level.getEntitiesOfClass(ItemEntity.class, dropEntityArea,
+                    item -> !preservedSafeAreaEntities.contains(item.getUUID()));
+            int end = Math.min(drops.size(), ENTITY_DISCARDS_PER_STEP);
+            for (int i = 0; i < end; i++) drops.get(i).discard();
+            if (drops.size() <= ENTITY_DISCARDS_PER_STEP) phase = Phase.SELECT;
         }
 
         public boolean isAborted() { return phase == Phase.ABORTED; }

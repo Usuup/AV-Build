@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.1.0-A4 — Dungeon generation throughput and drop-proof clearing
+
+- Reduced the player pre-generation radius from 20 chunks to 6, cutting the candidate discovery area while keeping nearby exploration buffered.
+- Replaced per-tick sorting of the pending generation queue with a single-pass priority/distance selection.
+- Cached immutable NBT candidate lists by category and footprint so repeated group selection does not rebuild and sort the same lists.
+- Increased bounded GroupBuilder scheduling from one to two phases per server tick; the expensive clear, placement and loot phases remain individually bounded.
+- Added a post-block-clear ItemEntity sweep to generation so drops created after the initial entity pass cannot leak into the next room selection.
+- Reset now snapshots entity UUIDs already inside Safe Areas. Existing Safe Area entities remain protected, while newly created drops are removed even if they later enter a Safe Area.
+- Kept the existing 20 land NBT templates as the temporary land pool without changing their authored payloads; owner-authored replacements can be integrated later.
+
 ## 3.1.0-A3 — Land variety, data-driven spawn rules and Safe Area interaction polish
 
 - Added 17 new 9×9×9 land NBTs, bringing the regular land pool to 20 templates: four each for deepslate, grass, dirt, coarse dirt and rooted dirt.

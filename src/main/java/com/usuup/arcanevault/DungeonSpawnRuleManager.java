@@ -42,7 +42,11 @@ public final class DungeonSpawnRuleManager {
 
     private static final Identifier RULES_ID =
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon_spawn_rules.json");
+    private record TemplateQuery(String category, int footprintX, int footprintZ) { }
+
     private static final Map<ResourceManager, Map<String, SpawnRule>> CACHE =
+            Collections.synchronizedMap(new WeakHashMap<>());
+    private static final Map<ResourceManager, Map<TemplateQuery, List<String>>> VARIANT_CACHE =
             Collections.synchronizedMap(new WeakHashMap<>());
 
     private DungeonSpawnRuleManager() { }
@@ -160,12 +164,17 @@ public final class DungeonSpawnRuleManager {
     public static List<String> templatesForCategory(ServerLevel level, String category,
                                                      int footprintX, int footprintZ) {
         if (level == null || category == null) return List.of();
-        Map<String, SpawnRule> rules = CACHE.computeIfAbsent(level.getServer().getResourceManager(),
-                DungeonSpawnRuleManager::load);
-        return rules.entrySet().stream()
-                .filter(entry -> entry.getValue().category().equals(category)
-                        && entry.getValue().spaceX() == footprintX && entry.getValue().spaceZ() == footprintZ)
-                .map(Map.Entry::getKey).sorted().toList();
+        ResourceManager manager = level.getServer().getResourceManager();
+        TemplateQuery query = new TemplateQuery(category, footprintX, footprintZ);
+        return VARIANT_CACHE.computeIfAbsent(manager, ignored -> new HashMap<>())
+                .computeIfAbsent(query, key -> {
+                    Map<String, SpawnRule> rules = CACHE.computeIfAbsent(manager, DungeonSpawnRuleManager::load);
+                    return rules.entrySet().stream()
+                            .filter(entry -> entry.getValue().category().equals(key.category())
+                                    && entry.getValue().spaceX() == key.footprintX()
+                                    && entry.getValue().spaceZ() == key.footprintZ())
+                            .map(Map.Entry::getKey).sorted().toList();
+                });
     }
 
     static List<String> templateNamesForGameTest(ServerLevel level) {

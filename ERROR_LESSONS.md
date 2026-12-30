@@ -675,6 +675,7 @@ This was a CI administration sequencing error, not a Minecraft source-code regre
 | AV-057 | Minecraft 26.3 Registry holder enumeration and local variable collision in Dungeon loot generation | Cause confirmed; API and naming fixes committed; CI re-verification pending | Use the exact target Registry API (listElements()), and avoid shadowing the ServerLevel parameter with an enchantment-level local. |
 | AV-058 | Dungeon NBT templates existed in the private source branch but were absent from the AV-Build mirror | Cause confirmed; all 16 binary templates are being synchronized; CI re-verification pending | When adding resources to a source feature, mirror binary assets as well as Java/JSON files, then require every runtime template in the artifact validator. |
 | AV-065 | Runtime Dungeon wall sealing altered authored NBT and registry-wide template scans plus one-step-per-tick scheduling slowed generation; reset item drops needed explicit removal | Fix implemented in 3.0.0-A27; CI re-verification pending | Never synthesize structure blocks over authored NBT; use native palette placement, amortize bounded phases per tick, and explicitly clear dropped ItemEntity instances during reset. |
+| AV-066 | Reset and generation cleanup could miss ItemEntity drops created after the initial sweep or moved into a protected Safe Area | Source fix and regression GameTests added in 3.1.0-A4; CI pending | Snapshot pre-existing protected entity UUIDs, then remove newly created drops independently after block clearing. |
 
 - **Pelajaran umum:** klasifikasikan kegagalan berdasarkan tahap pertama yang gagal. Error Java compiler, resource validation, artifact verification, dan perilaku runtime adalah kategori berbeda.
 - **Pencegahan lintas insiden:** baca pesan error lengkap dan file/baris penyebab sebelum memperbaiki. Setelah perubahan source, sinkronkan pointer source dan seluruh SHA guard Build/GameTest secara atomik.
@@ -2644,6 +2645,42 @@ Rincian acceptance criteria dan alasan pemilihan angka tersedia pada `docs/OATHS
    - Prefer native StructureTemplate palette placement over repeated block-registry filtering.
    - Optimize repeated work and phase scheduling before increasing raw mutation budgets. Keep a bounded maximum amount of work per tick.
    - Test item-drop cleanup separately from block clearing and other entity removal.
+
+## AV-066 — Dungeon late-drop cleanup across Safe Area boundaries
+
+1. **Gejala**
+   - Some block/item drops remained visible after Dungeon clearing even though the block-removal pass and ordinary chunk entity cleanup had completed.
+   - A drop could survive when its current position entered a protected Safe Area.
+
+2. **Akar masalah**
+   - GroupBuilder performed its initial entity sweep before clearing blocks, so any ItemEntity created during or after block clearing was not part of the original snapshot.
+   - Reset cleanup excluded entities according to their current Safe Area position. A newly created drop that moved into a Safe Area was therefore treated like an entity that had legitimately been there before reset.
+
+3. **Perbaikan**
+   - Snapshot UUIDs of non-player entities already inside Safe Areas when a generation/reset cleanup begins.
+   - After GroupBuilder clears the old block volume, run a separate bounded ItemEntity sweep over the full vertical group footprint. Preserve only the UUIDs captured before clearing.
+   - During session reset, use the same UUID-snapshot rule for every loaded chunk task. Existing Safe Area entities survive; new drops are removed even if they move into a protected area.
+   - Add GameTests for drops created after the initial GroupBuilder entity sweep and for a newly created drop moved into Safe Area after the reset snapshot.
+
+4. **Hasil yang seharusnya**
+   - No ItemEntity created by old-room clearing remains in the regenerated group.
+   - Reset preserves entities that were already in Safe Area at reset start but removes new drops from the old session, regardless of their later position inside that Safe Area.
+   - Clearing continues to use non-dropping block-state replacement and bounded entity cleanup.
+
+5. **Hasil aktual**
+   - Source changes and regression GameTests are committed in the 3.1.0-A4 candidate. Build, GameTest CI, JAR inspection and in-client verification are pending.
+
+6. **Jika hasil tidak sesuai**
+   - Compare the surviving ItemEntity UUID against the Safe Area snapshot and inspect the exact chunk task that contains it.
+   - Check whether the entity was created after the final cleanup sweep or moved outside the processed chunk footprint.
+   - Do not broaden Safe Area protection to all entities created during reset; preserve only the pre-existing snapshot.
+
+7. **Pencegahan**
+   - Do not decide whether an entity is protected solely from its current position after cleanup has begun.
+   - Any block-clearing pass that can create entities must be followed by a separate cleanup/verification pass.
+   - Keep entity removal independently testable and bounded per tick.
+
+---
 
 ## AV-059 — Dungeon synchronous generation caused server-thread stalls
 
