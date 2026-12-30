@@ -1,7 +1,7 @@
 {
   "9x9x9_land_deepslate1": {
     "category": "land",
-    "weight": 1,
+    "weight": 3,
     "min_depth": 1,
     "max_depth": 0,
     "terrain_requirement": [
@@ -19,7 +19,7 @@
   },
   "9x9x9_land_deepslate2": {
     "category": "land",
-    "weight": 1,
+    "weight": 2,
     "min_depth": 1,
     "max_depth": 0,
     "terrain_requirement": [
@@ -37,7 +37,7 @@
   },
   "9x9x9_land_deepslate3": {
     "category": "land",
-    "weight": 1,
+    "weight": 2,
     "min_depth": 1,
     "max_depth": 0,
     "terrain_requirement": [
@@ -67,13 +67,13 @@
       9
     ],
     "nearby_restriction": null,
-    "group_spawn": true,
-    "cooldown_ticks": 0,
+    "group_spawn": false,
+    "cooldown_ticks": 600,
     "special_conditions": []
   },
   "9x9x9_land_grass1": {
     "category": "land",
-    "weight": 1,
+    "weight": 4,
     "min_depth": 1,
     "max_depth": 0,
     "terrain_requirement": [
@@ -91,7 +91,7 @@
   },
   "9x9x9_land_grass2": {
     "category": "land",
-    "weight": 1,
+    "weight": 3,
     "min_depth": 1,
     "max_depth": 0,
     "terrain_requirement": [
@@ -109,7 +109,7 @@
   },
   "9x9x9_land_grass3": {
     "category": "land",
-    "weight": 1,
+    "weight": 2,
     "min_depth": 1,
     "max_depth": 0,
     "terrain_requirement": [
@@ -139,14 +139,14 @@
       9
     ],
     "nearby_restriction": null,
-    "group_spawn": true,
-    "cooldown_ticks": 0,
+    "group_spawn": false,
+    "cooldown_ticks": 400,
     "special_conditions": []
   },
   "9x9x9_land_dirt1": {
     "category": "land",
-    "weight": 1,
-    "min_depth": 1,
+    "weight": 3,
+    "min_depth": 2,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -163,8 +163,8 @@
   },
   "9x9x9_land_dirt2": {
     "category": "land",
-    "weight": 1,
-    "min_depth": 1,
+    "weight": 2,
+    "min_depth": 2,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -181,8 +181,8 @@
   },
   "9x9x9_land_dirt3": {
     "category": "land",
-    "weight": 1,
-    "min_depth": 1,
+    "weight": 2,
+    "min_depth": 2,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -200,7 +200,7 @@
   "9x9x9_land_dirt4": {
     "category": "land",
     "weight": 1,
-    "min_depth": 1,
+    "min_depth": 2,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -211,14 +211,14 @@
       9
     ],
     "nearby_restriction": null,
-    "group_spawn": true,
-    "cooldown_ticks": 0,
+    "group_spawn": false,
+    "cooldown_ticks": 400,
     "special_conditions": []
   },
   "9x9x9_land_coarse_dirt1": {
     "category": "land",
-    "weight": 1,
-    "min_depth": 1,
+    "weight": 3,
+    "min_depth": 3,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -235,8 +235,8 @@
   },
   "9x9x9_land_coarse_dirt2": {
     "category": "land",
-    "weight": 1,
-    "min_depth": 1,
+    "weight": 2,
+    "min_depth": 3,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -253,8 +253,8 @@
   },
   "9x9x9_land_coarse_dirt3": {
     "category": "land",
-    "weight": 1,
-    "min_depth": 1,
+    "weight": 2,
+    "min_depth": 3,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -272,7 +272,7 @@
   "9x9x9_land_coarse_dirt4": {
     "category": "land",
     "weight": 1,
-    "min_depth": 1,
+    "min_depth": 3,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -283,14 +283,14 @@
       9
     ],
     "nearby_restriction": null,
-    "group_spawn": true,
-    "cooldown_ticks": 0,
+    "group_spawn": false,
+    "cooldown_ticks": 500,
     "special_conditions": []
   },
   "9x9x9_land_rooted_dirt1": {
     "category": "land",
-    "weight": 1,
-    "min_depth": 1,
+    "weight": 3,
+    "min_depth": 5,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -307,8 +307,8 @@
   },
   "9x9x9_land_rooted_dirt2": {
     "category": "land",
-    "weight": 1,
-    "min_depth": 1,
+    "weight": 2,
+    "min_depth": 5,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -326,7 +326,7 @@
   "9x9x9_land_rooted_dirt3": {
     "category": "land",
     "weight": 1,
-    "min_depth": 1,
+    "min_depth": 5,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -344,10 +344,10 @@
   "9x9x9_land_rooted_dirt4": {
     "category": "land",
     "weight": 1,
-    "min_depth": 1,
+    "min_depth": 5,
     "max_depth": 0,
     "terrain_requirement": [
-      "open"
+      "land_neighbor"
     ],
     "space_requirement": [
       9,
@@ -355,13 +355,13 @@
       9
     ],
     "nearby_restriction": null,
-    "group_spawn": true,
-    "cooldown_ticks": 0,
+    "group_spawn": false,
+    "cooldown_ticks": 600,
     "special_conditions": []
   },
   "9x9x9_building_arch1": {
     "category": "building",
-    "weight": 1,
+    "weight": 2,
     "min_depth": 1,
     "max_depth": 0,
     "terrain_requirement": [
@@ -377,12 +377,12 @@
       "distance": 1
     },
     "group_spawn": false,
-    "cooldown_ticks": 0,
+    "cooldown_ticks": 300,
     "special_conditions": []
   },
   "9x9x9_building_house1": {
     "category": "building",
-    "weight": 1,
+    "weight": 2,
     "min_depth": 1,
     "max_depth": 0,
     "terrain_requirement": [
@@ -398,7 +398,7 @@
       "distance": 1
     },
     "group_spawn": false,
-    "cooldown_ticks": 0,
+    "cooldown_ticks": 300,
     "special_conditions": []
   },
   "9x9x9_building_pillar1": {
@@ -421,8 +421,8 @@
   },
   "9x9x9_building_supply1": {
     "category": "building",
-    "weight": 1,
-    "min_depth": 1,
+    "weight": 2,
+    "min_depth": 2,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -437,13 +437,13 @@
       "distance": 1
     },
     "group_spawn": false,
-    "cooldown_ticks": 0,
+    "cooldown_ticks": 400,
     "special_conditions": []
   },
   "9x9x9_building_supply2": {
     "category": "building",
     "weight": 1,
-    "min_depth": 1,
+    "min_depth": 3,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -458,13 +458,13 @@
       "distance": 1
     },
     "group_spawn": false,
-    "cooldown_ticks": 0,
+    "cooldown_ticks": 600,
     "special_conditions": []
   },
   "9x9x9_building_supply3": {
     "category": "building",
     "weight": 1,
-    "min_depth": 1,
+    "min_depth": 4,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -479,13 +479,13 @@
       "distance": 1
     },
     "group_spawn": false,
-    "cooldown_ticks": 0,
+    "cooldown_ticks": 800,
     "special_conditions": []
   },
   "9x27x9_building_tower1": {
     "category": "building",
     "weight": 1,
-    "min_depth": 1,
+    "min_depth": 5,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -500,13 +500,13 @@
       "distance": 1
     },
     "group_spawn": false,
-    "cooldown_ticks": 0,
+    "cooldown_ticks": 800,
     "special_conditions": []
   },
   "9x9x9_building_well1": {
     "category": "building",
     "weight": 1,
-    "min_depth": 1,
+    "min_depth": 2,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -518,13 +518,13 @@
     ],
     "nearby_restriction": null,
     "group_spawn": true,
-    "cooldown_ticks": 0,
+    "cooldown_ticks": 300,
     "special_conditions": []
   },
   "18x9x18_building_execution1": {
     "category": "building",
     "weight": 1,
-    "min_depth": 1,
+    "min_depth": 6,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -539,13 +539,13 @@
       "distance": 1
     },
     "group_spawn": false,
-    "cooldown_ticks": 0,
+    "cooldown_ticks": 1200,
     "special_conditions": []
   },
   "18x9x18_building_market1": {
     "category": "building",
     "weight": 1,
-    "min_depth": 1,
+    "min_depth": 4,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -560,13 +560,13 @@
       "distance": 1
     },
     "group_spawn": false,
-    "cooldown_ticks": 0,
+    "cooldown_ticks": 900,
     "special_conditions": []
   },
   "9x9x9_decoration_tree1": {
     "category": "decoration",
-    "weight": 1,
-    "min_depth": 1,
+    "weight": 2,
+    "min_depth": 2,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -578,13 +578,13 @@
     ],
     "nearby_restriction": null,
     "group_spawn": true,
-    "cooldown_ticks": 0,
+    "cooldown_ticks": 200,
     "special_conditions": []
   },
   "18x9x18_area_meeting1": {
     "category": "area",
     "weight": 1,
-    "min_depth": 1,
+    "min_depth": 3,
     "max_depth": 0,
     "terrain_requirement": [
       "open"
@@ -596,7 +596,7 @@
     ],
     "nearby_restriction": null,
     "group_spawn": false,
-    "cooldown_ticks": 0,
+    "cooldown_ticks": 900,
     "special_conditions": []
   }
 }

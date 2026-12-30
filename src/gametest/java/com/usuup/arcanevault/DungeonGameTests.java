@@ -175,16 +175,23 @@ public final class DungeonGameTests {
     public void dungeonSpawnRulesLoadPerTemplateAndRestrictCrowdedBuildings(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         DungeonSpawnRuleManager.SpawnRule grass = DungeonSpawnRuleManager.get(level, "9x9x9_land_grass1");
+        DungeonSpawnRuleManager.SpawnRule rooted = DungeonSpawnRuleManager.get(level, "9x9x9_land_rooted_dirt4");
         DungeonSpawnRuleManager.SpawnRule market = DungeonSpawnRuleManager.get(level, "18x9x18_building_market1");
         helper.assertTrue(DungeonSpawnRuleManager.ruleCountForGameTest(level) >= 32,
                 "Every regular generator NBT must have its own JSON spawn rule.");
         helper.assertTrue(grass != null && grass.category().equals("land")
+                        && grass.weight() == 4 && grass.minDepth() == 1
                         && grass.allowsSpace(new Vec3i(9, 9, 9)) && grass.allowsDepth(1),
-                "Land spawn rules must define category, depth and exact footprint.");
+                "Common grass land must have its own weight, depth and exact footprint.");
+        helper.assertTrue(rooted != null && rooted.minDepth() == 5
+                        && rooted.terrainRequirement().contains("land_neighbor")
+                        && !rooted.groupSpawn() && rooted.cooldownTicks() == 600,
+                "Rare rooted dirt must require neighboring land, avoid adjacent copies and use a cooldown.");
         helper.assertTrue(market != null && market.category().equals("building")
                         && market.nearbyRestriction() != null
                         && market.nearbyRestriction().category().equals("building")
-                        && market.nearbyRestriction().distance() == 1 && !market.groupSpawn(),
+                        && market.nearbyRestriction().distance() == 1 && !market.groupSpawn()
+                        && market.minDepth() == 4 && market.cooldownTicks() == 900,
                 "Large loot buildings must avoid another building within one NBT cell.");
         helper.succeed();
     }

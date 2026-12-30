@@ -1342,7 +1342,14 @@ Supported rule fields:
 
 Selected loot buildings (arch, house, supply variants, tower, execution and market) reject another building within one NBT cell. If a selected building has no valid candidate, the cell falls back to land or decoration. Small pillar and well structures are not given this restriction.
 
-The regular rule file currently covers 20 land templates, 8 small building templates, 1 decoration template and 3 large templates. The JSON-driven candidate list also means future templates can be added to one of these existing categories without editing the Java picker. Spawn, Safe Area and reserved special encounter NBTs remain outside this regular pool.
+The regular rule file currently covers 20 land templates, 8 small building templates, 1 decoration template and 3 large templates. The JSON-driven candidate list also means future templates can be added to one of these existing categories without editing the Java picker.
+
+The current rules intentionally vary per template rather than sharing one flat default:
+- Land weights differ by design; common variants receive higher relative weights while the fourth design in each material family is rarer and has a cooldown.
+- Material progression is staggered: deepslate and grass start at Depth 1, dirt at Depth 2, coarse dirt at Depth 3, and rooted dirt at Depth 5.
+- `9x9x9_land_rooted_dirt4` additionally requires an adjacent land cell, cannot group with an identical copy, and has a 600-tick cooldown.
+- Building variants have individual minimum depths and cooldowns. Selected loot buildings retain the one-cell building restriction; the market, for example, starts at Depth 4 and has a 900-tick cooldown.
+- `max_depth: 0` means no maximum depth. All current templates require an open footprint; individual variants can use stricter terrain requirements as needed. Spawn, Safe Area and reserved special encounter NBTs remain outside this regular pool.
 
 ### 52.5 Crying Obsidian return confirmation
 
