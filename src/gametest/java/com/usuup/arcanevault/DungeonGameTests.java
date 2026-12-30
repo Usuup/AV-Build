@@ -142,7 +142,7 @@ public final class DungeonGameTests {
                         + DungeonGenerator.largeRoomNamesForGameTest().size() == 15,
                 "Every category variant must map to one owner-authored room NBT.");
         StructureTemplate spawn = manager.get(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,
-                "dungeon/27x9x27/27x9x27_building_spawn")).orElse(null);
+                "dungeon/27x9x27/27x9x27_building_spawn1")).orElse(null);
         helper.assertTrue(spawn != null && spawn.getSize().equals(new Vec3i(27, 9, 27)),
                 "The spawn template must be the owner's 27x9x27 building_spawn.");
         StructureTemplate pilar = manager.get(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,
@@ -150,13 +150,24 @@ public final class DungeonGameTests {
         helper.assertTrue(pilar != null && pilar.getSize().equals(new Vec3i(27, 9, 27)),
                 "The additional 27x9x27 building_pilar1 template must remain intact.");
         StructureTemplate safeArea = manager.get(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,
-                "dungeon/27x9x27/27x9x27_building_safearea")).orElse(null);
+                "dungeon/27x9x27/27x9x27_building_safearea1")).orElse(null);
         helper.assertTrue(safeArea != null && safeArea.getSize().equals(new Vec3i(27, 9, 27)),
                 "The Safe Area template must be the owner's 27x9x27 building_safearea.");
         StructureTemplate forest = manager.get(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,
-                "dungeon/90x45x90/90x45x90_land_forest")).orElse(null);
+                "dungeon/90x45x90/90x45x90_land_forest1")).orElse(null);
         helper.assertTrue(forest != null && forest.getSize().equals(new Vec3i(90, 45, 90)),
-                "The large land_forest NBT must retain its 90x45x90 dimensions.");
+                "The large land_forest1 NBT must retain its 90x45x90 dimensions.");
+        List<String> templateNames = new ArrayList<>();
+        templateNames.addAll(DungeonGenerator.smallRoomNamesForGameTest());
+        templateNames.addAll(DungeonGenerator.largeRoomNamesForGameTest());
+        templateNames.addAll(List.of("27x9x27_building_spawn1", "27x9x27_building_safearea1",
+                "27x9x27_building_pilar1", "90x45x90_land_forest1"));
+        helper.assertTrue(templateNames.stream().allMatch(name ->
+                        name.matches("\\d+x\\d+x\\d+_(?:land|building|tree|area)_[a-z0-9]+\\d+")),
+                "Every UnboundDungeon NBT filename must follow numxnumxnum_type_nameNumber.");
+        helper.assertTrue(!DungeonGenerator.smallRoomNamesForGameTest().contains("27x9x27_building_pilar1")
+                        && !DungeonGenerator.largeRoomNamesForGameTest().contains("90x45x90_land_forest1"),
+                "The Stranger's pilar and forest assets must remain outside the regular room pool.");
         helper.succeed();
     }
 
@@ -188,8 +199,12 @@ public final class DungeonGameTests {
         loadGroupChunks(level, -2, 0);
         loadGroupChunks(level, 0, -2);
         loadGroupChunks(level, 0, 0);
+        DungeonSavedData saved = DungeonSavedData.get(level);
+        saved.markSpawnRoomInitialized(); // Simulate an A1 world whose old Spawn was already marked initialized.
+        helper.assertTrue(!saved.isSpawnTemplateV2(), "An A1 Spawn must be eligible for one-time template migration.");
         helper.assertTrue(DungeonGenerator.ensureStaticSpawnRoom(level),
-                "The 27x9x27 owner-authored building_spawn must be placeable.");
+                "The 27x9x27 owner-authored building_spawn1 must be placeable and migrate old worlds.");
+        helper.assertTrue(saved.isSpawnTemplateV2(), "The upgraded Spawn template version must persist.");
         helper.assertTrue(DungeonGenerator.isStaticSpawnRoomPosition(new BlockPos(-13, 63, -13))
                         && DungeonGenerator.isStaticSpawnRoomPosition(new BlockPos(13, 71, 13)),
                 "The permanent spawn protection must cover the full 27x9x27 footprint.");
@@ -200,13 +215,13 @@ public final class DungeonGameTests {
 
     @GameTest
     public void dungeonRoomChanceWeightsUseFlexibleCategories(GameTestHelper helper) {
-        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("land") == 35
+        helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("land") == 38
                         && DungeonGenerator.roomChancePercentForGameTest("building") == 55
-                        && DungeonGenerator.roomChancePercentForGameTest("decoration") == 2,
-                "Small room categories must be land/building/decoration.");
-        helper.assertTrue(DungeonGenerator.largeRoomChancePercentForGameTest("area") == 4
-                        && DungeonGenerator.largeRoomChancePercentForGameTest("building") == 4,
-                "Large groups must use area/building categories and retain an 8% combined chance.");
+                        && DungeonGenerator.roomChancePercentForGameTest("tree") == 5,
+                "Open small-room generation must increase land/tree while keeping building common.");
+        helper.assertTrue(DungeonGenerator.largeRoomChancePercentForGameTest("area") == 1
+                        && DungeonGenerator.largeRoomChancePercentForGameTest("building") == 1,
+                "Large groups retain a reduced 2% combined chance for a more open Dungeon.");
         helper.assertTrue(DungeonGenerator.roomChancePercentForGameTest("ladder_room1") == -1
                         && DungeonGenerator.roomChancePercentForGameTest("normal_room") == -1,
                 "Removed legacy room names must not remain selectable categories.");
@@ -218,7 +233,7 @@ public final class DungeonGameTests {
     @GameTest
     public void dungeonNewRoomVariantsAreSelectableWithinApprovedCategoryWeights(GameTestHelper helper) {
         RandomSource smallRandom = RandomSource.create(0xA84L);
-        for (String category : List.of("land", "building", "decoration")) {
+        for (String category : List.of("land", "building", "tree")) {
             List<String> variants = DungeonGenerator.smallRoomVariantsForGameTest(category);
             Set<String> selected = new java.util.HashSet<>();
             for (int i = 0; i < 2048; i++) {
@@ -511,7 +526,7 @@ public final class DungeonGameTests {
             level.getChunk(Math.floorDiv(referenceOrigin.getX() + x * 9, 16), Math.floorDiv(referenceOrigin.getZ() + z * 9, 16));
         }
         StructureTemplate template = level.getServer().getStructureTemplateManager().get(
-                Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon/27x9x27/27x9x27_building_spawn")).orElse(null);
+                Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon/27x9x27/27x9x27_building_spawn1")).orElse(null);
         helper.assertTrue(template != null && template.getSize().equals(new Vec3i(27, 9, 27)),
                 "The authored building_spawn NBT must be present at 27x9x27.");
         helper.assertTrue(DungeonGenerator.placeStaticSpawnRoomAtForGameTest(level, actualOrigin),
@@ -1042,11 +1057,19 @@ public final class DungeonGameTests {
         BlockPos exit = origin.offset(4, 1, 4);
         level.setBlock(exit, Blocks.CRYING_OBSIDIAN.defaultBlockState(), 3);
         DungeonSafeAreaService.recordAreaForGameTest(level, 1, 0, origin,
-                new Vec3i(18, 9, 18), List.of(), List.of(), List.of(exit));
+                new Vec3i(27, 9, 27), List.of(), List.of(), List.of(exit));
         helper.assertTrue(DungeonSafeAreaService.isInsideSafeArea(level, exit)
                         && DungeonSafeAreaService.isExitBlock(level, exit)
-                        && !DungeonSafeAreaService.isInsideSafeArea(level, origin.offset(20, 1, 4)),
+                        && !DungeonSafeAreaService.isInsideSafeArea(level, origin.offset(28, 1, 4)),
                 "Safe Area bounds and its authored Crying Obsidian exit must be tracked precisely.");
+        helper.assertTrue(DungeonSafeAreaService.isTemplateAlignedToGridForGameTest(origin, new Vec3i(27, 9, 27))
+                        && !DungeonSafeAreaService.isTemplateAlignedToGridForGameTest(origin.offset(1, 0, 0),
+                        new Vec3i(27, 9, 27)),
+                "A 27x9x27 Safe Area must occupy exactly 3x1x3 aligned 9x9x9 cells.");
+        DungeonGenerationQueue.clearForGameTest(level);
+        int surroundingGroups = DungeonGenerationQueue.enqueueSafeAreaSurroundingsForGameTest(level, 1, 0);
+        helper.assertTrue(surroundingGroups == 8 && DungeonGenerationQueue.pendingCountForGameTest(level) == 8,
+                "The 5x5 cell ring around a 3x3 Safe Area must queue its eight surrounding 2x2 groups.");
         helper.assertTrue(!DungeonBlockProtectionService.shouldBlockPlayerMutationForGameTest(true, true)
                         && DungeonBlockProtectionService.shouldBlockPlayerMutationForGameTest(true, false),
                 "Players may place/break blocks only inside a recorded Safe Area.");
@@ -1061,12 +1084,12 @@ public final class DungeonGameTests {
     @GameTest
     public void dungeonSafeAreaTrapdoorsStayClosedAndCampfireRecoveryDoesNotStack(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
-        BlockPos origin = DungeonSafeAreaService.gridOriginForGameTest(1, 0);
+        BlockPos origin = DungeonSafeAreaService.gridOriginForGameTest(2, 0);
         BlockPos trapdoor = origin.offset(2, 1, 2);
         BlockPos campfireA = origin.offset(4, 1, 4);
         BlockPos campfireB = origin.offset(5, 1, 4);
         DungeonSafeAreaService.recordAreaForGameTest(level, 2, 0, origin,
-                new Vec3i(18, 9, 18), List.of(trapdoor), List.of(campfireA, campfireB), List.of());
+                new Vec3i(27, 9, 27), List.of(trapdoor), List.of(campfireA, campfireB), List.of());
         level.setBlock(trapdoor, Blocks.BIRCH_TRAPDOOR.defaultBlockState()
                 .setValue(net.minecraft.world.level.block.TrapDoorBlock.OPEN, true), 3);
         DungeonSafeAreaService.enforceTrapdoorsForGameTest(level);
@@ -1105,8 +1128,8 @@ public final class DungeonGameTests {
         helper.assertTrue(stats.contains("♥ 13.5") && stats.contains("⛨ 6"),
                 "The secondary nameplate row must display current HP and armor points.");
         helper.assertTrue(!DungeonMobService.shouldShowVanillaNameplateForDungeonMob(mob, false)
-                        && DungeonMobService.shouldShowVanillaNameplateForDungeonMob(mob, true),
-                "Vanilla mob-name text must remain hidden unless this mob is the crosshair target.");
+                        && !DungeonMobService.shouldShowVanillaNameplateForDungeonMob(mob, true),
+                "Vanilla mob-name text must stay hidden even when crosshair-targeted to prevent duplicate labels.");
         helper.succeed();
     }
 

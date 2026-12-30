@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Keeps the custom label primary while allowing vanilla mob-name text only on crosshair targeting. */
+/** Keeps the custom Dungeon label primary and suppresses vanilla's duplicate crosshair label. */
 @Mixin(EntityRenderer.class)
 public abstract class DungeonMobNameplateVisibilityMixin {
     @Inject(method = "shouldShowName", at = @At("HEAD"), cancellable = true)

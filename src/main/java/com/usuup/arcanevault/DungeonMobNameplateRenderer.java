@@ -47,7 +47,7 @@ public final class DungeonMobNameplateRenderer {
                 PoseStack poseStack = context.poseStack();
                 poseStack.pushPose();
                 poseStack.translate(entityPos.x - cameraPos.x,
-                        entityPos.y + target.getBbHeight() + 0.35D - cameraPos.y,
+                        entityPos.y + target.getBbHeight() + 0.60D - cameraPos.y,
                         entityPos.z - cameraPos.z);
                 poseStack.mulPose(new Matrix4f().rotation(camera.orientation));
                 poseStack.scale(0.025F, -0.025F, 0.025F);

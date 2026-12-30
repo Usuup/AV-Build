@@ -1471,9 +1471,9 @@ public final class DungeonMobService {
         return formatNameplateStats(mob).getString();
     }
 
-    /** Vanilla's own name text is allowed only for the mob currently targeted by the crosshair. */
+    /** Suppress vanilla's duplicate label; the custom Dungeon nameplate is the sole mob label. */
     public static boolean shouldShowVanillaNameplateForDungeonMob(Mob mob, boolean crosshairTargeted) {
-        return mob != null && crosshairTargeted;
+        return false;
     }
 
     /** Shared server/client nameplate occlusion check; vanilla renderer still owns normal label distance rules. */

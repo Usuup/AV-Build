@@ -51,6 +51,7 @@ public final class DungeonSavedData extends SavedData {
             Codec.BOOL.optionalFieldOf("session_occupied", false).forGetter(data -> data.sessionOccupied),
             Codec.BOOL.optionalFieldOf("spawn_room_initialized", false).forGetter(data -> data.spawnRoomInitialized),
             Codec.BOOL.optionalFieldOf("spawn_core_initialized", false).forGetter(data -> data.spawnCoreInitialized),
+            Codec.INT.optionalFieldOf("spawn_template_version", 0).forGetter(data -> data.spawnTemplateVersion),
             Codec.list(UUID_CODEC).optionalFieldOf("active_players", java.util.List.of())
                     .forGetter(data -> java.util.List.copyOf(data.activePlayers)),
             STAMPS_CODEC.optionalFieldOf("cell_session_stamps", Map.of()).forGetter(data -> Map.copyOf(data.cellSessionStamps)),
@@ -62,9 +63,10 @@ public final class DungeonSavedData extends SavedData {
             DOUBLE_DEPTH_CODEC.optionalFieldOf("player_depth_travel", Map.of()).forGetter(data -> Map.copyOf(data.playerDepthTravel)),
             DOUBLE_DEPTH_CODEC.optionalFieldOf("player_depth_multiplier", Map.of()).forGetter(data -> Map.copyOf(data.playerDepthMultiplier)),
             Codec.BOOL.optionalFieldOf("rooms_generated", false).forGetter(data -> false)
-    ).apply(instance, (platform, id, seed, occupied, spawnRoom, spawnCore, players, stamps, heights, locations, depths, points, travel, multipliers, legacyGenerated) ->
-            new DungeonSavedData(platform, id, seed, occupied, spawnRoom, spawnCore, players, stamps, heights, locations,
-                    depths, points, travel, multipliers, legacyGenerated)));
+    ).apply(instance, (platform, id, seed, occupied, spawnRoom, spawnCore, spawnTemplateVersion,
+                       players, stamps, heights, locations, depths, points, travel, multipliers, legacyGenerated) ->
+            new DungeonSavedData(platform, id, seed, occupied, spawnRoom, spawnCore, spawnTemplateVersion,
+                    players, stamps, heights, locations, depths, points, travel, multipliers, legacyGenerated)));
 
     public static final SavedDataType<DungeonSavedData> TYPE = new SavedDataType<>(
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon_state"),
@@ -79,6 +81,7 @@ public final class DungeonSavedData extends SavedData {
     private boolean sessionOccupied;
     private boolean spawnRoomInitialized;
     private boolean spawnCoreInitialized;
+    private int spawnTemplateVersion;
     private final Set<UUID> activePlayers = new HashSet<>();
     private final Map<Long, Long> cellSessionStamps = new HashMap<>();
     private final Map<Long, Long> cellHeights = new HashMap<>();
@@ -91,12 +94,13 @@ public final class DungeonSavedData extends SavedData {
     public record DepthProgress(int level, int points, double traveledBlocks) { }
 
     public DungeonSavedData() {
-        this(false, 0L, ThreadLocalRandom.current().nextLong(), false, false, false, Set.of(), Map.of(), Map.of(), Map.of(),
+        this(false, 0L, ThreadLocalRandom.current().nextLong(), false, false, false, 0, Set.of(), Map.of(), Map.of(), Map.of(),
                 Map.of(), Map.of(), Map.of(), Map.of(), false);
     }
 
     private DungeonSavedData(boolean platform, long id, long seed, boolean occupied, boolean spawnRoom, boolean spawnCore,
-                             java.util.Collection<UUID> players, Map<Long, Long> stamps, Map<Long, Long> heights,
+                             int spawnTemplateVersion, java.util.Collection<UUID> players,
+                             Map<Long, Long> stamps, Map<Long, Long> heights,
                              Map<String, ReturnLocation> locations, Map<String, Integer> depths,
                              Map<String, Integer> points, Map<String, Double> travel,
                              Map<String, Double> multipliers, boolean legacyGenerated) {
@@ -106,6 +110,7 @@ public final class DungeonSavedData extends SavedData {
         sessionOccupied = occupied;
         spawnRoomInitialized = spawnRoom;
         spawnCoreInitialized = spawnCore;
+        this.spawnTemplateVersion = Math.max(0, spawnTemplateVersion);
         if (players != null) activePlayers.addAll(players);
         if (stamps != null) cellSessionStamps.putAll(stamps);
         if (heights != null) heights.forEach((key, value) -> cellHeights.put(key, Math.max(9L, Math.min(27L, value))));
@@ -141,6 +146,15 @@ public final class DungeonSavedData extends SavedData {
     public boolean isSessionOccupied() { return sessionOccupied; }
     public boolean isSpawnRoomInitialized() { return spawnCoreInitialized; }
     public boolean isLegacySpawnRoomInitialized() { return spawnRoomInitialized; }
+    public int spawnTemplateVersion() { return spawnTemplateVersion; }
+    public boolean isSpawnTemplateV2() { return spawnTemplateVersion >= 2; }
+    public void markSpawnTemplateVersion(int version) {
+        int safeVersion = Math.max(0, version);
+        if (spawnTemplateVersion != safeVersion) {
+            spawnTemplateVersion = safeVersion;
+            setDirty();
+        }
+    }
     public void markSpawnRoomInitialized() {
         if (!spawnRoomInitialized || !spawnCoreInitialized) {
             spawnRoomInitialized = true;

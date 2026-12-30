@@ -25,14 +25,14 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Persistent 500-block Safe Area network. Placement waits until the owner uploads safe_area.nbt. */
+/** Persistent 500-block Safe Area network using a 27x9x27 owner-authored template. */
 public final class DungeonSafeAreaService {
     public static final int GRID_SPACING = 500;
     public static final int GENERATION_RADIUS = 128;
     public static final int CAMPFIRE_RANGE = 6;
     public static final int RECOVERY_INTERVAL_TICKS = 200;
     public static final Identifier SAFE_AREA_TEMPLATE_ID =
-            Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon/27x9x27/27x9x27_building_safearea");
+            Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dungeon/27x9x27/27x9x27_building_safearea1");
     private static final Map<UUID, Long> NEXT_RECOVERY_TICK = new HashMap<>();
 
     private DungeonSafeAreaService() { }
@@ -88,7 +88,7 @@ public final class DungeonSafeAreaService {
 
     private static void tryGenerateNearby(ServerLevel level, ServerPlayer player) {
         Optional<StructureTemplate> optional = level.getServer().getStructureTemplateManager().get(SAFE_AREA_TEMPLATE_ID);
-        if (optional.isEmpty()) return; // Owner-authored NBT has not been uploaded yet.
+        if (optional.isEmpty()) return;
         StructureTemplate template = optional.get();
         Vec3i size = template.getSize();
         if (size.getX() != 27 || size.getY() != 9 || size.getZ() != 27) {
@@ -100,11 +100,20 @@ public final class DungeonSafeAreaService {
         DungeonSafeAreaSavedData saved = DungeonSafeAreaSavedData.get(level);
         for (int gridX = baseGridX - 1; gridX <= baseGridX + 1; gridX++) {
             for (int gridZ = baseGridZ - 1; gridZ <= baseGridZ + 1; gridZ++) {
-                if ((gridX == 0 && gridZ == 0) || saved.hasArea(gridX, gridZ)) continue;
+                if (gridX == 0 && gridZ == 0) continue;
                 BlockPos origin = gridOrigin(gridX, gridZ);
                 double dx = player.getX() - (origin.getX() + size.getX() * 0.5D);
                 double dz = player.getZ() - (origin.getZ() + size.getZ() * 0.5D);
                 if (dx * dx + dz * dz > (double) GENERATION_RADIUS * GENERATION_RADIUS) continue;
+                if (saved.hasArea(gridX, gridZ)) {
+                    // Existing Safe Areas survive resets; make sure their adjacent 9x9 cells are rebuilt too.
+                    DungeonGenerationQueue.enqueueSafeAreaSurroundings(level, gridX, gridZ);
+                    continue;
+                }
+                if (!isTemplateAlignedToGrid(origin, size)) {
+                    ArcaneVault.LOGGER.warn("Skipping misaligned UnboundDungeon Safe Area at {} with size {}", origin, size);
+                    continue;
+                }
                 if (!allTemplateChunksLoaded(level, origin, size)) continue;
                 StructurePlaceSettings settings = new StructurePlaceSettings().setIgnoreEntities(true);
                 if (!template.placeInWorld(level, origin, origin, settings, level.getRandom(), 2)) continue;
@@ -120,6 +129,7 @@ public final class DungeonSafeAreaService {
                         trapdoors, campfires, exits, copperChests, oxidizedCopperChests);
                 if (saved.addArea(gridX, gridZ, record)) {
                     stampProtectedCells(level, origin, size);
+                    DungeonGenerationQueue.enqueueSafeAreaSurroundings(level, gridX, gridZ);
                     ArcaneVault.LOGGER.info("Generated persistent UnboundDungeon Safe Area at grid ({}, {}). "
                             + "Trapdoors={}, campfires={}, exits={}, copper chests={}, oxidized chests={}",
                             gridX, gridZ, trapdoors.size(), campfires.size(), exits.size(),
@@ -127,6 +137,17 @@ public final class DungeonSafeAreaService {
                 }
             }
         }
+    }
+
+    private static boolean isTemplateAlignedToGrid(BlockPos origin, Vec3i size) {
+        return origin != null && size != null && origin.getY() == DungeonGenerator.GRID_ORIGIN.getY()
+                && size.getX() == 27 && size.getY() == 9 && size.getZ() == 27
+                && Math.floorMod(origin.getX() - DungeonGenerator.GRID_ORIGIN.getX() + 4, DungeonGenerator.CELL_SIZE) == 0
+                && Math.floorMod(origin.getZ() - DungeonGenerator.GRID_ORIGIN.getZ() + 4, DungeonGenerator.CELL_SIZE) == 0;
+    }
+
+    static boolean isTemplateAlignedToGridForGameTest(BlockPos origin, Vec3i size) {
+        return isTemplateAlignedToGrid(origin, size);
     }
 
     private static boolean allTemplateChunksLoaded(ServerLevel level, BlockPos origin, Vec3i size) {
@@ -153,6 +174,7 @@ public final class DungeonSafeAreaService {
             if (state.is(Blocks.CRYING_OBSIDIAN)) exits.add(pos.asLong());
             String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
             if (path.equals("waxed_copper_chest")) copperChests.add(pos.asLong());
+            else if (path.equals("waxed_oxidized_copper_chest")) oxidizedCopperChests.add(pos.asLong());
         }
     }
 
@@ -198,6 +220,7 @@ public final class DungeonSafeAreaService {
         if (state.is(Blocks.CAMPFIRE) || state.is(Blocks.SOUL_CAMPFIRE)) saved.addCampfire(pos);
         String path = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
         if (path.equals("waxed_copper_chest")) saved.addCopperChest(pos, false);
+        else if (path.equals("waxed_oxidized_copper_chest")) saved.addCopperChest(pos, true);
     }
 
     public static boolean isInsideSafeArea(Level level, BlockPos pos) {

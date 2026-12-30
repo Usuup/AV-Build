@@ -242,6 +242,36 @@ public final class DungeonGenerationQueue {
         return best;
     }
 
+    static int enqueueSafeAreaSurroundings(ServerLevel level, int gridX, int gridZ) {
+        if (level == null) return 0;
+        BlockPos areaOrigin = DungeonSafeAreaService.gridOrigin(gridX, gridZ);
+        int minCellX = Math.floorDiv(areaOrigin.getX() - GRID_ORIGIN.getX() + 4, DungeonGenerator.CELL_SIZE);
+        int minCellZ = Math.floorDiv(areaOrigin.getZ() - GRID_ORIGIN.getZ() + 4, DungeonGenerator.CELL_SIZE);
+        int maxCellX = Math.floorDiv(areaOrigin.getX() + 26 - GRID_ORIGIN.getX() + 4, DungeonGenerator.CELL_SIZE);
+        int maxCellZ = Math.floorDiv(areaOrigin.getZ() + 26 - GRID_ORIGIN.getZ() + 4, DungeonGenerator.CELL_SIZE);
+        int firstGroupX = Math.floorDiv(minCellX - 1, 2) * 2;
+        int lastGroupX = Math.floorDiv(maxCellX + 1, 2) * 2;
+        int firstGroupZ = Math.floorDiv(minCellZ - 1, 2) * 2;
+        int lastGroupZ = Math.floorDiv(maxCellZ + 1, 2) * 2;
+        int enqueued = 0;
+        for (int groupX = firstGroupX; groupX <= lastGroupX; groupX += 2) {
+            for (int groupZ = firstGroupZ; groupZ <= lastGroupZ; groupZ += 2) {
+                boolean hasOpenCell = false;
+                for (int dx = 0; dx < 2; dx++) for (int dz = 0; dz < 2; dz++) {
+                    if (!DungeonSafeAreaService.isGridCellProtected(level, groupX + dx, groupZ + dz)) {
+                        hasOpenCell = true;
+                    }
+                }
+                if (hasOpenCell && enqueue(level, groupX, groupZ, true)) enqueued++;
+            }
+        }
+        return enqueued;
+    }
+
+    static int enqueueSafeAreaSurroundingsForGameTest(ServerLevel level, int gridX, int gridZ) {
+        return enqueueSafeAreaSurroundings(level, gridX, gridZ);
+    }
+
     static Set<Long> cancelForResetAndGetCells(ServerLevel level) {
         QueueState queue = state(level);
         DungeonSavedData saved = DungeonSavedData.get(level);

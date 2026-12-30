@@ -37,7 +37,7 @@ public final class DungeonGenerator {
     public static final int CELL_SIZE = 9;
     public static final int ROOM_HEIGHT = 9;
     public static final int LARGE_SIZE = 18;
-    public static final float LARGE_ROOM_CHANCE = 0.08F;
+    public static final float LARGE_ROOM_CHANCE = 0.02F;
     private static final long MOB_SPAWN_SALT = 0x4D4F42535041574EL;
     public static final BlockPos GRID_ORIGIN = new BlockPos(0, 63, 0);
     private static final long GRID_SALT = 0x415243414E45564CL;
@@ -45,6 +45,7 @@ public final class DungeonGenerator {
     private static final int LOOT_POSITIONS_PER_STEP = LARGE_SIZE * LARGE_SIZE * ROOM_HEIGHT;
     private static final int ENTITY_DISCARDS_PER_STEP = 64;
     private static final int MAX_SAFE_BOOK_ENCHANTMENT_LEVEL = 255;
+    private static final int SPAWN_TEMPLATE_VERSION = 2;
     private static final TagKey<Enchantment> QUEST_GATED_ENCHANTMENTS = TagKey.create(
             Registries.ENCHANTMENT, Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "quest_gated"));
     private static final TagKey<Enchantment> DUNGEON_LOOT_COMMON = TagKey.create(
@@ -62,9 +63,9 @@ public final class DungeonGenerator {
 
     private record RoomOption(String path, int weight) { }
     private enum BookTarget { ARMOR, WEAPON, RANGED }
-    // Small-category weights total 92%; large groups retain the separate 8% chance.
+    // Weights are normalized across the 98% small-room share; the remaining 2% selects a Large Room group.
     private static final List<RoomOption> SMALL_ROOMS = List.of(
-            new RoomOption("land", 35), new RoomOption("building", 55), new RoomOption("decoration", 2)
+            new RoomOption("land", 40), new RoomOption("building", 58), new RoomOption("tree", 5)
     );
     private static final List<RoomOption> LARGE_ROOMS = List.of(
             new RoomOption("area", 1), new RoomOption("building", 1)
@@ -313,21 +314,35 @@ public final class DungeonGenerator {
         return pos.getY() >= GRID_ORIGIN.getY() && pos.getY() < GRID_ORIGIN.getY() + ROOM_HEIGHT
                 && pos.getX() >= -13 && pos.getX() <= 13 && pos.getZ() >= -13 && pos.getZ() <= 13;
     }
-    /** Places a permanent 3x3 core of authored Normal Rooms around the Dungeon origin. */
+    private static void clearSpawnFootprint(ServerLevel level, BlockPos origin) {
+        for (int x = 0; x < 27; x++) for (int y = 0; y < ROOM_HEIGHT; y++) for (int z = 0; z < 27; z++) {
+            BlockPos pos = origin.offset(x, y, z);
+            if (level.getBlockState(pos).isAir()) continue;
+            BlockEntity blockEntity = level.getBlockEntity(pos);
+            if (blockEntity instanceof Container container) clearContainerContents(container);
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 2);
+        }
+    }
+
+    /** Places or upgrades the permanent owner-authored 27x9x27 Spawn template. */
     public static boolean ensureStaticSpawnRoom(ServerLevel level) {
         DungeonSavedData saved = DungeonSavedData.get(level);
         BlockPos spawnOrigin = new BlockPos(-13, GRID_ORIGIN.getY(), -13);
-        if (saved.isSpawnRoomInitialized()) {
+        if (saved.isSpawnRoomInitialized() && saved.isSpawnTemplateV2()) {
             sanitizeRoomFootprint(level, spawnOrigin, 27, ROOM_HEIGHT, 27);
             return true;
         }
         StructureTemplate template = level.getServer().getStructureTemplateManager()
-                .get(roomId("27x9x27", "27x9x27_building_spawn")).orElse(null);
+                .get(roomId("27x9x27", "27x9x27_building_spawn1")).orElse(null);
         if (template == null || template.getSize().getX() != 27 || template.getSize().getY() != 9
                 || template.getSize().getZ() != 27 || !allTemplateChunksLoaded(level, spawnOrigin, 27, 27)) return false;
+        if (saved.isSpawnRoomInitialized() || saved.isLegacySpawnRoomInitialized()) {
+            clearSpawnFootprint(level, spawnOrigin);
+        }
         if (!template.placeInWorld(level, spawnOrigin, spawnOrigin,
                 new StructurePlaceSettings().setIgnoreEntities(true), level.getRandom(), 2)) return false;
         saved.markSpawnRoomInitialized();
+        saved.markSpawnTemplateVersion(SPAWN_TEMPLATE_VERSION);
         sanitizeRoomFootprint(level, spawnOrigin, 27, ROOM_HEIGHT, 27);
         return true;
     }
@@ -346,7 +361,7 @@ public final class DungeonGenerator {
 
     static boolean placeStaticSpawnRoomAtForGameTest(ServerLevel level, BlockPos origin) {
         StructureTemplate template = level.getServer().getStructureTemplateManager()
-                .get(roomId("27x9x27", "27x9x27_building_spawn")).orElse(null);
+                .get(roomId("27x9x27", "27x9x27_building_spawn1")).orElse(null);
         if (template == null || template.getSize().getX() != 27 || template.getSize().getY() != 9
                 || template.getSize().getZ() != 27) return false;
         return template.placeInWorld(level, origin, origin,
@@ -397,16 +412,16 @@ public final class DungeonGenerator {
             case "land" -> List.of("9x9x9_land_deepslate1", "9x9x9_land_deepslate2", "9x9x9_land_deepslate3");
             case "building" -> List.of("9x9x9_building_arch1", "9x9x9_building_house1",
                     "9x9x9_building_pillar1", "9x9x9_building_supply1", "9x9x9_building_supply2",
-                    "9x9x9_building_supply3", "9x27x9_building_tower1", "9x9x9_building_well");
-            case "decoration" -> List.of("9x9x9_decoration_tree");
+                    "9x9x9_building_supply3", "9x27x9_building_tower1", "9x9x9_building_well1");
+            case "tree" -> List.of("9x9x9_tree_tree1");
             default -> List.of();
         };
     }
 
     private static List<String> largeRoomVariants(String category) {
         return switch (category) {
-            case "area" -> List.of("18x9x18_area_meeting");
-            case "building" -> List.of("18x9x18_building_execution", "18x9x18_building_market");
+            case "area" -> List.of("18x9x18_area_meeting1");
+            case "building" -> List.of("18x9x18_building_execution1", "18x9x18_building_market1");
             default -> List.of();
         };
     }
@@ -766,7 +781,8 @@ public final class DungeonGenerator {
     static double smallRoomVariantChancePercentForGameTest(String roomName) {
         for (RoomOption category : SMALL_ROOMS) {
             List<String> variants = smallRoomVariants(category.path());
-            if (category.weight() > 0 && variants.contains(roomName)) return category.weight() / (double) variants.size();
+            if (category.weight() > 0 && variants.contains(roomName))
+                return roomChancePercentForGameTest(category.path()) / (double) variants.size();
         }
         return 0.0D;
     }
@@ -781,7 +797,9 @@ public final class DungeonGenerator {
         return 0.0D;
     }
     static int roomChancePercentForGameTest(String roomName) {
-        for (RoomOption option : SMALL_ROOMS) if (option.path().equals(roomName)) return option.weight();
+        int total = SMALL_ROOMS.stream().mapToInt(RoomOption::weight).sum();
+        for (RoomOption option : SMALL_ROOMS) if (option.path().equals(roomName))
+            return Math.round((100.0F - LARGE_ROOM_CHANCE * 100.0F) * option.weight() / total);
         return -1;
     }
     static int largeRoomChancePercentForGameTest(String category) {
@@ -791,7 +809,9 @@ public final class DungeonGenerator {
         return -1;
     }
     static int totalRoomChancePercentForGameTest() {
-        return SMALL_ROOMS.stream().mapToInt(RoomOption::weight).sum()
-                + Math.round(LARGE_ROOM_CHANCE * 100.0F);
+        int total = SMALL_ROOMS.stream().mapToInt(RoomOption::weight).sum();
+        int smallTotal = SMALL_ROOMS.stream().mapToInt(option ->
+                Math.round((100.0F - LARGE_ROOM_CHANCE * 100.0F) * option.weight() / total)).sum();
+        return smallTotal + Math.round(LARGE_ROOM_CHANCE * 100.0F);
     }
 }

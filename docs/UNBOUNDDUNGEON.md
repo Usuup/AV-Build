@@ -4,7 +4,7 @@
 **Project:** ArcaneVault 3.0.0  
 **Target branch:** `develop/3.0.0`  
 **Stable branch:** `stable/2.9.0` must remain untouched.  
-**Scope:** This document is the canonical specification for UnboundDungeon. It records existing approved behavior and every new decision approved in the design discussion. It is not evidence that the newly specified behavior has already been implemented.
+**Scope:** This document is the canonical specification for UnboundDungeon. Section 51 records the current 3.1.0-A2 implementation decisions and supersedes older conflicting room-pool, Darkness, and NBT naming notes.
 
 ## 1. Existing room generation — preserve
 
@@ -241,7 +241,7 @@ Mobs removed during Dungeon chunk clearing are not considered killed and must no
 
 ### 8.1 Darkness
 
-Apply the vanilla Darkness effect once when a player enters the Dungeon, using a long-lived duration. Do not periodically refresh/reapply it; Darkness remains active without the recurring system refresh/pulse. Remove the Dungeon-applied effect when the player leaves or disconnects from the Dungeon. Do not refresh or apply Blindness. Preserve the existing green Dungeon fog.
+Apply Darkness for 10 seconds and refresh it every 5 seconds while the player remains inside the Dungeon. Stop refreshing when the player leaves or disconnects; let the active pulse expire naturally. Do not use Blindness. Preserve the existing green Dungeon fog.
 
 ### 8.2 Mob nameplate visibility
 
@@ -1020,7 +1020,7 @@ Before implementation is declared complete, automated and runtime tests must ver
 - Cap generated Mob Level at 50. Trait selection uses progressive relative weights by Depth while preserving the Rarity-based number of Traits.
 - Fix container quality rounding so high Loot Scores can reach quality index 5 and generate Netherite equipment.
 - Add a full carried-inventory and equipped-slot audit during the 30-second entry Checking phase and throughout the Dungeon run. Apply Depth-based material/enchantment effectiveness limits without deleting, damaging, or permanently rewriting player items.
-- Keep Darkness active with one long-lived application per entry; disable the periodic system refresh/pulse. Keep green fog unchanged.
+- Keep the 10-second Darkness pulse and 5-second refresh interval; do not replace it with Blindness. Keep green fog unchanged.
 - Verification: both AV-Build Build profiles and both release/test-100 GameTest profiles must pass before treating A75 as stable.
 
 
@@ -1064,7 +1064,7 @@ Before implementation is declared complete, automated and runtime tests must ver
 - Dungeon fog remains dark green (RGB 0.035, 0.105, 0.065) and is exclusive to arcanevault:dungeon.
 - Environmental fog begins at 5 blocks; environmental, render-distance, sky, and cloud fog end at 80 blocks.
 - Dimension ambient_light is set to 0.02 to deepen the base darkness without replacing normal block-light contrast.
-- Darkness continues to be applied once on entry with a long-lived duration; no periodic pulse or reapplication is introduced.
+- Darkness uses a 10-second pulse refreshed every 5 seconds while inside the Dungeon; no Blindness effect is applied.
 - GameTests inspect the actual registered Dungeon DimensionType ambient light and the shared fog constants so the dimension resource and client rendering profile remain aligned.
 
 
@@ -1251,3 +1251,43 @@ Before implementation is declared complete, automated and runtime tests must ver
 - The label does not occupy the block above the chest, so lid clearance remains open. Existing per-player recovery storage and saved chest position are unchanged.
 - Ender Chest integration is deliberately not generated or substituted; its authored NBT is still awaited from the user.
 - GameTest verifies facing, front/head clearance, single label presence, and retained recovery-chest identity.
+
+
+## 50. A100 — Endless time scaling, repeatable Traits, and Dungeon mob nameplates
+
+- Each player's run begins after Checking completes. Difficulty Stage 1 lasts the first ten minutes; every completed ten-minute interval advances one stage and adds two encounter levels to newly spawned mobs. The bonus is added to that player's current Depth and is isolated per player.
+- Existing kill-based Depth progression remains intact. Time progression does not award Depth Points and does not reintroduce distance-based progression.
+- Mob level is no longer clamped at 50. Numeric storage remains a signed integer and Minecraft attributes remain bounded to avoid non-finite/invalid game attributes. Rarity probabilities use the final endgame weight row after the last authored rarity band.
+- Mythic Trait count increases by one per 50 mob levels. Trait selection is with replacement; duplicate instances are persisted as counts rather than duplicate scoreboard tags. Repeated stacks scale stats/effects with diminishing returns where appropriate, and are included in kill rewards and the visible variant name/tooltip.
+- Mob nameplates are drawn by a client-side renderer in the same style as the Named Loot / Ground Item Clumps labels: camera-facing, full-bright, translucent background, 64-block range, and OUTLINE raycast. A wall between the viewer's eyes and mob center hides the label; clear line of sight shows it. Vanilla custom-name rendering is disabled to avoid duplicate labels.
+
+
+## 51. 3.1.0-A2 — Open room field, template migration, and NBT conventions
+
+This section is authoritative for A2 and supersedes the older room-weight table in Section 1 and any earlier filename/atmosphere notes that conflict with it.
+
+### 51.1 Open room distribution
+
+- UnboundDungeon is no longer designed as a continuously enclosed corridor dungeon. Use a more open field of land, building, and tree structures.
+- Small-room category weights are land 40, building 58, and tree 5; they are normalized across the 98% small-room share. Expected overall category shares are approximately land 38%, building 55%, and tree 5%.
+- Large 18×9×18 groups remain available at a reduced 2% combined chance (area 1%, building 1%).
+- Tree is a first-class category, not decoration. Keep building common while allowing land and tree structures to appear more frequently than before.
+
+### 51.2 NBT filename convention and The Stranger assets
+
+- Every UnboundDungeon NBT filename follows numxnumxnum_type_nameNumber.nbt; the three dimensions must match the template's actual X×Y×Z dimensions.
+- Filename normalization is path-only: do not rewrite the binary NBT payloads as part of this naming change.
+- 27x9x27_building_pilar1.nbt and 90x45x90_land_forest1.nbt remain reserved for The Stranger. They are not regular room-pool entries and must not be deleted.
+
+### 51.3 Spawn migration and Safe Area grid
+
+- The permanent Spawn uses the owner-authored 27x9x27_building_spawn1.nbt template. Persist a template version so A1 worlds that already set spawn_core_initialized receive the new Spawn exactly once.
+- A regular Safe Area is exactly 27×9×27: three 9×9×9 cells along X, one cell high, and three cells along Z. Its origin must align to the 9-block grid and remain on the Dungeon room floor Y.
+- When a Safe Area is first created or revisited, prioritize its eight surrounding 2×2 room groups. Generate the adjacent 9×9 cells so the Safe Area does not sit beside an empty void ring.
+- Safe Area records and player-built content remain persistent; Dungeon reset must skip the Safe Area footprint.
+
+### 51.4 Nameplates and atmosphere
+
+- The custom Dungeon nameplate is the only nameplate for managed Dungeon mobs. Suppress the vanilla entity-name label even while the crosshair targets the mob; do not change vanilla name labels in the Overworld.
+- Raise the custom nameplate slightly so the HP/armor row clears the mob's head.
+- Keep Darkness: 10-second duration, refreshed every 5 seconds while inside the Dungeon. Never switch this behavior to Blindness.
