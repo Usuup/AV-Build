@@ -414,15 +414,16 @@ public final class DungeonGameTests {
         BlockPos origin = DungeonGenerator.cellOrigin(DungeonGenerator.GRID_ORIGIN, groupX, groupZ);
         DungeonGenerator.GroupBuilder builder =
                 DungeonGenerator.createGroupBuilder(level, groupX, groupZ, state.sessionId());
-        helper.assertTrue(!builder.step(), "The first builder step must finish the initial entity sweep only.");
+        helper.assertTrue(!builder.step() && builder.phaseName().equals("CLEAR_BLOCKS"),
+                "The first builder step must finish the initial entity sweep.");
         ItemEntity lateDrop = new ItemEntity(level, origin.getX() + 4.5D, 64.0D,
                 origin.getZ() + 4.5D, new ItemStack(Items.COBBLESTONE));
         level.addFreshEntity(lateDrop);
-        runBuilder(helper, builder, () -> {
-            helper.assertTrue(!lateDrop.isAlive(),
-                    "ItemEntity objects created after the initial sweep must be removed before template selection.");
-            helper.succeed();
-        });
+        helper.assertTrue(!builder.step() && builder.phaseName().equals("CLEAR_DROPPED_ENTITIES"),
+                "The old block volume must be cleared before the late-drop sweep.");
+        helper.assertTrue(!builder.step() && builder.phaseName().equals("SELECT") && !lateDrop.isAlive(),
+                "ItemEntity objects created after the initial sweep must be removed before template selection.");
+        helper.succeed();
     }
 
     @GameTest
@@ -509,12 +510,16 @@ public final class DungeonGameTests {
         level.setBlock(oldChest.offset(0, 0, -1), Blocks.BEDROCK.defaultBlockState(), 3);
         DungeonGenerator.GroupBuilder builder =
                 DungeonGenerator.createGroupBuilder(level, groupX, groupZ, state.sessionId());
-        runBuilder(helper, builder, () -> {
-            helper.assertTrue(!level.getBlockState(oldChest).is(Blocks.CHEST)
-                            && !level.getBlockState(oldChest.offset(0, 0, -1)).is(Blocks.BEDROCK),
-                    "Old container blocks and player-placed blocks must be cleared at the runtime GRID_ORIGIN offset.");
-            helper.succeed();
-        });
+        helper.assertTrue(!builder.step() && builder.phaseName().equals("CLEAR_BLOCKS"),
+                "The initial entity-clear phase must complete first.");
+        helper.assertTrue(!builder.step() && builder.phaseName().equals("CLEAR_DROPPED_ENTITIES"),
+                "The old room blocks must be removed before the drop-cleanup phase.");
+        helper.assertTrue(!builder.step() && builder.phaseName().equals("SELECT"),
+                "The late-drop cleanup phase must finish before room selection.");
+        helper.assertTrue(!level.getBlockState(oldChest).is(Blocks.CHEST)
+                        && !level.getBlockState(oldChest.offset(0, 0, -1)).is(Blocks.BEDROCK),
+                "Old container blocks and player-placed blocks must be cleared at the runtime GRID_ORIGIN offset.");
+        helper.succeed();
     }
 
     @GameTest
@@ -758,7 +763,7 @@ public final class DungeonGameTests {
         level.addFreshEntity(existingSafeAreaItem);
         level.addFreshEntity(lateDrop);
 
-        BlockPos movedIntoSafeArea = safeOrigin.offset(12, 1, 12);
+        BlockPos movedIntoSafeArea = safeOrigin.offset(26, 1, 13);
         boolean cleared = DungeonResetService.clearCellForGameTest(level, 2, 0,
                 () -> lateDrop.setPos(movedIntoSafeArea.getX() + 0.5D,
                         movedIntoSafeArea.getY(), movedIntoSafeArea.getZ() + 0.5D));
