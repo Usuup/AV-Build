@@ -179,6 +179,9 @@ public final class DungeonGameTests {
         DungeonSpawnRuleManager.SpawnRule market = DungeonSpawnRuleManager.get(level, "18x9x18_building_market1");
         helper.assertTrue(DungeonSpawnRuleManager.ruleCountForGameTest(level) >= 32,
                 "Every regular generator NBT must have its own JSON spawn rule.");
+        List<String> cachedLandVariants = DungeonSpawnRuleManager.templatesForCategory(level, "land", 9, 9);
+        helper.assertTrue(cachedLandVariants == DungeonSpawnRuleManager.templatesForCategory(level, "land", 9, 9),
+                "Category and footprint lookups must reuse the cached immutable variant list.");
         helper.assertTrue(grass != null && grass.category().equals("land")
                         && grass.weight() == 4 && grass.minDepth() == 1
                         && grass.allowsSpace(new Vec3i(9, 9, 9)) && grass.allowsDepth(1),
@@ -402,6 +405,26 @@ public final class DungeonGameTests {
         helper.succeed();
     }
 
+    @GameTest(maxTicks = 1200)
+    public void dungeonGroupBuilderRemovesItemDropsCreatedAfterInitialEntitySweep(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        int groupX = 20, groupZ = 20;
+        loadGroupChunks(level, groupX, groupZ);
+        DungeonSavedData state = DungeonSavedData.get(level);
+        BlockPos origin = DungeonGenerator.cellOrigin(DungeonGenerator.GRID_ORIGIN, groupX, groupZ);
+        DungeonGenerator.GroupBuilder builder =
+                DungeonGenerator.createGroupBuilder(level, groupX, groupZ, state.sessionId());
+        helper.assertTrue(!builder.step(), "The first builder step must finish the initial entity sweep only.");
+        ItemEntity lateDrop = new ItemEntity(level, origin.getX() + 4.5D, 64.0D,
+                origin.getZ() + 4.5D, new ItemStack(Items.COBBLESTONE));
+        level.addFreshEntity(lateDrop);
+        runBuilder(helper, builder, () -> {
+            helper.assertTrue(!lateDrop.isAlive(),
+                    "ItemEntity objects created after the initial sweep must be removed before template selection.");
+            helper.succeed();
+        });
+    }
+
     @GameTest
     public void dungeonContainersReceiveWeightedBooksAndIndependentKarsha(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
@@ -523,10 +546,11 @@ public final class DungeonGameTests {
                         && DungeonGenerationQueue.hasPendingForGameTest(level, 200, -400),
                 "Packed group keys must deduplicate repeated discoveries while allowing priority promotion.");
 
-        helper.assertTrue(DungeonGenerationQueue.groupWithinPlayerRadiusForGameTest(12, 0, 0, 0),
-                "A group whose complete chunk footprint is within twenty chunks must be eligible.");
-        helper.assertTrue(!DungeonGenerationQueue.groupWithinPlayerRadiusForGameTest(42, 0, 0, 0),
-                "A group extending beyond the twenty-chunk radius must be rejected.");
+        helper.assertTrue(DungeonGenerationQueue.PLAYER_RADIUS_CHUNKS == 6
+                        && DungeonGenerationQueue.groupWithinPlayerRadiusForGameTest(10, 0, 0, 0),
+                "Pre-generation must remain bounded to the configured six-chunk radius.");
+        helper.assertTrue(!DungeonGenerationQueue.groupWithinPlayerRadiusForGameTest(12, 0, 0, 0),
+                "A group extending beyond the six-chunk radius must be rejected.");
 
         state.stampCell(4, 6);
         state.stampCell(5, 6);
@@ -713,6 +737,32 @@ public final class DungeonGameTests {
         DungeonResetService.discardChunkEntitiesForGameTest(level, chunkX, chunkZ);
         helper.assertTrue(!drop.isAlive() && !fallenDrop.isAlive(),
                 "Loose drops, including Soul Lanterns that fell below the room, must be discarded throughout the chunk column.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void dungeonResetRemovesNewDropsThatMoveIntoSafeAreaButPreservesExistingItems(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        loadGroupChunks(level, 2, 0);
+        BlockPos safeOrigin = DungeonSafeAreaService.gridOriginForGameTest(0, 0);
+        DungeonSafeAreaService.recordAreaForGameTest(level, 0, 0, safeOrigin, new Vec3i(27, 9, 27),
+                List.of(), List.of(), List.of());
+
+        BlockPos existingPos = safeOrigin.offset(13, 1, 13);
+        BlockPos outsidePos = safeOrigin.offset(27, 1, 13);
+        ItemEntity existingSafeAreaItem = new ItemEntity(level, existingPos.getX() + 0.5D,
+                existingPos.getY(), existingPos.getZ() + 0.5D, new ItemStack(Items.DIAMOND));
+        ItemEntity lateDrop = new ItemEntity(level, outsidePos.getX() + 0.5D,
+                outsidePos.getY(), outsidePos.getZ() + 0.5D, new ItemStack(Items.EMERALD));
+        level.addFreshEntity(existingSafeAreaItem);
+        level.addFreshEntity(lateDrop);
+
+        BlockPos movedIntoSafeArea = safeOrigin.offset(12, 1, 12);
+        boolean cleared = DungeonResetService.clearCellForGameTest(level, 2, 0,
+                () -> lateDrop.setPos(movedIntoSafeArea.getX() + 0.5D,
+                        movedIntoSafeArea.getY(), movedIntoSafeArea.getZ() + 0.5D));
+        helper.assertTrue(cleared && existingSafeAreaItem.isAlive() && !lateDrop.isAlive(),
+                "Reset must preserve entities present in Safe Area before clearing, but remove new drops that enter it afterward.");
         helper.succeed();
     }
 
