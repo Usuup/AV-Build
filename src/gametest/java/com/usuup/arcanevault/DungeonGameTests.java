@@ -263,7 +263,7 @@ public final class DungeonGameTests {
             helper.assertTrue(Math.abs(chanceTotal - DungeonGenerator.largeRoomChancePercentForGameTest(category)) < 0.000001D,
                     "Large-room variants must preserve the category chance for " + category);
         }
-        helper.assertTrue(DungeonGenerator.largeRoomVariantsForGameTest("building").contains("18x9x18_building_market"),
+        helper.assertTrue(DungeonGenerator.largeRoomVariantsForGameTest("building").contains("18x9x18_building_market1"),
                 "Market must remain available as a building-category variant.");
         helper.succeed();
     }
