@@ -391,7 +391,7 @@ jobs:
           print(f"Validated {len(rules)} JSON-driven dungeon templates.")
           PY
           test -s src/main/resources/data/arcanevault/structure/dungeon/9x9x9/9x9x9_decoration_tree1.nbt
-          test ! -e src/main/resources/data/arcanevault/structure/dungeon/9x9x9/9x9x9_decoration_tree1.nbt
+          test ! -e src/main/resources/data/arcanevault/structure/dungeon/9x9x9/9x9x9_tree_tree1.nbt
           for room in 27x9x27_building_pilar1 27x9x27_building_safearea1 27x9x27_building_spawn1; do
             test -s "src/main/resources/data/arcanevault/structure/dungeon/27x9x27/${room}.nbt"
           done
