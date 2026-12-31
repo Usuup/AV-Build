@@ -2,8 +2,8 @@
   "description": {
     "translate": "enchantment.arcanevault.strike"
   },
-  "supported_items": "#minecraft:enchantable/sword",
-  "primary_items": "#minecraft:enchantable/sword",
+  "supported_items": "#minecraft:swords",
+  "primary_items": "#minecraft:swords",
   "weight": 3,
   "max_level": 1,
   "min_cost": {

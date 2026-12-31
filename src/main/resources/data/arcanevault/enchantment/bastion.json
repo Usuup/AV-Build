@@ -2,8 +2,8 @@
   "description": {
     "translate": "enchantment.arcanevault.bastion"
   },
-  "supported_items": "minecraft:enchantable/armor",
-  "primary_items": "minecraft:enchantable/armor",
+  "supported_items": "#minecraft:enchantable/armor",
+  "primary_items": "#minecraft:enchantable/armor",
   "weight": 3,
   "max_level": 5,
   "min_cost": {

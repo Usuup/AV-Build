@@ -2,8 +2,8 @@
   "description": {
     "translate": "enchantment.arcanevault.quarry"
   },
-  "supported_items": "minecraft:enchantable/mining",
-  "primary_items": "minecraft:enchantable/mining",
+  "supported_items": "#minecraft:enchantable/mining",
+  "primary_items": "#minecraft:enchantable/mining",
   "weight": 10,
   "max_level": 3,
   "min_cost": {
