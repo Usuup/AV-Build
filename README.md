@@ -35,7 +35,7 @@ Legacy source for retired systems may remain in the repository as archive/refere
 - **Veinminer** — connected-ore mining with an appropriate tool.
 - **Harvester** — crop harvesting and replanting with an appropriate tool.
 - **Photosynthesis** — passive sunlight-based equipment repair and crop-growth support.
-- **Alveus repair** — Shift + right-click a vanilla Anvil while holding a damaged Leyline-enchanted item; repair consumes Leyline Bank XP.
+- **Alveus repair** — Shift + right-click a vanilla Anvil while holding a damaged Leyline-enchanted item; repair consumes Leyline Bank XP. The old Wellspring Vessel ID remains registered only for old-world compatibility; its progression service and crafting recipe are disabled.
 - **Ground Item Clumps** — reduces excessive item-entity clutter.
 
 ## Compatibility

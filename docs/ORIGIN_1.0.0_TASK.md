@@ -59,9 +59,9 @@ Enchantment acquisition and level progression should use vanilla enchanting, loo
 - [x] Replace README with the Origin 1.0.0 product definition and accurate feature list.
 - [x] Keep legacy Wellspring Vessel / Magnetism item registry IDs loadable for old saves while disabling their former progression services and loot/crafting acquisition routes.
 - [ ] Full source/resource/tag/loot/translation/GameTest dependency audit.
-- [ ] Add regression tests for Bastion cross-slot behavior and the disabled custom progression surface.
-- [ ] Sync the exact source snapshot to AV-Build and run release build + GameTests.
-- [ ] Inspect the produced JAR/profile/resources.
+- [x] Add and pass a Bastion cross-slot regression test; verify disabled progression through bootstrap, mixin, resource-pack, and GameTest entrypoint audits.
+- [x] Sync the exact source snapshot to AV-Build and run the release build + server GameTests (run #24, 109/109 required tests passed).
+- [x] Inspect the produced JAR metadata, excluded resource packs, enchantment data, and artifact contents.
 - [ ] Manual Minecraft playtest by the owner. CI success is not manual playtest.
 
 ## Verification rules
@@ -81,3 +81,15 @@ The first Origin 1.0.0 build compiled Java and GameTest sources, but the headles
 ### Build diagnosis — second CI attempt
 
 After restoring legacy item registry compatibility and removing the old item recipes, datapack loading succeeded. GameTests then exposed two obsolete Enchantment Upgrade tests that were still listed in the GameTest mod entrypoint after the custom upgrade system had been intentionally deactivated. The follow-up removes that obsolete entrypoint; the test source remains archived but is no longer executed as part of Origin.
+
+### Verification result — 2026-12-31
+
+- Origin source snapshot: `379e140a49a040d7979431af92517c6e1ab1fb5e`.
+- AV-Build branch: `ci/origin-1.0.0`.
+- AV-Build run: [#24 — Origin 1.0.0 Build + Server GameTests](https://github.com/Usuup/AV-Build/actions/runs/52904789674).
+- Result: Build successful; all 109 required GameTests passed.
+- Artifact: `ArcaneVault-Origin-1.0.0-24.zip`; JAR: `arcane-vault-1.0.0.jar`.
+- JAR SHA-256: `ed953529c64d0706ca6db2bfef3db27d925b7972e16edd4333805c33237b61e4`.
+- Artifact archive SHA-256: `ba61211f550876249c56c9dc69df26b92425cbf4b3f30e665a66eaa1a941f53f`.
+- JAR inspection confirms version 1.0.0, no Talent Tree resource pack or advancement payload, and the expected Origin enchantment data.
+- Manual Minecraft playtest remains pending; CI success does not replace it.

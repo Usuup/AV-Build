@@ -319,7 +319,7 @@ public final class BroadworkService {
         if (!isUnlocked(player)) {
             ORIENTATION.put(player.getUUID(), BroadworkOrientationMode.AUTO);
             if (sendFeedback) {
-                player.sendSystemMessage(Component.literal("Broadwork orientation is locked with the Utility talent."), true);
+                player.sendSystemMessage(Component.literal("Broadwork requires the Broadwork enchantment."), true);
                 syncState(player);
             }
             return;

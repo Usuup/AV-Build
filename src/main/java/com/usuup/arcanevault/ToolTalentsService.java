@@ -47,7 +47,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Server-authoritative early-game tool talents.
+ * Server-authoritative built-in tool mechanics.
  *
  * Timber, Veinminer, and Harvester discover and process their connected targets
  * immediately in one iterative pass. There are no delayed per-tick mining jobs.
