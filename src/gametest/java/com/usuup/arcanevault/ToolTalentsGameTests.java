@@ -62,11 +62,14 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         ServerLevel level = h.getLevel();
         ServerPlayer player = createSurvivalServerPlayer(h);
         player.setShiftKeyDown(true);
-
+        ItemStack axe = new ItemStack(Items.IRON_AXE);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, axe);
         ToolTalentsService.Mode timber = ToolTalentsService.breakMode(
-                level, player, Blocks.OAK_LOG.defaultBlockState(), new ItemStack(Items.IRON_AXE));
+                level, player, Blocks.OAK_LOG.defaultBlockState(), axe);
+        ItemStack pickaxe = new ItemStack(Items.IRON_PICKAXE);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, pickaxe);
         ToolTalentsService.Mode veinminer = ToolTalentsService.breakMode(
-                level, player, Blocks.DIAMOND_ORE.defaultBlockState(), new ItemStack(Items.IRON_PICKAXE));
+                level, player, Blocks.DIAMOND_ORE.defaultBlockState(), pickaxe);
         ToolTalentsService.Mode wrongTool = ToolTalentsService.breakMode(
                 level, player, Blocks.OAK_LOG.defaultBlockState(), new ItemStack(Items.IRON_PICKAXE));
 
@@ -328,7 +331,6 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
                 ItemStack tool = new ItemStack(timber ? Items.IRON_AXE : Items.IRON_PICKAXE);
                 tool.setDamageValue(tool.getMaxDamage() - remainingBeforeTrigger);
                 player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, tool);
-                unlockToolTalent(level, player, timber ? "timber" : "veinminer");
 
                 BlockPos trigger = h.absolutePos(new BlockPos(1 + scenario * 5, 1, timber ? 1 : 7));
                 BlockPos firstChainBlock = trigger.above();
@@ -386,7 +388,6 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
             enchantmentsOnTool.set(unbreakingHolder, 3);
             tool.set(DataComponents.ENCHANTMENTS, enchantmentsOnTool.toImmutable());
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, tool);
-            unlockToolTalent(level, player, timber ? "timber" : "veinminer");
 
             BlockPos trigger = h.absolutePos(new BlockPos(2 + modeIndex * 6, 1, 12));
             BlockState state = timber ? Blocks.OAK_LOG.defaultBlockState() : Blocks.IRON_ORE.defaultBlockState();
@@ -1124,15 +1125,8 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
         h.succeed();
     }
 
-    private static void unlockToolTalent(ServerLevel level, ServerPlayer player, String talent) {
-        var holder = level.getServer().getAdvancements().get(
-                Identifier.fromNamespaceAndPath("arcanevault", "talent_tree/skill/utility/" + talent));
-        if (holder == null) throw new IllegalStateException("Missing tool Talent advancement: " + talent);
-        UtilityTalentProgressionService.completeForGameTest(level, player, talent);
-    }
-
     private static boolean destroyBlockThroughGameMode(ServerPlayer player, BlockPos pos) {
-        player.setPos(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() + 0.5D);
+        player.setPos(pos.getX() + 0.5D, pos.getY() + 0.5D, pos.getZ() - 1.0D);
         try {
             Field gameModeField = ServerPlayer.class.getDeclaredField("gameMode");
             gameModeField.setAccessible(true);

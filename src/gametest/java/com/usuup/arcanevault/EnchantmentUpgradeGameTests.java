@@ -46,6 +46,7 @@ public final class EnchantmentUpgradeGameTests implements CustomTestMethodInvoke
     @GameTest
     public void upgradeUsesReusableRecipeAndPreservesUnselectedEnchantments(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.getAbilities().instabuild = false;
         player.giveExperienceLevels(20);
         SimpleContainer input = sharpnessInputs(player);
         ItemStack target = input.getItem(0);
@@ -78,6 +79,7 @@ public final class EnchantmentUpgradeGameTests implements CustomTestMethodInvoke
     @GameTest
     public void insufficientLeylineXpRejectsWithoutConsumingInputs(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.getAbilities().instabuild = false;
         ItemStack carrier = enchanted(player, new ItemStack(Items.DIAMOND_PICKAXE), LeylineEnchantment.KEY, 1);
         player.getInventory().setItem(0, carrier);
         LeylineSavedData bank = LeylineSavedData.get(player.level().getServer());
