@@ -65,20 +65,27 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.succeed();
  }
 
- @GameTest public void builtInParryCanBeHeldWithoutAnyEnchantment(GameTestHelper h){
+ @GameTest public void singleParryPressRequiresSwordAndOpensOneShotWindow(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();
   OathstrikeService.requestParry(player);
-  h.assertTrue(OathstrikeService.isParryWindowActive(player),"Parry guard must activate without Oathstrike or another enchantment.");
+  h.assertTrue(!OathstrikeService.isParryWindowActive(player),"Parry input without a sword is ignored.");
+  player.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.IRON_SWORD));
+  OathstrikeService.requestParry(player);
+  h.assertTrue(OathstrikeService.isParryWindowActive(player),"One Parry press opens a short window without any enchantment.");
   OathstrikeService.releaseParry(player);
-  h.assertTrue(!OathstrikeService.isParryWindowActive(player),"Releasing the built-in Parry key closes the guard.");
+  h.assertTrue(!OathstrikeService.isParryWindowActive(player),"The one-shot Parry request can be cancelled.");
   h.succeed();
  }
- @GameTest public void holdParryGuardIsLimitedToFortyTicks(GameTestHelper h){
-  h.assertTrue(OathstrikeService.isWithinParryWindow(139,100),"Held guard accepts a hit through tick 39");
-  h.assertTrue(!OathstrikeService.isWithinParryWindow(140,100),"Held guard expires at the two-second cap");
-  h.assertTrue(!OathstrikeService.isWithinParryWindow(99,100),"Guard rejects hits before it is held");
-  h.assertTrue(OathstrikeService.isParryHeartbeatFresh(112,100),"Heartbeat remains fresh for twelve ticks");
-  h.assertTrue(!OathstrikeService.isParryHeartbeatFresh(113,100),"Missing heartbeat expires the guard after twelve ticks"); h.succeed();
+ @GameTest public void parryTimingWindowAllowsHalfSecondEarlyAndLate(GameTestHelper h){
+  h.assertTrue(OathstrikeService.isWithinParryWindow(100,100),"Early timing window includes the press tick.");
+  h.assertTrue(OathstrikeService.isWithinParryWindow(110,100),"Early timing window accepts ten ticks (0.5 seconds).");
+  h.assertTrue(!OathstrikeService.isWithinParryWindow(111,100),"Early timing window expires after ten ticks.");
+  h.assertTrue(!OathstrikeService.isWithinParryWindow(99,100),"Early timing window rejects hits before the press.");
+  h.assertTrue(OathstrikeService.isRecentParryHitWithinWindow(100,100),"Late timing window includes the hit tick.");
+  h.assertTrue(OathstrikeService.isRecentParryHitWithinWindow(110,100),"Late timing window accepts a press ten ticks after the hit.");
+  h.assertTrue(!OathstrikeService.isRecentParryHitWithinWindow(111,100),"Late timing window expires after ten ticks.");
+  h.assertTrue(!OathstrikeService.isRecentParryHitWithinWindow(99,100),"Late timing window rejects a press before the hit.");
+  h.succeed();
  }
  @GameTest public void parryDoesNotApplySlowOrMovementSpeedModifier(GameTestHelper h){
   Husk defender=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
