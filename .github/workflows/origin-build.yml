@@ -1,3 +1,4 @@
+# Origin source is mirrored in this branch; UPSTREAM_SOURCE_COMMIT records the source revision.
 name: Build ArcaneVault-Origin
 
 on:
@@ -19,23 +20,15 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - name: Check out AV-Build CI configuration
+      - name: Check out Origin mirror and CI configuration
         uses: actions/checkout@v4
 
-      - name: Check out ArcaneVault-Origin source
-        uses: actions/checkout@v4
-        with:
-          repository: Usuup/ArcaneVault-Origin
-          ref: 822af77788001266de759a365d58f9314e1937b9
-          path: origin
-          fetch-depth: 0
-
-      - name: Record source provenance
-        working-directory: origin
+      - name: Verify upstream source provenance
         run: |
-          echo "Origin source commit: $(git rev-parse HEAD)"
-          echo "Origin version: $(sed -n 's/^mod_version=//p' gradle.properties)"
-          test "$(git rev-parse HEAD)" = "822af77788001266de759a365d58f9314e1937b9"
+          UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
+          test "$UPSTREAM" = "822af77788001266de759a365d58f9314e1937b9"
+          test "$(sed -n 's/^mod_version=//p' gradle.properties)" = "3.1.0-A4"
+          echo "Origin source commit: $UPSTREAM"
 
       - name: Set up Temurin Java 25
         uses: actions/setup-java@v4
@@ -43,7 +36,7 @@ jobs:
           distribution: temurin
           java-version: '25'
           cache: gradle
-          cache-dependency-path: origin/gradle.properties
+          cache-dependency-path: gradle.properties
 
       - name: Set up Gradle 9.8.1
         uses: gradle/actions/setup-gradle@v4
@@ -56,7 +49,6 @@ jobs:
           gradle --version
 
       - name: Build Origin and run server GameTests
-        working-directory: origin
         shell: bash
         run: |
           set -o pipefail
@@ -69,8 +61,8 @@ jobs:
           name: ArcaneVault-Origin-3.1.0-A4-${{ github.run_number }}
           if-no-files-found: warn
           path: |
-            origin/build/libs/*.jar
-            origin/build/reports/**
-            origin/build/test-results/**
-            origin/build/run/**
-            origin/origin-build.log
+            build/libs/*.jar
+            build/reports/**
+            build/test-results/**
+            build/run/**
+            origin-build.log
