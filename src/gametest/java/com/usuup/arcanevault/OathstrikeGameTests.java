@@ -946,5 +946,4 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
    "Final Forge lore must retain the UUID only, not repeat the custom name or native enchantment line.");
   h.succeed();
  }
- 
- 
+}
