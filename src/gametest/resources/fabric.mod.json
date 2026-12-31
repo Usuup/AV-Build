@@ -7,7 +7,6 @@
   "entrypoints": {
     "fabric-gametest": [
       "com.usuup.arcanevault.ArmorEnchantmentGameTests",
-      "com.usuup.arcanevault.EnchantmentUpgradeGameTests",
       "com.usuup.arcanevault.LeylineGameTests",
       "com.usuup.arcanevault.OathstrikeGameTests",
       "com.usuup.arcanevault.PhotosynthesisGameTests",

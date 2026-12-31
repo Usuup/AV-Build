@@ -48,7 +48,7 @@ Enchantment acquisition and level progression should use vanilla enchanting, loo
 - [x] Disable Oathbound quest, Stage 3, Final Forging, Heirloom/Sigil runtime registration and join/respawn/disconnect hooks.
 - [x] Remove Oathbound Stage 3 interception from Alveus.
 - [x] Remove Oathbound-only anvil mixin registrations.
-- [x] Disable the custom Enchantment Upgrade menu and its runtime registration; keep vanilla anvil progression.
+- [x] Disable the custom Enchantment Upgrade menu, its runtime registration, and its obsolete GameTest entrypoint; keep vanilla anvil progression.
 - [x] Remove the optional Talent Tree resource pack and its advancement payload from Origin.
 - [x] Set Leyline max level to I.
 - [x] Remove the five-item Leyline capacity cap; capacity doubles for every additional Leyline-enchanted inventory stack, with saturation only at the current int-backed bank representation.
@@ -77,3 +77,7 @@ The associated implementation commit deactivates quest/boss/Oathbound runtime, c
 ### Build diagnosis — first CI attempt
 
 The first Origin 1.0.0 build compiled Java and GameTest sources, but the headless server could not load datapacks because the legacy `arcanevault:magnet` and `arcanevault:wellspring_vessel` item IDs were no longer registered while old recipe JSON still referenced them. The follow-up fix restores registry compatibility only, removes the retired recipes and disables the old Trial Chamber pole loot injection. The Wellspring service remains inactive.
+
+### Build diagnosis — second CI attempt
+
+After restoring legacy item registry compatibility and removing the old item recipes, datapack loading succeeded. GameTests then exposed two obsolete Enchantment Upgrade tests that were still listed in the GameTest mod entrypoint after the custom upgrade system had been intentionally deactivated. The follow-up removes that obsolete entrypoint; the test source remains archived but is no longer executed as part of Origin.
