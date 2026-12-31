@@ -9,6 +9,9 @@ public final class ArcaneVaultClient implements ClientModInitializer {
     public void onInitializeClient() {
         MenuScreens.register(EnchantmentUpgradeMenu.TYPE, EnchantmentUpgradeScreen::new);
         EnchantmentUpgradeClientInput.register();
+        OathboundQuestClientNetworking.register();
+        GroundItemClumpClientNetworking.register();
+        GroundItemClumpRenderer.register();
 
         LeylineClientNetworking.register();
         LeylineClientInput.register();
@@ -31,6 +34,8 @@ public final class ArcaneVaultClient implements ClientModInitializer {
 
         ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> {
             OathstrikeHudState.clear();
+            OathboundQuestClientState.clear();
+            GroundItemClumpClientCache.clear();
             OathvolleyHudState.clear();
             ToolTalentPreviewClientState.clear();
             BroadworkClientState.clear();

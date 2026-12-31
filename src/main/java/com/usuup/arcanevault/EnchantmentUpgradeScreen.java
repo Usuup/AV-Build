@@ -7,6 +7,7 @@ import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.item.ItemStack;
@@ -76,7 +77,7 @@ public final class EnchantmentUpgradeScreen extends AbstractContainerScreen<Ench
                 found.add(new Option(key, enchantments.getLevel(holder)));
             }
         }
-        found.sort(Comparator.comparing(option -> option.key().location().toString()));
+        found.sort(Comparator.comparing(option -> option.key().identifier().toString()));
         if (!found.equals(options)) {
             options.clear();
             options.addAll(found);
@@ -135,8 +136,8 @@ public final class EnchantmentUpgradeScreen extends AbstractContainerScreen<Ench
         Option option = selectedOption();
         if (option == null || !ClientPlayNetworking.canSend(EnchantmentUpgradeRequestPayload.TYPE)) return;
         ClientPlayNetworking.send(new EnchantmentUpgradeRequestPayload(menu.containerId,
-                option.key().location().getNamespace(),
-                option.key().location().getPath(), xpSource.ordinal()));
+                option.key().identifier().getNamespace(),
+                option.key().identifier().getPath(), xpSource.ordinal()));
     }
 
     @Override
@@ -169,8 +170,8 @@ public final class EnchantmentUpgradeScreen extends AbstractContainerScreen<Ench
             return;
         }
 
-        String namespace = option.key().location().getNamespace();
-        String path = option.key().location().getPath();
+        String namespace = option.key().identifier().getNamespace();
+        String path = option.key().identifier().getPath();
         Component enchantmentName = Component.translatable("enchantment." + namespace + "." + path);
         graphics.text(font, enchantmentName, leftPos + 234, topPos + 45, 0xFFE8EAF0, false);
 
@@ -178,7 +179,7 @@ public final class EnchantmentUpgradeScreen extends AbstractContainerScreen<Ench
         if (definition == null) return;
         graphics.text(font, Component.translatable("gui.arcanevault.enchantment_upgrade.rarity",
                 Component.translatable(definition.rarity().translationKey())),
-                leftPos + 210, topPos + 64, definition.rarity().color().getColor(), false);
+                leftPos + 210, topPos + 64, TextColor.fromLegacyFormat(definition.rarity().color()).getValue(), false);
 
         EnchantmentUpgradeService.UpgradeRecipe recipe = selectedRecipe();
         if (definition.locked() || !definition.rarity().isUpgradeable()) {
@@ -217,10 +218,10 @@ public final class EnchantmentUpgradeScreen extends AbstractContainerScreen<Ench
     }
 
     private static String ingredientName(Ingredient ingredient) {
-        ItemStack[] stacks = ingredient.getItems();
-        if (stacks.length == 0) return "Unknown";
-        String path = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stacks[0].getItem()).getPath();
+        var holder = ingredient.getSingleItem().orElse(null);
+        if (holder == null) return "Unknown";
+        String path = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(holder.value()).getPath();
         if (path.endsWith("_planks")) return "Planks";
-        return stacks[0].getHoverName().getString();
+        return new ItemStack(holder.value()).getHoverName().getString();
     }
 }

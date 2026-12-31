@@ -11,6 +11,7 @@ import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.util.Prediction;
 
 public final class EnchantmentUpgradeMenu extends AbstractContainerMenu {
     public static final MenuType<EnchantmentUpgradeMenu> TYPE = Registry.register(
@@ -79,7 +80,7 @@ public final class EnchantmentUpgradeMenu extends AbstractContainerMenu {
         for (int slot = 0; slot < 4; slot++) {
             ItemStack stack = inputs.removeItemNoUpdate(slot);
             if (stack.isEmpty()) continue;
-            if (!player.getInventory().add(stack)) player.drop(stack, false);
+            if (!player.getInventory().add(stack)) player.drop(stack, false, Prediction.SERVER_ONLY);
         }
     }
 

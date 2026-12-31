@@ -74,10 +74,6 @@ public final class UtilityTalentProgressionService {
         if (ToolTalentsService.isMaturePlant(level, pos, state) && tool.is(ItemTags.HOES)) {
             changed |= awardNext(serverPlayer, HARVESTER, "harvest_", 8);
         }
-        if (SmartMineSelectorService.isEligible(state)
-                && SmartMineSelectorService.matchesTool(serverPlayer, state, tool)) {
-            changed |= awardNext(serverPlayer, SMS, "smart_block_", 16);
-        }
         if (ToolTalentsService.isTreeLog(state) && tool.is(ItemTags.AXES)) {
             changed |= awardNext(serverPlayer, TIMBER, "log_", 24);
         }
@@ -108,12 +104,7 @@ public final class UtilityTalentProgressionService {
     }
 
     public static void recordSmsChainBlock(ServerPlayer player, BlockState state, ItemStack tool) {
-        if (player != null && SmartMineSelectorService.matchesTool(player, state, tool)) {
-            if (awardNext(player, SMS, "smart_block_", 16)) {
-                refreshBroadworkCriteria(player);
-                sync(player);
-            }
-        }
+        // Smart Mine Selector is not part of the Origin runtime.
     }
 
     private static boolean refreshInventoryCriteria(ServerPlayer player) {
@@ -254,9 +245,6 @@ public final class UtilityTalentProgressionService {
     public static void recordManualBreakForGameTest(ServerPlayer player, BlockPos pos, BlockState state, ItemStack tool) {
         if (ToolTalentsService.isMaturePlant(player.level(), pos, state) && tool.is(ItemTags.HOES)) {
             awardNext(player, HARVESTER, "harvest_", 8);
-        }
-        if (SmartMineSelectorService.isEligible(state) && SmartMineSelectorService.matchesTool(player, state, tool)) {
-            awardNext(player, SMS, "smart_block_", 16);
         }
         if (ToolTalentsService.isTreeLog(state) && tool.is(ItemTags.AXES)) awardNext(player, TIMBER, "log_", 24);
         if (ToolTalentsService.isOre(state) && tool.is(ItemTags.PICKAXES)) awardNext(player, VEINMINER, "ore_", 24);

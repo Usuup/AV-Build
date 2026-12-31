@@ -9,7 +9,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.Item;
-import net.minecraft.world.item.ItemLore;
+import net.minecraft.world.item.component.ItemLore;
 import net.minecraft.world.item.Rarity;
 
 import java.util.List;

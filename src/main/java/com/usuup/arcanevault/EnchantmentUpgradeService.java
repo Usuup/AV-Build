@@ -180,7 +180,7 @@ public final class EnchantmentUpgradeService {
             return planks.length == 0 ? Optional.empty() : Optional.of(Ingredient.of(planks));
         }
         if (path.startsWith("iron_")) return Optional.of(Ingredient.of(Items.IRON_INGOT));
-        if (path.startsWith("chainmail_")) return Optional.of(Ingredient.of(Items.CHAIN));
+        if (path.startsWith("chainmail_")) return Optional.of(Ingredient.of(Items.IRON_INGOT));
         if (path.startsWith("copper_")) return Optional.of(Ingredient.of(Items.COPPER_INGOT));
         if (path.startsWith("golden_")) return Optional.of(Ingredient.of(Items.GOLD_INGOT));
         if (path.startsWith("diamond_")) return Optional.of(Ingredient.of(Items.DIAMOND));
