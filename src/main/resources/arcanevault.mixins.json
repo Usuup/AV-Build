@@ -19,7 +19,8 @@
     "ExperienceOrbMagnetismMixin",
     "BlockStateBroadworkMiningMixin",
     "ServerLevelBroadworkCrackSyncMixin",
-    "CropBlockPhotosynthesisMixin"
+    "CropBlockPhotosynthesisMixin",
+    "ServerPlayerGameModeDestroyBlockMixin"
   ],
   "client": [
     "PlayerRendererOathstrikeParryMixin",
