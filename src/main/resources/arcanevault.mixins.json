@@ -9,7 +9,6 @@
     "AbstractArrowAccessor",
     "ItemCombinerMenuAccessor",
     "ItemEntityClumpMixin",
-    "MobGoalSelectorAccessor",
     "ExperienceOrbLeylineMixin",
     "ServerPlayerLeylineExperienceMixin",
     "EnchantmentSupportedItemMixin",

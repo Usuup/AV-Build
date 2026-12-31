@@ -387,23 +387,8 @@ public final class OathstrikeService {
 
  }
 
- static boolean executeBossLunge(Husk remnant,LivingEntity target,ServerLevel level){
-  if(remnant==null||target==null)return false;
-  Vec3 direction=target.position().subtract(remnant.position());
-  return executeBossLunge(remnant,target,level,direction,false);
- }
- static boolean executeBossLunge(Husk remnant,LivingEntity target,ServerLevel level,Vec3 direction,boolean evasion){
-  if(remnant==null||target==null||level==null||direction==null||!remnant.isAlive()||!target.isAlive()||!OathboundRemnantService.isRemnant(remnant)||!OathboundRemnantService.hasOathstrikeIII(remnant.getMainHandItem()))return false;
-  long now=level.getGameTime();
-  if(BOSS_LUNGE_NEXT_USE.getOrDefault(remnant.getUUID(),Long.MIN_VALUE)>now)return false;
-  Vec3 horizontal=new Vec3(direction.x,0.0D,direction.z);if(horizontal.lengthSqr()<=1.0E-8D)return false;horizontal=horizontal.normalize();
-  BOSS_LUNGE_NEXT_USE.put(remnant.getUUID(),now+OathboundRemnantService.BOSS_LUNGE_COOLDOWN_TICKS);
-  beginFallTracking(remnant,now);BOSS_LUNGE_DASHES.put(remnant.getUUID(),new BossLungeDashState(target.getUUID(),now+(evasion?8L:40L),horizontal,evasion));
-  remnant.setDeltaMovement(remnant.getDeltaMovement().scale(0.15D).add(horizontal.scale(evasion?1.35D:1.25D)));
-  level.sendParticles(ParticleTypes.CRIT,remnant.getX(),remnant.getY()+remnant.getBbHeight()*0.55D,remnant.getZ(),10,0.25D,0.25D,0.25D,0.03D);
-  level.sendParticles(ParticleTypes.SWEEP_ATTACK,remnant.getX(),remnant.getY()+remnant.getBbHeight()*0.55D,remnant.getZ(),1,0.0D,0.0D,0.0D,0.0D);
-  level.playSound(null,remnant.blockPosition(),SoundEvents.PLAYER_ATTACK_SWEEP,SoundSource.HOSTILE,1.2F,evasion?1.45F:1.1F);return true;
- }
+ static boolean executeBossLunge(Husk remnant,LivingEntity target,ServerLevel level){return false;}
+ static boolean executeBossLunge(Husk remnant,LivingEntity target,ServerLevel level,Vec3 direction,boolean evasion){return false;}
  static boolean hasBossLungeDash(Husk remnant){return remnant!=null&&BOSS_LUNGE_DASHES.containsKey(remnant.getUUID());}
  static void tickBossLunge(Husk remnant,ServerLevel level,long now){
   BossLungeDashState dash=BOSS_LUNGE_DASHES.get(remnant.getUUID());if(dash==null)return;
@@ -858,10 +843,6 @@ public final class OathstrikeService {
  private static boolean allowDamage(LivingEntity victim,DamageSource src,float amount){
   if(amount<=0.0F||!isParryableDamage(src))return true;
   LivingEntity attacker=src.getEntity() instanceof LivingEntity living&&living!=victim&&living.isAlive()?living:null;
-  if(victim instanceof Husk remnant&&OathboundRemnantService.isRemnant(remnant)
-    &&OathboundRemnantService.isBossParryWindowActive(remnant,remnant.level().getGameTime())){
-   performParry(victim,attacker,src,amount,null);return false;
-  }
   if(victim instanceof ServerPlayer player){
    long now=serverNow(player);Long start=REQUESTS.get(player.getUUID());OathstrikeSavedData saved=OathstrikeSavedData.get(player.level().getServer());OathstrikeSavedData.PlayerProgress progress=saved.get(player.getUUID());
    if(start==null||!isWithinParryWindow(now,start)||!isParryHeartbeatFresh(now,PARRY_HEARTBEATS.getOrDefault(player.getUUID(),Long.MIN_VALUE))||progress.parryCooldownUntil>now)return true;

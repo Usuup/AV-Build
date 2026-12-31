@@ -56,14 +56,11 @@ public final class ArcaneVault implements ModInitializer {
         OathvolleyService.register();
         OathboundQuestNetworking.register();
         OathboundQuestService.register();
-        OathboundRemnantService.register();
         OathkeeperFinalForgingService.register();
-        OathkeeperStage3Service.register();
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
             OathboundService.restoreSoulbound(player);
-            OathkeeperStage3Service.onJoin(player);
             OathboundQuestService.syncPlayer(player);
             PenchantProgressIntegration.onPlayerJoin(player);
             ToolTalentsService.onJoin(player);
@@ -75,9 +72,7 @@ public final class ArcaneVault implements ModInitializer {
 
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
             OathboundService.restoreSoulbound(newPlayer);
-            OathkeeperStage3Service.onJoin(newPlayer);
             OathboundQuestService.syncPlayer(newPlayer);
-            ToolTalentsService.onRespawn(newPlayer);
             BroadworkService.onRespawn(newPlayer);
             GlowcapService.onJoin(newPlayer);
             EcholocatorService.onJoin(newPlayer);
@@ -86,7 +81,6 @@ public final class ArcaneVault implements ModInitializer {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             AlveusRepairService.release(handler.getPlayer());
             OathstrikeService.onDisconnect(handler.getPlayer());
-            OathkeeperStage3Service.onDisconnect(handler.getPlayer());
             OathboundQuestService.onDisconnect(handler.getPlayer());
             PenchantProgressIntegration.onPlayerDisconnect(handler.getPlayer());
             ToolTalentsService.onDisconnect(handler.getPlayer());

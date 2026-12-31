@@ -20,8 +20,8 @@ public final class EcholocatorHud {
         int cx=g.guiWidth()/2,cy=g.guiHeight()/2;
         for(EcholocatorSyncPayload.Contact c:EcholocatorClientState.contacts()){
             Vec3 offset=new Vec3(c.x(),c.y(),c.z()).subtract(origin);double distance=offset.length();
-            if(distance<0.01D||distance>EcholocatorService.RANGE)continue;
-            Vec3 dir=offset.scale(1.0D/distance);double depth=Math.min(1.0D,distance/EcholocatorService.RANGE);
+            if(distance<0.01D||distance>EcholocatorService.BASE_RANGE)continue;
+            Vec3 dir=offset.scale(1.0D/distance);double depth=Math.min(1.0D,distance/EcholocatorService.BASE_RANGE);
             double screenX=dir.dot(right),screenY=-(dir.dot(forward)*0.75D+dir.dot(up)*0.25D);
             int px=cx+(int)Math.round(screenX*RADIUS*depth),py=cy+(int)Math.round(screenY*RADIUS*depth);
             int color=switch(c.category()){case EcholocatorService.HOSTILE->0xFFFF4545;case EcholocatorService.NEUTRAL->0xFFFFD34E;case EcholocatorService.PLAYER->0xFF54A8FF;default->0xFF55D879;};
