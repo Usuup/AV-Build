@@ -3,10 +3,10 @@
     "translate": "enchantment.arcanevault.broadwork"
   },
   "supported_items": [
-    "#minecraft:enchantable/armor"
+    "minecraft:enchantable/armor"
   ],
   "primary_items": [
-    "#minecraft:enchantable/armor"
+    "minecraft:enchantable/armor"
   ],
   "weight": 2,
   "max_level": 1,

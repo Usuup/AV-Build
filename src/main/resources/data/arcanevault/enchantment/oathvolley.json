@@ -2,8 +2,8 @@
   "description": {
     "translate": "enchantment.arcanevault.oathvolley"
   },
-  "supported_items": "#minecraft:enchantable/crossbow",
-  "primary_items": "#minecraft:enchantable/crossbow",
+  "supported_items": "minecraft:enchantable/crossbow",
+  "primary_items": "minecraft:enchantable/crossbow",
   "weight": 1,
   "max_level": 3,
   "min_cost": {

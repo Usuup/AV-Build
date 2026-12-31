@@ -2,10 +2,10 @@
   "description": {
     "translate": "enchantment.arcanevault.leyline"
   },
-  "supported_items": "#minecraft:enchantable/durability",
+  "supported_items": "minecraft:enchantable/durability",
   "primary_items": [],
   "weight": 1,
-  "max_level": 512,
+  "max_level": 255,
   "min_cost": {
     "base": 5,
     "per_level_above_first": 0

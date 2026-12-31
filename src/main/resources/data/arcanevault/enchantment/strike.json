@@ -3,10 +3,10 @@
     "translate": "enchantment.arcanevault.strike"
   },
   "supported_items": [
-    "#minecraft:enchantable/sword"
+    "minecraft:enchantable/sword"
   ],
   "primary_items": [
-    "#minecraft:enchantable/sword"
+    "minecraft:enchantable/sword"
   ],
   "weight": 3,
   "max_level": 1,

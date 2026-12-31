@@ -3,10 +3,10 @@
     "translate": "enchantment.arcanevault.samsara"
   },
   "supported_items": [
-    "#minecraft:enchantable/armor"
+    "minecraft:enchantable/armor"
   ],
   "primary_items": [
-    "#minecraft:enchantable/armor"
+    "minecraft:enchantable/armor"
   ],
   "weight": 1,
   "max_level": 1,
