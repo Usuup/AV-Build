@@ -5,7 +5,6 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.resources.Identifier;
 
 public final class BroadworkClientInput {
     private static final KeyMapping.Category CATEGORY = ArcaneVaultKeyCategories.BROADWORK;
@@ -14,10 +13,11 @@ public final class BroadworkClientInput {
     private BroadworkClientInput() {}
 
     public static void register() {
-        // The KeyMapping object owns the live binding, including player remapping in Controls.
+        // Broadwork is an armor enchantment restricted to chestplates.
+        // The live KeyMapping remains user-remappable through Controls.
         toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.arcanevault.broadwork_toggle", InputConstants.Type.KEYBOARD,
-                InputConstants.KEY_LALT, CATEGORY));
+                InputConstants.KEY_V, CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             while (toggleKey.consumeClick()) {

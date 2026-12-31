@@ -93,3 +93,34 @@ After restoring legacy item registry compatibility and removing the old item rec
 - Artifact archive SHA-256: `ba61211f550876249c56c9dc69df26b92425cbf4b3f30e665a66eaa1a941f53f`.
 - JAR inspection confirms version 1.0.0, no Talent Tree resource pack or advancement payload, and the expected Origin enchantment data.
 - Manual Minecraft playtest remains pending; CI success does not replace it.
+
+
+## Follow-up implementation — combat, equipment, and Leyline
+
+Approved requirements from the owner on 2026-12-31:
+
+- [x] Restrict Broadwork to chestplates only.
+- [x] Set Broadwork's default key binding to V.
+- [ ] Convert Bastion from a standalone enchantment into a passive effect derived from Protection. Remove Bastion as a separately obtainable enchantment while preserving the intended damage reduction / prevented-damage recovery behavior.
+- [ ] Make Wellspring and Alveus automatically active whenever the player has at least one Leyline-enchanted item. No Wellspring Vessel, Talent unlock, advancement unlock, or separate progression gate.
+- [x] Rework Parry to a right-click, press-once input that only works while the player holds a sword. Holding right-click must not repeatedly activate it.
+- [x] Parry timing tolerance: a 0.5-second early/late window around enemy melee attacks, including a recent-hit recovery path for late presses.
+- [x] Remove Parry Action Bar text feedback; use only the owner's supplied particle and the exact Parry sound from ArcaneVault-Unbound.
+- [x] Preserve the user's supplied particle art without redrawing or replacing it.
+- [ ] Audit Broadwork, Bastion/Protection, Leyline, Wellspring/Alveus, and Parry GameTests and add regression coverage.
+
+The two checked Broadwork changes are committed on branch `origin/parry-leyline-polish`. Remaining unchecked items are still pending; source edits do not count as complete until CI verification passes.
+
+
+## Additional mining scope — 2026-12-31
+
+- [x] Add/restore Smart Mine Selector (SMS) as a built-in mining system in Origin, without the removed Talent Tree dependency.
+- [ ] Unify block-break duration/progress handling across Broadwork, Timber, Veinminer, Harvester, and SMS. SMS now uses vanilla per-block destroy-progress, but Timber/Veinminer/Harvester still use immediate chained processing and need the shared timed queue.
+- [ ] Add GameTests for break-progress parity and interruption/cancel behavior across all five systems.
+
+## Audit correction
+
+- Wellspring XP multipliers are already derived from the highest carried Leyline level in `LeylineEnchantment` and applied by `LeylineXpAccounting`; no Wellspring Vessel or Talent unlock is required for those XP effects.
+- Alveus repair is already available through `AlveusRepairService` when using a Leyline-enchanted eligible item at an anvil; no Alveus Talent unlock is checked. This behavior should be regression-tested rather than duplicated.
+- The standalone Bastion enchantment data and loot route have been removed. The existing Bastion passive calculation now reads vanilla Protection levels. This is committed but not yet build-verified.
+- Parry's right-click/timing/particle rework is still pending. The supplied particle sprite sheet must be included as a binary asset before the custom effect can be considered implemented.

@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 public final class ArcaneVaultClient implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
+        ParryParticleClient.register();
         GroundItemClumpClientNetworking.register();
         GroundItemClumpRenderer.register();
         LeylineClientNetworking.register();
@@ -18,6 +19,8 @@ public final class ArcaneVaultClient implements ClientModInitializer {
         OathvolleyClientNetworking.register();
         OathvolleyClientInput.register();
         ToolTalentPreviewClientNetworking.register();
+        SmartMineSelectorClientNetworking.register();
+        SmartMineSelectorClientInput.register();
         BroadworkClientNetworking.register();
         ToolTalentPreviewRenderer.register();
         OathstrikeHud.register();
@@ -30,6 +33,7 @@ public final class ArcaneVaultClient implements ClientModInitializer {
             GroundItemClumpClientCache.clear();
             OathvolleyHudState.clear();
             ToolTalentPreviewClientState.clear();
+            SmartMineSelectorClientState.clear();
             BroadworkClientState.clear();
             GlowcapClientState.clear();
             EcholocatorClientState.clear();

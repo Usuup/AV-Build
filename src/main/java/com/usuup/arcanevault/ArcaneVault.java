@@ -33,6 +33,7 @@ public final class ArcaneVault implements ModInitializer {
         EcholocatorService.register();
         MagnetismService.register();
         ToolTalentsService.register();
+        SmartMineSelectorService.register();
         BroadworkService.register();
 
         LeylineItemFlexData.register();
@@ -41,6 +42,7 @@ public final class ArcaneVault implements ModInitializer {
         LeylineLoot.register();
         AlveusRepairService.register();
 
+        ParryParticles.register();
         OathstrikeSounds.register();
         OathstrikeService.register();
         OathstrikeNetworking.register();
@@ -50,12 +52,14 @@ public final class ArcaneVault implements ModInitializer {
             ServerPlayer player = handler.getPlayer();
             PenchantProgressIntegration.onPlayerJoin(player);
             ToolTalentsService.onJoin(player);
+            SmartMineSelectorService.onJoin(player);
             BroadworkService.onJoin(player);
             PhotosynthesisService.onJoin(player);
             GlowcapService.onJoin(player);
             EcholocatorService.onJoin(player);
         });
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
+            SmartMineSelectorService.onRespawn(newPlayer);
             BroadworkService.onRespawn(newPlayer);
             GlowcapService.onJoin(newPlayer);
             EcholocatorService.onJoin(newPlayer);
@@ -65,6 +69,7 @@ public final class ArcaneVault implements ModInitializer {
             OathstrikeService.onDisconnect(handler.getPlayer());
             PenchantProgressIntegration.onPlayerDisconnect(handler.getPlayer());
             ToolTalentsService.onDisconnect(handler.getPlayer());
+            SmartMineSelectorService.onDisconnect(handler.getPlayer());
             BroadworkService.onDisconnect(handler.getPlayer());
             PhotosynthesisService.onDisconnect(handler.getPlayer());
             GlowcapService.onDisconnect(handler.getPlayer());

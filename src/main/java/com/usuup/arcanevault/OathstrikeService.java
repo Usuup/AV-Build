@@ -30,6 +30,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.world.item.component.ItemAttributeModifiers;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -51,13 +52,14 @@ import java.util.UUID;
 import java.util.Locale;
 public final class OathstrikeService {
  private static final ResourceKey<net.minecraft.world.damagesource.DamageType> LUNGE_PIERCING_DAMAGE_TYPE = ResourceKey.create(Registries.DAMAGE_TYPE, Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "lunge_piercing"));
- public static final int PARRY_WINDOW_TICKS=40,PARRY_STUN_TICKS=40;
+ public static final int PARRY_WINDOW_TICKS=11,PARRY_STUN_TICKS=40;
  public static final int PARRY_HEARTBEAT_TIMEOUT_TICKS=12;
  public static final int PARRY_SUCCESS_COOLDOWN_TICKS=4;
  public static final int SAMSARA_MAX_KARMA=100,SAMSARA_PARRY_KARMA=0,SAMSARA_STRIKE_KARMA=10,SAMSARA_WHIRLWIND_KARMA=10,SAMSARA_KILL_KARMA=5,SAMSARA_ORB_XP_PER_KARMA=5,SAMSARA_COOLDOWN_TICKS=6000;
  private static final int SAMSARA_STATUS_SYNC_INTERVAL_TICKS=5,SAMSARA_AURA_INTERVAL_TICKS=4;
  private static final int[] SAMSARA_AURA_COLORS={0xE53935,0x145A32,0x8E44AD};
  private static final Map<UUID,Long> REQUESTS=new HashMap<>(),PARRY_HEARTBEATS=new HashMap<>(),COOLDOWNS=new HashMap<>();
+ private static final Map<UUID,RecentParryHit> RECENT_PARRY_HITS=new HashMap<>();
  private static final Map<UUID,LungeChargeState> LUNGE_CHARGES=new HashMap<>();
  private static final Map<UUID,Long> BOSS_LUNGE_NEXT_USE=new HashMap<>();
  private static final Map<UUID,BossLungeDashState> BOSS_LUNGE_DASHES=new HashMap<>();
@@ -91,11 +93,33 @@ public final class OathstrikeService {
   ServerLivingEntityEvents.AFTER_DEATH.register(OathstrikeService::onEntityDeath);
   ServerLivingEntityEvents.AFTER_DAMAGE.register((entity,source,baseDamage,damageTaken,blocked)->{
    tryActivateSamsara(entity);
+   if(entity instanceof ServerPlayer player && !blocked && damageTaken>0.0F
+      && source.getEntity() instanceof LivingEntity attacker && source.getDirectEntity()==attacker
+      && attacker instanceof Enemy && isParryableDamage(source)) {
+    RECENT_PARRY_HITS.put(player.getUUID(),new RecentParryHit(serverNow(player),attacker,source,damageTaken));
+   }
    if(!blocked&&damageTaken>0.0F&&source.getEntity() instanceof LivingEntity attacker
       &&source.getDirectEntity()==attacker&&attacker!=entity&&!(attacker instanceof ServerPlayer)
       &&!WHIRLWIND_DAMAGE.get()&&!LUNGE_DAMAGE.get())recordBasicHit(attacker,entity);
   });}
- public static void requestParry(ServerPlayer p){if(p==null||!p.isAlive())return;long now=serverNow(p);UUID id=p.getUUID();if(OathstrikeSavedData.get(p.level().getServer()).get(id).parryCooldownUntil>now)return;REQUESTS.putIfAbsent(id,now);PARRY_HEARTBEATS.put(id,now);}
+ public static void requestParry(ServerPlayer p){
+  if(p==null||!p.isAlive()||!isHoldingSword(p))return;
+  long now=serverNow(p);UUID id=p.getUUID();
+  OathstrikeSavedData saved=OathstrikeSavedData.get(p.level().getServer());
+  OathstrikeSavedData.PlayerProgress progress=saved.get(id);
+  if(progress.parryCooldownUntil>now)return;
+  RecentParryHit recent=RECENT_PARRY_HITS.remove(id);
+  if(recent!=null&&now>=recent.tick()&&now-recent.tick()<=10L
+      &&recent.attacker()!=null&&recent.attacker().isAlive()){
+    p.heal(recent.damageTaken());
+    progress.parryCooldownUntil=now+getParrySuccessCooldownTicks();saved.markDirty();
+    REQUESTS.remove(id);PARRY_HEARTBEATS.remove(id);
+    performParry(p,recent.attacker(),recent.source(),recent.damageTaken(),p);
+    return;
+  }
+  REQUESTS.put(id,now);
+  PARRY_HEARTBEATS.remove(id);
+}
  public static void releaseParry(ServerPlayer p){if(p!=null){REQUESTS.remove(p.getUUID());PARRY_HEARTBEATS.remove(p.getUUID());}}
  public static boolean activateBossParry(LivingEntity boss,int windowTicks){return activateEntityParry(boss,windowTicks,BOSS_PARRY_COOLDOWN_TICKS);}
  public static boolean activateEntityParry(LivingEntity defender,int windowTicks,int cooldownTicks){
@@ -126,9 +150,11 @@ public final class OathstrikeService {
   if(CombatEnchantmentLevels.getLevel(entity.getMainHandItem(),CombatEnchantmentKeys.SWIRL)>0)return entity.getMainHandItem();
   return CombatEnchantmentLevels.getLevel(entity.getOffhandItem(),CombatEnchantmentKeys.SWIRL)>0?entity.getOffhandItem():ItemStack.EMPTY;
  }
- public static boolean isParryWindowActive(ServerPlayer p){if(p==null||!p.isAlive())return false;UUID id=p.getUUID();Long start=REQUESTS.get(id);long now=serverNow(p);return start!=null&&isWithinParryWindow(now,start)&&isParryHeartbeatFresh(now,PARRY_HEARTBEATS.getOrDefault(id,Long.MIN_VALUE))&&OathstrikeSavedData.get(p.level().getServer()).get(id).parryCooldownUntil<=now;}
- public static void onDisconnect(ServerPlayer p){if(p!=null){UUID id=p.getUUID();REQUESTS.remove(id);PARRY_HEARTBEATS.remove(id);LUNGE_DASHES.remove(id);FALL_MITIGATIONS.remove(id);LUNGE_HUD_VISIBLE.remove(id);WHIRLWIND_ANIMATIONS.remove(id);SAMSARA_ENTITY_COOLDOWNS.remove(id);ENTITY_PARRY_UNTIL.remove(id);BOSS_PARRY_COOLDOWNS.remove(id);COUNTER_ATTACKS.remove(id);WHIRLWIND_COMBOS.remove(id);PENDING_LUNGE_WHIRLWIND.remove(id);}}
+ public static boolean isParryWindowActive(ServerPlayer p){if(p==null||!p.isAlive()||!isHoldingSword(p))return false;UUID id=p.getUUID();Long start=REQUESTS.get(id);long now=serverNow(p);return start!=null&&isWithinParryWindow(now,start)&&OathstrikeSavedData.get(p.level().getServer()).get(id).parryCooldownUntil<=now;}
+ public static void onDisconnect(ServerPlayer p){if(p!=null){UUID id=p.getUUID();REQUESTS.remove(id);PARRY_HEARTBEATS.remove(id);RECENT_PARRY_HITS.remove(id);LUNGE_DASHES.remove(id);FALL_MITIGATIONS.remove(id);LUNGE_HUD_VISIBLE.remove(id);WHIRLWIND_ANIMATIONS.remove(id);SAMSARA_ENTITY_COOLDOWNS.remove(id);ENTITY_PARRY_UNTIL.remove(id);BOSS_PARRY_COOLDOWNS.remove(id);COUNTER_ATTACKS.remove(id);WHIRLWIND_COMBOS.remove(id);PENDING_LUNGE_WHIRLWIND.remove(id);}}
  public static boolean isWithinParryWindow(long now,long start){return now>=start&&now-start<PARRY_WINDOW_TICKS;}
+ private static boolean isHoldingSword(ServerPlayer player){return player!=null&&player.getMainHandItem().is(ItemTags.SWORDS);}
+ private record RecentParryHit(long tick,LivingEntity attacker,DamageSource source,float damageTaken){}
  public static boolean isParryHeartbeatFresh(long now,long lastHeartbeat){return now>=lastHeartbeat&&now-lastHeartbeat<=PARRY_HEARTBEAT_TIMEOUT_TICKS;}
  public static int getParryCooldownTicks(double speed){if(!Double.isFinite(speed)||speed<=0)return 1;return Math.max(1,(int)Math.ceil(10.0D/speed));}
  public static int getParrySuccessCooldownTicks(){return PARRY_SUCCESS_COOLDOWN_TICKS;}
@@ -831,14 +857,16 @@ public final class OathstrikeService {
  private static long serverNow(ServerPlayer player){return player==null||player.level().getServer()==null?0L:player.level().getServer().overworld().getGameTime();}
  private static LungeChargeState loadLungeChargeState(ServerPlayer player){OathstrikeSavedData.PlayerProgress p=OathstrikeSavedData.get(player.level().getServer()).get(player.getUUID());return new LungeChargeState(LUNGE_MAX_CHARGES,LUNGE_USE_DELAY_TICKS,LUNGE_RECHARGE_TICKS,p.lungeCharges,p.lungeCurrentRechargeTicks,p.lungeLastUseTick,p.lungeNextRechargeTick);}
  private static void saveLungeChargeState(ServerPlayer player,LungeChargeState state){OathstrikeSavedData data=OathstrikeSavedData.get(player.level().getServer());OathstrikeSavedData.PlayerProgress p=data.get(player.getUUID());p.lungeCharges=Math.max(0,Math.min(LUNGE_MAX_CHARGES,state.charges));p.lungeCurrentRechargeTicks=Math.max(1,state.currentRechargeTicks);p.lungeLastUseTick=state.lastUseTick;p.lungeNextRechargeTick=Math.max(0L,state.nextRechargeTick);data.markDirty();}
- private static void expireRequests(MinecraftServer s){Iterator<Map.Entry<UUID,Long>> i=REQUESTS.entrySet().iterator();while(i.hasNext()){Map.Entry<UUID,Long> e=i.next();ServerPlayer p=s.getPlayerList().getPlayer(e.getKey());UUID id=e.getKey();if(p==null){i.remove();PARRY_HEARTBEATS.remove(id);continue;}long now=serverNow(p);long heartbeat=PARRY_HEARTBEATS.getOrDefault(id,Long.MIN_VALUE);if(!isWithinParryWindow(now,e.getValue())||!isParryHeartbeatFresh(now,heartbeat)){OathstrikeSavedData data=OathstrikeSavedData.get(s);data.get(id).parryCooldownUntil=now+getParryCooldownTicks(p.getAttributeValue(Attributes.ATTACK_SPEED));data.markDirty();i.remove();PARRY_HEARTBEATS.remove(id);}}}
+ private static void expireRequests(MinecraftServer s){Iterator<Map.Entry<UUID,Long>> i=REQUESTS.entrySet().iterator();while(i.hasNext()){Map.Entry<UUID,Long> e=i.next();ServerPlayer p=s.getPlayerList().getPlayer(e.getKey());UUID id=e.getKey();if(p==null){i.remove();PARRY_HEARTBEATS.remove(id);RECENT_PARRY_HITS.remove(id);continue;}long now=serverNow(p);if(!isWithinParryWindow(now,e.getValue())){OathstrikeSavedData data=OathstrikeSavedData.get(s);data.get(id).parryCooldownUntil=now+getParryCooldownTicks(p.getAttributeValue(Attributes.ATTACK_SPEED));data.markDirty();i.remove();PARRY_HEARTBEATS.remove(id);}}}
  private static boolean allowDamage(LivingEntity victim,DamageSource src,float amount){
   if(amount<=0.0F||!isParryableDamage(src))return true;
   LivingEntity attacker=src.getEntity() instanceof LivingEntity living&&living!=victim&&living.isAlive()?living:null;
   if(victim instanceof ServerPlayer player){
    long now=serverNow(player);Long start=REQUESTS.get(player.getUUID());OathstrikeSavedData saved=OathstrikeSavedData.get(player.level().getServer());OathstrikeSavedData.PlayerProgress progress=saved.get(player.getUUID());
-   if(start==null||!isWithinParryWindow(now,start)||!isParryHeartbeatFresh(now,PARRY_HEARTBEATS.getOrDefault(player.getUUID(),Long.MIN_VALUE))||progress.parryCooldownUntil>now)return true;
-   REQUESTS.remove(player.getUUID());PARRY_HEARTBEATS.remove(player.getUUID());progress.parryCooldownUntil=now+getParrySuccessCooldownTicks();saved.markDirty();
+   if(start==null||!isWithinParryWindow(now,start)||!isHoldingSword(player)||attacker==null
+      ||src.getDirectEntity()!=attacker||!(attacker instanceof Enemy)||progress.parryCooldownUntil>now)return true;
+   REQUESTS.remove(player.getUUID());PARRY_HEARTBEATS.remove(player.getUUID());RECENT_PARRY_HITS.remove(player.getUUID());
+   progress.parryCooldownUntil=now+getParrySuccessCooldownTicks();saved.markDirty();
    performParry(victim,attacker,src,amount,player);return false;
   }
   if(tryHandleEntityParry(victim,attacker,src,amount))return false;
@@ -859,14 +887,7 @@ public final class OathstrikeService {
   net.minecraft.core.BlockPos impactPos=net.minecraft.core.BlockPos.containing(x,y,z);
   level.playSound(null,impactPos,OathstrikeSounds.PARRY,category,1.8F,.98F);
   level.playSound(null,impactPos,SoundEvents.ANVIL_LAND,category,0.8F,1.55F);
-  level.sendParticles(ParticleTypes.END_ROD,x,y,z,1,0.0D,0.0D,0.0D,0.0D);
-  for(int i=0;i<10;i++){
-   double angle=(Math.PI*2.0D*i)/10.0D;
-   double dx=Math.cos(angle)*.32D,dz=Math.sin(angle)*.32D;
-   level.sendParticles(ParticleTypes.END_ROD,x+dx,y,z+dz,1,0.0D,0.0D,0.0D,0.0D);
-  }
-  level.sendParticles(ParticleTypes.SOUL_FIRE_FLAME,x,y,z,8,.10D,.12D,.10D,.015D);
-  level.sendParticles(ParticleTypes.SWEEP_ATTACK,x,y,z,1,0.0D,0.0D,0.0D,0.0D);
+
  }
  static void performParry(LivingEntity defender,LivingEntity attacker,DamageSource source,float incomingDamage,ServerPlayer parryingPlayer){
    if(source.getDirectEntity() instanceof Projectile projectile)projectile.discard();
@@ -874,8 +895,12 @@ public final class OathstrikeService {
    if(defender.level() instanceof ServerLevel level){
     SoundSource category=parryingPlayer==null?SoundSource.HOSTILE:SoundSource.PLAYERS;
     playParryImpact(level,defender,attacker,category);
+    if(parryingPlayer!=null){
+     Vec3 particlePos=parryingPlayer.getEyePosition().add(parryingPlayer.getLookAngle().scale(1.1D));
+     level.sendParticles(ParryParticles.PARRY,particlePos.x,particlePos.y,particlePos.z,1,0.0D,0.0D,0.0D,0.0D);
+    }
    }
-   if(parryingPlayer!=null)parryingPlayer.sendSystemMessage(Component.literal("PARRY!"),true);
+
   }
  private static void playCounterReadyCue(ServerLevel level,ServerPlayer player){
   Vec3 look=player.getLookAngle().normalize();double x=player.getX()+look.x*0.45D,y=player.getY()+player.getBbHeight()*0.72D,z=player.getZ()+look.z*0.45D;

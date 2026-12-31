@@ -6,25 +6,32 @@ import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.ItemTags;
 public final class OathstrikeClientInput {
  public static final KeyMapping.Category OATHSTRIKE_CATEGORY = ArcaneVaultKeyCategories.OATHSTRIKE;
  private static KeyMapping parryKey; private static KeyMapping lungeKey; private static boolean lungeHandledByAttackMixin; private static boolean parryHeldSent; private static int parryHeartbeatTicks;
  private OathstrikeClientInput(){}
  public static void register(){
-  parryKey=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.parry",InputConstants.Type.KEYBOARD,InputConstants.KEY_G,OATHSTRIKE_CATEGORY));
+  parryKey=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.parry",InputConstants.Type.MOUSE,InputConstants.MOUSE_BUTTON_RIGHT,OATHSTRIKE_CATEGORY));
   lungeKey=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.iaido",InputConstants.Type.MOUSE,InputConstants.MOUSE_BUTTON_LEFT,OATHSTRIKE_CATEGORY));
-  ClientTickEvents.END_CLIENT_TICK.register(client->{boolean parryDown=client.player!=null&&client.level!=null&&client.gui!=null&&client.gui.screen()==null&&parryKey.isDown();if(parryDown&&ClientPlayNetworking.canSend(OathstrikeParryPayload.TYPE)){parryHeartbeatTicks++;if(!parryHeldSent||parryHeartbeatTicks>=10){ClientPlayNetworking.send(new OathstrikeParryPayload(true));parryHeartbeatTicks=0;}parryHeldSent=true;}else if(parryHeldSent&&ClientPlayNetworking.canSend(OathstrikeParryPayload.TYPE)){ClientPlayNetworking.send(new OathstrikeParryPayload(false));parryHeldSent=false;parryHeartbeatTicks=0;}
-  boolean handledByAttackMixin=lungeHandledByAttackMixin;
-  lungeHandledByAttackMixin=false;
-  while(lungeKey.consumeClick()){
-   if(isLungeBoundToLeftClick()){
-    if(!handledByAttackMixin)requestLunge();
-    handledByAttackMixin=true;
-    continue;
+  ClientTickEvents.END_CLIENT_TICK.register(client->{
+   if(client.player!=null&&client.level!=null&&client.gui!=null&&client.gui.screen()==null
+      &&parryKey.consumeClick()&&client.player.getMainHandItem().is(ItemTags.SWORDS)
+      &&ClientPlayNetworking.canSend(OathstrikeParryPayload.TYPE)){
+    ClientPlayNetworking.send(new OathstrikeParryPayload(true));
    }
-   if(client.gui!=null&&client.gui.screen()==null&&client.player!=null&&client.level!=null&&client.hitResult!=null
-     &&(client.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.MISS||client.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.ENTITY))requestLunge();
-  }});
+   boolean handledByAttackMixin=lungeHandledByAttackMixin;
+   lungeHandledByAttackMixin=false;
+   while(lungeKey.consumeClick()){
+    if(isLungeBoundToLeftClick()){
+     if(!handledByAttackMixin)requestLunge();
+     handledByAttackMixin=true;
+     continue;
+    }
+    if(client.gui!=null&&client.gui.screen()==null&&client.player!=null&&client.level!=null&&client.hitResult!=null
+      &&(client.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.MISS||client.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.ENTITY))requestLunge();
+   }
+  });
  }
  public static boolean isLungeBoundToLeftClick(){return lungeKey!=null&&lungeKey.matches(InputConstants.Type.MOUSE.getOrCreate(InputConstants.MOUSE_BUTTON_LEFT));}
  public static boolean shouldUseParryPose(Minecraft client){return client.player!=null&&client.level!=null&&client.gui!=null&&client.gui.screen()==null&&parryKey!=null&&parryKey.isDown();}
