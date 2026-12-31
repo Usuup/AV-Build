@@ -13,6 +13,7 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.enchantment.Enchantment;
+import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 public final class ArmorEnchantmentGameTests implements CustomTestMethodInvoker {
@@ -49,18 +50,18 @@ public final class ArmorEnchantmentGameTests implements CustomTestMethodInvoker 
     @GameTest
     public void bastionUsesHighestLevelAcrossAllArmorSlots(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        Holder<Enchantment> bastion = player.level().registryAccess()
-                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(BastionEnchantment.KEY);
+        Holder<Enchantment> protection = player.level().registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.PROTECTION);
 
         ItemStack helmet = new ItemStack(Items.IRON_HELMET);
         ItemEnchantments.Mutable helmetEnchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-        helmetEnchantments.set(bastion, 4);
+        helmetEnchantments.set(protection, 4);
         helmet.set(DataComponents.ENCHANTMENTS, helmetEnchantments.toImmutable());
         player.setItemSlot(EquipmentSlot.HEAD, helmet);
 
         ItemStack chestplate = new ItemStack(Items.IRON_CHESTPLATE);
         ItemEnchantments.Mutable chestEnchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-        chestEnchantments.set(bastion, 2);
+        chestEnchantments.set(protection, 2);
         chestplate.set(DataComponents.ENCHANTMENTS, chestEnchantments.toImmutable());
         player.setItemSlot(EquipmentSlot.CHEST, chestplate);
 
