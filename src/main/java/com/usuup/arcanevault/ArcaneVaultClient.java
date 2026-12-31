@@ -18,11 +18,9 @@ public final class ArcaneVaultClient implements ClientModInitializer {
         EcholocatorClientNetworking.register();
         OathvolleyClientNetworking.register();
         OathvolleyClientInput.register();
-        ToolTalentPreviewClientNetworking.register();
         SmartMineSelectorClientNetworking.register();
         SmartMineSelectorClientInput.register();
         BroadworkClientNetworking.register();
-        ToolTalentPreviewRenderer.register();
         OathstrikeHud.register();
         OathvolleyHud.register();
         LeylineHud.register();
@@ -32,7 +30,6 @@ public final class ArcaneVaultClient implements ClientModInitializer {
             OathstrikeHudState.clear();
             GroundItemClumpClientCache.clear();
             OathvolleyHudState.clear();
-            ToolTalentPreviewClientState.clear();
             SmartMineSelectorClientState.clear();
             BroadworkClientState.clear();
             GlowcapClientState.clear();
