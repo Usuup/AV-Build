@@ -24,8 +24,8 @@ This document records the agreed direction for Origin. It is a plan and audit re
 ### Enchantments to create or convert
 - [x] Wellspring + Alveus effects → one Leyline enchantment.
 - [x] Photosynthesis → always-on built-in passive.
-- Smart Mine Selector → inactive/archive in Origin; it was not included in the agreed conversion list.
-- [x] Broadwork → armor enchantment; effect is active while the enchanted armor is worn.
+- Smart Mine Selector → built-in toggleable mining utility; no Talent unlock.
+- [x] Broadwork → toggleable armor enchantment; 3×3 plane (9 blocks), enabled with V while wearing an enchanted chestplate.
 - [x] Magnetism → armor enchantment.
 - Strike → enchantment.
 - Lunge → Iaido, a sword enchantment.

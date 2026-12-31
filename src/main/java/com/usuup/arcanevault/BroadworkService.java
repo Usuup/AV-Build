@@ -35,10 +35,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Server-authoritative 9x9 block breaking and vanilla tool interaction. */
+/** Server-authoritative 3x3 block breaking and vanilla tool interaction. */
 public final class BroadworkService {
-    public static final int MAX_BLOCKS_PER_TICK = 81;
-    public static final int MAX_BLOCKS_PER_ACTION = 81;
+    public static final int MAX_BLOCKS_PER_TICK = 9;
+    public static final int MAX_BLOCKS_PER_ACTION = 9;
 
     private static final Map<UUID, BroadworkOrientationMode> ORIENTATION = new HashMap<>();
     private static final Map<UUID, Boolean> ENABLED = new HashMap<>();
@@ -177,7 +177,7 @@ public final class BroadworkService {
         BreakJob job = new BreakJob(player.level(), pos, pending.tool(), pending.area(), pending.hitFace(), pending.horizontal());
         if (!job.queue.isEmpty()) {
             JOBS.put(id, job);
-            player.sendSystemMessage(Component.literal("Broadwork: 9x9 queued"), true);
+            player.sendSystemMessage(Component.literal("Broadwork: 3x3 queued"), true);
         }
     }
 
@@ -230,7 +230,7 @@ public final class BroadworkService {
         }
 
         if (job.queue.isEmpty() || job.processed >= MAX_BLOCKS_PER_ACTION) {
-            finishJob(player, job, "Broadwork complete: " + job.processed + "/81");
+            finishJob(player, job, "Broadwork complete: " + job.processed + "/9");
         }
     }
 
@@ -295,7 +295,7 @@ public final class BroadworkService {
 
         if (changed > 0) {
             BlockBreakingToolDurability.finishJob(player);
-            player.sendSystemMessage(Component.literal("Broadwork: " + changed + "/81 blocks"), true);
+            player.sendSystemMessage(Component.literal("Broadwork: " + changed + "/9 blocks"), true);
         }
         return changed;
     }

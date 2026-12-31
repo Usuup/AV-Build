@@ -5,7 +5,7 @@ import net.minecraft.core.Direction;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Shared deterministic 9x9 geometry for Broadwork armor-enchantment actions and previews. */
+/** Shared deterministic 3x3 geometry for Broadwork armor-enchantment actions and previews. */
 public final class BroadworkArea {
     public enum FacingQuadrant { NORTH, EAST, SOUTH, WEST }
     private BroadworkArea() {}
@@ -36,12 +36,12 @@ public final class BroadworkArea {
 
     public static List<BlockPos> collect(BlockPos center, float yaw, float pitch,
                                          BroadworkOrientationMode mode, Direction hitFace) {
-        ArrayList<BlockPos> positions = new ArrayList<>(81);
+        ArrayList<BlockPos> positions = new ArrayList<>(9);
         positions.add(center.immutable());
         FacingQuadrant facing = quadrant(yaw);
         boolean horizontal = isHorizontal(yaw, pitch, mode, hitFace);
-        for (int first = -4; first <= 4; first++) {
-            for (int second = -4; second <= 4; second++) {
+        for (int first = -1; first <= 1; first++) {
+            for (int second = -1; second <= 1; second++) {
                 if (first == 0 && second == 0) continue;
                 BlockPos offset = horizontal ? center.offset(first, 0, second)
                         : switch (facing) {

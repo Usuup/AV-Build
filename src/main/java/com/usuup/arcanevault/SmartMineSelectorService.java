@@ -30,7 +30,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** Server-authoritative, bounded connected-block mining for the Smart Mine Selector Talent. */
+/** Server-authoritative, bounded connected-block mining for the built-in Smart Mine Selector. */
 public final class SmartMineSelectorService {
     public static final TagKey<Block> SMART_MINE_SELECTOR_BLOCKS = TagKey.create(
             Registries.BLOCK, Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "smart_mine_selector_blocks"));

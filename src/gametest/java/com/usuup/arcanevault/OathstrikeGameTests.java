@@ -29,6 +29,22 @@ import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.phys.Vec3;
 public final class OathstrikeGameTests implements CustomTestMethodInvoker {
+ @GameTest public void broadworkAreaIsExactlyThreeByThree(GameTestHelper h){
+  BlockPos center=new BlockPos(8,8,8);
+  var horizontal=BroadworkArea.collect(center,0.0F,0.0F,BroadworkOrientationMode.HORIZONTAL,net.minecraft.core.Direction.NORTH);
+  h.assertTrue(horizontal.size()==9,"Horizontal Broadwork selects exactly nine blocks.");
+  for(BlockPos pos:horizontal){
+   h.assertTrue(pos.getY()==center.getY()&&Math.abs(pos.getX()-center.getX())<=1&&Math.abs(pos.getZ()-center.getZ())<=1,
+    "Horizontal Broadwork stays within a 3x3 plane.");
+  }
+  var vertical=BroadworkArea.collect(center,0.0F,0.0F,BroadworkOrientationMode.VERTICAL,net.minecraft.core.Direction.NORTH);
+  h.assertTrue(vertical.size()==9,"Vertical Broadwork selects exactly nine blocks.");
+  for(BlockPos pos:vertical){
+   h.assertTrue(pos.getZ()==center.getZ()&&Math.abs(pos.getX()-center.getX())<=1&&Math.abs(pos.getY()-center.getY())<=1,
+    "Vertical Broadwork stays within a 3x3 plane.");
+  }
+  h.succeed();
+ }
  @GameTest public void oathboundSwordInAnyInventorySlotQualifiesForQuestOwnership(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();
   UUID weaponId=UUID.randomUUID();
