@@ -18,7 +18,14 @@ import java.util.function.Predicate;
 /** Central recipe/cost catalogue. Adding an enchantment requires data here, not a new transaction path. */
 public final class EnchantmentUpgradeCatalog {
     public enum EquipmentFamily {
-        ALL_DAMAGEABLE(path -> true),
+        ALL_DAMAGEABLE(path -> path.endsWith("_sword") || path.endsWith("_pickaxe") || path.endsWith("_axe")
+                || path.endsWith("_shovel") || path.endsWith("_hoe") || path.endsWith("_helmet")
+                || path.endsWith("_chestplate") || path.endsWith("_leggings") || path.endsWith("_boots")
+                || path.endsWith("_spear") || path.equals("elytra") || path.equals("bow")
+                || path.equals("crossbow") || path.equals("trident") || path.equals("mace")
+                || path.equals("fishing_rod") || path.equals("shield") || path.equals("flint_and_steel")
+                || path.equals("shears") || path.equals("brush") || path.equals("carrot_on_a_stick")
+                || path.equals("warped_fungus_on_a_stick")),
         ARMOR(path -> path.endsWith("_helmet") || path.endsWith("_chestplate")
                 || path.endsWith("_leggings") || path.endsWith("_boots") || path.equals("elytra")),
         HELMET(path -> path.endsWith("_helmet")),
@@ -43,7 +50,7 @@ public final class EnchantmentUpgradeCatalog {
         Ingredient ingredient() {
             Item[] items = BuiltInRegistries.ITEM.stream().filter(item -> {
                 String path = BuiltInRegistries.ITEM.getKey(item).getPath();
-                return pathMatcher.test(path) && (this != ALL_DAMAGEABLE || item.getDefaultInstance().isDamageableItem());
+                return pathMatcher.test(path);
             }).toArray(Item[]::new);
             if (items.length == 0) throw new IllegalStateException("No items found for Enchantment Upgrade family " + this);
             return Ingredient.of(items);
