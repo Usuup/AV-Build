@@ -429,7 +429,6 @@ public final class ToolTalentsGameTests implements CustomTestMethodInvoker {
             enchanted.set(efficiency, 1);
             tool.set(DataComponents.ENCHANTMENTS, enchanted.toImmutable());
             player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, tool);
-            unlockToolTalent(level, player, timber ? "timber" : "veinminer");
 
             BlockPos trigger = h.absolutePos(new BlockPos(2 + modeIndex * 6, 1, 4));
             BlockState state = timber ? Blocks.OAK_LOG.defaultBlockState() : Blocks.IRON_ORE.defaultBlockState();
