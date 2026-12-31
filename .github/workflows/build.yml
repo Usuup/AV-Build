@@ -2,7 +2,15 @@ name: Build ArcaneVault
 
 on:
   push:
+    branches-ignore:
+      - ci/origin-*
+    paths-ignore:
+      - .github/workflows/**
   pull_request:
+    branches-ignore:
+      - ci/origin-*
+    paths-ignore:
+      - .github/workflows/**
   workflow_dispatch:
 
 permissions:
