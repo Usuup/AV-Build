@@ -14,11 +14,11 @@ public final class SmartMineSelectorClientInput {
     private SmartMineSelectorClientInput() {}
 
     public static void register() {
-        // InputConstants.KEY_M is Minecraft's mapped GLFW.GLFW_KEY_V key code.
+        // Use M to keep SMS separate from Broadwork's V toggle.
         toggleKey = KeyMappingHelper.registerKeyMapping(new KeyMapping(
                 "key.arcanevault.smart_mine_selector_toggle",
                 InputConstants.Type.KEYBOARD,
-                InputConstants.KEY_V,
+                InputConstants.KEY_M,
                 CATEGORY));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {

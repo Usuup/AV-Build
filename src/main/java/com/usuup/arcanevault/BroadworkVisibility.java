@@ -53,7 +53,7 @@ public final class BroadworkVisibility {
                     ClipContext.Fluid.NONE, net.minecraft.world.phys.shapes.CollisionContext.of(viewer)));
             if (hit.getType() != HitResult.Type.BLOCK) continue;
             BlockPos hitPos = hit.getBlockPos();
-            if (hitPos.equals(candidate) || (horizontal && selected.contains(hitPos.asLong()))) visible++;
+            if (hitPos.equals(candidate) || selected.contains(hitPos.asLong())) visible++;
         }
         return visible;
     }

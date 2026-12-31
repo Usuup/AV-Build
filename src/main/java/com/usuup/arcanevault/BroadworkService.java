@@ -35,12 +35,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-/** Server-authoritative 3x3 block breaking and vanilla tool interaction. */
+/** Server-authoritative 9x9 block breaking and vanilla tool interaction. */
 public final class BroadworkService {
-    public static final int MAX_BLOCKS_PER_TICK = 9;
-    public static final int MAX_BLOCKS_PER_ACTION = 9;
+    public static final int MAX_BLOCKS_PER_TICK = 81;
+    public static final int MAX_BLOCKS_PER_ACTION = 81;
 
     private static final Map<UUID, BroadworkOrientationMode> ORIENTATION = new HashMap<>();
+    private static final Map<UUID, Boolean> ENABLED = new HashMap<>();
     private static final Map<UUID, PendingBreak> PENDING = new HashMap<>();
     private static final Map<UUID, BreakJob> JOBS = new HashMap<>();
     private static boolean registered;
@@ -76,6 +77,12 @@ public final class BroadworkService {
         if (registered) return;
         registered = true;
         PayloadTypeRegistry.clientboundPlay().register(BroadworkStatePayload.TYPE, BroadworkStatePayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(BroadworkTogglePayload.TYPE, BroadworkTogglePayload.CODEC);
+        PayloadTypeRegistry.serverboundPlay().register(BroadworkModeCyclePayload.TYPE, BroadworkModeCyclePayload.CODEC);
+        ServerPlayNetworking.registerGlobalReceiver(BroadworkTogglePayload.TYPE,
+                (payload, context) -> toggle(context.player()));
+        ServerPlayNetworking.registerGlobalReceiver(BroadworkModeCyclePayload.TYPE,
+                (payload, context) -> cycleOrientation(context.player(), true));
         PlayerBlockBreakEvents.BEFORE.register(BroadworkService::beforeBreak);
         UseBlockCallback.EVENT.register(BroadworkService::onUseBlock);
         ServerTickEvents.END_SERVER_TICK.register(BroadworkService::tick);
@@ -84,6 +91,7 @@ public final class BroadworkService {
     public static void onJoin(ServerPlayer player) {
         UUID id = player.getUUID();
         ORIENTATION.put(id, BroadworkOrientationMode.AUTO);
+        ENABLED.put(id, false);
         PENDING.remove(id);
         JOBS.remove(id);
         syncState(player);
@@ -91,6 +99,7 @@ public final class BroadworkService {
 
     public static void onRespawn(ServerPlayer player) {
         ORIENTATION.putIfAbsent(player.getUUID(), BroadworkOrientationMode.AUTO);
+        ENABLED.putIfAbsent(player.getUUID(), false);
         syncState(player);
     }
 
@@ -98,12 +107,13 @@ public final class BroadworkService {
         if (player == null) return;
         UUID id = player.getUUID();
         ORIENTATION.remove(id);
+        ENABLED.remove(id);
         PENDING.remove(id);
         JOBS.remove(id);
     }
 
     public static boolean isEnabled(ServerPlayer player) {
-        return player != null && CombatEnchantmentLevels.getArmorLevel(player, CombatEnchantmentKeys.BROADWORK) > 0;
+        return isUnlocked(player) && ENABLED.getOrDefault(player.getUUID(), false);
     }
 
     public static boolean isUnlocked(ServerPlayer player) {
@@ -167,7 +177,7 @@ public final class BroadworkService {
         BreakJob job = new BreakJob(player.level(), pos, pending.tool(), pending.area(), pending.hitFace(), pending.horizontal());
         if (!job.queue.isEmpty()) {
             JOBS.put(id, job);
-            player.sendSystemMessage(Component.literal("Broadwork: 3x3 queued"), true);
+            player.sendSystemMessage(Component.literal("Broadwork: 9x9 queued"), true);
         }
     }
 
@@ -220,7 +230,7 @@ public final class BroadworkService {
         }
 
         if (job.queue.isEmpty() || job.processed >= MAX_BLOCKS_PER_ACTION) {
-            finishJob(player, job, "Broadwork complete: " + job.processed + "/9");
+            finishJob(player, job, "Broadwork complete: " + job.processed + "/81");
         }
     }
 
@@ -285,7 +295,7 @@ public final class BroadworkService {
 
         if (changed > 0) {
             BlockBreakingToolDurability.finishJob(player);
-            player.sendSystemMessage(Component.literal("Broadwork: " + changed + "/9 blocks"), true);
+            player.sendSystemMessage(Component.literal("Broadwork: " + changed + "/81 blocks"), true);
         }
         return changed;
     }
@@ -401,10 +411,29 @@ public final class BroadworkService {
         mutable.set(enchantment, enabled ? 1 : 0);
         armor.set(net.minecraft.core.component.DataComponents.ENCHANTMENTS, mutable.toImmutable());
         player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, armor);
+        ENABLED.put(player.getUUID(), enabled && isUnlocked(player));
     }
 
     public static boolean isEnabledForGameTest(ServerPlayer player) {
         return isEnabled(player);
+    }
+
+    private static void toggle(ServerPlayer player) {
+        if (player == null) return;
+        if (!isUnlocked(player)) {
+            ENABLED.put(player.getUUID(), false);
+            player.sendSystemMessage(Component.literal("Broadwork requires the Broadwork enchantment."), true);
+            syncState(player);
+            return;
+        }
+        boolean enabled = !ENABLED.getOrDefault(player.getUUID(), false);
+        ENABLED.put(player.getUUID(), enabled);
+        if (!enabled) {
+            BreakJob job = JOBS.remove(player.getUUID());
+            if (job != null) finishJob(player, job, "Broadwork disabled");
+        }
+        player.sendSystemMessage(Component.literal(enabled ? "Broadwork enabled" : "Broadwork disabled"), true);
+        syncState(player);
     }
 
     public static void setOrientationModeForGameTest(ServerPlayer player, BroadworkOrientationMode mode) {

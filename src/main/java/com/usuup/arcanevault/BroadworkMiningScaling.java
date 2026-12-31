@@ -63,7 +63,7 @@ public final class BroadworkMiningScaling {
                 : BroadworkClientState.orientationMode();
         List<BlockPos> area = BroadworkArea.collect(origin, player.getYRot(), player.getXRot(), mode, hitFace);
         boolean horizontal = BroadworkArea.isHorizontal(player.getYRot(), player.getXRot(), mode, hitFace);
-        ArrayList<CellProgress> valid = new ArrayList<>(9);
+        ArrayList<CellProgress> valid = new ArrayList<>(81);
 
         boolean previous = BASE_PROGRESS_GUARD.get();
         BASE_PROGRESS_GUARD.set(true);
@@ -88,9 +88,11 @@ public final class BroadworkMiningScaling {
     }
 
     private static boolean isActive(Player player) {
+        boolean enabled = player instanceof ServerPlayer serverPlayer
+                ? BroadworkService.isEnabled(serverPlayer) : BroadworkClientState.isEnabled();
         return player != null && player.isAlive() && !player.isCreative() && !player.isSpectator()
                 && !player.isShiftKeyDown() && BroadworkService.isValidTool(player.getMainHandItem())
-                && CombatEnchantmentLevels.getArmorLevel(player, CombatEnchantmentKeys.BROADWORK) > 0;
+                && enabled;
     }
 
     private static BlockHitResult targetHit(Player player, Level level, BlockPos target) {

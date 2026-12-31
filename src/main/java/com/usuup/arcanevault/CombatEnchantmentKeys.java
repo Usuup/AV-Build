@@ -10,6 +10,7 @@ public final class CombatEnchantmentKeys {
     public static final ResourceKey<Enchantment> STRIKE = key("strike");
     public static final ResourceKey<Enchantment> IAIDO = key("iaido");
     public static final ResourceKey<Enchantment> SWIRL = key("swirl");
+    public static final ResourceKey<Enchantment> BASTION = key("bastion");
     public static final ResourceKey<Enchantment> SAMSARA = key("samsara");
     public static final ResourceKey<Enchantment> BROADWORK = key("broadwork");
     public static final ResourceKey<Enchantment> MAGNETISM = key("magnetism");

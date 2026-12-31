@@ -21,6 +21,7 @@ public final class ArcaneVaultClient implements ClientModInitializer {
         SmartMineSelectorClientNetworking.register();
         SmartMineSelectorClientInput.register();
         BroadworkClientNetworking.register();
+        BroadworkClientInput.register();
         OathstrikeHud.register();
         OathvolleyHud.register();
         LeylineHud.register();

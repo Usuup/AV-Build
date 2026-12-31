@@ -76,6 +76,26 @@ public final class ArmorEnchantmentGameTests implements CustomTestMethodInvoker 
         helper.succeed();
     }
 
+    @GameTest
+    public void broadworkUsesAnEightyOneBlockNineByNinePlane(GameTestHelper helper) {
+        var area = BroadworkArea.collect(new net.minecraft.core.BlockPos(0, 0, 0), 0.0F, 0.0F,
+                BroadworkOrientationMode.HORIZONTAL, net.minecraft.core.Direction.UP);
+        helper.assertTrue(area.size() == 81, "Broadwork selects exactly 81 blocks in a 9x9 plane.");
+        helper.assertTrue(area.contains(new net.minecraft.core.BlockPos(-4, 0, -4))
+                        && area.contains(new net.minecraft.core.BlockPos(4, 0, 4)),
+                "Broadwork reaches four blocks in each direction from the target.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void smartMineSelectorHasItsConfiguredBlockTag(GameTestHelper helper) {
+        helper.assertTrue(SmartMineSelectorService.isEligible(net.minecraft.world.level.block.Blocks.GRANITE.defaultBlockState()),
+                "Granite is eligible for Smart Mine Selector.");
+        helper.assertTrue(SmartMineSelectorService.isEligible(net.minecraft.world.level.block.Blocks.GRAVEL.defaultBlockState()),
+                "Gravel is eligible for Smart Mine Selector.");
+        helper.succeed();
+    }
+
     @Override
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);
