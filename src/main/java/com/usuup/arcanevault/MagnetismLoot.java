@@ -21,7 +21,7 @@ public final class MagnetismLoot {
     private static void addPoles(Holder<LootTable> table,LootContext context,List<ItemStack> drops){
         Identifier id=table.unwrapKey().map(key->key.identifier()).orElse(null);
         if(!isTrialChamberContainerTable(id))return;
-        if(context.getRandom().nextFloat()<ArcaneVaultBuildProfile.magnetismCrimsonPoleDropChance())drops.add(new ItemStack(MagnetismItems.CRIMSON_POLE));
-        if(context.getRandom().nextFloat()<ArcaneVaultBuildProfile.magnetismAzurePoleDropChance())drops.add(new ItemStack(MagnetismItems.AZURE_POLE));
+        if(context.getRandom().nextFloat()<0.30F)drops.add(new ItemStack(MagnetismItems.CRIMSON_POLE));
+        if(context.getRandom().nextFloat()<0.30F)drops.add(new ItemStack(MagnetismItems.AZURE_POLE));
     }
 }
