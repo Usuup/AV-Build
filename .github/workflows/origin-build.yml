@@ -1,3 +1,4 @@
+# Origin source is mirrored in this branch; UPSTREAM_SOURCE_COMMIT records the source revision.
 name: Build ArcaneVault-Origin
 
 on:
