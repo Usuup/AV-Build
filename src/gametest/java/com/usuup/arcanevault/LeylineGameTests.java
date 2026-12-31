@@ -1,5 +1,7 @@
 package com.usuup.arcanevault;
 
+import java.lang.reflect.Method;
+
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.Holder;
@@ -74,8 +76,7 @@ public final class LeylineGameTests implements CustomTestMethodInvoker {
     }
 
     @Override
-    public void invokeTestMethod(String methodName, GameTestHelper helper) throws ReflectiveOperationException {
-        var method = getClass().getDeclaredMethod(methodName, GameTestHelper.class);
+    public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);
     }
 }

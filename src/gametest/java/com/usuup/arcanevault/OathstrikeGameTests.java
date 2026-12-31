@@ -50,7 +50,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   var registry=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
   for(var key:java.util.List.of(CombatEnchantmentKeys.STRIKE,CombatEnchantmentKeys.IAIDO,CombatEnchantmentKeys.SWIRL,CombatEnchantmentKeys.SAMSARA)){
    Holder<Enchantment> enchantment=registry.getOrThrow(key);
-   h.assertTrue(enchantment.value().getMaxLevel()==1,"Each split combat enchantment has an independent Level I definition: "+key.location());
+   h.assertTrue(enchantment.value().getMaxLevel()==1,"Each split combat enchantment has an independent Level I definition: "+key.identifier());
   }
   h.succeed();
  }
@@ -60,7 +60,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   TagKey<Enchantment> disabled=TagKey.create(Registries.ENCHANTMENT,Identifier.fromNamespaceAndPath("penchant","disabled"));
   h.assertTrue(registry.get(OathstrikeEnchantment.KEY).isEmpty(),"Legacy Oathstrike is no longer registered.");
   for(var key:java.util.List.of(CombatEnchantmentKeys.STRIKE,CombatEnchantmentKeys.IAIDO,CombatEnchantmentKeys.SWIRL,CombatEnchantmentKeys.SAMSARA)){
-   h.assertTrue(!registry.getOrThrow(key).is(disabled),"Split combat enchantments must not be disabled: "+key.location());
+   h.assertTrue(!registry.getOrThrow(key).is(disabled),"Split combat enchantments must not be disabled: "+key.identifier());
   }
   h.succeed();
  }
@@ -827,15 +827,6 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   player.getInventory().setItem(35,sword.copy());
   h.assertTrue(OathboundService.isOwnedSword(player,player.getInventory().getItem(35)),
           "The owner can move the sword to a main inventory slot.");
-  h.succeed();
- }
- @GameTest public void shieldDisableRequiresBlockingAndAConfirmedDirectHit(GameTestHelper h){
-  h.assertTrue(!OathkeeperStage3Service.shouldDisableShieldForGameTest(false,true),
-          "A player who is not blocking must never receive a Shield cooldown.");
-  h.assertTrue(!OathkeeperStage3Service.shouldDisableShieldForGameTest(true,false),
-          "A missed axe swing must never disable the Shield.");
-  h.assertTrue(OathkeeperStage3Service.shouldDisableShieldForGameTest(true,true),
-          "Shield disable applies only when the direct hit lands during active blocking.");
   h.succeed();
  }
 

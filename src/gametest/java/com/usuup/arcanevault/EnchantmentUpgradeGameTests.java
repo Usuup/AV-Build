@@ -1,5 +1,7 @@
 package com.usuup.arcanevault;
 
+import java.lang.reflect.Method;
+
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.Holder;
@@ -129,9 +131,9 @@ public final class EnchantmentUpgradeGameTests implements CustomTestMethodInvoke
         helper.assertTrue(EnchantmentUpgradeService.resolveEquipmentMaterial(new ItemStack(Items.NETHERITE_SWORD))
                         .orElseThrow().test(new ItemStack(Items.DIAMOND)),
                 "Netherite equipment must require Diamond, not Netherite Ingot.");
-        helper.assertTrue(EnchantmentUpgradeService.resolveEquipmentMaterial(new ItemStack(Items.CHAINMAIL_HELMET))
+        helper.assertTrue(EnchantmentUpgradeService.resolveEquipmentMaterial(new ItemStack(Items.IRON_INGOTMAIL_HELMET))
                         .orElseThrow().test(new ItemStack(Items.CHAIN)),
-                "Chainmail equipment must require Chain.");
+                "Chainmail equipment must require Iron Ingot.");
         helper.assertTrue(EnchantmentUpgradeService.resolveEquipmentMaterial(new ItemStack(Items.BOW))
                         .orElseThrow().test(new ItemStack(Items.IRON_INGOT)),
                 "Bow must require Iron Ingot.");
@@ -142,5 +144,10 @@ public final class EnchantmentUpgradeGameTests implements CustomTestMethodInvoke
                         .orElseThrow().test(new ItemStack(Items.TRIDENT)),
                 "Trident must require a Trident.");
         helper.succeed();
+    }
+
+    @Override
+    public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
+        method.invoke(this, helper);
     }
 }
