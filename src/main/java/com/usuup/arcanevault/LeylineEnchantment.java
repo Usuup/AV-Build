@@ -31,7 +31,6 @@ public final class LeylineEnchantment {
             Identifier.fromNamespaceAndPath("minecraft", "enchantable/durability")
     );
 
-    public static final int MAX_COUNTED_STACKS = 5;
     public static final int BASE_CAPACITY = 2_000;
 
     private LeylineEnchantment() {
@@ -71,7 +70,7 @@ public final class LeylineEnchantment {
         }
 
         int count = 0;
-        for (int slot = 0; slot < 36 && count < MAX_COUNTED_STACKS; slot++) {
+        for (int slot = 0; slot < 36; slot++) {
             if (isEligibleLeylineStack(player.getInventory().getItem(slot))) {
                 count++;
             }
@@ -84,27 +83,26 @@ public final class LeylineEnchantment {
                 EquipmentSlot.FEET
         };
         for (EquipmentSlot slot : armorSlots) {
-            if (count >= MAX_COUNTED_STACKS) {
-                break;
-            }
             if (isEligibleLeylineStack(player.getItemBySlot(slot))) {
                 count++;
             }
         }
 
-        if (count < MAX_COUNTED_STACKS && isEligibleLeylineStack(player.getOffhandItem())) {
+        if (isEligibleLeylineStack(player.getOffhandItem())) {
             count++;
         }
 
-        return Math.min(count, MAX_COUNTED_STACKS);
+        return count;
     }
 
     public static int capacityForCount(int stackCount) {
-        int count = Math.max(0, Math.min(MAX_COUNTED_STACKS, stackCount));
-        if (count == 0) {
-            return 0;
-        }
-        return BASE_CAPACITY << (count - 1);
+        int count = Math.max(0, stackCount);
+        if (count == 0) return 0;
+        // No five-item cap: capacity doubles per eligible stack. The bank is
+        // int-backed, so saturate only at Integer.MAX_VALUE to prevent overflow.
+        long multiplier = 1L << Math.min(40, count - 1);
+        long capacity = (long) BASE_CAPACITY * multiplier;
+        return (int) Math.min(Integer.MAX_VALUE, capacity);
     }
 
     /** Dynamic Enchantment Upgrade ceiling: the existing Leyline bank multiplier is reused. */
@@ -113,10 +111,9 @@ public final class LeylineEnchantment {
         int carried = countEligibleStacks(player);
         // The target is moved into the upgrade input slot while the menu is open.
         if (isEligibleLeylineStack(target)) carried++;
-        carried = Math.min(MAX_COUNTED_STACKS, carried);
         if (carried <= 0) return 0;
         int existingMultiplier = capacityForCount(carried) / BASE_CAPACITY;
-        return 32 * existingMultiplier;
+        return (int) Math.min(Integer.MAX_VALUE, 32L * existingMultiplier);
     }
 
     public static int getCapacity(ServerPlayer player) {

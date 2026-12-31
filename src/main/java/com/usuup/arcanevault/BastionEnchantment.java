@@ -17,13 +17,19 @@ public final class BastionEnchantment {
         if (!Float.isFinite(damage) || damage <= 0.0F) return damage;
         return damage * (1.0F - rate(level));
     }
-    public static float reduceDamage(LivingEntity entity, float damage) {
-        if (!(entity instanceof net.minecraft.server.level.ServerPlayer)) return damage;
+    public static int getHighestArmorLevel(LivingEntity entity) {
+        if (entity == null) return 0;
         int level = 0;
         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST,
                 EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
             level = Math.max(level, getLevel(entity.getItemBySlot(slot)));
         }
+        return level;
+    }
+
+    public static float reduceDamage(LivingEntity entity, float damage) {
+        if (!(entity instanceof net.minecraft.server.level.ServerPlayer)) return damage;
+        int level = getHighestArmorLevel(entity);
         return level <= 0 ? damage : reduceAmount(damage, level);
     }
     public static float healingFor(float originalDamage, float reducedDamage, int level) {

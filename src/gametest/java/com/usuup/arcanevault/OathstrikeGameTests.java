@@ -844,20 +844,18 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(!attacker.hasEffect(MobEffects.SLOWNESS),"Parry does not apply Slowness.");
   h.succeed();
  }
- @GameTest public void whirlwindRejectsInsufficientLeylineXpWithoutPartialDebit(GameTestHelper h){
+ @GameTest public void whirlwindDoesNotRequireOrConsumeLeylineXp(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();
-  Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.SWIRL);
+  Holder<Enchantment> swirl=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.SWIRL);
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
   ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-  ench.set(oath,1);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());
+  ench.set(swirl,1);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());
   player.setItemInHand(InteractionHand.MAIN_HAND,sword);
   LeylineSavedData bank=LeylineSavedData.get(player.level().getServer());
-  bank.recordExperience(player.getUUID(),105,1000);
-  h.assertTrue(bank.getBalance(player.getUUID()).bank()==7,"Fixture must hold seven Leyline XP, one below Whirlwind cost.");
   int activations=OathstrikeService.triggerPlayerLungeWhirlwindsForGameTest(player);
-  h.assertTrue(activations==0&&bank.getBalance(player.getUUID()).bank()==7
-          &&OathstrikeService.getWhirlwindStackForGameTest(player)==0,
-          "Whirlwind must not activate or partially debit the bank when eight XP are unavailable.");
+  h.assertTrue(activations==1&&bank.getBalance(player.getUUID()).bank()==0
+          &&OathstrikeService.getWhirlwindStackForGameTest(player)==1,
+          "Swirl activates without a Leyline bank balance and does not consume Leyline XP.");
   h.succeed();
  }
  @GameTest public void playerLungeTriggersWhirlwindAndRepeatingSwirlWithoutStackReset(GameTestHelper h){
@@ -867,13 +865,13 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   LeylineSavedData bank=LeylineSavedData.get(player.level().getServer());bank.recordExperience(player.getUUID(),960,1000);
   h.assertTrue(OathstrikeService.getWhirlwindStackForGameTest(player)==0,"Player starts with no Whirlwind stacks.");
   int first=OathstrikeService.triggerPlayerLungeWhirlwindsForGameTest(player);
-  h.assertTrue(first==1&&OathstrikeService.getWhirlwindStackForGameTest(player)==1&&bank.getBalance(player.getUUID()).bank()==56,"First Lunge produces one Whirlwind and one stack for 8 Leyline XP.");
+  h.assertTrue(first==1&&OathstrikeService.getWhirlwindStackForGameTest(player)==1&&bank.getBalance(player.getUUID()).bank()==64,"First Lunge produces one Whirlwind without Leyline XP cost.");
   int second=OathstrikeService.triggerPlayerLungeWhirlwindsForGameTest(player);
-  h.assertTrue(second==1&&OathstrikeService.getWhirlwindStackForGameTest(player)==2&&bank.getBalance(player.getUUID()).bank()==48,"Second Lunge produces one Whirlwind and fills the two-stack Swirl threshold.");
+  h.assertTrue(second==1&&OathstrikeService.getWhirlwindStackForGameTest(player)==2&&bank.getBalance(player.getUUID()).bank()==64,"Second Lunge produces one Whirlwind and fills the two-stack Swirl threshold without XP cost.");
   int third=OathstrikeService.triggerPlayerLungeWhirlwindsForGameTest(player);
-  h.assertTrue(third==2&&OathstrikeService.getWhirlwindStackForGameTest(player)==2&&bank.getBalance(player.getUUID()).bank()==32,"Third Lunge produces two Whirlwinds (Swirl), consumes the two stored stacks, and replenishes two stacks.");
+  h.assertTrue(third==2&&OathstrikeService.getWhirlwindStackForGameTest(player)==2&&bank.getBalance(player.getUUID()).bank()==64,"Third Lunge produces two Whirlwinds (Swirl), consumes the two stored stacks, and replenishes two stacks without XP cost.");
   int fourth=OathstrikeService.triggerPlayerLungeWhirlwindsForGameTest(player);
-  h.assertTrue(fourth==2&&OathstrikeService.getWhirlwindStackForGameTest(player)==2&&bank.getBalance(player.getUUID()).bank()==16,"Every later Lunge repeats Swirl and leaves the stack at two.");
+  h.assertTrue(fourth==2&&OathstrikeService.getWhirlwindStackForGameTest(player)==2&&bank.getBalance(player.getUUID()).bank()==64,"Every later Lunge repeats Swirl and leaves the stack at two without XP cost.");
   h.assertTrue(OathstrikeService.getWhirlwindCooldownTicks()==0,"Whirlwind and Swirl have no timer cooldown.");
   h.succeed();
  }

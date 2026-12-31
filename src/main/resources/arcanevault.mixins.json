@@ -3,11 +3,7 @@
   "minVersion": "0.8",
   "package": "com.usuup.arcanevault.mixin",
   "mixins": [
-    "AnvilBlockMixin",
-    "AnvilMenuMixin",
-    "AnvilMenuAccessor",
     "AbstractArrowAccessor",
-    "ItemCombinerMenuAccessor",
     "ItemEntityClumpMixin",
     "ExperienceOrbLeylineMixin",
     "ServerPlayerLeylineExperienceMixin",
@@ -24,8 +20,7 @@
   ],
   "client": [
     "PlayerRendererOathstrikeParryMixin",
-    "MinecraftOathstrikeLungeMixin",
-    "AnvilScreenMixin"
+    "MinecraftOathstrikeLungeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

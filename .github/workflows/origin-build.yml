@@ -4,7 +4,7 @@ name: Build ArcaneVault-Origin
 on:
   push:
     branches:
-      - ci/origin-3.1.0-A4
+      - ci/origin-1.0.0
   workflow_dispatch:
 
 permissions:
@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   build-and-gametests:
-    name: Origin 3.1.0-A4 — Build + Server GameTests
+    name: Origin 1.0.0 — Build + Server GameTests
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -26,8 +26,8 @@ jobs:
       - name: Verify upstream source provenance
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$UPSTREAM" = "d16b1223886277bae40475c0c9288886a23b89cf"
-          test "$(sed -n 's/^mod_version=//p' gradle.properties)" = "3.1.0-A4"
+          test "$UPSTREAM" = "be3c75023e1df44f9453c6b7a786392a700b3598"
+          test "$(sed -n 's/^mod_version=//p' gradle.properties)" = "1.0.0"
           echo "Origin source commit: $UPSTREAM"
 
       - name: Set up Temurin Java 25
@@ -58,7 +58,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ArcaneVault-Origin-3.1.0-A4-${{ github.run_number }}
+          name: ArcaneVault-Origin-1.0.0-${{ github.run_number }}
           if-no-files-found: warn
           path: |
             build/libs/*.jar

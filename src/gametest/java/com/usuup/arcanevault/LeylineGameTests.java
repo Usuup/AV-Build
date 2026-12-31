@@ -28,19 +28,26 @@ public final class LeylineGameTests implements CustomTestMethodInvoker {
                         && LeylineEnchantment.applyLeylineOrbMultiplier(player, 10) == 10,
                 "Without Leyline, XP awards remain unchanged.");
 
-        for (int level = 1; level <= 3; level++) {
-            ItemStack tool = new ItemStack(Items.DIAMOND_PICKAXE);
-            ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-            enchantments.set(leyline, level);
-            tool.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
-            player.getInventory().setItem(0, tool);
-            int playerMultiplier = 1 + level;
-            int orbMultiplier = 1 + (2 * level);
-            helper.assertTrue(LeylineEnchantment.applyPlayerExperienceMultiplier(player, 10) == 10 * playerMultiplier,
-                    "Leyline " + level + " must preserve the former Wellspring player XP multiplier.");
-            helper.assertTrue(LeylineEnchantment.applyLeylineOrbMultiplier(player, 10) == 10 * orbMultiplier,
-                    "Leyline " + level + " must preserve the former Wellspring orb accounting multiplier.");
+        ItemStack tool = new ItemStack(Items.DIAMOND_PICKAXE);
+        ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        enchantments.set(leyline, 1);
+        tool.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
+        player.getInventory().setItem(0, tool);
+        helper.assertTrue(LeylineEnchantment.applyPlayerExperienceMultiplier(player, 10) == 20,
+                "Leyline I applies the former Wellspring I player XP multiplier (2x).");
+        helper.assertTrue(LeylineEnchantment.applyLeylineOrbMultiplier(player, 10) == 30,
+                "Leyline I applies the former Wellspring I orb accounting multiplier (3x).");
+        helper.assertTrue(LeylineEnchantment.countEligibleStacks(player) == 1
+                        && LeylineEnchantment.getCapacity(player) == 2_000,
+                "One Leyline-enchanted item contributes one 2,000 XP bank-capacity unit.");
+        for (int slot = 1; slot <= 5; slot++) {
+            ItemStack extra = new ItemStack(Items.DIAMOND_AXE);
+            extra.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
+            player.getInventory().setItem(slot, extra);
         }
+        helper.assertTrue(LeylineEnchantment.countEligibleStacks(player) == 6
+                        && LeylineEnchantment.getCapacity(player) == 64_000,
+                "Leyline bank capacity continues doubling beyond five enchanted inventory items.");
         helper.succeed();
     }
 

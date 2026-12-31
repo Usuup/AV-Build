@@ -46,6 +46,35 @@ public final class ArmorEnchantmentGameTests implements CustomTestMethodInvoker 
         helper.succeed();
     }
 
+    @GameTest
+    public void bastionUsesHighestLevelAcrossAllArmorSlots(GameTestHelper helper) {
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        Holder<Enchantment> bastion = player.level().registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(BastionEnchantment.KEY);
+
+        ItemStack helmet = new ItemStack(Items.IRON_HELMET);
+        ItemEnchantments.Mutable helmetEnchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        helmetEnchantments.set(bastion, 4);
+        helmet.set(DataComponents.ENCHANTMENTS, helmetEnchantments.toImmutable());
+        player.setItemSlot(EquipmentSlot.HEAD, helmet);
+
+        ItemStack chestplate = new ItemStack(Items.IRON_CHESTPLATE);
+        ItemEnchantments.Mutable chestEnchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+        chestEnchantments.set(bastion, 2);
+        chestplate.set(DataComponents.ENCHANTMENTS, chestEnchantments.toImmutable());
+        player.setItemSlot(EquipmentSlot.CHEST, chestplate);
+
+        helper.assertTrue(BastionEnchantment.getHighestArmorLevel(player) == 4,
+                "Bastion uses the highest level across all worn armor, not only the chest slot.");
+        float reduced = BastionEnchantment.reduceDamage(player, 10.0F);
+        helper.assertTrue(Math.abs(reduced - 4.5F) < 0.001F,
+                "A level IV helmet applies the 55% Bastion reduction even when the chestplate is level II.");
+        helper.assertTrue(BastionEnchantment.healingFor(10.0F, reduced,
+                        BastionEnchantment.getHighestArmorLevel(player)) == 4.0F,
+                "Bastion healing feedback uses the same highest equipped armor level.");
+        helper.succeed();
+    }
+
     @Override
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);

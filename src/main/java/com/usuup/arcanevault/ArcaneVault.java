@@ -10,26 +10,13 @@ import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * Origin edition bootstrap.
- *
- * Origin registers enchantments, built-in mechanics, and the preserved Oathbound forging path. Legacy Talent/progression runtime remains inactive.
- */
+/** Origin 1.0.0: vanilla enchantment progression, with no Quest, boss, or Talent runtime. */
 public final class ArcaneVault implements ModInitializer {
     public static final String MOD_ID = "arcanevault";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     @Override
     public void onInitialize() {
-        WellspringVesselItem.register(); // legacy item retained for existing saves/reference; its service is inactive.
-        DamagedHeirloomItem.register();
-        OathkeepersHeirloomItem.register();
-        OathkeepersSigilItem.register();
-        MagnetismItems.register();
-        EnchantmentUpgradeItems.register();
-        EnchantmentUpgradeCatalog.register();
-        EnchantmentUpgradeMenu.register();
-        EnchantmentUpgradeNetworking.register();
         PhotosynthesisService.register();
         GroundItemClumpService.register();
 
@@ -54,14 +41,9 @@ public final class ArcaneVault implements ModInitializer {
         OathstrikeService.register();
         OathstrikeNetworking.register();
         OathvolleyService.register();
-        OathboundQuestNetworking.register();
-        OathboundQuestService.register();
-        OathkeeperFinalForgingService.register();
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ServerPlayer player = handler.getPlayer();
-            OathboundService.restoreSoulbound(player);
-            OathboundQuestService.syncPlayer(player);
             PenchantProgressIntegration.onPlayerJoin(player);
             ToolTalentsService.onJoin(player);
             BroadworkService.onJoin(player);
@@ -69,19 +51,14 @@ public final class ArcaneVault implements ModInitializer {
             GlowcapService.onJoin(player);
             EcholocatorService.onJoin(player);
         });
-
         ServerPlayerEvents.AFTER_RESPAWN.register((oldPlayer, newPlayer, alive) -> {
-            OathboundService.restoreSoulbound(newPlayer);
-            OathboundQuestService.syncPlayer(newPlayer);
             BroadworkService.onRespawn(newPlayer);
             GlowcapService.onJoin(newPlayer);
             EcholocatorService.onJoin(newPlayer);
         });
-
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             AlveusRepairService.release(handler.getPlayer());
             OathstrikeService.onDisconnect(handler.getPlayer());
-            OathboundQuestService.onDisconnect(handler.getPlayer());
             PenchantProgressIntegration.onPlayerDisconnect(handler.getPlayer());
             ToolTalentsService.onDisconnect(handler.getPlayer());
             BroadworkService.onDisconnect(handler.getPlayer());
@@ -95,14 +72,9 @@ public final class ArcaneVault implements ModInitializer {
                 QuarryEnchantment.onBlockBroken(serverPlayer, serverLevel, pos, state);
             }
         });
-
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamageTaken, damageTaken, blocked) -> {
-            if (blocked) {
-                PreservationEnchantment.onSuccessfulBlock(entity, source);
-                if (entity instanceof ServerPlayer player) OathboundQuestService.onSuccessfulShieldBlock(player);
-            }
+            if (blocked) PreservationEnchantment.onSuccessfulBlock(entity, source);
         });
-
-        LOGGER.info("ArcaneVault Origin initialized (enchantments and built-in mechanics; legacy Talent runtime inactive).");
+        LOGGER.info("ArcaneVault Origin 1.0.0 initialized (vanilla enchantment progression; no Quest, boss, or Talent runtime).");
     }
 }

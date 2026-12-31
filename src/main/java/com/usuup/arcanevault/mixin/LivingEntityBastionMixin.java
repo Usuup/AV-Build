@@ -21,7 +21,7 @@ public abstract class LivingEntityBastionMixin {
     private float arcanevault$reducePostMitigationDamage(float damage){
         LivingEntity entity=(LivingEntity)(Object)this;
         float reduced=BastionEnchantment.reduceDamage(entity,damage);
-        int level=BastionEnchantment.getLevel(entity.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST));
+        int level=BastionEnchantment.getHighestArmorLevel(entity);
         this.arcanevault$pendingBastionPrevented=Math.max(0.0F,damage-reduced);
         this.arcanevault$pendingBastionHeal=BastionEnchantment.healingFor(damage,reduced,level);
         return reduced;

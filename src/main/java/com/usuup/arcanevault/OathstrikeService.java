@@ -262,7 +262,7 @@ public final class OathstrikeService {
  static int triggerPlayerLungeWhirlwindsForGameTest(ServerPlayer player){return triggerPlayerLungeWhirlwinds(player);}
  static boolean hasCounterAttackForGameTest(LivingEntity defender){return defender!=null&&COUNTER_ATTACKS.containsKey(defender.getUUID());}
  static float applyCounterAttackForGameTest(LivingEntity target,DamageSource source,float damage){return applyParryCounterAttack(target,source,damage);}
- public static int getWhirlwindXpCost(){return 8;}
+ public static int getWhirlwindXpCost(){return 0;}
  static int getWhirlwindSweepCountForGameTest(LivingEntity attacker){WhirlwindComboState s=attacker==null?null:WHIRLWIND_COMBOS.get(attacker.getUUID());return s==null?0:s.sweepHits;}
  static void recordSweepAttackForGameTest(ServerPlayer attacker,LivingEntity target){recordSweepHit(attacker,target);}
  static void recordSweepAttackForGameTest(ServerPlayer attacker,LivingEntity target,long tick){recordSweepHit(attacker,target,tick);}
@@ -443,12 +443,7 @@ public final class OathstrikeService {
   WhirlwindComboState state=WHIRLWIND_COMBOS.computeIfAbsent(player.getUUID(),ignored->new WhirlwindComboState());
   int storedStacks=Math.min(WHIRLWIND_SWEEP_THRESHOLD,state.sweepHits);
   int requestedActivations=storedStacks>=WHIRLWIND_SWEEP_THRESHOLD?2:1;
-  LeylineSavedData leyline=LeylineSavedData.get(player.level().getServer());
-  long availableBank=leyline.getBalance(player.getUUID()).bank();
-  int activations=(int)Math.min(requestedActivations,Math.max(0L,availableBank/getWhirlwindXpCost()));
-  if(activations<=0)return 0;
-  int totalCost=activations*getWhirlwindXpCost();
-  if(!leyline.spend(player.getUUID(),totalCost))return 0;
+  int activations=requestedActivations;
   for(int i=0;i<activations;i++)executeWhirlwindInternal(player,level);
   // Each produced Whirlwind contributes one stack. At two stacks, Swirl consumes and immediately replenishes both.
   state.sweepHits=Math.min(WHIRLWIND_SWEEP_THRESHOLD,storedStacks+activations);
@@ -458,10 +453,7 @@ public final class OathstrikeService {
  }
  private static int activateWhirlwindImmediately(LivingEntity attacker){
   if(attacker==null||!attacker.isAlive()||!(attacker.level() instanceof ServerLevel level)||getLivingSwirlLevel(attacker)<=0)return 0;
-  if(attacker instanceof ServerPlayer player){
-   LeylineSavedData leyline=LeylineSavedData.get(player.level().getServer());
-   if(leyline.getBalance(player.getUUID()).bank()<getWhirlwindXpCost()||!leyline.spend(player.getUUID(),getWhirlwindXpCost()))return 0;
-  }
+
   int hits=executeWhirlwindInternal(attacker,level);
   WhirlwindComboState state=WHIRLWIND_COMBOS.computeIfAbsent(attacker.getUUID(),ignored->new WhirlwindComboState());
   state.reset();

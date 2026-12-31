@@ -58,7 +58,6 @@ public final class AlveusRepairService {
             Level level,
             InteractionHand hand,
             net.minecraft.world.phys.BlockHitResult hit) {
-        ItemStack held = player.getMainHandItem();
         if (hand != InteractionHand.MAIN_HAND
                 || !player.isShiftKeyDown()
                 || !isAnvilState(level.getBlockState(hit.getBlockPos()))
@@ -73,19 +72,7 @@ public final class AlveusRepairService {
         }
         if (!(player instanceof ServerPlayer serverPlayer)) return InteractionResult.PASS;
 
-        if (OathboundQuestService.canUnlockStage3(serverPlayer, held)) {
-            if (isChanneling(serverPlayer)) return InteractionResult.SUCCESS;
-            int damageBefore = held.getDamageValue();
-            begin(serverPlayer, hit.getBlockPos());
-            if (held.getDamageValue() < damageBefore || isChanneling(serverPlayer)) {
-                return InteractionResult.SUCCESS;
-            }
-            // Alveus did not actually repair durability, so let Stage 3
-            // consume the same Anvil interaction.
-            return InteractionResult.PASS;
-        }
-
-        // Preserve the existing Alveus interaction for every other item.
+        // Origin has no Oathbound Stage 3 interaction; Alveus is the only custom anvil action.
         begin(serverPlayer, hit.getBlockPos());
         return InteractionResult.SUCCESS;
     }
