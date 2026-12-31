@@ -26,7 +26,7 @@ jobs:
       - name: Verify source provenance
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$UPSTREAM" = "3e2e1f6c2da6f5aab9f19ed25b532d75d918bea1"
+          test "$UPSTREAM" = "c155e5e6b32b164f37083e66f3e0e8bdd7533fbb"
           test "$(sed -n 's/^mod_version=//p' gradle.properties)" = "1.0.0"
           echo "Origin source commit: $UPSTREAM"
           echo "AV-Build mirror commit: $GITHUB_SHA"
@@ -68,4 +68,4 @@ jobs:
             build/run/**
             origin-build.log
 
-# CI source pin: 3e2e1f6c2da6f5aab9f19ed25b532d75d918bea1
+# CI source pin: c155e5e6b32b164f37083e66f3e0e8bdd7533fbb
