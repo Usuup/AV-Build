@@ -56,6 +56,7 @@ Enchantment acquisition and level progression should use vanilla enchanting, loo
 - [x] Remove Oathvolley from quest-gated data and make it obtainable through vanilla enchanting and random loot.
 - [x] Set mod and GameTest metadata version to 1.0.0.
 - [x] Replace README with the Origin 1.0.0 product definition and accurate feature list.
+- [x] Keep legacy Wellspring Vessel / Magnetism item registry IDs loadable for old saves while disabling their former progression services and loot/crafting acquisition routes.
 - [ ] Full source/resource/tag/loot/translation/GameTest dependency audit.
 - [ ] Add regression tests for Bastion cross-slot behavior and the disabled custom progression surface.
 - [ ] Sync the exact source snapshot to AV-Build and run release build + GameTests.
@@ -71,3 +72,7 @@ A source edit is not a passing build. A passing build is not a passing GameTest 
 ### 2026-12-31 — First Origin 1.0.0 realignment pass
 
 The associated implementation commit deactivates quest/boss/Oathbound runtime, custom enchantment-upgrade UI, and the Oathbound anvil path; aligns Leyline, Swirl, and Bastion behavior with the approved vanilla-progression direction; and corrects Oathvolley acquisition and version metadata. Legacy source files are retained unless explicitly stated otherwise.
+
+### Build diagnosis — first CI attempt
+
+The first Origin 1.0.0 build compiled Java and GameTest sources, but the headless server could not load datapacks because the legacy `arcanevault:magnet` and `arcanevault:wellspring_vessel` item IDs were no longer registered while old recipe JSON still referenced them. The follow-up fix restores registry compatibility only, removes the retired recipes and disables the old Trial Chamber pole loot injection. The Wellspring service remains inactive.

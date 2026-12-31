@@ -6,7 +6,7 @@ ArcaneVault-Origin is a standalone Fabric mod for Minecraft Java Edition 26.3. I
 
 Origin has no active custom Quest system, boss or miniboss encounters, Talent/SubTalent tree, Oathbound progression, UnboundDungeon, Riftvault, or custom enchantment-upgrade menu. Enchantments are acquired and advanced through vanilla enchanting, generated loot, enchanted books, and vanilla anvil combination.
 
-Legacy source for retired systems may remain in the repository as archive/reference material. It is not registered or reachable in Origin gameplay.
+Legacy source for retired systems may remain in the repository as archive/reference material. Legacy item IDs needed to load existing saves may stay registered, but their old services and acquisition routes are disabled.
 
 ## Enchantments
 

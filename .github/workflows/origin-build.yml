@@ -26,7 +26,7 @@ jobs:
       - name: Verify upstream source provenance
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$UPSTREAM" = "be3c75023e1df44f9453c6b7a786392a700b3598"
+          test "$UPSTREAM" = "1cd8efa0eb293297d71b476c507e8c8619530541"
           test "$(sed -n 's/^mod_version=//p' gradle.properties)" = "1.0.0"
           echo "Origin source commit: $UPSTREAM"
 

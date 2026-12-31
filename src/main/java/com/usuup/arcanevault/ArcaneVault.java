@@ -17,6 +17,11 @@ public final class ArcaneVault implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        // Keep legacy item registry IDs loadable for existing worlds; their
+        // old progression services and acquisition routes remain disabled.
+        WellspringVesselItem.register();
+        MagnetismItems.register();
+
         PhotosynthesisService.register();
         GroundItemClumpService.register();
 
@@ -27,7 +32,6 @@ public final class ArcaneVault implements ModInitializer {
         GlowcapService.register();
         EcholocatorService.register();
         MagnetismService.register();
-        MagnetismLoot.register();
         ToolTalentsService.register();
         BroadworkService.register();
 
