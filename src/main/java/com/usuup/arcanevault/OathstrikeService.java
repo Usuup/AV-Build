@@ -880,7 +880,7 @@ public final class OathstrikeService {
   double z=attacker==null?defender.getZ():(defender.getZ()+attacker.getZ())*.5D;
   net.minecraft.core.BlockPos impactPos=net.minecraft.core.BlockPos.containing(x,y,z);
   level.playSound(null,impactPos,OathstrikeSounds.PARRY,category,1.8F,.98F);
-  level.playSound(null,impactPos,SoundEvents.ANVIL_LAND,category,0.8F,1.55F);
+  level.sendParticles(ParryParticles.PARRY,x,y,z,1,0.0D,0.0D,0.0D,0.0D);
 
  }
  static void performParry(LivingEntity defender,LivingEntity attacker,DamageSource source,float incomingDamage,ServerPlayer parryingPlayer){
@@ -889,10 +889,6 @@ public final class OathstrikeService {
    if(defender.level() instanceof ServerLevel level){
     SoundSource category=parryingPlayer==null?SoundSource.HOSTILE:SoundSource.PLAYERS;
     playParryImpact(level,defender,attacker,category);
-    if(parryingPlayer!=null){
-     Vec3 particlePos=parryingPlayer.getEyePosition().add(parryingPlayer.getLookAngle().scale(1.1D));
-     level.sendParticles(ParryParticles.PARRY,particlePos.x,particlePos.y,particlePos.z,1,0.0D,0.0D,0.0D,0.0D);
-    }
    }
 
   }
