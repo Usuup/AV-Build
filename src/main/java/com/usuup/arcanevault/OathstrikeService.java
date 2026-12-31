@@ -118,6 +118,14 @@ public final class OathstrikeService {
   REQUESTS.put(id,now);
 }
  public static void releaseParry(ServerPlayer p){if(p!=null)REQUESTS.remove(p.getUUID());}
+  public static void onDisconnect(ServerPlayer p){
+   if(p==null)return;
+   UUID id=p.getUUID();
+   REQUESTS.remove(id);RECENT_PARRY_HITS.remove(id);LUNGE_DASHES.remove(id);
+   FALL_MITIGATIONS.remove(id);LUNGE_HUD_VISIBLE.remove(id);WHIRLWIND_ANIMATIONS.remove(id);
+   SAMSARA_ENTITY_COOLDOWNS.remove(id);ENTITY_PARRY_UNTIL.remove(id);BOSS_PARRY_COOLDOWNS.remove(id);
+   COUNTER_ATTACKS.remove(id);WHIRLWIND_COMBOS.remove(id);PARRY_VULNERABLE_UNTIL.remove(id);
+  }
  public static boolean activateBossParry(LivingEntity boss,int windowTicks){return activateEntityParry(boss,windowTicks,BOSS_PARRY_COOLDOWN_TICKS);}
  public static boolean activateEntityParry(LivingEntity defender,int windowTicks,int cooldownTicks){
   if(defender==null||!defender.isAlive())return false;
@@ -451,7 +459,7 @@ public final class OathstrikeService {
   }
   public static void onVanillaAttackVisual(ServerPlayer player,Entity target,boolean sweepAttack){
    if(player==null||!(target instanceof LivingEntity living)
-      ||CombatEnchantmentLevels.getLevel(player.getMainHandItem(),CombatEnchantmentKeys.SWIRL)<=0)return;
+      ||getLivingSwirlLevel(player)<=0)return;
    // Normal, sweep and critical attacks all contribute one valid hostile hit.
    recordSwirlHit(player,living,player.level().getGameTime());
   }
