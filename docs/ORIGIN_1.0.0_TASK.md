@@ -49,6 +49,7 @@ Enchantment acquisition and level progression should use vanilla enchanting, loo
 - [x] Remove Oathbound Stage 3 interception from Alveus.
 - [x] Remove Oathbound-only anvil mixin registrations.
 - [x] Disable the custom Enchantment Upgrade menu and its runtime registration; keep vanilla anvil progression.
+- [x] Remove the optional Talent Tree resource pack and its advancement payload from Origin.
 - [x] Set Leyline max level to I.
 - [x] Remove the five-item Leyline capacity cap; capacity doubles for every additional Leyline-enchanted inventory stack, with saturation only at the current int-backed bank representation.
 - [x] Make Swirl / Whirlwind free of Leyline XP cost.
