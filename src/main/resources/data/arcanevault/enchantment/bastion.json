@@ -2,8 +2,8 @@
   "description": {
     "translate": "enchantment.arcanevault.bastion"
   },
-  "supported_items": "#minecraft:enchantable/chest_armor",
-  "primary_items": "#minecraft:enchantable/chest_armor",
+  "supported_items": "#minecraft:enchantable/armor",
+  "primary_items": "#minecraft:enchantable/armor",
   "weight": 3,
   "max_level": 5,
   "min_cost": {
@@ -16,7 +16,10 @@
   },
   "anvil_cost": 4,
   "slots": [
-    "chest"
+    "head",
+    "chest",
+    "legs",
+    "feet"
   ],
   "effects": {},
   "exclusive_set": "minecraft:protection"

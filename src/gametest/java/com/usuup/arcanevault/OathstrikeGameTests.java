@@ -46,20 +46,31 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
           "Registered Oathbound Sword in an ordinary inventory slot qualifies");
   h.succeed();
  }
- @GameTest public void oathstrikeRegistryCapsAtFiveLevels(GameTestHelper h){
-  Holder<Enchantment> e=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
-  ItemStack sword=new ItemStack(Items.DIAMOND_SWORD);
-  ItemEnchantments.Mutable m=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
-  m.set(e,OathstrikeEnchantment.MAX_LEVEL); sword.set(DataComponents.ENCHANTMENTS,m.toImmutable());
-  h.assertTrue(OathstrikeEnchantment.getLevel(sword)==5,"Oathstrike must read its maximum level of 5"); h.succeed();
+  @GameTest public void splitCombatEnchantmentsHaveIndependentLevelOneDefinitions(GameTestHelper h){
+  var registry=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
+  for(var key:java.util.List.of(CombatEnchantmentKeys.STRIKE,CombatEnchantmentKeys.IAIDO,CombatEnchantmentKeys.SWIRL,CombatEnchantmentKeys.SAMSARA)){
+   Holder<Enchantment> enchantment=registry.getOrThrow(key);
+   h.assertTrue(enchantment.value().getMaxLevel()==1,"Each split combat enchantment has an independent Level I definition: "+key.location());
+  }
+  h.succeed();
  }
- @GameTest public void oathstrikeIsExcludedFromPenchantMenuAndProgression(GameTestHelper h){
-  Holder<Enchantment> e=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+
+  @GameTest public void retiredOathstrikeIsNotRegisteredAndCombatEnchantsAreNotDisabled(GameTestHelper h){
+  var registry=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
   TagKey<Enchantment> disabled=TagKey.create(Registries.ENCHANTMENT,Identifier.fromNamespaceAndPath("penchant","disabled"));
-  TagKey<Enchantment> noLeveling=TagKey.create(Registries.ENCHANTMENT,Identifier.fromNamespaceAndPath("penchant","no_leveling"));
-  h.assertTrue(e.is(disabled),"Oathstrike must be hidden from Penchant's enchantment menu");
-  h.assertTrue(e.is(noLeveling),"Oathstrike must not gain Penchant progression");
-  h.assertTrue(e.value().getMaxLevel()==OathstrikeEnchantment.MAX_LEVEL,"Oathstrike must remain registered with its Level V cap");
+  h.assertTrue(registry.get(OathstrikeEnchantment.KEY).isEmpty(),"Legacy Oathstrike is no longer registered.");
+  for(var key:java.util.List.of(CombatEnchantmentKeys.STRIKE,CombatEnchantmentKeys.IAIDO,CombatEnchantmentKeys.SWIRL,CombatEnchantmentKeys.SAMSARA)){
+   h.assertTrue(!registry.getOrThrow(key).is(disabled),"Split combat enchantments must not be disabled: "+key.location());
+  }
+  h.succeed();
+ }
+
+ @GameTest public void builtInParryCanBeHeldWithoutAnyEnchantment(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();
+  OathstrikeService.requestParry(player);
+  h.assertTrue(OathstrikeService.isParryWindowActive(player),"Parry guard must activate without Oathstrike or another enchantment.");
+  OathstrikeService.releaseParry(player);
+  h.assertTrue(!OathstrikeService.isParryWindowActive(player),"Releasing the built-in Parry key closes the guard.");
   h.succeed();
  }
  @GameTest public void holdParryGuardIsLimitedToFortyTicks(GameTestHelper h){
@@ -99,7 +110,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(!OathstrikeService.isParryableDamage(h.getLevel().damageSources().thorns(holder)),"Actual Thorns DamageSource is rejected by the Parry filter");
   h.succeed();
  }
-@GameTest public void strikeCriticalChanceIsNinetyPercent(GameTestHelper h){
+ @GameTest public void strikeCriticalChanceIsNinetyPercent(GameTestHelper h){
   h.assertTrue(OathstrikeService.rollStrikeCritical(0.0F),"Zero roll should trigger Strike Critical");
   h.assertTrue(OathstrikeService.rollStrikeCritical(0.8999F),"Roll below 0.90 should trigger Strike Critical");
   h.assertTrue(!OathstrikeService.rollStrikeCritical(0.90F),"Roll at 0.90 should not trigger Strike Critical");
@@ -109,7 +120,6 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(Math.abs(OathstrikeService.getStrikeCriticalBonus(7.0F)-14.0F)<0.001F,"Strike Critical bonus is 200% of sword base damage");
   h.assertTrue(OathstrikeService.getStrikeCriticalBonus(0.0F)==0.0F,"Zero base damage must not create bonus damage"); h.succeed();
  }
-
  @GameTest public void lungeTimingWindowUsesTwoTickTolerance(GameTestHelper h){
   h.assertTrue(OathstrikeService.isLungeTimingSuccess(10,12.0F),"Two ticks early should be accepted");
   h.assertTrue(OathstrikeService.isLungeTimingSuccess(14,12.0F),"Two ticks late should be accepted");
@@ -140,7 +150,6 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(OathstrikeService.getLungeStreak(12,true)==13,"Successful Lunge increments streak");
   h.assertTrue(OathstrikeService.getLungeStreak(12,false)==0,"Miss resets current streak");h.succeed();
  }
-
  @GameTest public void bossWhirlwindUsesTheExactPlayerDamageAndRadiusHelpers(GameTestHelper h){
   for(int edge=0;edge<=3;edge++){
    h.assertTrue(Math.abs(OathstrikeService.getBossWhirlwindDamage(10.0F,edge,2.0F)-OathstrikeService.getWhirlwindDamage(10.0F,edge,2.0F))<0.0001F,"Boss damage matches player damage at Sweeping Edge "+edge);
@@ -165,9 +174,9 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(OathstrikeService.capKarma(1,-5)==0,"Karma cannot fall below zero");h.succeed();
  }
  @GameTest public void samsaraKarmaGainsMatchApprovedSources(GameTestHelper h){
-  h.assertTrue(OathstrikeService.getSamsaraParryKarma()==15,"A successful Parry grants fifteen Karma");
+  h.assertTrue(OathstrikeService.getSamsaraParryKarma()==0,"Parry does not grant Karma");
   h.assertTrue(OathstrikeService.getSamsaraKillKarma()==5,"A player-credited kill grants five Karma");
-  h.assertTrue(OathstrikeService.capKarma(99,OathstrikeService.getSamsaraParryKarma())==100,"Karma is capped at 100");
+  h.assertTrue(OathstrikeService.capKarma(99,OathstrikeService.getSamsaraKillKarma())==100,"Karma is capped at 100");
   h.succeed();
  }
  @GameTest public void samsaraChargeReadinessRequiresFullKarmaAndFinishedCooldown(GameTestHelper h){
@@ -223,7 +232,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
            "Lunge grants Absorption I for exactly twenty ticks without charging Leyline XP.");
    ServerPlayer bankedPlayer=h.makeMockServerPlayerInLevel();
    ItemStack lungeSword=new ItemStack(Items.NETHERITE_SWORD);
-   Holder<Enchantment> oathstrike=bankedPlayer.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+   Holder<Enchantment> oathstrike=bankedPlayer.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.IAIDO);
    ItemEnchantments.Mutable lungeEnchantments=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
    lungeEnchantments.set(oathstrike,3);
    lungeSword.set(DataComponents.ENCHANTMENTS,lungeEnchantments.toImmutable());
@@ -251,12 +260,11 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
            "A zero-bank Lunge remains usable and still grants the twenty-tick buff.");
    h.succeed();
   }
-
-  @GameTest public void lungeCannotActivateWhileElytraFlying(GameTestHelper h){
-  h.assertTrue(OathstrikeService.isLungeAllowed(true,false,3),"Alive Level III player may Lunge outside Elytra flight");
-  h.assertTrue(!OathstrikeService.isLungeAllowed(true,true,3),"Elytra flight blocks Lunge");
-  h.assertTrue(!OathstrikeService.isLungeAllowed(false,false,3),"Dead player cannot Lunge");
-  h.assertTrue(!OathstrikeService.isLungeAllowed(true,false,2),"Level II cannot Lunge");
+ @GameTest public void lungeCannotActivateWhileElytraFlying(GameTestHelper h){
+  h.assertTrue(OathstrikeService.isLungeAllowed(true,false,1),"Alive player with Iaido may dash outside Elytra flight");
+  h.assertTrue(!OathstrikeService.isLungeAllowed(true,true,1),"Elytra flight blocks Lunge");
+  h.assertTrue(!OathstrikeService.isLungeAllowed(false,false,1),"Dead player cannot Lunge");
+  h.assertTrue(!OathstrikeService.isLungeAllowed(true,false,0),"Player without Iaido cannot dash");
   h.succeed();
  }
  @GameTest public void lungeDashDoesNotDealWeaponDamage(GameTestHelper h){
@@ -285,7 +293,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.succeed();
  }
  @GameTest public void samsaraComboAndOrbKarmaValuesMatchApprovedRules(GameTestHelper h){
-  h.assertTrue(OathstrikeService.getSamsaraParryKarma()==15,"Parry grants +15 Karma");
+  h.assertTrue(OathstrikeService.getSamsaraParryKarma()==0,"Parry grants no Karma");
   h.assertTrue(OathstrikeService.getSamsaraStrikeKarma()==10,"Strike Critical grants +10 Karma");
   h.assertTrue(OathstrikeService.getSamsaraWhirlwindKarma()==10,"Each Whirlwind hit grants +10 Karma");
   h.assertTrue(OathstrikeService.getSamsaraKillKarma()==5,"A kill grants +5 Karma");
@@ -302,11 +310,11 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
  }
  @GameTest public void samsaraRecoveryRestoresFullHealthFoodAndBriefResistance(GameTestHelper h){
   net.minecraft.server.level.ServerPlayer player=h.makeMockServerPlayerInLevel();
-  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
-  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
-  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
-  enchantments.set(oathstrike,5);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
-  player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
+  ItemStack armor=new ItemStack(Items.NETHERITE_CHESTPLATE);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.SAMSARA);
+  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(armor.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
+  enchantments.set(oathstrike,1);armor.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
+  player.setItemSlot(EquipmentSlot.CHEST,armor);
   player.setHealth(player.getMaxHealth()*0.1F);
   player.getFoodData().setFoodLevel(2);player.getFoodData().setSaturation(0.0F);
   player.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class,player.getBoundingBox().inflate(8.0D))
@@ -330,7 +338,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   state.consume(100);
   h.assertTrue(state.charges()==2,"A Lunge consumes one charge");
   state.grantCharge(101);
-  h.assertTrue(state.charges()==3,"An Oathstrike kill restores one charge up to the current maximum");
+  h.assertTrue(state.charges()==3,"An Iaido kill restores one charge up to the current maximum");
   state.grantCharge(102);
   h.assertTrue(state.charges()==3,"Kill charge cannot exceed the maximum");
   h.assertTrue(OathstrikeService.isLungeTargetTooClose(2.5D),"Targets at 2.5 blocks or closer are rejected");
@@ -339,34 +347,30 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(Math.abs(OathstrikeService.getLungeSafeStopGap()-3.0D)<0.001D,"Targeted Lunge stops three blocks from the target surface");
   h.succeed();
  }
- @GameTest public void samsaraOrbPickupUsesRawXpWithAlveusUnlocked(GameTestHelper h){
-  net.minecraft.server.level.ServerPlayer player=h.makeMockServerPlayerInLevel();
-  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
-  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
-  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
-  enchantments.set(oathstrike,5);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
-  player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
-  for(int level=1;level<=3;level++){
-   var advancement=player.level().getServer().getAdvancements().get(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,"talent_tree/passive/resource/wellspring_"+level));
-   h.assertTrue(advancement!=null,"Wellspring "+level+" advancement must be registered");
-   player.getAdvancements().award(advancement,"unlock");
+ @GameTest public void samsaraOrbPickupUsesRawXpWithLeylineLevelThree(GameTestHelper h){
+   net.minecraft.server.level.ServerPlayer player=h.makeMockServerPlayerInLevel();
+   ItemStack armor=new ItemStack(Items.NETHERITE_CHESTPLATE);
+   Holder<Enchantment> samsara=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.SAMSARA);
+   ItemEnchantments.Mutable armorEnchantments=new ItemEnchantments.Mutable(armor.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
+   armorEnchantments.set(samsara,1);armor.set(DataComponents.ENCHANTMENTS,armorEnchantments.toImmutable());
+   player.setItemSlot(EquipmentSlot.CHEST,armor);
+   ItemStack leylineItem=new ItemStack(Items.NETHERITE_SWORD);
+   Holder<Enchantment> leyline=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(LeylineEnchantment.KEY);
+   ItemEnchantments.Mutable leylineEnchantments=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+   leylineEnchantments.set(leyline,3);leylineItem.set(DataComponents.ENCHANTMENTS,leylineEnchantments.toImmutable());
+   player.getInventory().setItem(0,leylineItem);
+   h.assertTrue(LeylineEnchantment.applyLeylineOrbMultiplier(player,5)==35,"Leyline III applies the former 7x orb accounting multiplier.");
+   LeylineXpAccounting.onExperienceOrbPickup(player,5);
+   OathstrikeSavedData.PlayerProgress progress=OathstrikeSavedData.get(player.level().getServer()).get(player.getUUID());
+   h.assertTrue(progress.karma==1&&progress.samsaraOrbXpRemainder==0,"Five raw orb XP points grant exactly one Karma.");
+   h.assertTrue(LeylineXpAccounting.processPlayerExperienceAward(player,5)==20,"Leyline III applies the former 4x player XP multiplier.");
+   LeylineXpAccounting.clearOrbPickup(player);
+   h.succeed();
   }
-  var alveus=player.level().getServer().getAdvancements().get(Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID,"talent_tree/skill/utility/alveus"));
-  h.assertTrue(alveus!=null,"Alveus advancement must be registered");
-  player.getAdvancements().award(alveus,"unlock");
-  h.assertTrue(WellspringVesselService.isAlveusUnlocked(player),"Alveus must be unlocked for the anti-bonus regression case");
-  h.assertTrue(WellspringVesselService.applyLeylineOrbMultiplier(player,5)==35,"Wellspring III must still apply its 7x Leyline accounting multiplier");
-  LeylineXpAccounting.onExperienceOrbPickup(player,5);
-  OathstrikeSavedData.PlayerProgress progress=OathstrikeSavedData.get(player.level().getServer()).get(player.getUUID());
-  h.assertTrue(progress.karma==1&&progress.samsaraOrbXpRemainder==0,"Five raw orb XP points grant exactly one Karma even with Alveus unlocked");
-  h.assertTrue(LeylineXpAccounting.processPlayerExperienceAward(player,5)==20,"Normal player XP award remains intact with Wellspring III");
-  LeylineXpAccounting.clearOrbPickup(player);
-  h.succeed();
- }
  @GameTest public void playerCreditedKillRestoresOneLungeCharge(GameTestHelper h){
   net.minecraft.server.level.ServerPlayer player=h.makeMockServerPlayerInLevel();
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
-  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.IAIDO);
   ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
   enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
   player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
@@ -378,10 +382,9 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   player.level().addFreshEntity(zombie);zombie.setHealth(1.0F);
   boolean killed=zombie.hurtServer((net.minecraft.server.level.ServerLevel)player.level(),player.damageSources().playerAttack(player),100.0F);
   h.assertTrue(killed&&!zombie.isAlive(),"The mock player must receive credit for the Zombie kill");
-  h.assertTrue(OathstrikeService.getLungeChargeCount(player)==3,"A player-credited kill while holding Oathstrike restores one charge up to maximum");
+  h.assertTrue(OathstrikeService.getLungeChargeCount(player)==3,"A player-credited kill while holding Iaido restores one charge up to maximum");
   h.succeed();
  }
-
  @GameTest public void targetedLungeRangeIsBoundedToSevenBlocks(GameTestHelper h){
   h.assertTrue(!OathstrikeService.isLungeTargetWithinRange(2.5D),"Surface gap at 2.5 blocks is not eligible");
   h.assertTrue(!OathstrikeService.isLungeTargetWithinRange(3.0D),"Surface gap at the three-block safe-stop gap is not eligible");
@@ -408,7 +411,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   double surfaceGap=target.distanceTo(player)-(target.getBbWidth()+player.getBbWidth())*0.5D;
   h.assertTrue(OathstrikeService.isLungeTargetWithinRange(surfaceGap),"LOS test target is inside the 3.0–7.0 range");
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
-  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.IAIDO);
   ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
   enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
   player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
@@ -417,12 +420,11 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(!OathstrikeService.hasTargetedLungeDash(player),"A solid block cancels targeted pulling and falls back to the ordinary dash");
   h.succeed();
  }
-
  @GameTest public void targetBeyondSevenBlocksUsesOrdinaryForwardDash(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();
   player.snapTo(player.position(),0.0F,0.0F);
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
-  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.IAIDO);
   ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
   enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
   player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
@@ -442,7 +444,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   player.snapTo(player.position(),0.0F,0.0F);
   h.assertTrue(player.getLookAngle().z>0.99D,"Safe-stop fixture faces +Z");
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
-  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.IAIDO);
   ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
   enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
   player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
@@ -476,7 +478,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
  }
  @GameTest public void ordinaryLungeFallDamageUsesOriginYThreePointFiveBlockThreshold(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
-  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.IAIDO);
   ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
   player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);LeylineSavedData.get(player.level().getServer()).recordExperience(player.getUUID(),225,1000);OathstrikeService.requestLunge(player);
   double originY=player.getY();player.setPos(player.getX(),originY-3.5D,player.getZ());
@@ -490,7 +492,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
  @GameTest public void targetedLungeFallDamageUsesOriginYThreePointFiveBlockThreshold(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();BlockPos origin=h.absolutePos(new BlockPos(1,1,1));player.setPos(origin.getX()+0.5D,origin.getY(),origin.getZ()+0.5D);
   for(int z=0;z<=6;z++)for(int y=0;y<=1;y++)player.level().setBlock(origin.offset(0,y,z),Blocks.AIR.defaultBlockState(),3);player.snapTo(player.position(),0.0F,0.0F);
-  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.IAIDO);
   ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
   net.minecraft.world.entity.monster.zombie.Zombie target=new net.minecraft.world.entity.monster.zombie.Zombie(net.minecraft.world.entity.EntityTypes.ZOMBIE,player.level());target.setPos(player.getX(),player.getY(),player.getZ()+4.0D);player.level().addFreshEntity(target);
   h.assertTrue(player.hasLineOfSight(target),"Target is visible in the targeted Safe Fall fixture");h.assertTrue(OathstrikeService.findLungeTarget(player,player.getLookAngle().normalize())==target,"Target acquisition selects the in-range entity");
@@ -500,7 +502,6 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   player.setPos(player.getX(),originY-3.51D,player.getZ());h.assertTrue(!OathstrikeService.shouldSuppressLungeFallDamage(player,player.damageSources().fall(),0.0D),"Targeted Lunge applies mitigation below the originY threshold");
   float reduced=OathstrikeService.applyFallDamageMitigation(player,player.damageSources().fall(),10.0F);h.assertTrue(Math.abs(reduced-3.0F)<0.001F,"Targeted Lunge keeps the same 70-percent landing reduction");h.succeed();
  }
-
  @GameTest public void upwardLungeTracksEightBlockApexWithoutCountingAscent(GameTestHelper h){
   OathstrikeService.FallMitigationState state=OathstrikeService.createFallMitigationState(100L,64.0D,1.0D);
   OathstrikeService.updateFallApexState(state,68.0D,0.5D);
@@ -513,7 +514,6 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(Math.abs(OathstrikeService.getOriginBasedLungeFallDistance(state.originY(),60.49D)-3.51D)<0.001D,"Only the distance below originY counts toward fall damage");
   h.succeed();
  }
-
  @GameTest public void fallDamageRemainsVanillaWhenNoLungeIsActive(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();var fall=player.damageSources().fall();
   h.assertTrue(!OathstrikeService.shouldSuppressLungeFallDamage(player,fall,4.0D)
@@ -521,7 +521,6 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   float damage=OathstrikeService.applyFallDamageMitigation(player,fall,10.0F);
   h.assertTrue(Math.abs(damage-10.0F)<0.001F,"Normal fall damage remains unchanged");h.succeed();
  }
-
  @GameTest public void lungeDashParticlesArePlacedAheadOfThePlayer(GameTestHelper h){
   Vec3 origin=new Vec3(2.0D,3.0D,4.0D),ordinaryLook=new Vec3(0.0D,0.0D,1.0D);
   Vec3 ordinary=OathstrikeService.getLungeDashParticlePosition(origin,ordinaryLook,0.75D);
@@ -531,7 +530,6 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(targeted.subtract(origin).dot(targetedDirection.normalize())>0.64D&&Math.abs(targeted.distanceTo(origin)-0.65D)<0.001D,
           "Targeted Lunge particles are ahead along the dash direction");h.succeed();
  }
-
  @GameTest public void samsaraTooltipUsesStackLabelAndLiveStatus(GameTestHelper h){
   SamsaraClientState.clear();
   h.assertTrue(SamsaraClientState.formatStackLabel().equals("stack : 0/100")&&SamsaraClientState.getTooltipStatusKey().endsWith(".sync"),"Tooltip shows stack while awaiting sync");
@@ -543,11 +541,10 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(SamsaraClientState.getTooltipStatusKey().endsWith(".ready"),"Full stack and completed cooldown reports ready");
   SamsaraClientState.clear();h.succeed();
  }
-
  @GameTest public void lungeFallMitigationIsClearedOnDeath(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
-  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.IAIDO);
   ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
   enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
   player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
@@ -558,11 +555,10 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(Math.abs(damage-10.0F)<0.001F,"Death cleanup removes pending fall mitigation");
   h.succeed();
  }
-
  @GameTest public void lungeFallMitigationIsSeventyPercentAndSingleLandingOnly(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
-  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.IAIDO);
   ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
   enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
   player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
@@ -597,7 +593,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
  @GameTest public void lungeFallMitigationIsClearedOnDisconnect(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
-  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  Holder<Enchantment> oathstrike=player.level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.IAIDO);
   ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));
   enchantments.set(oathstrike,3);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
   player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,sword);
@@ -615,7 +611,6 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(Math.abs(OathstrikeService.getWhirlwindKnockbackStrength(1)-0.25D)<0.0001D&&Math.abs(OathstrikeService.getWhirlwindKnockbackStrength(2)-0.50D)<0.0001D,"Knockback inheritance is 50% of vanilla.");
   h.succeed();
  }
-
  @GameTest public void whirlwindCanTriggerStrikeButLungeAndThornsCannot(GameTestHelper h){
   h.assertTrue(OathstrikeService.shouldApplyStrikeCritical(false,false),"Ordinary direct attacks may use Strike Critical");
   h.assertTrue(OathstrikeService.shouldApplyStrikeCritical(true,false),"Direct Whirlwind hits may trigger Strike Critical");
@@ -631,7 +626,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   BlockPos origin=h.absolutePos(new BlockPos(2,2,2));attacker.setPos(origin.getX()+.5D,origin.getY(),origin.getZ()+.5D);
   firstSweep.setPos(origin.getX()+2.5D,origin.getY(),origin.getZ()+.5D);secondSweep.setPos(origin.getX()+2.5D,origin.getY(),origin.getZ()+1.5D);firstLunge.setPos(origin.getX()+.5D,origin.getY(),origin.getZ()+2.5D);nextSweep.setPos(origin.getX()+2.5D,origin.getY(),origin.getZ()+.5D);secondLunge.setPos(origin.getX()+20.5D,origin.getY(),origin.getZ()+20.5D);
   for(Husk target:java.util.List.of(firstSweep,secondSweep,firstLunge,nextSweep,secondLunge))h.getLevel().addFreshEntity(target);h.getLevel().addFreshEntity(attacker);
-  Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);ench.set(oath,4);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());attacker.setItemSlot(EquipmentSlot.MAINHAND,sword);
+  Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.SWIRL);ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);ench.set(oath,1);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());attacker.setItemSlot(EquipmentSlot.MAINHAND,sword);
   long now=h.getLevel().getGameTime();OathstrikeService.recordBasicHitForGameTest(attacker,firstSweep,now);OathstrikeService.recordBasicHitForGameTest(attacker,secondSweep,now+1L);
   h.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(attacker)==2&&!OathstrikeService.isWhirlwindComboReadyForGameTest(attacker),"Two basic hits against different targets prepare Whirlwind but still require Targeted Lunge.");
   float before=firstLunge.getHealth();OathstrikeService.recordTargetedLungeHitForGameTest(attacker,firstLunge,now+2L);
@@ -640,7 +635,6 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(secondLunge.getHealth()<secondBefore&&OathstrikeService.getWhirlwindSweepCountForGameTest(attacker)==1,"One new basic hit plus the Whirlwind credit enables the next activation.");
   h.assertTrue(OathstrikeService.getWhirlwindCooldownTicks()==0,"Whirlwind has no timer-based cooldown.");h.succeed();
  }
-
  @GameTest public void oathvolleyRapidFireVelocityAndEnchantmentTiming(GameTestHelper h){
   h.assertTrue(Math.abs(OathvolleyService.getRapidFireVelocity()-3.15F)<0.0001F,"Rapid Fire velocity matches full Crossbow velocity");
   h.assertTrue(Math.abs(OathvolleyService.getRapidFireInaccuracy()-0.25F)<0.0001F,"Rapid Fire inaccuracy is 0.25");
@@ -667,17 +661,16 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(!CrossbowItem.isCharged(crossbow),"An uncharged Crossbow must remain available for vanilla loading");
   h.succeed();
  }
-
- @GameTest public void nonPlayerOathstrikeFiveActivatesSamsaraAtCriticalHealth(GameTestHelper h){
+ @GameTest public void nonPlayerSamsaraArmorActivatesAtCriticalHealth(GameTestHelper h){
   Husk mob=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
   if(mob==null)throw new AssertionError("Could not create Samsara mob fixture");
   mob.setPos(8,2,8);h.getLevel().addFreshEntity(mob);
-  Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
-  ItemStack sword=new ItemStack(Items.DIAMOND_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-  ench.set(oath,OathstrikeEnchantment.MAX_LEVEL);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());
-  mob.setItemSlot(EquipmentSlot.MAINHAND,sword);mob.setHealth(1.0F);
+  Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.SAMSARA);
+  ItemStack armor=new ItemStack(Items.DIAMOND_CHESTPLATE);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+  ench.set(oath,1);armor.set(DataComponents.ENCHANTMENTS,ench.toImmutable());
+  mob.setItemSlot(EquipmentSlot.CHEST,armor);mob.setHealth(1.0F);
   OathstrikeService.tryActivateSamsara(mob);
-  h.assertTrue(Math.abs(mob.getHealth()-mob.getMaxHealth())<0.01F,"A non-player LivingEntity holding Oathstrike V must trigger Samsara without player quest data.");
+  h.assertTrue(Math.abs(mob.getHealth()-mob.getMaxHealth())<0.01F,"A non-player LivingEntity wearing Samsara must trigger Samsara without player quest data.");
   h.assertTrue(mob.hasEffect(MobEffects.RESISTANCE),"Universal Samsara grants its defensive window to mobs and bosses.");
   h.succeed();
  }
@@ -700,18 +693,46 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(attacker.getHealth()<healthBefore,"Thorns V on an actively blocking Shield reflects damage to the attacker.");
   h.succeed();
  }
- @GameTest public void nonPlayerOathstrikeLungeAndWhirlwindUseSharedExecutors(GameTestHelper h){
+ @GameTest public void samsaraDoesNotActivateFromSwordOnly(GameTestHelper h){
+  Husk mob=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  if(mob==null)throw new AssertionError("Could not create Samsara sword-only fixture");
+  mob.setPos(8,2,8);h.getLevel().addFreshEntity(mob);
+  Holder<Enchantment> samsara=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.SAMSARA);
+  ItemStack sword=new ItemStack(Items.DIAMOND_SWORD);ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+  enchantments.set(samsara,1);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
+  mob.setItemSlot(EquipmentSlot.MAINHAND,sword);mob.setHealth(1.0F);
+  OathstrikeService.tryActivateSamsara(mob);
+  h.assertTrue(Math.abs(mob.getHealth()-1.0F)<0.001F&&!mob.hasEffect(MobEffects.RESISTANCE),
+          "Samsara must only activate when its enchantment is worn on armor, not held in a sword.");
+  h.succeed();
+ }
+ @GameTest public void iaidoAloneDoesNotEnableSwirlCombo(GameTestHelper h){
+  Skeleton attacker=EntityTypes.SKELETON.create(h.getLevel(),EntitySpawnReason.EVENT);
+  Husk target=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  if(attacker==null||target==null)throw new AssertionError("Could not create independent combat enchant fixtures");
+  attacker.setPos(2,2,2);target.setPos(3,2,2);h.getLevel().addFreshEntity(attacker);h.getLevel().addFreshEntity(target);
+  Holder<Enchantment> iaido=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.IAIDO);
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
+  enchantments.set(iaido,1);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
+  attacker.setItemSlot(EquipmentSlot.MAINHAND,sword);
+  OathstrikeService.recordBasicHitForGameTest(attacker,target,h.getLevel().getGameTime());
+  h.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(attacker)==0,
+          "Iaido does not implicitly grant the independent Swirl combo.");
+  h.succeed();
+ }
+ @GameTest public void nonPlayerIaidoAndSwirlUseSharedExecutors(GameTestHelper h){
   Skeleton boss=EntityTypes.SKELETON.create(h.getLevel(),EntitySpawnReason.EVENT);
   Husk target=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
-  if(boss==null||target==null)throw new AssertionError("Could not create Oathstrike boss fixtures");
+  if(boss==null||target==null)throw new AssertionError("Could not create Iaido/Swirl boss fixtures");
   BlockPos origin=h.absolutePos(new BlockPos(2,2,2));
   boss.setPos(origin.getX()+.5D,origin.getY(),origin.getZ()+.5D);
   target.setPos(origin.getX()+5.5D,origin.getY(),origin.getZ()+.5D);
   h.getLevel().addFreshEntity(boss);h.getLevel().addFreshEntity(target);
-  Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  Holder<Enchantment> iaido=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.IAIDO);
+   Holder<Enchantment> swirl=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.SWIRL);
   Holder<Enchantment> sweeping=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.SWEEPING_EDGE);
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-  ench.set(oath,5);ench.set(sweeping,3);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());boss.setItemSlot(EquipmentSlot.MAINHAND,sword);
+  ench.set(iaido,1);ench.set(swirl,1);ench.set(sweeping,3);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());boss.setItemSlot(EquipmentSlot.MAINHAND,sword);
   h.assertTrue(boss.hasLineOfSight(target),"The Lunge test fixtures must have line of sight.");
   h.assertTrue(OathstrikeService.executeLunge(boss,target,h.getLevel()),"The non-player boss starts the same targeted Lunge dash executor used by players.");
   target.setPos(origin.getX()+2.5D,origin.getY(),origin.getZ()+.5D);float before=target.getHealth();
@@ -738,27 +759,19 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(arrows>0,"Boss Rapid Fire must call the same generic Oathvolley projectile executor used by player Rapid Fire.");
   h.succeed();
  }
- @GameTest public void parryCounterMeleeReturnsExactDamageAndHealsThreeHpWithinTwentyFiveTicks(GameTestHelper h){
+ @GameTest public void builtInParryDoesNotArmMeleeCounterAttack(GameTestHelper h){
   ServerPlayer defender=h.makeMockServerPlayerInLevel();
   Husk attacker=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
   if(attacker==null)throw new AssertionError("Could not create melee parry attacker");
   attacker.setPos(3,2,2);h.getLevel().addFreshEntity(attacker);defender.setHealth(10.0F);
   OathstrikeService.performParry(defender,attacker,attacker.damageSources().mobAttack(attacker),7.5F,defender);
-  h.assertTrue(OathstrikeService.getCounterAttackWindowTicks()==25
-           &&OathstrikeService.hasCounterAttackForGameTest(defender),
-           "A successful melee parry opens a twenty-five-tick counter-attack window.");
-   h.assertTrue(OathstrikeService.isCounterAttackWindowActive(defender,defender.level().getGameTime()+24L)
-           &&!OathstrikeService.isCounterAttackWindowActive(defender,defender.level().getGameTime()+25L),
-           "The counter window remains active through tick 24 and expires at tick 25.");
-   float counterDamage=OathstrikeService.applyCounterAttackForGameTest(
-          attacker,defender.damageSources().playerAttack(defender),2.0F);
-  h.assertTrue(Math.abs(counterDamage-7.5F)<0.001F,
-          "The counter attack must return exactly the damage value of the parried melee strike.");
-  h.assertTrue(Math.abs(defender.getHealth()-13.0F)<0.001F,
-          "A successful melee counter restores exactly three HP.");
+  h.assertTrue(!OathstrikeService.hasCounterAttackForGameTest(defender),"Built-in Parry must not arm a melee counterattack window.");
+  float followUpDamage=OathstrikeService.applyCounterAttackForGameTest(attacker,defender.damageSources().playerAttack(defender),2.0F);
+  h.assertTrue(Math.abs(followUpDamage-2.0F)<0.001F,"A later attack must not inherit the damage from the parried hit.");
+  h.assertTrue(Math.abs(defender.getHealth()-10.0F)<0.001F,"Built-in Parry must not heal the player through a counterattack.");
   h.succeed();
  }
- @GameTest public void parryCounterProjectileReflectsToShooterAndHealsTwoHp(GameTestHelper h){
+ @GameTest public void builtInParryDiscardsProjectileWithoutReflectionOrHealing(GameTestHelper h){
   ServerPlayer defender=h.makeMockServerPlayerInLevel();
   Husk shooter=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
   AbstractArrow arrow=EntityTypes.ARROW.create(h.getLevel(),EntitySpawnReason.EVENT);
@@ -767,11 +780,8 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.getLevel().addFreshEntity(shooter);h.getLevel().addFreshEntity(arrow);defender.setHealth(10.0F);
   var source=h.getLevel().damageSources().arrow(arrow,shooter);
   OathstrikeService.performParry(defender,shooter,source,4.0F,defender);
-  Vec3 expected=shooter.getEyePosition().subtract(arrow.position()).normalize();
-  h.assertTrue(arrow.getOwner()==defender&&arrow.getDeltaMovement().normalize().dot(expected)>0.99D,
-          "A parried projectile must be reflected toward its original shooter with the parrier as owner.");
-  h.assertTrue(Math.abs(defender.getHealth()-12.0F)<0.001F,
-          "A projectile parry restores exactly two HP.");
+  h.assertTrue(arrow.isRemoved(),"Built-in Parry stops the incoming projectile instead of reflecting it.");
+  h.assertTrue(Math.abs(defender.getHealth()-10.0F)<0.001F,"Built-in Parry does not heal the player from a projectile counterattack.");
   h.succeed();
  }
  @GameTest public void fallenOathkeeperParryHasEightSecondInternalCooldown(GameTestHelper h){
@@ -830,30 +840,25 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
  }
 
 @Override public void invokeTestMethod(GameTestHelper h,Method m)throws ReflectiveOperationException{m.invoke(this,h);}
-
- @GameTest public void successfulParryAppliesBlindnessAndDamageVulnerabilityForThirtyTicks(GameTestHelper h){
+ @GameTest public void builtInParryDoesNotGrantCounterAttackBuffs(GameTestHelper h){
   ServerPlayer defender=h.makeMockServerPlayerInLevel();
   Husk attacker=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
-  if(attacker==null)throw new AssertionError("Could not create Parry counter attacker");
+  if(attacker==null)throw new AssertionError("Could not create Parry attacker");
   attacker.setPos(3,2,2);h.getLevel().addFreshEntity(attacker);
   double speedBefore=attacker.getAttributeValue(Attributes.MOVEMENT_SPEED);
   OathstrikeService.performParry(defender,attacker,h.getLevel().damageSources().mobAttack(defender),4.0F,defender);
-  var blindness=attacker.getEffect(MobEffects.BLINDNESS);
-  h.assertTrue(blindness!=null,"Successful Parry applies Blindness to the attacker");
-  h.assertTrue(blindness!=null&&blindness.getDuration()==OathstrikeService.PARRY_COUNTER_TICKS,"Blindness lasts exactly 30 ticks");
-  h.assertTrue(OathstrikeService.PARRY_COUNTER_TICKS==30,"Parry counter window is 1.5 seconds");
-  h.assertTrue(OathstrikeService.isParryVulnerabilityActive(attacker),"Attacker enters Parry Vulnerable state");
-  h.assertTrue(Math.abs(OathstrikeService.applyParryVulnerability(attacker,10.0F)-15.0F)<0.0001F,"Damage received during the counter window is multiplied by 1.5x");
-  h.assertTrue(Math.abs(attacker.getAttributeValue(Attributes.MOVEMENT_SPEED)-speedBefore)<0.000001D,"Counter buff does not modify movement speed");
-  h.assertTrue(!attacker.hasEffect(MobEffects.SLOWNESS),"Counter buff does not apply Slowness");
+  h.assertTrue(!attacker.hasEffect(MobEffects.BLINDNESS),"Built-in Parry does not apply the old counterattack Blindness buff.");
+  h.assertTrue(!OathstrikeService.isParryVulnerabilityActive(attacker),"Built-in Parry does not create counterattack damage vulnerability.");
+  h.assertTrue(Math.abs(attacker.getAttributeValue(Attributes.MOVEMENT_SPEED)-speedBefore)<0.000001D,"Parry does not modify movement speed.");
+  h.assertTrue(!attacker.hasEffect(MobEffects.SLOWNESS),"Parry does not apply Slowness.");
   h.succeed();
  }
  @GameTest public void whirlwindRejectsInsufficientLeylineXpWithoutPartialDebit(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();
-  Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+  Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.SWIRL);
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
   ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-  ench.set(oath,4);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());
+  ench.set(oath,1);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());
   player.setItemInHand(InteractionHand.MAIN_HAND,sword);
   LeylineSavedData bank=LeylineSavedData.get(player.level().getServer());
   bank.recordExperience(player.getUUID(),105,1000);
@@ -864,11 +869,10 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
           "Whirlwind must not activate or partially debit the bank when eight XP are unavailable.");
   h.succeed();
  }
-
  @GameTest public void playerLungeTriggersWhirlwindAndRepeatingSwirlWithoutStackReset(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();
-  Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
-  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));ench.set(oath,4);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());player.setItemInHand(InteractionHand.MAIN_HAND,sword);
+  Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.SWIRL);
+  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(sword.getOrDefault(DataComponents.ENCHANTMENTS,ItemEnchantments.EMPTY));ench.set(oath,1);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());player.setItemInHand(InteractionHand.MAIN_HAND,sword);
   LeylineSavedData bank=LeylineSavedData.get(player.level().getServer());bank.recordExperience(player.getUUID(),960,1000);
   h.assertTrue(OathstrikeService.getWhirlwindStackForGameTest(player)==0,"Player starts with no Whirlwind stacks.");
   int first=OathstrikeService.triggerPlayerLungeWhirlwindsForGameTest(player);
@@ -882,11 +886,10 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(OathstrikeService.getWhirlwindCooldownTicks()==0,"Whirlwind and Swirl have no timer cooldown.");
   h.succeed();
  }
-
-@GameTest public void lungeDashDoesNotDamageArmoredOrUnarmoredTargets(GameTestHelper h){
-  ServerPlayer player=h.makeMockServerPlayerInLevel();Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
+ @GameTest public void lungeDashDoesNotDamageArmoredOrUnarmoredTargets(GameTestHelper h){
+  ServerPlayer player=h.makeMockServerPlayerInLevel();Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.IAIDO);
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-  ench.set(oath,3);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());player.setItemInHand(InteractionHand.MAIN_HAND,sword);
+  ench.set(oath,1);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());player.setItemInHand(InteractionHand.MAIN_HAND,sword);
   Husk normal=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT),pierced=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
   if(normal==null||pierced==null)throw new AssertionError("Could not create Lunge armor fixtures");
   normal.setPos(4,2,2);pierced.setPos(6,2,2);
@@ -904,30 +907,22 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
           "Lunge deals no damage regardless of armor or Leyline XP spent.");
   h.succeed();
  }
-
- @GameTest public void parrySnapCounterSupportsLeftAndRightClickWithinTwentyFiveTicks(GameTestHelper h){
-  ServerPlayer leftDefender=h.makeMockServerPlayerInLevel();Husk leftTarget=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
-  if(leftTarget==null)throw new AssertionError("Could not create left-click Counter fixture");
-  leftDefender.setPos(2,2,2);leftTarget.setPos(7,2,2);leftTarget.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);h.getLevel().addFreshEntity(leftTarget);leftDefender.setHealth(10.0F);
-  OathstrikeService.performParry(leftDefender,leftTarget,leftTarget.damageSources().mobAttack(leftTarget),7.5F,leftDefender);
-  h.assertTrue(OathstrikeService.hasCounterAttackForGameTest(leftDefender),"Melee Parry must arm the 25-tick Counter Attack state.");
-  double leftStart=leftDefender.getX();boolean leftTriggered=OathstrikeService.tryCounterAttackForGameTest(leftDefender,leftTarget);
-  h.assertTrue(leftTriggered,"Left-click must trigger the armed Counter Attack.");
-  h.assertTrue(leftDefender.getX()>leftStart+0.5D,"Counter Attack must snap-step toward the parried enemy.");
-  h.assertTrue(Math.abs(leftTarget.getHealth()-12.5F)<0.01F,"Counter Attack must return the exact 7.5 melee damage.");
-  h.assertTrue(Math.abs(leftDefender.getHealth()-13.0F)<0.01F,"Counter Attack must restore exactly 3 HP.");
-  ServerPlayer rightDefender=h.makeMockServerPlayerInLevel();Husk rightTarget=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
-  if(rightTarget==null)throw new AssertionError("Could not create right-click Counter fixture");
-  rightDefender.setPos(2,2,8);rightTarget.setPos(7,2,8);rightTarget.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);h.getLevel().addFreshEntity(rightTarget);rightDefender.setHealth(10.0F);
-  OathstrikeService.performParry(rightDefender,rightTarget,rightTarget.damageSources().mobAttack(rightTarget),7.5F,rightDefender);
-  h.assertTrue(OathstrikeService.hasCounterAttackForGameTest(rightDefender),"The second Parry must arm the same Counter Attack state.");
-  boolean rightTriggered=OathstrikeService.tryCounterAttackForGameTest(rightDefender);
-  h.assertTrue(rightTriggered,"Right-click Parry again must trigger the armed Counter Attack.");
-  h.assertTrue(Math.abs(rightTarget.getHealth()-12.5F)<0.01F,"Right-click Counter must return the exact 7.5 melee damage.");
-  h.assertTrue(Math.abs(rightDefender.getHealth()-13.0F)<0.01F,"Right-click Counter must restore exactly 3 HP.");
+ @GameTest public void builtInParryCannotBeFollowedByCounterAttack(GameTestHelper h){
+  ServerPlayer defender=h.makeMockServerPlayerInLevel();
+  Husk target=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);
+  if(target==null)throw new AssertionError("Could not create Parry follow-up fixture");
+  defender.setPos(2,2,2);target.setPos(7,2,2);target.getAttribute(Attributes.ARMOR).setBaseValue(0.0D);
+  h.getLevel().addFreshEntity(target);defender.setHealth(10.0F);
+  OathstrikeService.performParry(defender,target,target.damageSources().mobAttack(target),7.5F,defender);
+  double start=defender.getX();
+  h.assertTrue(!OathstrikeService.hasCounterAttackForGameTest(defender),"Built-in Parry never arms a follow-up counterattack.");
+  h.assertTrue(!OathstrikeService.tryCounterAttackForGameTest(defender,target),"Left-click follow-up cannot trigger a counterattack.");
+  h.assertTrue(!OathstrikeService.tryCounterAttackForGameTest(defender),"Right-click follow-up cannot trigger a counterattack.");
+  h.assertTrue(Math.abs(defender.getX()-start)<0.001D,"Parry follow-up does not snap the player toward the attacker.");
+  h.assertTrue(Math.abs(target.getHealth()-target.getMaxHealth())<0.001F,"Parry follow-up does not damage the attacker.");
+  h.assertTrue(Math.abs(defender.getHealth()-10.0F)<0.001F,"Parry follow-up does not heal the player.");
   h.succeed();
  }
-
  @GameTest public void fiveOathsQuestListHidesAfterBossVictoryWithoutLosingProgress(GameTestHelper h){
   UUID weaponId=UUID.randomUUID();
   OathboundQuestClientState.clear();
@@ -951,34 +946,5 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
    "Final Forge lore must retain the UUID only, not repeat the custom name or native enchantment line.");
   h.succeed();
  }
-
- @GameTest public void oathstrikeMasteryGoalsUseApprovedTargets(GameTestHelper h){
-  h.assertTrue(OathstrikeProgressionService.getStrikeKillGoalForGameTest()==250,"Strike mastery target is 250 hostile kills.");
-  h.assertTrue(OathstrikeProgressionService.getLungeDistanceGoalForGameTest()==1000,"Lunge mastery target is 1000 cumulative blocks.");
-  h.succeed();
- }
-
- @GameTest public void oathstrikeTooltipRemovesRepeatedNameEnchantmentAndStatRows(GameTestHelper h){
-  ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);
-  Holder<Enchantment> oathstrike=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathstrikeEnchantment.KEY);
-  ItemEnchantments.Mutable enchantments=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-  enchantments.set(oathstrike,1);sword.set(DataComponents.ENCHANTMENTS,enchantments.toImmutable());
-  java.util.List<net.minecraft.network.chat.Component> lines=new java.util.ArrayList<>(java.util.List.of(
-   net.minecraft.network.chat.Component.literal("Sword Oathstrike"),
-   net.minecraft.network.chat.Component.literal("Attack Damage: +7"),
-   net.minecraft.network.chat.Component.literal("Sword Oathstrike"),
-   net.minecraft.network.chat.Component.literal("Oathstrike I"),
-   net.minecraft.network.chat.Component.literal("Oathstrike I"),
-   net.minecraft.network.chat.Component.literal("Attack Damage: +7")));
-  lines.add(net.minecraft.network.chat.Component.literal("Oathstrike II"));
-  OathstrikeTooltipLines.removeDuplicateLines(sword,lines);
-  h.assertTrue(lines.stream().map(net.minecraft.network.chat.Component::getString).distinct().count()==lines.size(),
-   "A Sword Oathstrike tooltip must show each identical information or stat row only once.");
-  h.assertTrue(lines.stream().noneMatch(line->line.getString().matches("Oathstrike (I|II|III|IV|V|[0-9]+)")),
-   "The colored native Oathstrike level row must stay hidden after level upgrades.");
-  h.assertTrue(lines.stream().anyMatch(line->line.getString().equals("Sword Oathstrike")),
-   "The custom Sword Oathstrike item name must remain visible.");
-  h.succeed();
- }
-
-}
+ 
+ 

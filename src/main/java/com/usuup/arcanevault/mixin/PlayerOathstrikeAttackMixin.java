@@ -14,13 +14,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(Player.class)
 public abstract class PlayerOathstrikeAttackMixin {
-    @Inject(method = "attack(Lnet/minecraft/world/entity/Entity;)V", at = @At("HEAD"), cancellable = true)
-    private void arcanevault$resolveCounterAttackBeforeVanillaHit(Entity target, CallbackInfo ci) {
-        if ((Object) this instanceof ServerPlayer player && OathstrikeService.tryCounterAttack(player, target)) {
-            ci.cancel();
-        }
-    }
-
     @Inject(
             method = "attackVisualEffects(Lnet/minecraft/world/entity/Entity;ZZZZF)V",
             at = @At("TAIL")

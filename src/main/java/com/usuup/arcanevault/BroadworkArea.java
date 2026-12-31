@@ -5,7 +5,7 @@ import net.minecraft.core.Direction;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Shared deterministic 3x3 geometry for Broadwork actions and Talent previews. */
+/** Shared deterministic 3x3 geometry for Broadwork armor-enchantment actions and previews. */
 public final class BroadworkArea {
     public enum FacingQuadrant { NORTH, EAST, SOUTH, WEST }
     private BroadworkArea() {}

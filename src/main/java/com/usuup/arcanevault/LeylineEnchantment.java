@@ -107,7 +107,55 @@ public final class LeylineEnchantment {
         return BASE_CAPACITY << (count - 1);
     }
 
+    /** Dynamic Enchantment Upgrade ceiling: the existing Leyline bank multiplier is reused. */
+    public static int getMaximumUpgradeLevel(ServerPlayer player, ItemStack target) {
+        if (player == null) return 0;
+        int carried = countEligibleStacks(player);
+        // The target is moved into the upgrade input slot while the menu is open.
+        if (isEligibleLeylineStack(target)) carried++;
+        carried = Math.min(MAX_COUNTED_STACKS, carried);
+        if (carried <= 0) return 0;
+        int existingMultiplier = capacityForCount(carried) / BASE_CAPACITY;
+        return 32 * existingMultiplier;
+    }
+
     public static int getCapacity(ServerPlayer player) {
         return capacityForCount(countEligibleStacks(player));
+    }
+
+    /** Highest carried Leyline level; the former Wellspring tiers map to levels I–III. */
+    public static int getHighestCarriedLevel(ServerPlayer player) {
+        if (player == null) return 0;
+        int highest = 0;
+        for (int slot = 0; slot < 36; slot++) {
+            ItemStack stack = player.getInventory().getItem(slot);
+            if (isEligibleLeylineStack(stack)) highest = Math.max(highest, getLevel(stack));
+        }
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+                EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            ItemStack stack = player.getItemBySlot(slot);
+            if (isEligibleLeylineStack(stack)) highest = Math.max(highest, getLevel(stack));
+        }
+        ItemStack offhand = player.getOffhandItem();
+        if (isEligibleLeylineStack(offhand)) highest = Math.max(highest, getLevel(offhand));
+        return highest;
+    }
+
+    /** Former Wellspring I/II/III player XP multipliers: 2×, 3×, and 4×. */
+    public static int applyPlayerExperienceMultiplier(ServerPlayer player, int amount) {
+        if (amount <= 0) return amount;
+        int tier = Math.min(3, getHighestCarriedLevel(player));
+        return multiplySafely(amount, 1 + tier);
+    }
+
+    /** Former Wellspring I/II/III Leyline-orb accounting multipliers: 3×, 5×, and 7×. */
+    public static int applyLeylineOrbMultiplier(ServerPlayer player, int amount) {
+        if (amount <= 0) return amount;
+        int tier = Math.min(3, getHighestCarriedLevel(player));
+        return multiplySafely(amount, 1 + 2 * tier);
+    }
+
+    private static int multiplySafely(int amount, int multiplier) {
+        return (int) Math.min(Integer.MAX_VALUE, (long) amount * multiplier);
     }
 }

@@ -6,7 +6,6 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -63,13 +62,8 @@ public final class ToolTalentsService {
     private static int previewTickCounter;
     private static boolean registered;
 
-    private static final Identifier TIMBER = id("talent_tree/skill/utility/timber");
-    private static final Identifier HARVESTER = id("talent_tree/skill/utility/harvester");
-    private static final Identifier VEINMINER = id("talent_tree/skill/utility/veinminer");
-    private static final Identifier SMART_MINE_SELECTOR = id("talent_tree/skill/utility/smart_mine_selector");
-    private static final Identifier BROADWORK = id("talent_tree/skill/utility/broadwork");
 
-    private enum Mode { TIMBER, VEINMINER, HARVESTER }
+    enum Mode { TIMBER, VEINMINER, HARVESTER }
 
     private record TreeReplantSpec(Item item, Block block, int count) {}
     private record PendingBlockBreak(BlockPos pos, Mode mode, BlockState state, ItemStack tool) {}
@@ -86,7 +80,6 @@ public final class ToolTalentsService {
     }
 
     public static void onJoin(ServerPlayer player) {
-        unlockTalentsFromInventory(player);
         LAST_PREVIEWS.remove(player.getUUID());
     }
 
@@ -97,19 +90,12 @@ public final class ToolTalentsService {
         }
     }
 
-    private static Identifier id(String path) {
-        return Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, path);
-    }
-
+    /**
+     * Legacy progression hook retained for archived GameTests/reference only.
+     * Runtime join/tick paths do not call this method; tool mechanics are always-on.
+     */
     static void unlockTalentsFromInventory(ServerPlayer player) {
         UtilityTalentProgressionService.onJoin(player);
-    }
-
-    private static void award(ServerPlayer player, Identifier id, String criterion) {
-        AdvancementHolder holder = player.level().getServer().getAdvancements().get(id);
-        if (holder != null && !player.getAdvancements().getOrStartProgress(holder).isDone()) {
-            player.getAdvancements().award(holder, criterion);
-        }
     }
 
     private static boolean beforePlayerBreak(Level level, Player player, BlockPos pos,
@@ -178,11 +164,10 @@ public final class ToolTalentsService {
         GAME_TEST_CHAIN_DAMAGE.remove();
     }
 
-    private static Mode breakMode(ServerLevel level, ServerPlayer player, BlockState state, ItemStack tool) {
+    static Mode breakMode(ServerLevel level, ServerPlayer player, BlockState state, ItemStack tool) {
         if (!player.isShiftKeyDown() || tool.isEmpty()) return null;
-        if (isTreeLog(state) && isAxe(tool) && isUnlocked(player, TIMBER)) return Mode.TIMBER;
-        if (isOre(state) && isPickaxe(tool) && player.hasCorrectToolForDrops(state)
-                && isUnlocked(player, VEINMINER)) return Mode.VEINMINER;
+        if (isTreeLog(state) && isAxe(tool)) return Mode.TIMBER;
+        if (isOre(state) && isPickaxe(tool) && player.hasCorrectToolForDrops(state)) return Mode.VEINMINER;
         return null;
     }
 
@@ -192,8 +177,7 @@ public final class ToolTalentsService {
                 || !isHoe(player.getMainHandItem())
                 || !(level instanceof ServerLevel serverLevel)
                 || !(player instanceof ServerPlayer serverPlayer)
-                || player.isCreative() || player.isSpectator()
-                || !isUnlocked(serverPlayer, HARVESTER)) return InteractionResult.PASS;
+                || player.isCreative() || player.isSpectator()) return InteractionResult.PASS;
 
         BlockPos clicked = hit.getBlockPos();
         BlockState state = serverLevel.getBlockState(clicked);
@@ -204,11 +188,6 @@ public final class ToolTalentsService {
         processHarvester(serverLevel, serverPlayer, origin, player.getMainHandItem());
         serverLevel.playSound(null, origin, SoundEvents.CROP_BREAK, SoundSource.PLAYERS, 0.65F, 1.0F);
         return InteractionResult.SUCCESS;
-    }
-
-    private static boolean isUnlocked(ServerPlayer player, Identifier id) {
-        AdvancementHolder holder = player.level().getServer().getAdvancements().get(id);
-        return holder != null && player.getAdvancements().getOrStartProgress(holder).isDone();
     }
 
     private static boolean isProtectedTreePosition(ServerLevel level, BlockPos pos) {
@@ -246,7 +225,6 @@ public final class ToolTalentsService {
                 List<ItemStack> blockDrops = Block.getDrops(state, level, pos, blockEntity, player, tool.copy());
                 if (!level.destroyBlock(pos, false)) continue;
                 processedBlocks++;
-                if (log) UtilityTalentProgressionService.recordTimberChainBlock(player, state, tool);
                 drops.addAll(blockDrops);
                 PlayerPlacedTreeData.get(level).remove(pos);
 
@@ -311,7 +289,6 @@ public final class ToolTalentsService {
                 List<ItemStack> drops = Block.getDrops(state, level, pos, blockEntity, player, activeTool.copy());
                 if (!level.destroyBlock(pos, false)) continue;
                 processedBlocks++;
-                UtilityTalentProgressionService.recordVeinminerChainBlock(player, state, activeTool);
                 spawnAtOrigin(level, origin, drops);
                 List<ExperienceOrb> existingOrbs = level.getEntitiesOfClass(
                         ExperienceOrb.class, new AABB(pos).inflate(1.0D));
@@ -740,9 +717,6 @@ public final class ToolTalentsService {
 
 
     private static void tick(MinecraftServer server) {
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            unlockTalentsFromInventory(player);
-        }
         if (++previewTickCounter % PREVIEW_INTERVAL_TICKS != 0) return;
 
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
@@ -780,22 +754,16 @@ public final class ToolTalentsService {
                     BroadworkService.collectPreview(level, player, origin, player.getYRot(), player.getXRot(), hit.getDirection()));
         }
         if (!player.isShiftKeyDown()) return emptyPreview();
-        if (SmartMineSelectorService.canPreview(player, origin, state, tool)) {
-            return new ToolTalentPreviewPayload(ToolTalentPreviewPayload.MODE_SMS,
-                    SmartMineSelectorService.collectPreview(level, origin, state.getBlock()));
-        }
-        if (isTreeLog(state) && isAxe(tool) && isUnlocked(player, TIMBER)
+        if (isTreeLog(state) && isAxe(tool)
                 && !isProtectedTreePosition(level, origin)) {
             return new ToolTalentPreviewPayload(ToolTalentPreviewPayload.MODE_TIMBER,
                     collectTreePreview(level, origin));
         }
-        if (isOre(state) && isPickaxe(tool) && player.hasCorrectToolForDrops(state)
-                && isUnlocked(player, VEINMINER)) {
+        if (isOre(state) && isPickaxe(tool) && player.hasCorrectToolForDrops(state)) {
             return new ToolTalentPreviewPayload(ToolTalentPreviewPayload.MODE_VEINMINER,
                     collectOrePreview(level, origin, state.getBlock()));
         }
-        if (isHoe(tool) && isUnlocked(player, HARVESTER)
-                && isMaturePlant(level, origin, state)) {
+        if (isHoe(tool) && isMaturePlant(level, origin, state)) {
             return new ToolTalentPreviewPayload(ToolTalentPreviewPayload.MODE_HARVESTER,
                     collectHarvesterPreview(level, origin));
         }

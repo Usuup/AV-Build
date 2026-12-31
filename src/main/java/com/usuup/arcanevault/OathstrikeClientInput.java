@@ -11,8 +11,8 @@ public final class OathstrikeClientInput {
  private static KeyMapping parryKey; private static KeyMapping lungeKey; private static boolean lungeHandledByAttackMixin; private static boolean parryHeldSent; private static int parryHeartbeatTicks;
  private OathstrikeClientInput(){}
  public static void register(){
-  parryKey=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.oathstrike_parry",InputConstants.Type.KEYBOARD,InputConstants.KEY_G,OATHSTRIKE_CATEGORY));
-  lungeKey=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.oathstrike_lunge",InputConstants.Type.MOUSE,InputConstants.MOUSE_BUTTON_LEFT,OATHSTRIKE_CATEGORY));
+  parryKey=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.parry",InputConstants.Type.KEYBOARD,InputConstants.KEY_G,OATHSTRIKE_CATEGORY));
+  lungeKey=KeyMappingHelper.registerKeyMapping(new KeyMapping("key.arcanevault.iaido",InputConstants.Type.MOUSE,InputConstants.MOUSE_BUTTON_LEFT,OATHSTRIKE_CATEGORY));
   ClientTickEvents.END_CLIENT_TICK.register(client->{boolean parryDown=client.player!=null&&client.level!=null&&client.gui!=null&&client.gui.screen()==null&&parryKey.isDown();if(parryDown&&ClientPlayNetworking.canSend(OathstrikeParryPayload.TYPE)){parryHeartbeatTicks++;if(!parryHeldSent||parryHeartbeatTicks>=10){ClientPlayNetworking.send(new OathstrikeParryPayload(true));parryHeartbeatTicks=0;}parryHeldSent=true;}else if(parryHeldSent&&ClientPlayNetworking.canSend(OathstrikeParryPayload.TYPE)){ClientPlayNetworking.send(new OathstrikeParryPayload(false));parryHeldSent=false;parryHeartbeatTicks=0;}
   boolean handledByAttackMixin=lungeHandledByAttackMixin;
   lungeHandledByAttackMixin=false;
@@ -33,7 +33,7 @@ public final class OathstrikeClientInput {
   Minecraft client=Minecraft.getInstance();
   if(client.gui!=null&&client.gui.screen()==null&&client.player!=null&&client.level!=null&&client.hitResult!=null
     &&(client.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.MISS||client.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.ENTITY)
-    &&!client.player.isFallFlying()&&OathstrikeEnchantment.getLevel(client.player.getMainHandItem())>=3
+    &&!client.player.isFallFlying()&&CombatEnchantmentLevels.getLevel(client.player.getMainHandItem(),CombatEnchantmentKeys.IAIDO)>0
     &&ClientPlayNetworking.canSend(OathstrikeLungePayload.TYPE))ClientPlayNetworking.send(new OathstrikeLungePayload(true));
  }
 }

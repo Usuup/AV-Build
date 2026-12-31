@@ -2,8 +2,7 @@
   "values": [
     "arcanevault:thermal_glide",
     "arcanevault:tailwind",
-    "arcanevault:leyline",
-    "arcanevault:oathstrike"
+    "arcanevault:leyline"
   ],
   "replace": false
 }

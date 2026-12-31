@@ -28,8 +28,8 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Server-authoritative Active Repair implementation owned by the Alveus Talent.
- * Leyline is only the XP bank and equipment-count source.
+ * Server-authoritative repair effect integrated into Leyline.
+ * Holding a Leyline-enchanted item at an anvil activates repair; no Talent unlock is required.
  */
 public final class AlveusRepairService {
     private static final int INPUT_COOLDOWN_TICKS = 2;
@@ -114,14 +114,6 @@ public final class AlveusRepairService {
             return;
         }
 
-        if (!WellspringVesselService.isAlveusUnlocked(player)) {
-            failMissingTalent(player, pos);
-            return;
-        }
-        if (WellspringVesselService.getPlayerUnlockedLevel(player) < 1) {
-            failMissingWellspring(player, pos);
-            return;
-        }
         if (LeylineEnchantment.countEligibleStacks(player) < 1) {
             failMissingLeyline(player, pos);
             return;
@@ -248,8 +240,6 @@ public final class AlveusRepairService {
                 && player.isShiftKeyDown()
                 && player.getMainHandItem() == targetStack
                 && isCandidate(player.getMainHandItem())
-                && WellspringVesselService.isAlveusUnlocked(player)
-                && WellspringVesselService.getPlayerUnlockedLevel(player) >= 1
                 && LeylineEnchantment.countEligibleStacks(player) >= 1
                 && isAnvilState(sessionLevel.getBlockState(anvilPos))
                 && isWithinInteractionRange(player, anvilPos);
@@ -306,14 +296,6 @@ public final class AlveusRepairService {
         level.sendParticles(ParticleTypes.ENCHANT,
                 anvilPos.getX() + 0.5D, anvilPos.getY() + 1.05D, anvilPos.getZ() + 0.5D,
                 6, 0.24D, 0.12D, 0.24D, 0.0D);
-    }
-
-    private static void failMissingTalent(ServerPlayer player, BlockPos pos) {
-        fail(player, pos, "message.arcanevault.alveus.requires_unlock");
-    }
-
-    private static void failMissingWellspring(ServerPlayer player, BlockPos pos) {
-        fail(player, pos, "message.arcanevault.alveus.requires_wellspring");
     }
 
     private static void failMissingLeyline(ServerPlayer player, BlockPos pos) {

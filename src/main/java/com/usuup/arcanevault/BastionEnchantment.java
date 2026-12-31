@@ -19,7 +19,11 @@ public final class BastionEnchantment {
     }
     public static float reduceDamage(LivingEntity entity, float damage) {
         if (!(entity instanceof net.minecraft.server.level.ServerPlayer)) return damage;
-        int level = getLevel(entity.getItemBySlot(EquipmentSlot.CHEST));
+        int level = 0;
+        for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST,
+                EquipmentSlot.LEGS, EquipmentSlot.FEET}) {
+            level = Math.max(level, getLevel(entity.getItemBySlot(slot)));
+        }
         return level <= 0 ? damage : reduceAmount(damage, level);
     }
     public static float healingFor(float originalDamage, float reducedDamage, int level) {

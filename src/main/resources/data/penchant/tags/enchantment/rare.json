@@ -2,6 +2,12 @@
   "replace": false,
   "values": [
     "arcanevault:thermal_glide",
-    "arcanevault:tailwind"
+    "arcanevault:tailwind",
+    "arcanevault:strike",
+    "arcanevault:iaido",
+    "arcanevault:swirl",
+    "arcanevault:samsara",
+    "arcanevault:broadwork",
+    "arcanevault:magnetism"
   ]
 }

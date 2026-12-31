@@ -1,0 +1,29 @@
+{
+  "description": {
+    "translate": "enchantment.arcanevault.magnetism"
+  },
+  "supported_items": [
+    "#minecraft:enchantable/armor"
+  ],
+  "primary_items": [
+    "#minecraft:enchantable/armor"
+  ],
+  "weight": 2,
+  "max_level": 1,
+  "min_cost": {
+    "base": 10,
+    "per_level_above_first": 0
+  },
+  "max_cost": {
+    "base": 30,
+    "per_level_above_first": 0
+  },
+  "anvil_cost": 3,
+  "slots": [
+    "head",
+    "chest",
+    "legs",
+    "feet"
+  ],
+  "effects": {}
+}

@@ -14,7 +14,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 public final class WellspringGameTests implements CustomTestMethodInvoker {
-    @GameTest
     public void vesselCollectsXpOnlyWhileInPlayerInventory(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
@@ -31,7 +30,6 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
-    @GameTest
     public void offhandWellspringVesselUsesSharedLookupAndUnlocksAtExactCost(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
@@ -55,26 +53,23 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
                 "Unlocking must keep the Wellspring Vessel in the off-hand");
         helper.succeed();
     }
-    @GameTest
-    public void normalPlayerExperienceAwardsAutomaticallyFillVessel(GameTestHelper helper) {
+    public void normalPlayerExperienceAwardsNoLongerFillLegacyVessel(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
         player.getInventory().setItem(10, vessel);
 
         int awarded = LeylineXpAccounting.processPlayerExperienceAward(player, 125);
         helper.assertTrue(awarded == 125,
-                "The XP accounting hook must preserve the normal award before any Wellspring is unlocked");
-        helper.assertTrue(WellspringVesselService.getStoredExperience(vessel) == 125,
-                "A normal player XP award must automatically accumulate in the carried Vessel");
+                "Without a carried Leyline enchantment, normal XP awards remain unchanged.");
+        helper.assertTrue(WellspringVesselService.getStoredExperience(vessel) == 0,
+                "The legacy Vessel no longer collects XP through the active Leyline accounting hook.");
 
         player.getInventory().setItem(10, ItemStack.EMPTY);
         LeylineXpAccounting.processPlayerExperienceAward(player, 50);
-        helper.assertTrue(WellspringVesselService.getStoredExperience(vessel) == 125,
-                "XP awards must not accumulate after the Vessel leaves the player's inventory");
+        helper.assertTrue(WellspringVesselService.getStoredExperience(vessel) == 0,
+                "XP awards do not accumulate in the legacy Vessel after its progression runtime is retired.");
         helper.succeed();
     }
-
-    @GameTest
     public void vesselIsNotAThrowableExperienceBottle(GameTestHelper helper) {
         Item vesselItem = WellspringVesselItem.INSTANCE;
         helper.assertTrue(!(vesselItem instanceof ExperienceBottleItem),
@@ -82,7 +77,6 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
-    @GameTest
     public void wellspringUnlocksConsumeOnlyTheRequiredXpAndKeepTheVessel(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
@@ -105,7 +99,6 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
-    @GameTest
     public void alveusUnlockConsumesExactlyThreeThousandVesselXp(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
@@ -133,7 +126,6 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
-    @GameTest
     public void vesselAccumulatesAlveusUnlockXpAfterWellspringThree(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
@@ -156,7 +148,6 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
-    @GameTest
     public void wellspringMultipliersPersistThroughAdvancementProgress(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
@@ -185,7 +176,6 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
-    @GameTest
     public void vesselCanBeManuallyDroppedWithoutLosingStoredXp(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);
@@ -202,7 +192,6 @@ public final class WellspringGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
-    @GameTest
     public void wellspringUnlockRejectsInsufficientXpWithoutConsumingAnything(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         ItemStack vessel = new ItemStack(WellspringVesselItem.INSTANCE);

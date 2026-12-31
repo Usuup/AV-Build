@@ -88,14 +88,9 @@ public final class BroadworkMiningScaling {
     }
 
     private static boolean isActive(Player player) {
-        if (player == null || !player.isAlive() || player.isCreative() || player.isSpectator()
-                || player.isShiftKeyDown() || !BroadworkService.isValidTool(player.getMainHandItem())) {
-            return false;
-        }
-        if (player instanceof ServerPlayer serverPlayer) {
-            return BroadworkService.isEnabled(serverPlayer) && BroadworkService.isUnlocked(serverPlayer);
-        }
-        return BroadworkClientState.isEnabled();
+        return player != null && player.isAlive() && !player.isCreative() && !player.isSpectator()
+                && !player.isShiftKeyDown() && BroadworkService.isValidTool(player.getMainHandItem())
+                && CombatEnchantmentLevels.getArmorLevel(player, CombatEnchantmentKeys.BROADWORK) > 0;
     }
 
     private static BlockHitResult targetHit(Player player, Level level, BlockPos target) {

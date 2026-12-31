@@ -1,7 +1,8 @@
 package com.usuup.arcanevault.mixin;
 
+import com.usuup.arcanevault.CombatEnchantmentKeys;
+import com.usuup.arcanevault.CombatEnchantmentLevels;
 import com.usuup.arcanevault.OathstrikeClientInput;
-import com.usuup.arcanevault.OathstrikeEnchantment;
 import com.usuup.arcanevault.OathstrikeService;
 import com.usuup.arcanevault.OathvolleyClientInput;
 import net.minecraft.client.Minecraft;
@@ -19,7 +20,7 @@ public abstract class MinecraftOathstrikeLungeMixin {
     private void arcanevault$handleOathvolleyOrLunge(CallbackInfoReturnable<Boolean> cir) {
         Minecraft client = (Minecraft) (Object) this;
 
-        // Oathvolley has priority over the legacy left-click Lunge binding.
+        // Oathvolley has priority over the Iaido left-click binding.
         if (OathvolleyClientInput.tryHandleRapidFire(client)) {
             cir.setReturnValue(false);
             return;
@@ -30,7 +31,7 @@ public abstract class MinecraftOathstrikeLungeMixin {
                 || client.hitResult.getType() == HitResult.Type.ENTITY)
                 && OathstrikeClientInput.isLungeBoundToLeftClick()
                 && !client.player.isFallFlying()
-                && OathstrikeEnchantment.getLevel(client.player.getMainHandItem()) >= 3
+                && CombatEnchantmentLevels.getLevel(client.player.getMainHandItem(), CombatEnchantmentKeys.IAIDO) > 0
                 && !arcanevault$isCloseEntityTarget(client)) {
             OathstrikeClientInput.requestLungeFromLeftClick();
             cir.setReturnValue(false);

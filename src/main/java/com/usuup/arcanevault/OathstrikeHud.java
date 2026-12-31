@@ -19,11 +19,11 @@ public final class OathstrikeHud {
     private static void extract(GuiGraphicsExtractor graphics, net.minecraft.client.DeltaTracker deltaTracker) {
         Minecraft minecraft = Minecraft.getInstance();
         if (minecraft.player == null || minecraft.level == null || !OathstrikeHudState.isVisible()
-                || OathstrikeEnchantment.getLevel(minecraft.player.getMainHandItem()) < 3) {
+                || CombatEnchantmentLevels.getLevel(minecraft.player.getMainHandItem(), CombatEnchantmentKeys.IAIDO) <= 0) {
             return;
         }
 
-        String text = "Lunge [" + OathstrikeHudState.getCharges() + "/" + OathstrikeHudState.getMaxCharges() + "]"
+        String text = "Iaido [" + OathstrikeHudState.getCharges() + "/" + OathstrikeHudState.getMaxCharges() + "]"
                 + " " + OathstrikeService.formatLungeDuration(OathstrikeHudState.getRefillTicks())
                 + " | " + OathstrikeService.formatLungeDuration(OathstrikeHudState.getCooldownTicks());
         int x = (graphics.guiWidth() - minecraft.font.width(text)) / 2;

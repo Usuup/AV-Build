@@ -1,24 +1,17 @@
 {
   "schemaVersion": 1,
   "id": "arcanevault-gametest",
-  "version": "3.0.0",
-  "name": "ArcaneVault GameTests",
+  "version": "3.1.0-A4",
+  "name": "ArcaneVault Origin GameTests",
   "environment": "*",
   "entrypoints": {
     "fabric-gametest": [
-      "com.usuup.arcanevault.ArcaneVaultGameTests",
-      "com.usuup.arcanevault.WellspringGameTests",
+      "com.usuup.arcanevault.ArmorEnchantmentGameTests",
+      "com.usuup.arcanevault.EnchantmentUpgradeGameTests",
+      "com.usuup.arcanevault.LeylineGameTests",
       "com.usuup.arcanevault.OathstrikeGameTests",
-      "com.usuup.arcanevault.VoidArenaGameTests",
-      "com.usuup.arcanevault.DungeonGameTests",
-      "com.usuup.arcanevault.DungeonProgressionGameTests",
-      "com.usuup.arcanevault.FallenOathkeeperGameTests",
-      "com.usuup.arcanevault.SanctuaryGameTests",
-      "com.usuup.arcanevault.OathkeeperFinalForgingGameTests",
-      "com.usuup.arcanevault.ArcaneVault29GameTests",
-      "com.usuup.arcanevault.ToolTalentsGameTests",
-      "com.usuup.arcanevault.RiftvaultGameTests",
-      "com.usuup.arcanevault.PhotosynthesisGameTests"
+      "com.usuup.arcanevault.PhotosynthesisGameTests",
+      "com.usuup.arcanevault.ToolTalentsGameTests"
     ]
   },
   "depends": {

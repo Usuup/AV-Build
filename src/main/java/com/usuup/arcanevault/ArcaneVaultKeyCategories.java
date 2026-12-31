@@ -13,7 +13,7 @@ public final class ArcaneVaultKeyCategories {
     public static final KeyMapping.Category UTILITY = register("utility");
     public static final KeyMapping.Category TALENTS = register("talents");
     public static final KeyMapping.Category BROADWORK = register("broadwork");
-    public static final KeyMapping.Category OATHSTRIKE = register("oathstrike");
+    public static final KeyMapping.Category OATHSTRIKE = register("combat");
     public static final KeyMapping.Category SMART_MINE_SELECTOR = register("smart_mine_selector");
 
     private ArcaneVaultKeyCategories() {

@@ -15,9 +15,5 @@ public final class OathstrikeClientNetworking {
                 OathstrikeHudSyncPayload.TYPE,
                 (payload, context) -> OathstrikeHudState.update(payload)
         );
-        ClientPlayNetworking.registerGlobalReceiver(
-                OathstrikeQuestSyncPayload.TYPE,
-                (payload, context) -> OathstrikeQuestClientState.update(payload)
-        );
     }
 }

@@ -89,14 +89,16 @@ public final class ElytraEnchantments {
             return;
         }
 
+        int thermalLevel = getEnchantmentLevel(chestItem, THERMAL_GLIDE);
         if (gameTime % THERMAL_CHECK_INTERVAL == 0L
-                && getEnchantmentLevel(chestItem, THERMAL_GLIDE) > 0
+                && thermalLevel > 0
                 && hasNearbyThermalSource(level, player.blockPosition())) {
-            applyThermalGlide(level, player);
+            applyThermalGlide(level, player, thermalLevel);
         }
 
-        if (getEnchantmentLevel(chestItem, TAILWIND) > 0) {
-            applyTailwind(level, player, gameTime);
+        int tailwindLevel = getEnchantmentLevel(chestItem, TAILWIND);
+        if (tailwindLevel > 0) {
+            applyTailwind(level, player, gameTime, tailwindLevel);
         }
     }
 
@@ -158,12 +160,15 @@ public final class ElytraEnchantments {
      * The effect is intentionally gradual and capped, so it assists a glide
      * rather than launching the player into the air.
      */
-    private static void applyThermalGlide(ServerLevel level, ServerPlayer player) {
+    private static void applyThermalGlide(ServerLevel level, ServerPlayer player, int enchantmentLevel) {
+        int tier = Math.max(1, Math.min(3, enchantmentLevel));
+        double maxVerticalSpeed = THERMAL_MAX_VERTICAL_SPEED + 0.02D * (tier - 1);
+        double impulse = THERMAL_VERTICAL_IMPULSE + 0.005D * (tier - 1);
         Vec3 velocity = player.getDeltaMovement();
-        if (velocity.y < THERMAL_MAX_VERTICAL_SPEED) {
+        if (velocity.y < maxVerticalSpeed) {
             double nextVerticalSpeed = Math.min(
-                    THERMAL_MAX_VERTICAL_SPEED,
-                    velocity.y + THERMAL_VERTICAL_IMPULSE
+                    maxVerticalSpeed,
+                    velocity.y + impulse
             );
             player.setDeltaMovement(velocity.x, nextVerticalSpeed, velocity.z);
             player.connection.send(new ClientboundSetEntityMotionPacket(player));
@@ -194,13 +199,16 @@ public final class ElytraEnchantments {
      * the existing five-tick movement interval. Alignment is within 25 degrees
      * of horizontal look, and the impulse follows the current movement vector.
      */
-    private static void applyTailwind(ServerLevel level, ServerPlayer player, long gameTime) {
+    private static void applyTailwind(ServerLevel level, ServerPlayer player, long gameTime, int enchantmentLevel) {
+        int tier = Math.max(1, Math.min(3, enchantmentLevel));
+        double maxHorizontalSpeed = TAILWIND_MAX_HORIZONTAL_SPEED + 0.15D * (tier - 1);
+        double impulse = TAILWIND_IMPULSE + 0.0025D * (tier - 1);
         Vec3 velocity = player.getDeltaMovement();
         Vec3 horizontalVelocity = new Vec3(velocity.x, 0.0D, velocity.z);
         double speed = horizontalVelocity.length();
 
         if (speed < TAILWIND_MIN_HORIZONTAL_SPEED
-                || speed >= TAILWIND_MAX_HORIZONTAL_SPEED) {
+                || speed >= maxHorizontalSpeed) {
             return;
         }
 
@@ -219,10 +227,10 @@ public final class ElytraEnchantments {
         }
 
         if (gameTime % PLAYER_PROCESS_INTERVAL == 0L) {
-            Vec3 boostedVelocity = horizontalVelocity.add(flightDirection.scale(TAILWIND_IMPULSE));
+            Vec3 boostedVelocity = horizontalVelocity.add(flightDirection.scale(impulse));
             double boostedSpeed = boostedVelocity.length();
-            if (boostedSpeed > TAILWIND_MAX_HORIZONTAL_SPEED) {
-                boostedVelocity = boostedVelocity.scale(TAILWIND_MAX_HORIZONTAL_SPEED / boostedSpeed);
+            if (boostedSpeed > maxHorizontalSpeed) {
+                boostedVelocity = boostedVelocity.scale(maxHorizontalSpeed / boostedSpeed);
             }
 
             player.setDeltaMovement(boostedVelocity.x, velocity.y, boostedVelocity.z);

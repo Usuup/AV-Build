@@ -28,18 +28,18 @@ public final class LeylineXpAccounting {
             return;
         }
 
-        // Penchant progress is independent of orb XP value and Wellspring.
+        // Penchant progress is independent of orb XP value and Leyline.
         // Its availability was resolved once during this player's login flow.
         PenchantProgressIntegration.onExperienceOrbAbsorbed(player);
 
-        // Samsara reads the raw orb value before Wellspring's Leyline accounting multiplier (and before any future Alveus XP modifier).
-        // The player's normal XP award path remains unchanged.
+        // Samsara reads the raw orb value before Leyline's orb accounting multiplier (and before Mending allocates the remainder).
+        // The normal player XP award is multiplied separately by the carried Leyline level.
         OathstrikeService.onSamsaraOrbAbsorbed(player, fullOrbValue);
 
         // Create the context even when Leyline is currently inactive for this
         // player. The same orb remainder must still be classified correctly.
         PENDING_ORB_AWARDS.get().push(new PendingOrbAward(player.getUUID()));
-        recordPlayerXp(player, WellspringVesselService.applyLeylineOrbMultiplier(player, fullOrbValue));
+        recordPlayerXp(player, LeylineEnchantment.applyLeylineOrbMultiplier(player, fullOrbValue));
     }
 
     public static void captureOrbRemainder(ServerPlayer player, int remainingXp) {
@@ -65,28 +65,24 @@ public final class LeylineXpAccounting {
      * A direct XP award without a resolved orb context is a new award and is
      * therefore counted normally by Leyline.
      *
-     * The returned value is passed unchanged to vanilla. Wellspring's Player
-     * multiplier is intentionally not activated here until its per-player level
-     * source and persistence rules have been separately designed.
+     * The returned value includes the active Leyline level's XP multiplier and is passed to vanilla.
      */
     public static int processPlayerExperienceAward(ServerPlayer player, int amount) {
         if (player == null || amount <= 0) {
             return amount;
         }
 
-        int awardedAmount = WellspringVesselService.applyPlayerExperienceMultiplier(player, amount);
+        int awardedAmount = LeylineEnchantment.applyPlayerExperienceMultiplier(player, amount);
         PendingOrbAward pending = findPending(player.getUUID(), OrbAwardState.MENDING_RESOLVED);
         if (pending != null) {
-            // Leyline already accounted the full orb before Mending. Wellspring
+            // Leyline already accounted the full orb before Mending. Leyline
             // still multiplies the actual player remainder and stores that
             // awarded amount in the Vessel, without counting the orb twice.
             pending.state = OrbAwardState.PLAYER_REMAINDER_PROCESSED;
-            WellspringVesselService.recordExperience(player, awardedAmount);
             return awardedAmount;
         }
 
         recordPlayerXp(player, awardedAmount);
-        WellspringVesselService.recordExperience(player, awardedAmount);
         return awardedAmount;
     }
 

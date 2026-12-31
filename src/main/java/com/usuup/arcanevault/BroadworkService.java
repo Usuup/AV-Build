@@ -5,7 +5,6 @@ import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.event.player.UseBlockCallback;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -38,12 +37,9 @@ import java.util.UUID;
 
 /** Server-authoritative 3x3 block breaking and vanilla tool interaction. */
 public final class BroadworkService {
-    public static final Identifier ADVANCEMENT_ID = Identifier.fromNamespaceAndPath(
-            ArcaneVault.MOD_ID, "talent_tree/skill/utility/broadwork");
     public static final int MAX_BLOCKS_PER_TICK = 9;
     public static final int MAX_BLOCKS_PER_ACTION = 9;
 
-    private static final Map<UUID, Boolean> ENABLED = new HashMap<>();
     private static final Map<UUID, BroadworkOrientationMode> ORIENTATION = new HashMap<>();
     private static final Map<UUID, PendingBreak> PENDING = new HashMap<>();
     private static final Map<UUID, BreakJob> JOBS = new HashMap<>();
@@ -79,13 +75,7 @@ public final class BroadworkService {
     public static void register() {
         if (registered) return;
         registered = true;
-        PayloadTypeRegistry.serverboundPlay().register(BroadworkTogglePayload.TYPE, BroadworkTogglePayload.CODEC);
-        PayloadTypeRegistry.serverboundPlay().register(BroadworkModeCyclePayload.TYPE, BroadworkModeCyclePayload.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(BroadworkStatePayload.TYPE, BroadworkStatePayload.CODEC);
-        ServerPlayNetworking.registerGlobalReceiver(BroadworkTogglePayload.TYPE,
-                (payload, context) -> toggle(context.player()));
-        ServerPlayNetworking.registerGlobalReceiver(BroadworkModeCyclePayload.TYPE,
-                (payload, context) -> cycleOrientation(context.player(), true));
         PlayerBlockBreakEvents.BEFORE.register(BroadworkService::beforeBreak);
         UseBlockCallback.EVENT.register(BroadworkService::onUseBlock);
         ServerTickEvents.END_SERVER_TICK.register(BroadworkService::tick);
@@ -93,7 +83,6 @@ public final class BroadworkService {
 
     public static void onJoin(ServerPlayer player) {
         UUID id = player.getUUID();
-        ENABLED.put(id, false);
         ORIENTATION.put(id, BroadworkOrientationMode.AUTO);
         PENDING.remove(id);
         JOBS.remove(id);
@@ -101,7 +90,6 @@ public final class BroadworkService {
     }
 
     public static void onRespawn(ServerPlayer player) {
-        ENABLED.putIfAbsent(player.getUUID(), false);
         ORIENTATION.putIfAbsent(player.getUUID(), BroadworkOrientationMode.AUTO);
         syncState(player);
     }
@@ -109,20 +97,17 @@ public final class BroadworkService {
     public static void onDisconnect(ServerPlayer player) {
         if (player == null) return;
         UUID id = player.getUUID();
-        ENABLED.remove(id);
         ORIENTATION.remove(id);
         PENDING.remove(id);
         JOBS.remove(id);
     }
 
     public static boolean isEnabled(ServerPlayer player) {
-        return player != null && ENABLED.getOrDefault(player.getUUID(), false);
+        return player != null && CombatEnchantmentLevels.getArmorLevel(player, CombatEnchantmentKeys.BROADWORK) > 0;
     }
 
     public static boolean isUnlocked(ServerPlayer player) {
-        if (player == null || player.level().getServer() == null) return false;
-        AdvancementHolder holder = player.level().getServer().getAdvancements().get(ADVANCEMENT_ID);
-        return holder != null && player.getAdvancements().getOrStartProgress(holder).isDone();
+        return player != null && CombatEnchantmentLevels.getArmorLevel(player, CombatEnchantmentKeys.BROADWORK) > 0;
     }
 
     public static boolean isValidTool(ItemStack tool) {
@@ -320,25 +305,6 @@ public final class BroadworkService {
         }
     }
 
-    private static void toggle(ServerPlayer player) {
-        if (!isUnlocked(player)) {
-            ENABLED.put(player.getUUID(), false);
-            player.sendSystemMessage(Component.literal("Broadwork is locked in the Utility Talent branch."), true);
-            syncState(player);
-            return;
-        }
-
-        boolean enabled = !isEnabled(player);
-        ENABLED.put(player.getUUID(), enabled);
-        if (!enabled) {
-            BreakJob job = JOBS.remove(player.getUUID());
-            if (job != null) BlockBreakingToolDurability.finishJob(player);
-        }
-        player.sendSystemMessage(Component.literal("Broadwork: " + (enabled ? "ON" : "OFF")
-                + " (" + orientationMode(player).name() + ")"), true);
-        syncState(player);
-    }
-
     private static BroadworkOrientationMode orientationMode(ServerPlayer player) {
         return player == null ? BroadworkOrientationMode.AUTO
                 : ORIENTATION.getOrDefault(player.getUUID(), BroadworkOrientationMode.AUTO);
@@ -422,7 +388,19 @@ public final class BroadworkService {
     }
 
     public static void setEnabledForGameTest(ServerPlayer player, boolean enabled) {
-        ENABLED.put(player.getUUID(), enabled && isUnlocked(player));
+        if (player == null) return;
+        ItemStack armor = player.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST);
+        if (armor.isEmpty() && enabled) armor = new ItemStack(net.minecraft.world.item.Items.NETHERITE_CHESTPLATE);
+        if (armor.isEmpty()) return;
+        var enchantment = player.level().registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .getOrThrow(CombatEnchantmentKeys.BROADWORK);
+        net.minecraft.world.item.enchantment.ItemEnchantments.Mutable mutable =
+                new net.minecraft.world.item.enchantment.ItemEnchantments.Mutable(
+                        armor.getOrDefault(net.minecraft.core.component.DataComponents.ENCHANTMENTS,
+                                net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY));
+        mutable.set(enchantment, enabled ? 1 : 0);
+        armor.set(net.minecraft.core.component.DataComponents.ENCHANTMENTS, mutable.toImmutable());
+        player.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, armor);
     }
 
     public static boolean isEnabledForGameTest(ServerPlayer player) {
@@ -483,7 +461,6 @@ public final class BroadworkService {
     }
 
     public static void clearForGameTest(ServerPlayer player) {
-        ENABLED.remove(player.getUUID());
         ORIENTATION.remove(player.getUUID());
         PENDING.remove(player.getUUID());
         JOBS.remove(player.getUUID());

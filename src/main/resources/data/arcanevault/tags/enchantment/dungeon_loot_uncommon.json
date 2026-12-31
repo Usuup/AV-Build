@@ -1,9 +1,0 @@
-{
-  "replace": false,
-  "values": [
-    "#minecraft:treasure",
-    "arcanevault:tailwind",
-    "arcanevault:thermal_glide",
-    "arcanevault:leyline"
-  ]
-}

@@ -22,7 +22,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 public final class EcholocatorService {
-    public static final double RANGE=24.0D;
+    public static final double BASE_RANGE=30.0D;
+    public static double rangeForLevel(int level) { return BASE_RANGE + Math.max(0, Math.min(2, level - 1)) * 6.0D; }
     public static final int SCAN_INTERVAL_TICKS=5, HOSTILE=0, NEUTRAL=1, PASSIVE=2, PLAYER=3;
     private static final int SURFACE_BUFFER_BLOCKS=6;
     private static final Map<UUID,Boolean> ACTIVE=new HashMap<>();
@@ -57,11 +58,13 @@ public final class EcholocatorService {
     }
     public static List<EcholocatorSyncPayload.Contact> scan(ServerPlayer p) {
         ServerLevel level=p.level(); double x=p.getX(),y=p.getY(),z=p.getZ();
+        int enchantmentLevel = EcholocatorEnchantment.getLevel(p.getItemBySlot(EquipmentSlot.HEAD));
+        double range = rangeForLevel(enchantmentLevel);
         boolean playerOnSurface=isSurfaceLayer(level,p);
-        AABB bounds=new AABB(x-RANGE,y-RANGE,z-RANGE,x+RANGE,y+RANGE,z+RANGE);
+        AABB bounds=new AABB(x-range,y-range,z-range,x+range,y+range,z+range);
         List<LivingEntity> entities=level.getEntitiesOfClass(LivingEntity.class,bounds,e->e!=p&&e.isAlive()
                 &&(e instanceof Player other?!other.isSpectator():e instanceof Mob)
-                &&e.distanceToSqr(p)<=RANGE*RANGE
+                &&e.distanceToSqr(p)<=range*range
                 &&isSurfaceLayer(level,e)==playerOnSurface);
         entities.sort(Comparator.comparingDouble(e->e.distanceToSqr(p)));
         List<EcholocatorSyncPayload.Contact> result=new ArrayList<>();
