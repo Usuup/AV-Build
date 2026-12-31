@@ -131,8 +131,8 @@ public final class EnchantmentUpgradeGameTests implements CustomTestMethodInvoke
         helper.assertTrue(EnchantmentUpgradeService.resolveEquipmentMaterial(new ItemStack(Items.NETHERITE_SWORD))
                         .orElseThrow().test(new ItemStack(Items.DIAMOND)),
                 "Netherite equipment must require Diamond, not Netherite Ingot.");
-        helper.assertTrue(EnchantmentUpgradeService.resolveEquipmentMaterial(new ItemStack(Items.IRON_INGOTMAIL_HELMET))
-                        .orElseThrow().test(new ItemStack(Items.CHAIN)),
+        helper.assertTrue(EnchantmentUpgradeService.resolveEquipmentMaterial(new ItemStack(Items.CHAINMAIL_HELMET))
+                        .orElseThrow().test(new ItemStack(Items.IRON_INGOT)),
                 "Chainmail equipment must require Iron Ingot.");
         helper.assertTrue(EnchantmentUpgradeService.resolveEquipmentMaterial(new ItemStack(Items.BOW))
                         .orElseThrow().test(new ItemStack(Items.IRON_INGOT)),
