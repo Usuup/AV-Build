@@ -30,7 +30,7 @@ jobs:
           VERSION="$(sed -n 's/^mod_version=//p' gradle.properties)"
           case "$GITHUB_REF_NAME:$VERSION:$UPSTREAM" in
             "ci/origin-3.1.0-A4:3.1.0-A4:d16b1223886277bae40475c0c9288886a23b89cf") ;;
-            "ci/origin-1.0.0:1.0.0:be3c75023e1df44f9453c6b7a786392a700b3598") ;;
+            "ci/origin-1.0.0:1.0.0:1cd8efa0eb293297d71b476c507e8c8619530541") ;;
             *) echo "Unexpected Origin provenance/version: $GITHUB_REF_NAME / $VERSION / $UPSTREAM"; exit 1 ;;
           esac
           echo "Origin source commit: $UPSTREAM"
