@@ -47,36 +47,42 @@ public final class ArmorEnchantmentGameTests implements CustomTestMethodInvoker 
         helper.succeed();
     }
 
-    @GameTest
+        @GameTest
     public void bastionUsesHighestLevelAcrossAllArmorSlots(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         Holder<Enchantment> protection = player.level().registryAccess()
                 .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.PROTECTION);
+        Holder<Enchantment> bastion = player.level().registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.BASTION);
 
         ItemStack helmet = new ItemStack(Items.IRON_HELMET);
         ItemEnchantments.Mutable helmetEnchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
         helmetEnchantments.set(protection, 4);
+        helmetEnchantments.set(bastion, 4);
         helmet.set(DataComponents.ENCHANTMENTS, helmetEnchantments.toImmutable());
         player.setItemSlot(EquipmentSlot.HEAD, helmet);
 
         ItemStack chestplate = new ItemStack(Items.IRON_CHESTPLATE);
         ItemEnchantments.Mutable chestEnchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
         chestEnchantments.set(protection, 2);
+        chestEnchantments.set(bastion, 2);
         chestplate.set(DataComponents.ENCHANTMENTS, chestEnchantments.toImmutable());
         player.setItemSlot(EquipmentSlot.CHEST, chestplate);
 
         helper.assertTrue(BastionEnchantment.getHighestArmorLevel(player) == 4,
-                "Bastion uses the highest level across all worn armor, not only the chest slot.");
+                "Bastion uses its highest level across all worn armor.");
+        helper.assertTrue(ArcaneVaultEnchantmentLevels.getLevel(helmet, Enchantments.PROTECTION) == 4,
+                "Bastion can coexist with vanilla Protection on the same armor piece.");
         float reduced = BastionEnchantment.reduceDamage(player, 10.0F);
-        helper.assertTrue(Math.abs(reduced - 4.5F) < 0.001F,
-                "A level IV helmet applies the 55% Bastion reduction even when the chestplate is level II.");
-        helper.assertTrue(BastionEnchantment.healingFor(10.0F, reduced,
-                        BastionEnchantment.getHighestArmorLevel(player)) == 4.0F,
-                "Bastion healing feedback uses the same highest equipped armor level.");
+        helper.assertTrue(Math.abs(reduced - 9.0F) < 0.001F,
+                "Bastion IV provides 10% additional reduction after vanilla mitigation.");
+        helper.assertTrue(BastionEnchantment.regenerationDurationTicks(4) == 100
+                        && BastionEnchantment.REGENERATION_COOLDOWN_TICKS == 160,
+                "Bastion IV grants Regeneration I for five seconds with an eight-second cooldown.");
         helper.succeed();
     }
 
-    @GameTest
+@GameTest
     public void broadworkUsesAnEightyOneBlockNineByNinePlane(GameTestHelper helper) {
         var area = BroadworkArea.collect(new net.minecraft.core.BlockPos(0, 0, 0), 0.0F, 0.0F,
                 BroadworkOrientationMode.HORIZONTAL, net.minecraft.core.Direction.UP);
