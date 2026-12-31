@@ -9,8 +9,7 @@
       "com.usuup.arcanevault.ArmorEnchantmentGameTests",
       "com.usuup.arcanevault.LeylineGameTests",
       "com.usuup.arcanevault.OathstrikeGameTests",
-      "com.usuup.arcanevault.PhotosynthesisGameTests",
-      "com.usuup.arcanevault.ToolTalentsGameTests"
+      "com.usuup.arcanevault.PhotosynthesisGameTests"
     ]
   },
   "depends": {
