@@ -29,6 +29,7 @@ jobs:
           repository: Usuup/ArcaneVault-Origin
           ref: 139efeba43d58aa9896b0f3d582ce242a5b1951e
           path: origin-source
+          token: ${{ secrets.ORIGIN_REPO_TOKEN }}
 
       - name: Verify source provenance
         run: |
