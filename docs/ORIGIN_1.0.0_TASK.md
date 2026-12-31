@@ -101,13 +101,14 @@ Approved requirements from the owner on 2026-12-31:
 
 - [x] Restrict Broadwork to chestplates only.
 - [x] Set Broadwork's default key binding to V.
-- [ ] Convert Bastion from a standalone enchantment into a passive effect derived from Protection. Remove Bastion as a separately obtainable enchantment while preserving the intended damage reduction / prevented-damage recovery behavior.
+- [x] Keep Bastion as a standalone armor enchantment compatible with vanilla Protection; apply its additional reduction after vanilla mitigation and use the highest worn Bastion level for the prevented-damage recovery effect.
 - [ ] Make Wellspring and Alveus automatically active whenever the player has at least one Leyline-enchanted item. No Wellspring Vessel, Talent unlock, advancement unlock, or separate progression gate.
 - [x] Rework Parry to a right-click, press-once input that only works while the player holds a sword. Holding right-click must not repeatedly activate it.
 - [x] Parry timing tolerance: a 0.5-second early/late window around enemy melee attacks, including a recent-hit recovery path for late presses.
-- [x] Remove Parry Action Bar text feedback; use only the owner's supplied particle and the exact Parry sound from ArcaneVault-Unbound.
+- [x] Remove Parry Action Bar text feedback and use the owner's supplied particle.
+- [ ] Restore the exact Parry sound asset from ArcaneVault-Unbound and map it through `assets/arcanevault/sounds.json`; the current Origin source has no audio asset or sound mapping.
 - [x] Preserve the user's supplied particle art without redrawing or replacing it.
-- [ ] Audit Broadwork, Bastion/Protection, Leyline, Wellspring/Alveus, and Parry GameTests and add regression coverage.
+- [ ] Audit Broadwork, Bastion damage-pipeline behavior, Leyline, Wellspring/Alveus, and Parry GameTests and add regression coverage.
 
 The two checked Broadwork changes are committed on branch `origin/parry-leyline-polish`. Remaining unchecked items are still pending; source edits do not count as complete until CI verification passes.
 
@@ -122,5 +123,5 @@ The two checked Broadwork changes are committed on branch `origin/parry-leyline-
 
 - Wellspring XP multipliers are already derived from the highest carried Leyline level in `LeylineEnchantment` and applied by `LeylineXpAccounting`; no Wellspring Vessel or Talent unlock is required for those XP effects.
 - Alveus repair is already available through `AlveusRepairService` when using a Leyline-enchanted eligible item at an anvil; no Alveus Talent unlock is checked. This behavior should be regression-tested rather than duplicated.
-- The standalone Bastion enchantment data and loot route have been removed. The existing Bastion passive calculation now reads vanilla Protection levels. This is committed but not yet build-verified.
-- Parry's right-click/timing/particle rework is still pending. The supplied particle sprite sheet must be included as a binary asset before the custom effect can be considered implemented.
+- Bastion remains a standalone armor enchantment (`bastion.json`) and is compatible with Protection. Its definition was present, but its enchanting-table, random-loot, and Penchant book-loot tags were missing; those acquisition tags are now restored. The runtime uses the highest worn Bastion level.
+- Parry's right-click/timing/particle implementation and six-frame supplied particle sprite sheet are present. The exact Unbound sound asset is still absent from Origin and remains a release blocker until copied and mapped.

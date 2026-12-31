@@ -83,13 +83,15 @@ public final class ArmorEnchantmentGameTests implements CustomTestMethodInvoker 
     }
 
 @GameTest
-    public void broadworkUsesAnEightyOneBlockNineByNinePlane(GameTestHelper helper) {
+    public void broadworkUsesAnExactlyNineBlockThreeByThreePlane(GameTestHelper helper) {
         var area = BroadworkArea.collect(new net.minecraft.core.BlockPos(0, 0, 0), 0.0F, 0.0F,
                 BroadworkOrientationMode.HORIZONTAL, net.minecraft.core.Direction.UP);
-        helper.assertTrue(area.size() == 81, "Broadwork selects exactly 81 blocks in a 9x9 plane.");
-        helper.assertTrue(area.contains(new net.minecraft.core.BlockPos(-4, 0, -4))
-                        && area.contains(new net.minecraft.core.BlockPos(4, 0, 4)),
-                "Broadwork reaches four blocks in each direction from the target.");
+        helper.assertTrue(area.size() == 9, "Broadwork selects exactly 9 blocks in a 3x3 plane.");
+        helper.assertTrue(area.contains(new net.minecraft.core.BlockPos(-1, 0, -1))
+                        && area.contains(new net.minecraft.core.BlockPos(1, 0, 1))
+                        && !area.contains(new net.minecraft.core.BlockPos(-2, 0, 0))
+                        && !area.contains(new net.minecraft.core.BlockPos(2, 0, 0)),
+                "Broadwork reaches one block in each direction and never exceeds the 3x3 plane.");
         helper.succeed();
     }
 

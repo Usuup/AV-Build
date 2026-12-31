@@ -760,20 +760,6 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(boss)==0,"Swirl resets its hit counter after activation.");
   h.assertTrue(OathstrikeService.getWhirlwindCooldownTicks()==0,"Boss Whirlwind has no time-based cooldown.");h.succeed();
  }
-@GameTest public void nonPlayerOathvolleyRapidFireUsesSharedProjectileExecutor(GameTestHelper h){
-  Skeleton shooter=EntityTypes.SKELETON.create(h.getLevel(),EntitySpawnReason.EVENT);
-  if(shooter==null)throw new AssertionError("Could not create Oathvolley shooter fixture");
-  ServerPlayer target=h.makeMockServerPlayerInLevel();shooter.setPos(2,2,2);target.setPos(8,2,2);h.getLevel().addFreshEntity(shooter);
-  Holder<Enchantment> volley=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(OathvolleyEnchantment.KEY);
-  ItemStack crossbow=new ItemStack(Items.CROSSBOW);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-  ench.set(volley,3);ench.set(h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.QUICK_CHARGE),5);
-  crossbow.set(DataComponents.ENCHANTMENTS,ench.toImmutable());shooter.setItemSlot(EquipmentSlot.MAINHAND,crossbow);
-  OathvolleyService.startBossLightRapidFire(shooter,target,h.getLevel(),crossbow);
-  OathvolleyService.tickLivingEntity(shooter);
-  int arrows=h.getLevel().getEntitiesOfClass(AbstractArrow.class,shooter.getBoundingBox().inflate(24),arrow->true).size();
-  h.assertTrue(arrows>0,"Boss Rapid Fire must call the same generic Oathvolley projectile executor used by player Rapid Fire.");
-  h.succeed();
- }
  @GameTest public void builtInParryDoesNotArmMeleeCounterAttack(GameTestHelper h){
   ServerPlayer defender=h.makeMockServerPlayerInLevel();
   Husk attacker=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);

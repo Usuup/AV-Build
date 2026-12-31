@@ -326,7 +326,7 @@ public final class SmartMineSelectorService {
     private static void toggle(ServerPlayer player) {
         if (!isUnlocked(player)) {
             ENABLED.put(player.getUUID(), false);
-            player.sendSystemMessage(Component.literal("SMS is locked in the Utility Talent branch."), true);
+            player.sendSystemMessage(Component.literal("SMS is unavailable right now."), true);
             syncState(player);
             return;
         }
