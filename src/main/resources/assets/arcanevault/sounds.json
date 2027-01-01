@@ -1,0 +1,7 @@
+{
+  "enchantment.oathstrike.parry": {
+    "sounds": [
+      { "name": "minecraft:item.shield.block", "type": "event" }
+    ]
+  }
+}

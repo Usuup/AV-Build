@@ -16,7 +16,8 @@
     "BlockStateBroadworkMiningMixin",
     "ServerLevelBroadworkCrackSyncMixin",
     "CropBlockPhotosynthesisMixin",
-    "ServerPlayerGameModeDestroyBlockMixin"
+    "ServerPlayerGameModeDestroyBlockMixin",
+    "NaturalSpawnerElsewhereMixin"
   ],
   "client": [
     "PlayerRendererOathstrikeParryMixin",

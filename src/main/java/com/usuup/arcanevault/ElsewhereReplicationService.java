@@ -109,7 +109,7 @@ public final class ElsewhereReplicationService {
         }
     }
 
-    private static void copyChunk(ServerLevel source, ServerLevel destination, int chunkX, int chunkZ) {
+    static void copyChunk(ServerLevel source, ServerLevel destination, int chunkX, int chunkZ) {
         LevelChunk sourceChunk = (LevelChunk) source.getChunkSource().getChunk(
                 chunkX, chunkZ, ChunkStatus.FULL, true
         );
@@ -123,9 +123,25 @@ public final class ElsewhereReplicationService {
             throw new IllegalStateException("Source and Elsewhere dimension heights do not match.");
         }
 
+        // Never swap/copy LevelChunkSection internals: Lithium keeps random-tick
+        // tracking arrays attached to each destination section. Populate through
+        // the public setter so vanilla and Lithium section bookkeeping stays valid.
+        // Block entities and live entities are intentionally not replicated.
         destinationChunk.clearAllBlockEntities();
-        for (int section = 0; section < sourceSections.length; section++) {
-            destinationSections[section] = sourceSections[section].copy();
+        for (int sectionIndex = 0; sectionIndex < sourceSections.length; sectionIndex++) {
+            LevelChunkSection sourceSection = sourceSections[sectionIndex];
+            LevelChunkSection destinationSection = destinationSections[sectionIndex];
+            if (sourceSection == null || destinationSection == null) {
+                continue;
+            }
+            for (int y = 0; y < 16; y++) {
+                for (int z = 0; z < 16; z++) {
+                    for (int x = 0; x < 16; x++) {
+                        destinationSection.setBlockState(x, y, z, sourceSection.getBlockState(x, y, z));
+                    }
+                }
+            }
+            destinationSection.recalcBlockCounts();
         }
 
         for (Map.Entry<Heightmap.Types, Heightmap> entry : sourceChunk.getHeightmaps()) {
