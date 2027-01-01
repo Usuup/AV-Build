@@ -54,7 +54,11 @@ public final class ElsewhereProtectionService {
 
     public static boolean mayBreak(ServerPlayer player, BlockPos pos) {
         if (!player.level().dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) return true;
-        return player.getUUID().equals(get(player.level().getServer()).owner(pos));
+        return mayBreak(player.level().getServer(), player.getUUID(), pos);
+    }
+
+    public static boolean mayBreak(MinecraftServer server, UUID playerId, BlockPos pos) {
+        return playerId.equals(get(server).owner(pos));
     }
 
     /** Shared ownership gate used by the BucketItem pickup redirect and GameTests. */
@@ -62,7 +66,7 @@ public final class ElsewhereProtectionService {
                                          BlockPos pos, BlockState state) {
         if (user instanceof ServerPlayer player && level instanceof ServerLevel serverLevel
                 && serverLevel.dimension().equals(ElsewhereContent.ELSEWHERE_KEY)
-                && !mayBreak(player, pos)) {
+                && !mayBreak(serverLevel.getServer(), player.getUUID(), pos)) {
             return ItemStack.EMPTY;
         }
 

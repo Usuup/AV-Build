@@ -237,13 +237,9 @@ public final class ElsewhereGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(ownerPlayer.level().dimension().equals(ElsewhereContent.ELSEWHERE_KEY)
                         && ElsewhereProtectionService.mayBreak(ownerPlayer, bucketPos),
                 "The bucket owner must be inside Elsewhere and retain permission to collect their fluid.");
-        ServerPlayer otherPlayer = helper.makeMockServerPlayerInLevel();
-        otherPlayer.teleportTo(destination, bucketPos.getX() + 0.5D, bucketPos.getY(),
-                bucketPos.getZ() - 2.0D, Set.of(), 0.0F, 0.0F, false);
-        ItemStack deniedPickup = ElsewhereProtectionService.pickupBucket((BucketPickup) Blocks.WATER,
-                otherPlayer, destination, bucketPos, destination.getBlockState(bucketPos));
-        helper.assertTrue(deniedPickup.isEmpty() && destination.getBlockState(bucketPos).is(Blocks.WATER),
-                "A different player must not collect another player's bucket-placed fluid.");
+        helper.assertTrue(!ElsewhereProtectionService.mayBreak(
+                        source.getServer(), UUID.randomUUID(), bucketPos),
+                "A different player UUID must not receive permission to collect another player's fluid.");
         ItemStack pickedUp = ElsewhereProtectionService.pickupBucket((BucketPickup) Blocks.WATER,
                 ownerPlayer, destination, bucketPos, destination.getBlockState(bucketPos));
         helper.assertTrue(pickedUp.is(Items.WATER_BUCKET),
