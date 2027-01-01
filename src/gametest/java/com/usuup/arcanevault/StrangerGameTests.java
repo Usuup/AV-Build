@@ -21,7 +21,9 @@ public final class StrangerGameTests implements CustomTestMethodInvoker {
         }
 
         BlockPos pos = helper.absolutePos(new BlockPos(2, 2, 2));
-        stranger.moveTo(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D, 0.0F, 0.0F);
+        stranger.setPos(pos.getX() + 0.5D, pos.getY(), pos.getZ() + 0.5D);
+        stranger.setYRot(0.0F);
+        stranger.setXRot(0.0F);
         helper.assertTrue(stranger.getMaxHealth() >= 200.0F, "The Stranger must use boss-scale health.");
         helper.assertTrue(level.addFreshEntity(stranger), "The Stranger must be insertable into a server level.");
         helper.assertTrue(stranger.isPersistenceRequired(), "The Stranger must persist during its encounter.");
