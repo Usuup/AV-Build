@@ -1,2 +1,2 @@
-ArcaneVault-Origin source: 3b4d9af16fd00abfd55c4e28d0ec59cb7eef51f1
+ArcaneVault-Origin source: 482d1dc3f09b9ba1495f3e6d625d2d164684a98a
 AV-Build mirror branch: ci/origin-elsewhere-foundation

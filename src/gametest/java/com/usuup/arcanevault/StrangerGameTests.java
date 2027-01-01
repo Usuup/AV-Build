@@ -36,11 +36,13 @@ public final class StrangerGameTests implements CustomTestMethodInvoker {
     public void strangerLearningIsStoredPerPlayer(GameTestHelper helper) {
         StrangerLearningSavedData data = StrangerLearningSavedData.get(helper.getLevel().getServer());
         java.util.UUID first = java.util.UUID.randomUUID(), second = java.util.UUID.randomUUID();
-        StrangerLearningSavedData.Profile firstProfile = data.profile(first).observe(4, 2, 3, 1, 2, 1, 17.0F);
+        StrangerLearningSavedData.Profile firstProfile = data.profile(first).observe(4, 2, 3, 1, 2, 1, 2, 3, 17.0F);
         data.saveProfile(first, firstProfile);
         StrangerLearningSavedData.Profile secondProfile = data.profile(second);
         helper.assertTrue(firstProfile.meleeObservations() == 4, "First player's melee observations must be stored.");
         helper.assertTrue(firstProfile.parryObservations() == 2, "First player's Parry observations must be stored.");
+        helper.assertTrue(firstProfile.spacingObservations() == 2, "Retreat/spacing behavior must be stored.");
+        helper.assertTrue(firstProfile.dodgeObservations() == 3, "Lateral dodge behavior must be stored.");
         helper.assertTrue(secondProfile.meleeObservations() == 0, "A second player's profile must remain independent.");
         helper.succeed();
     }

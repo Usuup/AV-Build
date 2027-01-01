@@ -211,3 +211,10 @@ The next implementation slice introduces the following source-side behavior; it 
 - A client-only fog adjustment gives Elsewhere a charcoal-green, shorter-distance fog while leaving the vanilla Basalt Deltas biome and its white ash particles intact. It does not apply Darkness or Blindness effects.
 
 GameTests added for empty replicated container inventories, delta queue persistence/coalescing, successful one-way source updates, and preservation of player-owned Elsewhere blocks. This slice is not considered complete until the mirror build/GameTests and manual client/server checks pass.
+## The Stranger — humanoid encounter implementation progress
+
+- The boss is a dedicated `Monster` entity with a player-proportioned humanoid renderer, phase-aware idle/combat animation, copied encounter-start equipment, and captured combat attributes.
+- Encounter phases are Reflection, Adaptation, and True Stranger. The boss bar changes color by phase; True Stranger gains a bounded reflection-step movement burst.
+- Actual melee/ranged hits are observed only when they damage The Stranger. Shield use, jumps, successful Parry events, healing, retreat spacing, and lateral dodging are sampled separately and persisted per player.
+- Summoner-to-boss ownership is stored in persistent SavedData. Unloading a boss chunk does not release the encounter slot; death, discard, or explicit removal does. The boss cleans itself up after five minutes without players nearby.
+- Summon/despawn and phase transitions have dedicated particles and sound. The glass ritual consumes both ordinary-glass blocks only after successful entity insertion.

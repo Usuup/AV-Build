@@ -20,18 +20,17 @@ public final class StrangerLearningSavedData extends SavedData {
             Codec.INT.optionalFieldOf("jump_observations", 0).forGetter(Profile::jumpObservations),
             Codec.INT.optionalFieldOf("parry_observations", 0).forGetter(Profile::parryObservations),
             Codec.INT.optionalFieldOf("healing_observations", 0).forGetter(Profile::healingObservations),
+            Codec.INT.optionalFieldOf("spacing_observations", 0).forGetter(Profile::spacingObservations),
+            Codec.INT.optionalFieldOf("dodge_observations", 0).forGetter(Profile::dodgeObservations),
             Codec.FLOAT.optionalFieldOf("last_health", 20.0F).forGetter(Profile::lastHealth)
     ).apply(instance, Profile::new));
 
     private static final Codec<StrangerLearningSavedData> CODEC =
-            Codec.unboundedMap(Codec.STRING, PROFILE_CODEC).xmap(StrangerLearningSavedData::new, data -> Map.copyOf(data.profiles));
-
+            Codec.unboundedMap(Codec.STRING, PROFILE_CODEC).xmap(StrangerLearningSavedData::new,
+                    data -> Map.copyOf(data.profiles));
     private static final SavedDataType<StrangerLearningSavedData> TYPE = new SavedDataType<>(
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "stranger_learning"),
-            StrangerLearningSavedData::new,
-            CODEC,
-            null
-    );
+            StrangerLearningSavedData::new, CODEC, null);
 
     private final Map<String, Profile> profiles = new HashMap<>();
 
@@ -55,7 +54,7 @@ public final class StrangerLearningSavedData extends SavedData {
     public Profile profile(UUID playerId) {
         return profiles.computeIfAbsent(playerId.toString(), ignored -> {
             setDirty();
-            return new Profile(0, 0, 0, 0, 0, 0, 20.0F);
+            return new Profile(0, 0, 0, 0, 0, 0, 0, 0, 20.0F);
         });
     }
 
@@ -66,9 +65,16 @@ public final class StrangerLearningSavedData extends SavedData {
             int jumpObservations,
             int parryObservations,
             int healingObservations,
+            int spacingObservations,
+            int dodgeObservations,
             float lastHealth
     ) {
         public Profile observe(int melee, int ranged, int shield, int jump, int parry, int healing, float health) {
+            return observe(melee, ranged, shield, jump, parry, healing, 0, 0, health);
+        }
+
+        public Profile observe(int melee, int ranged, int shield, int jump, int parry,
+                               int healing, int spacing, int dodge, float health) {
             return new Profile(
                     clamp(meleeObservations + melee),
                     clamp(rangedObservations + ranged),
@@ -76,6 +82,8 @@ public final class StrangerLearningSavedData extends SavedData {
                     clamp(jumpObservations + jump),
                     clamp(parryObservations + parry),
                     clamp(healingObservations + healing),
+                    clamp(spacingObservations + spacing),
+                    clamp(dodgeObservations + dodge),
                     Math.max(0.0F, health)
             );
         }

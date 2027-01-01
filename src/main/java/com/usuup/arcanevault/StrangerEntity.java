@@ -8,6 +8,9 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -27,6 +30,8 @@ import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
 
 public final class StrangerEntity extends Monster {
+    private static final EntityDataAccessor<Integer> DATA_PHASE =
+            SynchedEntityData.defineId(StrangerEntity.class, EntityDataSerializers.INT);
     private static final int IDLE_DESPAWN_TICKS = 6000;
     private final ServerBossEvent bossEvent = new ServerBossEvent(UUID.randomUUID(),
             Component.literal("The Stranger"), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
@@ -44,6 +49,12 @@ public final class StrangerEntity extends Monster {
         bossEvent.setPlayBossMusic(false);
         bossEvent.setCreateWorldFog(false);
         bossEvent.setDarkenScreen(false);
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        super.defineSynchedData(builder);
+        builder.define(DATA_PHASE, Phase.REFLECTION.ordinal());
     }
 
     @Override protected void registerGoals() {
@@ -79,7 +90,11 @@ public final class StrangerEntity extends Monster {
 
     public void setSummonerId(UUID id) { summonerId = id; }
     public UUID getSummonerId() { return summonerId; }
-    public Phase getPhase() { return phase; }
+    public Phase getPhase() {
+        int ordinal = entityData.get(DATA_PHASE);
+        Phase[] phases = Phase.values();
+        return ordinal >= 0 && ordinal < phases.length ? phases[ordinal] : phase;
+    }
 
     @Override public void startSeenByPlayer(ServerPlayer player) {
         super.startSeenByPlayer(player);
@@ -164,6 +179,7 @@ public final class StrangerEntity extends Monster {
         Phase next = ratio > 0.66D ? Phase.REFLECTION : ratio > 0.33D ? Phase.ADAPTATION : Phase.TRUE_STRANGER;
         if (next == phase) return;
         phase = next;
+        entityData.set(DATA_PHASE, phase.ordinal());
         bossEvent.setColor(switch (phase) {
             case REFLECTION -> BossEvent.BossBarColor.PURPLE;
             case ADAPTATION -> BossEvent.BossBarColor.PINK;
@@ -192,6 +208,8 @@ public final class StrangerEntity extends Monster {
             if (profile.jumpObservations() >= 8) knockback += 0.06D;
             if (profile.parryObservations() >= 5) speed -= 0.015D;
             if (profile.healingObservations() >= 3) damage += 0.35D;
+            if (profile.spacingObservations() >= 6) speed += 0.02D;
+            if (profile.dodgeObservations() >= 8) speed += 0.015D;
         }
         setAttribute(Attributes.MOVEMENT_SPEED, clamp(speed, 0.25D, 0.42D));
         setAttribute(Attributes.ATTACK_DAMAGE, clamp(damage, 5.0D, 14.0D));
@@ -233,6 +251,7 @@ public final class StrangerEntity extends Monster {
         super.readAdditionalSaveData(input);
         try { phase = Phase.valueOf(input.getStringOr("stranger_phase", Phase.REFLECTION.name())); }
         catch (IllegalArgumentException ignored) { phase = Phase.REFLECTION; }
+        entityData.set(DATA_PHASE, phase.ordinal());
         idleTicks = Math.max(0, input.getIntOr("stranger_idle_ticks", 0));
         dashCooldown = Math.max(0, input.getIntOr("stranger_dash_cooldown", 0));
         snapshotAttackDamage = clamp(input.getDoubleOr("stranger_snapshot_attack", 6.0D), 4.0D, 12.0D);
