@@ -11,17 +11,17 @@ import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Origin 1.0.0: vanilla enchantment progression, with no Quest, boss, or Talent runtime. */
+/** ArcaneVault Origin: vanilla enchantment progression and Elsewhere's Stranger boss. */
 public final class ArcaneVault implements ModInitializer {
     public static final String MOD_ID = "arcanevault";
     public static final Logger LOGGER = LoggerFactory.getLogger(MOD_ID);
 
     @Override
     public void onInitialize() {
-        // Keep legacy item registry IDs loadable for existing worlds; their
-        // old progression services and acquisition routes remain disabled.
         ElsewhereContent.register();
         ElsewhereReplicationService.register();
+        StrangerBossContent.register();
+        StrangerLearningService.register();
         WellspringVesselItem.register();
         MagnetismItems.register();
 
@@ -37,7 +37,6 @@ public final class ArcaneVault implements ModInitializer {
         MagnetismService.register();
         SmartMineSelectorService.register();
         BroadworkService.register();
-        // These are always-on Origin tool mechanics, not Talent Tree unlocks.
         ToolTalentsService.register();
 
         LeylineItemFlexData.register();
@@ -53,6 +52,7 @@ public final class ArcaneVault implements ModInitializer {
         OathvolleyService.register();
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> ElsewhereDiagnostics.onDimensionLoaded(server));
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> StrangerLearningService.clear());
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ElsewhereDiagnostics.onPlayerJoin(handler.getPlayer());
@@ -91,6 +91,6 @@ public final class ArcaneVault implements ModInitializer {
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamageTaken, damageTaken, blocked) -> {
             if (blocked) PreservationEnchantment.onSuccessfulBlock(entity, source);
         });
-        LOGGER.info("ArcaneVault Origin 1.0.0 initialized (vanilla enchantment progression; no Quest, boss, or Talent runtime).");
+        LOGGER.info("ArcaneVault Origin initialized with Elsewhere foundation and The Stranger boss.");
     }
 }

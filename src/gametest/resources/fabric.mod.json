@@ -10,7 +10,8 @@
       "com.usuup.arcanevault.LeylineGameTests",
       "com.usuup.arcanevault.OathstrikeGameTests",
       "com.usuup.arcanevault.PhotosynthesisGameTests",
-      "com.usuup.arcanevault.ElsewhereGameTests"
+      "com.usuup.arcanevault.ElsewhereGameTests",
+      "com.usuup.arcanevault.StrangerGameTests"
     ]
   },
   "depends": {
