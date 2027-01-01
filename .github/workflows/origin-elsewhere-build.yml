@@ -61,6 +61,32 @@ jobs:
           javap -classpath "$MAPPED_JAR" -p -s net.minecraft.server.MinecraftServer
           echo '===== LevelStem constructors and members ====='
           javap -classpath "$MAPPED_JAR" -p -s net.minecraft.world.level.dimension.LevelStem
+          echo '===== MinecraftServer.createLevels bytecode ====='
+          javap -classpath "$MAPPED_JAR" -p -c net.minecraft.server.MinecraftServer | awk '/protected void createLevels\(\)/ { show=1 } show { print } show && /^  }/ { exit }'
+          echo '===== GameTestServer constructors and startup bytecode ====='
+          javap -classpath "$MAPPED_JAR" -p -c net.minecraft.gametest.framework.GameTestServer | awk '/GameTestServer\(/ { show=1 } show { print } show && /^  }/ { exit }'
+          echo '===== Build main JAR and verify custom datapack resources are packaged ====='
+          gradle --no-daemon jar
+          MAIN_JAR="$(find build/libs -maxdepth 1 -type f -name 'arcane-vault-1.0.0.jar' -print -quit)"
+          test -n "$MAIN_JAR"
+          jar tf "$MAIN_JAR" | grep -E '^(pack\.mcmeta|data/arcanevault/dimension/elsewhere\.json|data/arcanevault/worldgen/biome/elsewhere_basalt\.json)      - name: Build Origin and run Server GameTests
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon clean build --info 2>&1 | tee origin-build.log
+      - name: Upload Origin JARs, GameTest reports, and build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArcaneVault-Origin-Elsewhere-${{ github.run_number }}
+          if-no-files-found: warn
+          path: |
+            build/libs/*.jar
+            build/reports/**
+            build/test-results/**
+            build/run/**
+            origin-build.log
+ || true
       - name: Build Origin and run Server GameTests
         shell: bash
         run: |
