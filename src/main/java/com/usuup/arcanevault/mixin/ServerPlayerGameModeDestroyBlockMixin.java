@@ -2,6 +2,7 @@ package com.usuup.arcanevault.mixin;
 
 import com.usuup.arcanevault.BroadworkService;
 import com.usuup.arcanevault.SmartMineSelectorService;
+import com.usuup.arcanevault.ToolTalentsService;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerPlayerGameMode;
@@ -20,6 +21,7 @@ public abstract class ServerPlayerGameModeDestroyBlockMixin {
 
     @Inject(method = "destroyBlock", at = @At("TAIL"))
     private void arcanevault$afterVanillaTriggerDurability(BlockPos pos, CallbackInfoReturnable<Boolean> cir) {
+        ToolTalentsService.onVanillaBlockBreakCompleted(player, pos, cir.getReturnValue());
         SmartMineSelectorService.onVanillaBlockBreakCompleted(player, pos, cir.getReturnValue());
         BroadworkService.onVanillaBlockBreakCompleted(player, pos, cir.getReturnValue());
     }
