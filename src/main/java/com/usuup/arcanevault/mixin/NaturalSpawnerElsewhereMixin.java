@@ -28,7 +28,7 @@ public abstract class NaturalSpawnerElsewhereMixin {
             List<MobCategory> categories,
             CallbackInfo ci
     ) {
-        if (level.dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) {
+        if (ElsewhereContent.shouldSuppressNaturalSpawning(level)) {
             ArcaneVault.LOGGER.info("[ArcaneVault/Elsewhere] natural_spawn_attempt entity_type=category_batch categories={} spawn_x={} spawn_z={} spawn_reason=NATURAL dibatalkan=true", categories, chunk.getPos().getMinBlockX() + 8, chunk.getPos().getMinBlockZ() + 8);
             ci.cancel();
         }
@@ -42,7 +42,7 @@ public abstract class NaturalSpawnerElsewhereMixin {
             RandomSource random,
             CallbackInfo ci
     ) {
-        if (level.getLevel().dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) {
+        if (ElsewhereContent.shouldSuppressNaturalSpawning(level.getLevel())) {
             ArcaneVault.LOGGER.info("[ArcaneVault/Elsewhere] natural_spawn_attempt entity_type=category_batch spawn_x={} spawn_y={} spawn_z={} spawn_reason=CHUNK_GENERATION dibatalkan=true", origin.getX(), origin.getY(), origin.getZ());
             ci.cancel();
         }

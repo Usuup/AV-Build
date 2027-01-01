@@ -3,7 +3,7 @@
   "generator": {
     "type": "minecraft:flat",
     "settings": {
-      "biome": "arcanevault:elsewhere_basalt",
+      "biome": "minecraft:basalt_deltas",
       "features": false,
       "lakes": false,
       "layers": [],

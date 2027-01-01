@@ -157,8 +157,8 @@ public final class ElsewhereReplicationService {
         destinationChunk.markUnsaved();
 
         String biomeAfter = biomeAt(destination, chunkX, chunkZ);
-        if (!"arcanevault:elsewhere_basalt".equals(biomeAfter)) {
-            ArcaneVault.LOGGER.warn("{} biome_mismatch chunk=({}, {}) before={} after={} expected=arcanevault:elsewhere_basalt",
+        if (!"minecraft:basalt_deltas".equals(biomeAfter)) {
+            ArcaneVault.LOGGER.warn("{} biome_mismatch chunk=({}, {}) before={} after={} expected=minecraft:basalt_deltas",
                     LOG, chunkX, chunkZ, biomeBefore, biomeAfter);
         }
         return new ChunkCopyStats(sectionsRecalculated, 0, 0, biomeBefore, biomeAfter);

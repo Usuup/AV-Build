@@ -64,8 +64,9 @@ public final class ElsewhereGameTests implements CustomTestMethodInvoker {
     }
 
     @GameTest
-    public void elsewhereUsesBasaltBiomeWithoutAnyNaturalSpawners(GameTestHelper helper) {
-        ServerLevel destination = helper.getLevel().getServer().getLevel(ElsewhereContent.ELSEWHERE_KEY);
+    public void elsewhereUsesVanillaBasaltDeltasAndSuppressesNaturalSpawns(GameTestHelper helper) {
+        ServerLevel source = helper.getLevel();
+        ServerLevel destination = source.getServer().getLevel(ElsewhereContent.ELSEWHERE_KEY);
         helper.assertTrue(destination != null, "Elsewhere dimension must be registered.");
         if (destination == null) {
             helper.fail("Elsewhere dimension is missing.");
@@ -73,21 +74,18 @@ public final class ElsewhereGameTests implements CustomTestMethodInvoker {
         }
         var biomeHolder = destination.getBiome(BlockPos.ZERO);
         String biomeId = biomeHolder.unwrapKey().orElseThrow().toString();
-        helper.assertTrue("arcanevault:elsewhere_basalt".equals(biomeId),
-                "Elsewhere must use arcanevault:elsewhere_basalt.");
+        helper.assertTrue("minecraft:basalt_deltas".equals(biomeId),
+                "Elsewhere must use the vanilla minecraft:basalt_deltas biome.");
+
         var naturalSpawns = biomeHolder.value().getAttributes().applyModifier(
                 EnvironmentAttributes.NATURAL_MOB_SPAWNS,
                 EnvironmentAttributes.NATURAL_MOB_SPAWNS.defaultValue());
-        for (MobCategory category : MobCategory.values()) {
-            helper.assertTrue(naturalSpawns.getMobsToSpawn(category).unwrap().isEmpty(),
-                    "Elsewhere biome must have no natural spawners in category " + category);
-        }
-        helper.assertTrue(destination.environmentAttributes().getValue(
-                        EnvironmentAttributes.CREATURE_WORLD_GEN_SPAWN_PROBABILITY, BlockPos.ZERO) == 0.0F,
-                "Elsewhere biome creature spawn probability must be zero.");
-        helper.assertTrue(biomeHolder.value().getGenerationSettings().features().isEmpty()
-                        && !biomeHolder.value().getGenerationSettings().getCarvers().iterator().hasNext(),
-                "Elsewhere biome must have no configured features or carvers.");
+        helper.assertTrue(!naturalSpawns.getMobsToSpawn(MobCategory.MONSTER).unwrap().isEmpty(),
+                "The selected vanilla Basalt Deltas biome must retain its original monster spawn table.");
+        helper.assertTrue(ElsewhereContent.shouldSuppressNaturalSpawning(destination),
+                "Natural spawn suppression must apply to Elsewhere.");
+        helper.assertTrue(!ElsewhereContent.shouldSuppressNaturalSpawning(source),
+                "Natural spawn suppression must not affect the Overworld.");
         helper.succeed();
     }
 

@@ -1,5 +1,8 @@
 package com.usuup.arcanevault;
 
+import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
+import net.fabricmc.fabric.api.resource.v1.pack.PackActivationType;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -11,7 +14,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.core.Registry;
 
-/** Registries for the first Elsewhere foundation. */
+/** Registries and built-in datapack for the shared Elsewhere dimension. */
 public final class ElsewhereContent {
     public static final ResourceKey<Level> ELSEWHERE_KEY = ResourceKey.create(
             Registries.DIMENSION,
@@ -34,6 +37,18 @@ public final class ElsewhereContent {
     private ElsewhereContent() {}
 
     public static void register() {
+        var modContainer = FabricLoader.getInstance().getModContainer(ArcaneVault.MOD_ID)
+                .orElseThrow(() -> new IllegalStateException("ArcaneVault mod container is unavailable."));
+        boolean packRegistered = ResourceLoader.registerBuiltinPack(
+                Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "elsewhere"),
+                modContainer,
+                PackActivationType.ALWAYS_ENABLED
+        );
+        if (!packRegistered) {
+            throw new IllegalStateException("Failed to register the always-enabled ArcaneVault Elsewhere datapack.");
+        }
+        ArcaneVault.LOGGER.info("[ArcaneVault/Elsewhere] dimension_datapack_registered id=arcanevault:elsewhere activation=ALWAYS_ENABLED");
+
         Registry.register(
                 BuiltInRegistries.ITEM,
                 Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "ruin"),
@@ -44,5 +59,9 @@ public final class ElsewhereContent {
                         ))
                         .useBlockDescriptionPrefix())
         );
+    }
+
+    public static boolean shouldSuppressNaturalSpawning(Level level) {
+        return level.dimension().equals(ELSEWHERE_KEY);
     }
 }

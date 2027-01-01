@@ -14,7 +14,7 @@ public final class ElsewhereDiagnostics {
     private static final String LOG = "[ArcaneVault/Elsewhere]";
     private static final ResourceKey<Biome> EXPECTED_BIOME = ResourceKey.create(
             Registries.BIOME,
-            net.minecraft.resources.Identifier.fromNamespaceAndPath("arcanevault", "elsewhere_basalt")
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft", "basalt_deltas")
     );
 
     private ElsewhereDiagnostics() {}
@@ -44,8 +44,8 @@ public final class ElsewhereDiagnostics {
     private static void logBiome(String event, ServerLevel level, BlockPos playerPos) {
         String playerBiome = biomeKey(level, playerPos);
         String originBiome = biomeKey(level, new BlockPos(0, 64, 0));
-        boolean matches = EXPECTED_BIOME.toString().toString().equals(playerBiome)
-                && EXPECTED_BIOME.toString().toString().equals(originBiome);
+        boolean matches = EXPECTED_BIOME.toString().equals(playerBiome)
+                && EXPECTED_BIOME.toString().equals(originBiome);
         ArcaneVault.LOGGER.info("{} {} dimension_key={} player_pos=({}, {}, {}) player_biome={} biome_at_0_64_0={} sesuai={}",
                 LOG, event, level.dimension().toString(), playerPos.getX(), playerPos.getY(),
                 playerPos.getZ(), playerBiome, originBiome, matches);
@@ -56,6 +56,6 @@ public final class ElsewhereDiagnostics {
     }
 
     private static String biomeKey(ServerLevel level, BlockPos pos) {
-        return level.getBiome(pos).unwrapKey().map(key -> key.toString().toString()).orElse("unregistered");
+        return level.getBiome(pos).unwrapKey().map(key -> key.toString()).orElse("unregistered");
     }
 }

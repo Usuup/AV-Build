@@ -8,6 +8,8 @@
 
 Elsewhere is one shared, separate Minecraft dimension accessed through Ruins discovered in the Overworld. It is not a conventional dungeon and should retain an intentionally unexplained, mysterious identity.
 
+The dimension uses the vanilla Nether biome **`minecraft:basalt_deltas`** for its biome identity, ambience, particles, fog, and music. It does not use the Nether dimension type or Nether terrain generator. The Elsewhere dimension uses an Overworld-compatible dimension type and a minimal flat generator only as an empty destination for replicated terrain.
+
 ## Ruin Block
 
 - Add a dedicated ArcaneVault-Origin Ruin block; do not use Reinforced Deepslate itself as the registered block.
@@ -21,7 +23,7 @@ Elsewhere is one shared, separate Minecraft dimension accessed through Ruins dis
 
 1. A player discovers and interacts with a Ruin in the Overworld.
 2. The system identifies the Ruin's exact block position and source chunk.
-3. It prepares the persistent 16 × 16 chunk replica centered on the Ruin's chunk.
+3. It prepares the persistent 17 × 17 chunk replica centered on the Ruin's chunk.
 4. The player is teleported to the identical X/Y/Z block position in Elsewhere.
 5. The Ruin block is included in the replica.
 6. Interacting with that replica returns the player to the exact originating Ruin in the Overworld.
@@ -32,7 +34,7 @@ Elsewhere is one shared, separate Minecraft dimension accessed through Ruins dis
 - Each Ruin corresponds to its own location/region inside that shared dimension.
 - Source and destination block coordinates are identical: an Overworld block at (X, Y, Z) is replicated at (X, Y, Z).
 - Chunk coordinates are identical too; there is no offset, relocation, or scaling.
-- The 16 × 16 chunk footprint is centered on the Ruin's chunk: 8 chunks toward negative X/Z and 7 chunks toward positive X/Z, including the Ruin's chunk.
+- The 17 × 17 chunk footprint is centered on the Ruin's chunk: 8 chunks toward negative X/Z and 8 chunks toward positive X/Z, including the Ruin's chunk.
 - The replica is persistent and must not be regenerated/replaced on each visit.
 
 ## Ruin Spacing and Region Ownership
@@ -40,11 +42,11 @@ Elsewhere is one shared, separate Minecraft dimension accessed through Ruins dis
 - Ruin placement/generation enforces spacing; Elsewhere does not move replicas to resolve collisions.
 - Each Ruin has a 32-chunk exclusion radius in the Overworld.
 - Two Ruins must be at least 64 chunks apart center-to-center.
-- This prevents the corresponding 16 × 16 Elsewhere replica regions from overlapping.
+- This prevents the corresponding 17 × 17 Elsewhere replica regions from overlapping.
 
 ## Initial Replication Scope
 
-Initially replicate terrain and blocks in the selected 16 × 16 chunk footprint.
+Initially replicate terrain and blocks in the selected 17 × 17 chunk footprint.
 
 Not included in this first scope:
 - Block entities and their data (chests, furnaces, signs, etc.).
@@ -67,7 +69,7 @@ The first implementation milestone is limited to:
 - Elsewhere dimension registration and dimension resources.
 - Dedicated Ruin block registration, temporary Reinforced Deepslate appearance, and particle feedback.
 - Two-way interaction and return-location tracking.
-- Centered 16 × 16 chunk terrain/block replication with persistence and safeguards.
+- Centered 17 × 17 chunk terrain/block replication with persistence and safeguards.
 
 Do not add mobs, loot, dungeon rooms, bosses, or other encounter systems in this milestone.
 

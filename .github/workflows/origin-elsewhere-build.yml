@@ -23,7 +23,7 @@ jobs:
       - name: Verify source provenance
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$UPSTREAM" = "fad938f534d372a7d9f57c8053db5e928ba30002"
+          test "$UPSTREAM" = "399c508845eb2f5c53e39087eae4e102e196abd8"
           test "$(sed -n 's/^mod_version=//p' gradle.properties)" = "1.0.0"
       - name: Set up Temurin Java 25
         uses: actions/setup-java@v4
@@ -71,12 +71,15 @@ jobs:
           MAIN_JAR="$(find build/libs -maxdepth 1 -type f -name 'arcane-vault-1.0.0.jar' -print -quit)"
           test -n "$MAIN_JAR"
           echo "MAIN_JAR=$MAIN_JAR"
-          jar tf "$MAIN_JAR" | grep -E 'pack[.]mcmeta|data/arcanevault/dimension/elsewhere[.]json|data/arcanevault/worldgen/biome/elsewhere_basalt[.]json' || true
+          jar tf "$MAIN_JAR" | grep -qx 'resourcepacks/elsewhere/pack.mcmeta'
+          jar tf "$MAIN_JAR" | grep -qx 'resourcepacks/elsewhere/data/arcanevault/dimension/elsewhere.json'
       - name: Build Origin and run Server GameTests
         shell: bash
         run: |
           set -o pipefail
           gradle --no-daemon clean build --info 2>&1 | tee origin-build.log
+          grep -q 'dimension_loaded .*available=true' origin-build.log
+          grep -q 'biome_at_0_64_0=minecraft:basalt_deltas' origin-build.log
       - name: Upload Origin JARs, GameTest reports, and build log
         if: always()
         uses: actions/upload-artifact@v4
