@@ -23,7 +23,7 @@ jobs:
       - name: Verify source provenance
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$UPSTREAM" = "f224b78bc30e3310c37d56489f6187664342068f"
+          test "$UPSTREAM" = "c29e117c6e3e1ff1fb9ae812ab70c275200e5011"
           test "$(sed -n 's/^mod_version=//p' gradle.properties)" = "1.0.0"
       - name: Set up Temurin Java 25
         uses: actions/setup-java@v4
