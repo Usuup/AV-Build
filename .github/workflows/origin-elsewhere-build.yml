@@ -36,6 +36,31 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.8.1'
+      - name: Inspect mapped Minecraft 26.3 dimension lifecycle APIs
+        shell: bash
+        run: |
+          set -euo pipefail
+          gradle --no-daemon compileJava
+          SEARCH_ROOTS=("$HOME/.gradle/caches" "$GITHUB_WORKSPACE/.gradle")
+          MAPPED_JAR=""
+          while IFS= read -r -d '' candidate; do
+            if jar tf "$candidate" 2>/dev/null | grep -qx 'net/minecraft/server/level/ServerLevel.class'; then
+              MAPPED_JAR="$candidate"
+              break
+            fi
+          done < <(find "${SEARCH_ROOTS[@]}" -type f -name '*.jar' -print0)
+          if [[ -z "$MAPPED_JAR" ]]; then
+            echo 'Mapped Minecraft JAR containing ServerLevel.class was not found.' >&2
+            find "$HOME/.gradle/caches/fabric-loom" "$GITHUB_WORKSPACE/.gradle/loom-cache" -maxdepth 5 -type f 2>/dev/null | head -200 || true
+            exit 1
+          fi
+          echo "Mapped Minecraft JAR: $MAPPED_JAR"
+          echo '===== ServerLevel constructors and members ====='
+          javap -classpath "$MAPPED_JAR" -p -s net.minecraft.server.level.ServerLevel
+          echo '===== MinecraftServer level lifecycle and registry methods ====='
+          javap -classpath "$MAPPED_JAR" -p -s net.minecraft.server.MinecraftServer
+          echo '===== LevelStem constructors and members ====='
+          javap -classpath "$MAPPED_JAR" -p -s net.minecraft.world.level.dimension.LevelStem
       - name: Build Origin and run Server GameTests
         shell: bash
         run: |
