@@ -27,7 +27,7 @@ public final class ElsewhereDiagnostics {
         boolean elsewherePackSelected = selectedPacks.stream().anyMatch(id -> id.contains("elsewhere"));
         ArcaneVault.LOGGER.info("{} datapack_state elsewhere_available={} elsewhere_selected={} available_ids={} selected_ids={}",
                 LOG, elsewherePackAvailable, elsewherePackSelected, availablePacks, selectedPacks);
-        var resourceManager = server.getServerResources().resourceManager();
+        var resourceManager = server.getResourceManager();
         boolean dimensionResourcePresent = resourceManager.getResource(
                 net.minecraft.resources.Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dimension/elsewhere.json")
         ).isPresent();
