@@ -82,9 +82,10 @@ jobs:
           grep -q 'All 87 required tests passed' origin-build.log
           grep -q 'dimension_stem_injected id=arcanevault:elsewhere biome=minecraft:basalt_deltas generator=empty_flat' origin-build.log
           grep -q 'dimension_registry_state level_stem_present=true server_level_present=true' origin-build.log
-          grep -q 'dimension_loaded .*available=true' origin-build.log
+          grep -q 'dimension_loaded .*sesuai=true' origin-build.log
           grep -Fq 'biome_at_0_64_0=minecraft:basalt_deltas' origin-build.log
           echo 'Verified 87/87 GameTests, injected Elsewhere LevelStem, server level, and vanilla Basalt Deltas biome.'
+          echo 'All Elsewhere smoke assertions passed.'
           echo 'Build validation complete.'
       - name: Upload Origin JARs, GameTest reports, and build log
         if: always()
