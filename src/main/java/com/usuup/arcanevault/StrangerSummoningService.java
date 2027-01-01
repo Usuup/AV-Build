@@ -71,6 +71,8 @@ public final class StrangerSummoningService {
         }
 
         // Consume both ordinary-glass blocks only after the boss successfully spawns.
+        ElsewhereProtectionService.onSystemBlockRemoved(serverLevel, base);
+        ElsewhereProtectionService.onSystemBlockRemoved(serverLevel, base.above());
         level.setBlock(base, Blocks.AIR.defaultBlockState(), 3);
         level.setBlock(base.above(), Blocks.AIR.defaultBlockState(), 3);
         return InteractionResult.SUCCESS;

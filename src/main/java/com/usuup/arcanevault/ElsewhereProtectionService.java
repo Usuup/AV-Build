@@ -58,6 +58,12 @@ public final class ElsewhereProtectionService {
         }
     }
 
+    public static void onSystemBlockRemoved(ServerLevel level, BlockPos pos) {
+        if (level.dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) {
+            get(level.getServer()).clearOwner(pos);
+        }
+    }
+
     public static boolean isPlayerOwned(MinecraftServer server, BlockPos pos) {
         return get(server).owner(pos) != null;
     }
@@ -93,7 +99,7 @@ public final class ElsewhereProtectionService {
             double clampedZ = Math.max(minZ, Math.min(maxZ, player.getZ()));
             player.teleportTo(elsewhere, clampedX, player.getY(), clampedZ,
                     Set.of(), player.getYRot(), player.getXRot(), false);
-            elsewhere.sendParticles(ParticleTypes.BARRIER, clampedX, player.getY() + 1.0D,
+            elsewhere.sendParticles(ParticleTypes.PORTAL, clampedX, player.getY() + 1.0D,
                     clampedZ, 4, 0.18D, 0.25D, 0.18D, 0.0D);
         }
     }

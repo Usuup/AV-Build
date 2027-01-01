@@ -14,7 +14,7 @@ public final class ArcaneVaultClient implements ClientModInitializer {
     public void onInitializeClient() {
         EntityRendererProvider<StrangerEntity> strangerRenderer =
                 context -> (EntityRenderer) new ZombieRenderer(context);
-        EntityRenderers.register(BuiltInRegistries.ENTITY_TYPE, StrangerBossContent.THE_STRANGER, strangerRenderer);
+        EntityRenderers.register(StrangerBossContent.THE_STRANGER, strangerRenderer);
 
         ParryParticleClient.register();
         GroundItemClumpClientNetworking.register();
