@@ -56,7 +56,8 @@ public final class RuinBlock extends Block {
                 pos.getZ() + 0.5D,
                 Set.of(),
                 serverPlayer.getYRot(),
-                serverPlayer.getXRot()
+                serverPlayer.getXRot(),
+                false
         );
         spawnRuinParticles(destination, pos);
         return InteractionResult.SUCCESS;

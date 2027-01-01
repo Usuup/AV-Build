@@ -5,6 +5,7 @@ on:
     branches-ignore:
       - ci/origin-3.1.0-A4
       - ci/origin-1.0.0
+      - ci/origin-elsewhere-foundation
   pull_request:
     branches-ignore:
       - ci/origin-3.1.0-A4
