@@ -754,6 +754,10 @@ public final class ToolTalentsService {
                     BroadworkService.collectPreview(level, player, origin, player.getYRot(), player.getXRot(), hit.getDirection()));
         }
         if (!player.isShiftKeyDown()) return emptyPreview();
+        if (SmartMineSelectorService.canPreview(player, origin, state, tool)) {
+            return new ToolTalentPreviewPayload(ToolTalentPreviewPayload.MODE_SMS,
+                    SmartMineSelectorService.collectPreview(level, origin, state.getBlock()));
+        }
         if (isTreeLog(state) && isAxe(tool)
                 && !isProtectedTreePosition(level, origin)) {
             return new ToolTalentPreviewPayload(ToolTalentPreviewPayload.MODE_TIMBER,
