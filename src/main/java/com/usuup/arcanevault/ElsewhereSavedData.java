@@ -38,6 +38,20 @@ public final class ElsewhereSavedData extends SavedData {
         return copiedChunks.contains(pack(chunkX, chunkZ));
     }
 
+    public int countCopiedInRegion(int centerX, int centerZ) {
+        int count = 0;
+        for (int dz = -8; dz <= 8; dz++) {
+            for (int dx = -8; dx <= 8; dx++) {
+                if (isCopied(centerX + dx, centerZ + dz)) count++;
+            }
+        }
+        return count;
+    }
+
+    public int totalCopied() {
+        return copiedChunks.size();
+    }
+
     public void markCopied(int chunkX, int chunkZ) {
         if (copiedChunks.add(pack(chunkX, chunkZ))) {
             setDirty();

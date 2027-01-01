@@ -21,17 +21,29 @@ import java.util.List;
 public abstract class NaturalSpawnerElsewhereMixin {
     @Inject(method = "spawnForChunk", at = @At("HEAD"), cancellable = true)
     private static void arcanevault$cancelElsewhereNaturalSpawns(
-            ServerLevel level, LevelChunk chunk, NaturalSpawner.SpawnState spawnState,
-            List<MobCategory> categories, CallbackInfo ci
+            ServerLevel level,
+            LevelChunk chunk,
+            NaturalSpawner.SpawnState spawnState,
+            List<MobCategory> categories,
+            CallbackInfo ci
     ) {
-        if (level.dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) ci.cancel();
+        if (level.dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) {
+            ArcaneVault.LOGGER.info("[ArcaneVault/Elsewhere] natural_spawn_attempt entity_type=category_batch categories={} spawn_x={} spawn_z={} spawn_reason=NATURAL dibatalkan=true", categories, chunk.getPos().getMinBlockX() + 8, chunk.getPos().getMinBlockZ() + 8);
+            ArcaneVault.LOGGER.info("[ArcaneVault/Elsewhere] natural_spawn_attempt entity_type=worldgen_category_batch spawn_x={} spawn_y={} spawn_z={} spawn_reason=CHUNK_GENERATION dibatalkan=true", origin.getX(), origin.getY(), origin.getZ());
+            ci.cancel();
+        }
     }
 
     @Inject(method = "spawnMobsForChunkGeneration", at = @At("HEAD"), cancellable = true)
     private static void arcanevault$cancelElsewhereGenerationSpawns(
-            ServerLevelAccessor level, BlockPos origin, ChunkPos chunkPos,
-            RandomSource random, CallbackInfo ci
+            ServerLevelAccessor level,
+            BlockPos origin,
+            ChunkPos chunkPos,
+            RandomSource random,
+            CallbackInfo ci
     ) {
-        if (level.getLevel().dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) ci.cancel();
+        if (level.getLevel().dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) {
+            ci.cancel();
+        }
     }
 }

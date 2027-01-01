@@ -5,6 +5,8 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.entity.event.v1.ServerPlayerEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
+import net.fabricmc.fabric.api.entity.event.v1.ServerEntityWorldChangeEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import org.slf4j.Logger;
@@ -51,7 +53,12 @@ public final class ArcaneVault implements ModInitializer {
         OathstrikeNetworking.register();
         OathvolleyService.register();
 
+        ServerLifecycleEvents.SERVER_STARTED.register(server -> ElsewhereDiagnostics.onDimensionLoaded(server));
+        ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register((player, origin, destination) ->
+                ElsewhereDiagnostics.onPlayerDimensionChanged(player, destination));
+
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
+            ElsewhereDiagnostics.onPlayerJoin(handler.getPlayer());
             ServerPlayer player = handler.getPlayer();
             PenchantProgressIntegration.onPlayerJoin(player);
             SmartMineSelectorService.onJoin(player);

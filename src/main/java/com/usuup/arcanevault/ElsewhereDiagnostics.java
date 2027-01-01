@@ -1,0 +1,61 @@
+package com.usuup.arcanevault;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
+
+/** Structured diagnostics for Elsewhere dimension and player lifecycle. */
+public final class ElsewhereDiagnostics {
+    private static final String LOG = "[ArcaneVault/Elsewhere]";
+    private static final ResourceKey<Biome> EXPECTED_BIOME = ResourceKey.create(
+            Registries.BIOME,
+            net.minecraft.resources.Identifier.fromNamespaceAndPath("arcanevault", "elsewhere_basalt")
+    );
+
+    private ElsewhereDiagnostics() {}
+
+    public static void onDimensionLoaded(MinecraftServer server) {
+        ServerLevel level = server.getLevel(ElsewhereContent.ELSEWHERE_KEY);
+        if (level == null) {
+            ArcaneVault.LOGGER.warn("{} dimension_loaded registry_key={} available=false",
+                    LOG, ElsewhereContent.ELSEWHERE_KEY.location());
+            return;
+        }
+        logBiome("dimension_loaded", level, new BlockPos(0, 64, 0));
+    }
+
+    public static void onPlayerJoin(ServerPlayer player) {
+        if (player.level().dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) {
+            logBiome("player_joined", (ServerLevel) player.level(), player.blockPosition());
+        }
+    }
+
+    public static void onPlayerDimensionChanged(ServerPlayer player, ServerLevel destination) {
+        if (destination.dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) {
+            logBiome("player_entered", destination, player.blockPosition());
+        }
+    }
+
+    private static void logBiome(String event, ServerLevel level, BlockPos playerPos) {
+        String playerBiome = biomeKey(level, playerPos);
+        String originBiome = biomeKey(level, new BlockPos(0, 64, 0));
+        boolean matches = EXPECTED_BIOME.location().toString().equals(playerBiome)
+                && EXPECTED_BIOME.location().toString().equals(originBiome);
+        ArcaneVault.LOGGER.info("{} {} dimension_key={} player_pos=({}, {}, {}) player_biome={} biome_at_0_64_0={} sesuai={}",
+                LOG, event, level.dimension().location(), playerPos.getX(), playerPos.getY(),
+                playerPos.getZ(), playerBiome, originBiome, matches);
+        if (!matches) {
+            ArcaneVault.LOGGER.warn("{} biome_validation_failed dimension_key={} expected={} player_biome={} origin_biome={}",
+                    LOG, level.dimension().location(), EXPECTED_BIOME.location(), playerBiome, originBiome);
+        }
+    }
+
+    private static String biomeKey(ServerLevel level, BlockPos pos) {
+        return level.getBiome(pos).unwrapKey().map(key -> key.location().toString()).orElse("unregistered");
+    }
+}

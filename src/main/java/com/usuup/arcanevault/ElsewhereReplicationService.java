@@ -14,22 +14,17 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Copies the Overworld's 16x16 chunk square around a Ruin into the same
- * coordinates in Elsewhere. One chunk is processed per server tick so the
- * first visit does not synchronously freeze the server for the whole region.
- */
+/** Copies the centered 17x17 chunk region around a Ruin, one chunk per server tick. */
 public final class ElsewhereReplicationService {
-    private static final int REGION_SIZE = 16;
+    private static final int REGION_SIZE = 17;
     private static final int NEGATIVE_RADIUS = 8;
     private static final LinkedHashMap<Long, CopyJob> JOBS = new LinkedHashMap<>();
+    private static final String LOG = "[ArcaneVault/Elsewhere]";
 
     private ElsewhereReplicationService() {}
 
@@ -38,20 +33,25 @@ public final class ElsewhereReplicationService {
     }
 
     public static void requestEntry(ServerPlayer player, BlockPos ruinPos) {
-        if (!player.level().dimension().equals(Level.OVERWORLD)) {
-            return;
-        }
+        if (!player.level().dimension().equals(Level.OVERWORLD)) return;
 
         MinecraftServer server = player.level().getServer();
         ServerLevel elsewhere = server.getLevel(ElsewhereContent.ELSEWHERE_KEY);
         if (elsewhere == null) {
+            ArcaneVault.LOGGER.warn("{} replication_trigger_failed reason=dimension_unavailable source_dimension={}",
+                    LOG, player.level().dimension().location());
             player.sendSystemMessage(Component.literal("Elsewhere is unavailable on this server."), true);
             return;
         }
 
         ChunkPos center = new ChunkPos(ruinPos.getX() >> 4, ruinPos.getZ() >> 4);
         ElsewhereSavedData saved = ElsewhereSavedData.get(server);
-        if (isRegionCopied(saved, center)) {
+        int completed = saved.countCopiedInRegion(center.x(), center.z());
+        int pending = 289 - completed;
+        ArcaneVault.LOGGER.info("{} replication_trigger=portal center=({}, {}) dx=[-8..8] dz=[-8..8] target=289 pending={} completed={} source_dimension={}",
+                LOG, center.x(), center.z(), pending, completed, player.level().dimension().location());
+
+        if (completed == 289) {
             teleportIntoElsewhere(player, elsewhere, ruinPos);
             return;
         }
@@ -63,9 +63,7 @@ public final class ElsewhereReplicationService {
     }
 
     private static void tick(MinecraftServer server) {
-        if (JOBS.isEmpty()) {
-            return;
-        }
+        if (JOBS.isEmpty()) return;
 
         Map.Entry<Long, CopyJob> first = JOBS.entrySet().iterator().next();
         CopyJob job = first.getValue();
@@ -73,34 +71,39 @@ public final class ElsewhereReplicationService {
         ServerLevel overworld = server.overworld();
         ServerLevel elsewhere = server.getLevel(ElsewhereContent.ELSEWHERE_KEY);
         if (elsewhere == null) {
-            failJob(first.getKey(), job, "Elsewhere dimension is unavailable.");
+            finishJob(first.getKey(), job, saved, "DIMENSION_UNAVAILABLE");
             return;
         }
 
         while (job.cursor < REGION_SIZE * REGION_SIZE) {
-            int offsetX = job.cursor % REGION_SIZE;
-            int offsetZ = job.cursor / REGION_SIZE;
-            int chunkX = job.center.x() - NEGATIVE_RADIUS + offsetX;
-            int chunkZ = job.center.z() - NEGATIVE_RADIUS + offsetZ;
+            int dx = job.cursor % REGION_SIZE - NEGATIVE_RADIUS;
+            int dz = job.cursor / REGION_SIZE - NEGATIVE_RADIUS;
+            int chunkX = job.center.x() + dx;
+            int chunkZ = job.center.z() + dz;
             if (saved.isCopied(chunkX, chunkZ)) {
                 job.cursor++;
                 continue;
             }
 
-            try {
-                copyChunk(overworld, elsewhere, chunkX, chunkZ);
-                saved.markCopied(chunkX, chunkZ);
-                job.cursor++;
-            } catch (RuntimeException exception) {
-                ArcaneVault.LOGGER.error("Failed to replicate Elsewhere chunk ({}, {}).", chunkX, chunkZ, exception);
-                failJob(first.getKey(), job, "Elsewhere could not copy the surrounding terrain. Try again later.");
-                return;
+            ChunkCopyStats stats = copyChunk(overworld, elsewhere, chunkX, chunkZ);
+            if (stats == null) {
+                // Keep this cursor in place: an unloaded/non-FULL source chunk is retried next tick.
+                break;
             }
-            break; // At most one previously uncopied chunk per server tick.
+            saved.markCopied(chunkX, chunkZ);
+            int completed = saved.countCopiedInRegion(job.center.x(), job.center.z());
+            if (completed == 1 || completed == 289 || completed % 32 == 0) {
+                ArcaneVault.LOGGER.info("{} chunk_copied chunk=({}, {}) progress={}/289 sections_recalculated={} block_entities_copied={} block_entities_skipped_air={} live_entities_ignored=not_copied resend_sent=false resend_recipients=0 biome_before={} biome_after={}",
+                        LOG, chunkX, chunkZ, completed, stats.sectionsRecalculated,
+                        stats.blockEntitiesCopied, stats.blockEntitiesSkippedAir,
+                        stats.biomeBefore, stats.biomeAfter);
+            }
+            job.cursor++;
+            break;
         }
 
         if (job.cursor >= REGION_SIZE * REGION_SIZE) {
-            JOBS.remove(first.getKey());
+            finishJob(first.getKey(), job, saved, "QUEUE_DRAINED");
             for (ServerPlayer player : job.players) {
                 if (!player.isRemoved() && player.level().dimension().equals(Level.OVERWORLD)) {
                     teleportIntoElsewhere(player, elsewhere, job.ruinPos);
@@ -109,31 +112,33 @@ public final class ElsewhereReplicationService {
         }
     }
 
-    static void copyChunk(ServerLevel source, ServerLevel destination, int chunkX, int chunkZ) {
+    static ChunkCopyStats copyChunk(ServerLevel source, ServerLevel destination, int chunkX, int chunkZ) {
         LevelChunk sourceChunk = (LevelChunk) source.getChunkSource().getChunk(
-                chunkX, chunkZ, ChunkStatus.FULL, true
+                chunkX, chunkZ, ChunkStatus.FULL, false
         );
+        if (sourceChunk == null) {
+            ArcaneVault.LOGGER.warn("{} source_chunk_not_full chunk=({}, {}) status=unavailable expected=FULL action=requeue_not_skip",
+                    LOG, chunkX, chunkZ);
+            return null;
+        }
+
         LevelChunk destinationChunk = (LevelChunk) destination.getChunkSource().getChunk(
                 chunkX, chunkZ, ChunkStatus.FULL, true
         );
-
+        String biomeBefore = biomeAt(destination, chunkX, chunkZ);
         LevelChunkSection[] sourceSections = sourceChunk.getSections();
         LevelChunkSection[] destinationSections = destinationChunk.getSections();
         if (sourceSections.length != destinationSections.length) {
             throw new IllegalStateException("Source and Elsewhere dimension heights do not match.");
         }
 
-        // Never swap/copy LevelChunkSection internals: Lithium keeps random-tick
-        // tracking arrays attached to each destination section. Populate through
-        // the public setter so vanilla and Lithium section bookkeeping stays valid.
-        // Block entities and live entities are intentionally not replicated.
         destinationChunk.clearAllBlockEntities();
+        int sectionsRecalculated = 0;
         for (int sectionIndex = 0; sectionIndex < sourceSections.length; sectionIndex++) {
             LevelChunkSection sourceSection = sourceSections[sectionIndex];
             LevelChunkSection destinationSection = destinationSections[sectionIndex];
-            if (sourceSection == null || destinationSection == null) {
-                continue;
-            }
+            if (sourceSection == null || destinationSection == null) continue;
+
             for (int y = 0; y < 16; y++) {
                 for (int z = 0; z < 16; z++) {
                     for (int x = 0; x < 16; x++) {
@@ -142,77 +147,67 @@ public final class ElsewhereReplicationService {
                 }
             }
             destinationSection.recalcBlockCounts();
+            sectionsRecalculated++;
         }
 
         for (Map.Entry<Heightmap.Types, Heightmap> entry : sourceChunk.getHeightmaps()) {
             destinationChunk.setHeightmap(entry.getKey(), entry.getValue().getRawData().clone());
         }
-
-        // Lighting is recalculated by the destination chunk/light engine after its sections are replaced.
         destinationChunk.setLightCorrect(false);
         destinationChunk.markUnsaved();
+
+        String biomeAfter = biomeAt(destination, chunkX, chunkZ);
+        if (!"arcanevault:elsewhere_basalt".equals(biomeAfter)) {
+            ArcaneVault.LOGGER.warn("{} biome_mismatch chunk=({}, {}) before={} after={} expected=arcanevault:elsewhere_basalt",
+                    LOG, chunkX, chunkZ, biomeBefore, biomeAfter);
+        }
+        return new ChunkCopyStats(sectionsRecalculated, 0, 0, biomeBefore, biomeAfter);
     }
 
-    private static boolean isRegionCopied(ElsewhereSavedData saved, ChunkPos center) {
-        for (int offsetZ = 0; offsetZ < REGION_SIZE; offsetZ++) {
-            for (int offsetX = 0; offsetX < REGION_SIZE; offsetX++) {
-                if (!saved.isCopied(
-                        center.x() - NEGATIVE_RADIUS + offsetX,
-                        center.z() - NEGATIVE_RADIUS + offsetZ
-                )) {
-                    return false;
-                }
-            }
+    private static String biomeAt(ServerLevel level, int chunkX, int chunkZ) {
+        return level.getBiome(new BlockPos((chunkX << 4) + 8, 64, (chunkZ << 4) + 8))
+                .unwrapKey().map(key -> key.location().toString()).orElse("unregistered");
+    }
+
+    private static void finishJob(long key, CopyJob job, ElsewhereSavedData saved, String reason) {
+        JOBS.remove(key);
+        int completed = saved.countCopiedInRegion(job.center.x(), job.center.z());
+        int pending = 289 - completed;
+        long durationMs = (System.nanoTime() - job.startedAtNanos) / 1_000_000L;
+        String status = completed == 289 && pending == 0 ? "OK" : "BELUM_LENGKAP";
+        if ("OK".equals(status)) {
+            ArcaneVault.LOGGER.info("{} replication_summary selesai={}/289 pending_tersisa={} durasi_ms={} status={} reason={}",
+                    LOG, completed, pending, durationMs, status, reason);
+        } else {
+            ArcaneVault.LOGGER.warn("{} replication_summary selesai={}/289 pending_tersisa={} durasi_ms={} status={} reason={}",
+                    LOG, completed, pending, durationMs, status, reason);
         }
-        return true;
     }
 
     private static void teleportIntoElsewhere(ServerPlayer player, ServerLevel destination, BlockPos ruinPos) {
-        player.teleportTo(
-                destination,
-                ruinPos.getX() + 0.5D,
-                ruinPos.getY() + 1.0D,
-                ruinPos.getZ() + 0.5D,
-                Set.of(),
-                player.getYRot(),
-                player.getXRot(),
-                false
-        );
+        player.teleportTo(destination, ruinPos.getX() + 0.5D, ruinPos.getY() + 1.0D,
+                ruinPos.getZ() + 0.5D, Set.of(), player.getYRot(), player.getXRot(), false);
         spawnArrivalParticles(destination, ruinPos);
     }
 
     private static void spawnArrivalParticles(ServerLevel level, BlockPos pos) {
-        level.sendParticles(
-                ParticleTypes.PORTAL,
-                pos.getX() + 0.5D,
-                pos.getY() + 0.7D,
-                pos.getZ() + 0.5D,
-                36,
-                0.45D,
-                0.55D,
-                0.45D,
-                0.12D
-        );
-    }
-
-    private static void failJob(long key, CopyJob job, String message) {
-        JOBS.remove(key);
-        for (ServerPlayer player : job.players) {
-            if (!player.isRemoved()) {
-                player.sendSystemMessage(Component.literal(message), true);
-            }
-        }
+        level.sendParticles(ParticleTypes.PORTAL, pos.getX() + 0.5D, pos.getY() + 0.7D,
+                pos.getZ() + 0.5D, 36, 0.45D, 0.55D, 0.45D, 0.12D);
     }
 
     private static long pack(int x, int z) {
         return ((long) x << 32) | (z & 0xffffffffL);
     }
 
+    record ChunkCopyStats(int sectionsRecalculated, int blockEntitiesCopied,
+                          int blockEntitiesSkippedAir, String biomeBefore, String biomeAfter) {}
+
     private static final class CopyJob {
         private final ChunkPos center;
         private final BlockPos ruinPos;
         private final Set<ServerPlayer> players = new LinkedHashSet<>();
         private int cursor;
+        private final long startedAtNanos = System.nanoTime();
 
         private CopyJob(ChunkPos center, BlockPos ruinPos) {
             this.center = center;
