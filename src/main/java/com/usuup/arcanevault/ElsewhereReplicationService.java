@@ -9,7 +9,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.chunk.status.ChunkStatus
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -45,21 +45,21 @@ public final class ElsewhereReplicationService {
         MinecraftServer server = player.level().getServer();
         ServerLevel elsewhere = server.getLevel(ElsewhereContent.ELSEWHERE_KEY);
         if (elsewhere == null) {
-            player.displayClientMessage(Component.literal("Elsewhere is unavailable on this server."), true);
+            player.sendSystemMessage(Component.literal("Elsewhere is unavailable on this server."), true);
             return;
         }
 
-        ChunkPos center = new ChunkPos(ruinPos);
+        ChunkPos center = new ChunkPos(ruinPos.getX() >> 4, ruinPos.getZ() >> 4);
         ElsewhereSavedData saved = ElsewhereSavedData.get(server);
         if (isRegionCopied(saved, center)) {
             teleportIntoElsewhere(player, elsewhere, ruinPos);
             return;
         }
 
-        long key = pack(center.x, center.z);
+        long key = pack(center.x(), center.z());
         CopyJob job = JOBS.computeIfAbsent(key, ignored -> new CopyJob(center, ruinPos));
         job.players.add(player);
-        player.displayClientMessage(Component.literal("Preparing Elsewhere..."), true);
+        player.sendSystemMessage(Component.literal("Preparing Elsewhere..."), true);
     }
 
     private static void tick(MinecraftServer server) {
@@ -80,8 +80,8 @@ public final class ElsewhereReplicationService {
         while (job.cursor < REGION_SIZE * REGION_SIZE) {
             int offsetX = job.cursor % REGION_SIZE;
             int offsetZ = job.cursor / REGION_SIZE;
-            int chunkX = job.center.x - NEGATIVE_RADIUS + offsetX;
-            int chunkZ = job.center.z - NEGATIVE_RADIUS + offsetZ;
+            int chunkX = job.center.x() - NEGATIVE_RADIUS + offsetX;
+            int chunkZ = job.center.z() - NEGATIVE_RADIUS + offsetZ;
             if (saved.isCopied(chunkX, chunkZ)) {
                 job.cursor++;
                 continue;
@@ -141,8 +141,8 @@ public final class ElsewhereReplicationService {
         for (int offsetZ = 0; offsetZ < REGION_SIZE; offsetZ++) {
             for (int offsetX = 0; offsetX < REGION_SIZE; offsetX++) {
                 if (!saved.isCopied(
-                        center.x - NEGATIVE_RADIUS + offsetX,
-                        center.z - NEGATIVE_RADIUS + offsetZ
+                        center.x() - NEGATIVE_RADIUS + offsetX,
+                        center.z() - NEGATIVE_RADIUS + offsetZ
                 )) {
                     return false;
                 }
@@ -183,7 +183,7 @@ public final class ElsewhereReplicationService {
         JOBS.remove(key);
         for (ServerPlayer player : job.players) {
             if (!player.isRemoved()) {
-                player.displayClientMessage(Component.literal(message), true);
+                player.sendSystemMessage(Component.literal(message), true);
             }
         }
     }

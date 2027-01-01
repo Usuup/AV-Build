@@ -1,6 +1,5 @@
 package com.usuup.arcanevault;
 
-import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -9,7 +8,6 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.item.BlockItem;
-import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.core.Registry;
 
@@ -36,7 +34,6 @@ public final class ElsewhereContent {
     private ElsewhereContent() {}
 
     public static void register() {
-        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(entries -> entries.accept(RUIN));
         Registry.register(
                 BuiltInRegistries.ITEM,
                 Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "ruin"),

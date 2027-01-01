@@ -16,7 +16,8 @@ public final class ElsewhereSavedData extends SavedData {
     public static final SavedDataType<ElsewhereSavedData> TYPE = new SavedDataType<>(
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "elsewhere_replication"),
             ElsewhereSavedData::new,
-            Codec.LONG.listOf().xmap(ElsewhereSavedData::new, data -> new ArrayList<>(data.copiedChunks))
+            Codec.LONG.listOf().xmap(ElsewhereSavedData::new, data -> new ArrayList<>(data.copiedChunks)),
+            null
     );
 
     private final Set<Long> copiedChunks;
