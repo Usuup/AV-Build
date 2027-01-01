@@ -34,6 +34,8 @@ public final class ArcaneVault implements ModInitializer {
         MagnetismService.register();
         SmartMineSelectorService.register();
         BroadworkService.register();
+        // These are always-on Origin tool mechanics, not Talent Tree unlocks.
+        ToolTalentsService.register();
 
         LeylineItemFlexData.register();
         LeylineItemFlexCommands.register();
@@ -52,6 +54,7 @@ public final class ArcaneVault implements ModInitializer {
             PenchantProgressIntegration.onPlayerJoin(player);
             SmartMineSelectorService.onJoin(player);
             BroadworkService.onJoin(player);
+            ToolTalentsService.onJoin(player);
             PhotosynthesisService.onJoin(player);
             GlowcapService.onJoin(player);
             EcholocatorService.onJoin(player);
@@ -68,6 +71,7 @@ public final class ArcaneVault implements ModInitializer {
             PenchantProgressIntegration.onPlayerDisconnect(handler.getPlayer());
             SmartMineSelectorService.onDisconnect(handler.getPlayer());
             BroadworkService.onDisconnect(handler.getPlayer());
+            ToolTalentsService.onDisconnect(handler.getPlayer());
             PhotosynthesisService.onDisconnect(handler.getPlayer());
             GlowcapService.onDisconnect(handler.getPlayer());
             EcholocatorService.onDisconnect(handler.getPlayer());
