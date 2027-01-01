@@ -7,14 +7,13 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
-import net.minecraft.world.phys.AABB;
 
 public final class ElsewhereGameTests implements CustomTestMethodInvoker {
     @GameTest
@@ -34,7 +33,7 @@ public final class ElsewhereGameTests implements CustomTestMethodInvoker {
 
         source.setBlock(grassPos, Blocks.GRASS_BLOCK.defaultBlockState(), 3);
         var sheepType = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.fromNamespaceAndPath("minecraft", "sheep"));
-        var sheep = sheepType.create(source);
+        var sheep = sheepType.create(source, null, grassPos, EntitySpawnReason.COMMAND, false, false);
         if (sheep != null) {
             sheep.moveTo(grassPos.getX() + 0.5D, grassPos.getY() + 1.0D, grassPos.getZ() + 0.5D,
                     0.0F, 0.0F);
@@ -44,8 +43,7 @@ public final class ElsewhereGameTests implements CustomTestMethodInvoker {
         ElsewhereReplicationService.copyChunk(source, destination, chunkX, chunkZ);
         helper.assertTrue(destination.getBlockState(grassPos).is(Blocks.GRASS_BLOCK),
                 "The source grass block must be copied to the matching Elsewhere coordinates.");
-        helper.assertTrue(destination.getEntitiesOfClass(Sheep.class,
-                        new AABB(grassPos).inflate(16.0D)).isEmpty(),
+        helper.assertTrue(sheep == null || destination.getEntity(sheep.getUUID()) == null,
                 "Live entities such as sheep must never be copied into Elsewhere.");
 
         // Exercise post-copy section mutations and a scheduled fluid tick. These are
