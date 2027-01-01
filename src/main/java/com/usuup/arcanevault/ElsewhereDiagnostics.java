@@ -27,6 +27,15 @@ public final class ElsewhereDiagnostics {
         boolean elsewherePackSelected = selectedPacks.stream().anyMatch(id -> id.contains("elsewhere"));
         ArcaneVault.LOGGER.info("{} datapack_state elsewhere_available={} elsewhere_selected={} available_ids={} selected_ids={}",
                 LOG, elsewherePackAvailable, elsewherePackSelected, availablePacks, selectedPacks);
+        var resourceManager = server.getServerResources().resourceManager();
+        boolean dimensionResourcePresent = resourceManager.getResource(
+                net.minecraft.resources.Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "dimension/elsewhere.json")
+        ).isPresent();
+        boolean normalPresetResourcePresent = resourceManager.getResource(
+                net.minecraft.resources.Identifier.fromNamespaceAndPath("minecraft", "worldgen/world_preset/normal.json")
+        ).isPresent();
+        ArcaneVault.LOGGER.info("{} resource_state dimension_json_present={} normal_preset_json_present={} namespaces={}",
+                LOG, dimensionResourcePresent, normalPresetResourcePresent, resourceManager.getNamespaces());
 
         var stemRegistry = server.registryAccess().lookupOrThrow(Registries.LEVEL_STEM);
         var elsewhereStemKey = ResourceKey.create(
