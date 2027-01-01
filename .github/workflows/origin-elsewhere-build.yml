@@ -81,6 +81,9 @@ jobs:
           gradle --no-daemon clean build --info 2>&1 | tee origin-build.log
           grep -q 'dimension_stem_injected id=arcanevault:elsewhere biome=minecraft:basalt_deltas generator=empty_flat' origin-build.log
           grep -q 'dimension_registry_state level_stem_present=true server_level_present=true' origin-build.log
+          grep -q 'dimension_loaded .*available=true' origin-build.log
+          grep -q 'biome_at_0_64_0=minecraft:basalt_deltas' origin-build.log
+          echo 'Verified Elsewhere LevelStem injection, server level, and vanilla Basalt Deltas biome.'
           echo 'Elsewhere datapack discovery and selection checks passed.'
           grep -q 'dimension_loaded .*available=true' origin-build.log
           grep -q 'biome_at_0_64_0=minecraft:basalt_deltas' origin-build.log
