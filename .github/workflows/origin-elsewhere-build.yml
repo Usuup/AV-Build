@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ci/origin-elsewhere-foundation
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -73,11 +74,13 @@ jobs:
           echo "MAIN_JAR=$MAIN_JAR"
           jar tf "$MAIN_JAR" | grep -qx 'resourcepacks/elsewhere/pack.mcmeta'
           jar tf "$MAIN_JAR" | grep -qx 'resourcepacks/elsewhere/data/arcanevault/dimension/elsewhere.json'
+          echo 'Verified always-enabled Elsewhere built-in datapack entries in the JAR.'
       - name: Build Origin and run Server GameTests
         shell: bash
         run: |
           set -o pipefail
           gradle --no-daemon clean build --info 2>&1 | tee origin-build.log
+          grep -q 'dimension_datapack_registered id=arcanevault:elsewhere activation=ALWAYS_ENABLED' origin-build.log
           grep -q 'dimension_loaded .*available=true' origin-build.log
           grep -q 'biome_at_0_64_0=minecraft:basalt_deltas' origin-build.log
       - name: Upload Origin JARs, GameTest reports, and build log
