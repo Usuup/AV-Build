@@ -9,20 +9,24 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/** Copies the centered 17x17 chunk region around a Ruin, one chunk per server tick. */
+/** Copies the centered 17x17 region, then incrementally applies Overworld block deltas. */
 public final class ElsewhereReplicationService {
     private static final int REGION_SIZE = 17;
     private static final int NEGATIVE_RADIUS = 8;
+    private static final int DELTA_BLOCKS_PER_CHUNK_TICK = 64;
     private static final LinkedHashMap<Long, CopyJob> JOBS = new LinkedHashMap<>();
     private static final String LOG = "[ArcaneVault/Elsewhere]";
 
@@ -62,7 +66,21 @@ public final class ElsewhereReplicationService {
         player.sendSystemMessage(Component.literal("Preparing Elsewhere..."), true);
     }
 
+    /** Called by LevelChunk after a successful source-world block mutation. */
+    public static void onOverworldBlockChanged(Level level, BlockPos pos) {
+        if (!(level instanceof ServerLevel source) || !source.dimension().equals(Level.OVERWORLD)) return;
+        MinecraftServer server = source.getServer();
+        if (server == null) return;
+
+        int chunkX = pos.getX() >> 4;
+        int chunkZ = pos.getZ() >> 4;
+        if (!ElsewhereSavedData.get(server).isCopied(chunkX, chunkZ)) return;
+
+        ElsewhereDeltaSavedData.get(server).enqueue(pos.immutable());
+    }
+
     private static void tick(MinecraftServer server) {
+        processPendingDeltaSync(server);
         if (JOBS.isEmpty()) return;
 
         Map.Entry<Long, CopyJob> first = JOBS.entrySet().iterator().next();
@@ -86,17 +104,13 @@ public final class ElsewhereReplicationService {
             }
 
             ChunkCopyStats stats = copyChunk(overworld, elsewhere, chunkX, chunkZ);
-            if (stats == null) {
-                // Keep this cursor in place: an unloaded/non-FULL source chunk is retried next tick.
-                break;
-            }
+            if (stats == null) break;
             saved.markCopied(chunkX, chunkZ);
             int completed = saved.countCopiedInRegion(job.center.x(), job.center.z());
             if (completed == 1 || completed == 289 || completed % 32 == 0) {
-                ArcaneVault.LOGGER.info("{} chunk_copied chunk=({}, {}) progress={}/289 sections_recalculated={} block_entities_copied={} block_entities_skipped_air={} live_entities_ignored=not_copied resend_sent=false resend_recipients=0 biome_before={} biome_after={}",
+                ArcaneVault.LOGGER.info("{} chunk_copied chunk=({}, {}) progress={}/289 sections_recalculated={} block_entities_created_empty={} live_entities_ignored=not_copied biome_before={} biome_after={}",
                         LOG, chunkX, chunkZ, completed, stats.sectionsRecalculated,
-                        stats.blockEntitiesCopied, stats.blockEntitiesSkippedAir,
-                        stats.biomeBefore, stats.biomeAfter);
+                        stats.blockEntitiesCreatedEmpty, stats.biomeBefore, stats.biomeAfter);
             }
             job.cursor++;
             break;
@@ -109,6 +123,60 @@ public final class ElsewhereReplicationService {
                     teleportIntoElsewhere(player, elsewhere, job.ruinPos);
                 }
             }
+        }
+    }
+
+    /**
+     * Processes at most one already-loaded Elsewhere chunk per tick. Its matching
+     * Overworld source chunk may be loaded on demand, but no Elsewhere chunk is force-loaded.
+     */
+    static void processPendingDeltaSync(MinecraftServer server) {
+        ServerLevel elsewhere = server.getLevel(ElsewhereContent.ELSEWHERE_KEY);
+        if (elsewhere == null) return;
+
+        ElsewhereSavedData copied = ElsewhereSavedData.get(server);
+        ElsewhereDeltaSavedData deltas = ElsewhereDeltaSavedData.get(server);
+        for (long packed : deltas.pendingPositions(256)) {
+            BlockPos firstPos = BlockPos.of(packed);
+            int chunkX = firstPos.getX() >> 4;
+            int chunkZ = firstPos.getZ() >> 4;
+
+            if (!copied.isCopied(chunkX, chunkZ)) {
+                deltas.remove(packed);
+                continue;
+            }
+
+            LevelChunk destinationChunk = (LevelChunk) elsewhere.getChunkSource().getChunk(
+                    chunkX, chunkZ, ChunkStatus.FULL, false
+            );
+            if (destinationChunk == null) continue;
+
+            LevelChunk sourceChunk = (LevelChunk) server.overworld().getChunkSource().getChunk(
+                    chunkX, chunkZ, ChunkStatus.FULL, true
+            );
+            if (sourceChunk == null) continue;
+
+            for (long chunkPosition : deltas.pendingPositionsInChunk(
+                    chunkX, chunkZ, DELTA_BLOCKS_PER_CHUNK_TICK)) {
+                BlockPos pos = BlockPos.of(chunkPosition);
+                BlockState destinationState = destinationChunk.getBlockState(pos);
+
+                // Elsewhere player builds and the replicated Ruin always win conflicts.
+                if (ElsewhereProtectionService.isPlayerOwned(server, pos)
+                        || destinationState.is(ElsewhereContent.RUIN)) {
+                    deltas.remove(chunkPosition);
+                    continue;
+                }
+
+                BlockState sourceState = sourceChunk.getBlockState(pos);
+                if (!sourceState.equals(destinationState)) {
+                    // Only the block state crosses dimensions; BlockEntity data never does.
+                    elsewhere.setBlock(pos, sourceState, 3);
+                }
+                deltas.remove(chunkPosition);
+            }
+            destinationChunk.markUnsaved();
+            return;
         }
     }
 
@@ -134,15 +202,25 @@ public final class ElsewhereReplicationService {
 
         destinationChunk.clearAllBlockEntities();
         int sectionsRecalculated = 0;
+        int blockEntitiesCreatedEmpty = 0;
         for (int sectionIndex = 0; sectionIndex < sourceSections.length; sectionIndex++) {
             LevelChunkSection sourceSection = sourceSections[sectionIndex];
             LevelChunkSection destinationSection = destinationSections[sectionIndex];
             if (sourceSection == null || destinationSection == null) continue;
 
+            int sectionY = sourceChunk.getMinSectionY() + sectionIndex;
             for (int y = 0; y < 16; y++) {
                 for (int z = 0; z < 16; z++) {
                     for (int x = 0; x < 16; x++) {
-                        destinationSection.setBlockState(x, y, z, sourceSection.getBlockState(x, y, z));
+                        BlockState state = sourceSection.getBlockState(x, y, z);
+                        destinationSection.setBlockState(x, y, z, state);
+                        if (state.hasBlockEntity()) {
+                            BlockPos blockPos = new BlockPos((chunkX << 4) + x,
+                                    (sectionY << 4) + y, (chunkZ << 4) + z);
+                            BlockEntity blockEntity = destinationChunk.getBlockEntity(
+                                    blockPos, LevelChunk.EntityCreationType.IMMEDIATE);
+                            if (blockEntity != null) blockEntitiesCreatedEmpty++;
+                        }
                     }
                 }
             }
@@ -161,7 +239,7 @@ public final class ElsewhereReplicationService {
             ArcaneVault.LOGGER.warn("{} biome_mismatch chunk=({}, {}) before={} after={} expected=minecraft:basalt_deltas",
                     LOG, chunkX, chunkZ, biomeBefore, biomeAfter);
         }
-        return new ChunkCopyStats(sectionsRecalculated, 0, 0, biomeBefore, biomeAfter);
+        return new ChunkCopyStats(sectionsRecalculated, blockEntitiesCreatedEmpty, biomeBefore, biomeAfter);
     }
 
     private static String biomeAt(ServerLevel level, int chunkX, int chunkZ) {
@@ -200,8 +278,8 @@ public final class ElsewhereReplicationService {
         return ((long) x << 32) | (z & 0xffffffffL);
     }
 
-    record ChunkCopyStats(int sectionsRecalculated, int blockEntitiesCopied,
-                          int blockEntitiesSkippedAir, String biomeBefore, String biomeAfter) {}
+    record ChunkCopyStats(int sectionsRecalculated, int blockEntitiesCreatedEmpty,
+                          String biomeBefore, String biomeAfter) {}
 
     private static final class CopyJob {
         private final ChunkPos center;

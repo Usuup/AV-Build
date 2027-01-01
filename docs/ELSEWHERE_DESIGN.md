@@ -198,3 +198,16 @@ This section distinguishes code that has now been added from work that remains o
 - Verify the virtual boundary in multiplayer and with players reconnecting at the edge. It is intentionally not a physical Barrier block wall; the server enforces the protected footprint without overwriting terrain.
 
 Do not describe the dimension work as complete until the remaining checks above pass through AV-Build and owner playtesting.
+
+## 2027-01-01 — Delta synchronization, empty Block Entities, and Ashen Reflection implementation slice
+
+The next implementation slice introduces the following source-side behavior; it remains subject to AV-Build validation and runtime playtesting.
+
+- Successful `LevelChunk.setBlockState` mutations in already-replicated Overworld chunks enqueue coalesced position deltas in persistent SavedData.
+- Delta application is strictly Overworld → Elsewhere. It processes one already-loaded Elsewhere chunk per server tick and a bounded number of changed positions from that chunk. The corresponding Overworld source chunk is read only for that bounded sync job.
+- Player-owned Elsewhere blocks and the replicated `arcanevault:ruin` block take precedence over source updates. Changes to Elsewhere never enqueue a reverse update.
+- Initial terrain copying restores Block Entity instances from destination block states only. It never reads/copies source Block Entity NBT, item stacks, inventories, loot tables, furnace progress, or other stored state. New container Block Entities therefore start empty.
+- Ordinary bucket fluid placement now records ownership through a dedicated server-side hook, in addition to ordinary BlockItem placement.
+- A client-only fog adjustment gives Elsewhere a charcoal-green, shorter-distance fog while leaving the vanilla Basalt Deltas biome and its white ash particles intact. It does not apply Darkness or Blindness effects.
+
+GameTests added for empty replicated container inventories, delta queue persistence/coalescing, successful one-way source updates, and preservation of player-owned Elsewhere blocks. This slice is not considered complete until the mirror build/GameTests and manual client/server checks pass.

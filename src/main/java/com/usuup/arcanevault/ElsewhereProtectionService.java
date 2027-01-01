@@ -64,6 +64,10 @@ public final class ElsewhereProtectionService {
         }
     }
 
+    public static void recordOwner(MinecraftServer server, BlockPos pos, UUID owner) {
+        get(server).setOwner(pos, owner);
+    }
+
     public static boolean isPlayerOwned(MinecraftServer server, BlockPos pos) {
         return get(server).owner(pos) != null;
     }

@@ -14,6 +14,10 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.Container;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
 
@@ -128,6 +132,88 @@ public final class ElsewhereGameTests implements CustomTestMethodInvoker {
                 "The barrier must stop movement beyond the negative X edge.");
         helper.assertTrue(!ElsewhereProtectionService.isInsideRegion(0.5D, 144.5D, 0, 0),
                 "The barrier must stop movement beyond the positive Z edge.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void replicatedBlockEntitiesAreCreatedWithEmptyInventories(GameTestHelper helper) {
+        ServerLevel source = helper.getLevel();
+        ServerLevel destination = source.getServer().getLevel(ElsewhereContent.ELSEWHERE_KEY);
+        helper.assertTrue(destination != null, "Elsewhere dimension must be registered.");
+        if (destination == null) {
+            helper.fail("Elsewhere dimension is missing.");
+            return;
+        }
+
+        BlockPos chestPos = helper.absolutePos(new BlockPos(5, 2, 5));
+        source.setBlock(chestPos, Blocks.CHEST.defaultBlockState(), 3);
+        BlockEntity sourceEntity = source.getBlockEntity(chestPos);
+        helper.assertTrue(sourceEntity instanceof Container, "The source chest must expose a container.");
+        if (sourceEntity instanceof Container container) {
+            container.setItem(0, new ItemStack(Items.DIAMOND, 3));
+        }
+
+        ElsewhereReplicationService.copyChunk(source, destination, chestPos.getX() >> 4, chestPos.getZ() >> 4);
+        BlockEntity destinationEntity = destination.getBlockEntity(chestPos);
+        helper.assertTrue(destinationEntity instanceof Container,
+                "The replicated chest must have a usable Block Entity.");
+        if (destinationEntity instanceof Container container) {
+            helper.assertTrue(container.isEmpty(),
+                    "Replicated container inventories must be empty; source items must never be copied.");
+        }
+        helper.succeed();
+    }
+
+    @GameTest
+    public void elsewhereDeltaQueueCoalescesAndPersistsPendingPositions(GameTestHelper helper) {
+        BlockPos changedPos = new BlockPos(1234, 70, -5678);
+        ElsewhereDeltaSavedData original = new ElsewhereDeltaSavedData();
+        original.enqueue(changedPos);
+        original.enqueue(changedPos);
+        helper.assertTrue(original.pendingCount() == 1,
+                "Repeated changes to one position must coalesce into one pending delta.");
+
+        ElsewhereDeltaSavedData restored = ElsewhereDeltaSavedData.fromEncoded(original.encode());
+        helper.assertTrue(restored.contains(changedPos),
+                "Pending Overworld changes must survive SavedData serialization.");
+        restored.remove(changedPos.asLong());
+        helper.assertTrue(!restored.contains(changedPos),
+                "A successfully applied delta must be removable from persistent storage.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void elsewhereDeltaSyncAppliesSourceChangesAndPreservesPlayerBuilds(GameTestHelper helper) {
+        ServerLevel source = helper.getLevel();
+        ServerLevel destination = source.getServer().getLevel(ElsewhereContent.ELSEWHERE_KEY);
+        helper.assertTrue(destination != null, "Elsewhere dimension must be registered.");
+        if (destination == null) {
+            helper.fail("Elsewhere dimension is missing.");
+            return;
+        }
+
+        BlockPos copiedPos = helper.absolutePos(new BlockPos(7, 2, 7));
+        int chunkX = copiedPos.getX() >> 4;
+        int chunkZ = copiedPos.getZ() >> 4;
+        source.setBlock(copiedPos, Blocks.STONE.defaultBlockState(), 3);
+        ElsewhereReplicationService.copyChunk(source, destination, chunkX, chunkZ);
+        ElsewhereSavedData.get(source.getServer()).markCopied(chunkX, chunkZ);
+
+        source.setBlock(copiedPos, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+        helper.assertTrue(ElsewhereDeltaSavedData.get(source.getServer()).contains(copiedPos),
+                "A successful Overworld chunk mutation must enqueue a delta.");
+        ElsewhereReplicationService.processPendingDeltaSync(source.getServer());
+        helper.assertTrue(destination.getBlockState(copiedPos).is(Blocks.GOLD_BLOCK),
+                "A replicated block must follow the latest Overworld state.");
+
+        BlockPos playerBuildPos = copiedPos.above();
+        destination.setBlock(playerBuildPos, Blocks.DIAMOND_BLOCK.defaultBlockState(), 3);
+        ElsewhereProtectionService.recordOwner(source.getServer(), playerBuildPos,
+                UUID.fromString("4d7b35d4-6c8e-4d6e-a0c4-5c1c68f18b72"));
+        source.setBlock(playerBuildPos, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
+        ElsewhereReplicationService.processPendingDeltaSync(source.getServer());
+        helper.assertTrue(destination.getBlockState(playerBuildPos).is(Blocks.DIAMOND_BLOCK),
+                "Overworld deltas must never overwrite a player-owned Elsewhere block.");
         helper.succeed();
     }
 

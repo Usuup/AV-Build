@@ -4,14 +4,12 @@ import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.item.Items;
-import net.minecraft.tags.ItemTags;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/** Samples only visible player combat behavior while The Stranger is active nearby. */
+/** Samples combat actions the Stranger can actually observe during an encounter. */
 public final class StrangerLearningService {
     private static final Map<UUID, Integer> LAST_PARRY_COUNTS = new HashMap<>();
     private static final Map<UUID, Float> LAST_HEALTH = new HashMap<>();
@@ -21,10 +19,27 @@ public final class StrangerLearningService {
     public static void register() {
         ServerTickEvents.END_SERVER_TICK.register(StrangerLearningService::tick);
         ServerLivingEntityEvents.AFTER_DAMAGE.register((entity, source, baseDamage, damageTaken, blocked) -> {
+            if (entity instanceof StrangerEntity
+                    && source.getEntity() instanceof ServerPlayer attacker
+                    && !blocked && damageTaken > 0.0F
+                    && attacker.level().dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) {
+                boolean ranged = source.getDirectEntity() != attacker;
+                observeHit(attacker, ranged);
+            }
+
             if (entity instanceof ServerPlayer player && !blocked && damageTaken > 0.0F) {
                 LAST_HEALTH.put(player.getUUID(), player.getHealth());
             }
         });
+    }
+
+    /** A hit is counted only when it actually damages The Stranger. */
+    static void observeHit(ServerPlayer attacker, boolean ranged) {
+        if (!attacker.level().dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) return;
+        StrangerLearningSavedData data = StrangerLearningSavedData.get(attacker.level().getServer());
+        StrangerLearningSavedData.Profile old = data.profile(attacker.getUUID());
+        data.saveProfile(attacker.getUUID(), old.observe(
+                ranged ? 0 : 1, ranged ? 1 : 0, 0, 0, 0, 0, attacker.getHealth()));
     }
 
     private static void tick(MinecraftServer server) {
@@ -37,10 +52,7 @@ public final class StrangerLearningService {
             StrangerLearningSavedData data = StrangerLearningSavedData.get(server);
             StrangerLearningSavedData.Profile old = data.profile(player.getUUID());
 
-            int melee = player.getMainHandItem().is(ItemTags.SWORDS)
-                    || player.getMainHandItem().is(ItemTags.AXES) ? 1 : 0;
-            int ranged = player.getMainHandItem().is(Items.BOW)
-                    || player.getMainHandItem().is(Items.CROSSBOW) ? 1 : 0;
+            // These are actions visible in the current fight, not equipment/inventory inspection.
             int shield = player.isBlocking() ? 1 : 0;
             int jump = player.getDeltaMovement().y > 0.08D ? 1 : 0;
 
@@ -57,7 +69,8 @@ public final class StrangerLearningService {
             int healing = player.getHealth() > previousHealth + 0.5F ? 1 : 0;
             LAST_HEALTH.put(player.getUUID(), player.getHealth());
 
-            data.saveProfile(player.getUUID(), old.observe(melee, ranged, shield, jump, parry, healing, player.getHealth()));
+            data.saveProfile(player.getUUID(), old.observe(
+                    0, 0, shield, jump, parry, healing, player.getHealth()));
         }
     }
 

@@ -18,12 +18,15 @@
     "CropBlockPhotosynthesisMixin",
     "ServerPlayerGameModeDestroyBlockMixin",
     "ElsewhereBlockPlacementMixin",
+    "ElsewhereBucketPlacementMixin",
+    "ElsewhereDeltaSyncMixin",
     "NaturalSpawnerElsewhereMixin",
     "WorldDimensionsElsewhereMixin"
   ],
   "client": [
     "PlayerRendererOathstrikeParryMixin",
-    "MinecraftOathstrikeLungeMixin"
+    "MinecraftOathstrikeLungeMixin",
+    "ElsewhereFogMixin"
   ],
   "injectors": {
     "defaultRequire": 1
