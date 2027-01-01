@@ -1,5 +1,6 @@
 package com.usuup.arcanevault;
 
+import net.fabricmc.fabric.api.itemgroup.v1.ItemGroupEvents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
@@ -8,6 +9,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.core.Registry;
 
@@ -22,6 +24,10 @@ public final class ElsewhereContent {
             BuiltInRegistries.BLOCK,
             Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "ruin"),
             new RuinBlock(BlockBehaviour.Properties.of()
+                    .setId(ResourceKey.create(
+                            Registries.BLOCK,
+                            Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "ruin")
+                    ))
                     .strength(-1.0F)
                     .noLootTable()
                     .randomTicks())
@@ -30,10 +36,16 @@ public final class ElsewhereContent {
     private ElsewhereContent() {}
 
     public static void register() {
+        ItemGroupEvents.modifyEntriesEvent(CreativeModeTabs.FUNCTIONAL_BLOCKS).register(entries -> entries.accept(RUIN));
         Registry.register(
                 BuiltInRegistries.ITEM,
                 Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "ruin"),
-                new BlockItem(RUIN, new Item.Properties())
+                new BlockItem(RUIN, new Item.Properties()
+                        .setId(ResourceKey.create(
+                                Registries.ITEM,
+                                Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "ruin")
+                        ))
+                        .useBlockDescriptionPrefix())
         );
     }
 }

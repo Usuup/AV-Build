@@ -39,18 +39,17 @@ public final class RuinBlock extends Block {
             return InteractionResult.FAIL;
         }
 
-        ServerLevel destination;
         if (source.dimension().equals(Level.OVERWORLD)) {
-            destination = elsewhere;
-        } else if (source.dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) {
-            destination = overworld;
-        } else {
+            ElsewhereReplicationService.requestEntry(serverPlayer, pos);
+            return InteractionResult.SUCCESS;
+        }
+        if (!source.dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) {
             return InteractionResult.PASS;
         }
 
-        // Exact same block coordinates are used in both dimensions by design.
+        // The replica keeps the same coordinates, so the originating Ruin is at this exact position.
         serverPlayer.teleportTo(
-                destination,
+                overworld,
                 pos.getX() + 0.5D,
                 pos.getY() + 1.0D,
                 pos.getZ() + 0.5D,
@@ -59,7 +58,7 @@ public final class RuinBlock extends Block {
                 serverPlayer.getXRot(),
                 false
         );
-        spawnRuinParticles(destination, pos);
+        spawnRuinParticles(overworld, pos);
         return InteractionResult.SUCCESS;
     }
 
