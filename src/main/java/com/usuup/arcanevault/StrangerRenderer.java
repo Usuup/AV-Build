@@ -7,6 +7,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.HumanoidMobRenderer;
 import net.minecraft.client.renderer.entity.layers.HumanoidArmorLayer;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.Items;
 
 public final class StrangerRenderer extends HumanoidMobRenderer<
         StrangerEntity, StrangerRenderState, StrangerModel> {
@@ -31,6 +32,9 @@ public final class StrangerRenderer extends HumanoidMobRenderer<
     public void extractRenderState(StrangerEntity entity, StrangerRenderState state, float partialTicks) {
         super.extractRenderState(entity, state, partialTicks);
         state.phase = entity.getPhase();
+        state.holdingBow = entity.isHolding(Items.BOW);
+        state.holdingCrossbow = entity.isHolding(Items.CROSSBOW);
+        state.chargingCrossbow = entity.isChargingCrossbow();
     }
 
     @Override

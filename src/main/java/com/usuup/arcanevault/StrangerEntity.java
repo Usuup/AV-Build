@@ -19,20 +19,37 @@ import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
+import net.minecraft.world.entity.ai.goal.RangedBowAttackGoal;
+import net.minecraft.world.entity.ai.goal.RangedCrossbowAttackGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
+import net.minecraft.world.entity.monster.CrossbowAttackMob;
+import net.minecraft.world.entity.monster.RangedAttackMob;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.entity.projectile.arrow.AbstractArrow;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
 
-public final class StrangerEntity extends Monster {
+public final class StrangerEntity extends Monster implements RangedAttackMob, CrossbowAttackMob {
     private static final EntityDataAccessor<Integer> DATA_PHASE =
             SynchedEntityData.defineId(StrangerEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> DATA_CHARGING_CROSSBOW =
+            SynchedEntityData.defineId(StrangerEntity.class, EntityDataSerializers.BOOLEAN);
     private static final int IDLE_DESPAWN_TICKS = 6000;
+    private final RangedBowAttackGoal<StrangerEntity> bowGoal =
+            new RangedBowAttackGoal<>(this, 1.0D, 24, 15.0F);
+    private final RangedCrossbowAttackGoal<StrangerEntity> crossbowGoal =
+            new RangedCrossbowAttackGoal<>(this, 1.0D, 8.0F);
+    private final MeleeAttackGoal meleeGoal = new MeleeAttackGoal(this, 1.12D, false);
     private final ServerBossEvent bossEvent = new ServerBossEvent(UUID.randomUUID(),
             Component.literal("The Stranger"), BossEvent.BossBarColor.PURPLE, BossEvent.BossBarOverlay.PROGRESS);
     private Phase phase = Phase.REFLECTION;
@@ -49,17 +66,18 @@ public final class StrangerEntity extends Monster {
         bossEvent.setPlayBossMusic(false);
         bossEvent.setCreateWorldFog(false);
         bossEvent.setDarkenScreen(false);
+        reassessWeaponGoal();
     }
 
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         super.defineSynchedData(builder);
         builder.define(DATA_PHASE, Phase.REFLECTION.ordinal());
+        builder.define(DATA_CHARGING_CROSSBOW, false);
     }
 
     @Override protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
-        goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.12D, false));
         goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 24.0F));
         goalSelector.addGoal(8, new RandomLookAroundGoal(this));
         targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, Player.class, true));
@@ -86,6 +104,57 @@ public final class StrangerEntity extends Monster {
         ItemStack snapshot = player.getItemBySlot(slot).copy();
         setItemSlot(slot, snapshot);
         setDropChance(slot, 0.0F);
+    }
+
+    public void reassessWeaponGoal() {
+        if (bowGoal == null || level().isClientSide()) return;
+        goalSelector.removeGoal(meleeGoal);
+        goalSelector.removeGoal(bowGoal);
+        goalSelector.removeGoal(crossbowGoal);
+        if (isHolding(Items.BOW)) goalSelector.addGoal(2, bowGoal);
+        else if (isHolding(Items.CROSSBOW)) goalSelector.addGoal(2, crossbowGoal);
+        else goalSelector.addGoal(2, meleeGoal);
+    }
+
+    @Override
+    public void onEquipItem(EquipmentSlot slot, ItemStack oldStack, ItemStack stack) {
+        super.onEquipItem(slot, oldStack, stack);
+        if ((slot == EquipmentSlot.MAINHAND || slot == EquipmentSlot.OFFHAND)
+                && bowGoal != null && !level().isClientSide()) reassessWeaponGoal();
+    }
+
+    @Override public boolean canUseNonMeleeWeapon(ItemStack item) {
+        return item.is(Items.BOW) || item.is(Items.CROSSBOW);
+    }
+
+    public boolean isChargingCrossbow() { return entityData.get(DATA_CHARGING_CROSSBOW); }
+
+    @Override public void setChargingCrossbow(boolean charging) {
+        entityData.set(DATA_CHARGING_CROSSBOW, charging);
+    }
+
+    @Override public void onCrossbowAttackPerformed() { noActionTime = 0; }
+
+    @Override
+    public void performRangedAttack(LivingEntity target, float power) {
+        if (isHolding(Items.CROSSBOW)) {
+            performCrossbowAttack(this, 1.6F);
+            return;
+        }
+        if (!isHolding(Items.BOW)) return;
+        ItemStack bow = getItemInHand(ProjectileUtil.getWeaponHoldingHand(this, Items.BOW));
+        ItemStack projectile = getProjectile(bow);
+        AbstractArrow arrow = ProjectileUtil.getMobArrow(this, projectile, power, bow);
+        double dx = target.getX() - getX();
+        double dy = target.getY(0.3333333333333333D) - arrow.getY();
+        double dz = target.getZ() - getZ();
+        double horizontalDistance = Math.sqrt(dx * dx + dz * dz);
+        if (level() instanceof ServerLevel serverLevel) {
+            Projectile.spawnProjectileUsingShoot(arrow, serverLevel, projectile,
+                    dx, dy + horizontalDistance * 0.2F, dz, 1.6F, rangedAttackUncertainty(serverLevel));
+        }
+        playSound(SoundEvents.SKELETON_SHOOT, 1.0F,
+                1.0F / (getRandom().nextFloat() * 0.4F + 0.8F));
     }
 
     public void setSummonerId(UUID id) { summonerId = id; }
@@ -269,6 +338,7 @@ public final class StrangerEntity extends Monster {
             case ADAPTATION -> BossEvent.BossBarColor.PINK;
             case TRUE_STRANGER -> BossEvent.BossBarColor.RED;
         });
+        reassessWeaponGoal();
     }
 
     @Override

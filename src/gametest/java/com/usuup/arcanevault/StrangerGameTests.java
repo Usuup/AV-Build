@@ -65,6 +65,18 @@ public final class StrangerGameTests implements CustomTestMethodInvoker {
                 "The copied equipment must not mutate when the player's item changes.");
         helper.assertTrue(player.getMainHandItem().getDamageValue() == 17,
                 "Capturing the snapshot must not mutate the player's item.");
+
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+        stranger.captureCombatSnapshot(player);
+        helper.assertTrue(stranger.getMainHandItem().is(Items.BOW)
+                        && stranger.canUseNonMeleeWeapon(new ItemStack(Items.BOW)),
+                "The Stranger must select ranged bow combat when the snapshot contains a bow.");
+
+        player.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW));
+        stranger.captureCombatSnapshot(player);
+        helper.assertTrue(stranger.getMainHandItem().is(Items.CROSSBOW)
+                        && stranger.canUseNonMeleeWeapon(new ItemStack(Items.CROSSBOW)),
+                "The Stranger must select crossbow combat when the snapshot contains a crossbow.");
         helper.succeed();
     }
 

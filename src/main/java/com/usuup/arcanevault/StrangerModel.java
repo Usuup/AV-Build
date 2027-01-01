@@ -34,5 +34,15 @@ public final class StrangerModel extends HumanoidModel<StrangerRenderState> {
                 head.xRot -= 0.025F;
             }
         }
+
+        if (state.holdingCrossbow) {
+            rightArm.xRot = state.chargingCrossbow ? -1.55F : -1.25F;
+            leftArm.xRot = state.chargingCrossbow ? -1.55F : -1.25F;
+            rightArm.yRot = -0.22F;
+            leftArm.yRot = 0.22F;
+        } else if (state.holdingBow) {
+            rightArm.xRot = -1.12F;
+            leftArm.xRot = -1.12F;
+        }
     }
 }
