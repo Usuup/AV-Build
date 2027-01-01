@@ -1,0 +1,7 @@
+{
+  "pack": {
+    "description": "ArcaneVault Origin data pack resources",
+    "min_format": [121, 0],
+    "max_format": [121, 0]
+  }
+}
