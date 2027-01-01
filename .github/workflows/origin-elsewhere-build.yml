@@ -24,7 +24,7 @@ jobs:
       - name: Verify source provenance
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$UPSTREAM" = "36a5ec5dce1975a274bc8e1a5c40e966a84107ba"
+          test "$UPSTREAM" = "d73321439f6d1c0e0034bb355e0ee07f13e7c7de"
           test "$(sed -n 's/^mod_version=//p' gradle.properties)" = "1.0.0"
       - name: Set up Temurin Java 25
         uses: actions/setup-java@v4
@@ -74,6 +74,7 @@ jobs:
           echo "MAIN_JAR=$MAIN_JAR"
           jar tf "$MAIN_JAR" | grep -qx 'resourcepacks/elsewhere/pack.mcmeta'
           jar tf "$MAIN_JAR" | grep -qx 'resourcepacks/elsewhere/data/arcanevault/dimension/elsewhere.json'
+          jar tf "$MAIN_JAR" | grep -qx 'resourcepacks/elsewhere/data/minecraft/worldgen/world_preset/normal.json'
           echo 'Verified always-enabled Elsewhere built-in datapack entries in the JAR.'
       - name: Build Origin and run Server GameTests
         shell: bash
@@ -82,6 +83,7 @@ jobs:
           gradle --no-daemon clean build --info 2>&1 | tee origin-build.log
           grep -q 'dimension_datapack_registered id=arcanevault:elsewhere activation=ALWAYS_ENABLED' origin-build.log
           grep -q 'datapack_state elsewhere_available=true elsewhere_selected=true' origin-build.log
+          grep -q 'dimension_registry_state level_stem_present=true server_level_present=true' origin-build.log
           echo 'Elsewhere datapack discovery and selection checks passed.'
           grep -q 'dimension_loaded .*available=true' origin-build.log
           grep -q 'biome_at_0_64_0=minecraft:basalt_deltas' origin-build.log

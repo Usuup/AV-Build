@@ -28,6 +28,16 @@ public final class ElsewhereDiagnostics {
         ArcaneVault.LOGGER.info("{} datapack_state elsewhere_available={} elsewhere_selected={} available_ids={} selected_ids={}",
                 LOG, elsewherePackAvailable, elsewherePackSelected, availablePacks, selectedPacks);
 
+        var stemRegistry = server.registryAccess().lookupOrThrow(Registries.LEVEL_STEM);
+        var elsewhereStemKey = ResourceKey.create(
+                Registries.LEVEL_STEM,
+                net.minecraft.resources.Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "elsewhere")
+        );
+        boolean elsewhereStemPresent = stemRegistry.getValue(elsewhereStemKey) != null;
+        boolean elsewhereLevelPresent = server.levelKeys().contains(ElsewhereContent.ELSEWHERE_KEY);
+        ArcaneVault.LOGGER.info("{} dimension_registry_state level_stem_present={} server_level_present={} stem_keys={} level_keys={}",
+                LOG, elsewhereStemPresent, elsewhereLevelPresent, stemRegistry.keySet(), server.levelKeys());
+
         ServerLevel level = server.getLevel(ElsewhereContent.ELSEWHERE_KEY);
         if (level == null) {
             ArcaneVault.LOGGER.warn("{} dimension_loaded registry_key={} available=false",
