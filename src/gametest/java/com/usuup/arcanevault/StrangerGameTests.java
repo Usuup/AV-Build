@@ -83,6 +83,40 @@ public final class StrangerGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
+    @GameTest
+    public void strangerEncounterRegistryPersistsAndClearsOnDespawn(GameTestHelper helper) {
+        java.util.UUID summoner = java.util.UUID.randomUUID();
+        java.util.UUID boss = java.util.UUID.randomUUID();
+        StrangerEncounterSavedData original = new StrangerEncounterSavedData();
+        original.register(summoner, boss);
+        StrangerEncounterSavedData restored = StrangerEncounterSavedData.fromEncoded(original.encode());
+        helper.assertTrue(restored.activeBoss(summoner).equals(boss),
+                "An active encounter must survive SavedData serialization.");
+        restored.clear(summoner, java.util.UUID.randomUUID());
+        helper.assertTrue(restored.hasActive(summoner),
+                "A different boss must not clear the summoner's active encounter.");
+        restored.clear(summoner, boss);
+        helper.assertTrue(!restored.hasActive(summoner),
+                "The matching boss must clear its active encounter record.");
+
+        ServerLevel level = helper.getLevel();
+        StrangerEntity stranger = StrangerBossContent.THE_STRANGER.create(level, EntitySpawnReason.COMMAND);
+        helper.assertTrue(stranger != null, "The Stranger must be constructible for lifecycle validation.");
+        if (stranger == null) {
+            helper.fail("The Stranger could not be created.");
+            return;
+        }
+        java.util.UUID activeSummoner = java.util.UUID.randomUUID();
+        stranger.setSummonerId(activeSummoner);
+        helper.assertTrue(level.addFreshEntity(stranger), "The Stranger must enter the level.");
+        StrangerEncounterSavedData live = StrangerEncounterSavedData.get(level.getServer());
+        live.register(activeSummoner, stranger.getUUID());
+        stranger.discard();
+        helper.assertTrue(!live.hasActive(activeSummoner),
+                "Discarding an encounter entity must release the summoner's active slot.");
+        helper.succeed();
+    }
+
     @Override public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);
     }

@@ -252,6 +252,17 @@ public final class StrangerEntity extends Monster {
         });
     }
 
+    @Override
+    public void remove(net.minecraft.world.entity.Entity.RemovalReason reason) {
+        if (reason != net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK
+                && reason != net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_WITH_PLAYER
+                && summonerId != null && level() instanceof ServerLevel serverLevel) {
+            StrangerEncounterSavedData.get(serverLevel.getServer()).clear(summonerId, getUUID());
+        }
+        bossEvent.removeAllPlayers();
+        super.remove(reason);
+    }
+
     @Override public boolean canPickUpLoot() { return false; }
 
     public enum Phase { REFLECTION, ADAPTATION, TRUE_STRANGER }

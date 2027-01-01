@@ -28,6 +28,12 @@ public final class StrangerSummoningService {
                 : isGlassColumn(level, clicked.below()) ? clicked.below() : null;
         if (base == null) return InteractionResult.PASS;
 
+        StrangerEncounterSavedData encounters = StrangerEncounterSavedData.get(serverLevel.getServer());
+        if (encounters.hasActive(serverPlayer.getUUID())) {
+            serverPlayer.sendSystemMessage(Component.literal("Your reflection is already bound to an active encounter."), true);
+            return InteractionResult.FAIL;
+        }
+
         if (!serverLevel.getEntitiesOfClass(StrangerEntity.class,
                 serverPlayer.getBoundingBox().inflate(256.0D), StrangerEntity::isAlive).isEmpty()) {
             serverPlayer.sendSystemMessage(Component.literal("The reflection is already occupied."), true);
@@ -55,6 +61,7 @@ public final class StrangerSummoningService {
         stranger.setCustomNameVisible(true);
         if (!serverLevel.addFreshEntity(stranger)) return InteractionResult.FAIL;
 
+        encounters.register(serverPlayer.getUUID(), stranger.getUUID());
         stranger.playSummonEffect(serverLevel, base);
         ElsewhereProtectionService.onSystemBlockRemoved(serverLevel, base);
         ElsewhereProtectionService.onSystemBlockRemoved(serverLevel, base.above());
