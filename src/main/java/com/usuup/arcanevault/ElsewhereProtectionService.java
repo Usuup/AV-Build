@@ -151,6 +151,10 @@ public final class ElsewhereProtectionService {
             if (blockOwners.remove(pos.asLong(), expectedOwner)) setDirty();
         }
 
+        public void clearOwner(BlockPos pos) {
+            if (blockOwners.remove(pos.asLong()) != null) setDirty();
+        }
+
         private Region region(UUID player) {
             return playerRegions.get(player);
         }
