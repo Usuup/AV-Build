@@ -47,6 +47,8 @@ public final class RuinBlock extends Block {
             return InteractionResult.PASS;
         }
 
+        ElsewhereProtectionService.onPlayerReturned(serverPlayer);
+
         // The replica keeps the same coordinates, so the originating Ruin is at this exact position.
         serverPlayer.teleportTo(
                 overworld,

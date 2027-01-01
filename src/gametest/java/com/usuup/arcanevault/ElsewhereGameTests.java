@@ -1,6 +1,7 @@
 package com.usuup.arcanevault;
 
 import java.lang.reflect.Method;
+import java.util.UUID;
 
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -86,6 +87,40 @@ public final class ElsewhereGameTests implements CustomTestMethodInvoker {
                 "Natural spawn suppression must apply to Elsewhere.");
         helper.assertTrue(!ElsewhereContent.shouldSuppressNaturalSpawning(source),
                 "Natural spawn suppression must not affect the Overworld.");
+        helper.succeed();
+    }
+
+
+    @GameTest
+    public void elsewhereProtectionPersistsPlayerBlockOwnership(GameTestHelper helper) {
+        BlockPos ownedPos = new BlockPos(123, 70, -456);
+        UUID owner = UUID.fromString("4d7b35d4-6c8e-4d6e-a0c4-5c1c68f18b72");
+        ElsewhereProtectionService.ProtectionData original = new ElsewhereProtectionService.ProtectionData();
+        original.setOwner(ownedPos, owner);
+
+        ElsewhereProtectionService.ProtectionData restored =
+                ElsewhereProtectionService.ProtectionData.fromEncoded(original.encode());
+        helper.assertTrue(owner.equals(restored.owner(ownedPos)),
+                "Player-placed block ownership must survive SavedData serialization.");
+        restored.removeOwner(ownedPos, UUID.fromString("f0aebf15-9c17-4e93-a1e4-beb6c59f9b25"));
+        helper.assertTrue(owner.equals(restored.owner(ownedPos)),
+                "A different player must not be able to clear another player's ownership.");
+        restored.removeOwner(ownedPos, owner);
+        helper.assertTrue(restored.owner(ownedPos) == null,
+                "The owning player may clear ownership after successfully breaking their block.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void elsewhereRegionBarrierMatchesSeventeenBySeventeenChunks(GameTestHelper helper) {
+        helper.assertTrue(ElsewhereProtectionService.isInsideRegion(0.5D, 0.5D, 0, 0),
+                "The Ruin center must be inside its protected region.");
+        helper.assertTrue(ElsewhereProtectionService.isInsideRegion(-127.5D, 143.5D, 0, 0),
+                "The outer blocks of the -8 through +8 chunk footprint must remain accessible.");
+        helper.assertTrue(!ElsewhereProtectionService.isInsideRegion(-128.5D, 0.5D, 0, 0),
+                "The barrier must stop movement beyond the negative X edge.");
+        helper.assertTrue(!ElsewhereProtectionService.isInsideRegion(0.5D, 144.5D, 0, 0),
+                "The barrier must stop movement beyond the positive Z edge.");
         helper.succeed();
     }
 

@@ -185,6 +185,7 @@ public final class ElsewhereReplicationService {
     }
 
     private static void teleportIntoElsewhere(ServerPlayer player, ServerLevel destination, BlockPos ruinPos) {
+        ElsewhereProtectionService.onPlayerEntered(player, ruinPos);
         player.teleportTo(destination, ruinPos.getX() + 0.5D, ruinPos.getY() + 1.0D,
                 ruinPos.getZ() + 0.5D, Set.of(), player.getYRot(), player.getXRot(), false);
         spawnArrivalParticles(destination, ruinPos);
