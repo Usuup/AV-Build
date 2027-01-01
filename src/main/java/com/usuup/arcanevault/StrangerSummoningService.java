@@ -34,9 +34,10 @@ public final class StrangerSummoningService {
                 : isGlassColumn(level, clicked.below()) ? clicked.below() : null;
         if (base == null) return InteractionResult.PASS;
 
+        // Keep one active encounter in the immediate area; a second summon cannot stack bosses.
         if (!serverLevel.getEntitiesOfClass(StrangerEntity.class,
                 serverPlayer.getBoundingBox().inflate(256.0D), StrangerEntity::isAlive).isEmpty()) {
-            serverPlayer.displayClientMessage(Component.literal("The reflection is already occupied."), true);
+            serverPlayer.sendSystemMessage(Component.literal("The reflection is already occupied."), true);
             return InteractionResult.FAIL;
         }
 
@@ -67,6 +68,7 @@ public final class StrangerSummoningService {
             return InteractionResult.FAIL;
         }
 
+        // Consume both ordinary-glass blocks only after the boss successfully spawns.
         level.setBlock(base, Blocks.AIR.defaultBlockState(), 3);
         level.setBlock(base.above(), Blocks.AIR.defaultBlockState(), 3);
         return InteractionResult.SUCCESS;

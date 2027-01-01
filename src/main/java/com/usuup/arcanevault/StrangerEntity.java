@@ -9,7 +9,7 @@ import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
-import net.minecraft.world.entity.monster.Zombie;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -73,17 +73,17 @@ public final class StrangerEntity extends Zombie {
         double knockbackResistance = 0.65D;
         if (profile.rangedObservations() >= 8
                 && profile.rangedObservations() > profile.meleeObservations() * 1.25D) {
-            speed = 0.36D;
+            speed = 0.36D; // Close distance against a ranged-focused player.
         }
         if (profile.meleeObservations() >= 12
                 && profile.meleeObservations() > profile.rangedObservations()) {
-            damage = 11.0D;
+            damage = 11.0D; // Modest pressure increase against sustained melee.
         }
         if (profile.jumpObservations() >= 8) {
-            knockbackResistance = 0.80D;
+            knockbackResistance = 0.80D; // Reduce repeated jump knockback loops.
         }
         if (profile.parryObservations() >= 5) {
-            speed = Math.min(speed, 0.32D);
+            speed = Math.min(speed, 0.32D); // More deliberate approach after repeated parries.
         }
 
         if (getAttribute(Attributes.MOVEMENT_SPEED) != null) {
