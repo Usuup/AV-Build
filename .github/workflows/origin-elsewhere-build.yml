@@ -23,7 +23,7 @@ jobs:
       - name: Verify source provenance
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$UPSTREAM" = "633f88f46fe6dd20f851b49e316b4880421ab341"
+          test "$UPSTREAM" = "fad938f534d372a7d9f57c8053db5e928ba30002"
           test "$(sed -n 's/^mod_version=//p' gradle.properties)" = "1.0.0"
       - name: Set up Temurin Java 25
         uses: actions/setup-java@v4
@@ -62,7 +62,8 @@ jobs:
           echo '===== LevelStem constructors and members ====='
           javap -classpath "$MAPPED_JAR" -p -s net.minecraft.world.level.dimension.LevelStem
           echo '===== MinecraftServer.createLevels bytecode ====='
-          javap -classpath "$MAPPED_JAR" -p -c net.minecraft.server.MinecraftServer | awk 'index($0, "protected void createLevels();") { show=1 } show { print } show && index($0, "private static void setInitialSpawn(") { exit }'
+          javap -classpath "$MAPPED_JAR" -p -c net.minecraft.server.MinecraftServer > minecraft-server.javap.txt
+          grep -n -A180 -B3 'createLevels' minecraft-server.javap.txt || true
           echo '===== GameTestServer constructors and startup bytecode ====='
           javap -classpath "$MAPPED_JAR" -p -c net.minecraft.gametest.framework.GameTestServer | grep -n -A100 -B3 'GameTestServer(' || true
           echo '===== Build main JAR and verify custom datapack resources are packaged ====='
