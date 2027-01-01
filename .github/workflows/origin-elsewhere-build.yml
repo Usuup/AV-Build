@@ -1,0 +1,55 @@
+name: Build ArcaneVault-Origin Elsewhere Foundation
+
+on:
+  push:
+    branches:
+      - ci/origin-elsewhere-foundation
+
+permissions:
+  contents: read
+
+concurrency:
+  group: arcanevault-origin-elsewhere-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-gametests:
+    name: Elsewhere foundation — Build + Server GameTests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out AV-Build mirrored source
+        uses: actions/checkout@v4
+      - name: Verify source provenance
+        run: |
+          UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
+          test "$UPSTREAM" = "855966deb2e5aaa508855989e7d762196d39c7d6"
+          test "$(sed -n 's/^mod_version=//p' gradle.properties)" = "1.0.0"
+      - name: Set up Temurin Java 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+          cache-dependency-path: gradle.properties
+      - name: Set up Gradle 9.8.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.8.1'
+      - name: Build Origin and run server GameTests
+        shell: bash
+        run: |
+          set -o pipefail
+          gradle --no-daemon clean build --info 2>&1 | tee origin-build.log
+      - name: Upload Origin JARs, GameTest reports, and build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ArcaneVault-Origin-Elsewhere-${{ github.run_number }}
+          if-no-files-found: warn
+          path: |
+            build/libs/*.jar
+            build/reports/**
+            build/test-results/**
+            build/run/**
+            origin-build.log

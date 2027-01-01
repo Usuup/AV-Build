@@ -213,5 +213,6 @@
   "key.arcanevault.iaido": "Iaido",
   "key.categories.arcanevault.combat": "ArcaneVault: Combat",
   "enchantment.arcanevault.broadwork": "Broadwork",
-  "enchantment.arcanevault.magnetism": "Magnetism"
+  "enchantment.arcanevault.magnetism": "Magnetism",
+  "block.arcanevault.ruin": "Ruin"
 }
