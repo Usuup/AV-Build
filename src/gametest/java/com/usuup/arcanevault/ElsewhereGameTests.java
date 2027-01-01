@@ -15,10 +15,12 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.InteractionHand;
@@ -238,7 +240,16 @@ public final class ElsewhereGameTests implements CustomTestMethodInvoker {
                 "Bucket placement must record ownership just like ordinary block placement.");
         ownerPlayer.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BUCKET));
         ownerPlayer.teleportTo(destination, bucketPos.getX() + 0.5D, bucketPos.getY(),
-                bucketPos.getZ() - 2.5D, Set.of(), 0.0F, 30.0F, false);
+                bucketPos.getZ() - 2.5D, Set.of(), 0.0F, 24.0F, false);
+        ownerPlayer.setYRot(0.0F);
+        ownerPlayer.setXRot(24.0F);
+        helper.assertTrue(ownerPlayer.level().dimension().equals(ElsewhereContent.ELSEWHERE_KEY),
+                "The bucket test player must be inside Elsewhere.");
+        helper.assertTrue(ElsewhereProtectionService.mayBreak(ownerPlayer, bucketPos),
+                "The bucket owner must still have permission to collect their placed fluid.");
+        BlockHitResult pickupRay = Item.getPlayerPOVHitResult(destination, ownerPlayer, ClipContext.Fluid.SOURCE_ONLY);
+        helper.assertTrue(pickupRay.getType() == HitResult.Type.BLOCK && pickupRay.getBlockPos().equals(bucketPos),
+                "The bucket test player must be aiming at the owned source fluid.");
         InteractionResult pickupResult = ((BucketItem) Items.BUCKET).use(
                 destination, ownerPlayer, InteractionHand.MAIN_HAND);
         helper.assertTrue(pickupResult.consumesAction(),
