@@ -15,6 +15,7 @@ import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.levelgen.FlatLevelSource;
 
 public final class ElsewhereGameTests implements CustomTestMethodInvoker {
     @GameTest
@@ -83,6 +84,12 @@ public final class ElsewhereGameTests implements CustomTestMethodInvoker {
                 EnvironmentAttributes.NATURAL_MOB_SPAWNS.defaultValue());
         helper.assertTrue(!naturalSpawns.getMobsToSpawn(MobCategory.MONSTER).unwrap().isEmpty(),
                 "The selected vanilla Basalt Deltas biome must retain its original monster spawn table.");
+        helper.assertTrue(destination.getChunkSource().getGenerator() instanceof FlatLevelSource,
+                "Elsewhere must use the dedicated empty flat generator, not Nether terrain generation.");
+        if (destination.getChunkSource().getGenerator() instanceof FlatLevelSource flatGenerator) {
+            helper.assertTrue(flatGenerator.settings().structureOverrides().isEmpty(),
+                    "Elsewhere must not independently generate Nether Fortresses or other structures.");
+        }
         helper.assertTrue(ElsewhereContent.shouldSuppressNaturalSpawning(destination),
                 "Natural spawn suppression must apply to Elsewhere.");
         helper.assertTrue(!ElsewhereContent.shouldSuppressNaturalSpawning(source),
