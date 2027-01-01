@@ -38,6 +38,7 @@ public final class SmartMineSelectorService {
 
     private static final Map<UUID, Boolean> ENABLED = new HashMap<>();
     private static final Map<UUID, PendingTrigger> PENDING = new HashMap<>();
+    private static final Map<UUID, MiningJob> JOBS = new HashMap<>();
     private static boolean registered;
 
     private record PendingTrigger(BlockPos pos, Block block, ItemStack tool) {}
@@ -49,6 +50,7 @@ public final class SmartMineSelectorService {
         final ItemStack tool;
         final ArrayDeque<BlockPos> frontier = new ArrayDeque<>();
         final LongOpenHashSet visited = new LongOpenHashSet();
+        BlockPos activeBlock;
         int scanned;
         int processed = 1; // The vanilla-triggered center block already broke.
 
@@ -84,6 +86,7 @@ public final class SmartMineSelectorService {
         UUID id = player.getUUID();
         ENABLED.put(id, false);
         PENDING.remove(id);
+        JOBS.remove(id);
         syncState(player);
     }
 
@@ -175,6 +178,7 @@ public final class SmartMineSelectorService {
         MiningJob job = new MiningJob(player.level(), pos, pending.block(), tool);
         enqueueNeighbors(job, pos);
         if (!job.frontier.isEmpty()) {
+            JOBS.put(id, job);
             // SMS is intentionally immediate: process the whole connected cluster
             // in this same server action instead of animating one block per tick.
             processJob(player, job);
@@ -241,6 +245,7 @@ public final class SmartMineSelectorService {
     }
 
     private static void finishJob(ServerPlayer player, MiningJob job, String message) {
+        JOBS.remove(player.getUUID(), job);
         BlockBreakingToolDurability.finishJob(player);
         player.sendSystemMessage(Component.literal(message), true);
     }
@@ -335,7 +340,9 @@ public final class SmartMineSelectorService {
     }
 
     public static void processJobForGameTest(ServerPlayer player) {
-        processJob(player);
+        if (player == null) return;
+        MiningJob job = JOBS.get(player.getUUID());
+        if (job != null) processJob(player, job);
     }
 
     public static boolean matchesToolForGameTest(ServerPlayer player, BlockState state, ItemStack tool) {
