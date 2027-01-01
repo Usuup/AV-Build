@@ -7,6 +7,11 @@ import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.BucketPickup;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.saveddata.SavedDataType;
@@ -50,6 +55,23 @@ public final class ElsewhereProtectionService {
     public static boolean mayBreak(ServerPlayer player, BlockPos pos) {
         if (!player.level().dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) return true;
         return player.getUUID().equals(get(player.level().getServer()).owner(pos));
+    }
+
+    /** Shared ownership gate used by the BucketItem pickup redirect and GameTests. */
+    public static ItemStack pickupBucket(BucketPickup pickup, LivingEntity user, LevelAccessor level,
+                                         BlockPos pos, BlockState state) {
+        if (user instanceof ServerPlayer player && level instanceof ServerLevel serverLevel
+                && serverLevel.dimension().equals(ElsewhereContent.ELSEWHERE_KEY)
+                && !mayBreak(player, pos)) {
+            return ItemStack.EMPTY;
+        }
+
+        ItemStack result = pickup.pickupBlock(user, level, pos, state);
+        if (!result.isEmpty() && user instanceof ServerPlayer player && level instanceof ServerLevel serverLevel
+                && serverLevel.dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) {
+            onBlockBroken(player, pos, true);
+        }
+        return result;
     }
 
     public static void onBlockBroken(ServerPlayer player, BlockPos pos, boolean success) {

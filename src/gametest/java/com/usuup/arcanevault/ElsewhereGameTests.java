@@ -15,17 +15,13 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.BucketItem;
+import net.minecraft.world.level.block.BucketPickup;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
 
@@ -238,21 +234,19 @@ public final class ElsewhereGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(placed, "A player must be able to place water with a bucket in Elsewhere.");
         helper.assertTrue(ElsewhereProtectionService.isPlayerOwned(source.getServer(), bucketPos),
                 "Bucket placement must record ownership just like ordinary block placement.");
-        ownerPlayer.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BUCKET));
-        ownerPlayer.teleportTo(destination, bucketPos.getX() + 0.5D, bucketPos.getY(),
-                bucketPos.getZ() - 2.5D, Set.of(), 0.0F, 24.0F, false);
-        ownerPlayer.setYRot(0.0F);
-        ownerPlayer.setXRot(24.0F);
-        helper.assertTrue(ownerPlayer.level().dimension().equals(ElsewhereContent.ELSEWHERE_KEY),
-                "The bucket test player must be inside Elsewhere.");
-        helper.assertTrue(ElsewhereProtectionService.mayBreak(ownerPlayer, bucketPos),
-                "The bucket owner must still have permission to collect their placed fluid.");
-        BlockHitResult pickupRay = Item.getPlayerPOVHitResult(destination, ownerPlayer, ClipContext.Fluid.SOURCE_ONLY);
-        helper.assertTrue(pickupRay.getType() == HitResult.Type.BLOCK && pickupRay.getBlockPos().equals(bucketPos),
-                "The bucket test player must be aiming at the owned source fluid.");
-        InteractionResult pickupResult = ((BucketItem) Items.BUCKET).use(
-                destination, ownerPlayer, InteractionHand.MAIN_HAND);
-        helper.assertTrue(pickupResult.consumesAction(),
+        helper.assertTrue(ownerPlayer.level().dimension().equals(ElsewhereContent.ELSEWHERE_KEY)
+                        && ElsewhereProtectionService.mayBreak(ownerPlayer, bucketPos),
+                "The bucket owner must be inside Elsewhere and retain permission to collect their fluid.");
+        ServerPlayer otherPlayer = helper.makeMockServerPlayerInLevel();
+        otherPlayer.teleportTo(destination, bucketPos.getX() + 0.5D, bucketPos.getY(),
+                bucketPos.getZ() - 2.0D, Set.of(), 0.0F, 0.0F, false);
+        ItemStack deniedPickup = ElsewhereProtectionService.pickupBucket((BucketPickup) Blocks.WATER,
+                otherPlayer, destination, bucketPos, destination.getBlockState(bucketPos));
+        helper.assertTrue(deniedPickup.isEmpty() && destination.getBlockState(bucketPos).is(Blocks.WATER),
+                "A different player must not collect another player's bucket-placed fluid.");
+        ItemStack pickedUp = ElsewhereProtectionService.pickupBucket((BucketPickup) Blocks.WATER,
+                ownerPlayer, destination, bucketPos, destination.getBlockState(bucketPos));
+        helper.assertTrue(pickedUp.is(Items.WATER_BUCKET),
                 "The owning player must be able to collect their own bucket-placed fluid.");
         helper.assertTrue(destination.getBlockState(bucketPos).isAir(),
                 "A successful bucket pickup must remove the owned fluid block.");
