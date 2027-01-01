@@ -1,7 +1,6 @@
 package com.usuup.arcanevault;
 
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
@@ -11,7 +10,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
-import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -34,14 +32,12 @@ import java.util.UUID;
 public final class SmartMineSelectorService {
     public static final TagKey<Block> SMART_MINE_SELECTOR_BLOCKS = TagKey.create(
             Registries.BLOCK, Identifier.fromNamespaceAndPath(ArcaneVault.MOD_ID, "smart_mine_selector_blocks"));
-    public static final int MAX_BLOCKS_PER_TICK = 32;
     public static final int MAX_BLOCKS_PER_ACTION = 512;
     private static final int MAX_SCANNED_POSITIONS_PER_ACTION = 16_384;
     private static final int MAX_FRONTIER_SIZE = 16_384;
 
     private static final Map<UUID, Boolean> ENABLED = new HashMap<>();
     private static final Map<UUID, PendingTrigger> PENDING = new HashMap<>();
-    private static final Map<UUID, MiningJob> JOBS = new HashMap<>();
     private static boolean registered;
 
     private record PendingTrigger(BlockPos pos, Block block, ItemStack tool) {}
@@ -54,10 +50,7 @@ public final class SmartMineSelectorService {
         final ArrayDeque<BlockPos> frontier = new ArrayDeque<>();
         final LongOpenHashSet visited = new LongOpenHashSet();
         int scanned;
-        int processed;
-        BlockPos activeBlock;
-        float breakProgress;
-        int breakStage = -1;
+        int processed = 1; // The vanilla-triggered center block already broke.
 
         MiningJob(ServerLevel level, BlockPos origin, Block block, ItemStack tool) {
             this.level = level;
@@ -85,14 +78,12 @@ public final class SmartMineSelectorService {
                 PlayerPlacedBlockData.get(serverLevel).remove(pos);
             }
         });
-        ServerTickEvents.END_SERVER_TICK.register(SmartMineSelectorService::tick);
     }
 
     public static void onJoin(ServerPlayer player) {
         UUID id = player.getUUID();
         ENABLED.put(id, false);
         PENDING.remove(id);
-        JOBS.remove(id);
         syncState(player);
     }
 
@@ -184,8 +175,9 @@ public final class SmartMineSelectorService {
         MiningJob job = new MiningJob(player.level(), pos, pending.block(), tool);
         enqueueNeighbors(job, pos);
         if (!job.frontier.isEmpty()) {
-            JOBS.put(id, job);
-            player.sendSystemMessage(Component.literal("SMS: connected blocks queued"), true);
+            // SMS is intentionally immediate: process the whole connected cluster
+            // in this same server action instead of animating one block per tick.
+            processJob(player, job);
         }
     }
 
@@ -205,105 +197,50 @@ public final class SmartMineSelectorService {
         }
     }
 
-    private static void tick(MinecraftServer server) {
-        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
-            processJob(player);
-        }
-    }
-
-    private static void processJob(ServerPlayer player) {
-        if (player == null) return;
-        UUID id = player.getUUID();
-        MiningJob job = JOBS.get(id);
-        if (job == null) return;
-
+    private static void processJob(ServerPlayer player, MiningJob job) {
+        if (player == null || job == null) return;
         if (!player.isAlive() || player.level() != job.level || !isEnabled(player)
-                || !isUnlocked(player) || !BlockBreakingToolDurability.isActiveMainHandTool(player, job.tool)
-                || !BlockBreakingToolDurability.hasDurabilityForAnotherBlock(player.getMainHandItem())) {
+                || !isUnlocked(player) || !BlockBreakingToolDurability.isActiveMainHandTool(player, job.tool)) {
             finishJob(player, job, "SMS stopped");
             return;
         }
 
-        if (job.activeBlock == null) {
-            while (!job.frontier.isEmpty()) {
-                if (job.processed >= MAX_BLOCKS_PER_ACTION
-                        || job.scanned >= MAX_SCANNED_POSITIONS_PER_ACTION) {
-                    finishJob(player, job, "SMS limit reached (" + job.processed + " blocks)");
-                    return;
-                }
-                BlockPos candidate = job.frontier.removeFirst();
-                if (!job.level.hasChunkAt(candidate)) continue;
-                BlockState candidateState = job.level.getBlockState(candidate);
-                if (candidateState.getBlock() != job.block
-                        || !matchesTool(player, candidateState, player.getMainHandItem())) continue;
-                job.activeBlock = candidate.immutable();
-                job.breakProgress = 0.0F;
-                job.breakStage = -1;
-                break;
+        while (!job.frontier.isEmpty()) {
+            if (job.processed >= MAX_BLOCKS_PER_ACTION
+                    || job.scanned >= MAX_SCANNED_POSITIONS_PER_ACTION) {
+                finishJob(player, job, "SMS limit reached (" + job.processed + " blocks)");
+                return;
             }
-        }
+            if (!BlockBreakingToolDurability.hasDurabilityForAnotherBlock(player.getMainHandItem())) {
+                finishJob(player, job, "SMS stopped: durability protected");
+                return;
+            }
 
-        if (job.activeBlock == null) {
-            finishJob(player, job, "SMS complete: " + job.processed + " blocks");
-            return;
-        }
+            BlockPos pos = job.frontier.removeFirst();
+            if (!job.level.hasChunkAt(pos)) continue;
+            BlockState state = job.level.getBlockState(pos);
+            ItemStack activeTool = player.getMainHandItem();
+            if (state.getBlock() != job.block
+                    || !matchesTool(player, state, activeTool)
+                    || !player.hasCorrectToolForDrops(state)) continue;
 
-        BlockPos pos = job.activeBlock;
-        BlockState state = job.level.getBlockState(pos);
-        if (state.getBlock() != job.block || !matchesTool(player, state, player.getMainHandItem())) {
-            job.level.destroyBlockProgress(player.getId(), pos, -1);
-            job.activeBlock = null;
-            job.breakProgress = 0.0F;
-            job.breakStage = -1;
-            return;
-        }
+            BlockEntity blockEntity = job.level.getBlockEntity(pos);
+            List<ItemStack> drops = Block.getDrops(state, job.level, pos, blockEntity, player, job.tool.copy());
+            if (!job.level.destroyBlock(pos, false)) continue;
+            spawnDrops(job.level, job.origin, drops);
+            state.spawnAfterBreak(job.level, pos, job.tool.copy(), true);
+            job.processed++;
 
-        float perTickProgress = state.getDestroyProgress(player, job.level, pos);
-        if (!(perTickProgress > 0.0F) || !Float.isFinite(perTickProgress)) {
-            job.level.destroyBlockProgress(player.getId(), pos, -1);
-            job.activeBlock = null;
-            job.breakProgress = 0.0F;
-            job.breakStage = -1;
-            return;
-        }
-
-        job.breakProgress += perTickProgress;
-        int stage = Math.min(9, (int) (job.breakProgress * 10.0F));
-        if (stage != job.breakStage) {
-            job.level.destroyBlockProgress(player.getId(), pos, stage);
-            job.breakStage = stage;
-        }
-        if (job.breakProgress < 1.0F) return;
-
-        job.level.destroyBlockProgress(player.getId(), pos, -1);
-        job.activeBlock = null;
-        job.breakProgress = 0.0F;
-        job.breakStage = -1;
-
-        BlockEntity blockEntity = job.level.getBlockEntity(pos);
-        List<ItemStack> drops = Block.getDrops(state, job.level, pos, blockEntity, player, job.tool.copy());
-        if (!job.level.destroyBlock(pos, false)) return;
-        spawnDrops(job.level, job.origin, drops);
-        state.spawnAfterBreak(job.level, pos, job.tool.copy(), true);
-        job.processed++;
-
-        if (!BlockBreakingToolDurability.damageAfterBlock(job.level, player, job.tool, 1)) {
-            finishJob(player, job, "SMS stopped: final durability protected");
-            return;
-        }
-        enqueueNeighbors(job, pos);
-
-        if (job.frontier.isEmpty()) {
-            finishJob(player, job, "SMS complete: " + job.processed + " blocks");
-        } else if (job.processed >= MAX_BLOCKS_PER_ACTION
-                || job.scanned >= MAX_SCANNED_POSITIONS_PER_ACTION) {
-            finishJob(player, job, "SMS limit reached (" + job.processed + " blocks)");
-        }
+            if (!BlockBreakingToolDurability.damageAfterBlock(job.level, player, job.tool, 1)) {
+                finishJob(player, job, "SMS stopped: final durability protected");
+                return;
+            }
+            enqueueNeighbors(job, pos);
+            }
+        finishJob(player, job, "SMS complete: " + job.processed + " blocks");
     }
 
     private static void finishJob(ServerPlayer player, MiningJob job, String message) {
-        JOBS.remove(player.getUUID(), job);
-        if (job.activeBlock != null) job.level.destroyBlockProgress(player.getId(), job.activeBlock, -1);
         BlockBreakingToolDurability.finishJob(player);
         player.sendSystemMessage(Component.literal(message), true);
     }
@@ -412,6 +349,5 @@ public final class SmartMineSelectorService {
     public static void clearForGameTest(ServerPlayer player) {
         ENABLED.remove(player.getUUID());
         PENDING.remove(player.getUUID());
-        JOBS.remove(player.getUUID());
     }
 }
