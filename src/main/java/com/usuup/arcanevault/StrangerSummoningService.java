@@ -50,7 +50,7 @@ public final class StrangerSummoningService {
         if (!serverLevel.getBlockState(spawnBlock).isAir()
                 || !serverLevel.getBlockState(spawnBlock.above()).isAir()
                 || !serverLevel.getBlockState(spawnBlock.below()).isSolid()) {
-            serverPlayer.displayClientMessage(Component.literal("The reflection has no room to emerge."), true);
+            serverPlayer.sendSystemMessage(Component.literal("The reflection has no room to emerge."), true);
             return InteractionResult.FAIL;
         }
 
@@ -58,7 +58,9 @@ public final class StrangerSummoningService {
                 serverLevel, EntitySpawnReason.TRIGGERED);
         if (stranger == null) return InteractionResult.FAIL;
 
-        stranger.moveTo(spawnX, spawnY, spawnZ, serverPlayer.getYRot() + 180.0F, 0.0F);
+        stranger.setPos(spawnX, spawnY, spawnZ);
+        stranger.setYRot(serverPlayer.getYRot() + 180.0F);
+        stranger.setXRot(0.0F);
         stranger.captureEquipment(serverPlayer);
         stranger.setTarget(serverPlayer);
         stranger.setCustomName(Component.literal("The Stranger"));
