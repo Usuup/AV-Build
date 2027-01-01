@@ -1,4 +1,7 @@
 {
+  "block.arcanevault.ruin": "Ruin",
+  "item.arcanevault.ruin": "Ruin",
+
   "enchantment.arcanevault.thermal_glide": "Thermal Glide",
   "enchantment.arcanevault.tailwind": "Tailwind",
   "enchantment.arcanevault.quarry": "Quarry",
