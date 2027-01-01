@@ -84,6 +84,7 @@ jobs:
           grep -q 'dimension_datapack_registered id=arcanevault:elsewhere activation=ALWAYS_ENABLED' origin-build.log
           grep -q 'datapack_state elsewhere_available=true elsewhere_selected=true' origin-build.log
           grep -q 'dimension_registry_state level_stem_present=true server_level_present=true' origin-build.log
+          echo 'Verified Elsewhere is present in the active LevelStem registry and loaded as a ServerLevel.'
           echo 'Elsewhere datapack discovery and selection checks passed.'
           grep -q 'dimension_loaded .*available=true' origin-build.log
           grep -q 'biome_at_0_64_0=minecraft:basalt_deltas' origin-build.log
