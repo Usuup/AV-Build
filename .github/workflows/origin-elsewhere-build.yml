@@ -62,14 +62,15 @@ jobs:
           echo '===== LevelStem constructors and members ====='
           javap -classpath "$MAPPED_JAR" -p -s net.minecraft.world.level.dimension.LevelStem
           echo '===== MinecraftServer.createLevels bytecode ====='
-          javap -classpath "$MAPPED_JAR" -p -c net.minecraft.server.MinecraftServer | awk '/protected void createLevels\(\)/ { show=1 } show { print } show && /^  }/ { exit }'
+          javap -classpath "$MAPPED_JAR" -p -c net.minecraft.server.MinecraftServer | awk '/protected void createLevels\\(\\);/ { show=1; print; next } show && /^  (public|protected|private).*\\);$/ { exit } show { print }'
           echo '===== GameTestServer constructors and startup bytecode ====='
-          javap -classpath "$MAPPED_JAR" -p -c net.minecraft.gametest.framework.GameTestServer | awk '/GameTestServer\(/ { show=1 } show { print } show && /^  }/ { exit }'
+          javap -classpath "$MAPPED_JAR" -p -c net.minecraft.gametest.framework.GameTestServer | grep -n -A100 -B3 'GameTestServer(' || true
           echo '===== Build main JAR and verify custom datapack resources are packaged ====='
           gradle --no-daemon jar
           MAIN_JAR="$(find build/libs -maxdepth 1 -type f -name 'arcane-vault-1.0.0.jar' -print -quit)"
           test -n "$MAIN_JAR"
-          jar tf "$MAIN_JAR" | grep -E '^(pack\.mcmeta|data/arcanevault/dimension/elsewhere\.json|data/arcanevault/worldgen/biome/elsewhere_basalt\.json)$' || true
+          echo "MAIN_JAR=$MAIN_JAR"
+          jar tf "$MAIN_JAR" | grep -E '(pack\\.mcmeta|data/arcanevault/dimension/elsewhere\\.json|data/arcanevault/worldgen/biome/elsewhere_basalt\\.json)' || true
       - name: Build Origin and run Server GameTests
         shell: bash
         run: |
