@@ -23,7 +23,7 @@ public final class ElsewhereDiagnostics {
         ServerLevel level = server.getLevel(ElsewhereContent.ELSEWHERE_KEY);
         if (level == null) {
             ArcaneVault.LOGGER.warn("{} dimension_loaded registry_key={} available=false",
-                    LOG, ElsewhereContent.ELSEWHERE_KEY.location());
+                    LOG, ElsewhereContent.ELSEWHERE_KEY.toString());
             return;
         }
         logBiome("dimension_loaded", level, new BlockPos(0, 64, 0));
@@ -44,18 +44,18 @@ public final class ElsewhereDiagnostics {
     private static void logBiome(String event, ServerLevel level, BlockPos playerPos) {
         String playerBiome = biomeKey(level, playerPos);
         String originBiome = biomeKey(level, new BlockPos(0, 64, 0));
-        boolean matches = EXPECTED_BIOME.location().toString().equals(playerBiome)
-                && EXPECTED_BIOME.location().toString().equals(originBiome);
+        boolean matches = EXPECTED_BIOME.toString().toString().equals(playerBiome)
+                && EXPECTED_BIOME.toString().toString().equals(originBiome);
         ArcaneVault.LOGGER.info("{} {} dimension_key={} player_pos=({}, {}, {}) player_biome={} biome_at_0_64_0={} sesuai={}",
-                LOG, event, level.dimension().location(), playerPos.getX(), playerPos.getY(),
+                LOG, event, level.dimension().toString(), playerPos.getX(), playerPos.getY(),
                 playerPos.getZ(), playerBiome, originBiome, matches);
         if (!matches) {
             ArcaneVault.LOGGER.warn("{} biome_validation_failed dimension_key={} expected={} player_biome={} origin_biome={}",
-                    LOG, level.dimension().location(), EXPECTED_BIOME.location(), playerBiome, originBiome);
+                    LOG, level.dimension().toString(), EXPECTED_BIOME.toString(), playerBiome, originBiome);
         }
     }
 
     private static String biomeKey(ServerLevel level, BlockPos pos) {
-        return level.getBiome(pos).unwrapKey().map(key -> key.location().toString()).orElse("unregistered");
+        return level.getBiome(pos).unwrapKey().map(key -> key.toString().toString()).orElse("unregistered");
     }
 }

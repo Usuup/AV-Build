@@ -39,7 +39,7 @@ public final class ElsewhereReplicationService {
         ServerLevel elsewhere = server.getLevel(ElsewhereContent.ELSEWHERE_KEY);
         if (elsewhere == null) {
             ArcaneVault.LOGGER.warn("{} replication_trigger_failed reason=dimension_unavailable source_dimension={}",
-                    LOG, player.level().dimension().location());
+                    LOG, player.level().dimension().toString());
             player.sendSystemMessage(Component.literal("Elsewhere is unavailable on this server."), true);
             return;
         }
@@ -49,7 +49,7 @@ public final class ElsewhereReplicationService {
         int completed = saved.countCopiedInRegion(center.x(), center.z());
         int pending = 289 - completed;
         ArcaneVault.LOGGER.info("{} replication_trigger=portal center=({}, {}) dx=[-8..8] dz=[-8..8] target=289 pending={} completed={} source_dimension={}",
-                LOG, center.x(), center.z(), pending, completed, player.level().dimension().location());
+                LOG, center.x(), center.z(), pending, completed, player.level().dimension().toString());
 
         if (completed == 289) {
             teleportIntoElsewhere(player, elsewhere, ruinPos);
@@ -166,7 +166,7 @@ public final class ElsewhereReplicationService {
 
     private static String biomeAt(ServerLevel level, int chunkX, int chunkZ) {
         return level.getBiome(new BlockPos((chunkX << 4) + 8, 64, (chunkZ << 4) + 8))
-                .unwrapKey().map(key -> key.location().toString()).orElse("unregistered");
+                .unwrapKey().map(key -> key.toString().toString()).orElse("unregistered");
     }
 
     private static void finishJob(long key, CopyJob job, ElsewhereSavedData saved, String reason) {

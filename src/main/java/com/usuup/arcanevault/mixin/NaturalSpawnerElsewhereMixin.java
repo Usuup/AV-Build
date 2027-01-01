@@ -1,6 +1,7 @@
 package com.usuup.arcanevault.mixin;
 
 import com.usuup.arcanevault.ElsewhereContent;
+import com.usuup.arcanevault.ArcaneVault;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
@@ -29,7 +30,6 @@ public abstract class NaturalSpawnerElsewhereMixin {
     ) {
         if (level.dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) {
             ArcaneVault.LOGGER.info("[ArcaneVault/Elsewhere] natural_spawn_attempt entity_type=category_batch categories={} spawn_x={} spawn_z={} spawn_reason=NATURAL dibatalkan=true", categories, chunk.getPos().getMinBlockX() + 8, chunk.getPos().getMinBlockZ() + 8);
-            ArcaneVault.LOGGER.info("[ArcaneVault/Elsewhere] natural_spawn_attempt entity_type=worldgen_category_batch spawn_x={} spawn_y={} spawn_z={} spawn_reason=CHUNK_GENERATION dibatalkan=true", origin.getX(), origin.getY(), origin.getZ());
             ci.cancel();
         }
     }
@@ -43,6 +43,7 @@ public abstract class NaturalSpawnerElsewhereMixin {
             CallbackInfo ci
     ) {
         if (level.getLevel().dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) {
+            ArcaneVault.LOGGER.info("[ArcaneVault/Elsewhere] natural_spawn_attempt entity_type=category_batch spawn_x={} spawn_y={} spawn_z={} spawn_reason=CHUNK_GENERATION dibatalkan=true", origin.getX(), origin.getY(), origin.getZ());
             ci.cancel();
         }
     }
