@@ -73,7 +73,7 @@ public final class ElsewhereGameTests implements CustomTestMethodInvoker {
             return;
         }
         var biomeHolder = destination.getBiome(BlockPos.ZERO);
-        String biomeId = biomeHolder.unwrapKey().orElseThrow().toString();
+        String biomeId = biomeHolder.unwrapKey().orElseThrow().identifier().toString();
         helper.assertTrue("minecraft:basalt_deltas".equals(biomeId),
                 "Elsewhere must use the vanilla minecraft:basalt_deltas biome.");
 

@@ -8,7 +8,9 @@
 
 Elsewhere is one shared, separate Minecraft dimension accessed through Ruins discovered in the Overworld. It is not a conventional dungeon and should retain an intentionally unexplained, mysterious identity.
 
-The dimension uses the vanilla Nether biome **`minecraft:basalt_deltas`** for its biome identity, ambience, particles, fog, and music. It does not use the Nether dimension type or Nether terrain generator. The Elsewhere dimension uses an Overworld-compatible dimension type and a minimal flat generator only as an empty destination for replicated terrain.
+The dimension uses the vanilla Nether biome **`minecraft:basalt_deltas`** for its biome identity, ambience, particles, fog, and music. It does not use the Nether dimension type or Nether terrain generator. The dimension type is copied from the Overworld and its generator is an empty flat generator used only as a destination for replicated terrain.
+
+Elsewhere is inserted into each world's saved `WorldDimensions` map during world loading. This is intentional: adding a dimension JSON to a datapack alone does not append a new `LevelStem` to dimensions already persisted in an existing world's `level.dat`. The dimension mixin reuses the registered vanilla Basalt Deltas biome holder from the Nether dimension's biome source, so no custom biome definition or world-preset selection is required.
 
 ## Ruin Block
 
