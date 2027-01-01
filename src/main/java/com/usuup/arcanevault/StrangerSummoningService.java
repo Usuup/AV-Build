@@ -12,29 +12,22 @@ import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 
 public final class StrangerSummoningService {
     private StrangerSummoningService() {}
-
-    public static void register() {
-        UseBlockCallback.EVENT.register(StrangerSummoningService::onUseBlock);
-    }
+    public static void register() { UseBlockCallback.EVENT.register(StrangerSummoningService::onUseBlock); }
 
     private static InteractionResult onUseBlock(Player player, Level level, InteractionHand hand, BlockHitResult hit) {
         if (hand != InteractionHand.MAIN_HAND || !(player instanceof ServerPlayer serverPlayer)
                 || !(level instanceof ServerLevel serverLevel)
-                || !serverLevel.dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) {
-            return InteractionResult.PASS;
-        }
+                || !serverLevel.dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) return InteractionResult.PASS;
 
         BlockPos clicked = hit.getBlockPos();
         BlockPos base = isGlassColumn(level, clicked) ? clicked
                 : isGlassColumn(level, clicked.below()) ? clicked.below() : null;
         if (base == null) return InteractionResult.PASS;
 
-        // Keep one active encounter in the immediate area; a second summon cannot stack bosses.
         if (!serverLevel.getEntitiesOfClass(StrangerEntity.class,
                 serverPlayer.getBoundingBox().inflate(256.0D), StrangerEntity::isAlive).isEmpty()) {
             serverPlayer.sendSystemMessage(Component.literal("The reflection is already occupied."), true);
@@ -43,10 +36,6 @@ public final class StrangerSummoningService {
 
         Direction outward = serverPlayer.getDirection();
         BlockPos spawnBlock = base.relative(outward, 1);
-        double spawnX = spawnBlock.getX() + 0.5D;
-        double spawnY = spawnBlock.getY();
-        double spawnZ = spawnBlock.getZ() + 0.5D;
-
         if (!serverLevel.getBlockState(spawnBlock).isAir()
                 || !serverLevel.getBlockState(spawnBlock.above()).isAir()
                 || !serverLevel.getBlockState(spawnBlock.below()).isSolid()) {
@@ -54,23 +43,19 @@ public final class StrangerSummoningService {
             return InteractionResult.FAIL;
         }
 
-        StrangerEntity stranger = StrangerBossContent.THE_STRANGER.create(
-                serverLevel, EntitySpawnReason.TRIGGERED);
+        StrangerEntity stranger = StrangerBossContent.THE_STRANGER.create(serverLevel, EntitySpawnReason.TRIGGERED);
         if (stranger == null) return InteractionResult.FAIL;
-
-        stranger.setPos(spawnX, spawnY, spawnZ);
-        stranger.setYRot(serverPlayer.getYRot() + 180.0F);
+        stranger.setPos(spawnBlock.getX()+0.5D, spawnBlock.getY(), spawnBlock.getZ()+0.5D);
+        stranger.setYRot(serverPlayer.getYRot()+180.0F);
         stranger.setXRot(0.0F);
-        stranger.captureEquipment(serverPlayer);
+        stranger.setSummonerId(serverPlayer.getUUID());
+        stranger.captureCombatSnapshot(serverPlayer);
         stranger.setTarget(serverPlayer);
         stranger.setCustomName(Component.literal("The Stranger"));
         stranger.setCustomNameVisible(true);
+        if (!serverLevel.addFreshEntity(stranger)) return InteractionResult.FAIL;
 
-        if (!serverLevel.addFreshEntity(stranger)) {
-            return InteractionResult.FAIL;
-        }
-
-        // Consume both ordinary-glass blocks only after the boss successfully spawns.
+        stranger.playSummonEffect(serverLevel, base);
         ElsewhereProtectionService.onSystemBlockRemoved(serverLevel, base);
         ElsewhereProtectionService.onSystemBlockRemoved(serverLevel, base.above());
         level.setBlock(base, Blocks.AIR.defaultBlockState(), 3);

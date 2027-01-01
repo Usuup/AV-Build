@@ -2,20 +2,11 @@ package com.usuup.arcanevault;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.EntityRenderers;
-import net.minecraft.client.renderer.entity.ZombieRenderer;
-import net.minecraft.core.registries.BuiltInRegistries;
 
 public final class ArcaneVaultClient implements ClientModInitializer {
-    @Override
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    public void onInitializeClient() {
-        EntityRendererProvider<StrangerEntity> strangerRenderer =
-                context -> (EntityRenderer) new ZombieRenderer(context);
-        EntityRenderers.register(StrangerBossContent.THE_STRANGER, strangerRenderer);
-
+    @Override public void onInitializeClient() {
+        EntityRenderers.register(StrangerBossContent.THE_STRANGER, StrangerRenderer::new);
         ParryParticleClient.register();
         GroundItemClumpClientNetworking.register();
         GroundItemClumpRenderer.register();

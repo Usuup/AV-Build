@@ -24,7 +24,7 @@ jobs:
       - name: Verify source provenance
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$UPSTREAM" = "6d7d948e3aa3fe0a405f8934b077b0af7294f0fa"
+          test "$UPSTREAM" = "fd7c7bb398b36efe0d056532406a3ccd94f911f1"
           test "$(sed -n 's/^mod_version=//p' gradle.properties)" = "1.0.0"
       - name: Set up Temurin Java 25
         uses: actions/setup-java@v4
@@ -79,12 +79,12 @@ jobs:
         run: |
           set -o pipefail
           gradle --no-daemon clean build --info 2>&1 | tee origin-build.log
-          grep -q 'All 94 required tests passed' origin-build.log
+          grep -q 'All 96 required tests passed' origin-build.log
           grep -q 'dimension_stem_injected id=arcanevault:elsewhere biome=minecraft:basalt_deltas generator=empty_flat' origin-build.log
           grep -q 'dimension_registry_state level_stem_present=true server_level_present=true' origin-build.log
           grep -q 'dimension_loaded .*sesuai=true' origin-build.log
           grep -Fq 'biome_at_0_64_0=minecraft:basalt_deltas' origin-build.log
-          echo 'Verified 94/94 GameTests, injected Elsewhere LevelStem, server level, and vanilla Basalt Deltas biome.'
+          echo 'Verified 96/96 GameTests, injected Elsewhere LevelStem, server level, and vanilla Basalt Deltas biome.'
           echo 'All Elsewhere dimension and The Stranger build smoke assertions passed.'
           echo 'Build validation complete.'
       - name: Upload Origin JARs, GameTest reports, and build log
