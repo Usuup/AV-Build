@@ -35,8 +35,7 @@ public final class ElsewhereGameTests implements CustomTestMethodInvoker {
         var sheepType = BuiltInRegistries.ENTITY_TYPE.getValue(Identifier.fromNamespaceAndPath("minecraft", "sheep"));
         var sheep = sheepType.create(source, null, grassPos, EntitySpawnReason.COMMAND, false, false);
         if (sheep != null) {
-            sheep.moveTo(grassPos.getX() + 0.5D, grassPos.getY() + 1.0D, grassPos.getZ() + 0.5D,
-                    0.0F, 0.0F);
+            sheep.setPos(grassPos.getX() + 0.5D, grassPos.getY() + 1.0D, grassPos.getZ() + 0.5D);
             source.addFreshEntity(sheep);
         }
 
