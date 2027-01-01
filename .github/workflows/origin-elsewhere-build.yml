@@ -81,6 +81,7 @@ jobs:
           set -o pipefail
           gradle --no-daemon clean build --info 2>&1 | tee origin-build.log
           grep -q 'dimension_datapack_registered id=arcanevault:elsewhere activation=ALWAYS_ENABLED' origin-build.log
+          grep -q 'datapack_state elsewhere_available=true elsewhere_selected=true' origin-build.log
           grep -q 'dimension_loaded .*available=true' origin-build.log
           grep -q 'biome_at_0_64_0=minecraft:basalt_deltas' origin-build.log
       - name: Upload Origin JARs, GameTest reports, and build log

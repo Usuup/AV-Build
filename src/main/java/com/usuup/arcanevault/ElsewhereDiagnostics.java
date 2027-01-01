@@ -20,6 +20,14 @@ public final class ElsewhereDiagnostics {
     private ElsewhereDiagnostics() {}
 
     public static void onDimensionLoaded(MinecraftServer server) {
+        var packRepository = server.getPackRepository();
+        var availablePacks = packRepository.getAvailableIds();
+        var selectedPacks = packRepository.getSelectedIds();
+        boolean elsewherePackAvailable = availablePacks.stream().anyMatch(id -> id.contains("elsewhere"));
+        boolean elsewherePackSelected = selectedPacks.stream().anyMatch(id -> id.contains("elsewhere"));
+        ArcaneVault.LOGGER.info("{} datapack_state elsewhere_available={} elsewhere_selected={} available_ids={} selected_ids={}",
+                LOG, elsewherePackAvailable, elsewherePackSelected, availablePacks, selectedPacks);
+
         ServerLevel level = server.getLevel(ElsewhereContent.ELSEWHERE_KEY);
         if (level == null) {
             ArcaneVault.LOGGER.warn("{} dimension_loaded registry_key={} available=false",
