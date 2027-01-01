@@ -70,6 +70,11 @@ public final class ElsewhereDeltaSavedData extends SavedData {
         if (pendingPositions.remove(packedPos)) setDirty();
     }
 
+    /** Moves unavailable work to the tail so loaded chunks cannot be starved. */
+    public void rotate(long packedPos) {
+        if (pendingPositions.remove(packedPos)) pendingPositions.add(packedPos);
+    }
+
     public List<Long> encode() {
         return new ArrayList<>(pendingPositions);
     }

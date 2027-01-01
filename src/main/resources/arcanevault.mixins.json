@@ -19,6 +19,7 @@
     "ServerPlayerGameModeDestroyBlockMixin",
     "ElsewhereBlockPlacementMixin",
     "ElsewhereBucketPlacementMixin",
+    "ElsewhereBucketPickupMixin",
     "ElsewhereDeltaSyncMixin",
     "NaturalSpawnerElsewhereMixin",
     "WorldDimensionsElsewhereMixin"

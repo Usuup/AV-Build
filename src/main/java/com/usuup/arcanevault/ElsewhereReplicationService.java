@@ -79,6 +79,17 @@ public final class ElsewhereReplicationService {
         ElsewhereDeltaSavedData.get(server).enqueue(pos.immutable());
     }
 
+    /** Reconcile an owned Elsewhere block with the latest source state after its removal. */
+    public static void onElsewherePlayerBlockRemoved(ServerLevel elsewhere, BlockPos pos) {
+        if (!elsewhere.dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) return;
+        MinecraftServer server = elsewhere.getServer();
+        if (server == null) return;
+        int chunkX = pos.getX() >> 4;
+        int chunkZ = pos.getZ() >> 4;
+        if (!ElsewhereSavedData.get(server).isCopied(chunkX, chunkZ)) return;
+        ElsewhereDeltaSavedData.get(server).enqueue(pos.immutable());
+    }
+
     private static void tick(MinecraftServer server) {
         processPendingDeltaSync(server);
         if (JOBS.isEmpty()) return;
@@ -149,12 +160,18 @@ public final class ElsewhereReplicationService {
             LevelChunk destinationChunk = (LevelChunk) elsewhere.getChunkSource().getChunk(
                     chunkX, chunkZ, ChunkStatus.FULL, false
             );
-            if (destinationChunk == null) continue;
+            if (destinationChunk == null) {
+                deltas.rotate(packed);
+                continue;
+            }
 
             LevelChunk sourceChunk = (LevelChunk) server.overworld().getChunkSource().getChunk(
                     chunkX, chunkZ, ChunkStatus.FULL, true
             );
-            if (sourceChunk == null) continue;
+            if (sourceChunk == null) {
+                deltas.rotate(packed);
+                continue;
+            }
 
             for (long chunkPosition : deltas.pendingPositionsInChunk(
                     chunkX, chunkZ, DELTA_BLOCKS_PER_CHUNK_TICK)) {

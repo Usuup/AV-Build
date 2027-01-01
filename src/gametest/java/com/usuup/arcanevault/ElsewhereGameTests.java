@@ -2,12 +2,14 @@ package com.usuup.arcanevault;
 
 import java.lang.reflect.Method;
 import java.util.UUID;
+import java.util.Set;
 
 import net.fabricmc.fabric.api.gametest.v1.CustomTestMethodInvoker;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -17,7 +19,11 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.Container;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.level.levelgen.FlatLevelSource;
 
@@ -208,12 +214,42 @@ public final class ElsewhereGameTests implements CustomTestMethodInvoker {
 
         BlockPos playerBuildPos = copiedPos.above();
         destination.setBlock(playerBuildPos, Blocks.DIAMOND_BLOCK.defaultBlockState(), 3);
-        ElsewhereProtectionService.recordOwner(source.getServer(), playerBuildPos,
-                UUID.fromString("4d7b35d4-6c8e-4d6e-a0c4-5c1c68f18b72"));
+        ServerPlayer ownerPlayer = helper.makeMockServerPlayerInLevel();
+        ownerPlayer.teleportTo(destination, playerBuildPos.getX() + 0.5D, playerBuildPos.getY(),
+                playerBuildPos.getZ() + 0.5D, Set.of(), 0.0F, 0.0F, false);
+        ElsewhereProtectionService.onBlockPlaced(ownerPlayer, destination, playerBuildPos);
         source.setBlock(playerBuildPos, Blocks.GOLD_BLOCK.defaultBlockState(), 3);
         ElsewhereReplicationService.processPendingDeltaSync(source.getServer());
         helper.assertTrue(destination.getBlockState(playerBuildPos).is(Blocks.DIAMOND_BLOCK),
                 "Overworld deltas must never overwrite a player-owned Elsewhere block.");
+
+        destination.setBlock(playerBuildPos, Blocks.AIR.defaultBlockState(), 3);
+        ElsewhereProtectionService.onBlockBroken(ownerPlayer, playerBuildPos, true);
+        helper.assertTrue(ElsewhereDeltaSavedData.get(source.getServer()).contains(playerBuildPos),
+                "Removing an Elsewhere player build must schedule a reconciliation delta.");
+        ElsewhereReplicationService.processPendingDeltaSync(source.getServer());
+        helper.assertTrue(destination.getBlockState(playerBuildPos).is(Blocks.GOLD_BLOCK),
+                "After the player removes their build, Elsewhere must reveal the latest Overworld state.");
+
+        BlockPos bucketPos = playerBuildPos.east();
+        boolean placed = ((BucketItem) Items.WATER_BUCKET).emptyContents(ownerPlayer, destination, bucketPos, null);
+        helper.assertTrue(placed, "A player must be able to place water with a bucket in Elsewhere.");
+        helper.assertTrue(ElsewhereProtectionService.isPlayerOwned(source.getServer(), bucketPos),
+                "Bucket placement must record ownership just like ordinary block placement.");
+        ownerPlayer.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BUCKET));
+        ownerPlayer.teleportTo(destination, bucketPos.getX() + 0.5D, bucketPos.getY(),
+                bucketPos.getZ() - 2.5D, Set.of(), 0.0F, 30.0F, false);
+        InteractionResult pickupResult = ((BucketItem) Items.BUCKET).use(
+                destination, ownerPlayer, InteractionHand.MAIN_HAND);
+        helper.assertTrue(pickupResult.consumesAction(),
+                "The owning player must be able to collect their own bucket-placed fluid.");
+        helper.assertTrue(destination.getBlockState(bucketPos).isAir(),
+                "A successful bucket pickup must remove the owned fluid block.");
+        helper.assertTrue(!ElsewhereProtectionService.isPlayerOwned(source.getServer(), bucketPos),
+                "Bucket pickup must release fluid ownership.");
+        ElsewhereReplicationService.processPendingDeltaSync(source.getServer());
+        helper.assertTrue(destination.getBlockState(bucketPos).isAir(),
+                "Bucket pickup must reconcile the position with its current Overworld state.");
         helper.succeed();
     }
 

@@ -53,8 +53,10 @@ public final class ElsewhereProtectionService {
     }
 
     public static void onBlockBroken(ServerPlayer player, BlockPos pos, boolean success) {
-        if (success && player.level().dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) {
-            get(player.level().getServer()).removeOwner(pos, player.getUUID());
+        if (success && player.level().dimension().equals(ElsewhereContent.ELSEWHERE_KEY)
+                && player.level() instanceof ServerLevel elsewhere
+                && get(elsewhere.getServer()).removeOwner(pos, player.getUUID())) {
+            ElsewhereReplicationService.onElsewherePlayerBlockRemoved(elsewhere, pos);
         }
     }
 
@@ -151,8 +153,10 @@ public final class ElsewhereProtectionService {
             if (!owner.equals(previous)) setDirty();
         }
 
-        public void removeOwner(BlockPos pos, UUID expectedOwner) {
-            if (blockOwners.remove(pos.asLong(), expectedOwner)) setDirty();
+        public boolean removeOwner(BlockPos pos, UUID expectedOwner) {
+            boolean removed = blockOwners.remove(pos.asLong(), expectedOwner);
+            if (removed) setDirty();
+            return removed;
         }
 
         public void clearOwner(BlockPos pos) {
