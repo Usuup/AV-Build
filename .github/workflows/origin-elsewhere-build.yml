@@ -85,6 +85,7 @@ jobs:
           grep -q 'dimension_loaded .*available=true' origin-build.log
           grep -Fq 'biome_at_0_64_0=minecraft:basalt_deltas' origin-build.log
           echo 'Verified 87/87 GameTests, injected Elsewhere LevelStem, server level, and vanilla Basalt Deltas biome.'
+          echo 'Build validation complete.'
       - name: Upload Origin JARs, GameTest reports, and build log
         if: always()
         uses: actions/upload-artifact@v4
