@@ -166,7 +166,7 @@ public final class ElsewhereReplicationService {
 
     private static String biomeAt(ServerLevel level, int chunkX, int chunkZ) {
         return level.getBiome(new BlockPos((chunkX << 4) + 8, 64, (chunkZ << 4) + 8))
-                .unwrapKey().map(key -> key.toString().toString()).orElse("unregistered");
+                .unwrapKey().map(key -> key.identifier().toString()).orElse("unregistered");
     }
 
     private static void finishJob(long key, CopyJob job, ElsewhereSavedData saved, String reason) {

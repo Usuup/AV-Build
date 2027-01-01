@@ -44,18 +44,18 @@ public final class ElsewhereDiagnostics {
     private static void logBiome(String event, ServerLevel level, BlockPos playerPos) {
         String playerBiome = biomeKey(level, playerPos);
         String originBiome = biomeKey(level, new BlockPos(0, 64, 0));
-        boolean matches = ElsewhereContent.BASALT_DELTAS_BIOME_KEY.toString().equals(playerBiome)
-                && ElsewhereContent.BASALT_DELTAS_BIOME_KEY.toString().equals(originBiome);
+        String expectedBiome = ElsewhereContent.BASALT_DELTAS_BIOME_KEY.identifier().toString();
+        boolean matches = expectedBiome.equals(playerBiome) && expectedBiome.equals(originBiome);
         ArcaneVault.LOGGER.info("{} {} dimension_key={} player_pos=({}, {}, {}) player_biome={} biome_at_0_64_0={} sesuai={}",
                 LOG, event, level.dimension().toString(), playerPos.getX(), playerPos.getY(),
                 playerPos.getZ(), playerBiome, originBiome, matches);
         if (!matches) {
             ArcaneVault.LOGGER.warn("{} biome_validation_failed dimension_key={} expected={} player_biome={} origin_biome={}",
-                    LOG, level.dimension().toString(), ElsewhereContent.BASALT_DELTAS_BIOME_KEY.toString(), playerBiome, originBiome);
+                    LOG, level.dimension().toString(), ElsewhereContent.BASALT_DELTAS_BIOME_KEY.identifier().toString(), playerBiome, originBiome);
         }
     }
 
     private static String biomeKey(ServerLevel level, BlockPos pos) {
-        return level.getBiome(pos).unwrapKey().map(key -> key.toString()).orElse("unregistered");
+        return level.getBiome(pos).unwrapKey().map(key -> key.identifier().toString()).orElse("unregistered");
     }
 }

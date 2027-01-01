@@ -24,7 +24,7 @@ jobs:
       - name: Verify source provenance
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$UPSTREAM" = "8dd781b8eeeca4f476b4923ab05bbf7a201b5c66"
+          test "$UPSTREAM" = "c526c342c9a6dbc158bca20dae6f740d9787a65d"
           test "$(sed -n 's/^mod_version=//p' gradle.properties)" = "1.0.0"
       - name: Set up Temurin Java 25
         uses: actions/setup-java@v4
@@ -79,14 +79,12 @@ jobs:
         run: |
           set -o pipefail
           gradle --no-daemon clean build --info 2>&1 | tee origin-build.log
+          grep -q 'All 87 required tests passed' origin-build.log
           grep -q 'dimension_stem_injected id=arcanevault:elsewhere biome=minecraft:basalt_deltas generator=empty_flat' origin-build.log
           grep -q 'dimension_registry_state level_stem_present=true server_level_present=true' origin-build.log
           grep -q 'dimension_loaded .*available=true' origin-build.log
-          grep -q 'biome_at_0_64_0=minecraft:basalt_deltas' origin-build.log
-          echo 'Verified Elsewhere LevelStem injection, server level, and vanilla Basalt Deltas biome.'
-          echo 'Elsewhere datapack discovery and selection checks passed.'
-          grep -q 'dimension_loaded .*available=true' origin-build.log
-          grep -q 'biome_at_0_64_0=minecraft:basalt_deltas' origin-build.log
+          grep -Fq 'biome_at_0_64_0=minecraft:basalt_deltas' origin-build.log
+          echo 'Verified 87/87 GameTests, injected Elsewhere LevelStem, server level, and vanilla Basalt Deltas biome.'
       - name: Upload Origin JARs, GameTest reports, and build log
         if: always()
         uses: actions/upload-artifact@v4
