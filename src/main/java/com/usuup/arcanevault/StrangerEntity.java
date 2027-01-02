@@ -354,7 +354,7 @@ public final class StrangerEntity extends Monster {
                 if (!hitThisResolve.add(player.getUUID())) continue;
                 if (player.hurtServer(level, anomalyDamageSource(), (float) StrangerRngController.RESOLVE_DAMAGE)) {
                     applyAnomalyEffect(player);
-                    level.sendParticles(ParticleTypes.FLASH, player.getX(), player.getY() + 0.8D, player.getZ(),
+                    level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 0.8D, player.getZ(),
                             1, 0.0D, 0.0D, 0.0D, 0.0D);
                 }
             }
