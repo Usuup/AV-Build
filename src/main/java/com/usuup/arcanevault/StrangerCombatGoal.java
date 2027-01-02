@@ -246,7 +246,7 @@ final class StrangerCombatGoal extends Goal {
             case ENVIRONMENTAL -> target.push(-away.x * 0.35D, 0.08D, -away.z * 0.35D);
             case ARMOR_PIERCING_MAGIC -> target.addEffect(
                     new MobEffectInstance(MobEffects.SLOWNESS,
-                            Math.max(1, Math.round(boss.rngConfig().statusDurationSeconds().roll(boss.nextRng()) * 20.0F)), 0), boss);
+                            (int) Math.max(1L, Math.round(boss.rngConfig().statusDurationSeconds().roll(boss.nextRng()) * 20.0D)), 0), boss);
         }
     }
 
