@@ -14,7 +14,7 @@ import java.util.random.RandomGenerator;
 public final class StrangerRngController {
     public static final Config DEFAULT = new Config(
             new Range(0.60D, 1.80D),       // body scale
-            new Range(0.20D, 0.95D),       // incoming damage multiplier
+            new Range(0.20D, 2.50D),       // incoming damage multiplier
             new Range(0.40D, 1.80D),       // outgoing damage multiplier
             new Range(2.0D, 4.5D),         // preferred attack distance
             new Range(1.75D, 3.25D),       // close attack reach
