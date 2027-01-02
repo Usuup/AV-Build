@@ -58,7 +58,7 @@ public final class SoulSandTrailManager {
             if (saved != null) saved.remainingTicks = DURATION_TICKS;
             return;
         }
-        if (current.isAir() || !current.isSolidRender(level, pos) || current.hasBlockEntity()
+        if (current.isAir() || !current.isSolidRender() || current.hasBlockEntity()
                 || current.is(Blocks.BEDROCK) || current.is(Blocks.END_PORTAL)
                 || current.is(Blocks.NETHER_PORTAL) || current.is(Blocks.END_GATEWAY)) return;
 
