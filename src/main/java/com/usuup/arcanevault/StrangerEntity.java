@@ -13,7 +13,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -213,7 +212,6 @@ public final class StrangerEntity extends Monster {
             getNavigation().stop();
             movementRefreshTicks++;
             if (attackCooldown <= 0 && hasLineOfSight(target)) {
-                swing(InteractionHand.MAIN_HAND, true);
                 target.hurtServer((ServerLevel) level(), damageSources().mobAttack(this),
                         (float) StrangerRngController.MELEE_DAMAGE);
                 attackCooldown = StrangerRngController.MELEE_COOLDOWN_TICKS;
