@@ -92,21 +92,34 @@ jobs:
         run: |
           set -euo pipefail
           python - <<'PY'
-          import zipfile
+          import struct, zipfile, zlib
           from pathlib import Path
-          from PIL import Image
+          signature = b"\\x89PNG\\r\\n\\x1a\\n"
           jar = Path("build/libs/arcane-vault-1.0.0.jar")
           with zipfile.ZipFile(jar) as archive:
               for frame in range(3):
                   name = f"assets/arcanevault/textures/particle/parry_{frame}.png"
-                  with archive.open(name) as stream:
-                      image = Image.open(stream)
-                      image.verify()
-                  with archive.open(name) as stream:
-                      image = Image.open(stream)
-                      assert image.size == (16, 16) and image.mode == "RGBA", (name, image.size, image.mode)
+                  data = archive.read(name)
+                  assert data.startswith(signature), f"{name}: invalid PNG signature"
+                  offset = 8
+                  width = height = color_type = bit_depth = None
+                  compressed = bytearray()
+                  while offset < len(data):
+                      length = struct.unpack(">I", data[offset:offset+4])[0]
+                      kind = data[offset+4:offset+8]
+                      payload = data[offset+8:offset+8+length]
+                      crc = struct.unpack(">I", data[offset+8+length:offset+12+length])[0]
+                      assert zlib.crc32(kind + payload) & 0xffffffff == crc, f"{name}: bad {kind!r} CRC"
+                      if kind == b"IHDR":
+                          width, height, bit_depth, color_type = struct.unpack(">IIBB", payload[:10])
+                      elif kind == b"IDAT":
+                          compressed.extend(payload)
+                      elif kind == b"IEND":
+                          break
+                      offset += length + 12
+                  assert (width, height, bit_depth, color_type) == (16, 16, 8, 6), (name, width, height, bit_depth, color_type)
+                  zlib.decompress(bytes(compressed))
           print("Verified all three Parry particle frames: valid 16x16 RGBA PNGs.")
-          PY
       - name: Upload Origin JARs, GameTest reports, and build log
         if: always()
         uses: actions/upload-artifact@v4
