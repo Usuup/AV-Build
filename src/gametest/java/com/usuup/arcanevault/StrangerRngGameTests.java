@@ -70,6 +70,24 @@ public final class StrangerRngGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
+    @GameTest
+    public void strangerRngSeededRollsAreReproducible(GameTestHelper helper) {
+        Random first = new Random(0x57A6E2L);
+        Random second = new Random(0x57A6E2L);
+        var config = StrangerRngController.DEFAULT;
+        for (int i = 0; i < 256; i++) {
+            double firstRange = config.longAttackReach().roll(first);
+            double secondRange = config.longAttackReach().roll(second);
+            var firstPattern = StrangerRngController.choose(first, config.attackPatterns());
+            var secondPattern = StrangerRngController.choose(second, config.attackPatterns());
+            helper.assertTrue(Double.doubleToLongBits(firstRange) == Double.doubleToLongBits(secondRange),
+                    "Identical seeds must reproduce identical attack-distance rolls.");
+            helper.assertTrue(firstPattern == secondPattern,
+                    "Identical seeds must reproduce identical weighted attack choices.");
+        }
+        helper.succeed();
+    }
+
     @Override
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);
