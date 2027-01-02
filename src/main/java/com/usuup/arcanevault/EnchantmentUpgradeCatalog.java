@@ -119,7 +119,7 @@ public final class EnchantmentUpgradeCatalog {
         add(ArcaneVault.MOD_ID, "echolocator", 3, EnchantmentUpgradeRarity.RARE, EquipmentFamily.HELMET, Ingredient.of(Items.ECHO_SHARD), false);
         add(ArcaneVault.MOD_ID, "glowcap", 3, EnchantmentUpgradeRarity.UNCOMMON, EquipmentFamily.HELMET, Ingredient.of(Items.GLOW_INK_SAC), false);
         add(ArcaneVault.MOD_ID, "strike", 1, EnchantmentUpgradeRarity.LEGENDARY, EquipmentFamily.SWORD, Ingredient.of(EnchantmentUpgradeItems.CRIMSON_INGOT), false);
-        add(ArcaneVault.MOD_ID, "iaido", 1, EnchantmentUpgradeRarity.EPIC, EquipmentFamily.SWORD, Ingredient.of(Items.BREEZE_ROD), false);
+        add(ArcaneVault.MOD_ID, "iaido", 3, EnchantmentUpgradeRarity.EPIC, EquipmentFamily.SWORD, Ingredient.of(Items.BREEZE_ROD), false);
         add(ArcaneVault.MOD_ID, "swirl", 1, EnchantmentUpgradeRarity.LEGENDARY, EquipmentFamily.SWORD, Ingredient.of(EnchantmentUpgradeItems.CRIMSON_INGOT), false);
         add(ArcaneVault.MOD_ID, "samsara", 1, EnchantmentUpgradeRarity.UNIQUE, EquipmentFamily.ARMOR, Ingredient.of(MagnetismItems.AZURE_CRYSTAL), false);
         add(ArcaneVault.MOD_ID, "broadwork", 1, EnchantmentUpgradeRarity.EPIC, EquipmentFamily.ARMOR, Ingredient.of(MagnetismItems.AZURE_CRYSTAL), false);

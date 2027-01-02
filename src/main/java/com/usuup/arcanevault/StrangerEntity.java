@@ -62,9 +62,9 @@ public final class StrangerEntity extends Monster {
         ItemStack sword = new ItemStack(Items.IRON_SWORD);
         var registry = level().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
         ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
-        enchantments.set(registry.getOrThrow(CombatEnchantmentKeys.IAIDO), 1);
+        enchantments.set(registry.getOrThrow(CombatEnchantmentKeys.IAIDO), 3);
         enchantments.set(registry.getOrThrow(CombatEnchantmentKeys.SWIRL), 1);
-        enchantments.set(registry.getOrThrow(CombatEnchantmentKeys.STRANGER), 1);
+        enchantments.set(registry.getOrThrow(CombatEnchantmentKeys.AFTERIMAGE), 1);
         enchantments.set(registry.getOrThrow(Enchantments.SHARPNESS), 10);
         sword.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
         setItemSlot(EquipmentSlot.MAINHAND, sword);

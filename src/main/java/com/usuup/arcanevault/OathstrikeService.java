@@ -68,7 +68,7 @@ public final class OathstrikeService {
  public static final int STRIKE_CRITICAL_EXTRA_DURABILITY=5;
  public static final int LUNGE_XP_COST=0;
  private static final int LUNGE_MAX_CHARGES=3,LUNGE_USE_DELAY_TICKS=10,LUNGE_RECHARGE_TICKS=30;
- private static final int WHIRLWIND_SWEEP_THRESHOLD=2,WHIRLWIND_ANIMATION_TICKS=8,WHIRLWIND_ANIMATION_POINTS=24;
+ private static final int WHIRLWIND_SWEEP_THRESHOLD=4,WHIRLWIND_ANIMATION_TICKS=8,WHIRLWIND_ANIMATION_POINTS=24;
  private static final float SAMSARA_EXPLOSION_DAMAGE=15.0F;
  private static final double SAMSARA_EXPLOSION_RADIUS=5.0D;
  private static final double LUNGE_DASH_DISTANCE=2.5D,LUNGE_DASH_HIT_RADIUS=0.45D,LUNGE_TARGET_RANGE=7.0D,LUNGE_MIN_TARGET_DISTANCE=3.0D,LUNGE_SAFE_STOP_GAP=3.0D,LUNGE_TARGET_SPEED=1.15D;
@@ -525,7 +525,14 @@ public final class OathstrikeService {
   if(attacker==null||level==null||attacker.level()!=level)return 0;
   return tryActivateComboWhirlwind(attacker);
  }
- private static int executeWhirlwindInternal(LivingEntity attacker,ServerLevel level){
+ public static int executeIaidoSwirlCombo(LivingEntity attacker) {
+  if (attacker == null || !attacker.isAlive() || !(attacker.level() instanceof ServerLevel level)) return 0;
+  ItemStack iaidoWeapon = getLungeWeapon(attacker);
+  if (iaidoWeapon.isEmpty() || CombatEnchantmentLevels.getLevel(iaidoWeapon, CombatEnchantmentKeys.SWIRL) <= 0) return 0;
+  return executeWhirlwindInternal(attacker, level, 0.5F);
+ }
+ private static int executeWhirlwindInternal(LivingEntity attacker,ServerLevel level){ return executeWhirlwindInternal(attacker, level, 1.0F); }
+ private static int executeWhirlwindInternal(LivingEntity attacker,ServerLevel level,float damageMultiplier){
   ItemStack weapon=getWhirlwindWeapon(attacker);
   if(attacker==null||level==null||!attacker.isAlive()||attacker.level()!=level||weapon.isEmpty())return 0;
   int edge=getSweepingEdgeLevel(attacker,level);double radius=getWhirlwindRadius(edge);
@@ -540,7 +547,7 @@ public final class OathstrikeService {
   for(LivingEntity target:level.getEntitiesOfClass(LivingEntity.class,attacker.getBoundingBox().inflate(radius),e->e!=attacker&&e.isAlive()&&e instanceof Enemy&&!attacker.isAlliedTo(e)&&attacker.distanceToSqr(e)<=radius*radius)){
    if(!hit.add(target.getUUID()))continue;
    float enchantedDamage=EnchantmentHelper.modifyDamage(level,weapon,target,attackSource,base);
-   float targetDamage=getWhirlwindDamage(base,edge,getWhirlwindEnchantmentDamageBonus(base,enchantedDamage));
+   float targetDamage=getWhirlwindDamage(base,edge,getWhirlwindEnchantmentDamageBonus(base,enchantedDamage))*Math.max(0.0F,Math.min(1.0F,damageMultiplier));
    WHIRLWIND_DAMAGE.set(true);boolean didHit;
    try{didHit=target.hurtServer(level,attackSource,targetDamage);}finally{WHIRLWIND_DAMAGE.set(false);}
    if(didHit){hitCount++;int fireTicks=getWhirlwindFireAspectDurationTicks(fireLevel);if(fireTicks>0)target.igniteForTicks(fireTicks);double knockback=getWhirlwindKnockbackStrength(knockLevel);if(knockback>0)target.knockback(knockback,attacker.getX()-target.getX(),attacker.getZ()-target.getZ(),attackSource,targetDamage);if(attacker instanceof ServerPlayer player&&CombatEnchantmentLevels.getArmorLevel((LivingEntity)attacker,CombatEnchantmentKeys.SAMSARA)>0)addKarma(player,SAMSARA_WHIRLWIND_KARMA);}
@@ -624,6 +631,7 @@ public final class OathstrikeService {
   boolean hit=attemptHit&&target!=null&&target.isAlive()&&damageTargetedLunge(player,level,target,xpSpent);
   LUNGE_DASHES.remove(player.getUUID());
   player.setDeltaMovement(player.getDeltaMovement().multiply(0.0D,1.0D,0.0D));
+  if (hit) executeIaidoSwirlCombo(player);
   player.connection.send(new ClientboundSetEntityMotionPacket(player));
 
  }
@@ -667,6 +675,7 @@ public final class OathstrikeService {
    level.sendParticles(ParticleTypes.SWEEP_ATTACK,target.getX(),target.getY()+target.getBbHeight()*.55D,target.getZ(),2,0,0,0,0);
     level.sendParticles(ParticleTypes.CRIT,target.getX(),target.getY()+target.getBbHeight()*.55D,target.getZ(),8,.18D,.18D,.18D,.03D);
     recordTargetedLungeHit(actor,target);
+    if (hit) executeIaidoSwirlCombo(actor);
    LUNGE_DASHES.remove(actor.getUUID());actor.setDeltaMovement(actor.getDeltaMovement().multiply(0,1,0));return;
   }
   if(gap>LUNGE_TARGET_RANGE){LUNGE_DASHES.remove(actor.getUUID());return;}

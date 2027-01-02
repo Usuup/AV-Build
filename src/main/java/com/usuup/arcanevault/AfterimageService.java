@@ -35,7 +35,7 @@ public final class AfterimageService {
                     || !(source.getEntity() instanceof LivingEntity attacker)
                     || !(attacker.level() instanceof ServerLevel level)) return;
             int enchantmentLevel = CombatEnchantmentLevels.getLevel(
-                    attacker.getMainHandItem(), CombatEnchantmentKeys.STRANGER);
+                    attacker.getMainHandItem(), CombatEnchantmentKeys.AFTERIMAGE);
             if (enchantmentLevel <= 0) return;
 
             long now = level.getGameTime();
