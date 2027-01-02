@@ -2,10 +2,12 @@ package com.usuup.arcanevault;
 
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.rendering.v1.EntityModelLayerRegistry;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 
 public final class ArcaneVaultClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
+        EntityModelLayerRegistry.registerModelLayer(StrangerModel.LAYER_LOCATION, StrangerModel::createBodyLayer);
         EntityRenderers.register(StrangerBossContent.THE_STRANGER, StrangerRenderer::new);
         ParryParticleClient.register();
         GroundItemClumpClientNetworking.register();
