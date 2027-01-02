@@ -1,12 +1,11 @@
 package com.usuup.arcanevault;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.blaze3d.vertex.VertexConsumer;
-import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 
@@ -43,11 +42,11 @@ public final class StrangerRenderer extends MobRenderer<StrangerEntity, Stranger
         }
 
         @Override
-        public void render(PoseStack poseStack, MultiBufferSource buffers, int packedLight,
-                          StrangerRenderState state, float yRot, float xRot) {
-            VertexConsumer consumer = buffers.getBuffer(RenderType.eyes(EMISSIVE_TEXTURE));
-            getParentModel().renderToBuffer(poseStack, consumer, 0xF000F0,
-                    OverlayTexture.NO_OVERLAY, 0xFFFFFFFF);
+        public void submit(PoseStack poseStack, SubmitNodeCollector collector, int lightCoords,
+                           StrangerRenderState state, float yRot, float xRot) {
+            collector.order(1).submitModel(getParentModel(), state, poseStack,
+                    RenderTypes.eyes(EMISSIVE_TEXTURE), 0xF000F0,
+                    OverlayTexture.NO_OVERLAY, 0xFFFFFFFF, null, state.outlineColor);
         }
     }
 }
