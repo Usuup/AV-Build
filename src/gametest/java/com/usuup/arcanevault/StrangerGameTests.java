@@ -25,7 +25,7 @@ public final class StrangerGameTests implements CustomTestMethodInvoker {
                 "The Stranger must use its dedicated Monster base.");
         helper.assertTrue(stranger.getMaxHealth() >= 200.0F, "The Stranger must use boss-scale health.");
         helper.assertTrue(stranger.getMainHandItem().is(Items.IRON_SWORD), "The Stranger must wield an iron sword.");
-        helper.assertTrue(CombatEnchantmentLevels.getLevel(stranger.getMainHandItem(), CombatEnchantmentKeys.IAIDO) == 1,
+        helper.assertTrue(CombatEnchantmentLevels.getLevel(stranger.getMainHandItem(), CombatEnchantmentKeys.IAIDO) == 3,
                 "The boss sword must carry Iaido.");
         helper.assertTrue(CombatEnchantmentLevels.getLevel(stranger.getMainHandItem(), CombatEnchantmentKeys.SWIRL) == 1,
                 "The boss sword must carry Swirl.");
