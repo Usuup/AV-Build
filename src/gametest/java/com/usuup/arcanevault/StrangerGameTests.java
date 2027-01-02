@@ -40,10 +40,10 @@ public final class StrangerGameTests implements CustomTestMethodInvoker {
 
     @GameTest
     public void strangerCycleTuningMatchesApprovedFourStates(GameTestHelper helper) {
-        helper.assertTrue(StrangerRngController.CHARGE_INTERVAL_TICKS == 30,
+        helper.assertTrue(StrangerRngController.CHARGE_INTERVAL_TICKS == 22,
                 "Charge must fill on a measured interval.");
-        helper.assertTrue(StrangerRngController.WINDUP_TICKS == 40,
-                "Windup must last exactly two seconds.");
+        helper.assertTrue(StrangerRngController.WINDUP_TICKS == 24,
+                "Windup must last 24 ticks.");
         helper.assertTrue(StrangerRngController.DASH_MIN_TICKS == 4
                         && StrangerRngController.DASH_MAX_TICKS == 6,
                 "Dash duration must stay between four and six ticks.");
