@@ -218,5 +218,6 @@
   "enchantment.arcanevault.magnetism": "Magnetism",
   "entity.arcanevault.the_stranger": "The Stranger",
   "item.arcanevault.stranger_sigil": "Stranger Sigil",
-  "enchantment.arcanevault.stranger": "Stranger"
+  "enchantment.arcanevault.afterimage": "Afterimage",
+  "enchantment.arcanevault.stranger": "Stranger (Legacy)"
 }

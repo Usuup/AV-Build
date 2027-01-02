@@ -62,12 +62,14 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
           "Registered Oathbound Sword in an ordinary inventory slot qualifies");
   h.succeed();
  }
-  @GameTest public void splitCombatEnchantmentsHaveIndependentLevelOneDefinitions(GameTestHelper h){
+  @GameTest public void splitCombatEnchantmentsHaveIndependentLevelDefinitions(GameTestHelper h){
   var registry=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
-  for(var key:java.util.List.of(CombatEnchantmentKeys.STRIKE,CombatEnchantmentKeys.IAIDO,CombatEnchantmentKeys.SWIRL,CombatEnchantmentKeys.SAMSARA)){
+  for(var key:java.util.List.of(CombatEnchantmentKeys.STRIKE,CombatEnchantmentKeys.SWIRL,CombatEnchantmentKeys.AFTERIMAGE,CombatEnchantmentKeys.SAMSARA)){
    Holder<Enchantment> enchantment=registry.getOrThrow(key);
-   h.assertTrue(enchantment.value().getMaxLevel()==1,"Each split combat enchantment has an independent Level I definition: "+key.identifier());
+   h.assertTrue(enchantment.value().getMaxLevel()==1,"Single-level combat enchantment definition: "+key.identifier());
   }
+  h.assertTrue(registry.getOrThrow(CombatEnchantmentKeys.IAIDO).value().getMaxLevel()==3,"Iaido supports three levels.");
+  h.assertTrue(OathstrikeService.getWhirlwindSweepThreshold()==4,"Normal Swirl activates on the fourth valid hit.");
   h.succeed();
  }
 
@@ -75,7 +77,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   var registry=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT);
   TagKey<Enchantment> disabled=TagKey.create(Registries.ENCHANTMENT,Identifier.fromNamespaceAndPath("penchant","disabled"));
   h.assertTrue(registry.get(OathstrikeEnchantment.KEY).isEmpty(),"Legacy Oathstrike is no longer registered.");
-  for(var key:java.util.List.of(CombatEnchantmentKeys.STRIKE,CombatEnchantmentKeys.IAIDO,CombatEnchantmentKeys.SWIRL,CombatEnchantmentKeys.SAMSARA)){
+  for(var key:java.util.List.of(CombatEnchantmentKeys.STRIKE,CombatEnchantmentKeys.IAIDO,CombatEnchantmentKeys.SWIRL,CombatEnchantmentKeys.AFTERIMAGE,CombatEnchantmentKeys.SAMSARA)){
    h.assertTrue(!registry.getOrThrow(key).is(disabled),"Split combat enchantments must not be disabled: "+key.identifier());
   }
   h.succeed();
@@ -755,8 +757,8 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   Holder<Enchantment> swirl=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.SWIRL);
   ItemStack sword=new ItemStack(Items.NETHERITE_SWORD);ItemEnchantments.Mutable ench=new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);ench.set(iaido,1);ench.set(swirl,1);sword.set(DataComponents.ENCHANTMENTS,ench.toImmutable());boss.setItemSlot(EquipmentSlot.MAINHAND,sword);
   float before=target.getHealth();long now=h.getLevel().getGameTime();
-  OathstrikeService.recordBasicHitForGameTest(boss,target,now);OathstrikeService.recordBasicHitForGameTest(boss,target,now+1L);
-  h.assertTrue(target.getHealth()<before,"Two valid hostile hits activate Swirl without requiring Iaido's Lunge.");
+  OathstrikeService.recordBasicHitForGameTest(boss,target,now);OathstrikeService.recordBasicHitForGameTest(boss,target,now+1L);OathstrikeService.recordBasicHitForGameTest(boss,target,now+2L);OathstrikeService.recordBasicHitForGameTest(boss,target,now+3L);
+  h.assertTrue(target.getHealth()<before,"Four valid hostile hits activate normal Swirl without requiring Iaido's Lunge.");
   h.assertTrue(OathstrikeService.getWhirlwindSweepCountForGameTest(boss)==0,"Swirl resets its hit counter after activation.");
   h.assertTrue(OathstrikeService.getWhirlwindCooldownTicks()==0,"Boss Whirlwind has no time-based cooldown.");h.succeed();
  }
@@ -851,7 +853,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   Husk first=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT),second=EntityTypes.HUSK.create(h.getLevel(),EntitySpawnReason.EVENT);if(first==null||second==null)throw new AssertionError("Could not create player Swirl fixtures");
   first.setPos(player.getX()+2.0D,player.getY(),player.getZ());second.setPos(player.getX()+2.0D,player.getY(),player.getZ()+1.0D);h.getLevel().addFreshEntity(first);h.getLevel().addFreshEntity(second);
   LeylineSavedData bank=LeylineSavedData.get(player.level().getServer());long now=h.getLevel().getGameTime();float before=first.getHealth();
-  OathstrikeService.recordBasicHitForGameTest(player,first,now);OathstrikeService.recordBasicHitForGameTest(player,second,now+1L);
+  OathstrikeService.recordBasicHitForGameTest(player,first,now);OathstrikeService.recordBasicHitForGameTest(player,second,now+1L);OathstrikeService.recordBasicHitForGameTest(player,first,now+2L);OathstrikeService.recordBasicHitForGameTest(player,second,now+3L);
   h.assertTrue(first.getHealth()<before&&bank.getBalance(player.getUUID()).bank()==0&&OathstrikeService.getWhirlwindStackForGameTest(player)==0,
           "Two valid hostile hits activate Swirl without requiring or consuming Leyline XP.");h.succeed();
  }
@@ -864,7 +866,7 @@ public final class OathstrikeGameTests implements CustomTestMethodInvoker {
   h.assertTrue(OathstrikeService.triggerPlayerLungeWhirlwindsForGameTest(player)==0&&OathstrikeService.getWhirlwindStackForGameTest(player)==0,"Lunge does not trigger or advance Swirl.");
   long now=h.getLevel().getGameTime();float before=first.getHealth();OathstrikeService.recordBasicHitForGameTest(player,first,now);OathstrikeService.recordBasicHitForGameTest(player,second,now+1L);
   h.assertTrue(first.getHealth()<before&&OathstrikeService.getWhirlwindStackForGameTest(player)==0&&bank.getBalance(player.getUUID()).bank()==64,
-          "Two valid hits activate Swirl while Leyline XP remains untouched.");h.succeed();
+          "Four valid hits activate Swirl while Leyline XP remains untouched.");h.succeed();
  }
 @GameTest public void lungeDashDoesNotDamageArmoredOrUnarmoredTargets(GameTestHelper h){
   ServerPlayer player=h.makeMockServerPlayerInLevel();Holder<Enchantment> oath=h.getLevel().registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(CombatEnchantmentKeys.IAIDO);
