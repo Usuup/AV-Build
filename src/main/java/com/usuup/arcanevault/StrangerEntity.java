@@ -13,6 +13,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -45,7 +46,7 @@ public final class StrangerEntity extends Monster {
             SynchedEntityData.defineId(StrangerEntity.class, EntityDataSerializers.INT);
 
     private final ServerBossEvent bossEvent = new ServerBossEvent(UUID.randomUUID(),
-            Component.literal("The Stranger"), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.PROGRESS);
+            Component.translatable("entity.arcanevault.the_stranger"), BossEvent.BossBarColor.BLUE, BossEvent.BossBarOverlay.PROGRESS);
     private final Set<UUID> hitThisDash = new HashSet<>();
     private final Set<UUID> hitThisResolve = new HashSet<>();
     private final List<Vec3> dashPath = new ArrayList<>();
@@ -53,6 +54,9 @@ public final class StrangerEntity extends Monster {
     private UUID summonerId;
     private int idleTicks;
     private int chargeTimer;
+    private int attackCooldown;
+    private int movementRefreshTicks;
+    private int strafeDirection = 1;
     private int stateTicks;
     private int dashDuration;
     private int dashStep;
@@ -69,7 +73,7 @@ public final class StrangerEntity extends Monster {
         super(type, level);
         setPersistenceRequired();
         setCanPickUpLoot(false);
-        setAttribute(Attributes.MOVEMENT_SPEED, 0.30D);
+        setAttribute(Attributes.MOVEMENT_SPEED, 0.34D);
         bossEvent.setPlayBossMusic(false);
         bossEvent.setCreateWorldFog(false);
         bossEvent.setDarkenScreen(false);
@@ -173,6 +177,7 @@ public final class StrangerEntity extends Monster {
                 discard();
                 return;
             }
+            getNavigation().stop();
             if (state() != State.IDLE) resetCycle();
             return;
         }
@@ -193,14 +198,45 @@ public final class StrangerEntity extends Monster {
     }
 
     private void tickIdle(Player target) {
-        getNavigation().stop();
-        Vec3 delta = target.position().subtract(position());
-        double distance = delta.horizontalDistance();
+        if (attackCooldown > 0) attackCooldown--;
+
+        Vec3 toTarget = target.position().subtract(position());
+        double distance = toTarget.horizontalDistance();
         if (distance > StrangerRngController.KEEP_DISTANCE_MAX) {
-            getNavigation().moveTo(target, 0.78D);
-        } else if (distance < StrangerRngController.KEEP_DISTANCE_MIN && distance > 0.001D) {
-            Vec3 away = position().subtract(target.position()).normalize();
-            getNavigation().moveTo(getX() + away.x * 3.0D, getY(), getZ() + away.z * 3.0D, 0.72D);
+            // Keep an existing path alive; only refresh it occasionally or when it ends.
+            movementRefreshTicks++;
+            if (getNavigation().isDone() || movementRefreshTicks >= 12) {
+                getNavigation().moveTo(target, 1.05D);
+                movementRefreshTicks = 0;
+            }
+        } else if (distance <= StrangerRngController.MELEE_RANGE) {
+            getNavigation().stop();
+            movementRefreshTicks++;
+            if (attackCooldown <= 0 && hasLineOfSight(target)) {
+                swing(InteractionHand.MAIN_HAND, true);
+                target.hurtServer((ServerLevel) level(), damageSources().mobAttack(this),
+                        (float) StrangerRngController.MELEE_DAMAGE);
+                attackCooldown = StrangerRngController.MELEE_COOLDOWN_TICKS;
+            }
+            // At close range, make measured lateral adjustments instead of standing still.
+            if (movementRefreshTicks >= 16 && distance > 0.001D) {
+                strafeDirection *= -1;
+                Vec3 toward = new Vec3(toTarget.x, 0.0D, toTarget.z).normalize();
+                Vec3 side = new Vec3(-toward.z, 0.0D, toward.x).scale(strafeDirection * 1.5D);
+                Vec3 flank = target.position().subtract(toward.scale(2.1D)).add(side);
+                getNavigation().moveTo(flank.x, target.getY(), flank.z, 0.88D);
+                movementRefreshTicks = 0;
+            }
+        } else {
+            // Circle toward a flank position at mid-range; do not re-path every tick.
+            movementRefreshTicks++;
+            if (movementRefreshTicks >= 24 || (getNavigation().isDone() && movementRefreshTicks >= 8)) {
+                Vec3 toward = new Vec3(toTarget.x, 0.0D, toTarget.z).normalize();
+                Vec3 side = new Vec3(-toward.z, 0.0D, toward.x).scale(strafeDirection * 2.0D);
+                Vec3 flank = target.position().subtract(toward.scale(3.8D)).add(side);
+                getNavigation().moveTo(flank.x, target.getY(), flank.z, 0.92D);
+                movementRefreshTicks = 0;
+            }
         }
 
         if (++chargeTimer >= StrangerRngController.CHARGE_INTERVAL_TICKS) {
@@ -221,6 +257,7 @@ public final class StrangerEntity extends Monster {
 
     private void beginWindup(Player target) {
         getNavigation().stop();
+        movementRefreshTicks = 0;
         originPos = position();
         Vec3 targetCenter = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
         Vec3 originCenter = originPos.add(0.0D, getBbHeight() * 0.5D, 0.0D);
@@ -384,6 +421,7 @@ public final class StrangerEntity extends Monster {
     private void resetCycle() {
         setCharge(0);
         chargeTimer = 0;
+        movementRefreshTicks = 0;
         hitThisDash.clear();
         hitThisResolve.clear();
         dashPath.clear();

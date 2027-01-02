@@ -6,10 +6,10 @@ This update replaces the former multi-pattern RNG combat concept. The Stranger i
 
 The server-authoritative cycle has four states:
 
-1. IDLE — maintain a measured distance and charge three orbit indicators.
-2. WINDUP — stop, lock origin and direction toward the target's current position, cap the dash line at 12 blocks, and telegraph for 40 ticks. Emit the line every four ticks.
+1. IDLE — maintain a measured distance, pursue without resetting navigation every tick, reposition around the target, use a short-range melee strike when close, and charge three orbit indicators.
+2. WINDUP — stop, lock origin and direction toward the target's current position, cap the dash line at 12 blocks, and telegraph for 24 ticks. Emit the line every four ticks.
 3. DASH — dash along the locked line over 4–6 ticks, check the swept boss AABB against players, and return toward the original position. Each target can be hit at most once during the dash.
-4. RESOLVE — resolve one delayed anomaly along the saved dash path for 10 ticks, then reset charge and return to IDLE.
+4. RESOLVE — resolve one delayed anomaly along the saved dash path for 10 ticks, then reset charge and return to IDLE. The close-range melee strike uses the built-in mobAttack source with a 20-tick cooldown; no new combat states or extra animation system are introduced.
 
 The anomaly is rolled once after the third charge and remains fixed for the whole cycle:
 - Physical: cyan #38E8FF, mobAttack damage source.
@@ -38,4 +38,4 @@ Humanoid geometry uses the approved head/body/arm/leg dimensions, pivots and UV 
 
 ## Validation still required
 
-GameTests cover the exact four state IDs, configured timing/distance bounds, anomaly palette, no-equipment invariant, and encounter cleanup. A successful CI run is not a substitute for manual playtesting of path collision, return movement, telegraph readability, resolve coverage, and balance. The boss is not complete until AV-Build Build and GameTests workflows pass and an in-game playtest is performed.
+GameTests cover the exact four state IDs, updated charge/windup timing, configured distance bounds, anomaly palette, no-equipment invariant, and encounter cleanup. Entity display localization is registered as `entity.arcanevault.the_stranger` in English and Indonesian. A successful CI run is not a substitute for manual playtesting of path collision, return movement, telegraph readability, resolve coverage, and balance. The boss is not complete until AV-Build Build and GameTests workflows pass and an in-game playtest is performed.

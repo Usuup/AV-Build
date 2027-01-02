@@ -1,7 +1,6 @@
 {
   "block.arcanevault.ruin": "Ruin",
   "item.arcanevault.ruin": "Ruin",
-
   "enchantment.arcanevault.thermal_glide": "Thermal Glide",
   "enchantment.arcanevault.tailwind": "Tailwind",
   "enchantment.arcanevault.quarry": "Quarry",
@@ -217,5 +216,5 @@
   "key.categories.arcanevault.combat": "ArcaneVault: Combat",
   "enchantment.arcanevault.broadwork": "Broadwork",
   "enchantment.arcanevault.magnetism": "Magnetism",
-  "block.arcanevault.ruin": "Ruin"
+  "entity.arcanevault.the_stranger": "The Stranger"
 }

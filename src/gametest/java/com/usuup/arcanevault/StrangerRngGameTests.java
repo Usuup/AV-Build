@@ -36,10 +36,10 @@ public final class StrangerRngGameTests implements CustomTestMethodInvoker {
                             == StrangerRngController.rollDashDuration(second),
                     "Identical server RNG seeds must reproduce dash durations.");
         }
-        helper.assertTrue(StrangerRngController.CHARGE_INTERVAL_TICKS == 30
-                        && StrangerRngController.WINDUP_TICKS == 40
+        helper.assertTrue(StrangerRngController.CHARGE_INTERVAL_TICKS == 22
+                        && StrangerRngController.WINDUP_TICKS == 24
                         && StrangerRngController.RESOLVE_TICKS == 10,
-                "Charge, windup and resolve timings must remain fixed.");
+                "Updated charge, windup and resolve timings must remain fixed.");
         helper.succeed();
     }
 
