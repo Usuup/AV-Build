@@ -29,6 +29,16 @@ public final class StrangerGameTests implements CustomTestMethodInvoker {
                 "The boss sword must carry Iaido.");
         helper.assertTrue(CombatEnchantmentLevels.getLevel(stranger.getMainHandItem(), CombatEnchantmentKeys.SWIRL) == 1,
                 "The boss sword must carry Swirl.");
+        helper.assertTrue(CombatEnchantmentLevels.getLevel(stranger.getMainHandItem(), CombatEnchantmentKeys.STRANGER) == 1,
+                "The boss sword must carry the Stranger afterimage enchantment.");
+        helper.assertTrue(StrangerSigilItem.INSTANCE != null, "The Stranger Sigil reward must be registered.");
+        helper.assertTrue(SoulSandTrailManager.damageForStandingTicks(4) == 0.5F,
+                "Soul Sand starts at its base damage.");
+        helper.assertTrue(SoulSandTrailManager.damageForStandingTicks(20) == 0.75F,
+                "Soul Sand damage must ramp while the player remains standing on it.");
+        helper.assertTrue(AfterimageService.getDamageMultiplier(1) > AfterimageService.getDamageMultiplier(2)
+                        && AfterimageService.getDamageMultiplier(10) == 0.0F,
+                "Successive afterimages must lose 0.1 damage multiplier until zero.");
         helper.assertTrue(stranger.getMainHandItem().getOrDefault(net.minecraft.core.component.DataComponents.ENCHANTMENTS,
                 net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY).getLevel(
                 level.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)

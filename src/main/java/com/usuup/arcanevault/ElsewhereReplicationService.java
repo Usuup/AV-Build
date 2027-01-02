@@ -50,6 +50,15 @@ public final class ElsewhereReplicationService {
 
         ChunkPos center = new ChunkPos(ruinPos.getX() >> 4, ruinPos.getZ() >> 4);
         ElsewhereSavedData saved = ElsewhereSavedData.get(server);
+        // The marker lives inside the dimension folder. If that folder was deleted,
+        // its marker disappears while Overworld completion markers survive; reset
+        // those stale markers so the copied terrain is rebuilt instead of skipped.
+        ElsewhereDimensionStateSavedData dimensionState = ElsewhereDimensionStateSavedData.get(elsewhere);
+        if (!dimensionState.isInitialized()) {
+            saved.clearAll();
+            dimensionState.markInitialized();
+            ArcaneVault.LOGGER.info("{} dimension_storage_recreated action=clear_stale_copy_markers", LOG);
+        }
         int completed = saved.countCopiedInRegion(center.x(), center.z());
         int pending = 289 - completed;
         ArcaneVault.LOGGER.info("{} replication_trigger=portal center=({}, {}) dx=[-8..8] dz=[-8..8] target=289 pending={} completed={} source_dimension={}",

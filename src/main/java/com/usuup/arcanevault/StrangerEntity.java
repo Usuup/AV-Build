@@ -2,7 +2,6 @@ package com.usuup.arcanevault;
 
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -17,10 +16,10 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
+import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
 import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
@@ -31,6 +30,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.item.enchantment.ItemEnchantments;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
@@ -43,7 +43,6 @@ public final class StrangerEntity extends Monster {
     private UUID summonerId;
     private UUID parryCounterTarget;
     private int idleTicks;
-    private int attackCooldown;
     private int iaidoCooldown;
     private int swirlCooldown;
     private int parryCooldown;
@@ -65,6 +64,7 @@ public final class StrangerEntity extends Monster {
         ItemEnchantments.Mutable enchantments = new ItemEnchantments.Mutable(ItemEnchantments.EMPTY);
         enchantments.set(registry.getOrThrow(CombatEnchantmentKeys.IAIDO), 1);
         enchantments.set(registry.getOrThrow(CombatEnchantmentKeys.SWIRL), 1);
+        enchantments.set(registry.getOrThrow(CombatEnchantmentKeys.STRANGER), 1);
         enchantments.set(registry.getOrThrow(Enchantments.SHARPNESS), 10);
         sword.set(DataComponents.ENCHANTMENTS, enchantments.toImmutable());
         setItemSlot(EquipmentSlot.MAINHAND, sword);
@@ -78,6 +78,8 @@ public final class StrangerEntity extends Monster {
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
+        // Basic attacks, cooldowns, hit timing and path-following are vanilla mob behavior.
+        goalSelector.addGoal(2, new MeleeAttackGoal(this, 1.15D, true));
         goalSelector.addGoal(7, new LookAtPlayerGoal(this, Player.class, 24.0F));
         goalSelector.addGoal(8, new RandomLookAroundGoal(this));
         targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, Player.class, true));
@@ -111,6 +113,9 @@ public final class StrangerEntity extends Monster {
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
         if (!Float.isFinite(amount) || amount <= 0.0F) return false;
+        // Soul Sand is its own arena mechanic: it cannot hurt its creator,
+        // and the boss gains 75% mitigation while standing on its trail.
+        if (level.getBlockState(blockPosition().below()).is(Blocks.SOUL_SAND)) amount *= 0.25F;
         return super.hurtServer(level, source, Math.min(amount, getMaxHealth() * 0.20F));
     }
 
@@ -148,7 +153,6 @@ public final class StrangerEntity extends Monster {
 
     private void tickCombat(ServerLevel level, Player target) {
         getLookControl().setLookAt(target, 30.0F, 30.0F);
-        if (attackCooldown > 0) attackCooldown--;
         if (iaidoCooldown > 0) iaidoCooldown--;
         if (swirlCooldown > 0) swirlCooldown--;
         if (parryCooldown > 0) parryCooldown--;
@@ -159,6 +163,7 @@ public final class StrangerEntity extends Monster {
             parryCounterTarget = null;
             if (attacker instanceof Player player && player.isAlive()) {
                 Vec3 dir = player.position().subtract(position()).multiply(1, 0, 1).normalize();
+                getNavigation().stop();
                 dashToward(level, player, dir, 3.5D, 9.0F);
                 return;
             }
@@ -167,6 +172,7 @@ public final class StrangerEntity extends Monster {
         Vec3 offset = target.position().subtract(position());
         double distance = offset.horizontalDistance();
         if (distance <= 3.2D && swirlCooldown <= 0) {
+            getNavigation().stop();
             SoulSandTrailManager.createSwirlTrail(level, position(), 3.0D);
             for (Player victim : level.getEntitiesOfClass(Player.class, getBoundingBox().inflate(3.0D), Player::isAlive)) {
                 if (victim.distanceToSqr(this) <= 9.0D)
@@ -177,19 +183,12 @@ public final class StrangerEntity extends Monster {
         }
         if (distance > 3.2D && iaidoCooldown <= 0 && distance > 0.01D) {
             Vec3 direction = new Vec3(offset.x, 0.0D, offset.z).normalize();
+            getNavigation().stop();
             dashToward(level, target, direction, Math.min(9.0D, distance), 8.0F);
             iaidoCooldown = 70;
-            return;
         }
-        if (distance > 2.0D) {
-            getNavigation().moveTo(target, 1.2D);
-        } else {
-            getNavigation().stop();
-            if (attackCooldown <= 0 && hasLineOfSight(target)) {
-                target.hurtServer(level, damageSources().mobAttack(this), 6.0F);
-                attackCooldown = 24;
-            }
-        }
+        // No manual moveTo or manual melee damage here. MeleeAttackGoal owns pursuit,
+        // facing, attack reach, cooldown and the normal mobAttack call.
     }
 
     private void dashToward(ServerLevel level, Player target, Vec3 direction, double distance, float damage) {
@@ -232,10 +231,6 @@ public final class StrangerEntity extends Monster {
                 10, 0.22D, 0.4D, 0.22D, 0.018D);
         level.playSound(null, blockPosition(), SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 0.7F, 0.5F);
         bossEvent.removeAllPlayers();
-    }
-
-    private void setAttribute(Holder<Attribute> attribute, double value) {
-        if (getAttribute(attribute) != null && Double.isFinite(value)) getAttribute(attribute).setBaseValue(value);
     }
 
     @Override

@@ -216,5 +216,7 @@
   "key.categories.arcanevault.combat": "ArcaneVault: Combat",
   "enchantment.arcanevault.broadwork": "Broadwork",
   "enchantment.arcanevault.magnetism": "Magnetism",
-  "entity.arcanevault.the_stranger": "The Stranger"
+  "entity.arcanevault.the_stranger": "The Stranger",
+  "item.arcanevault.stranger_sigil": "Stranger Sigil",
+  "enchantment.arcanevault.stranger": "Stranger"
 }

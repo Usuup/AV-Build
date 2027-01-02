@@ -56,7 +56,7 @@ public final class StrangerSummoningService {
         stranger.setXRot(0.0F);
         stranger.setSummonerId(serverPlayer.getUUID());
         stranger.setTarget(serverPlayer);
-        stranger.setCustomName(Component.literal("The Stranger"));
+        stranger.setCustomName(Component.literal("The Stranger").withStyle(net.minecraft.ChatFormatting.DARK_PURPLE, net.minecraft.ChatFormatting.BOLD));
         stranger.setCustomNameVisible(true);
         if (!serverLevel.addFreshEntity(stranger)) return InteractionResult.FAIL;
 

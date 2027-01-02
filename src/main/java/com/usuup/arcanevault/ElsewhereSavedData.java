@@ -52,6 +52,13 @@ public final class ElsewhereSavedData extends SavedData {
         return copiedChunks.size();
     }
 
+    public void clearAll() {
+        if (!copiedChunks.isEmpty()) {
+            copiedChunks.clear();
+            setDirty();
+        }
+    }
+
     public void markCopied(int chunkX, int chunkZ) {
         if (copiedChunks.add(pack(chunkX, chunkZ))) {
             setDirty();

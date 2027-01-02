@@ -21,12 +21,13 @@ public final class StrangerBossContent {
     private StrangerBossContent() {}
 
     public static void register() {
+        StrangerSigilItem.register();
         Registry.register(BuiltInRegistries.ENTITY_TYPE, STRANGER_KEY, THE_STRANGER);
         FabricDefaultAttributeRegistry.register(THE_STRANGER, Monster.createMonsterAttributes()
                 .add(Attributes.MAX_HEALTH, 220.0D)
                 .add(Attributes.ATTACK_DAMAGE, 6.0D)
                 .add(Attributes.MOVEMENT_SPEED, 0.30D)
-                .add(Attributes.FOLLOW_RANGE, 48.0D)
+                .add(Attributes.FOLLOW_RANGE, 64.0D)
                 .add(Attributes.ARMOR, 14.0D)
                 .add(Attributes.ARMOR_TOUGHNESS, 8.0D)
                 .add(Attributes.KNOCKBACK_RESISTANCE, 1.0D));
