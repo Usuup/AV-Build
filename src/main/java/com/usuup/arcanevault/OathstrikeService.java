@@ -529,6 +529,7 @@ public final class OathstrikeService {
   ItemStack weapon=getWhirlwindWeapon(attacker);
   if(attacker==null||level==null||!attacker.isAlive()||attacker.level()!=level||weapon.isEmpty())return 0;
   int edge=getSweepingEdgeLevel(attacker,level);double radius=getWhirlwindRadius(edge);
+  SoulSandTrailManager.createSwirlTrail(level, attacker.position(), Math.max(2.0D, radius));
   float base=(float)attacker.getAttributeValue(Attributes.ATTACK_DAMAGE);
   Holder<Enchantment> fireHolder=level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.FIRE_ASPECT);
   Holder<Enchantment> knockHolder=level.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(Enchantments.KNOCKBACK);
