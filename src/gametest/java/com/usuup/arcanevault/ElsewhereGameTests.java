@@ -264,8 +264,8 @@ public final class ElsewhereGameTests implements CustomTestMethodInvoker {
         }
         helper.assertTrue(!pendingDeltas.contains(bucketPos),
                 "Bucket pickup reconciliation must eventually remove its queued delta.");
-        helper.assertTrue(destination.getBlockState(bucketPos).isAir(),
-                "Bucket pickup must reconcile the position with its current Overworld state.");
+        helper.assertTrue(destination.getBlockState(bucketPos).equals(source.getBlockState(bucketPos)),
+                "Bucket pickup must reconcile the position to the current Overworld block state.");
         helper.succeed();
     }
 
