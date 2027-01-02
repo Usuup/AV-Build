@@ -16,6 +16,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.client.renderer.entity.layers.ItemInHandLayer;
 import net.minecraft.client.renderer.entity.state.ArmedEntityRenderState;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.EntityRenderers;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Mth;
@@ -97,7 +98,7 @@ public final class TheStrangerClient {
         }
 
         @Override
-        public void translateToHand(HumanoidArm arm, PoseStack poseStack) {
+        public void translateToHand(EntityRenderState state, HumanoidArm arm, PoseStack poseStack) {
             waist.translateAndRotate(poseStack);
             (arm == HumanoidArm.RIGHT ? rightArm : leftArm).translateAndRotate(poseStack);
         }
@@ -119,7 +120,7 @@ public final class TheStrangerClient {
         @Override
         public void extractRenderState(StrangerEntity entity, ArmedEntityRenderState state, float partialTick) {
             super.extractRenderState(entity, state, partialTick);
-            ArmedEntityRenderState.extractArmedEntityRenderState(entity, state, this.itemModelResolver);
+            ArmedEntityRenderState.extractArmedEntityRenderState(entity, state, this.itemModelResolver, partialTick);
         }
 
         @Override

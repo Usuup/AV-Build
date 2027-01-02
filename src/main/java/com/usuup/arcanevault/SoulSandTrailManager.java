@@ -23,7 +23,9 @@ public final class SoulSandTrailManager {
     private SoulSandTrailManager() {}
 
     public static void register() {
-        ServerTickEvents.END_WORLD_TICK.register(SoulSandTrailManager::tick);
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            for (ServerLevel level : server.getAllLevels()) tick(level);
+        });
     }
 
     public static void createIaidoTrail(ServerLevel level, net.minecraft.world.phys.Vec3 from,
@@ -56,7 +58,7 @@ public final class SoulSandTrailManager {
             if (saved != null) saved.remainingTicks = DURATION_TICKS;
             return;
         }
-        if (current.isAir() || !current.blocksMotion() || current.hasBlockEntity()
+        if (current.isAir() || !current.isSolidRender(level, pos) || current.hasBlockEntity()
                 || current.is(Blocks.BEDROCK) || current.is(Blocks.END_PORTAL)
                 || current.is(Blocks.NETHER_PORTAL) || current.is(Blocks.END_GATEWAY)) return;
 
