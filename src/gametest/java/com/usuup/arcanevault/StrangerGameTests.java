@@ -29,7 +29,7 @@ public final class StrangerGameTests implements CustomTestMethodInvoker {
                 "The boss sword must carry Iaido.");
         helper.assertTrue(CombatEnchantmentLevels.getLevel(stranger.getMainHandItem(), CombatEnchantmentKeys.SWIRL) == 1,
                 "The boss sword must carry Swirl.");
-        helper.assertTrue(CombatEnchantmentLevels.getLevel(stranger.getMainHandItem(), CombatEnchantmentKeys.STRANGER) == 1,
+        helper.assertTrue(CombatEnchantmentLevels.getLevel(stranger.getMainHandItem(), CombatEnchantmentKeys.AFTERIMAGE) == 1,
                 "The boss sword must carry the Stranger afterimage enchantment.");
         helper.assertTrue(StrangerSigilItem.INSTANCE != null, "The Stranger Sigil reward must be registered.");
         helper.assertTrue(SoulSandTrailManager.damageForStandingTicks(4) == 0.5F,
