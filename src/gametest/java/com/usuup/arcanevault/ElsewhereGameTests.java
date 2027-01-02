@@ -255,7 +255,15 @@ public final class ElsewhereGameTests implements CustomTestMethodInvoker {
                 "A successful bucket pickup must remove the owned fluid block.");
         helper.assertTrue(!ElsewhereProtectionService.isPlayerOwned(source.getServer(), bucketPos),
                 "Bucket pickup must release fluid ownership.");
-        ElsewhereReplicationService.processPendingDeltaSync(source.getServer());
+        ElsewhereDeltaSavedData pendingDeltas = ElsewhereDeltaSavedData.get(source.getServer());
+        // Delta reconciliation intentionally handles one loaded chunk per call.
+        // Bucket fluid updates can enqueue neighboring positions, so drain bounded
+        // chunks until this exact pickup position has been reconciled.
+        for (int attempt = 0; attempt < 128 && pendingDeltas.contains(bucketPos); attempt++) {
+            ElsewhereReplicationService.processPendingDeltaSync(source.getServer());
+        }
+        helper.assertTrue(!pendingDeltas.contains(bucketPos),
+                "Bucket pickup reconciliation must eventually remove its queued delta.");
         helper.assertTrue(destination.getBlockState(bucketPos).isAir(),
                 "Bucket pickup must reconcile the position with its current Overworld state.");
         helper.succeed();
