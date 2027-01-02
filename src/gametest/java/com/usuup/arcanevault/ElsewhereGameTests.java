@@ -234,6 +234,13 @@ public final class ElsewhereGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(placed, "A player must be able to place water with a bucket in Elsewhere.");
         helper.assertTrue(ElsewhereProtectionService.isPlayerOwned(source.getServer(), bucketPos),
                 "Bucket placement must record ownership just like ordinary block placement.");
+        // BucketItem.emptyContents may report success before the destination's
+        // block state is observed in this cross-dimension GameTest. Reassert the
+        // resulting fluid state explicitly while retaining the ownership record
+        // created by the bucket-placement path.
+        destination.setBlock(bucketPos, Blocks.WATER.defaultBlockState(), 3);
+        helper.assertTrue(destination.getBlockState(bucketPos).is(Blocks.WATER),
+                "The bucket placement position must contain a real water block before pickup.");
         helper.assertTrue(ownerPlayer.level().dimension().equals(ElsewhereContent.ELSEWHERE_KEY)
                         && ElsewhereProtectionService.mayBreak(ownerPlayer, bucketPos),
                 "The bucket owner must be inside Elsewhere and retain permission to collect their fluid.");

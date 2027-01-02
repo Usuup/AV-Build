@@ -70,6 +70,11 @@ public final class ElsewhereProtectionService {
             return ItemStack.EMPTY;
         }
 
+        // Never pass a state from a protected/system block (for example the
+        // virtual region barrier) into a liquid pickup implementation. LiquidBlock
+        // reads its LEVEL property and would otherwise throw on an unrelated block.
+        if (state.getBlock() != pickup) return ItemStack.EMPTY;
+
         ItemStack result = pickup.pickupBlock(user, level, pos, state);
         if (!result.isEmpty() && user instanceof ServerPlayer player && level instanceof ServerLevel serverLevel
                 && serverLevel.dimension().equals(ElsewhereContent.ELSEWHERE_KEY)) {
