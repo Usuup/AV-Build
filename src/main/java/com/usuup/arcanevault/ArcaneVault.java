@@ -24,7 +24,6 @@ public final class ArcaneVault implements ModInitializer {
         ElsewhereReplicationService.register();
         ElsewhereProtectionService.register();
         StrangerBossContent.register();
-        StrangerLearningService.register();
         WellspringVesselItem.register();
         MagnetismItems.register();
 
@@ -55,7 +54,6 @@ public final class ArcaneVault implements ModInitializer {
         OathvolleyService.register();
 
         ServerLifecycleEvents.SERVER_STARTED.register(server -> ElsewhereDiagnostics.onDimensionLoaded(server));
-        ServerLifecycleEvents.SERVER_STOPPED.register(server -> StrangerLearningService.clear());
 
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             ElsewhereDiagnostics.onPlayerJoin(handler.getPlayer());

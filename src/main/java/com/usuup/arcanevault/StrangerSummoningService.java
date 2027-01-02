@@ -55,7 +55,6 @@ public final class StrangerSummoningService {
         stranger.setYRot(serverPlayer.getYRot()+180.0F);
         stranger.setXRot(0.0F);
         stranger.setSummonerId(serverPlayer.getUUID());
-        stranger.captureCombatSnapshot(serverPlayer);
         stranger.setTarget(serverPlayer);
         stranger.setCustomName(Component.literal("The Stranger"));
         stranger.setCustomNameVisible(true);

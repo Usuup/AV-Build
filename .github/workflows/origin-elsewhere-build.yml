@@ -24,7 +24,7 @@ jobs:
       - name: Verify source provenance
         run: |
           UPSTREAM="$(cat UPSTREAM_SOURCE_COMMIT)"
-          test "$UPSTREAM" = "a946473625aa232cbefcf516f064d5fb4021310c"
+          test "$UPSTREAM" = "9df9ecdc47884f235bf75dac4036210bac37cf21"
           test "$(sed -n 's/^mod_version=//p' gradle.properties)" = "1.0.0"
       - name: Set up Temurin Java 25
         uses: actions/setup-java@v4
@@ -79,7 +79,7 @@ jobs:
         run: |
           set -o pipefail
           gradle --no-daemon clean build --info 2>&1 | tee origin-build.log
-          grep -q 'All 101 required tests passed' origin-build.log
+          grep -q 'All 99 required tests passed' origin-build.log
           grep -q 'dimension_stem_injected id=arcanevault:elsewhere biome=minecraft:basalt_deltas generator=empty_flat' origin-build.log
           grep -q 'dimension_registry_state level_stem_present=true server_level_present=true' origin-build.log
           grep -q 'dimension_loaded .*sesuai=true' origin-build.log
