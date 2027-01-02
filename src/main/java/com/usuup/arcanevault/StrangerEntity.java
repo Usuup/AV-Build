@@ -14,6 +14,7 @@ import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
@@ -50,6 +51,8 @@ public final class StrangerEntity extends Monster {
         encounterSeed = level.getRandom().nextLong();
         setPersistenceRequired();
         setCanPickUpLoot(false);
+        setAttribute(Attributes.SCALE, rngConfig().bodyScale().roll(nextRng()));
+        setAttribute(Attributes.MOVEMENT_SPEED, 0.30D * rngConfig().movementSpeedMultiplier().roll(nextRng()));
         bossEvent.setPlayBossMusic(false);
         bossEvent.setCreateWorldFog(false);
         bossEvent.setDarkenScreen(false);
@@ -134,6 +137,14 @@ public final class StrangerEntity extends Monster {
         level.playSound(null, blockPosition(), SoundEvents.GLASS_BREAK,
                 SoundSource.HOSTILE, 0.75F, 0.5F);
         bossEvent.removeAllPlayers();
+    }
+
+    @Override
+    public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (!Float.isFinite(amount) || amount <= 0.0F) return false;
+        double multiplier = rngConfig().incomingDamageMultiplier().roll(nextRng());
+        double capped = Math.min(amount * multiplier, getMaxHealth() * 0.20D);
+        return super.hurtServer(level, source, (float) Math.max(0.0D, capped));
     }
 
     @Override

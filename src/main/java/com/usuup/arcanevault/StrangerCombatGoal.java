@@ -6,7 +6,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -29,6 +28,10 @@ final class StrangerCombatGoal extends Goal {
     private int ticksRemaining;
     private int cooldownTicks;
     private int subHitCount;
+    private java.util.UUID approachTargetId;
+    private double preferredDistance = 3.25D;
+    private double approachSpeed = 0.72D;
+    private boolean hasPendingAttack;
 
     StrangerCombatGoal(StrangerEntity boss) {
         this.boss = boss;
@@ -51,6 +54,9 @@ final class StrangerCombatGoal extends Goal {
     public void start() {
         state = State.APPROACH;
         cooldownTicks = 0;
+        hasPendingAttack = false;
+        approachTargetId = null;
+        if (boss.getTarget() instanceof Player target) rollApproachProfile(target);
         boss.getNavigation().stop();
     }
 
@@ -59,6 +65,8 @@ final class StrangerCombatGoal extends Goal {
         boss.getNavigation().stop();
         state = State.APPROACH;
         ticksRemaining = 0;
+        hasPendingAttack = false;
+        approachTargetId = null;
     }
 
     @Override
@@ -70,41 +78,58 @@ final class StrangerCombatGoal extends Goal {
         if (cooldownTicks > 0) cooldownTicks--;
 
         switch (state) {
-            case APPROACH -> tickApproach(target);
+            case APPROACH -> tickApproach(level, target);
             case WINDUP -> tickWindup(level, target);
             case DELAYED_IMPACT -> {
                 if (--ticksRemaining <= 0) executeAttack(level, target);
             }
             case RECOVERY -> {
-                if (--ticksRemaining <= 0) state = State.APPROACH;
+                if (--ticksRemaining <= 0) {
+                    state = State.APPROACH;
+                    hasPendingAttack = false;
+                    rollApproachProfile(target);
+                }
             }
         }
     }
 
-    private void tickApproach(Player target) {
-        double distance = boss.distanceTo(target);
+    private void rollApproachProfile(Player target) {
         RandomGenerator random = boss.nextRng();
-        double preferred = boss.rngConfig().preferredAttackDistance().roll(random);
-        if (distance > preferred + 0.75D) {
-            double speed = boss.rngConfig().movementSpeedMultiplier().roll(random);
-            boss.getNavigation().moveTo(target, 0.72D * speed);
+        preferredDistance = boss.rngConfig().preferredAttackDistance().roll(random);
+        approachSpeed = 0.72D * boss.rngConfig().movementSpeedMultiplier().roll(random);
+        approachTargetId = target.getUUID();
+    }
+
+    private void tickApproach(ServerLevel level, Player target) {
+        if (approachTargetId == null || !approachTargetId.equals(target.getUUID())) {
+            rollApproachProfile(target);
+            hasPendingAttack = false;
+        }
+
+        double distance = boss.distanceTo(target);
+        if (distance > preferredDistance + 0.75D) {
+            boss.getNavigation().moveTo(target, approachSpeed);
             return;
         }
         boss.getNavigation().stop();
         if (cooldownTicks > 0) return;
 
-        pattern = StrangerRngController.choose(boss.nextRng(), boss.rngConfig().attackPatterns());
-        attackRange = switch (pattern) {
-            case CONTACT -> boss.rngConfig().closeAttackReach().roll(boss.nextRng());
-            case ARC -> new StrangerRngController.Range(2.5D, 6.5D).roll(boss.nextRng());
-            case REFLECTED_LINE -> boss.rngConfig().longAttackReach().roll(boss.nextRng());
-            case FAN -> new StrangerRngController.Range(3.5D, 10.0D).roll(boss.nextRng());
-            case RING -> new StrangerRngController.Range(2.5D, 8.0D).roll(boss.nextRng());
-            case DELAYED_POINT -> new StrangerRngController.Range(4.0D, 14.0D).roll(boss.nextRng());
-        };
+        // Select one attack and keep it while closing the distance; do not reroll each tick.
+        if (!hasPendingAttack) {
+            pattern = StrangerRngController.choose(boss.nextRng(), boss.rngConfig().attackPatterns());
+            attackRange = switch (pattern) {
+                case CONTACT -> boss.rngConfig().closeAttackReach().roll(boss.nextRng());
+                case ARC -> new StrangerRngController.Range(2.5D, 6.5D).roll(boss.nextRng());
+                case REFLECTED_LINE -> boss.rngConfig().longAttackReach().roll(boss.nextRng());
+                case FAN -> new StrangerRngController.Range(3.5D, 10.0D).roll(boss.nextRng());
+                case RING -> new StrangerRngController.Range(2.5D, 8.0D).roll(boss.nextRng());
+                case DELAYED_POINT -> new StrangerRngController.Range(4.0D, 14.0D).roll(boss.nextRng());
+            };
+            hasPendingAttack = true;
+        }
 
         if (distance > attackRange + 1.0D) {
-            boss.getNavigation().moveTo(target, 0.85D);
+            boss.getNavigation().moveTo(target, approachSpeed);
             return;
         }
 
@@ -115,6 +140,7 @@ final class StrangerCombatGoal extends Goal {
         damageFamily = StrangerRngController.choose(boss.nextRng(), boss.rngConfig().damageFamilies());
         subHitCount = Math.max(1, Math.min(5, boss.rngConfig().subHitCount().rollInt(boss.nextRng())));
         ticksRemaining = Math.max(1, boss.rngConfig().attackWindupTicks().rollInt(boss.nextRng()));
+        hasPendingAttack = false;
         state = State.WINDUP;
         telegraph(level, target);
     }
@@ -204,10 +230,11 @@ final class StrangerCombatGoal extends Goal {
         switch (damageFamily) {
             case PHYSICAL -> target.push(away.x * 0.48D, 0.12D, away.z * 0.48D);
             case PROJECTILE -> target.push(away.x * 0.28D, 0.06D, away.z * 0.28D);
-            case ELEMENTAL -> target.setSecondsOnFire(2);
+            case ELEMENTAL -> target.igniteForSeconds(2.0F);
             case ENVIRONMENTAL -> target.push(-away.x * 0.35D, 0.08D, -away.z * 0.35D);
             case ARMOR_PIERCING_MAGIC -> target.addEffect(
-                    new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 0), boss);
+                    new MobEffectInstance(MobEffects.SLOWNESS,
+                            Math.max(1, Math.round(boss.rngConfig().statusDurationSeconds().roll(boss.nextRng()) * 20.0F)), 0), boss);
         }
     }
 
