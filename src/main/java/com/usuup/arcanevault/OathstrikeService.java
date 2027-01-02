@@ -143,6 +143,7 @@ public final class OathstrikeService {
   if(defender==null||!isEntityParryWindowActive(defender))return false;
   ENTITY_PARRY_UNTIL.remove(defender.getUUID());
   performParry(defender,attacker,source,incomingDamage,null);
+  if (defender instanceof StrangerEntity stranger) stranger.onParrySuccess(attacker);
   return true;
  }
  public static boolean isBossParryCooldownReady(long now,long cooldownUntil){return now>=cooldownUntil;}
@@ -607,7 +608,9 @@ public final class OathstrikeService {
   }
   if(surfaceGap<=LUNGE_SAFE_STOP_GAP+0.02D){finishTargetedLunge(player,level,target,true);return;}
   double remaining=Math.max(0.0D,surfaceGap-LUNGE_SAFE_STOP_GAP);
-  player.setDeltaMovement(getLungeDashVelocity(player.getDeltaMovement(),toTarget,remaining,LUNGE_TARGET_SPEED));
+  Vec3 dashVelocity = getLungeDashVelocity(player.getDeltaMovement(),toTarget,remaining,LUNGE_TARGET_SPEED);
+  SoulSandTrailManager.createIaidoTrail(level, player.position(), player.position().add(dashVelocity));
+  player.setDeltaMovement(dashVelocity);
   if((now&1L)==0L){
    Vec3 particleOrigin=player.position().add(0.0D,player.getBbHeight()*0.55D,0.0D);
    Vec3 particlePos=getLungeDashParticlePosition(particleOrigin,dash.direction,0.65D);

@@ -7,12 +7,7 @@ import net.minecraft.client.renderer.entity.EntityRenderers;
 
 public final class ArcaneVaultClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
-        ModelLayerRegistry.registerModelLayer(StrangerModel.LAYER_LOCATION, StrangerModel::createBodyLayer);
-        ModelLayerRegistry.registerModelLayer(StrangerGlowModel.HEAD_LAYER, StrangerGlowModel::createHeadLayer);
-        ModelLayerRegistry.registerModelLayer(StrangerGlowModel.ORBIT_1_LAYER, () -> StrangerGlowModel.createOrbitLayer(0));
-        ModelLayerRegistry.registerModelLayer(StrangerGlowModel.ORBIT_2_LAYER, () -> StrangerGlowModel.createOrbitLayer(1));
-        ModelLayerRegistry.registerModelLayer(StrangerGlowModel.ORBIT_3_LAYER, () -> StrangerGlowModel.createOrbitLayer(2));
-        EntityRenderers.register(StrangerBossContent.THE_STRANGER, StrangerRenderer::new);
+        TheStrangerClient.register();
         ParryParticleClient.register();
         GroundItemClumpClientNetworking.register();
         GroundItemClumpRenderer.register();

@@ -24,6 +24,7 @@ public final class ArcaneVault implements ModInitializer {
         ElsewhereReplicationService.register();
         ElsewhereProtectionService.register();
         StrangerBossContent.register();
+        SoulSandTrailManager.register();
         WellspringVesselItem.register();
         MagnetismItems.register();
 
