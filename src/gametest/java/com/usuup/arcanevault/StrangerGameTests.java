@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntitySpawnReason;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.monster.Monster;
 
 public final class StrangerGameTests implements CustomTestMethodInvoker {
@@ -21,7 +22,10 @@ public final class StrangerGameTests implements CustomTestMethodInvoker {
         helper.assertTrue(stranger.getClass().getSuperclass() == Monster.class,
                 "The Stranger must use its dedicated Monster base.");
         helper.assertTrue(stranger.getMaxHealth() >= 200.0F, "The Stranger must use boss-scale health.");
-        helper.assertTrue(stranger.getArmorSlots().stream().allMatch(stack -> stack.isEmpty()),
+        helper.assertTrue(stranger.getItemBySlot(EquipmentSlot.HEAD).isEmpty()
+                        && stranger.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
+                        && stranger.getItemBySlot(EquipmentSlot.LEGS).isEmpty()
+                        && stranger.getItemBySlot(EquipmentSlot.FEET).isEmpty(),
                 "The Stranger must not copy or wear player armor.");
         helper.assertTrue(stranger.getMainHandItem().isEmpty() && stranger.getOffhandItem().isEmpty(),
                 "The Stranger must not copy or wield player weapons.");

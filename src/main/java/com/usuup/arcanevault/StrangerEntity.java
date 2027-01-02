@@ -15,6 +15,7 @@ import net.minecraft.world.BossEvent;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
@@ -141,6 +142,9 @@ public final class StrangerEntity extends Monster {
 
     @Override
     public boolean hurtServer(ServerLevel level, DamageSource source, float amount) {
+        if (source.is(DamageTypes.FELL_OUT_OF_WORLD) || source.is(DamageTypes.GENERIC_KILL)) {
+            return super.hurtServer(level, source, amount);
+        }
         if (!Float.isFinite(amount) || amount <= 0.0F) return false;
         double multiplier = rngConfig().incomingDamageMultiplier().roll(nextRng());
         double capped = Math.min(amount * multiplier, getMaxHealth() * 0.20D);

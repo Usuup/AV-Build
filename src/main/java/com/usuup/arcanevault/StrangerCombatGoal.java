@@ -6,6 +6,8 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -186,7 +188,7 @@ final class StrangerCombatGoal extends Goal {
                     baseDamage * budgetScale, damageMultiplier, target.getMaxHealth(),
                     boss.rngConfig().maxAttackWindowHealthFraction());
             if (damage > 0.0D && target.hurtServer(level,
-                    level.damageSources().mobAttack(boss), (float) damage)) {
+                    attackDamageSource(level), (float) damage)) {
                 applyFamilyEffect(target);
                 level.sendParticles(ParticleTypes.CRIT, target.getX(), target.getY() + 0.8D, target.getZ(),
                         subHitCount * 3, 0.25D, 0.35D, 0.25D, 0.04D);
@@ -222,6 +224,16 @@ final class StrangerCombatGoal extends Goal {
             case FAN -> distance <= attackRange && facing >= 0.62D;
             case RING -> Math.abs(distance - attackRange * 0.68D) <= 1.35D;
             case DELAYED_POINT -> targetCenter.distanceTo(lockedTargetPosition) <= 2.5D;
+        };
+    }
+
+    private DamageSource attackDamageSource(ServerLevel level) {
+        return switch (damageFamily) {
+            case PHYSICAL -> level.damageSources().mobAttack(boss);
+            case PROJECTILE -> level.damageSources().source(DamageTypes.MOB_PROJECTILE, boss);
+            case ELEMENTAL -> level.damageSources().source(DamageTypes.DRAGON_BREATH, boss);
+            case ENVIRONMENTAL -> level.damageSources().source(DamageTypes.STALAGMITE, boss);
+            case ARMOR_PIERCING_MAGIC -> level.damageSources().sonicBoom(boss);
         };
     }
 
