@@ -94,7 +94,7 @@ jobs:
           python - <<'PY'
           import struct, zipfile, zlib
           from pathlib import Path
-          signature = b"\\x89PNG\\r\\n\\x1a\\n"
+          signature = bytes.fromhex("89504e470d0a1a0a")
           jar = Path("build/libs/arcane-vault-1.0.0.jar")
           with zipfile.ZipFile(jar) as archive:
               for frame in range(3):
@@ -120,6 +120,7 @@ jobs:
                   assert (width, height, bit_depth, color_type) == (16, 16, 8, 6), (name, width, height, bit_depth, color_type)
                   zlib.decompress(bytes(compressed))
           print("Verified all three Parry particle frames: valid 16x16 RGBA PNGs.")
+          PY
       - name: Upload Origin JARs, GameTest reports, and build log
         if: always()
         uses: actions/upload-artifact@v4
