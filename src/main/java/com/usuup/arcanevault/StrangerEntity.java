@@ -111,7 +111,8 @@ public final class StrangerEntity extends Monster {
 
     private void selectAnomaly() {
         anomaly = StrangerRngController.rollAnomaly(getRandom());
-        entityData.set(DATA_ANOMALY_COLOR, anomaly.color());
+        // Keep the head seam cyan during WINDUP; reveal the rolled color only on DASH.
+        entityData.set(DATA_ANOMALY_COLOR, StrangerRngController.Anomaly.PHYSICAL.color());
     }
 
     public void setSummonerId(UUID id) { summonerId = id; }
@@ -245,6 +246,7 @@ public final class StrangerEntity extends Monster {
             forwardTicks = Math.max(2, (dashDuration + 1) / 2);
             dashStep = 0;
             dashBlocked = false;
+            entityData.set(DATA_ANOMALY_COLOR, anomaly.color());
             setState(State.DASH, dashDuration);
             level.playSound(null, blockPosition(), SoundEvents.GLASS_HIT,
                     SoundSource.HOSTILE, 0.9F, 0.65F);
@@ -386,6 +388,7 @@ public final class StrangerEntity extends Monster {
         hitThisResolve.clear();
         dashPath.clear();
         dashBlocked = false;
+        entityData.set(DATA_ANOMALY_COLOR, StrangerRngController.Anomaly.PHYSICAL.color());
         setState(State.IDLE, 0);
     }
 
@@ -428,7 +431,7 @@ public final class StrangerEntity extends Monster {
         } catch (IllegalArgumentException ignored) {
             anomaly = StrangerRngController.Anomaly.PHYSICAL;
         }
-        entityData.set(DATA_ANOMALY_COLOR, anomaly.color());
+        entityData.set(DATA_ANOMALY_COLOR, StrangerRngController.Anomaly.PHYSICAL.color());
         // Dash paths are transient: safely restart at IDLE after an entity reload.
         setState(State.IDLE, 0);
         String id = input.getStringOr("stranger_summoner", "");

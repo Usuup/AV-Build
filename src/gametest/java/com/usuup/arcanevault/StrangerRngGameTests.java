@@ -43,6 +43,34 @@ public final class StrangerRngGameTests implements CustomTestMethodInvoker {
         helper.succeed();
     }
 
+    @GameTest
+    public void strangerAnomalyColorsAndDamageTuningAreValid(GameTestHelper helper) {
+        helper.assertTrue(StrangerRngController.Anomaly.PHYSICAL.color() == 0x38E8FF,
+                "Physical anomaly must use electric cyan.");
+        helper.assertTrue(StrangerRngController.Anomaly.FIRE.color() == 0xFF7A2F,
+                "Fire anomaly must use ember orange.");
+        helper.assertTrue(StrangerRngController.Anomaly.MAGIC.color() == 0xB04CFF,
+                "Magic anomaly must use deep violet.");
+        helper.assertTrue(StrangerRngController.DASH_DAMAGE > 0.0D
+                        && StrangerRngController.RESOLVE_DAMAGE > 0.0D,
+                "Dash and delayed anomaly damage must be positive and bounded constants.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void strangerAnomalySelectionDoesNotAddExtraCombatStates(GameTestHelper helper) {
+        helper.assertTrue(StrangerEntity.State.values().length == 4,
+                "Anomaly selection must not add hidden combat states.");
+        helper.assertTrue(StrangerEntity.State.IDLE.ordinal() == 0
+                        && StrangerEntity.State.WINDUP.ordinal() == 1
+                        && StrangerEntity.State.DASH.ordinal() == 2
+                        && StrangerEntity.State.RESOLVE.ordinal() == 3,
+                "The state IDs must remain stable for client synchronization.");
+        helper.assertTrue(StrangerRngController.MAX_DASH_DISTANCE <= 12.0D,
+                "No selected dash may exceed twelve blocks.");
+        helper.succeed();
+    }
+
     @Override
     public void invokeTestMethod(GameTestHelper helper, Method method) throws ReflectiveOperationException {
         method.invoke(this, helper);
