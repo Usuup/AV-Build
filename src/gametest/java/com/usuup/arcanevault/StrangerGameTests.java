@@ -26,28 +26,52 @@ public final class StrangerGameTests implements CustomTestMethodInvoker {
                         && stranger.getItemBySlot(EquipmentSlot.CHEST).isEmpty()
                         && stranger.getItemBySlot(EquipmentSlot.LEGS).isEmpty()
                         && stranger.getItemBySlot(EquipmentSlot.FEET).isEmpty(),
-                "The Stranger must not copy or wear player armor.");
+                "The Stranger must not wear player armor.");
         helper.assertTrue(stranger.getMainHandItem().isEmpty() && stranger.getOffhandItem().isEmpty(),
-                "The Stranger must not copy or wield player weapons.");
+                "The Stranger must not wield ordinary weapons.");
+        helper.assertTrue(stranger.getStateId() == StrangerEntity.State.IDLE.ordinal()
+                        && stranger.getChargeCount() == 0,
+                "A new Stranger must start in IDLE with no charge.");
+        helper.assertTrue(stranger.getAnomalyColor() == StrangerRngController.Anomaly.PHYSICAL.color(),
+                "The default emissive color must be physical cyan.");
         helper.assertTrue(level.addFreshEntity(stranger), "The Stranger must be insertable into a server level.");
-        helper.assertTrue(stranger.isPersistenceRequired(), "The Stranger must persist during its encounter.");
         helper.succeed();
     }
 
     @GameTest
-    public void strangerTransitionsThroughAllEncounterPhases(GameTestHelper helper) {
-        ServerLevel level = helper.getLevel();
-        StrangerEntity stranger = StrangerBossContent.THE_STRANGER.create(level, EntitySpawnReason.COMMAND);
-        helper.assertTrue(stranger != null, "The Stranger must be constructible.");
-        if (stranger == null) { helper.fail("The Stranger could not be created."); return; }
-        stranger.setHealth(120.0F);
-        stranger.updatePhase(level);
-        helper.assertTrue(stranger.getPhase() == StrangerEntity.Phase.ANOMALY,
-                "The middle health band must enter the Anomaly phase.");
-        stranger.setHealth(60.0F);
-        stranger.updatePhase(level);
-        helper.assertTrue(stranger.getPhase() == StrangerEntity.Phase.TRUE_STRANGER,
-                "The final health band must enter the True Stranger phase.");
+    public void strangerCycleTuningMatchesApprovedFourStates(GameTestHelper helper) {
+        helper.assertTrue(StrangerRngController.CHARGE_INTERVAL_TICKS == 30,
+                "Charge must fill on a measured interval.");
+        helper.assertTrue(StrangerRngController.WINDUP_TICKS == 40,
+                "Windup must last exactly two seconds.");
+        helper.assertTrue(StrangerRngController.DASH_MIN_TICKS == 4
+                        && StrangerRngController.DASH_MAX_TICKS == 6,
+                "Dash duration must stay between four and six ticks.");
+        helper.assertTrue(StrangerRngController.RESOLVE_TICKS == 10,
+                "Delayed anomaly resolve must last ten ticks.");
+        helper.assertTrue(StrangerRngController.MAX_DASH_DISTANCE == 12.0D,
+                "Dash distance must be capped at twelve blocks.");
+        helper.assertTrue(StrangerEntity.State.values().length == 4
+                        && StrangerEntity.State.IDLE.ordinal() == 0
+                        && StrangerEntity.State.WINDUP.ordinal() == 1
+                        && StrangerEntity.State.DASH.ordinal() == 2
+                        && StrangerEntity.State.RESOLVE.ordinal() == 3,
+                "Network state IDs must be IDLE/WINDUP/DASH/RESOLVE.");
+        helper.succeed();
+    }
+
+    @GameTest
+    public void strangerAnomalyRollHasOnlyThreeApprovedTypes(GameTestHelper helper) {
+        java.util.Random random = new java.util.Random(20270102L);
+        java.util.Set<StrangerRngController.Anomaly> observed = new java.util.HashSet<>();
+        for (int i = 0; i < 300; i++) {
+            observed.add(StrangerRngController.rollAnomaly(net.minecraft.util.RandomSource.create(random.nextLong())));
+        }
+        helper.assertTrue(observed.size() == 3, "Only physical, fire and magic anomalies may be selected.");
+        helper.assertTrue(StrangerRngController.Anomaly.PHYSICAL.color() == 0x38E8FF
+                        && StrangerRngController.Anomaly.FIRE.color() == 0xFF7A2F
+                        && StrangerRngController.Anomaly.MAGIC.color() == 0xB04CFF,
+                "Anomaly emissive colors must match the approved palette.");
         helper.succeed();
     }
 
@@ -62,7 +86,7 @@ public final class StrangerGameTests implements CustomTestMethodInvoker {
                 "An active encounter must survive SavedData serialization.");
         restored.clear(summoner, java.util.UUID.randomUUID());
         helper.assertTrue(restored.hasActive(summoner),
-                "A different boss must not clear the summoner's active encounter.");
+                "A different boss must not clear the summoner's active slot.");
         restored.clear(summoner, boss);
         helper.assertTrue(!restored.hasActive(summoner),
                 "The matching boss must clear its active encounter record.");

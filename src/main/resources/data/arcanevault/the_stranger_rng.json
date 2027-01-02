@@ -1,122 +1,44 @@
 {
-  "schema_version": 1,
-  "design": "weighted_bounded_encounter_rng",
+  "schema_version": 2,
+  "design": "measured_reflection_dash_cycle",
   "scope": "the_stranger_encounter_only",
-  "seed_policy": "one_server_authoritative_seed_per_encounter; derive attack and arena substreams",
+  "states": {
+    "IDLE": "Maintain a measured distance and fill three orbit charges.",
+    "WINDUP": "Lock origin and target direction for 40 ticks; show the line every four ticks.",
+    "DASH": "Move along the locked line for 4-6 ticks, then return to origin; stop safely at collision.",
+    "RESOLVE": "Resolve one delayed anomaly along the stored dash path for 10 ticks, then reset."
+  },
   "ranges": {
-    "body_scale": [
-      0.6,
-      1.8
-    ],
-    "incoming_damage_multiplier": [
-      0.2,
-      2.5
-    ],
-    "outgoing_damage_multiplier": [
-      0.4,
-      1.8
-    ],
-    "preferred_attack_distance": [
-      2,
-      4.5
-    ],
-    "close_attack_reach": [
-      1.75,
-      3.25
-    ],
-    "long_attack_reach": [
-      5,
-      18
-    ],
-    "movement_speed_multiplier": [
-      0.5,
-      1.7
-    ],
-    "sound_pitch": [
-      0.5,
-      2
-    ],
-    "sound_volume_multiplier": [
-      0.7,
-      1.3
-    ],
-    "arena_visual_intensity": [
-      0.2,
-      1
-    ],
-    "sub_hit_count": [
-      1,
-      5
-    ],
-    "attack_cooldown_ticks": [
-      8,
-      20
-    ],
-    "attack_windup_ticks": [
-      8,
-      28
-    ],
-    "attack_recovery_ticks": [
-      6,
-      18
-    ],
-    "status_duration_seconds": [
-      1,
-      3
-    ],
-    "shield_pressure_seconds": [
-      1,
-      4
-    ]
+    "charge_interval_ticks": [30, 30],
+    "windup_ticks": [40, 40],
+    "dash_duration_ticks": [4, 6],
+    "max_dash_distance_blocks": [0, 12],
+    "resolve_ticks": [10, 10],
+    "keep_distance_blocks": [3.0, 5.5],
+    "dash_damage": [7.0, 7.0],
+    "resolve_damage": [4.5, 4.5]
   },
-  "damage_budget": {
-    "max_attack_window_health_fraction": 0.28,
-    "max_burst_health_fraction": 0.42,
-    "notes": "Apply final caps after all multipliers; multi-hit damage shares one attack budget."
+  "anomaly_weights": {
+    "PHYSICAL": 1,
+    "FIRE": 1,
+    "MAGIC": 1
   },
-  "weights": {
-    "attack_patterns": {
-      "CONTACT": 22,
-      "ARC": 24,
-      "REFLECTED_LINE": 18,
-      "FAN": 12,
-      "RING": 10,
-      "DELAYED_POINT": 14
-    },
-    "damage_families": {
-      "PHYSICAL": 35,
-      "PROJECTILE": 30,
-      "ELEMENTAL": 20,
-      "ENVIRONMENTAL": 12,
-      "ARMOR_PIERCING_MAGIC": 3
-    },
-    "arena_events": {
-      "REFLECTION_SURGE": 30,
-      "ASHEN_GUST": 22,
-      "GRAVITY_WAVER": 14,
-      "MARKED_GROUND": 20,
-      "SHADOW_ECHO": 14
-    }
+  "anomaly_colors": {
+    "PHYSICAL": "#38E8FF",
+    "FIRE": "#FF7A2F",
+    "MAGIC": "#B04CFF",
+    "uncharged_orbit": "#1B4D66"
   },
-  "exclusions": {
-    "damage_types": [
-      "minecraft:fell_out_of_world",
-      "minecraft:generic_kill"
-    ],
-    "world_mutation": false,
-    "global_weather_or_time_change": false,
-    "affect_unrelated_players": false,
-    "teleport_into_solid_blocks": false
-  },
-  "arena": {
-    "visual_and_mechanical_effects_local_to_encounter": true,
-    "must_telegraph_major_events": true,
-    "must_preserve_player_escape_and_counterplay": true,
-    "shadow_echo_health": 1
-  },
-  "notes": [
-    "This is the default tuning profile and design contract; runtime loading and entity integration are implemented in subsequent slices.",
-    "All attack distance values must be validated against each attack's actual hit volume.",
-    "Random rolls are made on the server and stored for the active attack/event; never reroll every tick."
-  ]
+  "safety": {
+    "server_authoritative_state_machine": true,
+    "only_three_synched_int_fields": ["stateId", "chargeCount", "anomalyColor"],
+    "validate_candidate_aabb_before_every_dash_step": true,
+    "stop_forward_motion_at_first_blocked_candidate": true,
+    "return_to_locked_origin_when_collision_free": true,
+    "deduplicate_dash_hits_by_target_uuid": true,
+    "resolve_from_saved_dash_path": true,
+    "damage_sources": ["mobAttack", "onFire", "magic"],
+    "no_player_equipment_copy": true,
+    "no_ordinary_armor_weapons_or_enchantments": true
+  }
 }
